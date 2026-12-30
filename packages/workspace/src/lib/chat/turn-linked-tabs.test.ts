@@ -4,9 +4,9 @@ import { okAsync } from "neverthrow";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
-import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig } from "../workspace-config";
 import { keepTurnLinkedTabs } from "./turn-linked-tabs";
 
 const LIVE = StoreId.newTabId();
@@ -16,27 +16,10 @@ const FILE = StoreId.newTabId();
 const WENT_ON = StoreId.newTabId();
 const WENT_ON_PAGE = StoreId.newTabId();
 
-vi.mock(import("./chat-tabs"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  chatPageTabs: () =>
-    Promise.resolve([
-      // Only the fields read here.
-      { id: UNLOADED, title: "Orders", url: "https://shop.test/orders" },
-      { id: WENT_ON, targetId: WENT_ON_PAGE, title: "", url: "" },
-    ] as never),
-}));
-
-describe("keepTurnLinkedTabs", () => {
-  const chatId = ChatIdSchema.parse("linked-tabs");
-  const sessionId = StoreId.newSessionId();
-  const save = vi.spyOn(ChatWrites, "savePart");
-
-  beforeEach(() => {
-    createMockChatConfig(chatId);
-    save.mockReset();
-    save.mockImplementation((part) => okAsync(part) as never);
-    const { browser } = getWorkspaceConfig();
-    vi.spyOn(browser, "getTargetAddress").mockImplementation((id) =>
+const areas = {
+  browser: {
+    ...createStubBrowserConfig(),
+    getTargetAddress: (id: string) =>
       id.endsWith(LIVE)
         ? "https://shop.test/contract"
         : id.endsWith(FILE)
@@ -44,8 +27,25 @@ describe("keepTurnLinkedTabs", () => {
           : id.endsWith(WENT_ON_PAGE)
             ? "https://shop.test/receipt"
             : undefined,
-    );
-    vi.spyOn(browser, "listTargets").mockResolvedValue([]);
+  },
+  tabHost: {
+    tabs: tabsAnswering(() => ({
+      pages: [
+        { id: UNLOADED, title: "Orders", url: "https://shop.test/orders" },
+        { id: WENT_ON, targetId: WENT_ON_PAGE, title: "", url: "" },
+      ],
+    })),
+  },
+};
+
+describe("keepTurnLinkedTabs", () => {
+  const chatId = ChatIdSchema.parse("linked-tabs");
+  const sessionId = StoreId.newSessionId();
+  const save = vi.spyOn(ChatWrites, "savePart");
+
+  beforeEach(() => {
+    save.mockReset();
+    save.mockImplementation((part) => okAsync(part) as never);
   });
 
   const turn = (text: string) =>
@@ -61,6 +61,7 @@ describe("keepTurnLinkedTabs", () => {
 
   it("keeps the page each linked tab is on, and no file or code", async () => {
     await keepTurnLinkedTabs({
+      ...areas,
       chatId,
       messages: turn(
         `[Return](instrument://tab/${LIVE}) [again](instrument://tab/${LIVE}) [Orders](instrument://tab/${UNLOADED}) [File](instrument://tab/${FILE}) \`[x](instrument://tab/tab_code)\``,
@@ -80,6 +81,7 @@ describe("keepTurnLinkedTabs", () => {
 
   it("keeps the page of a tab its agents name by an id the page does not have", async () => {
     await keepTurnLinkedTabs({
+      ...areas,
       chatId,
       messages: turn(`[Receipt](instrument://tab/${WENT_ON})`),
       sessionId,
@@ -91,6 +93,7 @@ describe("keepTurnLinkedTabs", () => {
 
   it("writes nothing for a reply that links no tab", async () => {
     await keepTurnLinkedTabs({
+      ...areas,
       chatId,
       messages: turn("[Site](https://shop.test/)"),
       sessionId,

@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createThumbnailFromPath = vi.fn();
-const createFromPath = vi.fn();
+const pictureAsPng = vi.fn();
 const renderPicture = vi.fn();
 
 vi.mock("electron", () => ({
@@ -20,14 +20,14 @@ vi.mock("electron", () => ({
         size,
       ),
     createFromBuffer: (png: Buffer) => picture(png.toString()),
-    createFromPath,
     createThumbnailFromPath,
   },
 }));
 
+vi.mock("@instrument-org/workspace/pictures", () => ({ pictureAsPng }));
 vi.mock("./rendered-pictures", () => ({ renderPicture }));
-const isDataless = vi.fn((_file: string) => false);
-vi.mock("./dataless", () => ({ isDataless }));
+const isDatalessAsync = vi.fn((_file: string) => Promise.resolve(false));
+vi.mock("./dataless", () => ({ isDatalessAsync }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
@@ -77,10 +77,9 @@ beforeEach(async () => {
   dir = path.join(root, "cache");
   await fs.writeFile(file, "# Notes");
   createThumbnailFromPath.mockReset();
-  createFromPath.mockReset();
-  createFromPath.mockReturnValue({ isEmpty: () => true });
+  pictureAsPng.mockReset().mockResolvedValue({ state: "unreadable" });
   renderPicture.mockReset();
-  isDataless.mockReset().mockReturnValue(false);
+  isDatalessAsync.mockReset().mockResolvedValue(false);
   vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
 });
 
@@ -320,11 +319,27 @@ describe("fileThumbnail", () => {
     const photo = path.join(root, "large.jpg");
     await fs.writeFile(photo, "");
     createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
-    createFromPath.mockReturnValue(
-      picture("photo", { height: 2000, width: 4000 }, true),
-    );
+    pictureAsPng.mockResolvedValue({
+      png: Buffer.from("scaled photo"),
+      state: "read",
+    });
     const drawn = await fileThumbnail(photo, 1024, { dir });
-    expect(drawn?.bytes.toString()).toBe("jpeg photo 1024x512");
+    expect(drawn?.bytes.toString()).toBe("scaled photo");
+    expect(pictureAsPng).toHaveBeenCalledWith(photo, { longest: 1024 });
+  });
+
+  it("asks again for a picture that could not be read this once", async () => {
+    const photo = path.join(root, "photo.heic");
+    await fs.writeFile(photo, "");
+    createThumbnailFromPath.mockRejectedValue(new Error("no picture"));
+    pictureAsPng.mockResolvedValueOnce({ state: "unavailable" });
+    await expect(fileThumbnail(photo, 64, { dir })).rejects.toThrow();
+    pictureAsPng.mockResolvedValueOnce({
+      png: Buffer.from("scaled photo"),
+      state: "read",
+    });
+    const drawn = await fileThumbnail(photo, 64, { dir });
+    expect(drawn?.bytes.toString()).toBe("scaled photo");
   });
 
   describe("a video", () => {
@@ -462,14 +477,14 @@ describe("a file a cloud service keeps by name only", () => {
   it("is never drawn or marked as having no picture, so it is drawn once it is here", async () => {
     const video = path.join(root, "film.mov");
     await fs.writeFile(video, "frames");
-    isDataless.mockReturnValue(true);
+    isDatalessAsync.mockResolvedValue(true);
     expect(
       await fileThumbnail(video, 64, { dir, ffmpeg: "ffmpeg" }),
     ).toBeNull();
     expect(createThumbnailFromPath).not.toHaveBeenCalled();
     expect(await fs.readdir(dir).catch(() => [])).toEqual([]);
 
-    isDataless.mockReturnValue(false);
+    isDatalessAsync.mockResolvedValue(false);
     createThumbnailFromPath.mockResolvedValue(picture("frame", SQUARE, true));
     expect(
       await fileThumbnail(video, 64, { dir, ffmpeg: "ffmpeg" }),

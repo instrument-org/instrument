@@ -29,7 +29,7 @@ describe("handing a page's link to another app", () => {
       false,
     ],
     ["no input ever", "webview", 0, 1000, false],
-    ["a popup the page opened", "popup", 1000, 1500, false],
+    ["a popup in a window of its own", "popup", 1000, 1500, false],
   ] as const)("%s: %s", (_case, role, userInputAt, now, allowed) => {
     expect(
       mayOpenInAnotherApp(
@@ -64,7 +64,7 @@ describe("handing a page's link to another app", () => {
       9100,
       true,
     ],
-    ["a popup the page opened", "popup", 9000, 0, true, 9100, false],
+    ["a popup shown as a tab", "popup", 9000, 0, true, 9100, true],
     ["a page loaded before the click", "webview", 9000, 0, true, 8000, false],
     ["a tab not shown", "webview", 9000, 0, false, 9100, false],
   ] as const)(

@@ -1,5 +1,7 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { isLocalConnection } from "@instrument-org/ai-gateway/client";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
+import ms from "ms";
 import { type Result } from "neverthrow";
 import invariant from "tiny-invariant";
 import {
@@ -16,9 +18,19 @@ import {
 
 import { type AnyAgent } from "../agents/types";
 import { createAssignEventError } from "../lib/assign-event-error";
+import { awakeMs, sleepsBetween } from "../lib/awake-clock";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { thisDevice } from "../lib/chat/asks";
 import { turnOutcome } from "../lib/chat/turn-outcome";
+import { isOffline } from "../lib/connection-drops";
+import {
+  connectionRetryMs,
+  connectionWaitSince,
+  endConnectionWait,
+  startConnectionWait,
+  untilConnected,
+} from "../lib/connection-wait";
 import { getCurrentDate } from "../lib/get-current-date";
 import { getErrorAction } from "../lib/get-error-action";
 import { inHostedLineSince } from "../lib/hosted-line";
@@ -26,13 +38,13 @@ import { MAX_RETRY_AFTER_MS, retryDelayMs } from "../lib/provider-retry";
 import { isToolPart } from "../lib/is-tool-part";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
 import { isArriving } from "../lib/records/arriving";
-import { chatRecords } from "../lib/records/chat-records";
 import { REPEATED_STEPS_MAX, repeatedSteps } from "../lib/repeated-steps";
 import {
   MAX_OUTPUT_LIMIT_REPLIES,
   outputLimitRun,
 } from "../lib/output-limit-run";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { llmRequestLogic } from "../logic/llm-request";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -44,6 +56,7 @@ import {
   saveStoppedToolCallPart,
   type StopReason,
 } from "./execute-tool-call";
+import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 
 /**
  * Whether the turn goes on, and how many replies it has already spent
@@ -97,18 +110,6 @@ type AgentResult = Result<void, "agent-error:unknown">;
 
 type ParentActorRef = ActorRef<AnyMachineSnapshot, AgentParentEvent>;
 
-/**
- * How long an aborted request has to return before the turn goes on without
- * it. The model stream itself ends the moment its abort fires, and what the
- * request does after that (writing the reply as it was cut off, reading its
- * parts back) is disk work that takes milliseconds, so a request reaches this
- * only when something it awaits ignores the abort: a model lookup on the
- * network, a write stuck behind a slow disk. Seconds rather than a fraction
- * of one, so a slow disk still gets its writes in before the turn's end reads
- * them, and few enough that a stop never looks stuck.
- */
-export const REQUEST_ABORT_BACKSTOP_MS = 3000;
-
 export const agentMachine = setup({
   actions: {
     assignEventError: createAssignEventError(),
@@ -161,7 +162,7 @@ export const agentMachine = setup({
       // the message moved from or to may be writing too, and its calls are its
       // own to settle.
       const writers = await ChatReads.writers({ chatId: input.chatId });
-      const here = chatRecords().device;
+      const here = thisDevice();
       const runMessageIds = messageIdsResult.value.filter(
         (messageId) =>
           messageId > input.parentMessageId &&
@@ -221,7 +222,7 @@ export const agentMachine = setup({
         wasStopped: boolean;
       }
     >(async ({ input: { chatId, sessionId, ...ended } }) => {
-      const here = chatRecords().device;
+      const here = thisDevice();
       const turns = await ChatReads.turns({ chatId, sessionId });
       const turn = turns.unwrapOr([]).findLast(({ device }) => device === here);
       const written = await ChatWrites.turnEnded(
@@ -235,6 +236,8 @@ export const agentMachine = setup({
       }
     }),
 
+    untilConnected: fromPromise(({ signal }) => untilConnected(signal)),
+
     llmRequestLogic,
 
     onFinish: fromPromise<
@@ -243,17 +246,21 @@ export const agentMachine = setup({
         agent: AnyAgent;
         model: AIGatewayModel.Type;
         parentMessageId: StoreId.Message;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
     >(async ({ input, signal }) => {
-      await input.agent.onFinish({
-        model: input.model,
-        parentMessageId: input.parentMessageId,
-        sessionId: input.sessionId,
-        signal,
-        chatId: input.chatId,
-      });
+      await input.agent.onFinish(
+        {
+          model: input.model,
+          parentMessageId: input.parentMessageId,
+          sessionId: input.sessionId,
+          signal,
+          chatId: input.chatId,
+        },
+        input.services,
+      );
     }),
 
     onStart: fromPromise<
@@ -261,6 +268,7 @@ export const agentMachine = setup({
       {
         agent: AnyAgent;
         parentMessageId: StoreId.Message;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
@@ -271,11 +279,14 @@ export const agentMachine = setup({
       if (began.isErr()) {
         throw new Error(began.error.message);
       }
-      return input.agent.onStart({
-        sessionId: input.sessionId,
-        signal,
-        chatId: input.chatId,
-      });
+      return input.agent.onStart(
+        {
+          sessionId: input.sessionId,
+          signal,
+          chatId: input.chatId,
+        },
+        input.services,
+      );
     }),
 
     saveOutputLimitMessage: fromPromise<
@@ -410,6 +421,7 @@ export const agentMachine = setup({
       ShouldContinueResult,
       {
         agent: AnyAgent;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
@@ -443,20 +455,22 @@ export const agentMachine = setup({
       }
 
       return {
-        continue: await input.agent.shouldContinue({
-          chatId: input.chatId,
-          messages,
-          sessionId: input.sessionId,
-        }),
+        continue: await input.agent.shouldContinue(
+          {
+            chatId: input.chatId,
+            messages,
+            sessionId: input.sessionId,
+          },
+          input.services,
+        ),
         outputLimitContinuations: 0,
       };
     }),
   },
 
   delays: {
+    connectionRetry: ({ context }) => connectionRetryMs(context.sessionId),
     llmRequestChunkTimeoutMs: ({ context }) => context.llmRequestChunkTimeoutMs,
-    capacityWait: ({ context }) =>
-      context.baseLLMRetryDelayMs * CAPACITY_WAIT_FACTOR,
     requestAbortBackstop: REQUEST_ABORT_BACKSTOP_MS,
     retryBackoff: ({ context }) =>
       retryDelayMs({
@@ -469,6 +483,8 @@ export const agentMachine = setup({
   types: {
     context: {} as {
       agent: AnyAgent;
+      /** The attempt in flight failed for want of the internet, to try again once it is back (`isOfflineFailure`); cleared as each starts. */
+      awaitsConnection: boolean;
       baseLLMRetryDelayMs: number;
       error?: unknown;
       llmRequestChunkTimeoutMs: number;
@@ -485,6 +501,8 @@ export const agentMachine = setup({
       partsLeftBehind: boolean;
       /** Aborts the request in flight, with why, while the machine waits for it; one per request. */
       requestStop?: AbortController;
+      /** When the attempt in flight started. */
+      requestedAt: number;
       /** How long the failed attempt's provider asked to wait before the next; cleared as each starts. */
       retryAfterMs?: number;
       /** The attempt in flight timed out or failed in a way another attempt can fix; cleared as each starts. */
@@ -494,7 +512,10 @@ export const agentMachine = setup({
       runningToolCallActorIds: ToolCallActorId[];
       /** Steering messages the sender wrote to the store on arrival. */
       savedSteerIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
+      /** Failed attempts the computer slept through or just before, which spend none of `maxAttemptCount`. */
+      sleptAttemptCount: number;
       /** Messages waiting for the next point between steps; see `steer`. */
       steeringMessages: SessionMessage.UserWithParts[];
       stepCount: number;
@@ -502,8 +523,6 @@ export const agentMachine = setup({
       stopReason?: StopReason;
       chatId: ChatId;
       toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
-      /** Requests our platform turned away for too many running at once, in a row. */
-      capacityWaitCount: number;
       /**
        * The last attempt was refused for size. The retry after a refusal is
        * the one that rolls the window over (`lib/context-overflow.ts`), at
@@ -522,6 +541,7 @@ export const agentMachine = setup({
       model: AIGatewayModel.Type;
       parentMessageId: StoreId.Message;
       parentRef: ParentActorRef;
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -530,21 +550,24 @@ export const agentMachine = setup({
 }).createMachine({
   context: ({ input }) => ({
     agent: input.agent,
+    awaitsConnection: false,
     baseLLMRetryDelayMs: input.baseLLMRetryDelayMs,
-    capacityWaitCount: 0,
     llmRequestChunkTimeoutMs: input.llmRequestChunkTimeoutMs,
     maxAttemptCount: MAX_ATTEMPT_COUNT,
     model: input.model,
     outputLimitContinuations: 0,
     parentMessageId: input.parentMessageId,
     parentRef: input.parentRef,
+    services: input.services,
     partsLeftBehind: false,
     refusedForSize: false,
+    requestedAt: 0,
     retryable: false,
     retryCount: 0,
     runningToolCallActorIds: [],
     savedSteerIds: [],
     sessionId: input.sessionId,
+    sleptAttemptCount: 0,
     steeringMessages: [],
     stepCount: 0,
     chatId: input.chatId,
@@ -557,7 +580,7 @@ export const agentMachine = setup({
     "*": {
       actions: ({ event, self }) => {
         logUnhandledEvent({
-          captureException: getWorkspaceConfig().captureException,
+          captureException: report,
           event,
           self,
         });
@@ -633,6 +656,7 @@ export const agentMachine = setup({
             input: {
               model: context.model,
               part,
+              services: context.services,
               sessionId: context.sessionId,
               chatId: context.chatId,
             },
@@ -684,6 +708,9 @@ export const agentMachine = setup({
     },
 
     Finishing: {
+      entry: ({ context }) => {
+        endConnectionWait(context.sessionId);
+      },
       initial: "RunningOnFinish",
       // Already finishing: a stop says why, for the sweep, and runs nothing
       // again, since `onFinish` consumes what it reads.
@@ -748,6 +775,7 @@ export const agentMachine = setup({
               agent: context.agent,
               model: context.model,
               parentMessageId: context.parentMessageId,
+              services: context.services,
               sessionId: context.sessionId,
               chatId: context.chatId,
             }),
@@ -770,6 +798,8 @@ export const agentMachine = setup({
      */
     LLMStreaming: {
       entry: assign({
+        awaitsConnection: false,
+        requestedAt: () => Date.now(),
         requestStop: () => new AbortController(),
         retryAfterMs: undefined,
         retryable: false,
@@ -780,6 +810,7 @@ export const agentMachine = setup({
           agent: context.agent,
           model: context.model,
           self,
+          services: context.services,
           sessionId: context.sessionId,
           stepCount: context.stepCount,
           stop: context.requestStop?.signal,
@@ -792,6 +823,9 @@ export const agentMachine = setup({
             // while a summary was written is, has been answered by it, so it
             // is not said again.
             actions: [
+              ({ context }) => {
+                endConnectionWait(context.sessionId);
+              },
               ({ context, event: { output } }) => {
                 const messageIds = context.steeringMessages
                   .map((message) => message.id)
@@ -804,9 +838,9 @@ export const agentMachine = setup({
                 }
               },
               assign(({ context, event: { output } }) => ({
-                capacityWaitCount: 0,
                 refusedForSize: false,
                 retryCount: 0,
+                sleptAttemptCount: 0,
                 savedSteerIds: context.savedSteerIds.filter(
                   (id) => !output.read?.has(id),
                 ),
@@ -825,20 +859,6 @@ export const agentMachine = setup({
             target: "MaybeExecutingToolCalls",
           },
           {
-            // Too many of the user's requests on our platform at once: the
-            // turn waits its place rather than spending its retries, since the
-            // one thing that ends it is another task finishing.
-            actions: assign({
-              capacityWaitCount: ({ context }) => context.capacityWaitCount + 1,
-              partsLeftBehind: true,
-            }),
-            guard: ({ context, event: { output } }) =>
-              context.requestStop?.signal.aborted !== true &&
-              getErrorAction(output.message).type === "wait" &&
-              context.capacityWaitCount < MAX_CAPACITY_WAITS,
-            target: "WaitingForCapacity",
-          },
-          {
             // An abort of ours already says why. Otherwise the reply's error
             // does: one another attempt can fix, or one where the request
             // ended itself in a way no retry helps (its own abort, a full
@@ -846,6 +866,9 @@ export const agentMachine = setup({
             actions: assign(({ context, event: { output } }) => {
               if (context.requestStop?.signal.aborted) {
                 return {};
+              }
+              if (isOfflineFailure(context, output.message)) {
+                return { awaitsConnection: true };
               }
               const action = getErrorAction(output.message).type;
               const error = output.message.metadata.error;
@@ -916,7 +939,10 @@ export const agentMachine = setup({
               },
               {
                 actions: [
-                  assign({ retryable: true }),
+                  assign(({ context }) => ({
+                    awaitsConnection: isOfflineFailure(context),
+                    retryable: true,
+                  })),
                   ({ context }) => {
                     context.requestStop?.abort("timeout");
                   },
@@ -940,6 +966,12 @@ export const agentMachine = setup({
     MaybeRetrying: {
       always: [
         {
+          actions: assign({ error: undefined }),
+          guard: ({ context }) =>
+            context.stopReason === undefined && context.awaitsConnection,
+          target: "WaitingForConnection",
+        },
+        {
           // An error the failed attempt threw is not the turn's once another
           // attempt runs: only the last attempt's error says how it ended.
           actions: assign({
@@ -953,18 +985,26 @@ export const agentMachine = setup({
             // person should see now, rather than a turn that sits silent.
             (context.retryAfterMs ?? 0) <= MAX_RETRY_AFTER_MS &&
             // The first request spent one of the attempts.
-            context.retryCount + 1 < context.maxAttemptCount,
+            context.retryCount + 1 <
+              context.maxAttemptCount + context.sleptAttemptCount,
           target: "RetryingWithDelay",
         },
         { target: "Finishing" },
       ],
-      entry: assign({ partsLeftBehind: true }),
+      entry: assign({
+        partsLeftBehind: true,
+        sleptAttemptCount: ({ context }) =>
+          sleepsBetween(context.requestedAt - WAKING_MS, Date.now()).length > 0
+            ? context.sleptAttemptCount + 1
+            : context.sleptAttemptCount,
+      }),
     },
 
     MaybeContinuing: {
       invoke: {
         input: ({ context }) => ({
           agent: context.agent,
+          services: context.services,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),
@@ -1052,12 +1092,21 @@ export const agentMachine = setup({
       },
     },
 
-    WaitingForCapacity: {
-      after: {
-        capacityWait: {
-          target: "LLMStreaming",
+    /**
+     * The computer is offline, so the turn waits for the internet rather than
+     * spending its attempts on it, and then has all of them. It tries now and
+     * then all the same (`connectionRetryMs`), so a computer that only reads
+     * as offline goes on working.
+     */
+    WaitingForConnection: {
+      after: { connectionRetry: "LLMStreaming" },
+      entry: [
+        assign({ retryCount: 0, sleptAttemptCount: 0 }),
+        ({ context }) => {
+          startConnectionWait(context.sessionId);
         },
-      },
+      ],
+      invoke: { onDone: "RetryingWithDelay", src: "untilConnected" },
     },
 
     SavingOutputLimitMessage: {
@@ -1086,10 +1135,15 @@ export const agentMachine = setup({
     },
 
     Starting: {
+      // Left behind by a turn that was cut off rather than finished.
+      entry: ({ context }) => {
+        endConnectionWait(context.sessionId);
+      },
       invoke: {
         input: ({ context }) => ({
           agent: context.agent,
           parentMessageId: context.parentMessageId,
+          services: context.services,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),
@@ -1103,6 +1157,16 @@ export const agentMachine = setup({
      * The saved messages are a new request, so the loop goes straight to the
      * model rather than asking whether the last reply left anything to do.
      */
+    SteeringMessagesSaved: {
+      always: [
+        {
+          guard: ({ context }) => context.steeringMessages.length > 0,
+          target: "SavingSteeringMessages",
+        },
+        { target: "MaybeStartingLLMRequest" },
+      ],
+    },
+
     SavingSteeringMessages: {
       invoke: {
         input: ({ context }) => ({
@@ -1110,6 +1174,8 @@ export const agentMachine = setup({
           savedIds: context.savedSteerIds,
           chatId: context.chatId,
         }),
+        // Only what was written leaves: a message that arrived meanwhile is
+        // written next, before the request that answers them all.
         onDone: {
           actions: [
             ({ context, event }) => {
@@ -1118,9 +1184,16 @@ export const agentMachine = setup({
                 value: { messageIds: event.output },
               });
             },
-            assign({ savedSteerIds: [], steeringMessages: [] }),
+            assign(({ context, event }) => ({
+              savedSteerIds: context.savedSteerIds.filter(
+                (id) => !event.output.includes(id),
+              ),
+              steeringMessages: context.steeringMessages.filter(
+                (message) => !event.output.includes(message.id),
+              ),
+            })),
           ],
-          target: "MaybeStartingLLMRequest",
+          target: "SteeringMessagesSaved",
         },
         onError: {
           actions: "assignEventError",
@@ -1145,20 +1218,60 @@ export type AgentMachineActorRef = ActorRefFrom<typeof agentMachine>;
 const MAX_CONCURRENT_TOOL_CALLS = 8;
 
 /**
- * How long a turn turned away for too many requests at once waits before
- * asking again, as a multiple of the base retry delay (ten seconds in the
- * app), and how many times it asks: about five minutes before it gives up.
- * Each refused attempt is a message in the session, which is what keeps the
- * count this low.
- */
-const CAPACITY_WAIT_FACTOR = 10;
-
-/**
  * Attempts a turn's request gets, the first included. Five retries at waits
  * doubling to ten seconds outlast a provider's busy spell of half a minute.
  */
 const MAX_ATTEMPT_COUNT = 6;
-const MAX_CAPACITY_WAITS = 30;
+
+/** How long a turn waits for the internet to come back, in time the computer is awake, before it ends on the error. */
+const MAX_CONNECTION_WAIT_MS = ms("6 hours");
+
+/** How long after a sleep a request still finds the network coming back up. */
+const WAKING_MS = ms("30 seconds");
+
+/**
+ * Whether a failed attempt is one to wait out offline: the computer has no
+ * internet, the model needs it, and the failure is one another attempt can
+ * fix, whichever way its provider words it, or a timeout, which has no
+ * `message`. False once the turn has waited `MAX_CONNECTION_WAIT_MS`.
+ */
+function isOfflineFailure(
+  {
+    model,
+    services: { models },
+    sessionId,
+  }: {
+    model: AIGatewayModel.Type;
+    services: Pick<WorkspaceServices, "models">;
+    sessionId: StoreId.Session;
+  },
+  message?: SessionMessage.Assistant,
+): boolean {
+  if (!isOffline()) {
+    return false;
+  }
+  const error = message?.metadata.error;
+  if (
+    message &&
+    !(
+      error &&
+      "classification" in error &&
+      error.classification === "transient"
+    )
+  ) {
+    return false;
+  }
+  const connection = models
+    .getAIProviderConfigs()
+    .find((config) => config.id === model.params.providerConfigId);
+  if (connection && isLocalConnection(connection)) {
+    return false;
+  }
+  const now = Date.now();
+  return (
+    awakeMs(connectionWaitSince(sessionId) ?? now, now) < MAX_CONNECTION_WAIT_MS
+  );
+}
 
 /**
  * The calls to run together next: the read-only calls at the head of the queue

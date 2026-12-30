@@ -35,6 +35,7 @@ export const MENU_ITEM_NEEDS: Partial<
   findInPage: "findInPage",
   findNext: "findAgain",
   findPrevious: "findAgain",
+  hardReload: "savePage",
   printPage: "printPage",
   reloadPage: "reloadPage",
   savePage: "savePage",

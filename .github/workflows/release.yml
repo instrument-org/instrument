@@ -251,6 +251,26 @@ jobs:
           sudo apt-get install -y xvfb
           Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      # The app runs a chat's native commands only inside bubblewrap on Linux,
+      # which its `.deb` depends on and opens AppArmor's rule for. Not every
+      # runner's Ubuntu has it, and the build smoke tested here isn't installed.
+      - if: runner.os == 'Linux'
+        name: Let bubblewrap make its sandbox
+        run: |
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - if: runner.os == 'Linux'
+        name: Start a keyring
+        # A person's desktop has one, and without it the app saves no provider's
+        # key, which the smoke test's stand-in model needs. The session bus's
+        # address is set for the app's launch too, as a desktop's login sets it:
+        # Chromium reads it as it starts, before the app can fill it in.
+        run: |
+          sudo apt-get install -y gnome-keyring
+          DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          export DBUS_SESSION_BUS_ADDRESS
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+          printf 'smoke-test' | gnome-keyring-daemon --unlock --components=secrets --daemonize
       # See smoke-test.yml: a runner can never show the Command Line Tools
       # dialog, so this asserts the reachable invariant instead.
       - if: runner.os == 'macOS'
@@ -409,6 +429,11 @@ jobs:
       needs.build.result == 'success' &&
       needs.newer_release.result == 'success' &&
       needs.newer_release.outputs.superseded != 'true'
+    # Holds the bucket's key and the Linux feed key, which only a run from main
+    # or a release tag can read (docs/architecture/releasing.md).
+    environment:
+      name: release
+      deployment: false
     permissions:
       contents: write
 
@@ -524,12 +549,16 @@ jobs:
             echo "$skip was held back from some copies, so they stay on the release before it."
             for feed in latest.yml latest-linux.yml latest-linux-arm64.yml mac/latest-mac.yml velopack/releases.latest.json; do
               [ -e "artifacts/$feed" ] || continue
-              if ! aws s3 cp "s3://instrument-releases/feeds/before-$skip/$feed" "s3://instrument-releases/feeds/before-$version/$feed" \
-                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress --copy-props metadata-directive; then
+              # Down and up again: R2 refuses the tagging header the CLI puts on
+              # a copy of a file this small within the bucket.
+              if ! aws s3 cp "s3://instrument-releases/feeds/before-$skip/$feed" "held-back/$feed" \
+                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress; then
                 echo "::error::No $feed was kept before $skip, so this release would offer $skip to the copies it holds back. Run \`rollout everyone $skip\` in the internal repo if $skip may reach every copy, then run the job again."
                 exit 1
               fi
             done
+            aws s3 cp held-back/ "s3://instrument-releases/feeds/before-$version/" \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress --recursive
             printf '%s' "$skip" | aws s3 cp - "s3://instrument-releases/rollout/held-back-before-$version" \
               --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}"
           fi

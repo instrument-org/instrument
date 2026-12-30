@@ -22,7 +22,7 @@ const BROWSER_PARTITION_PREFIX = "persist:browser-route:";
 
 /**
  * Logical guest viewport. Kept fixed across visibility modes so the browser's
- * capture/screencast surface is stable; the visible tab scales it to fit.
+ * capture surface is stable; the visible tab scales it to fit.
  */
 export const BROWSER_GUEST_VIEWPORT = { height: 800, width: 1280 };
 
@@ -231,6 +231,24 @@ export interface PageMedia {
 }
 
 /**
+ * What plays in a tab's page out of sight, or was paused there: the one page
+ * the sidebar's card shows and controls.
+ */
+export interface NowPlaying {
+  artist: string;
+  /** The web address of the song's picture, where the page names one. */
+  artwork?: string | undefined;
+  canGoBack: boolean;
+  canGoOn: boolean;
+  isPlaying: boolean;
+  targetId: BrowserTargetId;
+  /** The song's, else the page's. */
+  title: string;
+  /** The page's address. */
+  url: string;
+}
+
+/**
  * Where a tab's page stands with the microphone and camera: what it is
  * using now, the ask waiting on the person, what it was refused and why, and
  * what its site was told.
@@ -265,6 +283,8 @@ export interface GuestCapture {
 export interface PopupState {
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The icons the page up has named; none until it names one. */
+  favicons: string[];
   loading: boolean;
   title: string;
   url: string;
@@ -284,6 +304,12 @@ export type PopupEvent =
       name: "did-fail-load";
     }
   | { detail: { favicons: string[] }; name: "page-favicon-updated" }
+  | {
+      /** Whether the window asked for it (`popup.moveKeyboard`). */
+      detail: { asked: boolean };
+      name: "focus";
+    }
+  | { detail: object; name: "blur" }
   | { detail: { httpResponseCode: number; url: string }; name: "did-navigate" }
   | {
       detail: { isInPlace: boolean; isMainFrame: boolean; url: string };

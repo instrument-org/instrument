@@ -1,4 +1,4 @@
-import { type ClaudeCodeSignIn } from "@instrument-org/ai-gateway";
+import { type ClaudeCodeSignIn } from "@instrument-org/ai-gateway/electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, fromPromise } from "xstate";
 

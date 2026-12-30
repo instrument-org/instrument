@@ -125,7 +125,7 @@ function scriptTool(written: AppScript): MacAppTool {
       const structured = printedObject(printed);
       if (structured === undefined) {
         throw new ToolRefusal(
-          `${context.app.name} answered ${written.name} in a form that can't be read. Tell the person what you couldn't do.`,
+          `${context.app.name} answered ${written.name} in a form that can't be read.`,
         );
       }
       return { structured, text: JSON.stringify(structured, null, 2) };

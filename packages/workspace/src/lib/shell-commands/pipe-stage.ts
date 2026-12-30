@@ -17,9 +17,11 @@ import { PassThrough, type Readable } from "node:stream";
 
 import { ensureBinPrograms } from "../bin-programs";
 import { inheritedEnv } from "../native-env";
+import { programEnv } from "../program-search-path";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 import {
   NativeSandboxUnavailableError,
+  holdPlacesFor,
   wrapNativeCommand,
 } from "../native-sandbox";
 import { watchSubprocessTree } from "../subprocess-tree";
@@ -277,7 +279,7 @@ export function startPipeStage(
     const { launch, spawnEnv, tokenLine } = launchWithChannel(
       spawned,
       {
-        ...(options.ownEnvOnly ? {} : inheritedEnv(process.env, spawned)),
+        ...(options.ownEnvOnly ? {} : inheritedEnv(programEnv(), spawned)),
         ...options.env,
       },
       options.scriptChannel,
@@ -299,6 +301,7 @@ export function startPipeStage(
       windowsVerbatimArguments:
         spawned.kind === "mxc" ? false : options.windowsVerbatimArguments,
     });
+    holdPlacesFor(spawned, child);
   } finally {
     // The program holds its own copy of the read end now. Closing ours is
     // what lets the producer see a closed pipe once this stage exits.

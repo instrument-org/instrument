@@ -1,10 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/electron-main/stores/workspace/state", () => ({}));
-vi.mock("@/electron-main/browser-view/history-store", () => ({}));
+const mocks = vi.hoisted(() => ({
+  /** Says the person took pages off their history. */
+  clearHistory: (): void => {
+    throw new Error("Nothing follows the history.");
+  },
+  kept: undefined as undefined | { day: string; scores: object },
+  workedOut: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("@/electron-main/stores/workspace/state", () => ({
+  keepAppUse: (use: typeof mocks.kept) => {
+    mocks.kept = use;
+  },
+  readAppUse: () => mocks.kept,
+}));
+vi.mock("@/electron-main/browser-view/history-store", () => ({
+  getHistoryStore: () => ({
+    changes: {
+      subscribe: (_event: string, heard: () => void) => {
+        mocks.clearHistory = heard;
+      },
+    },
+    personVisitDays: () => [],
+  }),
+}));
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appStore: { listApps: () => Promise.resolve({ apps: [], invalid: [] }) },
+      chats: { appUse: mocks.workedOut },
+    },
+  }),
+}));
 vi.mock("@/electron-main/lib/electron-logger", () => ({ logger: {} }));
 
-import { scoreAppUse } from "./app-use";
+import { scoreAppUse, startAppUse } from "./app-use";
 
 const at = (daysAgo: number, hour = 12) =>
   new Date(2026, 5, 30 - daysAgo, hour).getTime();
@@ -84,5 +115,30 @@ describe("scoreAppUse", () => {
   it("leaves out pages that are steps of signing in", () => {
     const step = "https://notes.test/oauth?client_id=a&redirect_uri=b";
     expect(score({ apps: [notes], visits: visits(step, 1, 2) })).toEqual({});
+  });
+});
+
+describe("startAppUse", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("works the day's use out where none is kept, as the next day begins, and once history is cleared", async () => {
+    vi.useFakeTimers({ now: at(0) });
+    startAppUse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.workedOut).toHaveBeenCalledTimes(1);
+
+    // The app opened again the same day has it kept.
+    startAppUse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.workedOut).toHaveBeenCalledTimes(1);
+
+    mocks.clearHistory();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.workedOut).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(13 * 60 * 60 * 1000);
+    expect(mocks.workedOut).toHaveBeenCalledTimes(3);
   });
 });

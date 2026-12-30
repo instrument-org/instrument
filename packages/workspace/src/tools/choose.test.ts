@@ -69,7 +69,7 @@ describe("choose", () => {
       });
       vi.restoreAllMocks();
       expect(result._unsafeUnwrapErr().message).toMatchInlineSnapshot(
-        `"No card went up: a question is one sentence of at most 200 characters, with no line breaks. Put what the user needs to know in your message before the card, then call choose again."`,
+        `"No card went up: a question is one sentence of at most 200 characters, with no line breaks. Send what the user needs to know with send_to_user, then call choose again."`,
       );
     },
   );
@@ -109,7 +109,7 @@ describe("choose", () => {
         "The user answered your question "Which framework?": Plain HTML (in their own words)",
         "The user answered your question "Which framework?": React
       Their note: The team knows it.",
-        "The user skipped your question "Which framework?". If it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone and say so in a line. Otherwise decide without the answer: take the likelier reading and say which, or say what you cannot do without it.
+        "The user skipped your question "Which framework?". If it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone. Otherwise decide without the answer and take the likelier reading.
       Their note: Ask design.",
       ]
     `);

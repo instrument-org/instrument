@@ -50,6 +50,15 @@ describe("unfinishedReply", () => {
       name: "an interrupted stream that carries an earlier message's usage",
     },
     {
+      expected: STREAM_ENDED_EARLY_MESSAGE,
+      input: {
+        finishReason: "error",
+        repliedWithContent: true,
+        usage: counted,
+      },
+      name: "a failure the provider gave no error for",
+    },
+    {
       expected: CONTENT_FILTERED_MESSAGE,
       input: {
         finishReason: "content-filter",

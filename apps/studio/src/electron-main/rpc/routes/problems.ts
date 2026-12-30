@@ -1,4 +1,5 @@
-import { ChatIdSchema, liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import {
   clearPendingProblem,
@@ -6,6 +7,7 @@ import {
   describeProblem,
   FeedbackImageRefusedError,
   FeedbackTooLargeError,
+  feedbackAsSent,
   feedbackReplyAddress,
   feedbackReportInput,
   listPendingProblems,
@@ -15,6 +17,7 @@ import {
   reportTitleAsSent,
   sendPendingAutomatically,
   sendReport,
+  writeupsAsSent,
 } from "@/electron-main/lib/problem-reports";
 import { MAX_FEEDBACK_IMAGES } from "@/shared/feedback-images";
 import { findExceptionEvent } from "@/electron-main/lib/exception-store";
@@ -99,9 +102,14 @@ const describe = base
   .handler(async ({ input }) => {
     const { accounts, people } = await reportAccounts();
     if (input.condition) {
-      const { fingerprint, found } = describeCondition(input.condition);
+      const { fingerprint, found } = await describeCondition(input.condition);
       return {
-        ...describeProblem({ accounts, found, people, surface: input.surface }),
+        ...(await describeProblem({
+          accounts,
+          found,
+          people,
+          surface: input.surface,
+        })),
         fingerprint,
       };
     }
@@ -109,7 +117,12 @@ const describe = base
       ? findExceptionEvent(input.exception)
       : undefined;
     return {
-      ...describeProblem({ accounts, lead, people, surface: input.surface }),
+      ...(await describeProblem({
+        accounts,
+        lead,
+        people,
+        surface: input.surface,
+      })),
       fingerprint: lead ? `error:${lead.fingerprint}` : undefined,
     };
   });
@@ -124,7 +137,8 @@ const send = base
     z.object({
       alwaysSend: z.boolean().optional(),
       pending: z.string().optional(),
-      report: ReportInputSchema,
+      // Its title whole, since it is cut to length once it is redacted.
+      report: ReportInputSchema.extend({ title: z.string().min(1) }),
     }),
   )
   .handler(async ({ errors, input }) => {
@@ -173,6 +187,11 @@ const describeFeedbackRoute = base
   )
   .handler(({ input }) => describeFeedback(input.chatId, input.onScreen));
 
+/** Feedback's write-ups as they will be sent, for the dialog to show. */
+const writeups = base
+  .input(z.array(z.object({ text: z.string(), title: z.string() })))
+  .handler(({ input }) => writeupsAsSent(input));
+
 /** The address feedback offers for a reply while signed out, or null when signed in. */
 const replyAddress = base
   .input(z.object({ chatId: ChatIdSchema.optional() }))
@@ -180,8 +199,9 @@ const replyAddress = base
 
 /**
  * Sends feedback: the note and the items the dialog showed, as the
- * dialog was given them, trimmed to the service's cap, and the images they
- * attached, as Blobs the RPC link carries as binary.
+ * dialog was given them (its write-ups redacted here, for a Send pressed
+ * before the dialog had them so), trimmed to the service's cap, and the
+ * images they attached, as Blobs the RPC link carries as binary.
  */
 const sendFeedback = base
   .input(
@@ -206,13 +226,13 @@ const sendFeedback = base
       replyTo: ReportInputSchema.shape.reply_to,
       surface: ReportInputSchema.shape.surface,
       tag: ReportInputSchema.shape.tag,
-      title: ReportInputSchema.shape.title,
+      title: z.string().min(1),
     }),
   )
   .handler(async ({ errors, input }) => {
     try {
       const images = await readFeedbackImages(input.images ?? []);
-      const report = feedbackReportInput(input);
+      const report = feedbackReportInput(await feedbackAsSent(input));
       if (input.captures && input.captures.length > 0) {
         report.files = [
           ...(report.files ?? []),
@@ -286,4 +306,5 @@ export const problems = {
   sendFeedback,
   setOfferFeedback,
   setSendAutomatically,
+  writeups,
 };

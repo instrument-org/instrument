@@ -1,6 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { type LogCursor } from "./record-writer";
 
@@ -41,6 +41,7 @@ const tables = workspaceTables((database) => {
     throw error;
   }
   return {
+    forget: database.prepare("DELETE FROM own_log_cursors WHERE chat = ?"),
     read: database.prepare(
       "SELECT name, last_seq, size, tail_hash FROM own_log_cursors WHERE chat = ? AND session = ?",
     ),
@@ -89,6 +90,11 @@ export function keepOwnLogCursor(
   );
 }
 
+/** Forgets every log of a chat that is gone. */
+export function forgetOwnLogCursors(chat: ChatId): void {
+  guarded(() => tables()?.forget.run(chat));
+}
+
 /** Whether a failure to read or write the table has been reported this process. */
 let reported = false;
 
@@ -103,7 +109,7 @@ function guarded<T>(operation: () => T): T | undefined {
   } catch (error) {
     if (!reported) {
       reported = true;
-      getWorkspaceConfig().captureException(
+      report(
         new Error("This device's log cursors could not be read or kept", {
           cause: error,
         }),

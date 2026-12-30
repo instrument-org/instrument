@@ -1,6 +1,6 @@
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { atom, useAtom } from "jotai";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 
 /** One dismissal: when, and what it was about where the key alone does not say. */
 export type Dismissal =
@@ -26,20 +26,29 @@ export function useDismissals() {
   const { data } = useQuery(
     rpcClient.workspace.dismissals.live.list.experimental_liveOptions(),
   );
-  const [writtenHere, setWrittenHere] = useAtom(writtenHereAtom);
+  const writtenHere = useAtomValue(writtenHereAtom);
+  const dismiss = useDismiss();
+  return {
+    dismiss,
+    dismissals: data === undefined ? undefined : { ...data, ...writtenHere },
+  };
+}
+
+/**
+ * Writes a dismissal, for whoever only writes one: it reads none, so a
+ * dismissal written anywhere draws nothing of its caller again.
+ */
+export function useDismiss() {
+  const setWrittenHere = useSetAtom(writtenHereAtom);
   const { mutate } = useMutation(
     rpcClient.workspace.dismissals.set.mutationOptions(),
   );
-  const dismiss = (key: string, about?: string) => {
+  return (key: string, about?: string) => {
     const dismissal = {
       at: Date.now(),
       ...(about === undefined ? {} : { about }),
     };
     setWrittenHere((was) => ({ ...was, [key]: dismissal }));
     mutate({ dismissals: { [key]: dismissal } });
-  };
-  return {
-    dismiss,
-    dismissals: data === undefined ? undefined : { ...data, ...writtenHere },
   };
 }

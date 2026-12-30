@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { isInterruptedByClosing } from "../../constants";
@@ -14,10 +15,12 @@ import {
   kept,
   unkept,
 } from "../workspace-index";
-import { latestStep, ownMessages, type SessionRef } from "./activity";
+import { latestStep, type SessionRef } from "./activity";
+import { latestTurnMessages, messagesOfEnd } from "./latest-session";
 import { latestStepIn } from "./step-label";
 import { needsNamedIn } from "../parse-needs-block";
 import { sessionOfChat } from "../record-folders";
+import { isRestartedOn } from "./wake-event";
 
 /**
  * Where a task with no agent at work stands, read from its store alone, so it
@@ -80,7 +83,7 @@ type TaskStatusKind = z.output<typeof TaskStatusKindSchema>;
  * by the note that wakes the chat, so the two say the same thing.
  */
 export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
-  return endingIn(await ownMessages(ref));
+  return endingIn(await latestTurnMessages(ref));
 }
 
 /**
@@ -92,7 +95,7 @@ export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
 export async function cutShort(
   ref: SessionRef,
 ): Promise<TaskEnding | undefined> {
-  return cutShortIn(await ownMessages(ref));
+  return cutShortIn(await latestTurnMessages(ref));
 }
 
 /**
@@ -104,6 +107,13 @@ export function appClosedLine(step: string | undefined): string {
   return step
     ? `The app closed while ${asClause(step)}`
     : "The app closed before it finished";
+}
+
+/** The line for a turn chats restarting ended, with the app open throughout, as `appClosedLine` says the app's closing. */
+export function restartedLine(step: string | undefined): string {
+  return step
+    ? `${APP_NAME} ran into a problem while ${asClause(step)}`
+    : `${APP_NAME} ran into a problem before it finished`;
 }
 
 /**
@@ -243,18 +253,23 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
     inherited: false,
     live: false,
   });
-  const transcript = messages.isOk() ? messages.value : [];
+  const turns = await ChatReads.turns(ref);
+  const transcript = messagesOfEnd(messages.unwrapOr([]), turns.unwrapOr([]));
   const session = await ChatReads.session(ref);
-  const settle = messages.isOk() && session.isOk() ? kept : unkept;
+  const settle =
+    messages.isOk() && turns.isOk() && session.isOk() ? kept : unkept;
   // Ahead of the rest: a turn the app's quitting cut off may have said words
   // or asked something on an earlier step, and neither is where it ended.
   if (
     (session.isOk() && session.value.stoppedBy === "app") ||
     endedByAppClosing(transcript)
   ) {
+    const step = latestStepIn(transcript);
     return settle({
       kind: "failed",
-      line: appClosedLine(latestStepIn(transcript)),
+      line: endedByRestart(transcript)
+        ? restartedLine(step)
+        : appClosedLine(step),
     });
   }
   // Read whole and cut after: the line is chosen from the reply's shape, and a
@@ -289,4 +304,14 @@ function endedByAppClosing(messages: SessionMessage.WithParts[]): boolean {
       (part) => "errorText" in part && isInterruptedByClosing(part.errorText),
     ) ?? false
   );
+}
+
+/**
+ * Whether what cut the last turn off was chats restarting, with the app open
+ * throughout (`isRestartedOn`), whether or not the task was marked stopped
+ * by the app since, as the chat's note on a crash marks it.
+ */
+export function endedByRestart(messages: SessionMessage.WithParts[]): boolean {
+  const last = messages.findLast((message) => message.role === "assistant");
+  return last !== undefined && isRestartedOn(last);
 }

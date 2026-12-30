@@ -1,5 +1,6 @@
 import { type BookmarkOp } from "@/shared/bookmarks";
 import {
+  type BookmarkAsk,
   type ChatState,
   type LayoutTab,
   type ListedGroup,
@@ -44,11 +45,13 @@ const AGENTS_OWN = {
 
 /**
  * Every change a window can make to its tabs, groups and bookmarks, answered
- * by the agent's window action (`WindowTabAction["kind"]`) that makes it.
+ * by the agent's window action (`WindowTabAction["kind"]`) or its change to
+ * the bookmarks (`BookmarkAsk["type"]`) that makes it.
  */
 export const WINDOW_CHANGE_ANSWERS = {
   addPages: AGENTS_OWN,
-  adoptPageBesideChat: "adopt",
+  adoptPageBesideChat: "show",
+  arriveAt: "show",
   // Tab by tab: History reopens a side whole.
   closeSide: "close",
   closeTab: "close",
@@ -60,6 +63,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   handOverBeside: "handOver",
   joinSides: "joinSides",
   keepPageWithNoGroup: AGENTS_OWN,
+  linkedOver: FOLLOWING,
   pageBackToNoGroup: AGENTS_OWN,
   // Each side's tabs moved to the other side.
   swapSides: "moveTabs",
@@ -121,13 +125,16 @@ export const WINDOW_CHANGE_ANSWERS = {
     not: "the side panel open or closed, which is the person’s to choose",
   },
 
-  "bookmark.add": "addBookmark",
-  "bookmark.addFolder": "changeBookmarks",
-  "bookmark.move": "changeBookmarks",
-  "bookmark.remove": "changeBookmarks",
-  "bookmark.rename": "changeBookmarks",
-  "bookmark.setUrl": "changeBookmarks",
-} as const satisfies Record<WindowChange, AgentAnswer<WindowTabAction["kind"]>>;
+  "bookmark.add": "bookmarks.add",
+  "bookmark.addFolder": "bookmarks.newFolder",
+  "bookmark.move": "bookmarks.move",
+  "bookmark.remove": "bookmarks.remove",
+  "bookmark.rename": "bookmarks.rename",
+  "bookmark.setUrl": "bookmarks.setUrl",
+} as const satisfies Record<
+  WindowChange,
+  AgentAnswer<WindowTabAction["kind"] | `bookmarks.${BookmarkAsk["type"]}`>
+>;
 
 /**
  * What a sidebar row shows: the fields of its lines (`RowLines`) but the

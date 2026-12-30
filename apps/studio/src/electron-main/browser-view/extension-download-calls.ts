@@ -2,15 +2,17 @@ import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { app, type Extension, type Session, shell } from "electron";
 import { type ElectronChromeExtensions } from "electron-chrome-extensions";
-import fs from "node:fs";
 import { z } from "zod";
 
 import {
   allDownloads,
   cancelDownload,
+  isDownloadThere,
+  lookForDownloads,
   removeDownloads,
   watchDownloads,
 } from "./download-list";
+import { noteDownloadFileGone } from "./download-files";
 import { downloadForExtension } from "./downloads";
 import {
   type ChromeDownload,
@@ -80,8 +82,6 @@ export function answerDownloadCalls(
   const madeBy = new Map<string, { id: string; name: string }>();
   // What each download's server said it is, which only its transfer knows.
   const mimes = new Map<string, string>();
-  // Whether each finished download's file was there when last looked for.
-  const existing = new Map<string, boolean>();
 
   const numberOf = (listId: string) => {
     let number = numbers.get(listId);
@@ -93,8 +93,8 @@ export function answerDownloadCalls(
     return number;
   };
 
-  /** The list as extensions read it, oldest first; `look` checks each file again. */
-  const read = (look: boolean): ChromeDownload[] =>
+  /** The list as extensions read it, oldest first, each file there or not as last known. */
+  const read = (): ChromeDownload[] =>
     allDownloads()
       .filter((download) => download.agent !== true)
       .toReversed()
@@ -102,17 +102,10 @@ export function answerDownloadCalls(
         if (download.running) {
           mimes.set(download.id, download.running.getMimeType());
         }
-        let exists = false;
-        if (download.state === "completed" && download.path !== null) {
-          const known = existing.get(download.id);
-          exists =
-            !look && known !== undefined ? known : fs.existsSync(download.path);
-          existing.set(download.id, exists);
-        }
         const by = madeBy.get(download.id);
         return toChromeDownload(download, {
           ...(by ? { by } : {}),
-          exists,
+          exists: isDownloadThere(download),
           id: numberOf(download.id),
           live: {
             mime: mimes.get(download.id) ?? "",
@@ -129,9 +122,9 @@ export function answerDownloadCalls(
     }
   };
 
-  let known = new Map(read(true).map((download) => [download.id, download]));
+  let known = new Map(read().map((download) => [download.id, download]));
   const tellChanges = () => {
-    const now = new Map(read(false).map((download) => [download.id, download]));
+    const now = new Map(read().map((download) => [download.id, download]));
     for (const [id, download] of now) {
       const before = known.get(id);
       const delta = before && downloadDelta(before, download);
@@ -227,9 +220,11 @@ export function answerDownloadCalls(
     });
   });
 
-  answer("search", (_event, query) =>
-    searchDownloads(read(true), DownloadQuerySchema.parse(query ?? {})),
-  );
+  answer("search", async (_event, query) => {
+    const asked = DownloadQuerySchema.parse(query ?? {});
+    await lookForDownloads();
+    return searchDownloads(read(), asked);
+  });
 
   answer("pause", (_event, id) => {
     const item = downloadOf(id).running;
@@ -276,11 +271,10 @@ export function answerDownloadCalls(
     await openPathOnComputer(app.getPath("downloads"));
   });
 
-  answer("erase", (_event, query) => {
-    const erased = searchDownloads(
-      read(true),
-      DownloadQuerySchema.parse(query ?? {}),
-    ).flatMap(({ id }) => {
+  answer("erase", async (_event, query) => {
+    const asked = DownloadQuerySchema.parse(query ?? {});
+    await lookForDownloads();
+    const erased = searchDownloads(read(), asked).flatMap(({ id }) => {
       const download = downloadOf(id);
       if (download.running) {
         return [];
@@ -292,12 +286,13 @@ export function answerDownloadCalls(
   });
 
   answer("removeFile", async (_event, id) => {
+    await lookForDownloads();
     const { download, path } = savedFileOf(id);
-    if (fs.existsSync(path)) {
+    if (isDownloadThere(download)) {
       // An extension can ask with no press behind it, which nothing here tells.
       await trashAndLocate(path, { mayPrompt: false });
     }
-    existing.set(download.id, false);
+    noteDownloadFileGone(download.id);
     queueMicrotask(tellChanges);
   });
 

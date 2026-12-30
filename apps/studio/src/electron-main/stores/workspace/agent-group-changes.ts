@@ -5,7 +5,8 @@ import {
   type ProjectWellCommand,
 } from "@/shared/project-wells";
 import { plainGroupName } from "@instrument-org/shared";
-import { type WindowTabRequest } from "@instrument-org/workspace/electron";
+import { type Refused } from "@instrument-org/workspace/schemas";
+import { type TabAct } from "@instrument-org/workspace/tabs";
 
 /**
  * The change an agent asks of a tab group's own record, read from the tabs
@@ -17,17 +18,17 @@ import { type WindowTabRequest } from "@instrument-org/workspace/electron";
 export function agentGroupChange(
   state: WindowTabs,
   action: Extract<
-    WindowTabRequest["action"],
+    TabAct,
     { kind: "joinSides" | "nameGroup" | "pinGroup" | "setGroupProject" }
   >,
-): { command: TabCommand; wells?: ProjectWellCommand } | { error: string } {
+): { command: TabCommand; wells?: ProjectWellCommand } | Refused {
   const { group } = action;
   if (!state.tabs.some((tab) => tab.group === group)) {
-    return { error: `no tab group ${group} is open.` };
+    return { refused: `no tab group ${group} is open.` };
   }
   if (action.kind === "joinSides") {
     return groupLayoutOf(state, group).sides.length < 2
-      ? { error: `the tab group ${group} is one side already.` }
+      ? { refused: `the tab group ${group} is one side already.` }
       : { command: { args: [group], op: "joinSides" } };
   }
   if (action.kind === "setGroupProject") {

@@ -18,11 +18,12 @@ import {
   ChatRecords,
   installChatRecords,
 } from "../src/lib/records/chat-records";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installForScript } from "./lib/install-for-script";
+import { workspacePlaces } from "../src/lib/workspace-places";
 import { ChatDirSchema } from "../src/schemas/paths";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { chatFolderInWorkspace } from "./lib/loose-chat-folder";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { createStubPlaces } from "./lib/stub-places";
 import { workspaceOfRecord } from "./lib/workspace-of-record";
 
 const { positionals, values } = parseArgs({
@@ -73,11 +74,11 @@ const rootDir = workspaceOfRecord(dir);
 
 const folderName = path.basename(dir);
 const id = ChatIdSchema.parse(folderName);
-const workspaceConfig = createStubWorkspaceConfig({
+const places = createStubPlaces({
   rootDir,
   tasksDir: path.join(rootDir, TASKS_DIR_NAME),
 });
-setWorkspaceConfig(workspaceConfig);
+installForScript(places);
 // The index passes over a log still only in the cloud (iCloud Drive), and
 // would then know no chat by this id; reading the named chat's own session
 // brings its log down first.
@@ -87,8 +88,8 @@ await loadChatIndex();
 // it opens; this script opens none, so it puts its own there. It only reads.
 installChatRecords(
   new ChatRecords({
-    app: workspaceConfig.appVersion,
-    device: workspaceConfig.deviceId,
+    app: workspacePlaces().appVersion,
+    device: workspacePlaces().deviceId,
     dirOf: chatDir,
   }),
 );

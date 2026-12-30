@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AbsolutePathSchema } from "../../schemas/paths";
+import { AbsolutePathSchema, ChatDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { WINDOW_ID } from "../../schemas/window-id";
@@ -20,6 +20,8 @@ const world = vi.hoisted(() => ({
 
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
+  chatDir: () => ChatDirSchema.parse(path.resolve(path.sep, "chat-reach")),
+  recordsDir: () => ChatDirSchema.parse(path.resolve(path.sep, "chat-reach")),
   sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({
@@ -33,7 +35,7 @@ vi.mock(import("./projects"), async (importOriginal) => ({
 }));
 vi.mock(import("../permissions/rules"), async (importOriginal) => ({
   ...(await importOriginal()),
-  readPermissionSettings: () =>
+  readablePermissionSettings: () =>
     Promise.resolve({
       apps: [],
       chats: {},
@@ -124,6 +126,20 @@ describe("folderReach", () => {
     // The sent folder and the project's copy of it are one folder.
     expect(mounts.slice(2)).toEqual([elsewhere, recipes]);
   });
+
+  it.runIf(process.platform === "darwin")(
+    "reaches a folder sent and in the project once, by either spelling of its accents",
+    async () => {
+      world.projects = [project("Cooking", ["/Volumes/Cafe\u0301"])];
+      world.tagged = "top_Cooking";
+
+      const mounts = await reach(
+        granted({ at: 1, path: "/Volumes/Caf\u00E9" }),
+      );
+
+      expect(mounts.slice(2)).toEqual(["/Volumes/Caf\u00E9"]);
+    },
+  );
 
   // A project's folder arrives after the folders already sent.
   it("puts a project's folder after the folders sent, namesakes included", async () => {

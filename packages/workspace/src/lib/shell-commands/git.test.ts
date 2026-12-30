@@ -25,7 +25,7 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import { gitBinaryPath, gitSubprocessEnv } from "../git";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { hostPathOf, shellPath } from "../workspace-fs-layout";
 import { collapseProgress } from "./exec-shim";
 import { createGitCommand, withoutStatPadding } from "./git";
@@ -70,11 +70,14 @@ const ctxIn = (cwd: string) =>
     stdin: EMPTY_BYTES,
   });
 
+/** No program here is an app's own command line. */
+const askAppCommandGate = () => Promise.resolve(undefined);
+
 describe("createGitCommand arg policy", () => {
   const chatDir = path.join(MOCK_WORKSPACE_DIRS.chats, "git-policy");
-  const chatId = createMockChatConfigForDir(chatDir);
+  const { chatId } = createMockChatConfigForDir(chatDir);
   const layout = chatLayout(chatId);
-  const command = createGitCommand({ layout, chatId });
+  const command = createGitCommand({ askAppCommandGate, layout, chatId });
   const mockCtx = ctxIn(layout.chat.shellRoot);
   // The later blocks point the workspace elsewhere as they are collected.
   beforeAll(() => {
@@ -192,6 +195,7 @@ describe("createGitCommand arg policy", () => {
       mkdirSync(path.join(home, "proj"));
       writeFileSync(path.join(home, "notes.txt"), "");
       const homeCommand = createGitCommand({
+        askAppCommandGate,
         chatId,
         layout: {
           ...layout,
@@ -225,9 +229,10 @@ describe("createGitCommand", () => {
     "git-smoke",
   );
   mkdirSync(dir, { recursive: true });
-  const smokeChatId = createMockChatConfigForDir(dir);
+  const { chatId: smokeChatId } = createMockChatConfigForDir(dir);
   const smokeLayout = chatLayout(smokeChatId);
   const command = createGitCommand({
+    askAppCommandGate,
     layout: smokeLayout,
     chatId: smokeChatId,
   });
@@ -345,30 +350,24 @@ describe("createGitCommand", () => {
   });
 
   it("runs a hook with what has the app's `node` run as Node", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
     });
-    try {
-      await command.execute(["init", "-q", "work/hook"], mockCtx);
-      const hook = path.join(dir, "work/hook/.git/hooks/pre-commit");
-      writeFileSync(
-        hook,
-        '#!/bin/sh\nprintf %s "$ELECTRON_RUN_AS_NODE" > hook-env\n',
-      );
-      chmodSync(hook, 0o755);
-      const commit = await command.execute(
-        ["-C", "work/hook", "commit", "--allow-empty", "-qm", "x"],
-        mockCtx,
-      );
-      expect(commit.exitCode).toBe(0);
-      expect(readFileSync(path.join(dir, "work/hook/hook-env"), "utf8")).toBe(
-        "1",
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    await command.execute(["init", "-q", "work/hook"], mockCtx);
+    const hook = path.join(dir, "work/hook/.git/hooks/pre-commit");
+    writeFileSync(
+      hook,
+      '#!/bin/sh\nprintf %s "$ELECTRON_RUN_AS_NODE" > hook-env\n',
+    );
+    chmodSync(hook, 0o755);
+    const commit = await command.execute(
+      ["-C", "work/hook", "commit", "--allow-empty", "-qm", "x"],
+      mockCtx,
+    );
+    expect(commit.exitCode).toBe(0);
+    expect(readFileSync(path.join(dir, "work/hook/hook-env"), "utf8")).toBe(
+      "1",
+    );
   });
 
   it("keeps core.longpaths on against a repo that turns it off", async () => {
@@ -441,7 +440,7 @@ describe("createGitCommand over folder mounts", () => {
   let inChat: ReturnType<typeof ctxIn>;
 
   beforeAll(async () => {
-    const mountedChatId = createMockChatConfigForDir(chatRoot);
+    const { chatId: mountedChatId } = createMockChatConfigForDir(chatRoot);
     const layout = chatLayout(mountedChatId, {
       repo: {
         access: "read-only",
@@ -454,7 +453,11 @@ describe("createGitCommand over folder mounts", () => {
         path: ChatDirSchema.parse(workDir),
       },
     });
-    command = createGitCommand({ layout, chatId: mountedChatId });
+    command = createGitCommand({
+      askAppCommandGate,
+      layout,
+      chatId: mountedChatId,
+    });
     inChat = ctxIn(layout.chat.shellRoot);
     // Seeded with the real binary directly.
     for (const dir of [repoDir, workDir]) {

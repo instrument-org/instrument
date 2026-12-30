@@ -15,7 +15,8 @@ import {
   MAX_COMMAND_RUN_ROWS,
   withCommandRuns,
 } from "./shell-commands/command-runs";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * What a bash call records as having answered each command
@@ -47,21 +48,15 @@ const SCRIPT = [
 const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 function configure(config: { outside?: boolean; uutilsDir?: string }) {
-  const {
-    uutilsDir: _,
-    uutilsOutsideSandbox: __,
-    ...rest
-  } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...rest,
-    ...(config.uutilsDir === undefined
-      ? {}
-      : { uutilsDir: AbsolutePathSchema.parse(config.uutilsDir) }),
-    ...(config.outside === undefined
-      ? {}
-      : { uutilsOutsideSandbox: config.outside }),
+  usePlaces({
+    uutilsDir:
+      config.uutilsDir === undefined
+        ? undefined
+        : AbsolutePathSchema.parse(config.uutilsDir),
+    uutilsOutsideSandbox: config.outside,
   });
 }
 
@@ -72,7 +67,7 @@ function configure(config: { outside?: boolean; uutilsDir?: string }) {
  */
 async function runsOf(command: string) {
   const runs = new CommandRuns();
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const result = await withCommandRuns(runs, () =>
     bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
   );
@@ -93,7 +88,9 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "chats", "command-runs");
   await fs.mkdir(chatRoot, { recursive: true });
   await fs.writeFile(path.join(chatRoot, "a"), "b\na\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {
@@ -335,7 +332,7 @@ describe("CommandRuns", () => {
       { count: 3, name: "cat", source: "builtin" },
       { count: 1, name: "jobs", source: "instrument" },
     ];
-    runs.setRemote(remote);
+    runs.setRemote(remote, []);
     expect(runs.rows()).toEqual([
       { count: 3, name: "cat", source: "builtin" },
       { count: 2, name: "jobs", source: "instrument" },
@@ -348,9 +345,10 @@ describe("CommandRuns", () => {
     runs.record(find);
     runs.record(find);
     runs.recordFailure(find, 2, "no such file");
-    runs.setRemote([
-      { ...find, count: 1, exitCode: 1, failed: 1, stderr: "denied" },
-    ]);
+    runs.setRemote(
+      [{ ...find, count: 1, exitCode: 1, failed: 1, stderr: "denied" }],
+      [],
+    );
     expect(runs.rows()).toEqual([
       { ...find, count: 3, exitCode: 2, failed: 2, stderr: "no such file" },
     ]);
@@ -376,7 +374,7 @@ it.each([
   ["f() { cat a; }; f", ["cat", "f"]],
   ["[[ -f a ]] && (( 1 )) && echo a", ["echo"]],
 ])("names the commands in %s", async (command, commands) => {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const { metadata } = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });

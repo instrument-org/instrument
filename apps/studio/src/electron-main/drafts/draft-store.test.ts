@@ -4,7 +4,7 @@ import {
   type DraftsSnapshot,
   isLeftEmpty,
 } from "@/shared/drafts";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -29,6 +29,8 @@ const CHAT = "2026-10-19-what-s-my-latest-tweet" as ChatId;
  */
 const DAY = Date.parse("2026-10-19T12:00:00.000Z");
 
+/** The folder the workspace is in, as an external disk's top is. */
+let disk: string;
 let root: string;
 /** Where the test's Trash is, outside the workspace. */
 let trashDir: string;
@@ -36,16 +38,22 @@ let trashDir: string;
 let mayPromptFor: Record<string, boolean>;
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  disk = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  root = path.join(disk, "Instrument");
+  fs.mkdirSync(path.dirname(identityFile()), { recursive: true });
+  fs.writeFileSync(identityFile(), "{}");
   mayPromptFor = {};
   trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-trash-"));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  fs.rmSync(root, { force: true, recursive: true });
+  fs.rmSync(disk, { force: true, recursive: true });
   fs.rmSync(trashDir, { force: true, recursive: true });
 });
+
+/** The workspace's own record, which says its folder is there. */
+const identityFile = () => path.join(root, ".instrument", "workspace.json");
 
 /** What went to the Trash, by name. */
 const trashed = () => fs.readdirSync(trashDir).toSorted();
@@ -86,14 +94,16 @@ async function open() {
   return { apply, onDiskFull, store, told };
 }
 
-/** Every file under the workspace, by its path there. */
+type Store = Awaited<ReturnType<typeof open>>["store"];
+
+/** Every file under the workspace but its own record, by its path there. */
 function tree(): string[] {
   return fs
     .readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(root, path.join(entry.parentPath, entry.name)),
-    )
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => file !== identityFile())
+    .map((file) => path.relative(root, file))
     .toSorted();
 }
 
@@ -136,7 +146,7 @@ describe("a window's ops", () => {
     const { apply, store } = await open();
     apply({ draft: draft("a"), type: "create" });
     const pasted = await store.stage({
-      content: Buffer.from("png").toString("base64"),
+      content: Buffer.from("png"),
       draftId: "a",
       itemId: "i",
       name: "image.png",
@@ -241,7 +251,7 @@ describe("a window's ops", () => {
       type: "create",
     });
     const pasted = await store.stage({
-      content: Buffer.from("png").toString("base64"),
+      content: Buffer.from("png"),
       draftId: "a",
       itemId: "i",
       name: "image.png",
@@ -416,6 +426,15 @@ describe("a window's ops", () => {
 
     apply({ at: DAY, chatId: CHAT, id: "a", type: "claim", words: "hi" });
     expect(store.snapshot().unsentAsks).toBeUndefined();
+
+    // Claimed again for a second try, which fails too.
+    apply(
+      { id: "a", type: "release" },
+      { at: DAY + 1, chatId: CHAT, id: "a", type: "claim", words: "hi" },
+    );
+    expect(store.snapshot().unsentAsks).toBeUndefined();
+    apply({ id: "a", type: "release" });
+    expect(store.snapshot().unsentAsks).toEqual(["a"]);
   });
 
   it("keep front matter another program left", async () => {
@@ -715,6 +734,178 @@ describe("what the folder has that the store has not read yet", () => {
   });
 });
 
+describe("the workspace's folder going away", () => {
+  it("keeps every draft and the words typed meanwhile, and saves them once it is back", async () => {
+    const { apply, store } = await open();
+    const words = () => store.snapshot().drafts.map((entry) => entry.words);
+    apply(
+      { draft: draft("a", { words: "Plan" }), type: "create" },
+      { draft: draft("b", { words: "Buy paint" }), type: "create" },
+    );
+
+    // As a disk unplugged, and then made again at the same path by what else
+    // the app writes in the workspace.
+    fs.renameSync(root, `${root} away`);
+    fs.mkdirSync(path.join(root, ".instrument", "devices"), {
+      recursive: true,
+    });
+    apply({
+      at: DAY,
+      id: "a",
+      set: { words: "Plan the trip" },
+      type: "update",
+    });
+    await store.reconcile();
+    expect(words()).toEqual(["Plan the trip", "Buy paint"]);
+
+    fs.rmSync(root, { recursive: true });
+    fs.renameSync(`${root} away`, root);
+    await store.reconcile();
+    expect(words()).toEqual(["Plan the trip", "Buy paint"]);
+    store.saveUnsaved();
+    expect(read()).toContain("Plan the trip");
+  });
+
+  /** A draft saying "Plan", with "Plan the trip" typed in it while the folder is away. */
+  async function typedWhileAway() {
+    const opened = await open();
+    opened.apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+    fs.renameSync(root, `${root} away`);
+    opened.apply({
+      at: DAY,
+      id: "a",
+      set: { words: "Plan the trip" },
+      type: "update",
+    });
+    return opened;
+  }
+
+  it.each([
+    ["the next look at the folder", (store: Store) => store.reconcile()],
+    ["the next save", (store: Store) => Promise.resolve(store.saveUnsaved())],
+  ])(
+    "keeps the words typed and those another computer wrote meanwhile, at %s",
+    async (_when, back) => {
+      const { store } = await typedWhileAway();
+      fs.renameSync(`${root} away`, root);
+      fs.writeFileSync(fileOf(), read().replace("Plan", "Plan B"));
+
+      await back(store);
+
+      expect(store.snapshot().drafts.map((entry) => entry.words)).toEqual([
+        "Plan the trip",
+      ]);
+      expect(read()).toContain("Plan the trip");
+      expect(
+        fs.readFileSync(fileOf().replace("DRAFT.md", "DRAFT 2.md"), "utf8"),
+      ).toContain("Plan B");
+    },
+  );
+
+  it("leaves what another computer wrote under its own name while the disk has no room for the words typed", async () => {
+    const { store } = await typedWhileAway();
+    fs.renameSync(`${root} away`, root);
+    fs.writeFileSync(fileOf(), read().replace("Plan", "Plan B"));
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
+      throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+    });
+
+    await store.reconcile();
+    await store.reconcile();
+    write.mockRestore();
+
+    expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(read()).toContain("Plan B");
+    expect(store.snapshot().drafts.map((entry) => entry.words)).toEqual([
+      "Plan the trip",
+    ]);
+    store.saveUnsaved();
+    expect(read()).toContain("Plan the trip");
+  });
+
+  it("keeps the words typed when the draft's folder has another name once it is back", async () => {
+    const { store } = await typedWhileAway();
+    fs.renameSync(`${root} away`, root);
+    fs.renameSync(path.dirname(fileOf()), path.dirname(fileOf("Trip")));
+
+    await store.reconcile();
+
+    expect(store.snapshot().drafts.map((entry) => entry.words)).toEqual([
+      "Plan the trip",
+    ]);
+    expect(tree()).toEqual([".instrument/drafts/Trip/DRAFT.md"]);
+    expect(read("Trip")).toContain("Plan the trip");
+  });
+
+  it("says a draft is not saved until it is, or has nothing in it", async () => {
+    const { apply, store } = await typedWhileAway();
+    expect(store.hasUnsaved()).toBe(true);
+    fs.renameSync(`${root} away`, root);
+    store.saveUnsaved();
+    expect(store.hasUnsaved()).toBe(false);
+
+    fs.renameSync(root, `${root} away`);
+    apply({ draft: draft("b", { words: "Buy paint" }), type: "create" });
+    expect(store.hasUnsaved()).toBe(true);
+    apply({ at: DAY, id: "b", set: { words: "" }, type: "update" });
+    expect(store.hasUnsaved()).toBe(false);
+  });
+
+  it("takes a draft thrown away meanwhile out of the folder once it is back", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+    fs.renameSync(root, `${root} away`);
+    apply({ id: "a", type: "remove" });
+    fs.renameSync(`${root} away`, root);
+
+    await store.reconcile();
+
+    expect(store.snapshot().drafts).toEqual([]);
+    expect(tree()).toEqual([]);
+  });
+});
+
+describe("a draft whose file is gone", () => {
+  it("stays while it has words not saved yet, and is saved again", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
+      throw Object.assign(new Error("I/O error"), { code: "EIO" });
+    });
+    apply({
+      at: DAY,
+      id: "a",
+      set: { words: "Plan the trip" },
+      type: "update",
+    });
+    write.mockRestore();
+    fs.rmSync(path.dirname(fileOf()), { recursive: true });
+
+    await store.reconcile();
+    store.saveUnsaved();
+
+    expect(store.snapshot().drafts.map((entry) => entry.id)).toEqual(["a"]);
+    expect(read()).toContain("Plan the trip");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "stays while its folder can't be looked in",
+    async () => {
+      const { apply, store } = await open();
+      apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+      const dir = path.dirname(fileOf());
+      fs.chmodSync(dir, 0o000);
+      try {
+        await store.reconcile();
+      } finally {
+        fs.chmodSync(dir, 0o755);
+      }
+
+      expect(store.snapshot().drafts.map((entry) => entry.id)).toEqual(["a"]);
+    },
+  );
+});
+
 describe("a sync engine's conflict copy", () => {
   /** A draft, and a copy of its file beside it under a conflict copy's name. */
   async function copied(name: string) {
@@ -779,7 +970,7 @@ describe("a sync engine's conflict copy", () => {
 });
 
 describe("a paste into a draft", () => {
-  const PNG = Buffer.from("not really a png").toString("base64");
+  const PNG = Buffer.from("not really a png");
 
   it("lands in the draft's own folder, made for it, the second of one name numbered", async () => {
     const { apply, store } = await open();
@@ -993,6 +1184,203 @@ describe("a paste into a draft", () => {
   });
 });
 
+describe("a file copied into a draft", () => {
+  /** A store with a draft, and a file outside the workspace to copy into it. */
+  async function lent() {
+    const opened = await open();
+    opened.apply({ draft: draft("c1", { words: "see this" }), type: "create" });
+    const from = path.join(disk, "IMG_1.mov");
+    fs.writeFileSync(from, "a video");
+    const stage = () =>
+      opened.store.stage({
+        content: { path: from },
+        draftId: "c1",
+        itemId: "a",
+        name: "IMG_1.mov",
+      });
+    return { ...opened, from, stage };
+  }
+
+  it("is in the draft's folder, its original where it was, and is not copied again for a box drawn again", async () => {
+    const { from, stage } = await lent();
+    const copyFile = vi.spyOn(fs.promises, "copyFile");
+    const [first, again] = await Promise.all([stage(), stage()]);
+    expect(fs.readFileSync(from, "utf8")).toBe("a video");
+    // Its owner deletes it.
+    fs.rmSync(from);
+    const later = await stage();
+
+    expect([again, later]).toEqual([first, first]);
+    expect(copyFile).toHaveBeenCalledOnce();
+    expect(path.relative(root, first.path)).toBe(
+      path.join(".instrument", "drafts", "2026-10-19", "IMG_1.mov"),
+    );
+    expect(first.size).toBe(7);
+  });
+
+  it("keeps a name as long as a file's name can be", async () => {
+    const { from, store } = await lent();
+    const name = `${"a".repeat(251)}.mov`;
+    const { path: at } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name,
+    });
+    expect(path.basename(at)).toBe(name);
+  });
+
+  it("stays a file when it has a draft's name", async () => {
+    const { from, store } = await lent();
+    const { path: at } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name: "DRAFT.md",
+    });
+    await store.reconcile();
+    expect(store.snapshot().drafts).toMatchObject([
+      { id: "c1", inFolder: [{ kind: "file", path: at }] },
+    ]);
+  });
+
+  it("is the draft's after a relaunch even with a name system files have", async () => {
+    const { apply, from, store } = await lent();
+    const { path: at, size } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name: ".env",
+    });
+    const env = { mediaType: "text/plain", name: ".env", path: at, size };
+    apply({
+      at: DAY,
+      id: "c1",
+      items: [{ kind: "file", ...env }],
+      type: "attach",
+    });
+    // One nobody gave the draft.
+    fs.writeFileSync(path.join(path.dirname(at), ".DS_Store"), "");
+
+    const { store: next } = await open();
+    const paths = (items: Draft["attached"]) => items?.map((item) => item.path);
+    const [found] = next.snapshot().drafts;
+    expect(paths(found?.attached)).toEqual([at]);
+    expect(paths(found?.inFolder)).toEqual([at]);
+  });
+
+  /** Runs `partway` as the next copy is being made, before it is whole. */
+  const duringCopy = (partway: () => Promise<void> | void) => {
+    const copy = fs.promises.copyFile;
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce(
+      async (from, to) => {
+        await partway();
+        await copy(from, to);
+      },
+    );
+  };
+
+  it("is on its draft while it is copied, through a look at the folder, and what the draft was given once it lands", async () => {
+    const { from, stage, store, told } = await lent();
+    const [before] = store.snapshot().drafts;
+    let partway: Draft | undefined;
+    duringCopy(async () => {
+      partway = store.snapshot().drafts[0];
+      // Another device's edit is taken in from the file.
+      fs.writeFileSync(fileOf(), read().replace("see this", "see that"));
+      await store.reconcile();
+      expect(store.snapshot().drafts).toMatchObject([
+        { copying: partway?.copying, words: "see that" },
+      ]);
+    });
+    const { path: at } = await stage();
+
+    expect(partway).toEqual({
+      ...before,
+      copying: [
+        {
+          from,
+          id: "a",
+          mediaType: "video/quicktime",
+          name: "IMG_1.mov",
+          size: 7,
+        },
+      ],
+      folder: path.dirname(at),
+    });
+    expect(read()).not.toContain(from);
+    // No window is told of the draft with neither, nor with both.
+    const states = told.flatMap(({ drafts: [each] }) =>
+      each === undefined
+        ? []
+        : [
+            `${each.copying?.length ?? 0} copying, ${each.attached?.length ?? 0} attached`,
+          ],
+    );
+    expect(states.slice(states.indexOf("1 copying, 0 attached"))).toEqual([
+      "1 copying, 0 attached",
+      "1 copying, 0 attached",
+      "0 copying, 1 attached",
+    ]);
+    expect(store.snapshot().drafts[0]?.attached).toMatchObject([
+      { kind: "file", name: "IMG_1.mov", path: at, size: 7 },
+    ]);
+  });
+
+  it("is its draft's last copy, as of now until it is whole and from then on as of then", async () => {
+    const { stage, store } = await lent();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(DAY);
+    expect(store.lastCopyAt("c1")).toBeUndefined();
+    duringCopy(() => {
+      clock.mockReturnValue(DAY + 1000);
+      expect(store.lastCopyAt("c1")).toBe(DAY + 1000);
+      clock.mockReturnValue(DAY + 2000);
+    });
+    await stage();
+    clock.mockReturnValue(DAY + 3000);
+    expect(store.lastCopyAt("c1")).toBe(DAY + 2000);
+  });
+
+  it("is not the draft's once the person takes it out partway through", async () => {
+    const { apply, stage, store } = await lent();
+    duringCopy(() => {
+      apply({ at: DAY, copies: ["a"], id: "c1", paths: [], type: "detach" });
+      expect(store.snapshot().drafts[0]).not.toHaveProperty("copying");
+    });
+    await stage();
+    expect(store.snapshot().drafts[0]).not.toHaveProperty("attached");
+  });
+
+  it("leaves nothing in the workspace when its draft is thrown away partway through", async () => {
+    const { apply, stage } = await lent();
+    const copy = fs.promises.copyFile;
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce(
+      async (from, to) => {
+        fs.writeFileSync(to as string, "a vi");
+        apply({ id: "c1", type: "remove" });
+        await copy(from, to);
+      },
+    );
+    await expect(stage()).rejects.toThrow("thrown away");
+    expect(tree()).toEqual([]);
+    expect(trashed()).toEqual(["IMG_1.mov"]);
+  });
+
+  it("leaves nothing behind when the disk fills partway through it, and says the disk is full", async () => {
+    const { onDiskFull, stage, store } = await lent();
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce((_from, to) => {
+      fs.writeFileSync(to as string, "a vi");
+      return Promise.reject(
+        Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }),
+      );
+    });
+    await expect(stage()).rejects.toThrow("ENOSPC");
+    expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(store.snapshot().drafts[0]).not.toHaveProperty("copying");
+    expect(onDiskFull).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a draft's folder as what goes with it", () => {
   /** A draft with words, on disk, and its folder. */
   async function written() {
@@ -1170,7 +1558,7 @@ describe("a file the app wrote into a draft's folder", () => {
     const opened = await open();
     opened.apply({ draft: draft("a", { words: "Compare" }), type: "create" });
     const { path: at } = await opened.store.stage({
-      content: SCRIPT.toString("base64"),
+      content: SCRIPT,
       draftId: "a",
       itemId: "guide-1",
       name: "prices.py",
@@ -1241,12 +1629,12 @@ describe("a draft that could not be written", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       // A file where the drafts folder goes, so none can be made in it.
-      const inTheWay = path.join(root, ".instrument");
+      const inTheWay = path.join(root, ".instrument", "drafts");
       fs.writeFileSync(inTheWay, "");
       apply({ draft: draft("a", { words: "First" }), type: "create" });
       apply({ at: DAY, id: "a", set: { words: "Second" }, type: "update" });
       vi.advanceTimersByTime(UNSAVED_RETRY_MS);
-      expect(tree()).toEqual([".instrument"]);
+      expect(tree()).toEqual([".instrument/drafts"]);
 
       fs.rmSync(inTheWay);
       vi.advanceTimersByTime(UNSAVED_RETRY_MS);

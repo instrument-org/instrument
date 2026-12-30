@@ -5,7 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type AbsolutePath } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
 import { venvSitePackages } from "../uv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { SCRIPT_CHANNEL_ENV } from "./channel";
 import { replaceFileIn, writeRuntimeFile } from "./runtime-file";
 
@@ -473,7 +473,7 @@ def __dir__():
 
 /** The folders the module and the bare interpreter's \`sitecustomize\` are written to. */
 function pythonRuntimeDirs() {
-  const preload = runtimeLayout(getWorkspaceConfig().runtimeDir).preload;
+  const preload = runtimeLayout(workspacePlaces().runtimeDir).preload;
   return {
     modules: path.join(preload, "python"),
     site: path.join(preload, "python-site"),

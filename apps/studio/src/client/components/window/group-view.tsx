@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import {
@@ -11,11 +12,8 @@ import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
-import {
-  sidebarOpenAtom,
-  sidebarWidthAtom,
-  sidePanelWidthAtom,
-} from "@/client/atoms/tab-groups";
+import { sidebarOpenAtom, sidePanelWidthAtom } from "@/client/atoms/tab-groups";
+import { sidebarLayoutWidthAtom } from "@/client/atoms/window";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
 import { usePointerHold } from "@/client/lib/page-pointer";
@@ -113,7 +111,7 @@ import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
 import { dragAtom } from "./drag/session";
-import { heldTabsOf, tabsOfHeldGroup } from "./drag/held-tabs";
+import { heldTabsOf, tabsOfHeldGroup, tabsOfHeldSide } from "./drag/held-tabs";
 import { useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
@@ -122,6 +120,7 @@ import {
   type GroupLayout,
   type GroupSide,
   chatSideOfTwo,
+  groupLayoutOf,
   selectedTabIn,
   sizedAs,
 } from "@/shared/window/tab-model";
@@ -369,7 +368,6 @@ function GroupSides({
   const isTwo = layout.sides.length === 2;
   const sidePanel = useSidePanel(group);
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
-  const sidebarWidth = useAtomValue(sidebarWidthAtom);
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom);
   const setSidesResizing = useSetAtom(sidesResizingAtom);
   // The gutter dragged past a side's floor pushes the rail beyond it shut,
@@ -412,7 +410,11 @@ function GroupSides({
           ? nextUpAfter(lone.tabs, held.id, state.openers ?? NO_OPENERS)
           : lone?.tabs.find((tab) => tab.id === lone.up);
       const { front } =
-        held.kind === "group" ? tabsOfHeldGroup(held, state) : {};
+        held.kind === "group"
+          ? tabsOfHeldGroup(held, state)
+          : held.kind === "side"
+            ? tabsOfHeldSide(held, groupLayoutOf(state, held.group))
+            : {};
       const [brought] =
         front === undefined
           ? heldTabsOf(held, state.tabs)
@@ -427,9 +429,7 @@ function GroupSides({
               ? chatSideOfTwo(made, beside)
               : chatSideOfTwo(beside, made),
           room: row,
-          // A split closed before leaves the group the share it had.
-          share: own?.share,
-          sideWidth: own?.sideWidth,
+          share: undefined,
         }),
         row,
       );
@@ -1077,7 +1077,9 @@ function GroupSides({
                   ? {
                       at: gutterPushesAt({
                         leftRail:
-                          isUp && isSidebarOpen ? sidebarWidth : undefined,
+                          isUp && isSidebarOpen
+                            ? store.get(sidebarLayoutWidthAtom)
+                            : undefined,
                         rightRail:
                           isUp && sidePanel.isOpen && !sidePanel.showsExtension
                             ? sidePanelWidth
@@ -1433,7 +1435,7 @@ const SideCard = memo(function SideCard({
     if (!card || !(now instanceof HTMLElement)) {
       return false;
     }
-    if (now.tagName === "WEBVIEW") {
+    if (isPageElement(now)) {
       const target = pageHoldingKeyboard();
       if (target === null) {
         return false;
@@ -1941,6 +1943,12 @@ function SideGripper({
   side: 0 | 1;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  // The press closes an open menu before the click arrives.
+  const wasOpenAtPress = useRef(false);
+  const toggle = () => {
+    setIsOpen(!wasOpenAtPress.current);
+    wasOpenAtPress.current = false;
+  };
   return (
     // Not modal, so a click into a web page while it is up lands there.
     <DropdownMenu modal={false} onOpenChange={setIsOpen} open={isOpen}>
@@ -1953,12 +1961,10 @@ function SideGripper({
               "touch-none [-webkit-app-region:no-drag]",
             )}
             data-side-gripper=""
-            onClick={() => {
-              setIsOpen(!isOpen);
-            }}
+            onClick={toggle}
             onContextMenu={(event) => {
               event.preventDefault();
-              setIsOpen(!isOpen);
+              toggle();
             }}
             onMouseDown={(event) => {
               // The keyboard stays where it is, through a drag and the menu.
@@ -1968,6 +1974,7 @@ function SideGripper({
               // A menu opens on the press; this one waits for the click, as
               // the press may become a drag.
               event.preventDefault();
+              wasOpenAtPress.current = isOpen;
               pressSideGripper(event, { group, side });
             }}
             type="button"
@@ -2004,8 +2011,8 @@ function SideGripper({
  * The group's grounds: a strip darker than the toolbar under it, as a
  * browser's tab strip is (`group-strip`).
  */
-export const GROUP_GROUNDS =
+const GROUP_GROUNDS =
   "relative flex min-h-0 min-w-0 flex-1 [--group-strip:color-mix(in_oklab,var(--gray-200)_70%,var(--background))] dark:[--group-strip:color-mix(in_oklab,black_16%,var(--background))]";
 
 /** A side's tabs, on the card's own ground, the tab up lifted off it. */
-export const SIDE_TABS = "[--tab-selected:var(--card)]";
+const SIDE_TABS = "[--tab-selected:var(--card)]";

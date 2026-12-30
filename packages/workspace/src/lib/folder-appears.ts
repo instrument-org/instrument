@@ -1,8 +1,9 @@
 import ms from "ms";
-import { type FSWatcher, statSync, watch } from "node:fs";
+import { statSync } from "node:fs";
 import path from "node:path";
 
 import { watchedFolderGone } from "./watched-folder-gone";
+import { type Watcher, watch } from "./watcher-worker/client";
 
 /**
  * How often the folder is looked for besides what the parent's watcher
@@ -37,7 +38,7 @@ export function afterFolderAppears(
   onAppear: () => void,
 ): () => void {
   let done = false;
-  let watcher: FSWatcher | undefined;
+  let watcher: Watcher | undefined;
   const timer = setInterval(() => {
     look();
   }, LOOK_EVERY_MS);

@@ -26,11 +26,14 @@ import { resetAppPace } from "../apps/app-pace";
 import { loadApp } from "../apps/store";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { hostPathOf } from "../workspace-fs-layout";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { seedApp } from "../../test/helpers/seed-app";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 // Whether the model has the app's guide, which the hand-off tests turn off;
 // or on for one name; the rest are about what a call prints once it goes out.
@@ -220,11 +223,11 @@ beforeAll(async () => {
   expect(created.stderr).toBe("");
   expect(created.exitCode).toBe(0);
   const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await apps.connections.change(slug, () => ({
     manifestHash,
     status: "connected",
     updatedAt: 1,
-  });
+  }));
 });
 
 afterAll(async () => {
@@ -255,6 +258,7 @@ async function appIn(sessionId: StoreId.Session, ...args: string[]) {
   const result = await createAppCommand({
     chatId,
     role: "chat",
+    services: createMockServices({ ...NO_APP, apps }),
     sessionId,
   }).execute(
     args,
@@ -523,11 +527,11 @@ describe("a first call that only reads", () => {
     }
     await seedApp(name, { guide: guideText, name, setup: manifest });
     const { manifestHash } = (await loadApp(name))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set(name, {
+    await apps.connections.change(name, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
   }
 
   it("goes out, with the guide beside the answer and counted as read once however many calls are made", async () => {
@@ -603,11 +607,11 @@ describe("a further server beside an app's own API", () => {
     );
     expect(made.stderr).toBe("");
     const { manifestHash } = (await loadApp("ledger.tools"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("ledger.tools", {
+    await apps.connections.change("ledger.tools", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     guide.handedOver = "ledger";
     const call = await app("call", "ledger", "prose");
@@ -648,6 +652,7 @@ describe("app call in a pipeline", () => {
   it("hands jq the service's JSON", async () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
+      services: createMockServices({ ...NO_APP, apps }),
       sessionId: StoreId.newSessionId(),
       chatId,
     });
@@ -663,6 +668,7 @@ describe("node instrument.apps", () => {
   async function script(code: string, id = chatId) {
     await mkdir(chatDir(id), { recursive: true });
     const bash = await createLocalBashEnv({
+      services: createMockServices({ ...NO_APP, apps }),
       sessionId: StoreId.newSessionId(),
       chatId: id,
     });

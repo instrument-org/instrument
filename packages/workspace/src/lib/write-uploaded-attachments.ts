@@ -16,6 +16,7 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { absolutePathJoin } from "./absolute-path-join";
+import { cloneOrCopyFile } from "./clone-or-copy-file";
 import { TypedError } from "./errors";
 import { findAvailableName } from "./find-available-name";
 import { getMimeType } from "./get-mime-type";
@@ -25,7 +26,7 @@ import { pathIsWithin } from "./path-is-within";
 import { isCompleteImage } from "./probe-media";
 import { inWorkspaceFolderChats } from "./record-folders";
 import { exceedsDecodeBudget, measureImage } from "./render-image";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { hasPlaces, workspacePlaces } from "./workspace-places";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { sanitizeFilename } from "./sanitize-filename";
 import { shellPath } from "./shell-path";
@@ -95,9 +96,9 @@ export async function writeUploadedAttachments({
         if (!preparedFile.inPlace && "path" in preparedFile.input) {
           const from = preparedFile.input.path;
           yield* ResultAsync.fromPromise(
-            placeWhole(preparedFile.filePath, (temp) =>
-              fs.copyFile(from, temp),
-            ),
+            placeWhole(preparedFile.filePath, async (temp) => {
+              await cloneOrCopyFile(from, temp);
+            }),
             (error) =>
               new TypedError.FileSystem(
                 error instanceof Error ? error.message : "Unknown error",
@@ -154,12 +155,12 @@ export async function writeUploadedAttachments({
 
 /**
  * Whether the chat's copy of a file is the only one: pasted bytes, or a file
- * from a draft's folder, which goes with the draft. Asked of what was sent
+ * the app wrote for the message, which goes. Asked of what was sent
  * rather than of where it landed, since a file picked on a card, or copied for
  * another computer to work on, is still the person's own where it lies.
  */
 function chatHasOnlyACopy(input: FileUpload.Type): boolean {
-  return "content" in input || pastedIntoADraft(input.path);
+  return "content" in input || isAppsCopy(input);
 }
 
 /**
@@ -357,9 +358,10 @@ function prepareUploadedFiles({
       // file itself, into the draft's own folder, and sending the draft takes
       // that folder away, so a message left pointing at it would point at
       // nothing. It is copied into the chat like the bytes it came from. So
-      // is a file picked on a card, which gives the chat a copy and leaves
+      // is one written into a temporary folder for a box with no draft, and
+      // so is a file picked on a card, which gives the chat a copy and leaves
       // the original closed.
-      if ("path" in file && !copied && !pastedIntoADraft(file.path)) {
+      if ("path" in file && !copied && !isAppsCopy(file)) {
         yield* await validatePathUpload({ file });
 
         preparedFiles.push({
@@ -411,15 +413,20 @@ function prepareUploadedFiles({
 function attachedInPlaceStoredPath(
   given: AbsolutePath,
 ): AbsolutePath | InWorkspacePath {
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     return given;
   }
   return (
     inWorkspacePath(
       path.resolve(given),
-      path.resolve(getWorkspaceConfig().rootDir),
+      path.resolve(workspacePlaces().rootDir),
     ) ?? given
   );
+}
+
+/** Whether a file is a copy the app wrote for the message, in a draft's folder or a temporary one. */
+function isAppsCopy(file: PathFileUpload): boolean {
+  return file.temporary === true || pastedIntoADraft(file.path);
 }
 
 /**
@@ -428,10 +435,10 @@ function attachedInPlaceStoredPath(
  * point at where it lies.
  */
 function pastedIntoADraft(given: string): boolean {
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     return false;
   }
-  return pathIsWithin(given, draftsFolderDir(getWorkspaceConfig().rootDir));
+  return pathIsWithin(given, draftsFolderDir(workspacePlaces().rootDir));
 }
 
 function validatePathUpload({ file }: { file: PathFileUpload }) {

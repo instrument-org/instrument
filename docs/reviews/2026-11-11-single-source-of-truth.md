@@ -29,7 +29,7 @@ Letters go to the finding; a `plus N similar` names siblings with the same root 
 ### D. The converter lists by hand which record kinds count as a restatement
 
 - Status: fixed
-- Where: [convert-chat.ts:365](/packages/workspace/src/lib/records/convert/convert-chat.ts#L365), [record.ts:46](/packages/workspace/src/lib/records/record.ts#L46)
+- Where: `convert-chat.ts:365` (since removed), [record.ts:46](/packages/workspace/src/lib/records/record.ts#L46)
 - What: `RESTATED = new Set(["rollover", "session", "set", "sites", "stop"])` decides in `restatesOnly` whether a device's files may be removed and rewritten from `chat.db`; a file holding any other kind is "history" and the database stays. The converter writes exactly those kinds today (`:550-588`, `:624`), and nothing derives the set from what it emits or from the record union. One more header-level kind written by the converter and every chat still on its `chat.db` is judged history at the next launch, never converted, and listed unavailable from then on, the failure the comment at `:405-411` describes for another cause.
 
 ### E. Which data parts are "state" is derived from `CADENCE` in one file and retyped by hand in the developer notes
@@ -132,13 +132,13 @@ Letters go to the finding; a `plus N similar` names siblings with the same root 
 ### U. The OAuth callback's default port is derived twice
 
 - Status: open
-- Where: [server.ts:34](/apps/studio/src/electron-main/auth/server.ts#L34), [apps.ts:44](/apps/studio/src/electron-main/lib/apps.ts#L44)
+- Where: [server.ts:34](/apps/studio/src/electron-main/auth/server.ts#L34), `apps.ts:44`
 - What: the server picks `PORTS.authCallback.dev` or `.prod` by `NODE_ENV`; `apps.ts` repeats the pick as the fallback for a redirect URL registered before the server has bound. Move the server to picking by `APP_FLAVOR` and a vendor's consent screen lands on a port nobody listens on.
 
 ### V. Shared constants that one side retypes
 
 - Status: open
-- Where: [apps.ts:100](/apps/studio/src/electron-main/lib/apps.ts#L100), [platform-api-server.ts:8](/apps/studio/src/shared/platform-api-server.ts#L8), [electron.vite.config.ts:40](/apps/studio/electron.vite.config.ts#L40), [billing.ts:177](/apps/studio/src/electron-main/rpc/routes/billing.ts#L177), [debug.ts:143](/apps/studio/src/electron-main/rpc/routes/debug.ts#L143)
+- Where: `apps.ts:100`, [platform-api-server.ts:8](/apps/studio/src/shared/platform-api-server.ts#L8), [electron.vite.config.ts:40](/apps/studio/electron.vite.config.ts#L40), [billing.ts:177](/apps/studio/src/electron-main/rpc/routes/billing.ts#L177), [debug.ts:143](/apps/studio/src/electron-main/rpc/routes/debug.ts#L143)
 - What: the staging API host is in `PLATFORM_API_SERVERS` (unexported) and again as `STAGING_API_BASE_URL`, the OAuth relay base for a local API, so moving staging leaves every app sign-in from a dev build dying at the redirect. The debug port is `PORTS.electronDebug` and `"48160"` in the Vite config, which the developer strip compares. `"instrument/auto"` and `"https://tryinstrument.com/download"` are retyped where `OUR_MODELS.text.id` and `MANUAL_DOWNLOAD_URL` exist. Plus 2 similar in `entitlements.mac.plist:40,45` (the bundle id, which a plist cannot import).
 
 ### W. Route inputs re-declare the preference store's enums
@@ -150,7 +150,7 @@ Letters go to the finding; a `plus N similar` names siblings with the same root 
 ### X. Leaf names in the workspace's machine folder are typed at the writer and again at the reader
 
 - Status: open
-- Where: `page-thumbnails.ts` (since replaced by [tab-pictures.ts](/apps/studio/src/electron-main/windows/tab-pictures.ts)), [machine-data-migration.ts:327](/apps/studio/src/electron-main/lib/machine-data-migration.ts#L327), [convert-chat-records.ts:25](/apps/studio/src/electron-main/lib/convert-chat-records.ts#L25), [tested-before.ts:53](/apps/studio/src/electron-main/lib/tested-before.ts#L53), [workspaces.ts:64](/apps/studio/src/electron-main/lib/workspaces.ts#L64), [reach-workspace-record.ts:33](/apps/studio/src/electron-main/lib/reach-workspace-record.ts#L33), [workspace-refusal.ts:75](/apps/studio/src/electron-main/lib/workspace-refusal.ts#L75)
+- Where: `page-thumbnails.ts` (since replaced by [tab-pictures.ts](/apps/studio/src/electron-main/windows/tab-pictures.ts)), `machine-data-migration.ts:327` (since removed), `convert-chat-records.ts:25` (since removed), [tested-before.ts:53](/apps/studio/src/electron-main/lib/tested-before.ts#L53), [workspaces.ts:64](/packages/workspace/src/lib/launch/workspaces.ts), [reach-workspace-record.ts:33](/apps/studio/src/electron-main/lib/reach-workspace-record.ts#L33), [workspace-refusal.ts:75](/apps/studio/src/electron-main/lib/workspace-refusal.ts#L75)
 - What: `WORKSPACE_MACHINE_ENTRIES` names the folders and `workspaceLayout()` every data-dir entry but these: `page-thumbnails` (reader and migration destination), `set-aside/chat-db` (converter and "tested before"), `workspace.json` (writer, the cloud-placeholder probe and the newer-build refusal), `bookmarks.json` (`serve-bookmarks.ts:63` and `TRAVELING_FILES`), and the kept-state files (`WINDOW_FILES` in the migration and `SHARED_KEPT_FILES` plus `keptFileName`). Rename `workspace.json` at the writer and the two guards read ENOENT and open a pinned workspace as empty, the clobber their comments guard against; rename the thumbnails leaf and the migration moves pictures into a folder nothing reads.
 
 ### Y. Two IPC channels are bare literals while `shared/constants.ts` names the rest

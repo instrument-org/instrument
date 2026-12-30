@@ -1,15 +1,10 @@
-import {
-  OUR_PROVIDER_CONFIG,
-  type PlanRefusal,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { OUR_PROVIDER_CONFIG, type PlanRefusal } from "@instrument-org/shared";
 import { parseJsonEventStream } from "ai";
 import { z } from "zod";
 
 import { CLIENT_SESSION_ID_HEADER } from "../constants";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
-import { internalURL } from "./internal-url";
-import { internalAPIKey } from "./key-for-provider";
+import { gatewayEndpoint } from "./gateway-endpoint";
 import { planRefusalIn } from "./read-platform-refusal";
 
 /**
@@ -95,7 +90,7 @@ export async function* streamOpenRouterImage({
   prompt,
   sessionId,
   signal,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   config: AIGatewayProviderConfig.Type;
   count: number;
@@ -105,13 +100,13 @@ export async function* streamOpenRouterImage({
   /** The conversation this image belongs to, which groups it into that trace. */
   sessionId: string;
   signal: AbortSignal;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): AsyncGenerator<OpenRouterImageStreamEvent> {
-  const url = `${internalURL({ config, workspaceServerURL })}/images`;
+  const { baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(`${baseURL}/images`, {
       body: JSON.stringify({
         model: modelId,
         n: count,
@@ -120,7 +115,6 @@ export async function* streamOpenRouterImage({
         ...parameters,
       }),
       headers: {
-        Authorization: `Bearer ${internalAPIKey()}`,
         [CLIENT_SESSION_ID_HEADER]: sessionId,
         "Content-Type": "application/json",
       },

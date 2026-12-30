@@ -1,11 +1,20 @@
+import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
+import {
+  ChatFilesSchema,
+  filesHandedOver,
+  filesOfChat,
+  HandedOverFileSchema,
+} from "../../../lib/chat/chat-files";
+import { recordChanges } from "../../../lib/record-changes";
 import {
   computersHolding as computersHoldingFiles,
   resolveWorkspaceFilePaths,
 } from "../../../lib/resolve-workspace-file-path";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { base } from "../../base";
+import { distinct, liveRead } from "../../live-read";
 
 /**
  * Where the files a task named sit on the computer, by the path the task
@@ -48,7 +57,32 @@ const computersHolding = base
     Object.fromEntries(await computersHoldingFiles({ filePaths, chatId })),
   );
 
+/** Every chat's files that are on this computer, for a search over them and for the chats one came from. */
+const handedOver = base
+  .output(HandedOverFileSchema.array())
+  .handler(({ context }) => filesHandedOver(context.services.workspace));
+
+/** What a chat made and was sent, read again as its messages are written. */
+export const liveChatFiles = base
+  .input(z.object({ chatId: ChatIdSchema }))
+  .output(eventIterator(ChatFilesSchema))
+  .handler(async function* ({ context, input: { chatId }, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === chatId && change.kind === "messages",
+            live: false,
+          }),
+        ],
+        read: () => filesOfChat(context.services.workspace, chatId),
+      }),
+    );
+  });
+
 export const chatFiles = {
   computersHolding,
+  handedOver,
   hostPaths,
 };

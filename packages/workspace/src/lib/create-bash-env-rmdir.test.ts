@@ -11,6 +11,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the just-bash patch for upstream #527: unpatched, `ReadWriteFs` hands
@@ -25,6 +26,7 @@ let tmpDir: string;
 let attachedDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
@@ -35,6 +37,7 @@ async function run(command: string) {
         path: ChatDirSchema.parse(attachedDir),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -52,7 +55,12 @@ beforeEach(async () => {
   await fs.mkdir(path.join(chatRoot, "work", "full"), { recursive: true });
   await fs.writeFile(path.join(chatRoot, "work", "full", "a.txt"), "a");
   await fs.mkdir(path.join(attachedDir, "empty"), { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
 });
 
 afterEach(async () => {

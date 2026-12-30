@@ -1,4 +1,4 @@
-import { FFMPEG_PATH, FFPROBE_PATH } from "@instrument-org/workspace/electron";
+import { FFMPEG_PATH, FFPROBE_PATH } from "@instrument-org/workspace/programs";
 import { app } from "electron";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";

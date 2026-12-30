@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type HostFiles } from "../host-files";
 import { resolveThroughAliases } from "./finder-entries";
 import { resolveICloudPath } from "./icloud-drive";
 
@@ -126,7 +126,10 @@ export function hostPathFromTyped(
 }
 
 /** What is at a typed path on this computer, read as the app's own user. */
-export async function locateComputerPath(typed: string): Promise<LocatedPath> {
+export async function locateComputerPath(
+  files: Pick<HostFiles, "resolveAlias">,
+  typed: string,
+): Promise<LocatedPath> {
   const written = hostPathFromTyped(typed, {
     home: os.homedir(),
     platform: process.platform,
@@ -137,7 +140,7 @@ export async function locateComputerPath(typed: string): Promise<LocatedPath> {
   }
   const hostPath = await resolveThroughAliases(
     await resolveICloudPath(written, isPresent),
-    getWorkspaceConfig().resolveAlias,
+    files.resolveAlias,
   );
   try {
     const stats = await fs.stat(hostPath);

@@ -20,14 +20,16 @@ import {
   noteJobsHandedTo,
 } from "../../background-processes";
 import { newMessage } from "../../new-message";
-import { getWorkspaceActorRef } from "../../workspace-actor-ref";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
+import { type PreferenceReads } from "../../settings/preference-reads";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { CapabilityFailure, defineCapability } from "../define";
 import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
+import { type WorkspaceServices } from "../../workspace-services";
+import { type ModelAccess } from "../../model-access/model-access";
 
 /**
  * `instrument task new`: starts a task, which is always a fork of the chat.
@@ -80,13 +82,17 @@ export const taskNew = defineCapability({
         chatId: ctx.chatId,
         chatSessionId,
         on,
+        preferences: ctx.services.preferences,
         title,
       });
       recordHandOff({ kind: "created", sessionId: ask.id });
       return { id: ask.handle, jobs: [], name: title, on: ask.on };
     }
     const jobs = handedJobs(job, chatSessionId);
-    const { model, modelURI } = await chatModel("new", ctx);
+    const { model, modelURI } = await chatModel("new", {
+      chatId: ctx.chatId,
+      models: ctx.services.models,
+    });
     // Loaded here: it renders what every tool returned, and this command is
     // one the shell tool runs.
     const { madeRoomForTasks } = await import("../../make-room-for-tasks");
@@ -124,6 +130,7 @@ export const taskNew = defineCapability({
         jobs.length > 0
           ? `${directive}\n\nStill running in the background, and yours now under the same ids: ${jobs.join(", ")}. Wait on them with \`fg\` rather than starting them again.`
           : directive,
+      services: ctx.services,
     });
     noteJobsHandedTo(chatSessionId, jobs, task.handle);
     recordHandOff({ kind: "created", sessionId: task.id });
@@ -184,6 +191,7 @@ async function askElsewhere({
   chatId,
   chatSessionId,
   on,
+  preferences,
   title,
 }: {
   brief: string;
@@ -191,9 +199,10 @@ async function askElsewhere({
   chatId: ChatId;
   chatSessionId: StoreId.Session;
   on: string;
+  preferences: PreferenceReads;
   title: string;
 }): Promise<TaskAsk & { on: string }> {
-  if (!otherComputersOn()) {
+  if (!otherComputersOn(preferences)) {
     throw new Error(
       "--on: tasks on other computers are off on this computer. Run the task here.",
     );
@@ -219,7 +228,7 @@ async function askElsewhere({
     ...(callPartId && { call: callPartId }),
     device: computer.device,
     forkedAt: await forkPoint({ callPartId, chatId, chatSessionId }),
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id: StoreId.newSessionId(),
     title,
   });
@@ -236,8 +245,9 @@ export async function startAskedTask(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
   ask: TaskAsk,
+  services: WorkspaceServices,
 ): Promise<ChatTask> {
-  const { model, modelURI } = await askedTaskModel(chatId);
+  const { model, modelURI } = await askedTaskModel(services.models, chatId);
   return startFork({
     asked: ask,
     assignment: ask.brief,
@@ -247,6 +257,7 @@ export async function startAskedTask(
     model,
     modelURI,
     name: ask.title,
+    services,
   });
 }
 
@@ -257,14 +268,17 @@ export async function startAskedTask(
  * asked of it with no model runs on.
  */
 export async function askedTaskModel(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<{ model: AIGatewayModel.Type; modelURI: AIGatewayModelURI.Type }> {
-  const chats = await chatModel("new", { chatId }).catch(() => undefined);
+  const chats = await chatModel("new", { chatId, models }).catch(
+    () => undefined,
+  );
   if (chats) {
     return chats;
   }
-  const modelURI = await getWorkspaceConfig().defaultModelURI?.();
-  const model = await defaultModelHere();
+  const modelURI = await models.defaultModelURI?.();
+  const model = await defaultModelHere(models);
   if (modelURI === undefined || model === undefined) {
     throw new Error("new: no model on this computer runs this task.");
   }
@@ -323,6 +337,7 @@ async function startFork({
   modelURI,
   name,
   onSession,
+  services,
 }: {
   /** The ask another computer wrote for it, whose session, handle and fork point it takes. */
   asked?: Pick<TaskAsk, "forkedAt" | "handle" | "id">;
@@ -337,6 +352,7 @@ async function startFork({
   name: string;
   /** Called with the task's session before its first turn starts. */
   onSession?: (sessionId: StoreId.Session) => void;
+  services: WorkspaceServices;
 }): Promise<ChatTask> {
   const chatSession = await ChatReads.session({
     chatId,
@@ -383,6 +399,7 @@ async function startFork({
     },
     modelURI,
     prompt: "",
+    services,
     sessionId,
     chatId,
   });
@@ -390,14 +407,11 @@ async function startFork({
     throw message.error;
   }
   onSession?.(sessionId);
-  getWorkspaceActorRef().send({
-    type: "createSession",
-    value: {
-      id: chatId,
-      message: message.value,
-      model,
-      sessionId,
-    },
+  services.workspace.createSession({
+    id: chatId,
+    message: message.value,
+    model,
+    sessionId,
   });
   return task;
 }

@@ -1,7 +1,7 @@
 import { type GuideWindow } from "./page-guides";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { type GuideStepStatus, type GuideSteps } from "@/shared/guides";
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { BrowserWindow, type WebContents } from "electron";
 
 /** How long a window has to write a guide's request into a box before the guide hears it failed. */

@@ -7,10 +7,12 @@ import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { whenWorkspaceHasPhone } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { report } from "../reporter";
 import { type NextMessages, nextMessagesOfRow } from "./next-message";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * Every chat's row as this device lists it, written whole into this device's
@@ -170,26 +172,29 @@ function chatListFile(
  * phone has used, reading every chat's records at launch would compete with
  * the window's own first reads for a file that is never written. Stops with `signal`.
  */
-export function startChatListFile({
-  onWrite,
-  signal,
-  stepWriteAfterMs = STEP_WRITE_AFTER_MS,
-  turnEndWriteMs = TURN_END_WRITE_MS,
-  whenPhone = whenWorkspaceHasPhone,
-  writeAfterMs = WRITE_AFTER_MS,
-}: {
-  /** Passed by a test, so it can wait for a write rather than a clock. */
-  onWrite?: () => void;
-  signal?: AbortSignal;
-  stepWriteAfterMs?: number;
-  turnEndWriteMs?: number;
-  /** Passed by a test, so it can say a phone arrived without a folder watch. */
-  whenPhone?: typeof whenWorkspaceHasPhone;
-  writeAfterMs?: number;
-} = {}): void {
-  const config = getWorkspaceConfig();
+export function startChatListFile(
+  services: WorkspaceServices,
+  {
+    onWrite,
+    signal,
+    stepWriteAfterMs = STEP_WRITE_AFTER_MS,
+    turnEndWriteMs = TURN_END_WRITE_MS,
+    whenPhone = whenWorkspaceHasPhone,
+    writeAfterMs = WRITE_AFTER_MS,
+  }: {
+    /** Passed by a test, so it can wait for a write rather than a clock. */
+    onWrite?: () => void;
+    signal?: AbortSignal;
+    stepWriteAfterMs?: number;
+    turnEndWriteMs?: number;
+    /** Passed by a test, so it can say a phone arrived without a folder watch. */
+    whenPhone?: typeof whenWorkspaceHasPhone;
+    writeAfterMs?: number;
+  } = {},
+): void {
+  const places = workspacePlaces();
   const { devicesDir } = runningDevicesFolder();
-  const ownFile = path.posix.join(config.deviceId, CHAT_LIST_FILE_NAME);
+  const ownFile = path.posix.join(places.deviceId, CHAT_LIST_FILE_NAME);
   const file = path.join(devicesDir, ownFile);
   // Unread until the live list first answers, which it is followed for only
   // once a phone has used the workspace; until then a turn's end has nothing
@@ -230,7 +235,7 @@ export function startChatListFile({
       return;
     }
     const contents = chatListFile(latest, {
-      device: config.deviceId,
+      device: places.deviceId,
       writtenAt: new Date(),
     });
     const isAsWritten =
@@ -246,14 +251,14 @@ export function startChatListFile({
       onWrite?.();
     } catch (error) {
       written = undefined;
-      config.captureException(error);
+      report(error);
     }
   };
 
   const follow = async () => {
     try {
       let first = true;
-      for await (const chats of liveChatList(signal)) {
+      for await (const chats of liveChatList(services.workspace, signal)) {
         latest = chats;
         if (first) {
           first = false;
@@ -268,7 +273,7 @@ export function startChatListFile({
       }
     } catch (error) {
       if (!signal?.aborted) {
-        config.captureException(error);
+        report(error);
       }
     }
   };

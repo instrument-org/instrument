@@ -90,6 +90,11 @@ import {
   hiddenErrors,
   HiddenErrorSchema,
 } from "../lib/shell-commands/hidden-errors";
+import { withChatMessagesSent } from "../lib/shell-commands/chat-messages-sent";
+import {
+  type ChatMessageSent,
+  ChatMessageSentSchema,
+} from "../schemas/chat-message-sent";
 import {
   type HandOff,
   HandOffSchema,
@@ -114,7 +119,13 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { systemNote } from "../model-text/notes/system-note";
 import { sessionToolFs } from "../lib/tool-fs";
 import { truncateMiddle } from "../lib/truncate-buffer";
+import { joinedOutput } from "../lib/shell-output-spill";
 import { RelativePathSchema } from "../schemas/paths";
+import {
+  RepoInstructionsSchema,
+  repoInstructionsToDeliver,
+} from "../lib/repo-instructions";
+import { repoInstructionsNote } from "../model-text/notes/repo-instructions-model-text";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { skillInstructions } from "./load-skill";
@@ -129,6 +140,7 @@ import {
 import { awakeMs } from "../lib/awake-clock";
 import { appWaitsSince } from "../lib/apps/app-pace";
 import { dropsBetween } from "../lib/connection-drops";
+import { type Workspace } from "../lib/workspace";
 
 /**
  * Long enough that a build, an install or a loop over a few dozen things ends
@@ -288,6 +300,8 @@ const bashOutputSchema = z.object({
   asks: z.array(z.string()).optional(),
   /** The tasks the call's `task` commands handed work to, when any did. */
   handOffs: z.array(HandOffSchema).optional(),
+  /** The messages the call's commands sent to other chats, when any did. */
+  chatMessagesSent: z.array(ChatMessageSentSchema).optional(),
   /**
    * What answered each command the shell ran, and under which sandbox; for
    * the session log, never the model. A promoted command's is what it had
@@ -327,6 +341,8 @@ const bashOutputSchema = z.object({
       more: z.number().int(),
     })
     .optional(),
+  /** The instructions of a repository the call worked in, where it is the first to. */
+  repoInstructions: RepoInstructionsSchema.optional(),
   /**
    * What the call's agent-browser commands had to say past their own output,
    * where the call's output does not show it: who else used a tab, a popup a
@@ -378,10 +394,25 @@ const bashOutputSchema = z.object({
   /** Set when the command outlived `yieldMs` and is still running. */
   processId: z.string().optional(),
   spillFilePath: RelativePathSchema.optional(),
+  /**
+   * Set where the shell wrote the output to `spillFilePath` itself, it being
+   * too large to send whole: the counts of the whole output, of which
+   * `output` is the head and tail.
+   */
+  spilled: z
+    .object({
+      keptHeadBytes: z.number(),
+      keptTailBytes: z.number(),
+      omittedLines: z.number(),
+      totalBytes: z.number(),
+      totalLines: z.number(),
+    })
+    .optional(),
 });
 
 /** Starts a look at the folders a chat's programs write in. */
 async function watchChatFolders(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
   command: string,
@@ -390,7 +421,7 @@ async function watchChatFolders(
     command,
     filesFolder: filesFolderPath(),
     home: os.homedir(),
-    isWorkFolderShared: isOtherSessionWorking(chatId, sessionId),
+    isWorkFolderShared: isOtherSessionWorking(workspace, chatId, sessionId),
     projectFolder: await filedProjectFolder(chatId),
     workFolder: workDir(chatId),
   });
@@ -487,15 +518,10 @@ const bashCapability = defineCapability({
   surfaces: {
     tool: {
       description: () => createBashDescription(),
-      async execute({
-        input,
-        messageId,
-        model,
-        partId,
-        sessionId,
-        signal,
-        chatId,
-      }) {
+      async execute(
+        { input, messageId, model, partId, sessionId, signal, chatId },
+        services,
+      ) {
         if (input.admin === true) {
           return ok(
             await askToRunAsAdmin({
@@ -527,7 +553,12 @@ const bashCapability = defineCapability({
         using interrupt = interruptibleWait(sessionId);
         const folders = await folderReach(chatId);
         const yieldMs = clampYieldMs(input.yieldMs);
-        const watch = await watchChatFolders(chatId, sessionId, input.command);
+        const watch = await watchChatFolders(
+          services.workspace,
+          chatId,
+          sessionId,
+          input.command,
+        );
         // What the call touched goes on record once it is over, which for one
         // moved to the background is when its process ends.
         const settleFacts = async (output = "") => {
@@ -553,6 +584,7 @@ const bashCapability = defineCapability({
           // ceiling. Measured from here rather than from the race below, which only
           // makes it return sooner than it strictly has to.
           remainingYieldMs: () => yieldMs - (performance.now() - startedAt),
+          services,
           sessionId,
           chatId,
           model: model.canonicalId,
@@ -568,6 +600,7 @@ const bashCapability = defineCapability({
         let commands: string[] = [];
         const browserFollowUp = new BrowserFollowUp();
         const handOffs: HandOff[] = [];
+        const chatMessagesSent: ChatMessageSent[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
         const appBesides: string[] = [];
@@ -579,6 +612,13 @@ const bashCapability = defineCapability({
           return rows.length > 0 ? { ran: rows } : {};
         };
 
+        // Where output too long to show whole is kept. The shell writes it
+        // there itself where it is too large to send (`spillLargeOutput`).
+        const toolOutputFile = RelativePathSchema.parse(
+          path.posix.join(CHAT_FOLDER_NAMES.toolOutput, `${partId}.log`),
+        );
+        const spillTo = absolutePathJoin(workDir(chatId), toolOutputFile);
+
         const handle = startBackgroundRun({
           callerSignal: signal,
           command: input.command,
@@ -589,15 +629,18 @@ const bashCapability = defineCapability({
             try {
               const result = await withCommandRuns(commandRuns, () =>
                 withHandOffs(handOffs, () =>
-                  withRaisedAsks(asks, () =>
-                    withAppGuideHandOffs(appGuides, () =>
-                      withAppBesides(appBesides, () =>
-                        withBrowserFollowUp(browserFollowUp, () =>
-                          withWindowPictures(windowPictures, () =>
-                            bash.exec(input.command, {
-                              joinOutput: true,
-                              signal: runSignal,
-                            }),
+                  withChatMessagesSent(chatMessagesSent, () =>
+                    withRaisedAsks(asks, () =>
+                      withAppGuideHandOffs(appGuides, () =>
+                        withAppBesides(appBesides, () =>
+                          withBrowserFollowUp(browserFollowUp, () =>
+                            withWindowPictures(windowPictures, () =>
+                              bash.exec(input.command, {
+                                joinOutput: true,
+                                signal: runSignal,
+                                spillTo,
+                              }),
+                            ),
                           ),
                         ),
                       ),
@@ -615,9 +658,11 @@ const bashCapability = defineCapability({
               );
               return {
                 exitCode: result.exitCode,
-                output: [result.stdout, result.stderr]
-                  .filter(Boolean)
-                  .join("\n"),
+                output: result.spilled ? result.stdout : joinedOutput(result),
+                ...(result.spilled && {
+                  spilled: result.spilled,
+                  spillFile: { absolute: spillTo, path: toolOutputFile },
+                }),
               };
             } catch (error) {
               if (runSignal.aborted) {
@@ -657,6 +702,9 @@ const bashCapability = defineCapability({
             commands: [],
             durationMs: awakeMs(startedOnClock, Date.now()),
             ...(handOffs.length > 0 ? { handOffs: [...handOffs] } : {}),
+            ...(chatMessagesSent.length > 0
+              ? { chatMessagesSent: [...chatMessagesSent] }
+              : {}),
             logFilePath: info.logFilePath,
             logOmittedBytes: info.logOmittedBytes,
             ...(info.logWriteError
@@ -751,18 +799,23 @@ const bashCapability = defineCapability({
         await settleFacts(outcome.output);
 
         // What the model reads of a snapshot the call printed whole has its
-        // closed selects folded, as the snapshot a call ends with does.
-        const output = browserFollowUp.foldOwnSnapshots(outcome.output);
-
-        const { content: shownOutput, truncated } = truncateMiddle(output);
+        // closed selects folded, as the snapshot a call ends with does. Output
+        // the shell spilled is already in its file, as it was printed, and is
+        // cut to what the model reads.
+        const { spilled } = outcome;
+        const output = spilled
+          ? outcome.output
+          : browserFollowUp.foldOwnSnapshots(outcome.output);
+        const { content: shownOutput, truncated } = spilled
+          ? { content: output, truncated: true }
+          : truncateMiddle(output);
 
         let spillFilePath: undefined | z.output<typeof RelativePathSchema>;
-        if (truncated) {
-          spillFilePath = RelativePathSchema.parse(
-            path.posix.join(CHAT_FOLDER_NAMES.toolOutput, `${partId}.log`),
-          );
-          const absPath = absolutePathJoin(workDir(chatId), spillFilePath);
-          await writeOwnWorkFile(absPath, output, { signal });
+        if (spilled) {
+          spillFilePath = toolOutputFile;
+        } else if (truncated) {
+          spillFilePath = toolOutputFile;
+          await writeOwnWorkFile(spillTo, output, { signal });
         }
 
         const browserFailures = browserFollowUp.takeFailures(outcome.output);
@@ -802,6 +855,11 @@ const bashCapability = defineCapability({
                 model: model.canonicalId,
               })
             : undefined;
+        const repoInstructions = await repoInstructionsToDeliver({
+          call: { chatId, messageId, model, partId, sessionId },
+          paths: commandRuns.usedPaths(),
+          output: shownOutput,
+        });
         const guidesShown = appGuidesShown(appGuides, outcome.output);
         const jobsEnded = endedJobsOf(sessionId);
         const pageDownloads =
@@ -833,6 +891,7 @@ const bashCapability = defineCapability({
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
+          ...(chatMessagesSent.length > 0 ? { chatMessagesSent } : {}),
           ...(asks.length > 0 ? { asks } : {}),
           ...(jobsEnded.length > 0 ? { jobsEnded } : {}),
           omittedBytes: 0,
@@ -841,10 +900,12 @@ const bashCapability = defineCapability({
           ...(pageAfter ? { pageAfter } : {}),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
+          ...(repoInstructions ? { repoInstructions } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
           ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
+          ...(spilled ? { spilled } : {}),
           ...(tabPlace ? { tabPlace } : {}),
           ...(windowPicture ? { windowPicture } : {}),
         });
@@ -925,7 +986,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       totalBytes,
       totalLines,
       truncated,
-    } = truncateMiddle(output.output);
+    } = output.spilled
+      ? { content: output.output, truncated: true, ...output.spilled }
+      : truncateMiddle(output.output);
 
     const displayOutput = truncated ? content : output.output;
 
@@ -1031,9 +1094,14 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.tabPlace ? ["", tabPlaceText(output.tabPlace)] : []),
       ...(output.pageAfter ? ["", pageAfterText(output.pageAfter)] : []),
     ];
-    const browserSkillSection = output.browserSkill
-      ? ["", browserSkillText(output.browserSkill)]
-      : [];
+    const instructionsSection = [
+      ...(output.repoInstructions
+        ? [repoInstructionsNote(output.repoInstructions)]
+        : []),
+      ...(output.browserSkill
+        ? ["", browserSkillText(output.browserSkill)]
+        : []),
+    ];
 
     // Say that the command printed nothing rather than leaving a gap where the
     // output would be. Silence otherwise reads as a swallowed result, and the
@@ -1049,7 +1117,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
           "",
           durationLine,
           ...pageAfterSection,
-          ...browserSkillSection,
+          ...instructionsSection,
         ].join("\n"),
       };
     }
@@ -1077,7 +1145,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
         "",
         durationLine,
         ...pageAfterSection,
-        ...browserSkillSection,
+        ...instructionsSection,
       ].join("\n"),
     };
   }

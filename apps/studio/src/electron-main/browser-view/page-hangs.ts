@@ -1,5 +1,5 @@
 import { publisher } from "@/electron-main/rpc/publisher";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { type InputEvent } from "electron";
 
 /**

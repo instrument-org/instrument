@@ -1,5 +1,5 @@
 import { type ChatId } from "@instrument-org/workspace/client";
-import { type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { type useTabNames } from "./tab-title";
 import {
   groupScreenHrefOf,

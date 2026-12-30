@@ -15,6 +15,9 @@ import {
   takenOverFrom,
   takeTabNews,
 } from "./tab-activity";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-11-08-shop");
 const newTab = () => browserTargetOf(StoreId.newTabId());
@@ -24,12 +27,17 @@ describe("what is kept of each tab's work", () => {
     const session = StoreId.newSessionId();
     const actor = { chatId: CHAT, sessionId: session };
     const busy = newTab();
-    noteTabCommand({ tabId: busy, targetId: busy }, actor, 1);
+    noteTabCommand(browser, { tabId: busy, targetId: busy }, actor, 1);
     const others = Array.from({ length: 300 }, newTab);
     for (const [index, tab] of others.entries()) {
-      noteTabCommand({ tabId: tab, targetId: tab }, actor, index + 2);
+      noteTabCommand(browser, { tabId: tab, targetId: tab }, actor, index + 2);
       // The busy tab is used all along.
-      noteTabCommand({ tabId: busy, targetId: busy }, actor, index + 2);
+      noteTabCommand(
+        browser,
+        { tabId: busy, targetId: busy },
+        actor,
+        index + 2,
+      );
     }
 
     expect(lastActOf(busy, session)).toBe(301);
@@ -40,17 +48,20 @@ describe("what is kept of each tab's work", () => {
     const tab = newTab();
     const mine = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: mine },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
       2,
     );
     forgetTab(tab);
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: mine },
       3,
@@ -63,16 +74,19 @@ describe("what is kept of each tab's work", () => {
     const tab = newTab();
     const gone = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: gone },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
       2,
     );
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: gone },
       3,
@@ -87,18 +101,24 @@ describe("what is kept of each tab's work", () => {
     const tab = newTab();
     const mine = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: mine },
       1,
     );
-    expect(takenOverFrom({ tabId: tab, targetId: tab }, mine)).toBe(false);
+    expect(takenOverFrom(browser, { tabId: tab, targetId: tab }, mine)).toBe(
+      false,
+    );
 
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
       2,
     );
-    expect(takenOverFrom({ tabId: tab, targetId: tab }, mine)).toBe(true);
+    expect(takenOverFrom(browser, { tabId: tab, targetId: tab }, mine)).toBe(
+      true,
+    );
   });
 });
 
@@ -115,16 +135,19 @@ describe("a tab whose page changes under it", () => {
     const mine = StoreId.newSessionId();
     const other = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: mine },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId, targetId: next },
       { chatId: CHAT, sessionId: other },
       2,
     );
     noteTabCommand(
+      browser,
       { tabId, targetId: next },
       { chatId: CHAT, sessionId: mine },
       3,
@@ -141,22 +164,25 @@ describe("a tab whose page changes under it", () => {
     const { first, next, tabId } = walked();
     const mine = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: mine },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId, targetId: next },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
       2,
     );
 
-    expect(takenOverFrom({ tabId, targetId: next }, mine)).toBe(true);
+    expect(takenOverFrom(browser, { tabId, targetId: next }, mine)).toBe(true);
   });
 
   it("finds the tab by its page before and after, and the page it has now", () => {
     const { first, next, tabId } = walked();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
     );

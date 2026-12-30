@@ -1,12 +1,11 @@
+import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -18,8 +17,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
-import { useOpenInApp } from "@/client/hooks/use-open-in-app";
 import {
   useGesturesFor,
   useOpenGestures,
@@ -36,11 +33,16 @@ import {
   ChatIdSchema,
   isAgentSendable,
   isSendablePrompt,
+  MESSAGE_FENCE,
   type MessageDraft,
   type MessageKind,
+  type SessionMessageDataPart,
+  messageActionsOf,
   messageCopiesIn,
+  messageDoneAt,
   messageFenceOf,
-  messageSentAt,
+  type MessageSet,
+  messageSetsIn,
   parseMessage,
   promptFenceOf,
   promptSentAt,
@@ -50,11 +52,12 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
+import { EyeIcon } from "@phosphor-icons/react/Eye";
+import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
 import {
@@ -72,6 +75,7 @@ import {
   useEditMessageCard,
   useMessageCardEdits,
 } from "@/client/hooks/use-message-card-edits";
+import { useAtomValue } from "jotai";
 import { useKeptById } from "@/client/lib/kept-by-id";
 import { keptAtom } from "@/client/lib/kept-state";
 
@@ -112,23 +116,23 @@ import { chatHref } from "@/shared/window/window-href";
 
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
-/** Gmail's own address, which is all the browser row needs to name the browser. */
-const GMAIL_HOME = "https://mail.google.com/";
-
 /**
- * The ways out of a message: Copy takes the whole, and Send opens an email
- * filled in, in the mail app or in Gmail, or shares anything else.
+ * The ways out of a message: Copy takes the whole, and on macOS Share hands
+ * its body to the system's share menu.
  *
- * Any card but a prompt in a chat's own reply has a Send that asks the chat's
- * agent to send it, with a caret for the ways out where there are any. The card says it is being sent while that turn runs,
- * and once the agent marks it sent, when, with the sent message a click away
- * where it has an address; a turn that ends without the mark leaves Send to
- * press again.
+ * Any card but a prompt in a chat's own reply has the buttons the agent named
+ * (`messageActionsOf`): the first filled, the rest in its menu above Share,
+ * each asking the chat's agent to do what it says; with none, Copy is the
+ * filled one. The pressed one spins while that turn runs, and once the agent
+ * marks the card done it says what came of it, with what was made a click away
+ * where it has an address; a turn that ends without the mark leaves the
+ * buttons to press again.
  */
 function MessageActions({
   editButton,
   fence,
   getMessage,
+  isRow = false,
   kind,
 }: {
   /** Edit, where the card can be edited, set after any status line. */
@@ -136,20 +140,11 @@ function MessageActions({
   /** The card's place among its reply's message fences, where Send asks the agent. */
   fence: number | undefined;
   getMessage: () => MessageDraft;
+  /** Whether the message is one of a set, whose own filled button is for them all. */
+  isRow?: boolean;
   kind: MessageKind;
 }) {
-  const openExternal = useOpenExternalLink();
   const share = useMutation(rpcClient.utils.shareText.mutationOptions());
-  const { data: targets } = useQuery(
-    rpcClient.utils.sendTargets.queryOptions({
-      enabled: kind === "email",
-      staleTime: Infinity,
-    }),
-  );
-  // Named and marked the way every Open With names the browser.
-  const browser = useOpenInApp(
-    kind === "email" ? { url: GMAIL_HOME } : undefined,
-  );
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
@@ -159,7 +154,7 @@ function MessageActions({
   };
 
   const message = getMessage();
-  if (kind !== "email" && fence === undefined) {
+  if (!part || !sends || fence === undefined) {
     return (
       <ChatBoxActions>
         <CopyWholeButton getMessage={getMessage} />
@@ -173,73 +168,18 @@ function MessageActions({
     );
   }
 
-  const shareRow = canShare && (
+  const shareRow = canShare ? (
     <DropdownMenuItem onSelect={shareIt}>
       <ExportIcon className="size-4" />
       Share…
     </DropdownMenuItem>
-  );
-  // An email's ways out are a mail app, Gmail and Share; anything else has
-  // only Share, and off macOS none, when Send stands alone.
-  const waysOut =
-    kind === "email" ? (
-      <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuItem
-          onSelect={() => {
-            openExternal(mailtoOf(getMessage()), { addReferral: false });
-          }}
-        >
-          <SendTargetIcon
-            fallback={<EnvelopeSimpleIcon />}
-            target={targets?.mail}
-          />
-          Open in {targets?.mail?.name ?? "Mail"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            openExternal(gmailOf(getMessage()), { addReferral: false });
-          }}
-        >
-          <SendTargetIcon fallback={<ArrowSquareOutIcon />} target={browser} />
-          {browser.appName
-            ? `Open Gmail in ${browser.appName}`
-            : "Open in Gmail"}
-        </DropdownMenuItem>
-        {shareRow}
-      </DropdownMenuContent>
-    ) : canShare ? (
-      <DropdownMenuContent align="end" side="bottom">
-        {shareRow}
-      </DropdownMenuContent>
-    ) : undefined;
-
-  if (!part || !sends || fence === undefined) {
+  ) : undefined;
+  const done = messageDoneAt(part.metadata, fence);
+  if (done) {
+    const { link } = done;
     return (
-      <ChatBoxActions>
-        <CopyWholeButton getMessage={getMessage} />
-        {/* Not modal: a modal menu takes focus and the page from under it,
-        and a card drawn inside the Markdown editor is redrawn when the editor
-        loses them, taking the menu's trigger, and so the menu, with it. */}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button size="compact" variant="brand">
-              Send
-              <CaretDownIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          {waysOut}
-        </DropdownMenu>
-      </ChatBoxActions>
-    );
-  }
-
-  const sent = messageSentAt(part.metadata, fence);
-  if (sent) {
-    const at = new Date(sent.at);
-    const { link } = sent;
-    return (
-      <ChatBoxActions start={<SentAt at={at} />}>
-        <CopyWholeButton getMessage={getMessage} />
+      <ChatBoxActions start={<DoneAs as={done.as} at={new Date(done.at)} />}>
+        <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
         {link && <SentLinkButton kind={kind} link={link} />}
       </ChatBoxActions>
     );
@@ -250,71 +190,137 @@ function MessageActions({
     messageId: part.metadata.messageId,
     partId: part.metadata.id,
   };
-  const isSending = sends.isSending(card);
-  const sendIt = () => {
-    if (!isAgentSendable(message)) {
-      return;
+  const doing = sends.doing(card);
+  const actions = messageActionsOf(message);
+  const press = (action: string) => {
+    const pressed = pressedMessage(message, card);
+    if (pressed) {
+      sends.press({ action, messages: [pressed] });
     }
-    sends.send({
-      body: message.body,
-      card,
-      kind: message.kind,
-      ...(message.subject ? { subject: message.subject } : {}),
-      ...(message.to ? { to: message.to } : {}),
-      ...(message.cc ? { cc: message.cc } : {}),
-      ...(message.bcc ? { bcc: message.bcc } : {}),
-      ...(message.via ? { via: message.via } : {}),
-    });
   };
+  if (actions.length === 0 && doing === undefined) {
+    return (
+      <ChatBoxActions>
+        {editButton}
+        <CopyWholeButton
+          getMessage={getMessage}
+          isIcon={isRow}
+          variant={isRow ? "secondary" : "brand"}
+        />
+      </ChatBoxActions>
+    );
+  }
   return (
-    <ChatBoxActions
-      start={
-        isSending ? (
-          <span className="flex items-center gap-1.5 text-xs text-faint-foreground">
-            <Spinner className="size-3" />
-            Sending…
-          </span>
-        ) : undefined
-      }
-    >
+    <ChatBoxActions>
       {editButton}
-      <CopyWholeButton getMessage={getMessage} />
-      {waysOut ? (
-        <ButtonGroup aria-label="Send">
-          <Button
-            disabled={isSending}
-            onClick={sendIt}
-            size="compact"
-            variant="brand"
-          >
-            Send
-          </Button>
-          {/* Not modal, for the same reason as the menu above. */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label="More ways to send"
-                className="px-1.5"
-                size="compact"
-                variant="brand"
-              >
-                <CaretDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            {waysOut}
-          </DropdownMenu>
-        </ButtonGroup>
-      ) : (
-        <Button
-          disabled={isSending}
-          onClick={sendIt}
-          size="compact"
-          variant="brand"
-        >
-          Send
-        </Button>
-      )}
+      <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
+      <ActionButtons
+        actions={actions}
+        // A set's own button names what it does for them all.
+        doing={
+          isRow && doing !== undefined && !actions.includes(doing)
+            ? (actions[0] ?? doing)
+            : doing
+        }
+        onPress={press}
+        variant={isRow ? "secondary" : "brand"}
+        shareRow={shareRow}
+      />
     </ChatBoxActions>
+  );
+}
+
+/** A card's words as a press on it takes them, or nothing for one the agent can't act on. */
+function pressedMessage(
+  message: MessageDraft,
+  card: SessionMessageDataPart.MessageSendDataPart["card"],
+): SessionMessageDataPart.MessageSendDataPart | undefined {
+  if (!isAgentSendable(message)) {
+    return undefined;
+  }
+  return {
+    ...wordsOf(message),
+    ...(message.called ? { called: message.called } : {}),
+    card,
+    kind: message.kind,
+    ...(message.via ? { via: message.via } : {}),
+  };
+}
+
+/**
+ * The buttons the agent named, the first standing and the rest in its menu
+ * above Share. While the agent does one, it spins in the first's place
+ * and none can be pressed.
+ */
+function ActionButtons({
+  actions,
+  doing,
+  isDisabled = false,
+  onPress,
+  variant,
+  shareRow,
+}: {
+  actions: readonly string[];
+  doing: string | undefined;
+  isDisabled?: boolean;
+  onPress: (action: string) => void;
+  variant: "brand" | "secondary";
+  shareRow?: ReactNode;
+}) {
+  const [first, ...rest] = actions;
+  const isOff = isDisabled || doing !== undefined;
+  const main = (
+    <Button
+      disabled={isOff}
+      onClick={() => {
+        if (first !== undefined) {
+          onPress(first);
+        }
+      }}
+      size="compact"
+      variant={variant}
+    >
+      {doing !== undefined && <Spinner className="size-3" />}
+      {doing ?? first}
+    </Button>
+  );
+  if (rest.length === 0 && !shareRow) {
+    return main;
+  }
+  return (
+    <ButtonGroup aria-label="What to do with it">
+      {main}
+      {/* Not modal: a modal menu takes focus and the page from under it,
+      and a card drawn inside the Markdown editor is redrawn when the editor
+      loses them, taking the menu's trigger, and so the menu, with it. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            aria-label="More actions"
+            className="px-1.5"
+            disabled={isOff}
+            size="compact"
+            variant={variant}
+          >
+            <CaretDownIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="bottom">
+          {rest.map((action) => (
+            <DropdownMenuItem
+              key={action}
+              onSelect={() => {
+                onPress(action);
+              }}
+            >
+              {action}
+            </DropdownMenuItem>
+          ))}
+          {rest.length > 0 && shareRow && <DropdownMenuSeparator />}
+          {shareRow}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </ButtonGroup>
   );
 }
 
@@ -373,10 +379,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * and Copy takes the whole. The ways out show once the card's fence closes,
  * so nothing half-written is copied or sent, and stay put from then on.
  *
- * An email opens filled in, in the mail app or in Gmail in the browser, each
- * named with its icon, and on macOS anything shares to Messages or wherever
- * the user picks; in a chat's own reply, Send asks the chat's agent to send
- * it.
+ * On macOS anything shares to Messages or wherever the user picks; in a
+ * chat's own reply, the agent's buttons ask it to do what they say.
  *
  * In a chat's own reply, until it is sent, Edit turns the card into a form
  * (who it goes to, an email's copies and subject, the body), and Done keeps
@@ -386,17 +390,23 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * carries it.
  *
  * A message that is a new version of earlier text (`edit`) tints its new
- * words while the card is pointed at, or always where nothing points, each
- * saying what it replaced; its ⋯ keeps the tint on and copies the original.
+ * words, each saying what it replaced while pointed at; its ⋯ hides the tint
+ * and copies the original, and is gone while the card shows the person's edit,
+ * whose own menu takes its place.
  * A card that a later card in the chat replaces (`RevisedMessagesContext`)
  * folds to one line, Earlier version, until it is opened, so only the newest
  * version offers Send; a card already sent, or being sent, stays whole.
+ *
+ * One of a set (`joined`) is drawn in the set's card with no box of its own: a
+ * row with its own recipient and buttons, or a numbered message of a thread
+ * whose Edit and Copy show while it is pointed at.
  */
 export function MessageCard({
   copy = 0,
   edit,
   file,
   isStreaming = false,
+  joined,
   message: revised,
 }: {
   /** How many cards that read the same come before this one in its reply. */
@@ -405,9 +415,10 @@ export function MessageCard({
   /** The file the message lives in, when it has one, opened from the head. */
   file?: { name: string; open: () => void };
   isStreaming?: boolean;
+  joined?: JoinedPlace;
   message: MessageDraft;
 }) {
-  const [showsChanges, setShowsChanges] = useState(false);
+  const [showsChanges, setShowsChanges] = useState(true);
   const [showsOriginal, setShowsOriginal] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
   const revisedMessages = useContext(RevisedMessagesContext);
@@ -422,7 +433,7 @@ export function MessageCard({
     : isPrompt
       ? promptFenceOf(part.text, revised.body)
       : sends && isAgentSendable(revised)
-        ? messageFenceOf(part.text, revised, copy)
+        ? (joined?.fence ?? messageFenceOf(part.text, revised, copy))
         : undefined;
   const card =
     part && fence !== undefined
@@ -430,14 +441,14 @@ export function MessageCard({
       : undefined;
   const key = card && messageCardKey(card);
   const [draft, setDraft] = useKeptById(cardDraftsAtom, key);
-  // Once Send is pressed, the card shows what it sent.
-  const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
+  // Once a button is pressed, the card shows what the press took.
+  const lastPress = card && !isPrompt ? sends?.lastPress(card) : undefined;
   const promptSent =
     card && isPrompt
       ? promptSentAt(part?.metadata ?? {}, card.fence)
       : undefined;
   const sentWords =
-    lastSend ??
+    lastPress ??
     (promptSent?.body === undefined ? undefined : { body: promptSent.body });
   const base = sentWords ? withWords(revised, sentWords) : revised;
   const stored =
@@ -467,27 +478,36 @@ export function MessageCard({
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
   const isSending =
-    card !== undefined && !isPrompt && sends?.isSending(card) === true;
+    card !== undefined && !isPrompt && sends?.doing(card) !== undefined;
   const editKind = editKindOf(revised);
   const editable =
     settled &&
     card !== undefined &&
     chatId !== undefined &&
     editKind !== undefined &&
-    !(isPrompt ? promptSent : messageSentAt(part?.metadata ?? {}, card.fence));
+    !(isPrompt ? promptSent : messageDoneAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
   const isSent = isPrompt
     ? promptSent !== undefined
-    : lastSend !== undefined ||
+    : lastPress !== undefined ||
       (card !== undefined &&
-        messageSentAt(part?.metadata ?? {}, card.fence) !== undefined);
+        messageDoneAt(part?.metadata ?? {}, card.fence) !== undefined);
   const isFolded =
     settled &&
+    (joined === undefined || joined.isOneEach) &&
     !isOpened &&
     !isEditing &&
     !isSending &&
     !isSent &&
-    revisedMessages.has(revisedMessageKey(revised));
+    part !== undefined &&
+    revisedMessages.has(revisedMessageKey(part.metadata.id, revised));
+  const onWords = joined?.onWords;
+  const place = joined?.fence;
+  useEffect(() => {
+    if (onWords && place !== undefined) {
+      onWords(place, message);
+    }
+  });
   const setEdited = (next: MessageWords) => {
     if (key === undefined || !card || !chatId || !editKind) {
       return;
@@ -503,15 +523,17 @@ export function MessageCard({
   };
   const editButton = editable && (
     <Button
+      aria-label={joined ? "Edit" : undefined}
+      className={cn(joined && "px-1.5")}
       disabled={isSending}
       onClick={() => {
         setDraft(wordsOf(message));
       }}
       size="compact"
-      variant="secondary"
+      variant={joined ? "ghost-muted" : "secondary"}
     >
       <PencilSimpleIcon />
-      Edit
+      {!joined && "Edit"}
     </Button>
   );
   const finishEditing = () => {
@@ -563,26 +585,29 @@ export function MessageCard({
     isEditing &&
     message.kind === "email" &&
     (draft.cc === undefined || draft.bcc === undefined);
-  const showsRevision = edit !== undefined && settled && !isEditing;
   const showsEdited = editable && isEdited && !isEditing;
+  // One menu at a time: the person's edit has its own, with its own original.
+  const showsRevision =
+    edit !== undefined && settled && !isEditing && !showsEdited;
   const headLabel =
-    message.kind === "prompt"
-      ? undefined
-      : message.via
-        ? `${message.via} ${kind.label.toLowerCase()}`
-        : kind.label;
+    message.kind === "prompt" ? undefined : messageHead(message);
 
   if (isFolded) {
     return (
       <button
-        className="not-prose my-2 flex w-full min-w-0 items-center gap-2.5 chat-box px-3.5 py-2 text-left text-[13px] leading-5 text-muted-foreground first:mt-0 last:mb-0 hover:text-foreground"
+        className={cn(
+          "not-prose flex w-full min-w-0 items-center gap-2.5 py-2 text-left text-[13px] leading-5 text-muted-foreground hover:text-foreground",
+          joined
+            ? "border-b border-border/60 px-2.75"
+            : "my-2 chat-box px-3.5 first:mt-0 last:mb-0",
+        )}
         onClick={() => {
           setIsOpened(true);
         }}
         type="button"
       >
         <ChatBoxIcon>
-          <MessageMark glyph={kind.icon} via={message.via} />
+          {!joined && <MessageMark glyph={kind.icon} via={message.via} />}
         </ChatBoxIcon>
         <span className="shrink-0">Earlier version</span>
         <span className="min-w-0 flex-1 truncate">{message.body}</span>
@@ -591,7 +616,9 @@ export function MessageCard({
     );
   }
 
-  const subject = shown.subject ?? "";
+  // One each often share the subject the set's own head has.
+  const subject =
+    joined && shown.subject === joined.title ? "" : (shown.subject ?? "");
   const bodyWords = (
     <p className="text-sm/5.5 whitespace-pre-wrap">
       {stretches ? (
@@ -606,16 +633,122 @@ export function MessageCard({
     </p>
   );
 
+  const editingButtons = (
+    <ChatBoxActions className={cn(joined && !joined.isOneEach && "ml-0")}>
+      <CancelButton
+        onClick={() => {
+          setDraft(undefined);
+        }}
+        size="compact"
+        variant="ghost-muted"
+      >
+        Cancel
+      </CancelButton>
+      <Button onClick={finishEditing} size="compact" variant="brand">
+        Done
+        <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
+      </Button>
+    </ChatBoxActions>
+  );
+  const editedMenu = showsEdited && (
+    <EditedMenu
+      getOriginal={() => base}
+      onRevert={() => {
+        setShowsOriginal(false);
+        setEdited(base);
+      }}
+      onShowOriginal={setShowsOriginal}
+      showsOriginal={showsOriginal}
+    />
+  );
+  const bodyField = isEditing && (
+    <InlineField
+      block
+      className="text-sm/5.5"
+      focusAtEnd
+      label="Body"
+      multiline
+      onChange={setField("body")}
+      onKeyDown={fieldKeys}
+      value={draft.body}
+    />
+  );
+  const boxClassName = cn(
+    stretches && "message-edits",
+    joined &&
+      (isEditing
+        ? "bg-brand-500/5"
+        : !joined.isLast && joined.isOneEach && "border-b border-border/60"),
+  );
+  const changes = stretches && !showsChanges ? "hidden" : undefined;
+
+  if (joined && !joined.isOneEach) {
+    return (
+      <div
+        className={cn(
+          "group/message relative flex gap-2.5 px-2.75 focus-within:bg-foreground/3 hover:bg-foreground/3",
+          boxClassName,
+        )}
+        data-changes={changes}
+      >
+        <div
+          aria-hidden
+          className="flex w-5 shrink-0 flex-col items-center text-[11px] font-medium text-muted-foreground tabular-nums"
+        >
+          <span
+            className={cn(
+              "h-2.5 w-0.5 shrink-0",
+              joined.place > 1 && "bg-foreground/12",
+            )}
+          />
+          <span className="grid size-5 shrink-0 place-items-center">
+            {joined.place}
+          </span>
+          {!joined.isLast && <span className="w-0.5 flex-1 bg-foreground/12" />}
+        </div>
+        <div className="min-w-0 flex-1 py-2.5">
+          {bodyField || bodyWords}
+          {isEditing
+            ? editingButtons
+            : settled &&
+              (message.actions?.length ?? 0) > 0 && (
+                <MessageActions
+                  fence={fence}
+                  getMessage={() => message}
+                  isRow
+                  kind={message.kind}
+                />
+              )}
+        </div>
+        {editedMenu && (
+          <div className="shrink-0 py-2 text-xs text-muted-foreground">
+            {editedMenu}
+          </div>
+        )}
+        {settled && !isEditing && (
+          <div className="absolute -top-5 right-2.5 z-10 flex items-center rounded-lg bg-popover p-0.5 opacity-0 shadow-float-sm group-focus-within/message:opacity-100 group-hover/message:opacity-100">
+            {editButton}
+            <CopyWholeButton getMessage={() => shown} isIcon />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const Frame = joined ? "div" : ChatBox;
   return (
-    <ChatBox
+    <Frame
       className={cn(
-        "not-prose my-2 text-card-foreground first:mt-0 last:mb-0",
-        stretches && "message-edits",
+        boxClassName,
+        joined
+          ? "px-2.75 py-2.5"
+          : "not-prose my-2 text-card-foreground first:mt-0 last:mb-0",
         isEditing &&
+          !joined &&
           "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
       )}
-      data-changes={stretches && showsChanges ? "shown" : undefined}
-      isWide
+      data-changes={changes}
+      {...(joined ? {} : { isWide: true })}
     >
       <ChatBoxHead
         end={
@@ -669,21 +802,13 @@ export function MessageCard({
                   showsChanges={showsChanges}
                 />
               )}
-              {showsEdited && (
-                <EditedMenu
-                  getOriginal={() => base}
-                  onRevert={() => {
-                    setShowsOriginal(false);
-                    setEdited(base);
-                  }}
-                  onShowOriginal={setShowsOriginal}
-                  showsOriginal={showsOriginal}
-                />
-              )}
+              {editedMenu}
             </span>
           ) : undefined
         }
-        icon={<MessageMark glyph={kind.icon} via={message.via} />}
+        icon={
+          joined ? null : <MessageMark glyph={kind.icon} via={message.via} />
+        }
         title={
           // Wraps, so every recipient of a long list stays in view.
           <span className="block text-[13px] font-normal wrap-break-word text-muted-foreground">
@@ -691,7 +816,11 @@ export function MessageCard({
               // The recipients become a field where they stand.
               <span className="flex min-w-0 items-baseline gap-1">
                 <span className="shrink-0">
-                  {headLabel === undefined ? "Prompt for" : `${headLabel} to`}
+                  {joined
+                    ? "To"
+                    : headLabel === undefined
+                      ? "Message for"
+                      : `${headLabel} to`}
                 </span>
                 <InlineField
                   className="font-medium text-foreground"
@@ -707,10 +836,10 @@ export function MessageCard({
                   <PromptFor to={shown.to} />
                 ) : (
                   <>
-                    {headLabel}
+                    {joined ? undefined : headLabel}
                     {shown.to && (
                       <>
-                        {" to "}
+                        {joined ? "To " : " to "}
                         <Recipient to={shown.to} />
                       </>
                     )}
@@ -760,18 +889,7 @@ export function MessageCard({
               />
             </EditRow>
           )}
-          <ChatBoxBody className="mt-2">
-            <InlineField
-              block
-              className="text-sm/5.5"
-              focusAtEnd
-              label="Body"
-              multiline
-              onChange={setField("body")}
-              onKeyDown={fieldKeys}
-              value={draft.body}
-            />
-          </ChatBoxBody>
+          <ChatBoxBody className="mt-2">{bodyField}</ChatBoxBody>
         </>
       ) : (
         <>
@@ -800,30 +918,28 @@ export function MessageCard({
             </CopyablePart>
           ) : (
             // With no subject, Copy already takes just the body.
-            <ChatBoxBody className="mt-2">{bodyWords}</ChatBoxBody>
+            <ChatBoxBody className={joined ? "mt-1" : "mt-2"}>
+              {bodyWords}
+            </ChatBoxBody>
           )}
         </>
       )}
       {settled &&
         (isEditing ? (
-          <ChatBoxActions>
-            <Button
-              onClick={() => {
-                setDraft(undefined);
-              }}
-              size="compact"
-              variant="ghost-muted"
-            >
-              Cancel
-            </Button>
-            <Button onClick={finishEditing} size="compact" variant="brand">
-              Done
-              <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
-            </Button>
-          </ChatBoxActions>
+          editingButtons
         ) : shown !== message ? (
           <ChatBoxActions>
             <CopyWholeButton getMessage={() => shown} label="Copy original" />
+            <Button
+              onClick={() => {
+                setShowsOriginal(false);
+              }}
+              size="compact"
+              variant="secondary"
+            >
+              <EyeIcon />
+              Show edited
+            </Button>
           </ChatBoxActions>
         ) : message.kind === "prompt" ? (
           <PromptActions
@@ -840,10 +956,224 @@ export function MessageCard({
             editButton={editButton}
             fence={fence}
             getMessage={() => message}
+            isRow={joined !== undefined}
             kind={message.kind}
           />
         ))}
+    </Frame>
+  );
+}
+
+/** Where a message is in the set whose card it is drawn in. */
+interface JoinedPlace {
+  fence: number;
+  isLast: boolean;
+  isOneEach: boolean;
+  /** Told the message as its card shows it, whenever it is drawn. */
+  onWords: (fence: number, message: MessageDraft) => void;
+  /** Its number in the set, from 1. */
+  place: number;
+  /** What the set's head says it is. */
+  title: string | undefined;
+}
+
+/**
+ * Several messages the agent wrote to be handled together, in one card: a
+ * thread's in order down a numbered line, or one each to several people as
+ * rows with their own buttons. The buttons at its foot are for every message
+ * the agent has not already done, and stop being offered once it has done
+ * them all. A set a later reply rewrote folds to one line.
+ */
+function MessageSetCard({ set }: { set: MessageSet }) {
+  const { isOneEach, messages, title, together } = set;
+  const part = useContext(ReplyPartContext);
+  const sends = useContext(MessageCardSendsContext);
+  const sources = useContext(MessageEditSourcesContext);
+  const revisedMessages = useContext(RevisedMessagesContext);
+  const drafts = useAtomValue(cardDraftsAtom);
+  const [isOpened, setIsOpened] = useState(false);
+  const words = useRef(new Map<number, MessageDraft>());
+  const [first] = messages;
+  if (!part || !first) {
+    return null;
+  }
+  const { id: partId, messageId } = part.metadata;
+  const states = messages.map(({ fence, isArriving, message }) => ({
+    card: { fence, messageId, partId },
+    doing: sends?.doing({ fence, partId }),
+    done: messageDoneAt(part.metadata, fence),
+    fence,
+    isArriving,
+    isRevised: revisedMessages.has(revisedMessageKey(partId, message)),
+    message,
+    wasPressed: sends?.lastPress({ fence, partId }) !== undefined,
+  }));
+  const isArriving = states.some((state) => state.isArriving);
+  const isRewritten = isOneEach
+    ? states.every((state) => state.isRevised)
+    : states.some((state) => state.isRevised);
+  const kind = messageKindOf(first.message.kind);
+  const name = `${String(messages.length)} ${pluralOf(first.message.called ?? kind.label.toLowerCase())}`;
+  const { subject } = first.message;
+  const shared =
+    isOneEach && messages.every(({ message }) => message.subject === subject)
+      ? subject
+      : undefined;
+  const heading = shared ?? title;
+  const mark = <MessageMark glyph={kind.icon} via={first.message.via} />;
+  if (
+    isRewritten &&
+    !isOpened &&
+    !isArriving &&
+    !states.some(({ done, wasPressed }) => done || wasPressed)
+  ) {
+    return (
+      <button
+        className="not-prose my-2 flex w-full min-w-0 items-center gap-2.5 chat-box px-3.5 py-2 text-left text-[13px] leading-5 text-muted-foreground first:mt-0 last:mb-0 hover:text-foreground"
+        onClick={() => {
+          setIsOpened(true);
+        }}
+        type="button"
+      >
+        <ChatBoxIcon>{mark}</ChatBoxIcon>
+        <span className="shrink-0">Earlier version</span>
+        <span className="min-w-0 flex-1 truncate">{heading ?? name}</span>
+        <span className="shrink-0 text-xs">Show</span>
+      </button>
+    );
+  }
+  const left = states.filter(
+    ({ done, isRevised }) => !done && !(isOneEach && isRevised),
+  );
+  const wordsNow = () =>
+    states.map(({ fence, message }) => words.current.get(fence) ?? message);
+  const press = (action: string) => {
+    const pressed = left.flatMap(({ card, fence, message }) => {
+      const each = pressedMessage(words.current.get(fence) ?? message, card);
+      return each ? [each] : [];
+    });
+    if (pressed.length > 0) {
+      sends?.press({ action, messages: pressed });
+    }
+  };
+  // A row's own button spins in its row; this one, when it was pressed.
+  const doing = left.find(
+    (state) => state.doing !== undefined && together.includes(state.doing),
+  )?.doing;
+  const isBusy = left.some(
+    ({ doing: each, fence }) =>
+      each !== undefined || drafts[messageCardKey({ fence, partId })],
+  );
+  const outcome = isOneEach ? undefined : states[0]?.done;
+  const offers = sends && left.length > 0 && together.length > 0;
+  return (
+    <ChatBox
+      className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
+      isWide
+    >
+      <ChatBoxHead
+        className="px-2.75 pb-1"
+        icon={mark}
+        title={
+          <span className="block text-[13px] font-normal wrap-break-word text-muted-foreground">
+            {messages.length > 1 &&
+              (shared !== undefined || heading === undefined) &&
+              `${name} `}
+            {heading !== undefined && (
+              <span className="font-medium text-foreground">{heading}</span>
+            )}
+            {!isOneEach && first.message.to && (
+              <>
+                {" to "}
+                <Recipient to={first.message.to} />
+              </>
+            )}
+          </span>
+        }
+      />
+      {states.map(({ fence, isArriving: isStreaming, message }, index) => (
+        <MessageCard
+          edit={
+            sources && !isStreaming
+              ? findMessageEdit(message.body, sources)
+              : undefined
+          }
+          isStreaming={isStreaming}
+          joined={{
+            fence,
+            isLast: index === states.length - 1,
+            isOneEach,
+            onWords: (at, now) => {
+              words.current.set(at, now);
+            },
+            place: index + 1,
+            title: heading,
+          }}
+          key={fence}
+          message={message}
+        />
+      ))}
+      {!isArriving && (
+        <ChatBoxActions
+          className={cn(
+            "mt-0 ml-0 px-2.75 pt-1 pb-3",
+            isOneEach &&
+              "rounded-b-xl border-t border-border/60 bg-foreground/2.5 py-2.5",
+          )}
+          start={
+            left.length === 0 && outcome ? (
+              <DoneAs as={outcome.as} at={new Date(outcome.at)} />
+            ) : undefined
+          }
+        >
+          <CopyAllButton
+            getText={() =>
+              wordsNow()
+                .map((message) =>
+                  isOneEach && message.to
+                    ? `To: ${message.to}\n${wholeOf(message)}`
+                    : message.body,
+                )
+                .join("\n\n")
+            }
+            variant={together.length === 0 ? "brand" : "secondary"}
+          />
+          {left.length === 0 && outcome?.link && (
+            <SentLinkButton kind={first.message.kind} link={outcome.link} />
+          )}
+          {offers && (
+            <ActionButtons
+              actions={together}
+              doing={doing}
+              isDisabled={isBusy}
+              onPress={press}
+              variant="brand"
+            />
+          )}
+        </ChatBoxActions>
+      )}
     </ChatBox>
+  );
+}
+
+/** Copy All, taking every message of a set, and saying so for a moment. */
+function CopyAllButton({
+  getText,
+  variant,
+}: {
+  getText: () => string;
+  variant: "brand" | "secondary";
+}) {
+  const { active: copied, trigger: showCopied } = useTimedFlag();
+  const copyAll = async () => {
+    await navigator.clipboard.writeText(getText());
+    showCopied();
+  };
+  return (
+    <Button onClick={() => void copyAll()} size="compact" variant={variant}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? "Copied" : "Copy all"}
+    </Button>
   );
 }
 
@@ -892,8 +1222,9 @@ function trimmedRecipients(words: MessageWords): MessageWords {
 }
 
 /**
- * A rewritten message's ⋯: Show Changes keeps its new words tinted, which
- * only the agent's own version has, and Copy Original takes the earlier text.
+ * A rewritten message's ⋯: Hide Changes takes the tint off its new words and
+ * Show Changes puts it back, where the agent's own version has any marked, and
+ * Copy Original takes the earlier text.
  */
 function RevisionMenu({
   canShowChanges,
@@ -919,13 +1250,20 @@ function RevisionMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuCheckboxItem
-          checked={showsChanges && canShowChanges}
-          disabled={!canShowChanges}
-          onCheckedChange={onShowChanges}
-        >
-          Show Changes
-        </DropdownMenuCheckboxItem>
+        {canShowChanges && (
+          <DropdownMenuItem
+            onSelect={() => {
+              onShowChanges(!showsChanges);
+            }}
+          >
+            {showsChanges ? (
+              <EyeSlashIcon className="size-4" />
+            ) : (
+              <EyeIcon className="size-4" />
+            )}
+            {showsChanges ? "Hide Changes" : "Show Changes"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => {
             void navigator.clipboard.writeText(wholeOf(getOriginal()));
@@ -940,9 +1278,10 @@ function RevisionMenu({
 }
 
 /**
- * The person's edit's ⋯, beside the word Edited in the card's head: Show
- * Original puts the agent's words in its place until unchecked, Copy Original
- * takes them, and Revert to Original drops the edit.
+ * The person's edit's menu, under the word Edited in the card's head: Show
+ * Original puts the agent's words in its place, and the head then says
+ * Original, until Show Edited is picked here or pressed under the body; Copy
+ * Original takes them, and Revert to Original drops the edit.
  */
 function EditedMenu({
   getOriginal,
@@ -960,20 +1299,25 @@ function EditedMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3"
+          className={cn(
+            "flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3",
+            showsOriginal && "bg-foreground/6 text-foreground",
+          )}
           type="button"
         >
-          Edited
+          {showsOriginal ? "Original" : "Edited"}
           <CaretDownIcon />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuCheckboxItem
-          checked={showsOriginal}
-          onCheckedChange={onShowOriginal}
+        <DropdownMenuItem
+          onSelect={() => {
+            onShowOriginal(!showsOriginal);
+          }}
         >
-          Show Original
-        </DropdownMenuCheckboxItem>
+          <EyeIcon className="size-4" />
+          {showsOriginal ? "Show Edited" : "Show Original"}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
             void navigator.clipboard.writeText(wholeOf(getOriginal()));
@@ -1110,7 +1454,8 @@ const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
 /**
  * A ```message fence in a reply, drawn as the card while it streams in. Once
  * the fence is closed, a message that is a new version of text earlier in the
- * chat shows what changed (`findMessageEdit`).
+ * chat shows what changed (`findMessageEdit`). The first message of a set
+ * draws the whole set, from its reply's text, and the others draw nothing.
  */
 export function MessageFence({
   code,
@@ -1123,7 +1468,21 @@ export function MessageFence({
   textBefore: () => string;
 }) {
   const sources = useContext(MessageEditSourcesContext);
+  const part = useContext(ReplyPartContext);
+  const { isStreaming } = useContext(MarkdownChatContext);
   const message = parseMessage(code);
+  const sets = part ? messageSetsIn(part.text) : [];
+  const place =
+    sets.length > 0 ? [...textBefore().matchAll(MESSAGE_FENCE)].length : 0;
+  const set = sets.find(({ messages }) =>
+    messages.some(({ fence }) => fence === place),
+  );
+  // One on its own is a card like any other, once no more can join it.
+  if (set && (set.messages.length > 1 || isStreaming)) {
+    return set.messages[0]?.fence === place ? (
+      <MessageSetCard set={set} />
+    ) : null;
+  }
   const edit =
     sources && !isArriving ? findMessageEdit(message.body, sources) : undefined;
   const copy = isArriving ? 0 : messageCopiesIn(textBefore(), message);
@@ -1132,7 +1491,11 @@ export function MessageFence({
       copy={copy}
       edit={edit}
       isStreaming={isArriving}
-      message={message}
+      message={
+        set && !message.actions
+          ? { ...message, actions: set.together }
+          : message
+      }
     />
   );
 }
@@ -1153,7 +1516,10 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          <span className="block font-medium text-muted-foreground">Was</span>
+          <span className="block font-medium text-muted-foreground">
+            {/* copy: neil */}
+            Previously
+          </span>
           <span className="line-clamp-6 whitespace-pre-wrap">
             {stretch.was}
           </span>
@@ -1170,10 +1536,12 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
 /** Copy, taking the whole message as it pastes, and saying so for a moment. */
 function CopyWholeButton({
   getMessage,
+  isIcon = false,
   label = "Copy",
   variant = "secondary",
 }: {
   getMessage: () => MessageDraft;
+  isIcon?: boolean;
   label?: string;
   variant?: "brand" | "secondary";
 }) {
@@ -1183,9 +1551,15 @@ function CopyWholeButton({
     showCopied();
   };
   return (
-    <Button onClick={() => void copyWhole()} size="compact" variant={variant}>
+    <Button
+      aria-label={isIcon ? label : undefined}
+      className={cn(isIcon && "px-1.5")}
+      onClick={() => void copyWhole()}
+      size="compact"
+      variant={isIcon ? "ghost-muted" : variant}
+    >
       {copied ? <CheckIcon /> : <CopyIcon />}
-      {copied ? "Copied" : label}
+      {!isIcon && (copied ? "Copied" : label)}
     </Button>
   );
 }
@@ -1201,7 +1575,7 @@ function PromptFor({ to }: { to?: string }) {
   const project = useProjectsById().get(projectId ?? "");
   return (
     <>
-      {"Prompt for "}
+      {"Message for "}
       <span className="font-medium text-foreground">{to ?? "a new chat"}</span>
       {to === undefined && project && (
         <>
@@ -1340,7 +1714,23 @@ function PromptActions({
   );
 }
 
-/** When a message was sent, at the start of its card's foot. */
+/**
+ * What came of a card's button, at the start of its foot, with when the agent
+ * did it. Words with a time of their own ("Scheduled for Monday, 9 AM") stand
+ * alone, since a second time after them would read as part of them.
+ */
+function DoneAs({ as, at }: { as: string; at: Date }) {
+  return (
+    <span
+      className="text-xs text-faint-foreground tabular-nums"
+      title={formatAbsoluteTime(at)}
+    >
+      {/\d/.test(as) ? as : `${as} ${sentTime(at)}`}
+    </span>
+  );
+}
+
+/** When a prompt was sent, at the start of its card's foot. */
 function SentAt({ at }: { at: Date }) {
   return (
     <span
@@ -1393,6 +1783,20 @@ function modifiersOf(event: ClickModifiers): ClickModifiers {
   return { altKey, ctrlKey, metaKey, shiftKey };
 }
 
+/** What a card is, as its head says it: "Email", "X post", "WhatsApp message". */
+function messageHead({ called, kind, via }: MessageDraft): string {
+  const name = called ?? messageKindOf(kind).label.toLowerCase();
+  const head =
+    via && !name.toLowerCase().includes(via.toLowerCase())
+      ? `${via} ${name}`
+      : name;
+  return `${head.charAt(0).toUpperCase()}${head.slice(1)}`;
+}
+
+function pluralOf(name: string): string {
+  return /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
+}
+
 /** When a prompt was sent: its time today, its date before that. */
 function sentTime(at: Date): string {
   const now = new Date();
@@ -1400,23 +1804,6 @@ function sentTime(at: Date): string {
     return timeOfDay(at);
   }
   return dayOfYear(at, now);
-}
-
-/** The icon of the app a Send row opens, or a glyph where there is none. */
-function SendTargetIcon({
-  fallback,
-  target,
-}: {
-  fallback: ReactNode;
-  target?: null | { iconUrl: null | string };
-}) {
-  return target?.iconUrl ? (
-    <img alt="" className="size-4" src={target.iconUrl} />
-  ) : (
-    <span className="flex size-4 items-center justify-center [&_svg]:size-4">
-      {fallback}
-    </span>
-  );
 }
 
 /** An address that copies when clicked, saying so in its tooltip. */
@@ -1469,27 +1856,6 @@ function CopyablePart({
       />
     </ChatBoxBody>
   );
-}
-
-function gmailOf(message: MessageDraft): string {
-  return `https://mail.google.com/mail/?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), fs: "1", su: message.subject, to: addressesIn(message.to), view: "cm" })}`;
-}
-
-function mailtoOf(message: MessageDraft): string {
-  return `mailto:${addressesIn(message.to)}?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), subject: message.subject })}`;
-}
-
-/** The addresses in a list of recipients as written, as a mail link joins them. */
-function addressesIn(recipients: string | undefined): string {
-  return (recipients?.match(ADDRESS) ?? []).join(",");
-}
-
-/** The query a mail link carries, encoded the way mail apps read it. */
-function query(params: Record<string, string | undefined>): string {
-  return Object.entries(params)
-    .filter(([, value]) => value)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value ?? "")}`)
-    .join("&");
 }
 
 /**

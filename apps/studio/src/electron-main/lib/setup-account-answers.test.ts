@@ -1,4 +1,4 @@
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type ConnectOutcome } from "@instrument-org/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { createSetupAccountAnswers } from "./setup-account-answers";

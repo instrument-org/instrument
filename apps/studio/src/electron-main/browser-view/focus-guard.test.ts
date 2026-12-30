@@ -1,4 +1,4 @@
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -26,8 +26,6 @@ describe("isAgentDrivenCommand", () => {
     ["Network.enable", false],
     ["Page.captureScreenshot", false],
     ["Page.enable", false],
-    ["Page.screencastFrameAck", false],
-    ["Page.startScreencast", false],
     ["Runtime.evaluate", false],
   ])("%s -> %s", (method, expected) => {
     expect(isAgentDrivenCommand(method)).toBe(expected);

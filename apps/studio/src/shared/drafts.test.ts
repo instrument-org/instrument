@@ -7,6 +7,7 @@ import {
   type DraftOp,
   draftUpdateOf,
   holdsSomething,
+  isLeftEmpty,
   isUntouched,
   repliesOf,
 } from "./drafts";
@@ -74,6 +75,39 @@ describe("a draft the app filled in", () => {
     ],
   ])("is the person's once %s", (_what, ops) => {
     expect(after(...ops)).toEqual([false]);
+  });
+});
+
+describe("a draft whose only thing is a file being copied into its folder", () => {
+  const video = {
+    from: "/Users/sam/Library/Messages/Attachments/clip.mov",
+    id: "i1",
+    mediaType: "video/quicktime",
+    name: "clip.mov",
+    size: 5,
+  };
+
+  it("holds something until the file is taken out", () => {
+    const copying = draft("a", { copying: [video] });
+    expect(isLeftEmpty(copying, { hasTabs: false })).toBe(false);
+
+    const [emptied] = applyDraftOps(
+      [copying],
+      [{ at: 2, copies: ["i1"], id: "a", paths: [], type: "detach" }],
+    );
+    expect(emptied).toEqual(draft("a", { updatedAt: 2 }));
+  });
+
+  it("is made again without it, as only main knows what it is copying", () => {
+    expect(
+      applyDraftOps(
+        [],
+        [{ draft: draft("a", { copying: [video] }), type: "create" }],
+      ),
+    ).toEqual([draft("a")]);
+    expect(
+      draftUpdateOf(draft("a"), draft("a", { copying: [video] }), 1),
+    ).toBeUndefined();
   });
 });
 

@@ -9,10 +9,6 @@ import { z } from "zod";
 import type { BrowserEntry } from "./entry";
 
 import { publisher } from "@/electron-main/rpc/publisher";
-import {
-  agentDownloadsFolder,
-  notePageDownload,
-} from "@instrument-org/workspace/electron";
 
 import { type DownloadOrigin, trackDownload } from "./download-list";
 import { resumeWhenDropped } from "./download-resume";
@@ -20,6 +16,8 @@ import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
 import { log } from "./log";
+import { notePageShown, openingOfPage } from "./page-sessions";
+import { agentDownloadsFolder, notePageDownload } from "./workspace-browser";
 
 /**
  * The part of `Browser.setDownloadBehavior` an agent's downloads follow. A
@@ -264,7 +262,11 @@ function takeAnsweredSave(item: DownloadItem) {
 // in the guest, with no person's input since, is the agent's too, as a plain
 // click on a download link is: it lands in the downloads folder of the chat
 // driving the tab (`agentFolderOf`) under its own name, goes on the list as
-// the agent's, and is named in that session's next result. A
+// the agent's, and is named in that session's next result. Where it was all
+// there was at the address an agent, or a page of its, sent a new page to
+// (`openingOfPage`), the page's tab closes once the file has a place, but
+// for a file the agent's own `download` waits on, which hears of its end
+// through the page. A
 // person's download from a guest that never committed a page leaves its tab
 // with nothing to show, and `pageBecameDownload` says so once the file has a
 // place, or the person declined to give it one, as Chromium's
@@ -274,6 +276,9 @@ export function routeGuestDownloads(
   registry: Pick<GuestRegistry, "documentOf" | "entryOf" | "get" | "records">,
   {
     agentFolderOf = agentDownloadsFolder,
+    agentTabBecameDownload = (targetId) => {
+      publisher.publish("browser.agent-tab-became-download", { targetId });
+    },
     askHeld = () => undefined,
     isOnline = () => net.isOnline(),
     markDownloaded = markFromInternet,
@@ -282,7 +287,8 @@ export function routeGuestDownloads(
       publisher.publish("browser.page-became-download", { targetId });
     },
   }: {
-    agentFolderOf?: (targetId: BrowserEntry["targetId"]) => string | undefined;
+    agentFolderOf?: typeof agentDownloadsFolder;
+    agentTabBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
     /**
      * Where a download asked to be saved as goes, through a question a run
      * driven off screen holds for its script; undefined when this run is not
@@ -425,12 +431,29 @@ export function routeGuestDownloads(
         });
       }
     };
+    // What an agent asked for at an address, or a page of its opened, is the
+    // agent's however long its server takes to answer. A page that has come
+    // up since is what was there, and what it downloads as it loads is its
+    // own.
+    const opening = openingOfPage(entry.targetId);
+    const keptTab = opening?.goBack?.();
     const agentStartedIt =
-      Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
-      (record?.userInputAt ?? 0) <= entry.lastAgentCommandAt;
+      opening !== undefined ||
+      (Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
+        (record?.userInputAt ?? 0) <= entry.lastAgentCommandAt);
     const agentFolder = agentStartedIt
       ? agentFolderOf(entry.targetId)
       : undefined;
+    // Its tab shows what it did before, whose next download is its own. The
+    // page still up in it can start a download of its own while the address
+    // is slow to answer, and the file there is then still to come.
+    if (
+      opening !== undefined &&
+      keptTab !== undefined &&
+      cameFrom(item, opening.address)
+    ) {
+      notePageShown(entry.targetId);
+    }
     const owner =
       asked === "saveAs"
         ? "asked"
@@ -460,14 +483,42 @@ export function routeGuestDownloads(
     } else if (owner === "agent-page" && agentFolder !== undefined) {
       saveForAgentPage(entry, item, {
         folder: agentFolder,
+        keptTab,
         noteAgentDownload,
+        opening,
         origin,
       });
     } else {
       saveForPerson(item, origin, filename);
       onceItHasAPlace();
     }
+    if (opening?.becameDownload) {
+      opening.becameDownload(
+        new Promise((resolve) => {
+          item.once("done", () => {
+            resolve();
+          });
+        }),
+      );
+    } else if (opening && keptTab === undefined && owner !== "agent") {
+      whenPlaced(item, () => {
+        agentTabBecameDownload(entry.targetId);
+      });
+    }
   });
+}
+
+function isBlank(address: string): boolean {
+  return address === "" || address === "about:blank";
+}
+
+// Whether a download is what an address led to, through its redirects; a
+// blank address, which its opener sends on, may lead anywhere.
+function cameFrom(item: DownloadItem, address: string): boolean {
+  const href = URL.parse(address)?.href ?? address;
+  return (
+    isBlank(address) || [...item.getURLChain(), item.getURL()].includes(href)
+  );
 }
 
 // The guest of the one tab showing the address a download came from, when
@@ -496,11 +547,17 @@ function saveForAgentPage(
   item: DownloadItem,
   {
     folder,
+    keptTab,
     noteAgentDownload,
+    opening,
     origin,
   }: {
     folder: string;
+    /** The page's tab, where it went back to what it showed before. */
+    keptTab: string | undefined;
     noteAgentDownload: typeof notePageDownload;
+    /** Where the page was sent, where this file is all there was. */
+    opening: ReturnType<typeof openingOfPage>;
     origin: DownloadOrigin;
   },
 ) {
@@ -518,10 +575,28 @@ function saveForAgentPage(
   saveAt(item, savePath);
   trackDownload(item, savePath, { agent: true, origin });
   const id = crypto.randomUUID();
-  noteAgentDownload(entry.targetId, id, { path: savePath, state: "running" });
+  const download = {
+    ...(opening === undefined
+      ? {}
+      : {
+          opening: isBlank(opening.address)
+            ? (item.getURLChain()[0] ?? item.getURL())
+            : opening.address,
+        }),
+    path: savePath,
+  };
+  noteAgentDownload(entry.targetId, id, {
+    ...download,
+    ...(keptTab !== undefined
+      ? { keptTab }
+      : opening !== undefined && opening.becameDownload === undefined
+        ? { closedTab: true }
+        : {}),
+    state: "running",
+  });
   item.once("done", (_event, state) => {
     noteAgentDownload(entry.targetId, id, {
-      path: savePath,
+      ...download,
       state:
         state === "completed"
           ? "completed"

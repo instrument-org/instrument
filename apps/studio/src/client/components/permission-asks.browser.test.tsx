@@ -111,8 +111,14 @@ describe("the folder card", () => {
       ],
     );
     await vi.waitFor(() => button("Limit access…"));
+    // Off the row, where a test before this one may have left the pointer.
+    await userEvent.hover(button("Allow"));
     const opacity = () => getComputedStyle(button("Limit access…")).opacity;
-    expect(opacity()).toBe("0");
+    // The pointer is where the last test file left it, which can be this row.
+    await userEvent.unhover(button("Limit access…"));
+    await vi.waitFor(() => {
+      expect(opacity()).toBe("0");
+    });
 
     // Show in Finder, then Limit access…, then past the row.
     await userEvent.tab();

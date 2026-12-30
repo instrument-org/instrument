@@ -98,6 +98,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-adminAskOpen": {
       return `<data-adminAskOpen commands="${part.data.commands.join(", ")}" />`;
     }
+    case "data-closedCards": {
+      return `<data-closedCards for="${part.data.cards.map((card) => `${card.for} ${card.target}`).join(", ")}" />`;
+    }
     case "data-openQuestions": {
       return `<data-openQuestions questions="${part.data.questions.map(({ question }) => question).join(", ")}" />`;
     }
@@ -300,8 +303,14 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-fileVersions": {
       return `<data-fileVersions files="${String(part.data.files.length)}" />`;
     }
+    case "data-replyQuestion": {
+      return `<data-replyQuestion>${part.data.question}</data-replyQuestion>`;
+    }
     case "data-workSummary": {
       return `<data-workSummary>${part.data.words}</data-workSummary>`;
+    }
+    case "data-messageAction": {
+      return `<data-messageAction action="${part.data.action}" cards="${part.data.messages.map(({ card }) => `${card.partId}:${String(card.fence)}`).join(",")}" />`;
     }
     case "data-messageSend": {
       return `<data-messageSend card="${part.data.card.partId}:${String(part.data.card.fence)}" />`;

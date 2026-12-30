@@ -1,5 +1,6 @@
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { siteSuggested } from "../feedback-offers";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
 import { isLocalNetworkHost } from "./app-address";
 import {
   type AppCatalogEntry,
@@ -8,7 +9,7 @@ import {
 } from "./catalog";
 import { onSameSite, siteOf } from "./same-site";
 import { appSiteFor } from "./site";
-import { type AppInfo } from "./store";
+import { type AppInfo, loadApp } from "./store";
 import { isXApp } from "./x-site";
 
 /**
@@ -102,12 +103,37 @@ function isUnder(hostname: string, address: string): boolean {
 
 /** Whether the chat may offer to suggest the app: offers are on, and none was made for its site on this computer. */
 export async function maySuggestApp(
+  preferences: Pick<PreferenceReads, "mayOfferFeedback">,
   app: Parameters<typeof suggestableSite>[0],
 ): Promise<boolean> {
   const site = suggestableSite(app);
   return (
     site !== undefined &&
-    (getWorkspaceConfig().mayOfferFeedback?.() ?? true) &&
+    preferences.mayOfferFeedback() === true &&
     !(await siteSuggested(site))
   );
+}
+
+type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
+
+/**
+ * What the chat is told of an app, saying so where the app connected and the
+ * chat may offer to suggest it (`maySuggestApp`). A plan that signed in, or a
+ * key let go to further addresses, is no app connecting.
+ */
+export async function withSuggestion(
+  preferences: Pick<PreferenceReads, "mayOfferFeedback">,
+  event: AppEventLine,
+): Promise<AppEventLine> {
+  if (
+    event.event !== "connected" ||
+    event.plan !== undefined ||
+    event.hosts !== undefined
+  ) {
+    return event;
+  }
+  const app = await loadApp(event.slug);
+  return app.isOk() && (await maySuggestApp(preferences, app.value))
+    ? { ...event, suggest: true }
+    : event;
 }

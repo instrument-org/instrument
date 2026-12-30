@@ -15,7 +15,9 @@ A concrete defect that should be fixed before it ships: a correctness bug, a sec
 - **Packaging.** A change that works under `pnpm dev` but breaks or bloats the packaged app, such as a dependency in the wrong list or a native binary left inside the asar.
 - **Brittleness.** Correctness that rests on something nothing in the repo can check: control flow that matches text we don't own (another program's stderr, a provider's error message, a model's phrasing) where a code, exit status or structured field exists; a timeout or frame count standing in for an event; a read error taken as "missing" and the default then written back over the real file; a path check that only knows `/`. Report it with the input that breaks it: a reworded CLI message, a slow disk, a file another program holds, a Windows path.
 
-Naming, structure, refactors, prose, and test layout are Nits at most.
+- **Copy that misstates what happens.** A confirmation, warning or error the code contradicts: it leaves out something the press deletes, promises a restore that doesn't happen, or can be read as the opposite. Compare the line with the handler behind it, in every state the line appears in. A change to what a press deletes checks the words on the button and dialog too.
+
+Naming, structure, refactors, other prose, and test layout are Nits at most.
 
 ## Outgrown structure
 

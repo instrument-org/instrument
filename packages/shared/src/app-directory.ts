@@ -23,6 +23,7 @@ export const APP_CATEGORIES = [
   { id: "sales", label: "Sales & customers" },
   { id: "marketing", label: "Marketing" },
   { id: "money", label: "Money" },
+  { id: "health", label: "Health" },
   { id: "shopping", label: "Shopping" },
   { id: "travel", label: "Travel" },
   { id: "food", label: "Food & groceries" },

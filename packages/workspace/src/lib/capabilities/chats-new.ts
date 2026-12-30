@@ -17,9 +17,9 @@ import { ensureChat } from "../chat/chat-records";
 import { chatById, renameChat, setChatProject } from "../chat/chats";
 import { NEW_CHAT_CAP, takeNewChatSlot } from "../chat/message-cap";
 import { newMessage } from "../new-message";
+import { type RemovalServices } from "../remove-chat-folders";
+import { report } from "../reporter";
 import { isTypedByUser } from "../typed-by-user";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
-import { getWorkspaceConfig } from "../workspace-config";
 import { newSchedule, scheduleText } from "./chats-schedule";
 import { CapabilityFailure, defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
@@ -97,7 +97,7 @@ export const chatsNew = defineCapability({
       .string()
       .optional()
       .describe(
-        "where scheduled chats are on, a rule in the form `schedule --help` gives: the chat waits for its first run in place of starting now, and stdin is what each run does",
+        "a rule in the form `schedule --help` gives: the chat waits for its first run in place of starting now, and stdin is what each run does",
       ),
   }),
   name: "chats.new",
@@ -115,24 +115,16 @@ export const chatsNew = defineCapability({
         "refused",
       );
     }
+    const { models, workspace } = ctx.services;
     const now = Date.now();
-    if (
-      rule !== undefined &&
-      getWorkspaceConfig().mayScheduleChats?.() !== true
-    ) {
-      throw new CapabilityFailure(
-        "new: scheduled chats are not available on this computer, so no chat was started.",
-        "refused",
-      );
-    }
     const schedule =
       rule === undefined
         ? undefined
         : newSchedule({ instructions: words, nowMs: now, rule });
-    const own = await chatById(ctx.chatId);
+    const own = await chatById(workspace, ctx.chatId);
     const [filedUnder, { model, modelURI }, choice] = await Promise.all([
       projectFor(project, own?.project),
-      chatModel("new", ctx),
+      chatModel("new", { chatId: ctx.chatId, models }),
       chatModelChoice(ctx.chatId),
     ]);
     if (!takeNewChatSlot(now)) {
@@ -144,7 +136,7 @@ export const chatsNew = defineCapability({
 
     const sessionId = StoreId.newSessionId();
     const chatId = await ensureChat(sessionId, name);
-    const title = await finishNewChat(chatId, async () => {
+    const title = await finishNewChat(chatId, ctx.services, async () => {
       await renameChat(chatId, name);
       if (filedUnder !== undefined) {
         await setChatProject(chatId, filedUnder);
@@ -154,6 +146,7 @@ export const chatsNew = defineCapability({
         modelChoice: choice ?? null,
         modelURI,
         prompt: words,
+        services: ctx.services,
         sessionId,
         startedFrom: {
           chat: ctx.chatId,
@@ -171,18 +164,15 @@ export const chatsNew = defineCapability({
       if (schedule) {
         await schedulesChat(chatId, schedule);
       } else {
-        getWorkspaceActorRef().send({
-          type: "addMessage",
-          value: {
-            id: chatId,
-            message: written.value,
-            model,
-            saved: true,
-            sessionId,
-          },
+        workspace.addMessage({
+          id: chatId,
+          message: written.value,
+          model,
+          saved: true,
+          sessionId,
         });
       }
-      return (await chatById(chatId))?.title ?? name;
+      return (await chatById(workspace, chatId))?.title ?? name;
     });
     recordChatChange({
       after: true,
@@ -225,14 +215,13 @@ async function schedulesChat(chatId: ChatId, schedule: Schedule) {
 /** Finishes making a chat, or removes the part of it made before `finish` failed. */
 async function finishNewChat<T>(
   chatId: ChatId,
+  services: RemovalServices,
   finish: () => Promise<T>,
 ): Promise<T> {
   try {
     return await finish();
   } catch (error) {
-    await removeUnfinishedChat(chatId).catch((unremoved: unknown) => {
-      getWorkspaceConfig().captureException(unremoved);
-    });
+    await removeUnfinishedChat(chatId, services).catch(report);
     throw error;
   }
 }

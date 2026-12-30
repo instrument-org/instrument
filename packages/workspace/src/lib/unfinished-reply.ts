@@ -45,7 +45,7 @@ export class UnfinishedReplyError extends Error {
 /**
  * Why a reply that finished was not one, or undefined for one that was.
  *
- * Four shapes:
+ * Five shapes:
  *
  * - A reply the provider's content filter stopped, whatever came before it,
  *   which otherwise ends as if the model had finished.
@@ -59,6 +59,9 @@ export class UnfinishedReplyError extends Error {
  *   `interrupted`: it starts the reason at `other` and keeps it when none
  *   arrives. A provider's own `other` comes with the usage chunk, so it is
  *   left alone.
+ * - `error` with no error part before it, which would have thrown: Gemini's
+ *   for a tool call it could not write, and Grok's for a response that failed
+ *   without saying why.
  */
 export function unfinishedReply({
   finishReason,
@@ -83,6 +86,7 @@ export function unfinishedReply({
   }
   if (
     finishReason === "interrupted" ||
+    finishReason === "error" ||
     (finishReason === "other" &&
       usage.inputTokens === undefined &&
       usage.outputTokens === undefined)

@@ -10,7 +10,7 @@ const SIGN_IN_URL = "https://auth.example.com/authorize?state=abc";
 
 /** What each query or mutation answers, by its path under `rpcClient`. */
 const ANSWERS: Record<string, unknown> = {
-  "apps.live.list": {
+  "workspace.apps.live.list": {
     apps: [
       {
         credentialOrigin: "https://mcp.example.com",
@@ -19,7 +19,7 @@ const ANSWERS: Record<string, unknown> = {
       },
     ],
   },
-  "apps.startOAuth": { status: "started", url: SIGN_IN_URL },
+  "workspace.apps.startOAuth": { status: "started", url: SIGN_IN_URL },
 };
 
 /** Each mutation run, by its path, with its input. */
@@ -59,7 +59,8 @@ describe("ConnectControls", () => {
     );
     await expect.poll(() => writeText.mock.calls).toEqual([[SIGN_IN_URL]]);
     expect(
-      mutations.find((call) => call.path === "apps.startOAuth")?.input,
+      mutations.find((call) => call.path === "workspace.apps.startOAuth")
+        ?.input,
     ).toMatchObject({ opensIn: "external", slug: "notes" });
   });
 });

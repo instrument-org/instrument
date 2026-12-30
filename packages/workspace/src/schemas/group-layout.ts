@@ -14,8 +14,6 @@ const LayoutTabKindSchema = z.enum([
   "website",
 ]);
 
-export type LayoutTabKind = z.output<typeof LayoutTabKindSchema>;
-
 export const LayoutTabSchema = z.object({
   /** Where it is: a website's URL, a file's or a folder's path, or an `instrument://` address. */
   address: z.string(),

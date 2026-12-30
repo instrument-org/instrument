@@ -27,7 +27,7 @@ async function mockExeca() {
 }
 
 describe("ffprobeCommand", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const command = createFfprobeCommand(chatId, chatLayout(chatId));
 
   afterEach(() => {

@@ -16,10 +16,6 @@ import { sessionToolFs } from "../lib/tool-fs";
 import { chatDir } from "../lib/record-folders";
 import { workDir } from "../lib/work-dir";
 import { shellPath } from "../lib/workspace-fs-layout";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
@@ -30,6 +26,8 @@ import { runTool } from "../test/helpers/run-tool";
 import { EditFile } from "./edit-file";
 import { ReadFile } from "./read-file";
 import { WriteFile } from "./write-file";
+import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 /**
  * The file tools read and write through the shell's own filesystem, so a
@@ -61,8 +59,7 @@ beforeAll(async () => {
   );
   const rootDir = path.join(root, "workspace");
   machine = path.join(root, "machine");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
     userDataDir: AbsolutePathSchema.parse(machine),
     rootDir: WorkspaceDirSchema.parse(rootDir),
@@ -127,6 +124,7 @@ afterAll(async () => {
 async function shell(command: string) {
   const bash = await createLocalBashEnv({
     folders: await folderReach(chatId),
+    services: createMockServices(NO_APP),
     sessionId,
     chatId,
   });
@@ -422,7 +420,19 @@ describe("a name macOS spells another way than the model typed it", () => {
       "Capture d'\u00E9cran 2.txt",
       "Capture d\u2019e\u0301cran 2.txt",
     ],
+    // Two names to other systems, where the spelling on disk is tried for the
+    // whole path at once.
+    ...(process.platform === "darwin"
+      ? [
+          [
+            "a decomposed accent in a folder with a composed one",
+            "\u00E9t\u00E9/caf\u00E9 2.txt",
+            "\u00E9t\u00E9/cafe\u0301 2.txt",
+          ],
+        ]
+      : []),
   ])("reads %s by the name on disk", async (_label, typed, onDisk) => {
+    await fs.mkdir(path.dirname(path.join(work, onDisk)), { recursive: true });
     await fs.writeFile(path.join(work, onDisk), "found\n");
     const read = (await readFile(typed))._unsafeUnwrap();
 

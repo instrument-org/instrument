@@ -10,15 +10,17 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { createLocalBashEnv } from "../create-bash-env";
 import { createRemoteBash, setBashWorkerFactory } from "./client";
 import { type FromWorker, type ToWorker } from "./protocol";
+import { type WorkspaceServices } from "../workspace-services";
 
 let root: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "stuck-worker-"));
-  chatId = createMockChatConfigForDir(
+  ({ chatId, services } = createMockChatConfigForDir(
     path.join(root, `01k${"stuck".padEnd(23, "0")}`),
-  );
+  ));
 });
 
 afterAll(async () => {
@@ -59,7 +61,7 @@ it("replaces a worker that stops answering, and leaves a busy one running", asyn
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let isAnswering = true;
   const workers = startFakeWorkers(() => isAnswering);
-  const options = { chatId, sessionId: StoreId.newSessionId() };
+  const options = { chatId, services, sessionId: StoreId.newSessionId() };
   const bash = createRemoteBash(options, () => createLocalBashEnv(options));
 
   const settled = vi.fn();

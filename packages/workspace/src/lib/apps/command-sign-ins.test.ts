@@ -15,17 +15,16 @@ import { forgetApps } from "../../test/helpers/seed-app";
 import { createBashEnv } from "../create-bash-env";
 import { bwrapAvailable, seatbeltAvailable } from "../native-sandbox";
 import { updatePermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { commandSignIn, commandStanding } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
-import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
+import { type WorkspaceServices } from "../workspace-services";
 
 const TOKEN = "made-up-token-0123";
 const sessionId = StoreId.newSessionId();
-const previous = getWorkspaceConfig();
 const gh = commandSignIn("gh")!;
 const stripe = commandSignIn("stripe")!;
 
@@ -33,6 +32,7 @@ let tmpDir: string;
 let home: string;
 let binDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /**
  * Stands in for `gh`: its token is in a folder a chat's commands may not
@@ -54,7 +54,7 @@ exit 0
 }
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -64,11 +64,11 @@ async function connection(
 ) {
   await setUpCommand(signIn);
   const { manifestHash, slug } = (await loadApp(signIn.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await services.apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 beforeEach(async () => {
@@ -93,10 +93,10 @@ beforeEach(async () => {
   for (const name of [...gh.ownVariables, ...stripe.ownVariables]) {
     vi.stubEnv(name, undefined);
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  usePlaces({
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -115,7 +115,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.unstubAllEnvs();
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
@@ -270,7 +269,7 @@ describe.skipIf(process.platform === "win32")(
   "connecting a command line",
   () => {
     const status = async () =>
-      (await getWorkspaceConfig().apps.connections.get(gh.slug))?.status;
+      (await services.apps.connections.get(gh.slug))?.status;
 
     it("says who is signed in", async () => {
       expect(await commandStanding(gh)).toEqual({
@@ -290,19 +289,31 @@ describe.skipIf(process.platform === "win32")(
       const { manifestHash, slug } = (await loadApp(gh.slug))._unsafeUnwrap();
 
       expect(
-        (await runAppTest({ signal: AbortSignal.timeout(30_000), slug }))
-          .passed,
+        (
+          await runAppTest({
+            apps: services.apps,
+            personData: {},
+            signal: AbortSignal.timeout(30_000),
+            slug,
+          })
+        ).passed,
       ).toBe(false);
       expect(await status()).toBe("needs-approval");
 
-      await getWorkspaceConfig().apps.connections.set(slug, {
+      await services.apps.connections.change(slug, () => ({
         approvedManifestHash: manifestHash,
         status: "needs-approval",
         updatedAt: Date.now(),
-      });
+      }));
       expect(
-        (await runAppTest({ signal: AbortSignal.timeout(30_000), slug }))
-          .passed,
+        (
+          await runAppTest({
+            apps: services.apps,
+            personData: {},
+            signal: AbortSignal.timeout(30_000),
+            slug,
+          })
+        ).passed,
       ).toBe(true);
       expect(await status()).toBe("connected");
     });

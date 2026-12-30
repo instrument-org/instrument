@@ -14,19 +14,14 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { detectFolderChanges } from "./folder-changes";
 import { createFolderSkillsPart } from "./folder-skills";
-import { detectChatAppChanges } from "./chat-app-changes";
 import { createBackgroundProcessesPart } from "./create-background-processes-part";
 import { createBrowserStatusPart } from "./create-browser-status-part";
-import { createMemoryPart } from "./create-memory-part";
-import { createSetupNewsPart } from "./setup-news";
 import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
 import { readWorkspaceInstructions } from "./workspace-instructions";
-import { detectDateChange } from "./date-change";
+import { changesSinceTold } from "./changes-since-told";
 import { detectDiskSpaceChange } from "./chat-disk-space";
-import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
 import { mapHistory, ownHistory, type SessionHistory } from "./records/fold";
 import { detectMessageGap } from "./message-gap";
@@ -36,18 +31,19 @@ import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
 import { filedAs, type ListedProject, listProjects } from "./chat/projects";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
-import { openAdminCommands } from "./chat/asks";
+import { cardsClosedBy, openAdminCommands } from "./chat/asks";
 import { chatDir, resolveChat } from "./record-folders";
 import { setChatModel, setChatModelChoice } from "./chat-settings";
 import { grantFile, grantFolder } from "./chat/grants";
 import { sessionRole } from "./chat/children";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { shellPath } from "./workspace-fs-layout";
 import { TypedError } from "./errors";
 import {
   copyDraftFolders,
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
+import { type WorkspaceServices } from "./workspace-services";
 
 export async function newMessage({
   asks,
@@ -58,11 +54,12 @@ export async function newMessage({
   fromDraft,
   guideStep,
   layout,
-  messageSend,
+  messageAction,
   modelChoice,
   modelURI,
   picked,
   prompt,
+  services,
   sessionId,
   chatId,
   startedFrom,
@@ -75,8 +72,8 @@ export async function newMessage({
   /**
    * The message runs on another computer, which writes what it says about
    * itself in a message of its own (`computerNotesMessage`): this one writes
-   * only what the person chose, with copies of their files, and grants and
-   * sets nothing.
+   * only what the person chose, with copies of their files, and the cards it
+   * closed, and grants and sets nothing.
    */
   elsewhere?: boolean;
   /** Files the user sent with the message, each from the disk granted to the chat where it is. */
@@ -94,8 +91,8 @@ export async function newMessage({
   guideStep?: SessionMessageDataPart.GuideStepDataPart;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
-  /** The message card the person pressed Send on, for the agent to send; see the message-send part. */
-  messageSend?: SessionMessageDataPart.MessageSendDataPart;
+  /** The button the person pressed on a message card, for the agent to do; see the message-action part. */
+  messageAction?: SessionMessageDataPart.MessageActionDataPart;
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
   modelChoice?: ModelChoice | null;
   modelURI: AIGatewayModelURI.Type;
@@ -106,6 +103,7 @@ export async function newMessage({
    */
   picked?: SessionMessageDataPart.PickedFiles;
   prompt: string;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   chatId: ChatId;
   /** The chat whose agent opens this one with the message; see the started-from-chat part. */
@@ -120,13 +118,16 @@ export async function newMessage({
    */
   without?: ReadonlySet<StoreId.Message>;
 }) {
+  // Throws for a chat that is deleted, before any file of the message's is
+  // copied into it.
+  chatDir(chatId);
   const messageId = StoreId.newMessageId();
   const createdAt = new Date();
   const parts: SessionMessagePart.Type[] = [];
   const stored = await ChatReads.history({ chatId, sessionId });
   if (stored.isErr()) {
     // What to tell the agent is best-effort; never block sending.
-    getWorkspaceConfig().captureException(stored.error);
+    report(stored.error);
   }
   // What the session has been told, which the notes on this message are
   // worked out from.
@@ -150,16 +151,16 @@ export async function newMessage({
     });
   }
 
-  if (messageSend) {
+  if (messageAction) {
     parts.push({
-      data: messageSend,
+      data: messageAction,
       metadata: {
         createdAt,
         id: StoreId.newPartId(),
         messageId,
         sessionId,
       },
-      type: "data-messageSend",
+      type: "data-messageAction",
     });
   }
 
@@ -246,7 +247,17 @@ export async function newMessage({
   // would read as its own.
   if (viewing && !elsewhere) {
     parts.push({
-      data: withAgentPaths(await withTabHolders(chatId, viewing)),
+      data: withAgentPaths(
+        await withTabHolders(
+          {
+            browser: services.browser,
+            chatId,
+            tabHost: services.tabHost,
+            workspace: services.workspace,
+          },
+          viewing,
+        ),
+      ),
       metadata: {
         createdAt,
         id: StoreId.newPartId(),
@@ -369,9 +380,31 @@ export async function newMessage({
   }
 
   const isChat = sessionRole(chatId, sessionId) === "chat";
+  if (isChat && !fromChat) {
+    // Every card of the chat's but one to run a command as an administrator
+    // goes once the person writes, which only this message tells the agent.
+    // One from another chat closes none.
+    // Whichever computer sends knows it: the chat's records have every ask.
+    const closedCardsPart = await createClosedCardsPart({
+      answers: picked?.ask,
+      chatId,
+      createdAt,
+      messageId,
+      sessionId,
+    });
+    if (closedCardsPart) {
+      parts.push(closedCardsPart);
+    }
+  }
   if (!elsewhere) {
     parts.push(
-      ...(await computerNoteParts({ chatId, fromChat, history, ...at })),
+      ...(await computerNoteParts({
+        chatId,
+        fromChat,
+        history,
+        services,
+        ...at,
+      })),
     );
   }
 
@@ -421,6 +454,7 @@ export async function computerNotesMessage({
   asked,
   chatId,
   movedFrom,
+  services,
   turnAsk,
 }: {
   /** The person's message the turn answers. */
@@ -428,6 +462,7 @@ export async function computerNotesMessage({
   chatId: ChatId;
   /** The computer that was on the message before this one. */
   movedFrom?: SessionMessageDataPart.MovedFromDataPart | undefined;
+  services: WorkspaceServices;
   /** The turn ask the notes run the turn for, recorded on them. */
   turnAsk?: string;
 }): Promise<SessionMessage.UserWithParts> {
@@ -437,7 +472,7 @@ export async function computerNotesMessage({
   const at = { createdAt, messageId, sessionId };
   const stored = await ChatReads.history({ chatId, sessionId });
   if (stored.isErr()) {
-    getWorkspaceConfig().captureException(stored.error);
+    report(stored.error);
   }
   const history = stored.unwrapOr(ownHistory([]));
   const prompt = asked.parts
@@ -447,7 +482,13 @@ export async function computerNotesMessage({
   const parts = [
     ...(await instructionsParts(at)),
     ...(mentions ? [mentions] : []),
-    ...(await computerNoteParts({ asked, chatId, history, ...at })),
+    ...(await computerNoteParts({
+      asked,
+      chatId,
+      history,
+      services,
+      ...at,
+    })),
     ...(movedFrom
       ? [
           {
@@ -482,6 +523,7 @@ async function computerNoteParts({
   fromChat,
   history,
   messageId,
+  services,
   sessionId,
 }: {
   /**
@@ -494,6 +536,7 @@ async function computerNoteParts({
   fromChat?: SessionMessageDataPart.FromChatDataPart;
   history: SessionHistory;
   messageId: StoreId.Message;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type[]> {
   const parts: SessionMessagePart.Type[] = [];
@@ -514,21 +557,17 @@ async function computerNoteParts({
   // has the tab group with them, which its inherited history never said as
   // it stands now.
   const browserStatusPart = await createBrowserStatusPart({
+    browser: services.browser,
     createdAt,
     messageId,
     sessionId,
     chatId,
+    tabHost: services.tabHost,
     withGroup: fromChat?.kind === "assignment",
+    workspace: services.workspace,
   });
   if (browserStatusPart) {
     parts.push(browserStatusPart);
-  }
-
-  // The session context states the date the session started and is never
-  // rewritten, so a session that ran overnight is corrected here instead.
-  const dateChange = detectDateChange({ history, messageId, sessionId });
-  if (dateChange) {
-    parts.push(dateChange);
   }
 
   // A disk the chat writes to running low is something no command shows
@@ -542,19 +581,6 @@ async function computerNoteParts({
   });
   if (diskSpace) {
     parts.push(diskSpace);
-  }
-
-  // The session context names the computer it started on and is never
-  // rewritten, so a chat that moved to another computer, or whose computer
-  // changed under it, is told here instead.
-  const environmentChange = await detectEnvironmentChange({
-    chatId,
-    history,
-    messageId,
-    sessionId,
-  });
-  if (environmentChange) {
-    parts.push(environmentChange);
   }
 
   // Nothing in the context says what time it is, so a message sent a day after
@@ -595,10 +621,13 @@ async function computerNoteParts({
     // of things done: the names stay on this computer, behind
     // `instrument activity`.
     const actionsPart = await createActionsPart({
+      apps: services.apps,
       chatId,
       createdAt,
       history: before,
       messageId,
+      personData: services.personData,
+      preferences: services.preferences,
       sessionId,
     });
     if (actionsPart) {
@@ -634,58 +663,21 @@ async function computerNoteParts({
       metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
       type: "data-projects",
     });
+  }
 
-    // What the agent remembers about the user, told once and again only when
-    // it changed since: another chat saved something, or the user forgot one.
-    const memoryPart = await createMemoryPart({
+  // Runs after the grants above, so a folder sent with this message is told.
+  parts.push(
+    ...(await changesSinceTold({
+      apps: services.apps,
+      chatId,
       createdAt,
       history,
       messageId,
+      models: services.models,
+      services,
       sessionId,
-    });
-    if (memoryPart) {
-      parts.push(memoryPart);
-    }
-
-    // Skills and apps another chat, the person or a program changed since
-    // this session last heard: its catalog and app list were written when it
-    // began.
-    const setupNews = await createSetupNewsPart({
-      createdAt,
-      history,
-      messageId,
-      sessionId,
-    });
-    if (setupNews) {
-      parts.push(setupNews);
-    }
-  }
-
-  // A chat's apps are listed in its session context, written once; one
-  // connected, disconnected, or removed since arrives on this message.
-  if (isChat) {
-    const chatAppChanges = await detectChatAppChanges({
-      history,
-      messageId,
-      sessionId,
-    });
-    if (chatAppChanges) {
-      parts.push(chatAppChanges);
-    }
-  }
-
-  // Notify agent of folders added, removed, or renamed since last turn
-  // (per-session baseline diff). Runs after the grants above, so a folder
-  // sent with this message is told here, under the name it mounts at.
-  const folderChanges = await detectFolderChanges({
-    history,
-    messageId,
-    sessionId,
-    chatId,
-  });
-  if (folderChanges) {
-    parts.push(folderChanges);
-  }
+    })),
+  );
 
   // The skills in the chat's folders ride on every message, after the
   // grants above, so a folder sent with this message has its skills told
@@ -795,7 +787,7 @@ async function createAdminAskOpenPart({
 }): Promise<SessionMessagePart.Type | undefined> {
   // What to tell the agent is best-effort; never block sending.
   const commands = await openAdminCommands(chatId).catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return [];
   });
   return commands.length === 0
@@ -804,6 +796,51 @@ async function createAdminAskOpenPart({
         data: { commands },
         metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
         type: "data-adminAskOpen",
+      };
+}
+
+/** The cards the message closes unanswered, if any. */
+async function createClosedCardsPart({
+  answers,
+  chatId,
+  createdAt,
+  messageId,
+  sessionId,
+}: {
+  answers: string | undefined;
+  chatId: ChatId;
+  createdAt: Date;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type | undefined> {
+  // What to tell the agent is best-effort; never block sending.
+  const closed = await cardsClosedBy(chatId, {
+    ...(answers !== undefined && { answers }),
+    at: createdAt,
+    id: messageId,
+    session: sessionId,
+  }).catch((error: unknown) => {
+    report(error);
+    return [];
+  });
+  const cards = closed.flatMap(
+    (ask): SessionMessageDataPart.ClosedCardsDataPart["cards"] => {
+      if (ask.kind === "pick") {
+        return [{ for: "files", target: ask.what }];
+      }
+      if (ask.on === "admin") {
+        return [];
+      }
+      const title = ask.askers.find((asker) => asker.title)?.title;
+      return [{ for: ask.on, target: ask.target, ...(title && { title }) }];
+    },
+  );
+  return cards.length === 0
+    ? undefined
+    : {
+        data: { cards },
+        metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+        type: "data-closedCards",
       };
 }
 
@@ -994,16 +1031,16 @@ function withAgentPaths(
  * from what is stored and must say the same thing every time it is read.
  */
 async function withTabHolders(
-  chatId: ChatId,
+  options: Parameters<typeof tabHolders>[0],
   viewing: SessionMessageDataPart.ViewContextDataPart,
 ): Promise<SessionMessageDataPart.ViewContextDataPart> {
   if (!viewing.tabs?.length && !viewing.page?.tabs?.length) {
     return viewing;
   }
-  if (!resolveChat(chatId)) {
+  if (!resolveChat(options.chatId)) {
     return viewing;
   }
-  const holders = await tabHolders(chatId);
+  const holders = await tabHolders(options);
   if (holders.size === 0) {
     return viewing;
   }

@@ -106,7 +106,7 @@ export function useConnectFromDirectory() {
       another,
       entry,
       opensPage,
-      result: await rpcClient.apps.setUp.call({
+      result: await rpcClient.workspace.apps.setUp.call({
         ...(allowedToRun !== undefined && { allowedToRun }),
         slug: entry.slug,
       }),

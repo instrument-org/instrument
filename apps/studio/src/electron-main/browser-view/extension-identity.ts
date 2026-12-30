@@ -5,6 +5,15 @@ import { z } from "zod";
 
 import { log } from "./log";
 
+/**
+ * How long a flow that is not interactive may take when it names no time of
+ * its own, so a hidden window whose page never answers still goes.
+ */
+const NON_INTERACTIVE_MAX_MS = 60_000;
+
+/** Chromium's ERR_ABORTED: a load the page itself left, by a redirect or a form it sent. */
+const LOAD_ABORTED = -3;
+
 const WebAuthFlowSchema = z.object({
   abortOnLoadForNonInteractive: z.boolean().optional(),
   interactive: z.boolean().optional(),
@@ -31,7 +40,8 @@ export function isAuthRedirect(url: string, extensionId: string): boolean {
  * answers at once, resolved with the address it sends the extension to.
  * The window shows only for an interactive flow, once the page loads
  * without sending the answer; a flow that is not interactive fails there
- * instead (unless it asked not to, and then at its timeout), and closing
+ * instead (unless it asked not to, and then at its timeout, a minute where
+ * it names none), and closing
  * the window refuses. `getAuthToken` and the rest of `chrome.identity` are
  * not answered: they hand out the browser's own Google account, which this
  * browser has none of.
@@ -84,12 +94,11 @@ export function answerIdentityCalls(
             reject(new Error(outcome.error));
           }
         };
-        const timer =
-          !isInteractive && asked.timeoutMsForNonInteractive !== undefined
-            ? setTimeout(() => {
-                settle({ error: "User interaction required." });
-              }, asked.timeoutMsForNonInteractive)
-            : undefined;
+        const timer = isInteractive
+          ? undefined
+          : setTimeout(() => {
+              settle({ error: "User interaction required." });
+            }, asked.timeoutMsForNonInteractive ?? NON_INTERACTIVE_MAX_MS);
         const catchAnswer = (event: {
           preventDefault: () => void;
           url: string;
@@ -114,8 +123,8 @@ export function answerIdentityCalls(
         });
         contents.on(
           "did-fail-load",
-          (_event, _code, _description, _url, isMainFrame) => {
-            if (isMainFrame) {
+          (_event, code, _description, _url, isMainFrame) => {
+            if (isMainFrame && code !== LOAD_ABORTED) {
               settle({ error: "Authorization page could not be loaded." });
             }
           },

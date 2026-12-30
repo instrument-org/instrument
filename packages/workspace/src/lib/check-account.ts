@@ -1,14 +1,15 @@
 import { AIGatewayModelURI, fetchAISDKModel } from "@instrument-org/ai-gateway";
 import { APICallError, generateText } from "ai";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
-import { type WorkspaceConfig } from "../types";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import {
   classifyProviderError,
   providerErrorCodes,
 } from "./classify-provider-error";
+import { type ModelAccess } from "./model-access/model-access";
 import { PLAN_NOT_ELIGIBLE_CODES } from "./plan-not-eligible-codes";
+import { report } from "./reporter";
 import { usageLimitResetsAt } from "./usage-limit-reset";
 
 /**
@@ -35,26 +36,26 @@ export type AccountCheck =
  * it works, and a refusal says why it doesn't. It runs once, without the
  * retries a turn gets, and draws on the plan's own usage. `signal` ends the
  * request itself; an aborted check rejects with the signal's reason, so the
- * caller can tell its own cancel from its deadline.
+ * caller can tell its own cancel from its deadline. It runs in the process
+ * whose workspace server serves the gateway, which takes only that
+ * process's key.
  */
 export async function checkAccountWithRequest({
   modelURI,
+  models,
   signal,
-  workspaceConfig,
 }: {
   modelURI: AIGatewayModelURI.Type;
+  /** What the request reads its connection and models from. */
+  models: Pick<ModelAccess, "getAIProviderConfigs" | "modelCache">;
   signal?: AbortSignal;
-  workspaceConfig: Pick<
-    WorkspaceConfig,
-    "captureException" | "getAIProviderConfigs" | "modelCache"
-  >;
 }): Promise<AccountCheck> {
   const model = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    captureException: report,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
     modelURI,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   signal?.throwIfAborted();
   if (!model.ok) {
@@ -70,7 +71,7 @@ export async function checkAccountWithRequest({
       telemetry: activityTelemetry({
         connection: parsed.ok
           ? connectionFor(
-              workspaceConfig.getAIProviderConfigs(),
+              models.getAIProviderConfigs(),
               parsed.value.params.providerConfigId,
             )
           : undefined,

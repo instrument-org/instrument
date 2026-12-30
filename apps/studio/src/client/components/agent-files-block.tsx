@@ -6,6 +6,7 @@ import {
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
+import { useComputerNames } from "@/client/hooks/use-computer-names";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
 import {
   keepMiddleButtonFromScrolling,
@@ -29,7 +30,12 @@ import { type CardVersion } from "./card-version";
 import { ClipsDrawnContext } from "./clips-drawn-context";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { FolderRowCard, UnreachableFileRowCard } from "./file-preview-card";
-import { FilesGrid, reservesRoom, ROW_CARD_GRID } from "./files-grid";
+import {
+  type AbsentVersion,
+  FilesGrid,
+  reservesRoom,
+  ROW_CARD_GRID,
+} from "./files-grid";
 import { FilesLayoutContext } from "./files-layout-context";
 import { CardFileVersionsContext } from "./transcript/card-file-versions-context";
 import { useTranscriptHostPaths } from "./transcript/transcript-data";
@@ -196,6 +202,31 @@ export function FilePathsGrid({
     chatId,
     filePaths.filter((path) => hostPaths[path] === null),
   );
+  // Where an earlier version is, when another computer has its copy.
+  const computers = useComputerNames(
+    filePaths.flatMap((path) => {
+      const version = versions?.get(path);
+      return version?.isHere === false && version.awayOn !== undefined
+        ? [version.awayOn]
+        : [];
+    }),
+  );
+  /** The version a path's card stands for, when its contents are not here; its label waits for the computer's name. */
+  const absentVersion = (path: string) => {
+    const version = versions?.get(path);
+    if (version?.isHere !== false) {
+      return;
+    }
+    const { awayOn, number } = version;
+    const computer = awayOn === undefined ? undefined : computers.get(awayOn);
+    let label: string | undefined;
+    if (awayOn === undefined) {
+      label = fileAbsenceLabel("missing");
+    } else if (computer !== undefined) {
+      label = `On ${computer}`;
+    }
+    return { label, number };
+  };
   const missingLabel = (path: string) => {
     const computer = holding[path];
     return computer === undefined
@@ -213,18 +244,31 @@ export function FilePathsGrid({
   // Answered, and with no place here: still drawn, as missing or as on the
   // computer that has it. A path not answered yet is absent and waits for
   // its answer.
-  const isUnreachable = (path: string) => hostPaths[path] === null;
+  const isUnreachable = (path: string) =>
+    hostPaths[path] === null && !absentVersion(path);
 
   const fileOf = (filePath: string): undefined | ViewerFile => {
     // A file a later turn changed is drawn from the copy this one kept.
     const version = versions?.get(filePath);
-    if (version?.changedSince === false && version.copy !== undefined) {
+    if (version?.isHere && version.copy !== undefined) {
       return {
         filename: shownName(filePath),
         hostPath: version.copy,
         chatFile: { filePath: version.copy, chatId },
         url: getComputerFileUrl({ hostPath: version.copy, version: KEPT_COPY }),
       };
+    }
+    const absent = absentVersion(filePath);
+    if (absent) {
+      // Its place in the grid alone: the file there now is another version.
+      return absent.label === undefined
+        ? undefined
+        : {
+            filename: shownName(filePath),
+            hostPath: filePath,
+            chatFile: { filePath, chatId },
+            url: "",
+          };
     }
     const hostPath = hostPaths[filePath];
     if (!hostPath) {
@@ -248,6 +292,7 @@ export function FilePathsGrid({
           "not-prose my-2 flex flex-col gap-1 first:mt-0 last:mb-0",
           className,
         )}
+        data-reply-files=""
       >
         {paths.map((path) =>
           isFolderPath(path) ? (
@@ -262,10 +307,10 @@ export function FilePathsGrid({
           ) : (
             <FileLine
               chatId={chatId}
-              file={fileOf(path)}
-              isUnreachable={isUnreachable(path)}
+              file={absentVersion(path) ? undefined : fileOf(path)}
+              isUnreachable={isUnreachable(path) || !!absentVersion(path)}
               key={path}
-              missingLabel={missingLabel(path)}
+              missingLabel={absentVersion(path)?.label ?? missingLabel(path)}
               number={versions?.get(path)?.number}
               onClick={() => {
                 showChatFile(path);
@@ -278,9 +323,13 @@ export function FilePathsGrid({
     );
   }
 
-  const changedSince = filePaths.filter(
-    (path) => versions?.get(path)?.changedSince === true,
-  );
+  const absent = new Map<string, AbsentVersion>();
+  for (const path of filePaths) {
+    const { label, number } = absentVersion(path) ?? {};
+    if (label !== undefined) {
+      absent.set(path, { label, number });
+    }
+  }
   // Once the chat has a second version of a file, each card for it shows its
   // number, and one drawn from this reply's copy, since a later turn changed
   // the file, opens that version and puts it back from its menu.
@@ -288,11 +337,10 @@ export function FilePathsGrid({
   for (const path of filePaths) {
     const version = versions?.get(path);
     const shown = fileOf(path);
-    if (version?.number === undefined || !shown) {
+    if (!version?.isHere || version.number === undefined || !shown) {
       continue;
     }
-    const { number } = version;
-    const copy = version.changedSince ? undefined : version.copy;
+    const { copy, number } = version;
     const file = hostPaths[path];
     cardVersions.set(
       shown.hostPath,
@@ -316,6 +364,7 @@ export function FilePathsGrid({
   const unreachablePaths = filePaths.filter(isUnreachable);
   return (
     <div
+      data-reply-files=""
       className={cn(
         "not-prose my-4 flex flex-col gap-2 first:mt-0 last:mb-0",
         isHeld
@@ -347,22 +396,16 @@ export function FilePathsGrid({
         </div>
       )}
       <FilesGrid
+        absent={absent}
         chatColumn={chatColumn}
         files={filePaths.map(fileOf).filter((file) => file !== undefined)}
         pendingFilePaths={[
-          ...filePaths.filter(
-            (path) => hostPaths[path] === undefined && !fileOf(path),
-          ),
+          ...filePaths.filter((path) => !isUnreachable(path) && !fileOf(path)),
           ...(pendingFilePath === undefined ? [] : [pendingFilePath]),
         ]}
         preserveOrder
         versions={cardVersions}
       />
-      {changedSince.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {changedSince.map(shownName).join(", ")} changed since this reply.
-        </p>
-      )}
       {unreachablePaths.length > 0 && (
         <div className="@container">
           <div className={ROW_CARD_GRID} data-slot="files-grid-cards">
@@ -442,7 +485,7 @@ function FileLine({
         <span className="flex min-w-0 flex-1">
           <MiddleTruncate extension text={filename} />
         </span>
-        {number !== undefined && !isMissing && (
+        {number !== undefined && (!isMissing || file === undefined) && (
           <VersionTag className="h-4 text-[10px]" number={number} />
         )}
         <span className="shrink-0 text-[10px] text-muted-foreground">

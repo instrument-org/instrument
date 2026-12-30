@@ -59,6 +59,7 @@ import {
   RevisedMessagesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext, useKeptOpen } from "./kept-open";
+import { type MovedCardsCache, withoutMovedCards } from "./moved-task-cards";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
@@ -66,8 +67,10 @@ import { ScheduleLine } from "./schedule-line";
 import {
   useIsCardAway,
   useRunningWork,
+  useTasks,
   useVideoIdsInTheMaking,
 } from "./transcript-data";
+import { stackedTurns } from "./message-stack";
 import { firstKindOf, TurnView } from "./turn-view";
 import {
   type WhenDoneActions,
@@ -101,6 +104,7 @@ export function Transcript({
   onModelChange,
   onRetry,
   onRunAgain,
+  onSendQueued,
   onUndoSend,
   personFiles,
   sessionId,
@@ -141,6 +145,8 @@ export function Transcript({
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
   onRunAgain?: RunAgain;
+  /** Stops the step in flight and sends a queued message; given only for a chat's own conversation. */
+  onSendQueued?: (messageId: StoreId.Message) => void;
   /** Takes a queued message back into the reply box; given only for a chat's own conversation. */
   onUndoSend?: (messageId: StoreId.Message) => void;
   /** Which files are the person's, whose icons the work wears. */
@@ -156,7 +162,9 @@ export function Transcript({
   const [ownKeptOpen] = useState(() => new KeptOpen());
   const keptOpen = givenKeptOpen ?? ownKeptOpen;
   const videosInTheMaking = useVideoIdsInTheMaking();
-  const turns = turnsOf(
+  const [movedCards] = useState<MovedCardsCache>(() => new WeakMap());
+  const tasks = useTasks();
+  const recorded = turnsOf(
     messages,
     {
       isRunning,
@@ -166,6 +174,7 @@ export function Transcript({
     },
     cache,
   );
+  const turns = withoutMovedCards(recorded, tasks, movedCards);
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({
@@ -202,6 +211,7 @@ export function Transcript({
     onModelChange,
     onRetry,
     onRunAgain,
+    onSendQueued,
     onUndoSend,
     waitingElsewhere: elsewhere?.waiting,
   });
@@ -258,6 +268,11 @@ export function Transcript({
       ? firstKindOf(next)
       : undefined;
   };
+  const stacked = stackedTurns(turns, separators);
+  const isStackedOver = (turn: Turn): boolean => {
+    const next = turns[turns.indexOf(turn) + 1];
+    return next !== undefined && stacked.has(next.id);
+  };
   const drawTurn = (turn: Turn) => (
     <CardFileVersionsContext key={turn.id} value={versions.get(turn.id)}>
       <MessageEditSourcesContext value={editSources.get(turn.id)}>
@@ -278,7 +293,8 @@ export function Transcript({
                   : "all"
             }
             isLast={turn === last}
-
+            isStacked={stacked.has(turn.id)}
+            isStackedOver={isStackedOver(turn)}
             carriesOn={replies.carriedOn.has(turn.id)}
             replyEnd={
               turn === last && isTaskRunning
@@ -582,8 +598,8 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
   useLayoutEffect(() => {
     latest.current = actions;
   });
-  const [{ onBranch, onChooseModel, onUndoSend, ...handlers }] = useState(
-    () => ({
+  const [{ onBranch, onChooseModel, onSendQueued, onUndoSend, ...handlers }] =
+    useState(() => ({
       onBranch: (upTo: StoreId.Message) =>
         latest.current.onBranch?.(upTo) ?? Promise.resolve(),
       onChooseModel: () => {
@@ -598,15 +614,19 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       onRunAgain: (options?: { ifIdle: boolean }) => {
         latest.current.onRunAgain?.(options);
       },
+      onSendQueued: (messageId: StoreId.Message) => {
+        latest.current.onSendQueued?.(messageId);
+      },
       onUndoSend: (messageId: StoreId.Message) => {
         latest.current.onUndoSend?.(messageId);
       },
-    }),
-  );
+    }));
   // Whether the transcript offers Branch at all, which a task's never does.
   const canBranch = actions.onBranch !== undefined;
   // Whether failed replies offer Change model, which needs a picker to open.
   const canChooseModel = actions.onChooseModel !== undefined;
+  // Whether a queued message offers Stop and send, which only a chat's own does.
+  const canSendQueued = actions.onSendQueued !== undefined;
   // Whether a queued message offers Undo Send, which only a chat's box takes.
   const canUndoSend = actions.onUndoSend !== undefined;
   return useMemo(
@@ -617,6 +637,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       waitingElsewhere: actions.waitingElsewhere,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
+      ...(canSendQueued && { onSendQueued }),
       ...(canUndoSend && { onUndoSend }),
     }),
     [
@@ -625,10 +646,12 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       actions.waitingElsewhere,
       canBranch,
       canChooseModel,
+      canSendQueued,
       canUndoSend,
       handlers,
       onBranch,
       onChooseModel,
+      onSendQueued,
       onUndoSend,
     ],
   );

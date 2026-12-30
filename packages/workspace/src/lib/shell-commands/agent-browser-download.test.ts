@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { eventsOf } from "../../test/helpers/browser-events";
 import os from "node:os";
 import path from "node:path";
 import { noop } from "radashi";
@@ -40,15 +41,11 @@ function fakeTab(
       sent.push({ method, params });
       return Promise.resolve({});
     },
-    subscribeEvents: (
-      _targetId: string,
-      onDetach: () => void,
-      onEvent: Listener,
-    ) => {
+    events: eventsOf((_targetId, onDetach, onEvent) => {
       listener = onEvent;
       detach = onDetach;
       return noop;
-    },
+    }),
   };
   return {
     // Its overloads are more than a fake needs.

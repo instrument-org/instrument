@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { PlatformApiServerSchema } from "@/shared/platform-api-server";
 import {
@@ -9,9 +7,15 @@ import {
 import {
   NO_FAVORITE_CHANGES,
   FavoriteChangesSchema,
+  moveFavorites,
   withFavoriteChanges,
 } from "@/shared/favorite-places";
-import Store from "@/electron-main/stores/store";
+import { defineStore, flushStoreWrites } from "@/electron-main/stores/store";
+import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
+import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
+import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
+import path from "node:path";
+import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { MACHINE_PREFERENCES_NAME } from "./names";
@@ -58,6 +62,10 @@ export const MachinePreferencesSchema = z.object({
   // Set once the person answered the offer under a scheduled chat's next run
   // to open the app at login, either way, so it is offered only once.
   openAtLoginOffered: z.boolean().catch(false).default(false),
+  // Set when the app stopped opening at login as the workspace's last
+  // scheduled chat went, so it opens at login again as one comes back.
+  // Cleared when the person sets Open at login themselves.
+  openAtLoginStopped: z.boolean().catch(false).default(false),
   // Set in Settings › Permissions where no sandbox can hold the programs the
   // agent runs: they run anyway, reaching any file the person can. Off, they
   // don't run. A choice about this computer, so it never travels with a
@@ -73,35 +81,61 @@ export const MachinePreferencesSchema = z.object({
   platformApiServer: PlatformApiServerSchema.optional().catch(undefined),
 });
 
-type MachinePreferences = z.output<typeof MachinePreferencesSchema>;
+const unread = createUnreadChoices<z.output<typeof MachinePreferencesSchema>>([
+  "offerFeedback",
+  "runProgramsWithoutSandbox",
+]);
 
-let STORE: null | Store<MachinePreferences> = null;
-
-export const getMachinePreferences = (): Store<MachinePreferences> => {
-  if (STORE === null) {
-    const defaults = MachinePreferencesSchema.parse({});
-    STORE = new Store<MachinePreferences>({
-      defaults,
-      deserialize: (value) => {
-        const parsed = MachinePreferencesSchema.safeParse(
-          withFavoriteChanges(storeJson(value)),
-        );
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse machine preferences", parsed.error);
-
-        return defaults;
-      },
-      name: MACHINE_PREFERENCES_NAME,
-    });
-
-    STORE.onDidAnyChange(() => {
+export const getMachinePreferences = defineStore(
+  () => ({
+    name: MACHINE_PREFERENCES_NAME,
+    schema: z.preprocess((stored) => {
+      unread.noteStored(stored);
+      return withFavoriteChanges(stored);
+    }, MachinePreferencesSchema),
+  }),
+  (store) => {
+    store.onDidAnyChange((now, before) => {
+      unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
-  }
+  },
+);
 
-  return STORE;
-};
+/** A switch the host acts on, as the person left it, or that its file could not be read. */
+export function machineChoice(
+  key: "offerFeedback" | "runProgramsWithoutSandbox",
+): PersonChoice {
+  return unread.choice(getMachinePreferences(), key);
+}
+
+/**
+ * Puts each of the person's Favorites where `where` says it is now, in the
+ * file itself: run by a move at launch, which comes before the settings of an
+ * earlier build are brought here and so before this store may be opened.
+ */
+export function rewriteFavorites(
+  userDataDir: string,
+  where: (hostPath: string) => string,
+): string[] {
+  flushStoreWrites();
+  const file = path.join(userDataDir, `${MACHINE_PREFERENCES_NAME}.json`);
+  const done: string[] = [];
+  // oxlint-disable-next-line studio/no-sync-content-read -- userData is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(file, (held) => {
+    const stored = z
+      .object({ favoriteChanges: FavoriteChangesSchema })
+      .safeParse(withFavoriteChanges(held));
+    if (!stored.success) {
+      return undefined;
+    }
+    const { favoriteChanges } = stored.data;
+    const moved = moveFavorites(favoriteChanges, where);
+    if (isEqual(moved, favoriteChanges)) {
+      return undefined;
+    }
+    done.push(`wrote Favorites where they went in ${file}`);
+    return { favoriteChanges: moved };
+  });
+  return done;
+}

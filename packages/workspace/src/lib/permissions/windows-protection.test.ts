@@ -158,9 +158,11 @@ describe("blockEventPollMs", () => {
 
 describe.runIf(process.platform !== "win32")("confirmedBlock", () => {
   it("finds nothing off Windows, without reading a log", async () => {
-    expect(await confirmedBlock("/Users/me/Documents", new Date())).toBe(
-      undefined,
-    );
+    expect(
+      await confirmedBlock("/Users/me/Documents", new Date(), {
+        runtimeDir: "/Users/me/.instrument/runtime",
+      }),
+    ).toBe(undefined);
   });
 });
 

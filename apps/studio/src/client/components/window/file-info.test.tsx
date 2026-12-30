@@ -7,7 +7,20 @@ import { commandTarget } from "@/client/lib/keyboard-place";
 
 import { type FileInfoItem, useFileInfo } from "./file-info";
 
-const { isActive } = vi.hoisted(() => ({ isActive: { current: true } }));
+const { isActive, openScreen, unusedEscape } = vi.hoisted(() => ({
+  isActive: { current: true },
+  openScreen: vi.fn(),
+  unusedEscape: new Set<() => boolean>(),
+}));
+
+vi.mock("@/client/lib/browser-pool", () => ({
+  onUnusedEscape: (handler: () => boolean) => {
+    unusedEscape.add(handler);
+    return () => {
+      unusedEscape.delete(handler);
+    };
+  },
+}));
 
 vi.mock("@/client/hooks/use-active-tab", () => ({
   useIsActiveTab: () => isActive.current,
@@ -29,6 +42,22 @@ vi.mock("@/client/components/open-target-icon", () => ({
 vi.mock("@/client/components/folder-trail", () => ({
   FolderTrail: ({ path }: { path: string }) => <span>{path}</span>,
 }));
+vi.mock("@/client/hooks/use-files-handed-over", () => ({
+  useFilesHandedOver: () => [
+    { chatId: "seed-order", hostPath: "/work/sheet.csv", repliedAt: 2 },
+    { chatId: "deleted", hostPath: "/work/sheet.csv", repliedAt: 1 },
+  ],
+}));
+vi.mock("./chat-list-query", () => ({
+  chatListOptions: () => ({
+    queryFn: () => [
+      { id: "seed-order", title: "Seed order" },
+      { id: "bird-list", title: "Bird list" },
+    ],
+    queryKey: ["chats"],
+  }),
+}));
+vi.mock("./context", () => ({ useWindow: () => ({ openScreen }) }));
 vi.mock("@/client/lib/live-computer-folder", () => ({
   computerFolderOptions: (input: unknown) => ({
     enabled: false,
@@ -137,6 +166,16 @@ describe("the info card", () => {
     expect(card()?.textContent).not.toContain("note.md");
   });
 
+  it("names the chats that handed the file over, each opening that chat", async () => {
+    const { rerender } = renderWithProviders(<Screen selection={[sheet]} />);
+    press();
+    fireEvent.click(await screen.findByRole("button", { name: "Seed order" }));
+    expect(openScreen).toHaveBeenCalledWith("/chats/seed-order");
+    expect(card()?.textContent).not.toContain("Bird list");
+    rerender(<Screen selection={[note]} />);
+    expect(card()?.textContent).not.toContain("Seed order");
+  });
+
   it("stays shut with nothing selected", () => {
     renderWithProviders(<Screen selection={[]} />);
     press();
@@ -169,6 +208,17 @@ describe("the info card", () => {
     document.body.removeEventListener("keydown", used);
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(card()).toBeNull();
+  });
+
+  it("goes on an Esc the page behind it had no use for, and is offered none once gone", () => {
+    renderWithProviders(<Screen selection={[note]} />);
+    expect(unusedEscape.size).toBe(0);
+    press();
+    act(() => {
+      expect([...unusedEscape].map((offer) => offer())).toEqual([true]);
+    });
+    expect(card()).toBeNull();
+    expect(unusedEscape.size).toBe(0);
   });
 
   it("is about the open file from its own menu, until the selection moves", () => {

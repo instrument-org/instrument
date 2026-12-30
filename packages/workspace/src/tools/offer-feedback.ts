@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import ms from "ms";
 import { ok } from "neverthrow";
 import { dedent } from "radashi";
@@ -11,12 +12,12 @@ import {
   recordFeedbackOffer,
   recordSiteSuggested,
 } from "../lib/feedback-offers";
-import { isConnected, readConnection } from "../lib/apps/connection";
+import { isConnected } from "../lib/apps/connection";
 import { siteOf } from "../lib/apps/same-site";
 import { loadApp } from "../lib/apps/store";
 import { maySuggestApp, suggestableSite } from "../lib/apps/suggestion";
 import { getCurrentDate } from "../lib/get-current-date";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import {
   type BrowserScreenshot,
   BrowserScreenshotSchema,
@@ -129,7 +130,7 @@ const offerFeedbackCapability = defineCapability({
       description: dedent`
         Offer to send the Instrument team a write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. Offer even when you found a way around it, since the team may not know. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also the only way to send, or offer to send, the team anything the user asks you to, whatever it is about, and what a message means by the card that sends them an answer; a message block can't reach them. Set userAsked, and ask no question first, since the card is the question. The card is the whole offer, so your reply carries on with the work. It returns at once.
       `,
-      execute: async ({ chatId, input, sessionId }) => {
+      execute: async ({ chatId, input, sessionId }, services) => {
         if (sessionRole(chatId, sessionId) !== "chat") {
           return ok({ offered: false as const, reason: "background" as const });
         }
@@ -150,7 +151,9 @@ const offerFeedbackCapability = defineCapability({
               });
             }
           }
-          const suggestion = await suggest(input.apps, { asked });
+          const suggestion = await suggest(services, input.apps, {
+            asked,
+          });
           if (suggestion !== undefined) {
             return ok({ offered: true as const, suggestion });
           }
@@ -174,7 +177,7 @@ const offerFeedbackCapability = defineCapability({
         const now = getCurrentDate();
         const refusal = feedbackOfferRefusal({
           last: await lastFeedbackOffer(),
-          mayOffer: getWorkspaceConfig().mayOfferFeedback?.() ?? true,
+          mayOffer: services.preferences.mayOfferFeedback() === true,
           now,
         });
         if (refusal) {
@@ -189,13 +192,13 @@ const offerFeedbackCapability = defineCapability({
         type: "text",
         value: output.offered
           ? output.suggestion
-            ? `Nothing is sent yet: a line under your reply asks the user whether to suggest ${output.suggestion.name}. End with the whole answer to what they asked, and leave out the suggestion and the directory.`
+            ? `Nothing is sent yet: a line under your reply asks the user whether to suggest ${output.suggestion.name}. It doesn't show your answer to what they asked.`
             : output.asked
-              ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer, so end with the whole answer to what they asked, and leave out the card, the team and sending, which the card covers."
-              : "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
+              ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer to what they asked."
+              : "The user sees your write-up on a card and decides there. Carry on with the work."
           : output.reason === "background"
             ? "No card: only the chat offers this. Say what broke in your report to the chat."
-            : "No card was shown this time, as is usual for an offer of your own; your reply carries on with the work. If the user asked for this, call again with `userAsked` true.",
+            : "No card was shown this time, as is usual for an offer of your own. Carry on with the work. If the user asked for this, call again with `userAsked` true.",
       }),
       name: "offer_feedback",
       output: OfferFeedbackOutputSchema,
@@ -277,12 +280,19 @@ export function offeredIn(messages: readonly SessionMessage.WithParts[]) {
  * didn't ask.
  */
 async function suggest(
+  {
+    apps,
+    preferences,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections">;
+    preferences: Pick<PreferenceReads, "mayOfferFeedback">;
+  },
   slugs: readonly string[],
   { asked }: { asked: boolean },
 ): Promise<
   undefined | { apps: { name: string; site: string }[]; name: string }
 > {
-  const apps: { name: string; site: string }[] = [];
+  const suggested: { name: string; site: string }[] = [];
   for (const slug of new Set(slugs)) {
     const loaded = await loadApp(slug);
     if (loaded.isErr()) {
@@ -292,19 +302,21 @@ async function suggest(
     const host = suggestableSite(loaded.value);
     if (
       host === undefined ||
-      !isConnected(await readConnection(slug), manifestHash) ||
-      (!asked && !(await maySuggestApp(loaded.value)))
+      !isConnected(await apps.connections.get(slug), manifestHash) ||
+      (!asked && !(await maySuggestApp(preferences, loaded.value)))
     ) {
       continue;
     }
     await recordSiteSuggested(host);
-    apps.push({ name, site: siteOf(host) });
+    suggested.push({ name, site: siteOf(host) });
   }
-  return apps.length === 0
+  return suggested.length === 0
     ? undefined
     : {
-        apps,
-        name: new Intl.ListFormat("en-GB").format(apps.map(({ name }) => name)),
+        apps: suggested,
+        name: new Intl.ListFormat("en-GB").format(
+          suggested.map(({ name }) => name),
+        ),
       };
 }
 

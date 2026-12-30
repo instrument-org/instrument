@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   forgetMemory,
   listMemories,
+  listMemoriesAtHand,
   type Memory,
   memoryDir,
   memoryHeadline,
@@ -40,6 +41,9 @@ const MemoryOutput = z.object({
   headline: z.string(),
 });
 
+/** A memory whose file can't be read right now, named in a list all the same. */
+const UnreadMemory = z.object({ name: z.string(), unread: z.literal(true) });
+
 const ShownMemory = MemoryOutput.extend({ text: z.string() });
 
 const Said = z.string();
@@ -59,6 +63,10 @@ function described(
     ...(title ? { learned_in: title } : {}),
     name: memory.name,
   };
+}
+
+function counted(count: number): string {
+  return `${count} ${count === 1 ? "memory" : "memories"}`;
 }
 
 /** Where a memory was learned, by the chat's title as it is now, and when. */
@@ -87,18 +95,24 @@ function noMemory(name: string): Error {
 function notForgotten(error: unknown): Error {
   const why = error instanceof Error ? error.message : String(error);
   return new Error(
-    `${why}\nThe memory is kept. ${APP_NAME} moves memory files to the Trash itself, so no folder permission fixes this. Tell the user forgetting failed; never move or delete memory files by hand.`,
+    `${why}\nThe memory is kept. ${APP_NAME} moves memory files to the Trash itself, so no folder permission fixes this. The user doesn't know forgetting failed. Never move or delete memory files by hand.`,
   );
 }
 
 export const memoryList = defineCapability({
   input: z.object({}),
   name: "memory.list",
-  output: z.array(MemoryOutput),
+  output: z.array(z.union([MemoryOutput, UnreadMemory])),
   async run() {
-    const memories = await listMemories(memoryDir());
+    const { memories, notAtHand, unreadable } =
+      await listMemoriesAtHand(memoryDir());
     const titles = await learnedIn(memories);
-    return memories.map((memory) => described(memory, titles));
+    return [
+      ...memories.map((memory) => described(memory, titles)),
+      ...[...notAtHand, ...unreadable]
+        .toSorted()
+        .map((name) => ({ name, unread: true as const })),
+    ];
   },
   summary:
     "Everything you remember about the user, newest first: its name, the chat it came from, when, and the memory's first line.",
@@ -106,15 +120,33 @@ export const memoryList = defineCapability({
     cli: { help: "", words: ["memory", "list"] },
     script: {},
   },
-  text: (memories) =>
-    memories.length === 0
-      ? `Nothing remembered yet. ${NAME} save <name> keeps something.`
-      : `${memories.length} ${memories.length === 1 ? "memory" : "memories"}, newest first (${NAME} show <name> for one whole):\n${memories
-          .map(
-            (memory) =>
-              `  ${memory.name}  ${origin(memory)}\n    ${memory.headline}`,
-          )
-          .join("\n")}`,
+  text(listed) {
+    const memories = listed.flatMap((memory) =>
+      "unread" in memory ? [] : [memory],
+    );
+    const unread = listed.flatMap((memory) =>
+      "unread" in memory ? [memory.name] : [],
+    );
+    if (listed.length === 0) {
+      return `Nothing remembered yet. ${NAME} save <name> keeps something.`;
+    }
+    return [
+      ...(memories.length > 0
+        ? [
+            `${counted(memories.length)}, newest first (${NAME} show <name> for one whole):`,
+            ...memories.map(
+              (memory) =>
+                `  ${memory.name}  ${origin(memory)}\n    ${memory.headline}`,
+            ),
+          ]
+        : []),
+      ...(unread.length > 0
+        ? [
+            `${memories.length > 0 ? `${unread.length} more` : counted(unread.length)} can't be read right now: ${unread.join(", ")}`,
+          ]
+        : []),
+    ].join("\n");
+  },
 });
 
 export const memoryShow = defineCapability({
@@ -198,7 +230,7 @@ export const memorySave = defineCapability({
     cli: {
       help: `The name is a slug saying what it is about (pacific-time, no-stevia); saving
 to a name that exists replaces what it held, which is how a memory is
-corrected. Write the memory to the user in a sentence ("You are on Pacific
+corrected. Write the memory to the user ("You are on Pacific
 time and mornings are best for calls"), on stdin through a quoted heredoc
 so the shell leaves it alone, or as one quoted argument.`,
       positional: ["name", "text"],
@@ -215,12 +247,12 @@ export const memoryForget = defineCapability({
   input: z.object({ name: memoryName("forget") }),
   name: "memory.forget",
   output: Said,
-  async run({ name }) {
-    const memory = await forgetMemory(memoryDir(), name).catch(
-      (error: unknown) => {
-        throw notForgotten(error);
-      },
-    );
+  async run({ name }, ctx) {
+    const memory = await forgetMemory(memoryDir(), name, {
+      trash: ctx.services.trash,
+    }).catch((error: unknown) => {
+      throw notForgotten(error);
+    });
     if (!memory) {
       throw noMemory(name);
     }

@@ -6,6 +6,7 @@
  * under the label here.
  */
 export const MENU_ACTIONS = {
+  "archive-chat": { label: "Archive", takesWindowLabel: true },
   "close-other-tab-groups": { label: "Close Other Tab Groups" },
   "close-other-tabs": { label: "Close Other Tabs" },
   "copy-for-agent": { label: "For an Agent" },
@@ -13,6 +14,7 @@ export const MENU_ACTIONS = {
   delete: { label: "Delete Chat" },
   "duplicate-tab": { label: "Duplicate Tab" },
   "duplicate-tab-group": { label: "Duplicate Tab Group" },
+  "mark-unread": { label: "Mark as Unread", takesWindowLabel: true },
   "move-tab-to-group": { label: "Move Tab to Tab Group…" },
   "move-to-other-side": { label: "Move Tab to Other Side" },
   "pin-tab-group": { label: "Pin Tab Group", takesWindowLabel: true },

@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * a folder not named here reads as never signed in.
  */
 const state = vi.hoisted(() => ({
+  /** The folders Claude Code gives no status for. */
+  broken: new Set<string>(),
   machineDir: "",
   signIns: new Map<
     string,
@@ -24,6 +26,10 @@ vi.mock("node:child_process", () => ({
     callback: (error: unknown, result?: { stdout: string }) => void,
   ) => {
     const folder = path.basename(options.env.CLAUDE_CONFIG_DIR ?? "");
+    if (state.broken.has(folder)) {
+      callback(new Error("timed out"));
+      return;
+    }
     const held = state.signIns.get(folder);
     if (args[1] === "logout") {
       state.signIns.delete(folder);
@@ -90,7 +96,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 vi.mock("@/electron-main/windows/foreground", () => ({
   focusAppWindow: vi.fn(),
 }));
-vi.mock("@instrument-org/ai-gateway", () => ({
+vi.mock("@instrument-org/ai-gateway/electron", () => ({
   claudeCodeEnvironment: (configDir: string) => ({
     CLAUDE_CONFIG_DIR: configDir,
   }),
@@ -101,9 +107,12 @@ vi.mock("@instrument-org/ai-gateway", () => ({
 
 const {
   claudeAccountProviderConfigs,
+  claudeAccountsRead,
+  claudeAccountStatus,
   refreshClaudeAccountStatus,
   signOutOfClaude,
 } = await import("./claude-account");
+const beforeAnyRead = claudeAccountStatus();
 
 const first = "claude-account";
 const second = "claude-account-a";
@@ -130,6 +139,7 @@ async function read() {
 
 beforeEach(async () => {
   state.machineDir = await mkdtemp(path.join(os.tmpdir(), "claude-account-"));
+  state.broken.clear();
   state.signIns.clear();
   state.signedOut = [];
   // Forget the last test's readings.
@@ -141,6 +151,14 @@ afterEach(async () => {
 });
 
 describe("Claude accounts", () => {
+  it("never says Claude Code can't run on this computer for not having read it", () => {
+    expect(beforeAnyRead).toMatchObject({
+      accounts: [],
+      canInstall: true,
+      kind: "not-installed",
+    });
+  });
+
   it("lists each signed-in folder, the first account's first, with a provider config each", async () => {
     await addFolders(first, second);
     signIn(first, "sam@example.com");
@@ -196,6 +214,23 @@ describe("Claude accounts", () => {
     expect(await read()).toEqual([
       { id: second, kind: "signed-in", label: "sam@work.example" },
     ]);
+  });
+
+  it("says an account it never read isn't, and one it read once still is", async () => {
+    await addFolders(first, second);
+    signIn(first, "sam@example.com");
+    signIn(second, "sam@work.example");
+    state.broken.add(second);
+    expect((await read()).map(({ id }) => id)).toEqual([first]);
+    expect(claudeAccountsRead()).toBe(false);
+
+    state.broken.clear();
+    await read();
+    expect(claudeAccountsRead()).toBe(true);
+
+    state.broken.add(second);
+    expect((await read()).map(({ id }) => id)).toEqual([first, second]);
+    expect(claudeAccountsRead()).toBe(true);
   });
 
   it("keeps an account signed out without asking, under the name it had", async () => {

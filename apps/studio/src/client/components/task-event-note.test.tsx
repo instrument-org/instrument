@@ -11,6 +11,11 @@ describe("TaskEventNote", () => {
   it.each([
     { event: { status: "done" as const }, text: "Finished: Audit the vault" },
     {
+      // It ran into its step limit or ran out of room to write.
+      event: { resumable: true, status: "done" as const },
+      text: "Stopped: Audit the vault",
+    },
+    {
       event: { status: "done" as const, stoppedBy: "person" as const },
       text: "You stopped: Audit the vault",
     },

@@ -1,19 +1,19 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
 import { runInThisContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { showAgentCommand } from "./agent-pointer";
 import { createEntry } from "./entry";
 
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original()),
-  isDrivenByWorkingAgent: () => Promise.resolve(true),
+vi.mock("@/electron-main/lib/agent-facts", () => ({
+  isAgentAtWorkIn: () => true,
 }));
 
 vi.mock("@/electron-main/stores/workspace/window-state", () => ({
@@ -29,9 +29,9 @@ afterEach(() => {
 
 /**
  * Runs the pointer's own page script in this document, its frames drawn by
- * hand, and gives the dart's scale after each. `idling` counts the glint and
- * the endless float running on the dart, and `dart` reads where it is and
- * whether it shows.
+ * hand, and gives the dart's scale after each. `idling` counts the endless
+ * float running on the dart, and `dart` reads where it is and whether it
+ * shows.
  */
 function drawPointer() {
   vi.useFakeTimers();
@@ -44,21 +44,18 @@ function drawPointer() {
   });
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   // jsdom has no animations, which the press's ring is.
-  const idling = { floats: 0, glints: 0 };
+  const idling = { floats: 0 };
   Object.assign(Element.prototype, {
     animate(
       this: Element,
       frames: Keyframe[],
       { iterations }: KeyframeAnimationOptions,
     ) {
-      const isGlint = this.tagName === "rect";
       const isFloat =
         iterations === Infinity && frames.some((frame) => "rotate" in frame);
-      idling.glints += Number(isGlint);
       idling.floats += Number(isFloat);
       return {
         cancel: () => {
-          idling.glints -= Number(isGlint);
           idling.floats -= Number(isFloat);
         },
       };
@@ -142,24 +139,24 @@ it.each([17, 50, 400])(
   },
 );
 
-it("floats the dart and passes light through it only while it rests between acts", async () => {
+it("floats the dart only while it rests between acts", async () => {
   const { frame, idling, mouse, press } = drawPointer();
   await press();
   await vi.advanceTimersByTimeAsync(5000);
   // Held down, as in a drag, it is not at rest.
-  expect(idling).toEqual({ floats: 0, glints: 0 });
+  expect(idling).toEqual({ floats: 0 });
   await mouse("mouseReleased", 100, 100);
-  expect(idling).toEqual({ floats: 0, glints: 0 });
+  expect(idling).toEqual({ floats: 0 });
   await vi.advanceTimersByTimeAsync(1000);
-  expect(idling).toEqual({ floats: 1, glints: 1 });
+  expect(idling).toEqual({ floats: 1 });
   void mouse("mouseMoved", 300, 100);
   await vi.advanceTimersByTimeAsync(0);
-  expect(idling).toEqual({ floats: 0, glints: 0 });
+  expect(idling).toEqual({ floats: 0 });
   for (let i = 0; i < 40; i++) {
     frame(17);
   }
   await vi.advanceTimersByTimeAsync(1000);
-  expect(idling).toEqual({ floats: 1, glints: 1 });
+  expect(idling).toEqual({ floats: 1 });
 });
 
 it.each([

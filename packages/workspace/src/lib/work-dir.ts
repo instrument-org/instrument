@@ -8,7 +8,7 @@ import { type WorkDir, WorkDirSchema } from "../schemas/paths";
 import { noFollowFlag } from "./open-flags";
 import { openOwnFile, openOwnFileToRead, ownFolder } from "./own-file";
 import { chatDir } from "./record-folders";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The folder a chat works in on this computer: the agent's working directory,
@@ -28,9 +28,7 @@ export function workDir(id: ChatId): WorkDir {
   if (id !== WINDOW_ID) {
     chatDir(id);
   }
-  return WorkDirSchema.parse(
-    path.join(getWorkspaceConfig().workFoldersDir, id),
-  );
+  return WorkDirSchema.parse(path.join(workspacePlaces().workFoldersDir, id));
 }
 
 /**
@@ -41,7 +39,7 @@ export function workDir(id: ChatId): WorkDir {
  * from here down for links (`ownFolder`).
  */
 export function workFoldersRoot(): string {
-  return path.dirname(getWorkspaceConfig().workFoldersDir);
+  return path.dirname(workspacePlaces().workFoldersDir);
 }
 
 /**

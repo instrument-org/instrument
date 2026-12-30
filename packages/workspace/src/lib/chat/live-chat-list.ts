@@ -20,6 +20,7 @@ import { chatListRereads, type RereadCause } from "./chat-list-rereads";
 import { listChatIds } from "./chat-records";
 import { type Chat, knownAppSlugs, listedChats } from "./chats";
 import { limitEndsAt, takeLiftedChats } from "./usage-limit-lifts";
+import { type Workspace } from "../workspace";
 
 /**
  * How often a chat's row is read again for changes only in memory: a reply
@@ -84,20 +85,36 @@ function sameSlugs(a: Set<string>, b: Set<string>): boolean {
  * its own and counts its patches in `rev`. A follower is sent a snapshot of
  * the rows as they stand first, once the first read is in (or
  * `ROW_READ_MS` has passed, the chats still being read coming as patches
- * when their reads end), and then each
- * patch; one still busy with a patch when the next comes is sent a snapshot
- * of where the list stands once it is ready, rather than a queue of patches.
+ * when their reads end, the last such patch sent even when it moved no
+ * row), and then each patch; one still busy with a patch when the next
+ * comes is sent a snapshot of where the list stands once it is ready,
+ * rather than a queue of patches.
  * The reading starts with its first follower and stops with its last, so
  * nothing is read, watched or kept while no one follows it; the phone's
  * file follows it for as long as the app runs.
  */
 export async function* liveChatRows(
+  workspace: Workspace,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<ChatListEvent<Chat>> {
+  for await (const { event } of followChatRows(workspace, signal)) {
+    yield event;
+  }
+}
+
+/**
+ * Each event `liveChatRows` sends, with whether every chat listed has been
+ * read once it is taken in: not while a read past `ROW_READ_MS` has not
+ * ended, which may leave a chat out or show it as it was.
+ */
+async function* followChatRows(
+  workspace: Workspace,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<{ allRead: boolean; event: ChatListEvent<Chat> }> {
   if (signal?.aborted) {
     return;
   }
-  const current = (reading ??= startReading());
+  const current = (reading ??= startReading(workspace));
   const follower: Follower = { owed: "snapshot" };
   current.followers.add(follower);
   const leave = () => {
@@ -125,18 +142,21 @@ export async function* liveChatRows(
       if (owed === "snapshot" && current.rev !== undefined) {
         delete follower.owed;
         yield {
-          epoch: current.epoch,
-          kind: "snapshot",
-          rev: current.rev,
-          rows: [...current.rows.values()].sort((a, b) =>
-            listedBefore(a.sessionId, b.sessionId),
-          ),
+          allRead: current.unread.size === 0,
+          event: {
+            epoch: current.epoch,
+            kind: "snapshot",
+            rev: current.rev,
+            rows: [...current.rows.values()].sort((a, b) =>
+              listedBefore(a.sessionId, b.sessionId),
+            ),
+          },
         };
         continue;
       }
       if (owed !== undefined && owed !== "snapshot") {
         delete follower.owed;
-        yield owed;
+        yield { allRead: current.unread.size === 0, event: owed };
         continue;
       }
       await new Promise<void>((resolve) => {
@@ -152,15 +172,30 @@ export async function* liveChatRows(
 
 /** The chats, oldest first, whole after every change: `liveChatRows` folded. */
 export async function* liveChatList(
+  workspace: Workspace,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<Chat[]> {
+  for await (const { chats } of liveChatListAsRead(workspace, signal)) {
+    yield chats;
+  }
+}
+
+/**
+ * The chats as `liveChatList` has them, each time with whether every chat
+ * listed has been read: not while a read past `ROW_READ_MS` has not ended,
+ * so a chat missing from them may yet come.
+ */
+export async function* liveChatListAsRead(
+  workspace: Workspace,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<{ allRead: boolean; chats: Chat[] }> {
   let held: HeldChatList<Chat> | undefined;
-  for await (const event of liveChatRows(signal)) {
+  for await (const { allRead, event } of followChatRows(workspace, signal)) {
     held = foldChatList(held, event);
     if (!held) {
       throw new Error("The chat list skipped a change.");
     }
-    yield held.rows;
+    yield { allRead, chats: held.rows };
   }
 }
 
@@ -188,6 +223,8 @@ interface Reading {
   /** Each chat's row as last read. */
   rows: Map<ChatId, Chat>;
   stop: AbortController;
+  /** Chats whose read went past `ROW_READ_MS` and has not yet gone out in a patch. */
+  unread: Set<ChatId>;
   /** Wakes the reading for the requests in `refreshes`. */
   wakeRefreshes?: () => void;
 }
@@ -202,17 +239,18 @@ interface Refresh {
 
 let reading: Reading | undefined;
 
-function startReading(): Reading {
+function startReading(workspace: Workspace): Reading {
   const current: Reading = {
     epoch: randomUUID(),
     followers: new Set(),
     refreshes: [],
     rows: new Map(),
     stop: new AbortController(),
+    unread: new Set(),
   };
   void (async () => {
     try {
-      await readChatList(current, (patch) => {
+      await readChatList(workspace, current, (patch) => {
         for (const follower of current.followers) {
           follower.owed = follower.owed === undefined ? patch : "snapshot";
           follower.wake?.();
@@ -252,6 +290,7 @@ function startReading(): Reading {
  * patch to `send`: see `liveChatRows`.
  */
 async function readChatList(
+  workspace: Workspace,
   current: Reading,
   send: (patch: ChatListPatch) => void,
 ): Promise<void> {
@@ -296,7 +335,7 @@ async function readChatList(
     if (asked.length === 0) {
       return done;
     }
-    const listing = listedChats(asked, knownApps, (id, row) => {
+    const listing = listedChats(workspace, asked, knownApps, (id, row) => {
       done.set(id, row);
     });
     let timer: NodeJS.Timeout | undefined;
@@ -311,6 +350,7 @@ async function readChatList(
     const pending = asked.filter((id) => !done.has(id));
     for (const id of pending) {
       overdue.set(id, { again: false });
+      current.unread.add(id);
     }
     void listing.then(
       (fresh) =>
@@ -478,6 +518,17 @@ async function readChatList(
       const again = await readAgain(ids, gone);
       const removed = [...late.removed, ...again.removed];
       const upserts = [...late.upserts, ...again.upserts];
+      // The last late read in sends a patch even when it changed no row, so a
+      // follower waiting for every chat to be read hears that it has.
+      let lastLanded = false;
+      if (moved instanceof Landed) {
+        for (const { id } of moved.rows) {
+          if (!overdue.has(id)) {
+            current.unread.delete(id);
+          }
+        }
+        lastLanded = current.unread.size === 0;
+      }
       rereads.burst({
         cause: causeOf(moved),
         fresh: fresh.length,
@@ -485,7 +536,7 @@ async function readChatList(
         ms: awakeMsSince(started),
         read: ids.length,
       });
-      if (upserts.length > 0 || removed.length > 0) {
+      if (upserts.length > 0 || removed.length > 0 || lastLanded) {
         const from = rev;
         rev += 1;
         current.rev = rev;

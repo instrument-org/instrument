@@ -42,7 +42,7 @@ export async function warnIfRunningX64BuildUnderARM64Translation(): Promise<bool
         cancelId: 0,
         defaultId: 0,
         detail:
-          "This version still works, but it was not built for this computer's processor. For the best performance, install the version made for this device.",
+          "This version works, but it was made for a different processor. For the best performance, download the right version from instrument.work.",
         message: `${app.getName()} is running in compatibility mode`,
         noLink: true,
         type: "warning",

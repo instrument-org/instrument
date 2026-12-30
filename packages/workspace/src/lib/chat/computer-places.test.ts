@@ -2,6 +2,10 @@ import fs from "node:fs/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { computerDrives, computerPlaces } from "./computer-places";
+import { outputFolderPath } from "./output-folder";
+
+/** The test workspace's output folder, with no known folders or drive names given. */
+const running = () => ({ outputDir: outputFolderPath() });
 
 const PLATFORM = process.platform;
 
@@ -31,7 +35,7 @@ afterEach(() => {
 });
 
 it("lists a Windows drive whose root never answers by its root, without waiting on it", async () => {
-  const places = computerPlaces();
+  const places = computerPlaces(running());
   await vi.advanceTimersByTimeAsync(500);
   await expect(places).resolves.toMatchObject({
     volumes: [
@@ -41,7 +45,7 @@ it("lists a Windows drive whose root never answers by its root, without waiting 
   });
 
   // Asked again, the root still being checked is not checked a second time.
-  const again = computerPlaces();
+  const again = computerPlaces(running());
   await vi.advanceTimersByTimeAsync(500);
   await expect(again).resolves.toMatchObject({
     volumes: [{ path: "C:\\" }, { path: "Z:\\" }],
@@ -75,7 +79,7 @@ it.skipIf(process.platform === "win32")(
         ? Promise.resolve({ isDirectory: () => true })
         : missing()) as unknown as typeof fs.stat);
 
-    const places = computerPlaces();
+    const places = computerPlaces(running());
     await vi.advanceTimersByTimeAsync(500);
     await expect(places).resolves.toMatchObject({
       volumes: [
@@ -113,7 +117,7 @@ it("lists OneDrive only once something is in its folder", async () => {
         )) as unknown as typeof fs.stat);
   const inside = vi.spyOn(fs, "readdir");
   const cloud = async () => {
-    const places = computerPlaces();
+    const places = computerPlaces(running());
     await vi.advanceTimersByTimeAsync(500);
     return (await places).volumes.filter((place) => place.kind === "cloud");
   };

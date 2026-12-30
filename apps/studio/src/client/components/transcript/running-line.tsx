@@ -1,3 +1,4 @@
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import {
   Popover,
   PopoverAnchor,
@@ -101,7 +102,7 @@ export function RunningLine({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-110 overflow-y-auto rounded-2xl p-1 scroll-fade-none"
+        className="flex w-110 flex-col rounded-2xl p-0"
         maxHeight="420px"
         // The line itself toggles the list, so a press on it is no press outside.
         onInteractOutside={(event) => {
@@ -113,15 +114,17 @@ export function RunningLine({
           }
         }}
       >
-        <RunningWorkList
-          hasSpace={(item) => spaceTurn(item) !== undefined}
-          items={items}
-          now={now}
-          onShowSpace={showSpace}
-          onOpenTask={() => {
-            setIsOpen(false);
-          }}
-        />
+        <MenuScrollArea>
+          <RunningWorkList
+            hasSpace={(item) => spaceTurn(item) !== undefined}
+            items={items}
+            now={now}
+            onShowSpace={showSpace}
+            onOpenTask={() => {
+              setIsOpen(false);
+            }}
+          />
+        </MenuScrollArea>
       </PopoverContent>
     </Popover>
   );

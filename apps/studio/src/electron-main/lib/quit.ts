@@ -8,13 +8,17 @@ let quit: Actor<typeof quitMachine> | null = null;
 let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
 let byPerson = false;
+/** Whether an unattended quit was reported before the quit was started (`requestUnattendedQuit`). */
+let unattendedBeforeStart = false;
 
-/** What quitting now would stop. */
+/** What quitting now would stop or lose. */
 export type RunningWork = {
   agents: number;
   dictating: boolean;
   downloads: number;
   jobs: number;
+  /** Whether a draft is not saved (`hasUnsavedDrafts`). */
+  unsavedDrafts: boolean;
 };
 
 /**
@@ -118,7 +122,7 @@ export function approveQuitQuietly(): boolean {
 }
 
 /**
- * Whether quitting now would stop anything: `idle` before the workspace
+ * Whether quitting now would stop or lose anything: `idle` before the workspace
  * starts, which nothing runs without, and `unknown` when the count fails,
  * which a caller that must not interrupt anything reads as busy.
  */
@@ -131,7 +135,8 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
     return work.agents > 0 ||
       work.jobs > 0 ||
       work.downloads > 0 ||
-      work.dictating
+      work.dictating ||
+      work.unsavedDrafts
       ? "busy"
       : "idle";
   } catch {
@@ -149,6 +154,60 @@ export function withdrawQuitApproval() {
 }
 
 /**
+ * Settles while no quit is under way: at once where none is, else once the
+ * one approved is taken back (`withdrawQuitApproval`). Never where that one
+ * goes on to its teardown, which ends in `app.exit`.
+ */
+export function whenNoQuitUnderWay(): Promise<void> {
+  return new Promise((resolve) => {
+    if (!quit || !isQuitUnderWay()) {
+      resolve();
+      return;
+    }
+    const watching = quit.subscribe((state) => {
+      if (!state.hasTag("approved")) {
+        watching.unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
+
+/**
+ * Makes `work`, which asks the `quitUnderWay` it is handed between its
+ * steps and stops where a quit is, and makes it again once a quit that cut
+ * it short is taken back, so the app that goes on running has all of it.
+ * Each step has to be safe to make again. What it throws under a quit is
+ * dropped with the rest of that try. Where the quit goes on, this never
+ * settles.
+ */
+export async function againOnceQuitWithdrawn(
+  work: (quitUnderWay: () => boolean) => Promise<void>,
+): Promise<void> {
+  for (;;) {
+    // In an object, so what `quitUnderWay` set is read after the work.
+    const tried = { cutShort: false };
+    const quitUnderWay = () => {
+      const isUnderWay = isQuitUnderWay();
+      tried.cutShort ||= isUnderWay;
+      return isUnderWay;
+    };
+    try {
+      await work(quitUnderWay);
+    } catch (error) {
+      quitUnderWay();
+      if (!tried.cutShort) {
+        throw error;
+      }
+    }
+    if (!tried.cutShort) {
+      return;
+    }
+    await whenNoQuitUnderWay();
+  }
+}
+
+/**
  * What `before-quit` reports: approval if it is still needed, then the
  * teardown that ends in `app.exit`. Repeats while either runs are ignored.
  *
@@ -159,11 +218,17 @@ export function withdrawQuitApproval() {
  * scheduled chats it stops, and on a Mac with the icon up it puts the
  * windows away as Cmd+Q does (`quitFromAppMenu`), leaving the app running.
  * A logout or shutdown is unattended before it gets here
- * (`unattended-quit.ts`), so it is never put away.
+ * (`unattended-quit.ts`), so it is never put away, and so is one reported
+ * before the quit was started, whose `before-quit` the start held and asks
+ * again here.
  */
 export function requestQuit() {
   if (!quit?.getSnapshot().matches("idle")) {
     quit?.send({ type: "quitRequested" });
+    return;
+  }
+  if (unattendedBeforeStart) {
+    quit.send({ type: "unattendedQuitRequested" });
     return;
   }
   if (process.platform === "darwin" && isTrayUp()) {
@@ -180,9 +245,15 @@ export function requestQuit() {
 /**
  * Reports a quit no one asked for in the app (`unattended-quit.ts`), which
  * tears down without asking. The `before-quit` that follows is a repeat.
+ * Reported before the quit is started, it is kept for the `before-quit`
+ * that reaches the quit once it is (`requestQuit`).
  */
 export function requestUnattendedQuit() {
-  quit?.send({ type: "unattendedQuitRequested" });
+  if (!quit) {
+    unattendedBeforeStart = true;
+    return;
+  }
+  quit.send({ type: "unattendedQuitRequested" });
 }
 
 /**
@@ -195,8 +266,8 @@ export function setQuitGuardForcedInDev(forced: boolean) {
 }
 
 /**
- * Start the quit with this app's prompt and teardown steps. Called once during
- * boot, before any window exists, so every close and quit path reaches it.
+ * Start the quit with this app's prompt and teardown steps. Called once, as
+ * the workspace starts, so every close and quit path from then on reaches it.
  */
 export function startQuit(
   machine: typeof quitMachine,

@@ -1,4 +1,4 @@
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { expect, it, vi } from "vitest";
 
 import { createChatNotifications } from "./chat-notifications";
@@ -74,4 +74,14 @@ it("closes a chat's earlier scheduled run notification as the next run's goes up
   expect(reply).not.toHaveBeenCalled();
   expect(otherChatRun).not.toHaveBeenCalled();
   expect(secondRun).not.toHaveBeenCalled();
+});
+
+it("tells whether a chat is on screen in a window that qualifies", () => {
+  const { notifications } = shown();
+  const isFocused = (window: string) => window === "main";
+  notifications.chatOnScreen("side", CHAT, { focused: false, up: true });
+  expect(notifications.isOnScreen(CHAT, isFocused)).toBe(false);
+  notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
+  expect(notifications.isOnScreen(CHAT, isFocused)).toBe(true);
+  expect(notifications.isOnScreen(OTHER, isFocused)).toBe(false);
 });

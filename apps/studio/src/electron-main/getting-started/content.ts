@@ -5,9 +5,9 @@
  *
  * Groups are made in this order, top to bottom in the project's well. A
  * group with `when: "toSetUp"` is made only while this computer's To set up
- * list has something on it, and one with `when: "scheduledChats"` only while
- * the Scheduled Chats feature is on. A group with a `demo` puts that demo's files in the project's folder
- * (`demos.ts`), and `AGENTS.md` points its chats at the demo's steps.
+ * list has something on it. A group with a `demo` puts that demo's files in
+ * the project's folder (`demos.ts`), and `AGENTS.md` points its chats at the
+ * demo's steps.
  */
 
 import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
@@ -19,8 +19,8 @@ export interface GettingStartedGroup {
   demo?: GettingStartedDemo;
   /** The tab group's name in the sidebar. */
   name: string;
-  /** Made only while the To set up list has something on it, or while scheduled chats are on. */
-  when?: "scheduledChats" | "toSetUp";
+  /** Made only while the To set up list has something on it. */
+  when?: "toSetUp";
   /** The request waiting in the group's draft, unsent. */
   words: string;
 }
@@ -54,7 +54,6 @@ export const GETTING_STARTED = {
     },
     {
       name: "Watch a web page",
-      when: "scheduledChats",
       words:
         "Every morning at 9 AM, check [a web page] and tell me only when [something I care about] changes on it.",
     },

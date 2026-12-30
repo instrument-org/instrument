@@ -290,3 +290,44 @@ it("ends a file drag this window handed to the system at the first pointer event
 
   expect(currentDrag()).toBeUndefined();
 });
+
+it("hands an editor the words of a link only the app opens", async () => {
+  const screen = await renderInBrowser(
+    <Window
+      answer="native"
+      link={{
+        kind: "link",
+        title: "Porto trip",
+        url: "instrument://chat/porto",
+      }}
+      onLand={vi.fn()}
+    />,
+  );
+  const editor = document.createElement("div");
+  editor.contentEditable = "true";
+  editor.textContent = "editor";
+  Object.assign(editor.style, {
+    height: "100px",
+    left: `${String(PAGE.left)}px`,
+    position: "fixed",
+    top: `${String(PAGE.top)}px`,
+    width: "200px",
+  });
+  const heard: string[] = [];
+  // ProseMirror takes any drag over it, and reads the drop.
+  editor.addEventListener("dragover", (event) => {
+    event.preventDefault();
+  });
+  editor.addEventListener("drop", (event) => {
+    event.preventDefault();
+    heard.push(event.dataTransfer?.getData("text/plain") ?? "");
+  });
+  document.body.append(editor);
+
+  await userEvent.dragAndDrop(
+    screen.getByText("Porto trip"),
+    screen.getByText("editor"),
+  );
+
+  expect(heard).toEqual(["instrument://chat/porto"]);
+});

@@ -5,10 +5,8 @@ import { APP_NAME, PORTS } from "@instrument-org/shared";
 import { noop } from "radashi";
 import { z } from "zod";
 
-import {
-  createMcpOAuthProvider,
-  type McpOAuthStore,
-} from "../../src/lib/apps/mcp/oauth-provider";
+import { createMemoryOAuthStore } from "../../src/lib/apps/memory-config";
+import { createMcpOAuthProvider } from "../../src/lib/apps/mcp/oauth-provider";
 import {
   type RegistrationRefusal,
   watchRegistration,
@@ -66,7 +64,7 @@ export async function trySignIn(
     origin: url.origin,
     redirectUrl: `http://127.0.0.1:${String(PORTS.authCallback.prod)}/auth/callback/app`,
     slug: "try-sign-in",
-    store: memoryStore(),
+    store: createMemoryOAuthStore(),
   });
   const client = new Client({ name: APP_NAME, version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(url, {
@@ -108,42 +106,4 @@ async function removeClient(
     signal: AbortSignal.timeout(TIMEOUT_MS),
   }).catch(() => undefined);
   return response?.ok === true;
-}
-
-/** A store for one attempt, gone when it ends. */
-function memoryStore(): McpOAuthStore {
-  const kept: {
-    client?: Awaited<ReturnType<McpOAuthStore["getClientInformation"]>>;
-    state?: string;
-    verifier?: string;
-  } = {};
-  return {
-    clearClientInformation: () => {
-      kept.client = undefined;
-      return Promise.resolve();
-    },
-    clearTokens: () => Promise.resolve(),
-    clearTransient: () => {
-      kept.state = undefined;
-      kept.verifier = undefined;
-      return Promise.resolve();
-    },
-    getClientInformation: () => Promise.resolve(kept.client),
-    getCodeVerifier: () => Promise.resolve(kept.verifier),
-    getState: () => Promise.resolve(kept.state),
-    getTokens: () => Promise.resolve(undefined),
-    saveClientInformation: (_slug, info) => {
-      kept.client = info;
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (_slug, verifier) => {
-      kept.verifier = verifier;
-      return Promise.resolve();
-    },
-    saveState: (_slug, state) => {
-      kept.state = state;
-      return Promise.resolve();
-    },
-    saveTokens: () => Promise.resolve(),
-  };
 }

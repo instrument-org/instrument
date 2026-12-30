@@ -4,7 +4,7 @@ import { type ModelMessage } from "ai";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
@@ -19,7 +19,7 @@ import {
   withRecordedClearing,
 } from "./tool-result-clearing";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { installReporter } from "./reporter";
 
 const messageId = (value: string) => value as StoreId.Message;
 const partId = (value: string) => value as StoreId.Part;
@@ -572,6 +572,38 @@ describe("withRecordedClearing", () => {
     ]);
   });
 
+  it("keeps a message sent with send_to_user", () => {
+    const input = { message: "g".repeat(1_500) };
+    const written = [
+      {
+        ...step("a1", []),
+        parts: [
+          {
+            input,
+            metadata: { id: partId("prt_a1_0") },
+            output: { sent: true },
+            state: "output-available",
+            toolCallId: "a1-0",
+            type: "tool-send_to_user",
+          },
+        ],
+      } as unknown as SessionMessage.WithParts,
+      user("u2", "a1"),
+    ];
+    const inputs = withRecordedClearing({
+      messages: written,
+      modelMessages: sent(written),
+      through: messageId("a1"),
+    }).flatMap((message) =>
+      message.role === "assistant" && typeof message.content !== "string"
+        ? message.content.flatMap((part) =>
+            part.type === "tool-call" ? [part.input] : [],
+          )
+        : [],
+    );
+    expect(inputs).toEqual([input]);
+  });
+
   it("keeps the command of a call that handed over an app guide", () => {
     const command = `instrument app guide crm <<'EOF'\n${"g".repeat(1_500)}\nEOF`;
     const written = [
@@ -619,16 +651,15 @@ describe("withRecordedClearing", () => {
 describe("saveClearedResults", () => {
   it("writes nothing through a link in the chat's work folder", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "clearing-"));
-    const chatId = createMockChatConfigForDir(
+    const { chatId } = createMockChatConfigForDir(
       path.join(root, "work", "2026-11-30-clearing"),
     );
     const reported: unknown[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      captureException: (error: unknown) => {
+    onTestFinished(
+      installReporter((error: unknown) => {
         reported.push(error);
-      },
-    });
+      }),
+    );
     const elsewhere = path.join(root, "elsewhere");
     await fs.mkdir(elsewhere);
     await fs.mkdir(workDir(chatId), { recursive: true });

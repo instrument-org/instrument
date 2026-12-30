@@ -44,6 +44,7 @@ export type LinkMenuRowId =
   | "bookmark"
   | "copy"
   | "copyItem"
+  | "copyText"
   | "cut"
   | "download"
   | "downloadAs"
@@ -61,6 +62,7 @@ export type LinkMenuRowId =
   | "rename"
   | "saveAs"
   | "share"
+  | "showInChat"
   | "showInFileManager"
   | "showInFiles"
   | "showPackageContents"
@@ -92,6 +94,8 @@ export interface LinkSurface {
   changes?: boolean;
   /** Puts a file or folder itself on the clipboard, as Files' Copy does. */
   copiesItem?: boolean;
+  /** Puts a text file's text on the clipboard. */
+  copiesText?: boolean;
   /** Adds a folder to Favorites (`"add"`), or takes one off (`"remove"`). */
   favorites?: "add" | "remove";
   /** Shows what is known about a file or folder. */
@@ -106,6 +110,8 @@ export interface LinkSurface {
   savesAs?: boolean;
   /** Hands it to the system's share menu. */
   shares?: boolean;
+  /** Scrolls the chat to the message that has it. */
+  showsInChat?: boolean;
   /** Shows a file or folder in the system's file manager, where `showsInFiles` shows it in the window's own Files. */
   showsInFileManager?: boolean;
   /** Shows a file or folder in the folder it is in. */
@@ -255,8 +261,8 @@ export function defaultAppLabel(
  * The rows over a link of a kind on a surface, in order, in groups: opening
  * it (here, then the window's places), the default browser or the apps that
  * open a file, downloading it, then for a file or folder the Trash apart and
- * what changes or shows it, then keeping, copying and sharing it, a folder's
- * place in Favorites last. A link's rows say Open Link, as a browser's do; a
+ * what changes or shows it, then keeping it, copying where it is, showing it
+ * there, saving a copy and sharing it, a folder's place in Favorites last. A link's rows say Open Link, as a browser's do; a
  * thing that is not a link in text (a bookmark, a file's chip, a row in
  * Files) says Open (`noun: "item"`).
  */
@@ -314,8 +320,8 @@ export function linkMenuRows(
         ...(surface.copiesItem
           ? [{ id: "copyItem" as const, label: "Copy" }]
           : []),
-        ...(surface.savesAs
-          ? [{ id: "saveAs" as const, label: "Save As…" }]
+        ...(surface.copiesText
+          ? [{ id: "copyText" as const, label: "Copy Text" }]
           : []),
         ...(surface.changes
           ? [{ id: "duplicate" as const, label: "Duplicate" }]
@@ -359,6 +365,9 @@ export function linkMenuRows(
                   ? "Copy Path"
                   : "Copy Link",
           },
+          ...(isFile && surface.showsInChat
+            ? [{ id: "showInChat" as const, label: "Show in Chat" }]
+            : []),
           ...(isFile && surface.showsInFiles
             ? [{ id: "showInFiles" as const, label: words.showInFiles }]
             : []),
@@ -369,6 +378,9 @@ export function linkMenuRows(
                   label: words.showInFileManager,
                 },
               ]
+            : []),
+          ...(isFile && surface.savesAs
+            ? [{ id: "saveAs" as const, label: "Save a Copy…" }]
             : []),
           ...((isFile || kind === "web") && surface.shares
             ? [{ id: "share" as const, label: "Share…" }]

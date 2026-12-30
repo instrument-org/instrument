@@ -14,13 +14,6 @@ import { CHAT_FOLDER_NAMES } from "../constants";
 
 /**
  * What each folder the app keeps in a workspace's `.instrument/` is called.
- * The names are the ones these folders had at the workspace's top level
- * before they moved in, which the layout sweep relies on.
- *
- * The first group is what the app reads and writes. The second is what only
- * the migrations read: where earlier builds kept the apps, what is at the
- * workspace's top level today (`Memory/`, `Skills/`, `Projects/`), and the
- * window's record folder that launch removes.
  */
 export const WORKSPACE_DATA_ENTRIES = {
   /**
@@ -44,55 +37,17 @@ export const WORKSPACE_DATA_ENTRIES = {
   /**
    * The person's drafts, a folder per draft named for the day it was
    * started (`<date>/`), holding its `DRAFT.md` and everything that goes
-   * with its message (`lib/drafts/`). An early beta's drafts here, a folder
-   * each named by the draft's id with its words in `draft.md` and the rest
-   * of its record in `.instrument/settings.json`, are converted in place at
-   * launch (`lib/drafts/migrate.ts`), and so are drafts a build before kept
-   * at the workspace's top level in `Drafts/` (`lib/drafts/move-in.ts`).
+   * with its message (`lib/drafts/`). Drafts a build before kept at the
+   * workspace's top level in `Drafts/` are moved in at launch
+   * (`lib/drafts/move-in.ts`).
    */
   drafts: "drafts",
   /**
-   * What earlier builds' migrations set aside rather than delete, which the
-   * copier moves into the machine folder
-   * (`WORKSPACE_MACHINE_ENTRIES.upgradeLeftovers`), where the migrations set
-   * aside what they do now.
+   * What builds that upgraded a 1.x workspace set aside in it rather than
+   * delete, or in the machine folder
+   * (`WORKSPACE_MACHINE_ENTRIES.upgradeLeftovers`).
    */
   setAside: ".pre-chats",
-
-  // Migration only, from here down.
-
-  /**
-   * Where earlier builds kept the apps, a folder each named for the app's
-   * slug: its setup in `app.json` and what it is for in `guide.md`. An app is
-   * a record in the apps store now, and this is only what the layout sweep
-   * moves in from the workspace's top level (`lib/move-app-folders.ts`).
-   */
-  apps: "apps",
-  /**
-   * Where earlier builds kept the memories, one Markdown file each. Memory is
-   * `Memory/` at the workspace's top level, and this is only what the
-   * migration reads (`lib/memory/move.ts`).
-   */
-  memory: "memory",
-  /**
-   * Where earlier builds kept the workspace's own skills. Skills are in
-   * `Skills/` at the workspace's top level, and this is only what the
-   * migration reads (`lib/skills-move.ts`).
-   */
-  skills: "skills",
-  /**
-   * Where earlier builds kept the projects, then called topics, a folder each
-   * named for one: its settings in `.instrument/settings.json` and its
-   * instructions in `instructions.md`. A project is a folder in `Projects/` at
-   * the workspace's top level, and this is only what the migration reads
-   * (`lib/projects-move.ts`).
-   */
-  topics: "topics",
-  /**
-   * Where earlier builds kept a record folder for the window, which is
-   * scoped as a chat is; removed at launch (`settleWorkspaceDb`).
-   */
-  window: "window",
 } as const;
 
 /**
@@ -125,16 +80,9 @@ export function workspaceLayout(workspaceDir: string) {
     dataDir,
     devicesDir: entry(WORKSPACE_DATA_ENTRIES.devices),
     draftsDir: entry(WORKSPACE_DATA_ENTRIES.drafts),
+    /** The workspace's own record: its id, name and format. The app writes it. */
+    identityFile: entry("workspace.json"),
     setAsideDir: entry(WORKSPACE_DATA_ENTRIES.setAside),
-
-    // Migration only, from here down: where earlier builds kept what is at
-    // the workspace's top level today, and the window's record folder that
-    // launch removes. Nothing but a migration, a launch sweep or its tests
-    // reads these.
-    memoryDir: entry(WORKSPACE_DATA_ENTRIES.memory),
-    skillsDir: entry(WORKSPACE_DATA_ENTRIES.skills),
-    topicsDir: entry(WORKSPACE_DATA_ENTRIES.topics),
-    windowDir: entry(WORKSPACE_DATA_ENTRIES.window),
   };
 }
 
@@ -151,14 +99,4 @@ export function homeDataLayout(home: string, folder = HOME_FOLDERS.data) {
     dataDir,
     workDir: path.join(dataDir, HOME_DATA_ENTRIES.work),
   };
-}
-
-/**
- * Where what 1.x left in the workspace's top-level `projects/` waits for the
- * 1.x migration: the layout sweep moves it into `.instrument/` first, since
- * `Projects/` at the top level is the person's projects, and a file system
- * that reads names without case takes the two for one folder.
- */
-export function legacyProjectsDir(workspaceDir: string): string {
-  return path.join(workspaceLayout(workspaceDir).dataDir, "1x-projects");
 }

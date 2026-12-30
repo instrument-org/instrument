@@ -1,3 +1,5 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
 import { sameAddress } from "@/shared/bookmark-address";
@@ -304,6 +306,7 @@ function BookmarkCard({
     >
       <form
         className="flex flex-col gap-4"
+        onKeyDown={pressDefaultOnReturn}
         onSubmit={(event) => {
           event.preventDefault();
           onClose();
@@ -375,9 +378,9 @@ function BookmarkCard({
           >
             Remove
           </Button>
-          <Button size="sm" type="submit" variant="brand">
+          <DefaultButton size="sm" type="submit">
             Done
-          </Button>
+          </DefaultButton>
         </div>
       </form>
     </PopoverContent>

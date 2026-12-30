@@ -202,11 +202,14 @@ export function useFindHighlights({
     /**
      * The rules for this instance's two highlights, for the viewer to mount in
      * a `<style>`. `::highlight()` takes a registry name rather than a class,
-     * so the per-instance names have to reach a stylesheet somehow.
+     * so the per-instance names have to reach a stylesheet somehow. Empty with
+     * nothing found, since each rule slows every restyle in the window.
      */
     styleSheet:
-      `::highlight(${matchName}) { background-color: ${MATCH_COLOR}; }\n` +
-      `::highlight(${activeName}) { background-color: ${ACTIVE_MATCH_COLOR}; }`,
+      ranges.length === 0
+        ? ""
+        : `::highlight(${matchName}) { background-color: ${MATCH_COLOR}; }\n` +
+          `::highlight(${activeName}) { background-color: ${ACTIVE_MATCH_COLOR}; }`,
   };
 }
 

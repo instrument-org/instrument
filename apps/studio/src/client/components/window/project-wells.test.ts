@@ -14,6 +14,7 @@ import {
 import { type Project } from "./chats";
 import {
   groupsAround,
+  groupsElsewhereByProject,
   groupsInSidebarOrder,
   projectReadAs,
   rowShownProject,
@@ -41,10 +42,11 @@ const PROJECTS = [
 
 const group = (
   id: string,
-  more: { pinned?: boolean; project?: string } = {},
+  more: Pick<TabGroup, "need" | "project"> & { pinned?: boolean } = {},
 ): TabGroup => ({
   group: id,
   kind: "tabs",
+  ...(more.need === undefined ? {} : { need: more.need }),
   pinned: more.pinned === true,
   ...(more.project === undefined ? {} : { project: more.project }),
   title: id,
@@ -254,6 +256,27 @@ describe("the sidebar's rows", () => {
     });
   });
 
+  it("keeps the groups with something for the person out of a folded well, beside the one up", () => {
+    const made = sidebarRows({
+      groupUp: "t3",
+      open: [
+        group("t1", { need: "asking", project: "travel" }),
+        group("t2", { project: "travel" }),
+        group("t3", { project: "travel" }),
+        group("t4", { need: "unread", project: "travel" }),
+      ],
+      projects: PROJECTS,
+      shownAt: () => undefined,
+      wells: [{ folded: true, id: "travel" }],
+    });
+    expect(made.order).toEqual(["t1", "t3", "t4"]);
+    expect(made.wells[0]?.shown.map((entry) => entry.group)).toEqual(
+      made.order,
+    );
+    expect(made.wells[0]?.groups).toHaveLength(4);
+    expect(made.wells[0]?.standsFor).toBeUndefined();
+  });
+
   it("counts a folded well with no groups not at all", () => {
     expect(rows([{ folded: true, id: "plans" }]).order).toEqual(
       rows(null).order,
@@ -290,6 +313,50 @@ describe("the sidebar's rows", () => {
 });
 
 // Close Other Tab Groups, Above and Below, from the sidebar's row and ⌘K.
+describe("a project's tab groups in other windows", () => {
+  /** What is counted for each project, with Travel and Garden pinned here and Plans an unpinned well. */
+  const counted = (elsewhere: TabGroup[], windows: string[][]) =>
+    Object.fromEntries(
+      groupsElsewhereByProject({
+        elsewhere,
+        projects: PROJECTS,
+        unpinnedWells: [{ id: "plans" }],
+        wells: [{ id: "travel" }, { folded: true, id: "garden" }],
+        windows,
+      }),
+    );
+
+  it("are those its well would have here, never one pinned on its own", () => {
+    expect(
+      counted(
+        [
+          group("beds", { project: "garden" }),
+          group("seeds", { project: "garden" }),
+          group("ferry", { project: "travel-2" }),
+          group("hotel", { pinned: true, project: "travel" }),
+          group("budget", { project: "plans" }),
+          group("recipes"),
+        ],
+        [["beds", "seeds", "ferry", "hotel", "budget", "recipes"]],
+      ),
+    ).toEqual({
+      garden: { groups: new Set(["beds", "seeds"]), windows: 1 },
+      plans: { groups: new Set(["budget"]), windows: 1 },
+      travel: { groups: new Set(["ferry"]), windows: 1 },
+    });
+  });
+
+  it("are counted once each, with how many windows have one", () => {
+    // Beds is moving from one window to the other, so both list it.
+    expect(
+      counted(
+        ["beds", "beds", "seeds"].map((id) => group(id, { project: "garden" })),
+        [["beds"], ["beds", "seeds"], ["recipes"]],
+      ),
+    ).toEqual({ garden: { groups: new Set(["beds", "seeds"]), windows: 2 } });
+  });
+});
+
 describe("the groups a row's menu closes around it", () => {
   const open = [
     group("pin", { pinned: true }),

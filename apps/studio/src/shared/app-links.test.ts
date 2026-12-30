@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOtherAppLink } from "./app-links";
+import { isMapsLink, isOtherAppLink } from "./app-links";
 
 describe("isOtherAppLink", () => {
   it.each([
@@ -29,5 +29,15 @@ describe("isOtherAppLink", () => {
     "notes.md",
   ])("refuses %s", (href) => {
     expect(isOtherAppLink(href)).toBe(false);
+  });
+});
+
+describe("isMapsLink", () => {
+  it.each([
+    ["https://maps.apple.com/place?place-id=I123", true],
+    ["https://maps.apple.com.example.com/place", false],
+    ["https://example.com/?next=https://maps.apple.com/place", false],
+  ])("%s: %s", (href, expected) => {
+    expect(isMapsLink(href)).toBe(expected);
   });
 });

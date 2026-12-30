@@ -7,51 +7,38 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
-import { browserTargetOf } from "../../types";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import { type BrowserConfig, browserTargetOf } from "../../types";
+import { type TabHost } from "../tab-host";
 import {
   handedFilesOf,
   openHandedFile,
   opensBesideChat,
 } from "./handed-file-open";
 
-const asks = vi.hoisted(() => ({ calls: [] as unknown[] }));
+const asks: { calls: unknown[] } = { calls: [] };
 // The chat's pages with no tab, each at the address its page shows.
-const tabless = vi.hoisted(() => ({
-  pages: [] as { address: string; tabId: StoreId.Tab }[],
-}));
-vi.mock(import("./window-tab"), () => ({
-  askWindow: (ask: unknown) => {
-    asks.calls.push(ask);
-    return Promise.resolve(undefined);
+const tabless: { pages: { address: string; tabId: StoreId.Tab }[] } = {
+  pages: [],
+};
+const browser: Pick<BrowserConfig, "getTargetAddress"> = {
+  getTargetAddress: (targetId) =>
+    tabless.pages.find((page) => page.tabId === targetId)?.address,
+};
+const tabHost: TabHost = {
+  tablessPages: {
+    list: () =>
+      tabless.pages.map(({ tabId }) => ({
+        chatId,
+        tabId,
+        targetId: browserTargetOf(tabId),
+      })),
   },
-  giveTablessPageItsTab: (_chatId: unknown, tabId: string) => {
-    asks.calls.push({ tabGivenTo: tabId });
-    return Promise.resolve(true);
-  },
-  tablessPagesOf: (chatId) =>
-    tabless.pages.map(({ tabId }) => ({
-      chatId,
-      tabId,
-      targetId: browserTargetOf(tabId),
-    })),
-}));
-vi.mock(import("../workspace-config"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    getWorkspaceConfig: () => {
-      const config = actual.getWorkspaceConfig();
-      return {
-        ...config,
-        browser: {
-          ...config.browser,
-          getTargetAddress: (targetId: string) =>
-            tabless.pages.find((page) => page.tabId === targetId)?.address,
-        },
-      };
-    },
-  };
-});
+  tabs: tabsAnswering(({ action, askedBy, chatId: group }) => {
+    asks.calls.push({ action, askedBy, group });
+    return {};
+  }),
+};
 /** Where the chat's files are on this computer. */
 const filesDir = nodePath.join(os.tmpdir(), "quarterly-numbers");
 vi.mock("../resolve-workspace-file-path", () => ({
@@ -155,10 +142,12 @@ describe("openHandedFile", () => {
     extra: { notice?: unknown } = {},
   ) =>
     openHandedFile({
+      browser,
       chatId,
       isFile: () => Promise.resolve(true),
       readMessages: () => Promise.resolve(messages),
       sessionId,
+      tabHost,
       ...extra,
     });
 
@@ -176,7 +165,7 @@ describe("openHandedFile", () => {
     ]);
   });
 
-  it("gives the chat's page with no tab on the file its tab before handing it over", async () => {
+  it("names the chat's page with no tab on the file it hands over", async () => {
     const onFile = StoreId.newTabId();
     tabless.pages = [
       { address: "https://example.com/", tabId: StoreId.newTabId() },
@@ -188,9 +177,8 @@ describe("openHandedFile", () => {
     const sessionId = StoreId.newSessionId();
     await open(sessionId, turn(sessionId, "site/index.html"));
     expect(asks.calls).toEqual([
-      { tabGivenTo: onFile },
       {
-        action: { kind: "handOver", path: "site/index.html" },
+        action: { kind: "handOver", page: onFile, path: "site/index.html" },
         askedBy: chatId,
         group: chatId,
       },
@@ -243,11 +231,13 @@ describe("openHandedFile", () => {
     const sessionId = StoreId.newSessionId();
     await expect(
       openHandedFile({
+        browser,
         chatId,
         isFile: (_, path) => Promise.resolve(path !== "gone.html"),
         readMessages: () =>
           Promise.resolve(turn(sessionId, "gone.html", "kept.pdf")),
         sessionId,
+        tabHost,
       }),
     ).resolves.toBe("kept.pdf");
   });

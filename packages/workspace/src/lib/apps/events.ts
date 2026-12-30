@@ -1,11 +1,11 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { publisher } from "../../rpc/publisher";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { thisDevice } from "../chat/asks";
 import { listChatIds } from "../chat/chat-records";
 import { chatAskStatesOf } from "../chat/chats";
 import { driveAsks, refreshSignIn } from "../chat/drive-asks";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { splitWay } from "./app-ways";
 import { type CardRowAsk } from "./card-row";
 
@@ -26,18 +26,18 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * longer waits; an answer on its row raises a card of that one app again
  * (`waitInChat`). Connecting an app from Settings, which no card asked for,
  * wakes nobody, and neither does a disconnect or a removal, which each
- * chat hears of on the next message the person writes there: those only take
- * the rows with nothing left to answer off the cards (`dropGoneRows`).
+ * chat hears of on the next message the person writes there, or its next
+ * scheduled run: those only take the rows with nothing left to answer off the cards (`dropGoneRows`).
  */
-export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
+export function startAppEvents(services: WorkspaceServices): void {
   void (async () => {
     for await (const event of publisher.subscribe("app.event")) {
       try {
         await (event.event === "disconnected" || event.event === "removed"
-          ? dropGoneRows(event, workspaceRef)
-          : settleSignIns(event, workspaceRef));
+          ? dropGoneRows(event, services)
+          : settleSignIns(event, services));
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();
@@ -46,9 +46,9 @@ export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
 /** Brings every card of this computer's with the event's app on a row up to date with it. */
 async function settleSignIns(
   event: AppEventLine,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
-  await refreshCards((row) => row.slug === event.slug, event, workspaceRef);
+  await refreshCards((row) => row.slug === event.slug, event, services);
 }
 
 /**
@@ -61,14 +61,14 @@ async function settleSignIns(
  */
 async function dropGoneRows(
   { event, slug }: AppEventLine,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   await refreshCards(
     (row) =>
       (row.slug === slug || splitWay(row.slug).app === slug) &&
       (event === "removed" || row.hosts !== undefined),
     undefined,
-    workspaceRef,
+    services,
   );
 }
 
@@ -76,10 +76,10 @@ async function dropGoneRows(
 async function refreshCards(
   isRow: (row: CardRowAsk) => boolean,
   event: AppEventLine | undefined,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   for (const chatId of listChatIds()) {
-    const cards = (await chatAskStatesOf(chatId)).filter(
+    const cards = (await chatAskStatesOf(services.workspace, chatId)).filter(
       ({ ask, live }) =>
         live &&
         ask.kind === "sign-in" &&
@@ -87,10 +87,10 @@ async function refreshCards(
         ask.apps.some(isRow),
     );
     for (const { ask } of cards) {
-      await refreshSignIn(chatId, ask.id, event, workspaceRef);
+      await refreshSignIn(chatId, ask.id, event, services);
     }
     if (cards.length > 0) {
-      await driveAsks(chatId, workspaceRef);
+      await driveAsks(chatId, services);
     }
   }
 }

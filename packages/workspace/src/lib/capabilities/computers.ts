@@ -61,7 +61,10 @@ export const computersList = defineCapability({
           }`,
       )
       .join("\n"),
-  where: { ...TASKS_ARE_THE_CHATS, available: otherComputersOn },
+  where: {
+    ...TASKS_ARE_THE_CHATS,
+    available: ({ preferences }) => otherComputersOn(preferences),
+  },
 });
 
 function stateWords({ state }: Computer): string {

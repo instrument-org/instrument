@@ -156,7 +156,7 @@ const chatStates = [
   },
   {
     title: "Task in its tab",
-    note: "A task opened in its own tab is headed like its chat: the project, the chat's title, then the task, with Feedback at the end and when it started over its messages.",
+    note: "A task opened in its own tab is headed like its chat: the project, the chat's title, then the task, with Browser at the end and when it started over its messages.",
     body: appWindow({
       sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }),
       body: chatSide({
@@ -200,10 +200,10 @@ const pageStates = [
   },
   {
     title: "Pages beside the chat",
-    note: "Pages open beside the chat as a second side with its own strip, × closing the side and no Chat on the row, the shield folded at this width, and the bookmarks bar under the toolbar when it is on.",
+    note: "Pages open beside the chat as a second side with its own strip, the gripper and × ending each side's top and no Chat on the row, the shield folded at this width, and the bookmarks bar under the toolbar when it is on.",
     measure: "tg-page-bar",
     body: appWindow({
-      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, bookmarks: { items: BAR_BOOKMARKS.slice(0, 1), more: true }, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
+      sides: [[chatSide({ close: true }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, bookmarks: { items: BAR_BOOKMARKS.slice(0, 1), more: true }, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
     }),
   },
   {
@@ -211,7 +211,7 @@ const pageStates = [
     note: "The toolbar's ⋮ with Bookmarks out: bookmark this tab or all of them, the bar, the manager, then the bar's own bookmarks.",
     measure: "tg-page-more-menu",
     body: appWindow({
-      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
+      sides: [[chatSide({ close: true }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
       over: pageMenu({ bookmarks: true }),
     }),
   },
@@ -255,7 +255,7 @@ const pageStates = [
   {
     title: "Agent using a page",
     note: "While a chat's turn uses the page, the page glows at its edges and a pill at its foot says so, its × handing the page back.",
-    body: appWindow({ sides: [[chatSide({ working: "Reading plans on intercom.com" }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", agent: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageGlow() })] }),
+    body: appWindow({ sides: [[chatSide({ close: true, working: "Reading plans on intercom.com" }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", agent: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageGlow() })] }),
   },
   {
     title: "Typing an address",
@@ -362,7 +362,7 @@ const pageStates = [
     title: "Files beside the chat",
     note: "Beside a chat, Files has no Chat, and its row folds the search to its icon.",
     measure: "tg-files-beside-chat",
-    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ end: "close", chat: false, w: 578 }), { w: 578 }]] }),
+    body: appWindow({ sides: [[chatSide({ close: true }), { w: 362 }], [filesSide({ end: "close", chat: false, w: 578 }), { w: 578 }]] }),
   },
   {
     title: "Files narrow, searched",
@@ -715,7 +715,7 @@ const states = [
   {
     title: "Page wait card, page in view",
     note: "With the page beside the chat, the card drops its picture and Show page, and Done is filled.",
-    body: appWindow({ sides: [[chatSide({ foot: pageWaitCard({ away: false }) }), { w: 420 }], pageSide({ tabs: [{ site: "zendesk" }], end: "close", chat: false, shield: false })] }),
+    body: appWindow({ sides: [[chatSide({ close: true, foot: pageWaitCard({ away: false }) }), { w: 420 }], pageSide({ tabs: [{ site: "zendesk" }], end: "close", chat: false, shield: false })] }),
   },
   {
     title: "Chat in the dark theme",

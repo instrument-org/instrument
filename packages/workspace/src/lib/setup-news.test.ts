@@ -24,7 +24,7 @@ import {
   skillsToldByTurn,
 } from "./setup-news";
 import { setupTouchesBetween, snapshotSetup } from "./setup-snapshot";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 withTestRecords();
 
@@ -34,8 +34,7 @@ beforeEach(async () => {
   rootDir = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "setup-news-")),
   );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

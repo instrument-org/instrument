@@ -11,6 +11,7 @@ import {
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
+import { macSetWakeOnlyAreas } from "@/electron-main/lib/mac-native";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -19,14 +20,13 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { readTabGroupsOnOtherComputers } from "@/electron-main/windows/tab-groups-file";
 import {
   askWindow,
+  bringForwardOtherWindow,
   mergeAllWindows,
   openNewAppWindow,
   otherAppWindows,
   canReopenClosedAppWindow,
   reopenClosedAppWindow,
-  closedInOtherWindows,
   showInOtherWindow as showElsewhere,
-  tabGroupsByWindow as groupsByWindow,
   tabGroupsInOtherWindows,
   phoneChatListed as notePhoneChatListed,
   gettingStartedListed as noteGettingStartedListed,
@@ -45,14 +45,7 @@ import {
   tabCarryViewOf,
 } from "@/electron-main/windows/tab-carry";
 import {
-  boundsLetGoAt,
-  endSidePicture as endPicture,
-  growSidePictureInto,
-  moveSidePicture,
-  startSidePicture as startPicture,
-} from "@/electron-main/windows/side-picture";
-import {
-  GroupTabLandingSchema,
+  HeldLandingSchema,
   TabMoveDestinationSchema,
   TabSchema,
   TabStandingSchema,
@@ -64,13 +57,11 @@ import {
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
 import { SlowChatOpenSchema } from "@/shared/slow-chat-open";
 import { SlowFramesSchema } from "@/shared/slow-frames";
+import { PressesOffBySchema, SystemPressSchema } from "@/shared/system-press";
 import { LayoutShiftsSchema } from "@/shared/layout-shifts";
 import { SlowInteractionsSchema } from "@/shared/slow-interactions";
-import {
-  ChatIdSchema,
-  distinct,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { distinct, liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import {
   menuBarRowsOf,
   noteDrawsMenuBar,
@@ -162,6 +153,17 @@ const events = {
       }
     }
   }),
+  /** Each press macOS gave this window, for it to say which it never heard. */
+  systemPress: base.handler(async function* ({ context, signal }) {
+    for await (const { press, webContentsId } of publisher.subscribe(
+      "window.system-press",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield press;
+      }
+    }
+  }),
   /** What this window's strip shows of a tab held by the pointer. */
   tabCarry: base.handler(async function* ({ context, signal }) {
     const now = tabCarryViewOf(context.webContentsId);
@@ -197,7 +199,7 @@ const others = base.handler(async function* ({ context, signal }) {
   });
 });
 
-/** The tab groups the other open windows have open, as they change. */
+/** The tab groups the other open windows have open, each window's by itself, as they change. */
 const tabGroupsElsewhere = base.handler(async function* ({ context, signal }) {
   // Every tab change in any window says the groups changed; only a change to
   // which groups are open elsewhere goes out.
@@ -213,23 +215,6 @@ const tabGroupsElsewhere = base.handler(async function* ({ context, signal }) {
 });
 
 /**
- * Every open window's tab groups, the one in front first: each window's in
- * its own order, the group it shows, and whether it is the window asking.
- */
-const tabGroupsByWindow = base
-  .output(
-    z.array(
-      z.object({
-        groups: z.array(z.string()),
-        isThisWindow: z.boolean(),
-        outOfSight: z.enum(["hidden", "minimized"]).optional(),
-        shown: z.string().optional(),
-      }),
-    ),
-  )
-  .handler(({ context }) => groupsByWindow(context.webContentsId));
-
-/**
  * A window of its own, opening on the inbox, or on a tab given it. One an
  * agent opens comes up behind the app the person is in, where that is
  * another. Answers whether one opened.
@@ -238,55 +223,17 @@ const openNew = base
   .input(
     z
       .object({
-        /** Where something let go past the window's edge opens its window, in the page's px. */
-        at: PointSchema.optional(),
         byAgent: z.boolean().optional(),
         tabs: z.array(TabSchema).optional(),
       })
       .optional(),
   )
-  .handler(({ context, input }) => {
-    const from = senderOf(context.webContentsId);
-    const bounds =
-      input?.at && from ? boundsLetGoAt(from, input.at) : undefined;
+  .handler(({ input }) => {
     const opened = openNewAppWindow(input?.tabs, {
       behindOtherApps: input?.byAgent === true,
-      ...(bounds ? { bounds } : {}),
     });
-    if (bounds) {
-      void growSidePictureInto(opened, bounds);
-    }
     return opened !== null;
   });
-
-/** A split's side held past the window's edge: see `windows/side-picture.ts`. */
-const startSidePicture = base
-  .input(
-    z.object({
-      card: PointSchema.extend({ height: z.number(), width: z.number() }),
-      hold: PointSchema,
-      image: z.string().startsWith("data:image/"),
-      point: PointSchema,
-    }),
-  )
-  .handler(({ context, input }) => {
-    const from = senderOf(context.webContentsId);
-    return from ? startPicture(from, input) : false;
-  });
-const noteSidePicture = base
-  .input(z.object({ point: PointSchema.optional() }))
-  .handler(({ input }) => {
-    moveSidePicture(input.point);
-  });
-const endSidePicture = base.handler(() => {
-  endPicture();
-});
-
-/** The window that asks. */
-function senderOf(webContentsId: number) {
-  const contents = webContents.fromId(webContentsId);
-  return contents ? BrowserWindow.fromWebContents(contents) : null;
-}
 
 /** Whether a window closed lately can come back. */
 const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
@@ -294,11 +241,6 @@ const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
 /** The tab groups the workspace's other computers have open, for History to list. */
 const tabGroupsOnOtherComputers = base.handler(() =>
   readTabGroupsOnOtherComputers(),
-);
-
-/** The closed lists of the other open windows, for an agent's History to list what it can reopen there. */
-const closedElsewhere = base.handler(({ context }) =>
-  closedInOtherWindows(context.webContentsId),
 );
 
 /**
@@ -423,6 +365,27 @@ const noteLayoutShifts = base.input(LayoutShiftsSchema).handler(({ input }) => {
   logLayoutShifts(input);
 });
 
+/**
+ * A press on the asking window that did nothing (`missed-presses.ts`).
+ * See docs/follow-ups/presses-that-do-nothing.md.
+ */
+const pressLog = createScopedLogger("presses");
+const noteMissedPress = base
+  .input(
+    z.object({
+      offBy: PressesOffBySchema,
+      /** The control under it, by role or tag and the app's own marks, never its words. */
+      on: z.string().max(80).optional(),
+      press: SystemPressSchema,
+      wasHeard: z.boolean(),
+    }),
+  )
+  .handler(({ input: { offBy, on, press, wasHeard } }) => {
+    pressLog.warn(
+      `press did nothing heard=${String(wasHeard)} offBy=${offBy} at=${Math.round(press.x)},${Math.round(press.y)} view=${press.view} front=${String(press.isFront)}${on ? ` on=${on}` : ""}`,
+    );
+  });
+
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
 const phoneChatListed = base
   .input(z.object({ chat: ChatIdSchema }))
@@ -497,6 +460,13 @@ const startTabCarry = base
         width: z.number(),
       }).optional(),
       pointInTab: z.number(),
+      /** A picture of what is carried, taken before it left its place, and where in it the pointer holds it, as parts of its width and height. */
+      taken: z
+        .object({
+          hold: PointSchema,
+          image: z.string().startsWith("data:image/"),
+        })
+        .optional(),
     }),
   )
   // Answered once the window has been read for the picture that goes with
@@ -512,9 +482,7 @@ const startTabCarry = base
 
 const noteTabCarry = base
   .input(PointSchema.extend({ isOffRow: z.boolean() }))
-  .handler(({ input }) => {
-    noteCarry(input);
-  });
+  .handler(({ input }) => noteCarry(input));
 
 /** Where the tab stands in the strip it is held over, from the window showing it. */
 const placeTabCarry = base
@@ -535,6 +503,13 @@ const bringForward = base.handler(({ context }) => {
   window.show();
   window.focus();
 });
+
+/** Another window with any of these tab groups open in front of the asking one, as it stands (`bringForwardOtherWindow`). */
+const bringForwardOther = base
+  .input(z.object({ groups: z.array(z.string()) }))
+  .handler(({ context, input }) => {
+    bringForwardOtherWindow(input.groups, context.webContentsId);
+  });
 
 /**
  * The window's menu as rows, for the menu bar the window draws for itself
@@ -564,7 +539,7 @@ const pressMenuBar = base
 
 /** Where a tab group's tab held over this window lands here, from the window: none where it lands nowhere. */
 const placeGroupTabCarry = base
-  .input(z.object({ landing: GroupTabLandingSchema.nullable() }))
+  .input(z.object({ landing: HeldLandingSchema.nullable() }))
   .handler(({ context, input }) => {
     placeGroupCarry(context.webContentsId, input.landing ?? undefined);
   });
@@ -596,6 +571,39 @@ const openLink = base
     }
   });
 
+/** Where in the asking window a click that brings it forward presses nothing (macOS). */
+const wakeOnlyLog = createScopedLogger("wake-only-areas");
+let saidNoWakeOnlyAreas = false;
+const noteWakeOnlyAreas = base
+  .input(
+    z.object({
+      areas: z.array(
+        z.object({
+          height: z.number(),
+          width: z.number(),
+          x: z.number(),
+          y: z.number(),
+        }),
+      ),
+    }),
+  )
+  .handler(({ context, input }) => {
+    const contents = webContents.fromId(context.webContentsId);
+    const window = contents ? BrowserWindow.fromWebContents(contents) : null;
+    if (window) {
+      const applied = macSetWakeOnlyAreas(
+        Number(window.getMediaSourceId().split(":")[1]),
+        input.areas,
+      );
+      if (applied === false && !saidNoWakeOnlyAreas) {
+        saidNoWakeOnlyAreas = true;
+        wakeOnlyLog.warn(
+          "Chromium's page view was not found: a click that brings a window forward presses whatever is under it",
+        );
+      }
+    }
+  });
+
 /** Whether the asking window is the one to open the person's recent chats as tab groups: the first ever to ask in this workspace. */
 const takeRecentChats = base.output(z.boolean()).handler(() => {
   if (getKeptState("groups", RECENT_CHATS_KEY) !== undefined) {
@@ -607,9 +615,9 @@ const takeRecentChats = base.output(z.boolean()).handler(() => {
 
 export const window = {
   bringForward,
+  bringForwardOther,
   canReopenClosed,
   chatOnScreen,
-  closedElsewhere,
   endTabCarry,
   events,
   live: { menuBar, others, tabGroupsElsewhere },
@@ -620,6 +628,8 @@ export const window = {
   noteDrawn,
   noteLayoutShifts,
   noteMenuActions,
+  noteMissedPress,
+  noteWakeOnlyAreas,
   noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,
@@ -630,12 +640,8 @@ export const window = {
   openNew,
   reopenClosed,
   tabGroupsOnOtherComputers,
-  tabGroupsByWindow,
   pressMenuBar,
   showInOtherWindow,
-  startSidePicture,
-  noteSidePicture,
-  endSidePicture,
   startTabCarry,
   phoneChatListed,
   gettingStartedListed,

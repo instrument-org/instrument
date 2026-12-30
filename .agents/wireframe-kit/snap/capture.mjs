@@ -250,6 +250,15 @@ const nameUpGroup = async (/** @type {any} */ h, /** @type {string} */ name) => 
   await wait(400);
 };
 
+/** Settings up and drawn: it loads its code the first time it opens, which takes seconds on a busy machine. */
+const openSettings = async (/** @type {any} */ h) => {
+  await h.app.openModal("settings");
+  const isUp = () => h.app.eval(`!!document.querySelector('nav[aria-label="Settings"]')`);
+  for (let tries = 0; tries < 300 && !(await isUp()); tries++) await wait(200);
+  if (!(await isUp())) throw new Error("Settings never came up: capture this state again");
+  await wait(700);
+};
+
 /** The window at 900 by 720 for one state, where the side panel has no room beside a group, then back at 1280 by 800. */
 const narrowWindow = async (/** @type {any} */ h) => {
   await h.app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 900, height: 720, deviceScaleFactor: 1, mobile: false });
@@ -266,7 +275,7 @@ const narrowWindow = async (/** @type {any} */ h) => {
  * screen from it. Move it forward in the commit that drops a surface from the sidebar,
  * the side panel or the window's frame, with `what` saying what went.
  */
-export const APP_SINCE = { commit: "a20d226b4", what: "the sidebar's tinted project rows gave way to pinned project wells right under search" };
+export const APP_SINCE = { commit: "3d17b43c4f", what: "the Feedback button moved from the end of a chat's head to the sidebar's foot, and Browser took its place in the head" };
 
 export const STATES = {
   help: {
@@ -299,18 +308,18 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: 'button[aria-label="Add to this prompt"]' });
+      await h.app.click({ selector: 'button[aria-label="Add to this message"]' });
     },
   },
   "chat-view-options": {
-    about: "tg-panel-all-chats with the chat list's View options open: Three lines, Two lines and One line, each with its line on what a row shows, One line checked.",
+    about: "tg-panel-all-chats with the chat list's View options open: Two lines and One line, each with its line on what a row shows, One line checked.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(() => h.oneGroup());
       await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="View options"]' });
@@ -325,7 +334,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(() => h.oneGroup());
       await panelChatMenu(h, h.chats.soc2);
@@ -333,7 +342,7 @@ export const STATES = {
   },
   apps: {
     about: "The Apps page.",
-    themes: ["light"],
+    themes: ["light", "dark"],
     run: async (h) => h.go("/apps", 1400),
   },
   feedback: {
@@ -474,8 +483,7 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.go(`/chats/${h.chats.pricing}`, 900);
-      await h.app.openModal("settings");
-      await wait(700);
+      await openSettings(h);
     },
   },
   "settings-permissions-location": {
@@ -483,8 +491,7 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.go(`/chats/${h.chats.pricing}`, 900);
-      await h.app.openModal("settings");
-      await wait(700);
+      await openSettings(h);
       await h.app.eval(`[...document.querySelectorAll('button, a')].find((e) => e.textContent.trim() === "Permissions").click()`);
       await wait(900);
       await h.app.eval(`document.querySelector('[data-setting="location"]').scrollIntoView({ block: "center" })`);
@@ -1088,7 +1095,7 @@ export const STATES = {
     },
   },
   "tg-panel-all-bookmarks": {
-    about: "tg-new-tab-bar with the panel's Bookmarks heading pressed: every bookmark in the panel, Back and the list's name in its head.",
+    about: "tg-new-tab-bar with the panel's See all pressed on Bookmarks: every bookmark in the panel, Back and the list's name in its head.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1096,7 +1103,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button' , text: "Bookmarks" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all bookmarks"]' });
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('aside[aria-label="Side Panel"] button[aria-label="Back"]')`)) await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="Back"]' });
@@ -1411,7 +1418,7 @@ export const STATES = {
     },
   },
   "tg-panel-all-chats": {
-    about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
+    about: "tg-new-tab-bar with the panel's See all pressed on Chats: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1419,7 +1426,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('aside[aria-label="Side Panel"] button[aria-label="Back"]')`)) await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="Back"]' });
@@ -1924,6 +1931,10 @@ export default async (app, args) => {
         await hideDevChrome();
         await state.run(h);
         await wait(700);
+        // A screen whose code Vite first bundles while the app runs can come up as the app's
+        // error card, which is no picture of the screen: the library keeps its earlier capture.
+        const broke = await app.eval(`[...document.querySelectorAll('h1, h2, h3, [data-slot="card-title"]')].some((e) => e.checkVisibility() && e.textContent.trim() === "Something went wrong")`);
+        if (broke) throw new Error("the app's error card came up in place of the screen: capture this state again");
         await pictureGuests();
         await hideDevChrome();
         await app.eval(`window.__walkthroughPage.present(${JSON.stringify({ rootCrumb: path.basename(h.folder) })})`);
@@ -1985,7 +1996,7 @@ export default async (app, args) => {
 async function captureStates(/** @type {string[]} */ names) {
   const { execFileSync } = await import("node:child_process");
   const os = await import("node:os");
-  const { CHECKOUT_KEY, REPO_ROOT } = await import("../../skills/studio-chrome-devtools/scripts/studio-app.mjs");
+  const { CHECKOUT_CACHE, driveCacheRoots, REPO_ROOT } = await import("../../skills/studio-chrome-devtools/scripts/studio-app.mjs");
   const { LIBRARY } = await import("./lib.mjs");
   const unknown = names.filter((n) => !(n in STATES));
   if (unknown.length)
@@ -2000,15 +2011,11 @@ async function captureStates(/** @type {string[]} */ names) {
   // A seed lives in studio-drive's cache for one checkout, so a checkout without one
   // takes the newest copy another checkout on this machine made, and a machine without
   // any makes it from seed/wf-pricing.seed.json, which runs its chats through the model.
-  const cache = path.join(
-    process.env.LOCALAPPDATA ??
-      (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"))),
-    "instrument-studio-drive",
-  );
-  const mine = path.join(cache, CHECKOUT_KEY, "walkthrough-seeds", SEED);
+  const mine = path.join(CHECKOUT_CACHE, "walkthrough-seeds", SEED);
   if (!fs.existsSync(path.join(mine, "seed.json"))) {
-    const theirs = (fs.existsSync(cache) ? fs.readdirSync(cache) : [])
-      .map((key) => path.join(cache, key, "walkthrough-seeds", SEED))
+    const theirs = driveCacheRoots()
+      .flatMap((cache) => (fs.existsSync(cache) ? fs.readdirSync(cache).map((key) => path.join(cache, key)) : []))
+      .map((dir) => path.join(dir, "walkthrough-seeds", SEED))
       .filter((dir) => fs.existsSync(path.join(dir, "seed.json")))
       .sort((a, b) => fs.statSync(path.join(b, "seed.json")).mtimeMs - fs.statSync(path.join(a, "seed.json")).mtimeMs)[0];
     if (theirs) fs.cpSync(theirs, mine, { recursive: true });

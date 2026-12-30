@@ -49,29 +49,6 @@ export function newChatName({
   return SubdomainPartSchema.parse(name);
 }
 
-/**
- * A chat's folder name with no randomness in it: the day it began and a few
- * words of what it is about, and a numeric suffix when the name is taken.
- * For the 1.x migration, which names chats from tasks it finds rather than
- * starting new ones. Synchronous, so the boot migration can name chats too.
- */
-export function chatFolderName({
-  date,
-  isTaken,
-  title,
-}: {
-  date: Date;
-  isTaken: (candidate: string) => boolean;
-  title: string | undefined;
-}): SubdomainPart {
-  const base = chatNameBase(date, title);
-  let name = base;
-  for (let suffix = 2; isTaken(name); suffix += 1) {
-    name = `${base}-${suffix}`;
-  }
-  return SubdomainPartSchema.parse(name);
-}
-
 function chatNameBase(date: Date, title: string | undefined): string {
   const slug = (title && folderSlug(title, CHAT_SLUG_MAX)) || "chat";
   return `${formatDatePrefix(date)}-${slug}`;

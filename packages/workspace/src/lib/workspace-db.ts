@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { hasPlaces, workspacePlaces } from "./workspace-places";
+import { hasReporter, report } from "./reporter";
 
 /**
  * `workspace.db`, the one SQLite database this computer keeps for a
@@ -70,12 +71,12 @@ export function openWorkspaceDb(
  * The served workspace's database, opened on first use, or none where there
  * is nowhere to keep one (tests and scripts with no `workspaceDbFile`) or
  * opening it failed, which is reported once and leaves it closed for the
- * rest of the process. A launch step that runs before the workspace's config
- * is published names its `file`.
+ * rest of the process. A launch step that runs before the workspace's places
+ * are installed names its `file`.
  */
 function workspaceDb(
-  file: string | undefined = hasWorkspaceConfig()
-    ? getWorkspaceConfig().workspaceDbFile
+  file: string | undefined = hasPlaces()
+    ? workspacePlaces().workspaceDbFile
     : undefined,
 ): DatabaseSync | undefined {
   if (!file) {
@@ -100,7 +101,7 @@ function workspaceDb(
     opened = { database, file };
     return database;
   } catch (error) {
-    report("The workspace's database could not be opened", error);
+    reportOnce("The workspace's database could not be opened", error);
     opened = null;
     failedFile = file;
     return undefined;
@@ -120,8 +121,10 @@ export function closeWorkspaceDb(): void {
  * database. None where there is no database, or where `setUp` threw, which
  * is reported and leaves that module's tables alone for as long as the
  * database stays open. Takes the database's file before the workspace's
- * config names it.
+ * places are installed. Marked as doing nothing by itself, so a program that
+ * reads none of a module's tables is built without this file.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function workspaceTables<T>(
   setUp: (database: DatabaseSync) => T,
 ): (file?: string) => T | undefined {
@@ -140,7 +143,7 @@ export function workspaceTables<T>(
       made.set(database, { value });
       return value;
     } catch (error) {
-      report("Tables in the workspace's database could not be made", error);
+      reportOnce("Tables in the workspace's database could not be made", error);
       made.set(database, null);
       return undefined;
     }
@@ -171,13 +174,40 @@ export function versionMatches(
   return false;
 }
 
+/**
+ * Leaves none of the bytes of rows deleted before now in the database's
+ * files. Deleting a row zeroes it (`secure_delete`), and this empties the
+ * write-ahead log, which has the row as it was. Where another process is
+ * reading it does nothing, without waiting, and the next one does.
+ */
+export function forgetDeletedRows(): void {
+  try {
+    const database = workspaceDb();
+    if (!database) {
+      return;
+    }
+    database.exec("PRAGMA busy_timeout = 0");
+    try {
+      database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").all();
+    } finally {
+      database.exec(`PRAGMA busy_timeout = ${BUSY_MS.toString()}`);
+    }
+  } catch (error) {
+    captureOrWarn(error);
+  }
+}
+
+/** How long a write waits for the other process's to end. */
+const BUSY_MS = 2000;
+
 function open(file: string): DatabaseSync {
   const database = new DatabaseSync(file);
   try {
     database.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
-      PRAGMA busy_timeout = 2000;
+      PRAGMA busy_timeout = ${BUSY_MS.toString()};
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     `);
   } catch (error) {
@@ -200,7 +230,7 @@ function isUnreadableFile(error: unknown): boolean {
   return primary === 11 || primary === 26;
 }
 
-function report(what: string, error: unknown): void {
+function reportOnce(what: string, error: unknown): void {
   if (reported) {
     return;
   }
@@ -208,10 +238,10 @@ function report(what: string, error: unknown): void {
   captureOrWarn(new Error(what, { cause: error }));
 }
 
-/** Reports a failure of the database, to the log alone before the workspace's config is published. */
+/** Reports a failure of the database, to the log alone before a reporter is installed. */
 export function captureOrWarn(error: unknown): void {
-  if (hasWorkspaceConfig()) {
-    getWorkspaceConfig().captureException(error);
+  if (hasReporter()) {
+    report(error);
   } else {
     console.warn(error);
   }

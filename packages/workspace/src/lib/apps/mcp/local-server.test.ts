@@ -8,10 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AbsolutePathSchema } from "../../../schemas/paths";
 import { createMockChatConfig } from "../../../test/helpers/mock-chat-config";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
+import { setAppExecPath } from "../../app-exec-path";
+import { programEnv, setProgramSearchPath } from "../../program-search-path";
 import { runtimeLayout } from "../../runtime-dir";
 import { AppManifestSchema } from "../manifest";
 import { prepareLocalServer, removeLocalServer } from "./local-server";
+import { usePlaces } from "../../../test/helpers/use-places";
 
 vi.mock("execa");
 
@@ -30,14 +33,13 @@ describe("prepareLocalServer", () => {
     root = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), "local-server-")),
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
     });
     // What the install leaves, for the entry check after it.
     const pkg = path.join(
-      getWorkspaceConfig().workspaceMachineDir,
+      workspacePlaces().workspaceMachineDir,
       WORKSPACE_MACHINE_ENTRIES.appServers,
       "drafts",
       "node_modules",
@@ -74,10 +76,10 @@ describe("prepareLocalServer", () => {
 
     expect(prepared.isOk()).toBe(true);
     const { buildCaches, buildConfig } = runtimeLayout(
-      getWorkspaceConfig().runtimeDir,
+      workspacePlaces().runtimeDir,
     );
     expect(execa).toHaveBeenCalledWith(
-      getWorkspaceConfig().pnpmBinPath,
+      workspacePlaces().pnpmBinPath,
       ["add", "@agiletortoise/drafts-mcp-server", "--ignore-workspace"],
       expect.objectContaining({
         env: expect.objectContaining({
@@ -91,9 +93,58 @@ describe("prepareLocalServer", () => {
     expect(fs.readFileSync(path.join(buildConfig, "npmrc"), "utf8")).toBe("");
   });
 
+  // The server and its install start the person's programs by name, which
+  // the PATH programs run with finds and the launch PATH may not.
+  it("installs and starts a node server with the PATH programs run with", async () => {
+    if (manifest.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+    const searchPath = ["/app/bin", "/shell/bin", "/usr/bin"].join(
+      path.delimiter,
+    );
+    setProgramSearchPath(searchPath);
+
+    const prepared = await prepareLocalServer({ manifest, slug: "drafts" });
+
+    expect(prepared.isOk() && prepared.value.env.PATH).toBe(searchPath);
+    // Under the name the environment spells it with (`Path` on Windows).
+    const pathKey =
+      Object.keys(programEnv()).find((name) => name.toUpperCase() === "PATH") ??
+      "PATH";
+    expect(execa).toHaveBeenCalledWith(
+      workspacePlaces().pnpmBinPath,
+      expect.anything(),
+      expect.objectContaining({
+        env: expect.objectContaining({ [pathKey]: searchPath }),
+      }),
+    );
+  });
+
+  // In the workspace's host process, `process.execPath` is Electron's helper
+  // program, so execa's own default for `node` would start that.
+  it("installs and starts a node server with the app's own program", async () => {
+    if (manifest.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+    const appProgram = path.join(root, "Instrument");
+    setAppExecPath(appProgram);
+    try {
+      const prepared = await prepareLocalServer({ manifest, slug: "drafts" });
+
+      expect(prepared.isOk() && prepared.value.command).toBe(appProgram);
+      expect(execa).toHaveBeenCalledWith(
+        workspacePlaces().pnpmBinPath,
+        expect.anything(),
+        expect.objectContaining({ node: true, nodePath: appProgram }),
+      );
+    } finally {
+      setAppExecPath(process.execPath);
+    }
+  });
+
   it("takes a removed app's server away with those of its ways, and a way's alone", async () => {
     const servers = path.join(
-      getWorkspaceConfig().workspaceMachineDir,
+      workspacePlaces().workspaceMachineDir,
       WORKSPACE_MACHINE_ENTRIES.appServers,
     );
     for (const name of ["drafts.eu", "drafts.tools", "drafts-2"]) {

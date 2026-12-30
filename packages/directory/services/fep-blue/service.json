@@ -1,0 +1,20 @@
+{
+  "slug": "fep-blue",
+  "name": "FEP Blue",
+  "tagline": "Federal employee plan claims and costs.",
+  "benefit": "check your claims and costs",
+  "description": "MyBlue, the member account for the Blue Cross and Blue Shield Federal Employee Program: explanations of benefits, yearly costs, drug prices, a personal health record, and ID cards. Reached on the web: the user signs in to fepblue.org in Instrument's browser.",
+  "domain": "fepblue.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.fepblue.org",
+  "signIn": "https://www.fepblue.org/pilot/login",
+  "category": "health",
+  "aliases": ["fepblue", "federal employee program"],
+  "tier": "listed",
+  "rank": 58,
+  "examples": [
+    "What have I spent this year?",
+    "What do I owe on recent claims?"
+  ]
+}

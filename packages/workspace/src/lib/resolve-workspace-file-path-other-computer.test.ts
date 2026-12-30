@@ -15,7 +15,8 @@ import {
   resolveWorkspaceFilePaths,
 } from "./resolve-workspace-file-path";
 import { AbsolutePathSchema } from "../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 
 // A chat that ran on another computer and is read on this one: its messages
 // keep paths as that computer spelled them, under its home and its place for
@@ -24,7 +25,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 /** Puts a file where the chat's folder `name` went, and records the move. */
 async function movedToFiles(name: string, chat: ChatId, file: string) {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   const folder = path.join(rootDir, "Files", name);
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, file), "made");
@@ -37,10 +38,9 @@ async function movedToFiles(name: string, chat: ChatId, file: string) {
 
 beforeEach(() => {
   // A workspace the person picked, which is where finished work goes.
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
-    outputDir: AbsolutePathSchema.parse(config.rootDir),
+  const places = workspacePlaces();
+  usePlaces({
+    outputDir: AbsolutePathSchema.parse(places.rootDir),
   });
 });
 
@@ -132,7 +132,7 @@ describe("a chat written on another computer", () => {
   beforeEach(async () => {
     const sessionId = StoreId.newSessionId();
     chatId = await ensureChat(sessionId, "Caffeinated water enhancers");
-    rootDir = getWorkspaceConfig().rootDir;
+    rootDir = workspacePlaces().rootDir;
     ownFolder = await movedToFiles(
       "Caffeinated water enhancers",
       chatId,

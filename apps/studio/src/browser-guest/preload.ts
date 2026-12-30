@@ -3,6 +3,7 @@ import {
   PAGE_CAPTURE_DEVICES_CHANNEL,
   PAGE_CAPTURE_PAUSE_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
+  PAGE_CHORD_TAKEN_CHANNEL,
   PAGE_CHORD_UNUSED_CHANNEL,
   PAGE_DIALOG_CHANNEL,
   PAGE_DRAWN_CHANNEL,
@@ -29,7 +30,9 @@ import { contextBridge, ipcRenderer } from "electron";
 
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
+import { reportPlayer } from "./now-playing";
 import { sizeWindowAsPage } from "./outer-size";
+import { reportScriptOpens } from "./script-opens";
 
 /** Whether this frame is the page's own, not one embedded in it. */
 const isMainFrame = window === window.top;
@@ -263,51 +266,57 @@ function hasRoom(
   return direction === "up" ? top > 0.5 : top + height < scrollHeight - 0.5;
 }
 
-/** The DOM events between the page's world and this one: what the page captures, and the window's Stop, Pause and picked devices. */
-const CAPTURE_EVENTS = {
-  devices: "instrument-page-capture-devices",
-  pause: "instrument-page-capture-pause",
-  report: "instrument-page-capture",
-  stop: "instrument-page-capture-stop",
-};
+/** What the window asks of a frame's capture, answered in the page's world. */
+interface CaptureCommands {
+  pause: (paused: boolean) => void;
+  pickDevices: (devices: { audio?: string; video?: string }) => void;
+  stop: (what: "devices" | "screen") => void;
+}
 
 /**
  * Tells main what the page is capturing, which no Electron event says: the
  * page's `getUserMedia` and `getDisplayMedia` and its tracks' `stop` and
  * `clone` are wrapped in the page's own world before its first script, and
- * each change goes out as a DOM event this world hears, with only a string on
- * it (an object would not cross between the worlds). Main's Stop comes back
- * the same way, and ends the device tracks, or with "screen" the shared
- * screen's, as though the source went away; so do Pause, which turns the
- * device tracks off without ending them, and the devices the person picked
- * for the site, which replace a default device the page did not choose itself.
+ * report each change through a function only the wrapper is handed. Main's
+ * Stop goes back through the commands the wrapper gives in return, and ends
+ * the device tracks, or with "screen" the shared screen's, as though the
+ * source went away; so do Pause, which turns the device tracks off without
+ * ending them, and the devices the person picked for the site, which replace
+ * a default device the page did not choose itself.
  */
 function reportCapture() {
   if (!/^https?:$/.test(location.protocol)) {
     return;
   }
-  document.addEventListener(CAPTURE_EVENTS.report, (event) => {
-    if (event instanceof CustomEvent && typeof event.detail === "string") {
-      ipcRenderer.send(PAGE_CAPTURE_CHANNEL, event.detail);
-    }
-  });
-  const toPage = (name: string, detail = "") => {
-    document.dispatchEvent(new CustomEvent(name, { detail }));
-  };
+  let commands: CaptureCommands | undefined;
   ipcRenderer.on(PAGE_CAPTURE_STOP_CHANNEL, (_event, what: unknown) => {
-    toPage(CAPTURE_EVENTS.stop, what === "screen" ? "screen" : "");
+    commands?.stop(what === "screen" ? "screen" : "devices");
   });
   ipcRenderer.on(PAGE_CAPTURE_PAUSE_CHANNEL, (_event, paused: unknown) => {
-    toPage(CAPTURE_EVENTS.pause, paused === true ? "1" : "");
+    commands?.pause(paused === true);
   });
   ipcRenderer.on(PAGE_CAPTURE_DEVICES_CHANNEL, (_event, devices: unknown) => {
-    if (typeof devices === "string") {
-      toPage(CAPTURE_EVENTS.devices, devices);
+    if (typeof devices !== "string") {
+      return;
+    }
+    try {
+      commands?.pickDevices(
+        // Cast: main writes this JSON (`sendDevices`).
+        JSON.parse(devices) as { audio?: string; video?: string },
+      );
+    } catch {
+      commands?.pickDevices({});
     }
   });
+  const report = (kinds: string, answered: string) => {
+    ipcRenderer.send(PAGE_CAPTURE_CHANNEL, kinds, answered);
+  };
+  const take = (given: CaptureCommands) => {
+    commands = given;
+  };
   try {
     contextBridge.executeInMainWorld({
-      args: [CAPTURE_EVENTS],
+      args: [report, take],
       func: watchCaptureInPage,
     });
   } catch {
@@ -315,13 +324,14 @@ function reportCapture() {
   }
 }
 
-/** Runs in the page's world, so everything it uses is its own. */
-function watchCaptureInPage(names: {
-  devices: string;
-  pause: string;
-  report: string;
-  stop: string;
-}) {
+/**
+ * Runs in the page's world, so everything it uses is its own. It is handed
+ * functions rather than sent events, which the page could send as well.
+ */
+function watchCaptureInPage(
+  report: (kinds: string, answered: string) => void,
+  take: (commands: CaptureCommands) => void,
+) {
   const devices = navigator.mediaDevices as MediaDevices | undefined;
   if (!devices || typeof devices.getUserMedia !== "function") {
     return;
@@ -330,6 +340,8 @@ function watchCaptureInPage(names: {
   /** The live tracks that share a screen or window, by what was shared. */
   const shared = new WeakMap<MediaStreamTrack, "screen" | "window">();
   let told = "";
+  /** The devices of requests that were let through and have opened or failed, not yet reported. */
+  let answered: string[] = [];
   const tell = () => {
     let audio = false;
     let video = false;
@@ -349,9 +361,10 @@ function watchCaptureInPage(names: {
     const kinds = [audio && "audio", video && "video", sharing]
       .filter(Boolean)
       .join(",");
-    if (kinds !== told) {
+    if (kinds !== told || answered.length > 0) {
       told = kinds;
-      document.dispatchEvent(new CustomEvent(names.report, { detail: kinds }));
+      report(kinds, answered.join(","));
+      answered = [];
     }
   };
   let paused = false;
@@ -372,7 +385,36 @@ function watchCaptureInPage(names: {
     shared.set(track, surface);
     watch(track);
   };
-  const getUserMedia = devices.getUserMedia.bind(devices);
+  const devicesProto = MediaDevices.prototype;
+  // oxlint-disable-next-line typescript/unbound-method -- kept to call on the page's devices with `.call`, past the wrapper
+  const nativeGetUserMedia = devicesProto.getUserMedia;
+  /**
+   * Opens devices, and notes that the request main let through for them is
+   * answered. A request that fails for any reason but the device itself
+   * never reached main.
+   */
+  const open = async (
+    from: MediaDevices,
+    constraints: MediaStreamConstraints | undefined,
+  ) => {
+    const asked = (["audio", "video"] as const).filter(
+      (kind) => constraints?.[kind],
+    );
+    try {
+      const stream = await nativeGetUserMedia.call(from, constraints);
+      answered.push(...asked);
+      return stream;
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        (error.name === "NotReadableError" || error.name === "AbortError")
+      ) {
+        answered.push(...asked);
+        tell();
+      }
+      throw error;
+    }
+  };
   const enumerate = devices.enumerateDevices.bind(devices);
   /**
    * Swaps a track the page left to the default device for the one picked
@@ -402,7 +444,7 @@ function watchCaptureInPage(names: {
       if (!device) {
         continue;
       }
-      const swap = await getUserMedia({
+      const swap = await open(devices, {
         [kind]: {
           ...(typeof asked === "object" ? asked : {}),
           deviceId: { exact: device.deviceId },
@@ -418,17 +460,24 @@ function watchCaptureInPage(names: {
       stream.addTrack(fresh);
     }
   };
-  devices.getUserMedia = async (constraints) => {
-    const stream = await getUserMedia(constraints);
+  devicesProto.getUserMedia = async function getUserMedia(
+    this: MediaDevices,
+    constraints,
+  ) {
+    const stream = await open(this, constraints);
     await swapToPicked(stream, constraints).catch(() => undefined);
     stream.getTracks().forEach(watch);
     tell();
     return stream;
   };
   if (typeof devices.getDisplayMedia === "function") {
-    const getDisplayMedia = devices.getDisplayMedia.bind(devices);
-    devices.getDisplayMedia = async (options) => {
-      const stream = await getDisplayMedia(options);
+    // oxlint-disable-next-line typescript/unbound-method -- kept to call on the page's devices with `.call`, past the wrapper
+    const nativeGetDisplayMedia = devicesProto.getDisplayMedia;
+    devicesProto.getDisplayMedia = async function getDisplayMedia(
+      this: MediaDevices,
+      options,
+    ) {
+      const stream = await nativeGetDisplayMedia.call(this, options);
       // A whole screen says "monitor"; a window, or a tab, is one window.
       const surface =
         stream.getVideoTracks()[0]?.getSettings().displaySurface === "monitor"
@@ -482,33 +531,28 @@ function watchCaptureInPage(names: {
     });
     return copy;
   };
-  document.addEventListener(names.devices, (event) => {
-    if (event instanceof CustomEvent && typeof event.detail === "string") {
-      try {
-        picked = JSON.parse(event.detail) as typeof picked;
-      } catch {
-        picked = {};
+  take({
+    pause: (next) => {
+      paused = next;
+      for (const track of live) {
+        if (!shared.has(track)) {
+          track.enabled = !paused;
+        }
       }
-    }
-  });
-  document.addEventListener(names.pause, (event) => {
-    paused = event instanceof CustomEvent && event.detail === "1";
-    for (const track of live) {
-      if (!shared.has(track)) {
-        track.enabled = !paused;
+    },
+    pickDevices: (next) => {
+      picked = next;
+    },
+    stop: (what) => {
+      for (const track of live) {
+        if (shared.has(track) === (what === "screen")) {
+          stop.call(track);
+          live.delete(track);
+          track.dispatchEvent(new Event("ended"));
+        }
       }
-    }
-  });
-  document.addEventListener(names.stop, (event) => {
-    const screen = event instanceof CustomEvent && event.detail === "screen";
-    for (const track of live) {
-      if (shared.has(track) === screen) {
-        stop.call(track);
-        live.delete(track);
-        track.dispatchEvent(new Event("ended"));
-      }
-    }
-    tell();
+      tell();
+    },
   });
 }
 
@@ -700,14 +744,46 @@ function reportUnusedChords() {
   );
 }
 
+/**
+ * Tells main when the page took a Command or Control chord for itself, which
+ * the Command Menu's chord waits on (`command-menu-in-page.ts`). With text
+ * selected the chord acts on the text, as a link does, and is not reported.
+ */
+function reportTakenChords() {
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        !event.isTrusted ||
+        event.repeat ||
+        event.isComposing ||
+        !event[osConventionsFor(process.platform).commandKey] ||
+        !(document.getSelection()?.isCollapsed ?? true)
+      ) {
+        return;
+      }
+      // Read once every listener has had the key.
+      setTimeout(() => {
+        if (event.defaultPrevented) {
+          ipcRenderer.send(PAGE_CHORD_TAKEN_CHANNEL, event.code);
+        }
+      }, 0);
+    },
+    { capture: true },
+  );
+}
+
 sizeWindowAsPage();
+reportScriptOpens();
 reportCapture();
 reportEdits();
 reportPictureInPicture();
+reportPlayer();
 handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
   reportUnusedChords();
+  reportTakenChords();
   reportFirstDraw();
   offerGuide();
 }

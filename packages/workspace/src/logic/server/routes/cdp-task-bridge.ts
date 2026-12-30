@@ -2,17 +2,19 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
+import { onTargetDestroyed } from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
-import { askWindow } from "../../../lib/chat/window-tab";
+import { actOnTabs } from "../../../lib/chat/act-on-tabs";
 import {
-  keepOpenedPage,
+  closeBlankPage,
+  openBlankPage,
   openTablessPage,
+  whenPageKept,
 } from "../../../lib/chat/open-tabless-page";
 import { sessionLayout } from "../../../lib/session-layout";
 import { chatPageTabs, forgetOpenedTabs } from "../../../lib/chat/chat-tabs";
 import { liveTabTitles, tabPage } from "../../../lib/chat/tab-page";
-import { getBrowserSessionDir } from "../../../lib/chat-dir-utils";
 import { getChatState } from "../../../lib/chat-record";
 import {
   forgetTab,
@@ -26,14 +28,9 @@ import {
 } from "../../../lib/tab-activity";
 import { forgetPageRequests, notePageEvent } from "../../../lib/page-requests";
 import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
-import { StoreId } from "../../../schemas/store-id";
+import { type StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
-import {
-  type BrowserTargetId,
-  browserTargetOf,
-  type WorkspaceConfig,
-} from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
+import { type BrowserConfig, type BrowserTargetId } from "../../../types";
 import {
   type CdpEventFrame,
   type CdpRequest,
@@ -41,7 +38,6 @@ import {
   createLocalFileGate,
   filesOfCommand,
   isExtensionPage,
-  isLivenessCheck,
   notYourFile,
   notYourFiles,
   notYourPage,
@@ -49,10 +45,16 @@ import {
   parseCdpMessage,
   type TargetSession,
 } from "./cdp-bridge";
+import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
+import { pageIsDownloadModelText } from "../../../model-text/commands/page-is-download-model-text";
+import { report } from "../../../lib/reporter";
+import { type TabHost } from "../../../lib/tab-host";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
   tabId: string;
+  /** Whether the window has no tab for it, which only a page an agent opened is. */
+  tabless?: true;
   targetId: BrowserTargetId;
   /** The page's title while it has no guest, as the window keeps it. */
   title: string;
@@ -68,10 +70,52 @@ interface Tab {
  * connects) brings back no page nobody drives.
  */
 interface Attached {
+  /** Whether the agent has worked in the page, not only attached to it. */
+  isWorkedIn?: true;
+  /** Takes the session off the page's list (`joinPage`). */
+  leavePage?: () => void;
   opening?: Promise<TargetSession | undefined>;
   session?: TargetSession;
   sessionId: string;
   tab: Tab;
+}
+
+/** The sessions at each page now, by the page: every connection with a session open on it. */
+const sessionsAt = new Map<
+  BrowserTargetId,
+  Set<{ entry: Attached; sessionId: StoreId.Session }>
+>();
+
+/** Puts a session on a page's list; answers the way to take it off. */
+function joinPage(entry: Attached, sessionId: StoreId.Session): () => void {
+  const { targetId } = entry.tab;
+  const here = { entry, sessionId };
+  const sessions = sessionsAt.get(targetId) ?? new Set();
+  sessionsAt.set(targetId, sessions.add(here));
+  logSharedPage(entry.tab);
+  return () => {
+    sessions.delete(here);
+    if (sessions.size === 0 && sessionsAt.get(targetId) === sessions) {
+      sessionsAt.delete(targetId);
+    }
+  };
+}
+
+/**
+ * Says in the log which sessions are at a page more than one is at, and
+ * which of them have worked in it.
+ */
+function logSharedPage({ tabId, targetId }: Tab): void {
+  const sessions = sessionsAt.get(targetId);
+  if (sessions === undefined || sessions.size < 2) {
+    return;
+  }
+  const named = [...sessions].map(({ entry, sessionId }) =>
+    entry.isWorkedIn ? `${sessionId} (working)` : sessionId,
+  );
+  console.info(
+    `[cdp] ${sessions.size.toString()} sessions at tab ${tabId}: ${named.join(", ")}`,
+  );
 }
 
 /**
@@ -91,11 +135,12 @@ interface Attached {
  * first, so a daemon that reconnects starts where it left off; a session
  * with no such tab gets a blank page of its own to start in, so its first
  * `open` never takes a page someone else is on. A page the agent opens has
- * no tab in the window (`WorkspaceConfig.tablessPages`) until it is shown or the agent
- * clicks or types in it: one opened at an address is the chat's at once,
- * and a blank page, the start page or one asked for with no address,
- * becomes the chat's as it first goes somewhere (`keep`); one that never
- * does is closed with the connection. Closing one an agent
+ * no tab in the window (`TabHost.tablessPages`) until it is shown or the agent
+ * clicks or types in it: one opened at an address is the chat's once it has
+ * loaded, and a blank page, the start page or one asked for with no
+ * address, becomes the chat's as it first goes somewhere (`whenPageKept`);
+ * one that never does is closed with the connection, as one still opening
+ * is. Closing one an agent
  * opened closes it; closing any other only lets go of it, since that tab is
  * the user's.
  * agent-browser refuses to close the only tab it has, so the wrapper asks
@@ -111,19 +156,23 @@ interface Attached {
  * it when an agent opened it.
  *
  * Each attached tab is a `TargetSession` (`cdp-bridge.ts`), so the
- * local-file gate, the held navigate, and the teardown hold per tab.
+ * local-file gate and the held navigate hold per tab.
  */
-export function handleTaskCdpClient(
-  clientWs: WebSocket,
-  { sessionId, chatId }: { sessionId: StoreId.Session; chatId: ChatId },
-  workspaceConfig: WorkspaceConfig,
-  workspaceRef: WorkspaceServerParentRef,
-) {
-  const { browser } = workspaceConfig;
+export function handleTaskCdpClient({
+  browser,
+  chatId,
+  clientWs,
+  sessionId,
+  tabHost,
+}: {
+  browser: BrowserConfig;
+  chatId: ChatId;
+  clientWs: WebSocket;
+  sessionId: StoreId.Session;
+  tabHost: TabHost;
+}) {
   const actor = { chatId, sessionId };
   const attached = new Map<string, Attached>();
-  /** Per attached tab, the watch that tells the agent where the tab has gone. */
-  const watches = new Map<string, () => void>();
   /** The tabs the agent has been told of. */
   const announced = new Map<string, Tab>();
   /** Of those, the ones an agent of the chat opened. */
@@ -131,15 +180,20 @@ export function handleTaskCdpClient(
   /** A download setting the agent asked for, applied to every tab it attaches to. */
   let downloadBehavior: unknown;
   let closed = false;
+  /** Aborts as the connection ends, which takes back the pages still opening for it. */
+  const ended = new AbortController();
   /** Whether this connection has looked for a tab for the session to start in. */
   let started = false;
   /** The blank page the session was given to start in, until it gets a tab or closes. */
   let startTab: Tab | undefined;
   /**
-   * The blank pages this connection made that have not gone anywhere yet,
-   * each with the watch that makes it the chat's as it does.
+   * The blank pages this connection opened that have not gone anywhere yet,
+   * each with what stops the wait for it to become the chat's as it does.
    */
-  const pending = new Map<string, { stop: () => void; tab: Tab }>();
+  const pending = new Map<
+    string,
+    { stop: () => void; tab: Tab & { tabId: StoreId.Tab } }
+  >();
   // Browser-level commands and events run in arrival order; a page's own
   // commands run in their session's order, beside the others.
   let queue = Promise.resolve();
@@ -168,7 +222,9 @@ export function handleTaskCdpClient(
    * now, and the session does not start there again.
    */
   const ownLast = (tab: Tab) =>
-    takenOverFrom(tab, sessionId) ? undefined : lastActOf(tab.tabId, sessionId);
+    takenOverFrom(browser, tab, sessionId)
+      ? undefined
+      : lastActOf(tab.tabId, sessionId);
 
   /**
    * The chat's page tabs, the ones the session worked in and nobody used
@@ -177,7 +233,7 @@ export function handleTaskCdpClient(
    * the agent was told of whose pages are still up.
    */
   const tabs = async (): Promise<Tab[]> => {
-    const listed = await chatPageTabs(chatId);
+    const listed = await chatPageTabs({ browser, chatId, tabHost });
     const found: Tab[] = listed
       ? [
           ...[...pending.values()]
@@ -185,6 +241,7 @@ export function handleTaskCdpClient(
             .filter((tab) => !listed.some((entry) => entry.id === tab.tabId)),
           ...listed.map((tab) => ({
             tabId: tab.id,
+            ...(tab.tabless ? { tabless: true as const } : {}),
             targetId: tab.targetId,
             title: tab.title,
             url: browser.getTargetAddress(tab.targetId) ?? tab.url,
@@ -208,18 +265,13 @@ export function handleTaskCdpClient(
     if (browser.getTargetMeta(tab.targetId)) {
       return true;
     }
-    const restored = await askWindow({
+    const restored = await actOnTabs({
       action: { kind: "restore", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),
+      tabHost,
     });
-    if (restored?.tabId === undefined) {
-      return false;
-    }
-    // The window opens the guest; asking here as well waits for it to
-    // attach, and asking twice for one tab makes one guest.
-    await browser.createTarget(tab.targetId, getBrowserSessionDir());
-    return true;
+    return "answer" in restored && restored.answer.tabId !== undefined;
   };
 
   const targetInfo = (
@@ -238,12 +290,11 @@ export function handleTaskCdpClient(
   };
 
   const detach = (tabId: string) => {
-    watches.get(tabId)?.();
-    watches.delete(tabId);
     const entry = attached.get(tabId);
     if (entry) {
       attached.delete(tabId);
       entry.session?.end();
+      entry.leavePage?.();
       event("Target.detachedFromTarget", {
         sessionId: entry.sessionId,
         targetId: tabId,
@@ -294,78 +345,63 @@ export function handleTaskCdpClient(
    * (`openTablessPage`), kept as one this session opened.
    */
   const openTab = async (address: string): Promise<string | Tab> => {
-    const opened = await openTablessPage({ chatId, sessionId, url: address });
-    return typeof opened === "string"
-      ? opened
+    const opened = await openTablessPage({
+      ...actor,
+      browser,
+      signal: ended.signal,
+      tabHost,
+      url: address,
+    });
+    if ("refused" in opened) {
+      return opened.refused;
+    }
+    return "download" in opened
+      ? pageIsDownloadModelText(address)
       : { ...opened, title: "", url: address };
   };
 
   /**
-   * Makes a blank page of this connection's, which becomes the chat's, still
-   * with no tab, the first time its main frame goes somewhere (`keep`), so
-   * every session can drive it.
+   * Opens a blank page of this connection's, which becomes the chat's, still
+   * with no tab, as it first goes to an address (`whenPageKept`), so it
+   * outlives the connection and every session can drive it.
    */
   const openPage = async (): Promise<string | Tab> => {
-    const tabId = StoreId.newTabId();
-    const targetId = browserTargetOf(tabId);
-    const made = await browser
-      .createTarget(targetId, getBrowserSessionDir())
-      .then(() => true)
-      .catch(() => false);
-    if (!made) {
-      return "The browser did not open a page. Try again.";
+    const opened = await openBlankPage({
+      ...actor,
+      signal: ended.signal,
+      tabHost,
+    });
+    if ("refused" in opened) {
+      return opened.refused;
     }
-    const tab: Tab = { tabId, targetId, title: "", url: "about:blank" };
-    const stop = browser.subscribeEvents(
-      targetId,
-      () => {
-        pending.get(tabId)?.stop();
-        pending.delete(tabId);
+    const { tabId, targetId } = opened;
+    const tab = { tabId, targetId, title: "", url: "about:blank" };
+    const stopWaiting = whenPageKept(tabId, (kept) => {
+      pending.get(tabId)?.stop();
+      pending.delete(tabId);
+      agentOpened.add(tabId);
+      if (startTab?.tabId === tabId) {
+        startTab = undefined;
+      }
+      // What reads which tabs the chat's agents opened comes after this one
+      // is written down as one.
+      queue = queue.then(() => kept).catch(report);
+    });
+    const stopWatching = onTargetDestroyed(browser, targetId, () => {
+      pending.get(tabId)?.stop();
+      pending.delete(tabId);
+    });
+    pending.set(tabId, {
+      stop: () => {
+        stopWaiting();
+        stopWatching();
       },
-      (method, params, frame) => {
-        if (
-          frame === undefined &&
-          method === "Page.frameNavigated" &&
-          isMainFrame(params) &&
-          frameUrl(params) !== "about:blank"
-        ) {
-          queue = queue
-            .then(() => keep(tabId))
-            .catch(workspaceConfig.captureException);
-        }
-      },
-    );
-    pending.set(tabId, { stop, tab });
-    // Its navigations are what make it the chat's, whether or not the agent
-    // switches the Page domain on.
-    await browser.sendCommand(targetId, "Page.enable", {}).catch(noop);
+      tab,
+    });
     return tab;
   };
 
-  /**
-   * Keeps a page of this connection's that went somewhere as the chat's,
-   * with no tab (`keepOpenedPage`), so it outlives the connection.
-   */
-  const keep = async (tabId: StoreId.Tab) => {
-    const waiting = pending.get(tabId);
-    if (!waiting || closed) {
-      return;
-    }
-    waiting.stop();
-    pending.delete(tabId);
-    agentOpened.add(tabId);
-    if (startTab?.tabId === tabId) {
-      startTab = undefined;
-    }
-    await keepOpenedPage({
-      chatId,
-      sessionId,
-      tabId,
-      targetId: waiting.tab.targetId,
-    });
-  };
-
-  /** Closes a page of this connection's that never got a tab: it has only its guest. */
+  /** Closes a page of this connection's that never went anywhere: it has only its guest. */
   const closePage = async (tabId: string) => {
     const waiting = pending.get(tabId);
     if (!waiting) {
@@ -373,8 +409,8 @@ export function handleTaskCdpClient(
     }
     waiting.stop();
     pending.delete(tabId);
-    forgetTab(waiting.tab.tabId);
-    await browser.closeTarget(waiting.tab.targetId).catch(noop);
+    forgetTab(tabId);
+    await closeBlankPage(tabHost, waiting.tab.tabId);
   };
 
   /**
@@ -441,42 +477,22 @@ export function handleTaskCdpClient(
    * them a tab it drove by clicks still lists the page it opened, and one
    * whose page sets its title from script lists the title it loaded with.
    */
-  const watch = (tab: Tab) => {
-    const told = async () => {
-      if (attached.has(tab.tabId)) {
-        event("Target.targetInfoChanged", {
-          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
-        } satisfies Protocol.Target.TargetInfoChangedEvent);
-      }
-    };
-    const tell = () => {
-      queue = queue.then(told).catch(workspaceConfig.captureException);
-    };
-    const stopEvents = browser.subscribeEvents(
-      tab.targetId,
-      noop,
-      (method, params, frame) => {
-        if (frame !== undefined) {
-          return;
+  const tellPageChanged = (tab: Tab) => {
+    queue = queue
+      .then(async () => {
+        if (attached.has(tab.tabId)) {
+          event("Target.targetInfoChanged", {
+            targetInfo: targetInfo(tab, await liveTabTitles(browser)),
+          } satisfies Protocol.Target.TargetInfoChangedEvent);
         }
-        if (
-          method === "Page.loadEventFired" ||
-          (method === "Page.frameNavigated" && isMainFrame(params))
-        ) {
-          tell();
-        }
-      },
-    );
-    const stopTitle = browser.subscribeTitle?.(tab.targetId, tell) ?? noop;
-    watches.set(tab.tabId, () => {
-      stopEvents();
-      stopTitle();
-    });
+      })
+      .catch(report);
   };
 
   const open = (entry: Attached): TargetSession => {
     const { tab } = entry;
     const session = openTargetSession({
+      browser,
       // The user closed the tab, or the window it was in, or another window
       // took its page, which is then a new page of the same tab: the agent
       // hears that tab come back, to attach to again.
@@ -489,7 +505,10 @@ export function handleTaskCdpClient(
               await announce(tab);
             }
           })
-          .catch(workspaceConfig.captureException);
+          .catch(report);
+      },
+      onPageChanged: () => {
+        tellPageChanged(tab);
       },
       readLayout: () => sessionLayout({ chatId, sessionId }),
       // A `find role` the wrapper armed a check for, which matched more
@@ -511,11 +530,9 @@ export function handleTaskCdpClient(
       },
       sessionId: entry.sessionId,
       targetId: tab.targetId,
-      workspaceConfig,
-      workspaceRef,
     });
     entry.session = session;
-    watch(tab);
+    entry.leavePage = joinPage(entry, sessionId);
     if (downloadBehavior !== undefined) {
       void browser
         .sendCommand(
@@ -578,7 +595,7 @@ export function handleTaskCdpClient(
    * lists, or, with no window to ask, the tab as it was.
    */
   const current = async (entry: Attached): Promise<Tab | undefined> => {
-    const listed = await chatPageTabs(chatId);
+    const listed = await chatPageTabs({ browser, chatId, tabHost });
     if (!listed) {
       return entry.tab;
     }
@@ -641,10 +658,11 @@ export function handleTaskCdpClient(
 
   /** Closes a tab in the window, with everything kept of it. */
   const closeInWindow = async (tab: Tab) => {
-    await askWindow({
+    await actOnTabs({
       action: { kind: "close", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),
+      tabHost,
     });
     await forgetOpenedTabs(chatId, new Set([tab.tabId, tab.targetId]));
     forgetTab(tab.tabId);
@@ -709,8 +727,9 @@ export function handleTaskCdpClient(
       }
       case "Target.createBrowserContext":
       case "Target.disposeBrowserContext": {
-        // Electron doesn't support CDP browser context management. A synthetic
-        // context lets agent-browser's recording flow proceed.
+        // Electron doesn't support CDP browser context management, so a
+        // synthetic context is answered. agent-browser asks for one in
+        // `window new` and `poppy join`, both refused before the CLI runs.
         answer(id, {
           browserContextId: `context-${chatId}`,
         } satisfies Protocol.Target.CreateBrowserContextResponse);
@@ -718,26 +737,6 @@ export function handleTaskCdpClient(
       }
       case "Target.createTarget": {
         await createTarget(id, params);
-        return;
-      }
-      case "Target.getTargetInfo": {
-        // `record start` asks this on its tab's session, to attach to the
-        // tab it records.
-        const named = (params as undefined | { targetId?: unknown })?.targetId;
-        const tabId =
-          typeof named === "string"
-            ? named
-            : [...attached.values()].find(
-                (entry) => entry.sessionId === message.sessionId,
-              )?.tab.tabId;
-        const tab = (await tabs()).find((entry) => entry.tabId === tabId);
-        if (!tab) {
-          refuse(id, `Target ${String(tabId)} is not one of this chat's tabs`);
-          return;
-        }
-        answer(id, {
-          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
-        } satisfies Protocol.Target.GetTargetInfoResponse);
         return;
       }
       case "Target.getTargets": {
@@ -791,8 +790,8 @@ export function handleTaskCdpClient(
       return;
     }
     // A page's own command arrives on its session, behind that page's file
-    // gate and teardown. Sent here with none, it would reach a tab with
-    // neither, so only the Browser domain is taken here; agent-browser's
+    // gate. Sent here with none, it would reach a tab with no
+    // gate, so only the Browser domain is taken here; agent-browser's
     // provider connection is never a direct page, so it sends nothing else
     // without a session.
     if (!method.startsWith("Browser.")) {
@@ -837,9 +836,7 @@ export function handleTaskCdpClient(
       message.method.startsWith("Target.") &&
       message.method !== "Target.setAutoAttach"
     ) {
-      queue = queue
-        .then(() => handleBrowserCommand(message))
-        .catch(workspaceConfig.captureException);
+      queue = queue.then(() => handleBrowserCommand(message)).catch(report);
       return;
     }
     if (on) {
@@ -864,12 +861,14 @@ export function handleTaskCdpClient(
           return;
         }
         noteSessionTab(sessionId, entry.tab.tabId);
-        noteTabCommand(entry.tab, actor);
+        noteTabCommand(browser, entry.tab, actor);
+        if (!entry.isWorkedIn) {
+          entry.isWorkedIn = true;
+          logSharedPage(entry.tab);
+        }
         // Work in another tab is the session having switched to it.
         if (startTab && entry.tab.tabId !== startTab.tabId) {
-          queue = queue
-            .then(closeStartTab)
-            .catch(workspaceConfig.captureException);
+          queue = queue.then(closeStartTab).catch(report);
         }
       }
       if (entry.session) {
@@ -900,9 +899,7 @@ export function handleTaskCdpClient(
       });
       return;
     }
-    queue = queue
-      .then(() => handleBrowserCommand(message))
-      .catch(workspaceConfig.captureException);
+    queue = queue.then(() => handleBrowserCommand(message)).catch(report);
   });
 
   /** Tells this connection's agent of a tab of the chat it has not heard of, in order with its other commands. */
@@ -918,7 +915,7 @@ export function handleTaskCdpClient(
         })
         .catch((error: unknown) => {
           resolve(false);
-          workspaceConfig.captureException(error);
+          report(error);
         });
     });
   const stopAnnouncing = registerTabAnnouncer(actor, announceOne);
@@ -952,7 +949,7 @@ export function handleTaskCdpClient(
         })
         .catch((error: unknown) => {
           resolve(false);
-          workspaceConfig.captureException(error);
+          report(error);
         });
     });
   const stopClosing = registerTabCloser(actor, closeOne);
@@ -962,19 +959,16 @@ export function handleTaskCdpClient(
       return;
     }
     closed = true;
+    ended.abort();
     forgetPageRequests(sessionId);
     stopAnnouncing();
     stopClosing();
-    for (const stop of watches.values()) {
-      stop();
-    }
-    watches.clear();
     for (const entry of attached.values()) {
       entry.session?.end();
+      entry.leavePage?.();
     }
     attached.clear();
-    // A page that never went anywhere never had a tab, and nothing else
-    // would close it.
+    // A page that never went anywhere is only this connection's.
     for (const tabId of pending.keys()) {
       void closePage(tabId);
     }
@@ -988,39 +982,6 @@ function notYourTab({ tabId }: Tab): string {
   return `This did nothing: the tab you were in is gone, and this would have gone to tab ${tabId}, which you did not pick. Pick a tab first: \`agent-browser tab <id>\` for an open one (\`agent-browser tab\` lists them), or \`agent-browser tab new <url>\`.`;
 }
 
-/** Domains whose every command acts on or reads the page, their switches aside. */
-const PAGE_DOMAINS = ["Accessibility.", "DOM.", "DOMSnapshot.", "Input."];
-
-/** Page and Runtime commands that act on or read the page. */
-const PAGE_COMMANDS = new Set([
-  "Page.captureScreenshot",
-  "Page.navigate",
-  "Page.navigateToHistoryEntry",
-  "Page.printToPDF",
-  "Page.reload",
-  "Runtime.callFunctionOn",
-  "Runtime.evaluate",
-]);
-
-/**
- * Whether a command is a session's work in a page (a navigation, input, a
- * script, a snapshot or a read), which another session's next result names,
- * rather than agent-browser's bookkeeping: switching domains on or off,
- * attaching, and the `1` it evaluates to see whether a page answers.
- */
-export function isPageWork(method: string, params: unknown): boolean {
-  if (method.endsWith(".enable") || method.endsWith(".disable")) {
-    return false;
-  }
-  if (method === "Runtime.evaluate") {
-    return !isLivenessCheck(method, params);
-  }
-  return (
-    PAGE_COMMANDS.has(method) ||
-    PAGE_DOMAINS.some((domain) => method.startsWith(domain))
-  );
-}
-
 /**
  * What a liveness check hears from a tab whose page was let go: Chrome's
  * error for a session it no longer has, which agent-browser reads as a page
@@ -1028,25 +989,15 @@ export function isPageWork(method: string, params: unknown): boolean {
  */
 const NO_PAGE_SESSION = "Session with given id not found";
 
-/** The address a `Page.frameNavigated` names. */
-function frameUrl(params: unknown): string | undefined {
-  const url = (params as undefined | { frame?: { url?: unknown } })?.frame?.url;
-  return typeof url === "string" ? url : undefined;
-}
-
-function isMainFrame(params: unknown): boolean {
-  const frame = (params as undefined | { frame?: { parentId?: unknown } })
-    ?.frame;
-  return frame !== undefined && frame.parentId === undefined;
-}
-
 function noop() {
   // A best-effort command on a guest that may already be gone.
 }
 
-/** Whether the chat's state keeps a tab as one an agent opened: by the tab's id, or by its page's, as an earlier build kept it. */
+/** Whether an agent opened a tab: one the window has no tab for, or one the chat's state keeps, by the tab's id, or by its page's, as an earlier build kept it. */
 function isOpened(opened: ReadonlySet<string>, tab: Tab): boolean {
-  return opened.has(tab.tabId) || opened.has(tab.targetId);
+  return (
+    tab.tabless === true || opened.has(tab.tabId) || opened.has(tab.targetId)
+  );
 }
 
 function noPageYet(): string | undefined {

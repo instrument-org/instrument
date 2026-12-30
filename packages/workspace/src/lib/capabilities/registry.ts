@@ -24,6 +24,15 @@ import {
 import { activityList } from "./activity";
 import { locationGet } from "./location";
 import {
+  mapsOrder,
+  mapsPicture,
+  mapsPlace,
+  mapsRoute,
+  mapsSearch,
+  mapsStreet,
+  mapsTimes,
+} from "./maps";
+import {
   bookmarksAdd,
   bookmarksAddress,
   bookmarksList,
@@ -47,6 +56,7 @@ import {
   chatsUnstar,
 } from "./chats";
 import { chatsNew } from "./chats-new";
+import { chatsSend } from "./chats-send";
 import { chatsSchedule } from "./chats-schedule";
 import { computersList } from "./computers";
 import { type Capability } from "./define";
@@ -58,7 +68,7 @@ import {
   printersPrint,
   printersShow,
 } from "./printers";
-import { messageSent } from "./message";
+import { messageDone } from "./message";
 import { questionWithdraw } from "./question";
 import {
   projectsAddFolder,
@@ -137,6 +147,7 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsList,
   chatsHistory,
   chatsNew,
+  chatsSend,
   chatsRename,
   chatsArchive,
   chatsUnarchive,
@@ -149,6 +160,13 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsSchedule,
   generateImageCapability,
   locationGet,
+  mapsSearch,
+  mapsPlace,
+  mapsRoute,
+  mapsTimes,
+  mapsOrder,
+  mapsPicture,
+  mapsStreet,
   memoryList,
   memorySave,
   memoryShow,
@@ -159,7 +177,7 @@ export const CAPABILITIES: readonly Capability[] = [
   printersPreview,
   printersPrint,
   printersJobs,
-  messageSent,
+  messageDone,
   questionWithdraw,
   projectsList,
   projectsCreate,

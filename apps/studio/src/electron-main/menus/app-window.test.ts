@@ -69,7 +69,6 @@ function submenuRows(
 const NO_WINDOW_ACTIONS = {
   canMerge: false,
   canReopenClosed: false,
-  hasScheduledChats: false,
   isAnswered: () => true,
   mergeAll: () => {},
   offered: new Map(),
@@ -215,6 +214,21 @@ describe("a window chord that is also a code editor's key", () => {
   );
 });
 
+describe("Hard Reload", () => {
+  // From the menu alone it would work in development only: a release cancels
+  // the key first (`watchWindowShortcuts`).
+  it.each([
+    ["darwin", press("r", "KeyR", "meta", "shift")],
+    ["win32", press("R", "KeyR", "control", "shift")],
+  ] as const)(
+    "is answered ahead of the page on %s",
+    async (platform, chord) => {
+      const window = await windowOn(platform);
+      expect(window.press(chord)).toBe("hardReload");
+    },
+  );
+});
+
 describe("Close Tab held down", () => {
   // The window decides how far a held key goes (`useWindowCommands`).
   it.each([
@@ -314,6 +328,7 @@ describe("the items acting on the tab up", () => {
     const info = process.platform === "darwin" ? "Info" : "Properties";
     expect(grayed().toSorted()).toEqual(
       [
+        "Hard Reload",
         info,
         "Print…",
         "Save Page As…",
@@ -344,6 +359,7 @@ describe("the items acting on the tab up", () => {
         "Find",
         "Find Next",
         "Find Previous",
+        "Hard Reload",
         info,
         "Print…",
         "Reload Page",
@@ -388,6 +404,27 @@ describe("a row running the command menu's action", () => {
       command: { id: "rename", type: "menuAction" },
       webContentsId: 7,
     });
+  });
+});
+
+describe("the Chat menu's Mark as Unread", () => {
+  it("has its chord, says Mark as Read for an unread chat, and is gray with no chat in front", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const row = (offered: [MenuActionId, string][]) =>
+      createAppWindowMenu({ ...NO_WINDOW_ACTIONS, offered: new Map(offered) })
+        .flatMap(submenuRows)
+        .find((item) => item.label?.startsWith("Mark as"));
+    const accelerator =
+      process.platform === "darwin" ? "Shift+CmdOrCtrl+U" : "Alt+Shift+U";
+    expect(row([])).toMatchObject({
+      accelerator,
+      enabled: false,
+      label: "Mark as Unread",
+    });
+    const unread = row([["mark-unread", "Mark as Read"]]);
+    expect(unread).toMatchObject({ accelerator, label: "Mark as Read" });
+    expect(unread?.enabled).toBeUndefined();
   });
 });
 
@@ -503,34 +540,28 @@ describe("a window chord from the menu", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 
-  it("lists New Scheduled Chat… under New Tab Group only while scheduled chats are on", async () => {
+  it("lists New Scheduled Chat… under New Tab Group", async () => {
     vi.resetModules();
     const { createAppWindowMenu } = await import("./app-window");
     const opened: string[] = [];
-    const fileRows = (hasScheduledChats: boolean) =>
-      createAppWindowMenu({
-        ...NO_WINDOW_ACTIONS,
-        hasScheduledChats,
-        openNewScheduledChat: () => opened.push("scheduled chat"),
-      })
-        .flatMap((menu) =>
-          menu.label === "File" && Array.isArray(menu.submenu)
-            ? menu.submenu
-            : [],
-        )
-        .flatMap((item) => (item.visible === false ? [] : [item.label]));
+    const menu = createAppWindowMenu({
+      ...NO_WINDOW_ACTIONS,
+      openNewScheduledChat: () => opened.push("scheduled chat"),
+    });
+    const fileRows = menu
+      .flatMap((each) =>
+        each.label === "File" && Array.isArray(each.submenu)
+          ? each.submenu
+          : [],
+      )
+      .flatMap((item) => (item.visible === false ? [] : [item.label]));
 
-    expect(fileRows(true).slice(0, 2)).toEqual([
+    expect(fileRows.slice(0, 2)).toEqual([
       "New Tab Group",
       "New Scheduled Chat…",
     ]);
-    expect(fileRows(false)).not.toContain("New Scheduled Chat…");
-    const click = createAppWindowMenu({
-      ...NO_WINDOW_ACTIONS,
-      hasScheduledChats: true,
-      openNewScheduledChat: () => opened.push("scheduled chat"),
-    })
-      .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+    const click = menu
+      .flatMap((each) => (Array.isArray(each.submenu) ? each.submenu : []))
       .find((item) => item.label === "New Scheduled Chat…")?.click as
       | ((item: unknown, window: unknown, event: unknown) => void)
       | undefined;
@@ -694,7 +725,6 @@ describe("a tab chord sent to a page", () => {
     createAppWindowMenu({
       canMerge: false,
       canReopenClosed: false,
-      hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),

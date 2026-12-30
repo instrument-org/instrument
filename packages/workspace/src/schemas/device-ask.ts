@@ -1,4 +1,4 @@
-import { ModelChoiceSchema } from "@instrument-org/ai-gateway";
+import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
 import { z } from "zod";
 
 import { DeviceIdSchema } from "./device-id";

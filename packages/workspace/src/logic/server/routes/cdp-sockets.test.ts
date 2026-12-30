@@ -3,10 +3,9 @@ import { type AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
-import { type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig } from "../../../types";
 import { cdpBridgeUrl } from "../cdp-bridge-path";
 import { CDP_BASE_PATH } from "../constants";
-import { type WorkspaceServerParentRef } from "../types";
 import { setupCdpWebSocketBridge } from "./cdp-sockets";
 
 const handled = vi.hoisted(() => ({
@@ -14,9 +13,9 @@ const handled = vi.hoisted(() => ({
 }));
 
 vi.mock(import("./cdp-task-bridge"), () => ({
-  handleTaskCdpClient: (client, owner) => {
-    handled.task.push(owner);
-    client.close();
+  handleTaskCdpClient: ({ chatId, clientWs, sessionId }) => {
+    handled.task.push({ chatId, sessionId });
+    clientWs.close();
   },
 }));
 
@@ -29,11 +28,11 @@ let port: number;
 beforeEach(async () => {
   handled.task = [];
   server = createServer();
-  setupCdpWebSocketBridge(
+  setupCdpWebSocketBridge({
+    browser: {} as BrowserConfig,
     server,
-    {} as WorkspaceConfig,
-    {} as WorkspaceServerParentRef,
-  );
+    tabHost: {},
+  });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });

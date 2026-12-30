@@ -1,13 +1,11 @@
 import { leavesAPath, skippablePaths } from "./skippable-paths";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
-import { cluster } from "radashi";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { shellSpelledSlashedPaths } from "../filter-shell-output";
-import { hostPathWithin, realHostPath } from "../host-path";
+import { hostPathWithin, realHostPath, shellPathWithin } from "../host-path";
 import { nativeCommandsSandboxed } from "../native-sandbox";
-import { isAtOrUnder } from "../path-containment";
 import { RG_DISK_PATH } from "../ripgrep";
 import {
   appDataBounds,
@@ -23,7 +21,7 @@ import {
 import { documentsNotSearched } from "../../model-text/commands/documents-command";
 import { DOCUMENT_KINDS, extensionOf } from "../document-text/kinds";
 import { quoted } from "../office-text/phrases";
-import { recordRefusals } from "./command-runs";
+import { recordRefusals, recordUsedPath } from "./command-runs";
 import { kindsOf } from "./documents";
 // oxlint-disable-next-line studio/native-command-helper -- execShim lists the documents a search passed over and is never piped anything
 import { binaryStdout, execShim, mapStreams, shimOutput } from "./exec-shim";
@@ -38,29 +36,16 @@ export const RG_COMMAND = {
 /**
  * The most stdout `rg` may write before it is stopped, in characters.
  *
- * Every byte of it is collected, rewritten, and filtered on the main thread,
- * then handed whole to the next pipeline stage, since just-bash pipelines do not
- * stream (vercel-labs/just-bash#415). `rg --files` over a few large attached
- * folders prints about 50 MB of paths, and piping that into `rg -i` or `head`
- * froze the window for eight seconds and grew the heap by 2 GB; the same search
+ * Every byte of it is collected, rewritten, and filtered on the shell's
+ * thread, then handed whole to the next pipeline stage, since just-bash
+ * pipelines do not stream (vercel-labs/just-bash#415). `rg --files` over a few
+ * large attached folders prints about 50 MB of paths, and piping that into
+ * `rg -i` or `head` held the thread for eight seconds and grew the heap by
+ * 2 GB; the same search
  * filtered inside ripgrep with `--iglob` took 26 ms. A later stage cannot stop
  * the producer, so the cap is on the producer.
  */
 const RG_MAX_STDOUT = 8 * 1024 * 1024;
-
-/**
- * How many deleted chats a search leaves out by an `--iglob` naming many of
- * them. ripgrep makes one pattern of every `--iglob` there is and refuses it
- * past a few thousand names, or a third as many with a glob each ("error
- * building NFA"). The chats deleted before these get a `--glob` each, which it
- * looks up whole however many there are, but which an `--iglob` of the agent's
- * outranks. Windows takes a command line of 32,767 characters, so there a
- * search goes through those.
- */
-const DELETED_CHATS_TOGETHER = process.platform === "win32" ? 100 : 1000;
-
-/** Names in one glob, so no argument is longer than Linux takes. */
-const NAMES_PER_GLOB = 500;
 
 const RG_MAX_STDOUT_ERROR = `${RG_COMMAND.name}: stopped after ${RG_MAX_STDOUT / 1024 / 1024} MB of output, which the app collects in full when it ends the command or goes to a shell builtin (a loop). Piped into a native command (head, sort, awk, sed, jq) it streams with no limit. Otherwise narrow it inside rg: \`--iglob '*name*'\` (case-insensitive) or \`-g '*.ext'\` to filter paths, a narrower folder, or \`-l\` / \`-m N\` to shorten a content search.\n`;
 
@@ -379,13 +364,15 @@ function bridgePathArgs(
       bridged.push(arg);
       continue;
     }
-    const owner = roots.find((root) => isAtOrUnder(root, named));
+    const owner = roots.find((root) => shellPathWithin(root, named) !== null);
     if (!owner) {
       // A path outside every folder the chat reaches is refused here the
       // way the shell's own commands refuse it, and asked for the same way,
       // rather than read by the real binary the rules hold to less.
       const resolved = resolvePath(named);
-      const refusal = roots.some((root) => isAtOrUnder(root, resolved))
+      const refusal = roots.some(
+        (root) => shellPathWithin(root, resolved) !== null,
+      )
         ? operandRefusal(layout, resolved)
         : outsideFolderRefusal(layout, resolved, "read");
       if (refusal) {
@@ -396,6 +383,9 @@ function bridgePathArgs(
         leftOut.push(error);
         refused.push(at);
         continue;
+      }
+      if (skippable.has(at)) {
+        recordUsedPath(hostPathOf(resolved));
       }
       // The shell's `/tmp` on Windows is no path of the program's. A word
       // that may be the pattern stays as written.
@@ -417,6 +407,9 @@ function bridgePathArgs(
     if (hostPath === null) {
       const error = `${RG_COMMAND.name}: ${arg}: path is not accessible`;
       return { error, refusals: [error] };
+    }
+    if (skippable.has(at)) {
+      recordUsedPath(hostPath);
     }
     bridged.push(`${prefix}${hostPath}`);
   }
@@ -563,8 +556,7 @@ function isPastAClosedFolder(
  *
  * They are `--iglob`s, after every other argument: ripgrep adds each
  * `--iglob` after each `--glob`, and the last glob matching a path decides,
- * so no glob of the agent's brings back what they leave out, but for deleted
- * chats past the last thousand (`DELETED_CHATS_TOGETHER`). They go ahead
+ * so no glob of the agent's brings back what they leave out. They go ahead
  * of a `--`, since everything past it is a path.
  *
  * Where the native sandbox holds ripgrep, a folder it closes can be passed
@@ -579,7 +571,7 @@ export function withAppDataLeftOut(
   hostCwd: string,
   { sandboxed = false }: { sandboxed?: boolean } = {},
 ): { args: string[] } | { error: string } {
-  const { closed, deleted, open } = appDataBounds(layout);
+  const { closed, open } = appDataBounds(layout);
   // A closed folder inside another is left out with it, unless something
   // between them opens.
   const outermost = closed.filter(
@@ -621,61 +613,14 @@ export function withAppDataLeftOut(
       }
       return leftOutBelow(reached, open).map((pattern) => pattern || "*");
     });
-  // The same for the deleted chats in each folder that has every chat's,
-  // unless the walk stops at a closed folder on the way there.
-  const chatsLeftOutOfWalk = (reached: string): LeftOut => {
-    const leftOut: LeftOut = { each: [], patterns: [] };
-    for (const [folder, chats] of deleted) {
-      const rest = remainderWithin(reached, folder);
-      if (rest === null) {
-        const isInOne = chats.some(
-          (chat) =>
-            remainderWithin(nodePath.join(folder, chat), reached) !== null,
-        );
-        leftOut.patterns.push(...(isInOne ? ["*"] : []));
-        continue;
-      }
-      const stopsBefore =
-        sandboxed &&
-        closed.some(
-          (above) =>
-            remainderWithin(reached, above) &&
-            remainderWithin(above, folder) !== null,
-        );
-      if (stopsBefore) {
-        continue;
-      }
-      const from = (pattern: string) => joinPrinted(escapeGlob(rest), pattern);
-      const together = chats.slice(0, DELETED_CHATS_TOGETHER);
-      leftOut.patterns.push(
-        ...cluster(together, NAMES_PER_GLOB).map((names) =>
-          from(`{${names.join(",")}}`),
-        ),
-      );
-      if (process.platform !== "win32") {
-        leftOut.each.push(...chats.slice(DELETED_CHATS_TOGETHER).map(from));
-      }
-    }
-    return leftOut;
-  };
-  const allLeftOutOfWalk = (reached: string): LeftOut => {
-    const { each, patterns } = chatsLeftOutOfWalk(reached);
-    return { each, patterns: [...leftOutOfWalk(reached), ...patterns] };
-  };
   const globs = new Set<string>();
-  const globsEach = new Set<string>();
-  const leaveOutUnder = (spelling: string, { each, patterns }: LeftOut) => {
-    const printed = (pattern: string) =>
-      `!/${joinPrinted(escapeGlob(spelling), pattern)}`;
+  const leaveOutUnder = (spelling: string, patterns: readonly string[]) => {
     for (const pattern of patterns) {
-      globs.add(printed(pattern));
-    }
-    for (const chat of each) {
-      globsEach.add(printed(chat));
+      globs.add(`!/${joinPrinted(escapeGlob(spelling), pattern)}`);
     }
   };
 
-  leaveOutUnder("", allLeftOutOfWalk(whereItIs(hostCwd) ?? hostCwd));
+  leaveOutUnder("", leftOutOfWalk(whereItIs(hostCwd) ?? hostCwd));
   const respelled: string[] = [];
   let operandsOnly = false;
   for (const arg of args) {
@@ -685,14 +630,14 @@ export function withAppDataLeftOut(
     // every line.
     const reached =
       isOperand && arg !== "" ? whereItIs(hostOperand(hostCwd, arg)) : null;
-    const leftOut = reached === null ? undefined : allLeftOutOfWalk(reached);
-    if (!leftOut || leftOut.patterns.length === 0) {
+    const patterns = reached === null ? [] : leftOutOfWalk(reached);
+    if (patterns.length === 0) {
       respelled.push(arg);
       continue;
     }
     const spelling = printedSpelling(arg);
     if (spelling !== null) {
-      leaveOutUnder(spelling, leftOut);
+      leaveOutUnder(spelling, patterns);
       respelled.push(arg);
       continue;
     }
@@ -706,14 +651,11 @@ export function withAppDataLeftOut(
         error: `${RG_COMMAND.name}: ${arg}: path is not accessible; spell it without \`.\` or empty segments`,
       };
     }
-    leaveOutUnder(normalizedSpelling, leftOut);
+    leaveOutUnder(normalizedSpelling, patterns);
     respelled.push(normalized);
   }
 
-  const globArgs = [
-    ...[...globsEach].map((glob) => `--glob=${glob}`),
-    ...[...globs].flatMap((glob) => ["--iglob", glob]),
-  ];
+  const globArgs = [...globs].flatMap((glob) => ["--iglob", glob]);
   const operandsFrom = respelled.indexOf("--");
   return {
     args:
@@ -725,13 +667,6 @@ export function withAppDataLeftOut(
             ...respelled.slice(operandsFrom),
           ],
   };
-}
-
-/** What a walk leaves out, relative to where it starts. */
-interface LeftOut {
-  /** Deleted chats past those the patterns name, by a glob each. */
-  each: string[];
-  patterns: string[];
 }
 
 /**

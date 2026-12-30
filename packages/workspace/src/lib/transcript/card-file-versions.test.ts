@@ -49,21 +49,38 @@ describe("cardFileVersions", () => {
       {
         "m1": {
           "moon.svg": {
-            "changedSince": false,
             "copy": "/v/1.svg",
+            "isHere": true,
           },
         },
       }
     `);
   });
 
-  it("says a file changed since when its copy is not on this computer", () => {
+  it("draws no contents for a changed file whose copy is not on this computer", () => {
     const found = cardFileVersions([
       reply("m1", [["moon.svg", "a"]]),
       reply("m2", [["moon.svg", "b"]]),
     ]);
     expect(found.get("m1" as never)?.get("moon.svg")).toEqual({
-      changedSince: true,
+      isHere: false,
+    });
+  });
+
+  it("names the computer that has a changed file's copy", () => {
+    const away = reply("m1", [["moon.svg", "a"]]);
+    for (const part of away.parts) {
+      if (part.type === "data-fileVersions") {
+        part.data.files = part.data.files.map((file) => ({
+          ...file,
+          away: true,
+        }));
+      }
+    }
+    const found = cardFileVersions([away, reply("m2", [["moon.svg", "b"]])]);
+    expect(found.get("m1" as never)?.get("moon.svg")).toEqual({
+      awayOn: "mac",
+      isHere: false,
     });
   });
 
@@ -74,7 +91,7 @@ describe("cardFileVersions", () => {
       reply("m2", [["moon.svg", "a", "/v/1.svg"]], "restored"),
     ]);
     expect(found.get("m2" as never)?.get("moon.svg")).toEqual({
-      changedSince: false,
+      isHere: true,
       copy: "/v/2.svg",
     });
     expect(found.get("m1" as never)).toBeUndefined();
@@ -87,7 +104,7 @@ describe("cardFileVersions", () => {
       reply("m3", [["chart.svg", "a", "/v/1.svg", "/b"]]),
     ]);
     expect(found.get("m1" as never)?.get("chart.svg")).toEqual({
-      changedSince: false,
+      isHere: true,
       copy: "/v/1.svg",
     });
   });
@@ -108,14 +125,14 @@ describe("cardFileVersions", () => {
       {
         "m1": {
           "faq.md": {
-            "changedSince": false,
             "copy": "/v/faq.md/v1.md",
+            "isHere": true,
             "number": 1,
           },
         },
         "m2": {
           "faq.md": {
-            "changedSince": false,
+            "isHere": true,
             "number": 2,
           },
         },
@@ -133,7 +150,7 @@ describe("cardFileVersions", () => {
       reply("m1", [["notes.md", "b", "/v/notes.md/v2.md", "/w", 2]]),
     ]);
     expect(found.get("m1" as never)?.get("notes.md")).toEqual({
-      changedSince: false,
+      isHere: true,
       number: 2,
     });
   });

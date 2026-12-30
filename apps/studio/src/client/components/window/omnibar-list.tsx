@@ -1,3 +1,4 @@
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { PopoverContent } from "@/client/components/ui/popover";
 import { cn } from "@/client/lib/utils";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -96,7 +97,7 @@ export function OmniList({
     // tree would go under it whatever their z-index.
     <PopoverContent
       align="start"
-      className="w-(--radix-popper-anchor-width) overflow-y-auto p-1 shadow-float-lg scroll-fade-none"
+      className="flex w-(--radix-popper-anchor-width) flex-col p-0 shadow-float-lg"
       // A press on the tab strip puts the rows away rather than moving the
       // window (`globals.css`).
       data-no-window-drag
@@ -115,80 +116,82 @@ export function OmniList({
       role="listbox"
       sideOffset={6}
     >
-      {notice ? (
-        <p className="px-2.5 py-2 text-sm text-muted-foreground">{notice}</p>
-      ) : null}
-      {rows.map((row, index) => {
-        const isLit = index === current;
-        const ending =
-          isLit && held !== "here" && row.openWith ? (
-            <PickPlaceLabel place={held} />
-          ) : row.switchTo ? (
-            <SwitchToTabButton
-              isKeyed={isLit && isSwitchKeyed}
-              isLit={isLit}
-              onPress={(event) => {
-                onSwitch(row, event);
-              }}
-            />
-          ) : (
-            row.ending
+      <MenuScrollArea>
+        {notice ? (
+          <p className="px-2.5 py-2 text-sm text-muted-foreground">{notice}</p>
+        ) : null}
+        {rows.map((row, index) => {
+          const isLit = index === current;
+          const ending =
+            isLit && held !== "here" && row.openWith ? (
+              <PickPlaceLabel place={held} />
+            ) : row.switchTo ? (
+              <SwitchToTabButton
+                isKeyed={isLit && isSwitchKeyed}
+                isLit={isLit}
+                onPress={(event) => {
+                  onSwitch(row, event);
+                }}
+              />
+            ) : (
+              row.ending
+            );
+          return (
+            <div className="group/row relative" key={row.id}>
+              <ResultRow
+                icon={row.icon}
+                id={`${id}-${index}`}
+                isLit={isLit}
+                name={row.name}
+                nameRanges={row.nameRanges ?? null}
+                onOpen={(event) => {
+                  onRun(row, event);
+                }}
+                onOpenBehind={() => {
+                  onRunBehind(row);
+                }}
+                ending={
+                  row.remove ? (
+                    // The X takes the ending's place, which keeps its room.
+                    <span
+                      className={cn(
+                        "flex shrink-0",
+                        isLit ? "invisible" : "group-hover/row:invisible",
+                      )}
+                    >
+                      {ending}
+                    </span>
+                  ) : (
+                    ending
+                  )
+                }
+                where={row.detail}
+                whereRanges={row.detailRanges ?? null}
+              />
+              {row.remove ? (
+                <button
+                  aria-label="Remove from History"
+                  className={cn(
+                    "absolute top-1/2 right-2 size-5 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-foreground/8 hover:text-foreground",
+                    isLit ? "grid" : "hidden group-hover/row:grid",
+                  )}
+                  onClick={() => {
+                    onRemove(row);
+                  }}
+                  // The caret stays in the field, as for a row.
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  tabIndex={-1}
+                  type="button"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
           );
-        return (
-          <div className="group/row relative" key={row.id}>
-            <ResultRow
-              icon={row.icon}
-              id={`${id}-${index}`}
-              isLit={isLit}
-              name={row.name}
-              nameRanges={row.nameRanges ?? null}
-              onOpen={(event) => {
-                onRun(row, event);
-              }}
-              onOpenBehind={() => {
-                onRunBehind(row);
-              }}
-              ending={
-                row.remove ? (
-                  // The X takes the ending's place, which keeps its room.
-                  <span
-                    className={cn(
-                      "flex shrink-0",
-                      isLit ? "invisible" : "group-hover/row:invisible",
-                    )}
-                  >
-                    {ending}
-                  </span>
-                ) : (
-                  ending
-                )
-              }
-              where={row.detail}
-              whereRanges={row.detailRanges ?? null}
-            />
-            {row.remove ? (
-              <button
-                aria-label="Remove from History"
-                className={cn(
-                  "absolute top-1/2 right-2 size-5 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-foreground/8 hover:text-foreground",
-                  isLit ? "grid" : "hidden group-hover/row:grid",
-                )}
-                onClick={() => {
-                  onRemove(row);
-                }}
-                // The caret stays in the field, as for a row.
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                }}
-                tabIndex={-1}
-                type="button"
-              >
-                <XIcon className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
+        })}
+      </MenuScrollArea>
     </PopoverContent>
   );
 }

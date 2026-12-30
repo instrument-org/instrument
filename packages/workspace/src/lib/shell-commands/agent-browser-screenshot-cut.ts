@@ -9,7 +9,7 @@ import { type ReachedPath } from "../workspace-fs-layout";
  * larger one to, from its top left corner. It is the largest texture
  * Chromium draws, and where Chromium's own DevTools cuts a full-size
  * screenshot. A capture that tall, 1280 CSS pixels wide at two device pixels
- * to each, is 168 MB as a bitmap in the main process.
+ * to each, is 168 MB as a bitmap in the picture worker (`pictures/worker.ts`).
  */
 export const MAX_SCREENSHOT_PIXELS = 16_384;
 

@@ -53,11 +53,9 @@ import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
 import { computerTabOf } from "@/shared/window/file-tabs";
-import {
-  FileVersionsButton,
-  FileVersionRows,
-  versionHref,
-} from "./file-versions";
+import { TabFileInfo } from "./file-info";
+import { FileVersionsButton, FileVersionRows } from "./file-versions";
+import { versionHref } from "./named-path";
 import {
   type GroupTab,
   GroupTabContext,
@@ -212,7 +210,7 @@ export function GroupItem({
     const chatTab =
       visited.kind === "chat" ? windowTabs.chatTab(visited.chat) : undefined;
     if (chatTab?.group === group && chatTab.id !== up.id) {
-      windowTabs.select(chatTab.id);
+      windowTabs.arriveAt(chatTab.id);
       return;
     }
     windowTabs.visitHref(up.id, href);
@@ -543,6 +541,7 @@ export function GroupItem({
             tab={up}
           />
         </div>
+        {ofThisTab(<TabFileInfo />)}
       </Bare>
     );
   }
@@ -612,7 +611,7 @@ export function GroupItem({
         address={addressOfTab(up)}
         location={location}
         // The chat stays: what the field names is picked over it, which
-        // goes across from it (`pickAskOf`), and a chat in its place.
+        // leaves it open (`pickAskOf`), and a chat takes its place.
         onSite={(url) => {
           appWindow.openPage(url, pickAskOf("here", up.id));
         }}
@@ -711,6 +710,7 @@ export function GroupItem({
                     </ActiveTabProvider>
                   </div>
                 </KeptScrolls>
+                {isShown && !isFiles && <TabFileInfo />}
               </PageOpenContext>
             </FileOpenContext>
           </WindowContext>

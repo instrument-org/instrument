@@ -11,7 +11,6 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { DEVICE_A, DEVICE_B } from "./records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { closeWorkspaceDb } from "./workspace-db";
 import {
   findMessages,
@@ -22,6 +21,7 @@ import {
   keptDeletions,
   unkept,
 } from "./workspace-index";
+import { usePlaces } from "../test/helpers/use-places";
 
 const SESSION = StoreId.newSessionId();
 const OTHER_SESSION = StoreId.newSessionId();
@@ -35,10 +35,9 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "workspace-index-test-"));
   chatId = createMockChatConfigForDir(
     path.join(root, TASKS_DIR_NAME, "2026-10-01-indexed-task"),
-  );
+  ).chatId;
   databaseFile = path.join(root, "machine", "workspace.db");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     workspaceDbFile: AbsolutePathSchema.parse(databaseFile),
   });
   await fs.mkdir(chatDir(chatId), { recursive: true });
@@ -109,12 +108,35 @@ describe("findMessages", () => {
     expect(find('light" bakers')).toHaveLength(1);
   });
 
-  it("drops a message that changed, one that is gone, and a chat forgotten", () => {
+  it("drops a message that changed, one that is gone, and a chat forgotten", async () => {
     indexMessages(chatId, [{ at: 1, id: "a", text: "The florist wrote back" }]);
     expect(find("harborlight")).toEqual([]);
     expect(find("florist")).toHaveLength(1);
-    forgetMessages(OTHER);
+    await forgetMessages(OTHER);
     expect(find("bakers")).toEqual([]);
+  });
+
+  it("forgets a long chat a few messages at a time, with other work between", async () => {
+    indexMessages(
+      OTHER,
+      Array.from({ length: 95 }, (_, at) => ({
+        at,
+        id: at.toString(),
+        text: `Orchard row ${at.toString()}`,
+      })),
+    );
+    let isForgotten = false;
+    const forgetting = forgetMessages(OTHER).then(() => {
+      isForgotten = true;
+    });
+    let turns = 0;
+    while (!isForgotten) {
+      await new Promise(setImmediate);
+      turns += 1;
+    }
+    await forgetting;
+    expect(turns).toBeGreaterThan(5);
+    expect(find("orchard")).toEqual([]);
   });
 });
 
@@ -146,23 +168,23 @@ describe("indexedByRecords", () => {
     let isSettled = false;
     const launch = () => {
       closeWorkspaceDb();
-      return indexedByRecords<{ said: string }>("task_statuses", {
-        isSettled: () => isSettled,
-      });
+      const read = indexedByRecords<{ said: string }>("task_statuses");
+      return () =>
+        read(chatId, SESSION, derive, { isSettled: () => isSettled });
     };
 
     const endsMidTurn = launch();
-    await endsMidTurn(chatId, SESSION, derive);
-    await endsMidTurn(chatId, SESSION, derive);
+    await endsMidTurn();
+    await endsMidTurn();
     expect(derived).toBe(1);
 
     const settles = launch();
-    await settles(chatId, SESSION, derive);
+    await settles();
     expect(derived).toBe(2);
     isSettled = true;
-    await settles(chatId, SESSION, derive);
+    await settles();
 
-    await launch()(chatId, SESSION, derive);
+    await launch()();
     expect(derived).toBe(2);
   });
 
@@ -189,8 +211,7 @@ describe("indexedByRecords", () => {
     };
     await nextLaunch()(chatId, SESSION, derive);
 
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "moved")),
     });
 
@@ -367,7 +388,7 @@ describe("indexedByRecords", () => {
       return Promise.resolve(kept({ said: "done" }));
     };
     await nextLaunch()(chatId, SESSION, derive);
-    setWorkspaceConfig({ ...getWorkspaceConfig(), appVersion: "99.0.0" });
+    usePlaces({ appVersion: "99.0.0" });
     await nextLaunch()(chatId, SESSION, derive);
     expect(derived).toBe(1);
   });
@@ -380,9 +401,8 @@ describe("keptDeletions", () => {
     stamp: "as read",
   };
 
-  it("answers at the next launch, before the workspace's config says where", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+  it("answers at the next launch, before the workspace's places say where", async () => {
+    usePlaces({
       workspaceDbFile: undefined,
     });
     keptDeletions(databaseFile).keep([

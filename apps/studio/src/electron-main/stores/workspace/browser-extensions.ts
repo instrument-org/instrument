@@ -1,7 +1,5 @@
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
-import { storeJson } from "@/electron-main/stores/store-json";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 const AccessSchema = z.object({
@@ -51,30 +49,13 @@ export type ExtensionRecord = z.output<typeof ExtensionRecordSchema>;
 const BrowserExtensionsStoreSchema = z.object({
   extensions: z.record(z.string(), ExtensionRecordSchema).catch({}),
 });
-type BrowserExtensionsStore = z.output<typeof BrowserExtensionsStoreSchema>;
-
-let STORE: null | Store<BrowserExtensionsStore> = null;
 
 /** What a person settled about each of the in-app browser's extensions, by its id. */
-const getStore = (): Store<BrowserExtensionsStore> => {
-  if (STORE === null) {
-    const defaults = BrowserExtensionsStoreSchema.parse({});
-    STORE = new Store<BrowserExtensionsStore>({
-      cwd: workspaceBrowserDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = BrowserExtensionsStoreSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse the browser's extensions", parsed.error);
-        return defaults;
-      },
-      name: "browser-extensions",
-    });
-  }
-  return STORE;
-};
+const getStore = defineStore(() => ({
+  cwd: workspaceBrowserDir(),
+  name: "browser-extensions",
+  schema: BrowserExtensionsStoreSchema,
+}));
 
 export function extensionRecord(id: string): ExtensionRecord | undefined {
   return getStore().get("extensions")[id];

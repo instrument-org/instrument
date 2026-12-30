@@ -24,10 +24,10 @@ import { createProject } from "./chat/projects";
 import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
+import { usePlaces } from "../test/helpers/use-places";
 
 describe("resolveWorkspaceFilePath", () => {
   let photosRoot: string;
@@ -39,7 +39,7 @@ describe("resolveWorkspaceFilePath", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "resolve-workspace-path-"));
     chatRoot = path.join(root, "tasks", "resolve-path-task");
     photosRoot = path.join(root, "Photos");
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
 
     await fs.mkdir(chatRoot, { recursive: true });
     await fs.mkdir(photosRoot);
@@ -113,8 +113,7 @@ describe("resolveWorkspaceFilePath", () => {
   ])(
     "resolves a file kept by its place in the workspace, in %s",
     async (_label, inWorkspace, expected) => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         rootDir: WorkspaceDirSchema.parse(root),
       });
       await fs.mkdir(path.join(root, "Unattached"), { recursive: true });
@@ -138,8 +137,7 @@ describe("resolveWorkspaceFilePath", () => {
   it("resolves a file kept by its place in a workspace in the app's data", async () => {
     const userDataDir = path.join(root, "user-data");
     const workspaceRoot = path.join(userDataDir, "workspace");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
       userDataDir: AbsolutePathSchema.parse(userDataDir),
     });
@@ -176,8 +174,7 @@ describe("resolveWorkspaceFilePath", () => {
   });
 
   it("resolves a workspace skill's file by its full path", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(root),
     });
     const skillFile = path.join(
@@ -200,8 +197,7 @@ describe("resolveWorkspaceFilePath", () => {
 
   // What a window's link to a file opens, where no chat is in view.
   it("resolves a workspace file for the window, which no chat is", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       outputDir: AbsolutePathSchema.parse(root),
       rootDir: WorkspaceDirSchema.parse(root),
     });
@@ -218,8 +214,7 @@ describe("resolveWorkspaceFilePath", () => {
   });
 
   it("reads a relative path the work folder lacks from the workspace's top level, after the work folder", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(root),
     });
     const skillFile = path.join(root, SKILLS_FOLDER_NAME, "brief", "SKILL.md");
@@ -243,8 +238,7 @@ describe("resolveWorkspaceFilePath", () => {
 
   it("reads a relative path from the one folder of finished work that has it", async () => {
     const machineDir = path.join(root, "machine");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
       outputDir: AbsolutePathSchema.parse(root),
       rootDir: WorkspaceDirSchema.parse(root),
@@ -321,8 +315,7 @@ describe("resolveWorkspaceFilePath with the records apart from the work", () => 
     );
     const rootDir = path.join(root, "workspace");
     machineDir = path.join(root, "machine");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
       rootDir: WorkspaceDirSchema.parse(rootDir),
       workFoldersDir: AbsolutePathSchema.parse(path.join(machineDir, "work")),

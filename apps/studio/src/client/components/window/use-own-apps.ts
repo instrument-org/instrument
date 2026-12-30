@@ -3,7 +3,7 @@ import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { useQuery } from "@tanstack/react-query";
 
-import { byUse } from "@/shared/app-order";
+import { byUse } from "@instrument-org/shared/app-order";
 import { type AccountFace } from "./account-mark";
 import { websiteOfApp, websiteOfService } from "./app-website";
 import { useAppsBySlug } from "./apps-by-slug";
@@ -28,7 +28,9 @@ interface SiteApp {
  * computer has no site of its own.
  */
 export function useOwnApps() {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
@@ -82,7 +84,9 @@ export function useOwnApps() {
  * rule the Apps page's Ready to set up follows, so the two agree.
  */
 export function usePickedToSetUp() {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );

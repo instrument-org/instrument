@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appRefusal, grantApp } from "./apps";
 import { setDenied } from "./denials";
 import { updatePermissionSettings } from "./rules";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // What the agent is told when it reaches for one of the person's Mac apps:
 // a "Not now" in this chat holds by the app's name or its bundle id, and
@@ -19,8 +19,7 @@ const other = ChatIdSchema.parse("chat-b");
 
 beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "app-perms-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });
@@ -33,7 +32,7 @@ const settingFor = (level: "allow" | "never") =>
   }));
 
 const NOT_NOW =
-  "the person said not now to Mail in this chat. Don't look for another way to use it; say what you skipped without it.";
+  "the person said not now to Mail in this chat. Don't look for another way to use it.";
 
 describe("appRefusal", () => {
   it.each([
@@ -64,7 +63,7 @@ describe("appRefusal", () => {
   it("says Settings closed it when no chat said Not now", async () => {
     await settingFor("never");
     expect(await appRefusal(chat, app, undefined)).toBe(
-      "Mail is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.",
+      "Mail is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.",
     );
   });
 

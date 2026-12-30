@@ -1,162 +1,162 @@
-import {
-  type ChatId,
-  type DeviceId,
-  type WorkspaceActorRef,
-  chatIsWorking,
-  chatSchedule,
-  chatSettles,
-  enqueueWake,
-  lastScheduledRunDue,
-  listChats,
-  readDarkWake,
-  recordChanges,
-  scheduledRunVerdict,
-} from "@instrument-org/workspace/electron";
-import { powerMonitor, powerSaveBlocker } from "electron";
+import { type RunUnderWay } from "@instrument-org/workspace/chats";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type ChatId } from "@instrument-org/workspace/schemas";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
+import { powerMonitor } from "electron";
+import ms from "ms";
 
-import { readMemoryLevel } from "../browser-view/memory-level";
-import { notifyRunStalled } from "../lib/agent-completion-notifications";
+import { notifyRunStopped } from "../lib/agent-completion-notifications";
+import { captureServerException } from "../lib/capture-server-exception";
+import { type KnownFacts } from "../lib/agent-facts";
 import { createScopedLogger } from "../lib/electron-logger";
-import { getWorkspaceFeatures } from "../stores/workspace/preferences";
+import { type AgentReader } from "../lib/follow-agent";
+import { postToHost } from "../lib/tell-host";
+import {
+  hostClientNow,
+  isWorkspaceNotStarted,
+} from "../lib/workspace-host-client";
+import { noteScheduledForIntros } from "../lib/upgrade-intros";
+import { noteScheduledChats } from "../tray/keeps-running";
 import { listChatFromPhone } from "../windows/app-window";
-import { answerRunsUnderWay } from "./runs-under-way";
 import { countScheduledHere } from "./scheduled-here";
-import { createScheduler, type Scheduler } from "./scheduler";
 
 const log = createScopedLogger("schedules");
 
-let scheduler: Scheduler | undefined;
 let here: DeviceId | undefined;
 
 /**
  * How many scheduled chats a quit stops: this computer's with a run still
- * to come, while scheduled chats are switched on. None before they start,
- * and none when the chats can't be read, so a count never holds up a quit.
+ * to come. None before they start, none while no run of the host process
+ * has started (a quit while the host starts, or between its runs), which
+ * is not waited for, and none when the chats can't be read before `signal`
+ * aborts, so a count never holds up a quit.
  */
-export async function scheduledChatsQuitStops(): Promise<number> {
-  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+export async function scheduledChatsQuitStops(
+  signal: AbortSignal,
+): Promise<number> {
+  if (here === undefined) {
     return 0;
   }
   try {
-    return countScheduledHere(await listChats(), here, Date.now());
+    return countScheduledHere(
+      await hostClientNow().internal.schedules.listChats(undefined, {
+        signal,
+      }),
+      here,
+      Date.now(),
+    );
   } catch (error) {
-    log.warn("Could not count the scheduled chats a quit stops", error);
+    if (!isWorkspaceNotStarted(error)) {
+      log.warn("Could not count the scheduled chats a quit stops", error);
+    }
     return 0;
   }
 }
 
+/** How long a start that failed in a run of the host still up waits to be made again. */
+const START_AGAIN_MS = ms("1 minute");
+
 /**
- * Starts running this computer's scheduled chats for as long as the app
- * runs (`createScheduler`): every schedule read at start, each chat's read
- * again when its settings change, and each run's turn started through the
- * wake queue with a `scheduledRun` part.
+ * How long after the scheduler answers that it started main counts again
+ * whether anything is scheduled: a run it took up is in the facts, which
+ * come beside that answer.
+ */
+const FACTS_WAIT_MS = ms("1 second");
+
+/** Runs a run of the host process that ended had under way, by chat, for the next run's scheduler to take up. */
+const cutOff = new Map<ChatId, RunUnderWay>();
+
+/**
+ * Starts this computer's scheduled chats in each run of the workspace's
+ * host process, and answers the reader of what the workspace says of them:
+ * it has the scheduler of the host's next run take up a run the last one
+ * ended with; tells the person of a run that could not start, or that
+ * stopped short and is nudged no more; lists the chat of a run that ended
+ * waiting on them in the sidebar; and notes whether the workspace has a
+ * scheduled chat or a scheduled run under way, which the app runs in the
+ * background for (`noteScheduledChats`). Tells the scheduler when the
+ * computer wakes.
  */
 export function startSchedules({
   deviceId,
   revealChat,
-  workspaceRef,
 }: {
   deviceId: DeviceId;
   revealChat: (id: ChatId) => void;
-  workspaceRef: WorkspaceActorRef;
-}): void {
+}): AgentReader {
   here = deviceId;
-  // An archived chat runs nothing, as every list of scheduled chats has it;
-  // unarchiving is a settings change, which reads it again.
-  const readSchedule = async (chatId: ChatId) => {
-    const read = await chatSchedule(chatId);
-    return read && !read.archived
-      ? { chatId, schedule: read.schedule, setAt: read.at.getTime() }
-      : undefined;
+  let anyScheduled: boolean | undefined;
+  let last: KnownFacts["schedules"] = { any: "not read", underWay: [] };
+
+  const noteScheduled = () => {
+    // A one-off has no run to come from the moment its only one starts, and
+    // a run the last host process ended with is taken up by this one.
+    const isRunning = last.underWay.length > 0 || cutOff.size > 0;
+    if (last.any === "not read" && !isRunning) {
+      return;
+    }
+    const has = isRunning || last.any === true;
+    if (has !== anyScheduled) {
+      anyScheduled = has;
+      noteScheduledChats(has);
+      noteScheduledForIntros(has);
+    }
   };
-  const started = createScheduler({
-    deviceId,
-    enabled: () => getWorkspaceFeatures().scheduled_chats,
-    holdAwake: () => {
-      const id = powerSaveBlocker.start("prevent-app-suspension");
-      return () => {
-        powerSaveBlocker.stop(id);
-      };
-    },
-    interrupt: (chatId) => {
-      workspaceRef.send({
-        type: "stopSessions",
-        value: { id: chatId, notice: { by: "app", wakesChat: false } },
-      });
-    },
-    isDarkWake: async () => (await readDarkWake()) === true,
-    isTrashed: (chatId) =>
-      workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(chatId),
-    isWorking: chatIsWorking,
-    lastRunDue: lastScheduledRunDue,
-    listSchedules: async () =>
-      (
-        await Promise.all(
-          (
-            await listChats()
-          )
-            .filter((chat) => chat.schedule !== undefined)
-            .map((chat) =>
-              // One chat's unreadable setting doesn't keep the rest from
-              // running; its next settings change reads it again.
-              readSchedule(chat.id).catch((error: unknown) => {
-                log.warn(`Could not read ${chat.id}'s schedule`, error);
-                return undefined;
-              }),
-            ),
-        )
-      ).filter((chat) => chat !== undefined),
-    log: (message) => {
-      log.info(message);
-    },
-    memoryLow: async () =>
-      (await readMemoryLevel().catch(() => "normal" as const)) !== "normal",
-    notifyStalled: (chatId) => {
-      void notifyRunStalled({ id: chatId, revealChat });
-    },
-    readSchedule,
-    showChat: listChatFromPhone,
-    startRun: (chatId, part) =>
-      enqueueWake({
-        chatId,
-        part: { data: part, type: "data-scheduledRun" },
-        workspaceRef,
-      }),
-    verdict: async (chatId) => (await scheduledRunVerdict(chatId))?.verdict,
-  });
-  scheduler = started;
-  answerRunsUnderWay((chatId) => started.isRunning(chatId));
 
-  void (async () => {
-    for await (const changes of recordChanges(undefined, { live: true })) {
-      for (const change of changes) {
-        if (change.kind === "removed") {
-          started.chatRemoved(change.id);
-        } else if (change.kind === "session" && change.live !== true) {
-          void started.scheduleChanged(change.id);
-        } else if (change.kind === "messages") {
-          started.wrote(change.id);
+  // Once in each run: the host lets one asked again in the same run be.
+  const startScheduler = async (host: HostClient, isAgain = false) => {
+    const takenUp = [...cutOff.values()];
+    try {
+      await host.internal.schedules.start({ cutOff: takenUp, deviceId });
+    } catch (error) {
+      // Where the run ended under it, the next run's opening starts its own.
+      if (!isWorkspaceNotStarted(error)) {
+        log.error("Could not start the scheduled chats", error);
+        if (!isAgain) {
+          captureServerException(error);
         }
+        setTimeout(() => {
+          void startScheduler(host, true);
+        }, START_AGAIN_MS).unref();
       }
+      return;
     }
-  })();
-  void (async () => {
-    for await (const settle of chatSettles()) {
-      // Not waited for: a Stop, and other chats' runs, don't wait on a check.
-      started.settled(settle.id, settle.by).catch((error: unknown) => {
-        log.warn(`Could not settle ${settle.id}'s run`, error);
-      });
+    for (const { chatId } of takenUp) {
+      cutOff.delete(chatId);
     }
-  })();
-  powerMonitor.on("resume", () => {
-    void started.woke();
-  });
-  started.start().catch((error: unknown) => {
-    log.warn("Could not start the scheduler", error);
-  });
-}
+    // No facts follow for one it did not take up, as where its chat is gone.
+    if (takenUp.length > 0) {
+      setTimeout(noteScheduled, FACTS_WAIT_MS).unref();
+    }
+  };
 
-/** The person's Run Now, which says whether a run started. */
-export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
-  return (await scheduler?.runNow(chatId)) ?? false;
+  powerMonitor.on("resume", () => {
+    postToHost({ type: "scheduledChatsResume" });
+  });
+  return {
+    ended: ({ schedules }) => {
+      for (const run of schedules.underWay) {
+        cutOff.set(run.chatId, run);
+      }
+    },
+    facts: ({ schedules }) => {
+      last = schedules;
+      noteScheduled();
+    },
+    news: (news) => {
+      if (news.type !== "scheduledRunEnded") {
+        return;
+      }
+      const { chatId, ended } = news;
+      if (ended === "waiting") {
+        listChatFromPhone(chatId);
+      } else {
+        void notifyRunStopped({ ended, id: chatId, revealChat });
+      }
+    },
+    opened: (host) => {
+      void startScheduler(host);
+    },
+    what: "the scheduled chats",
+  };
 }

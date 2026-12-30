@@ -18,7 +18,7 @@ The directory began as a list of services with an MCP server or an API, so it li
 - Left out on purpose: sites known largely for adult or mature content, AI companion chat, gambling, children's and graded school products, partisan and religious organizations, tools only a business signs in to, and products whose account lives in a phone app with no web sign-in. Crypto and brokerage accounts are listed under the money rule below.
 - A sign-in card for a website goes up only once the chat has opened the site (`connect_app` refuses before), since the person is often signed in there already and nothing else can see that. A job the site does signed out, such as searching a store, needs no app and no card.
 - Its suggestions are questions about the person's own data on the site ("Which orders arrive this week?"), the same rule as every row's.
-- Services that move money or hold health records are listed and never featured, as the plan already says. Government services and health portals wait for categories of their own.
+- Services that move money or hold health records are listed and never featured, as the plan already says. Health portals, national health plans and the federal health sites go under Health; other government services wait for a category of their own.
 - The agent is told of websites by count and a rule. A chat's context gives the number of services the directory reaches directly and the number of websites, and says when to look each up by name (`buildAppsContextText`); a count alone left the site unused. A listing nobody narrowed gives each category's websites by id on one line (`isWebsiteEntry`), since a line each ran past what a command's output keeps.
 
 ## Alternatives

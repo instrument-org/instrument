@@ -3,7 +3,7 @@ import { isPressUnderWay } from "@/client/lib/keyboard-home";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import { cn } from "@/client/lib/utils";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { useEffect, useState } from "react";
+import { type FocusEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -26,16 +26,27 @@ function AttachmentsScroller({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Whether the keyboard left `box` only because the window lost it. The
+ * element it was in stays the document's active one and gets it back with the
+ * window, though `:focus-within` matches nothing until then.
+ */
+function isWindowAwayFrom(box: HTMLElement) {
+  return !document.hasFocus() && box.contains(document.activeElement);
+}
+
+/**
  * Whether the box stays open though the keyboard left it: while the press
- * that took the keyboard is down, and while a menu or dialog has it. Folding
- * then moves the chat over the box, and what was pressed out from under the
- * pointer: a menu just opened there lands under it and takes the release as
- * a pick.
+ * that took the keyboard is down, while a menu or dialog has it, and while
+ * another window does. Folding then moves the chat over the box, and what was
+ * pressed out from under the pointer: a menu just opened there lands under it
+ * and takes the release as a pick. A window left and come back to would move
+ * its chat each way.
  */
 function useStaysOpen() {
-  const [staysOpen, setStaysOpen] = useState(false);
+  // The box while it stays open, null once it may fold.
+  const [openBox, setOpenBox] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (!staysOpen) {
+    if (!openBox) {
       return;
     }
     const controller = new AbortController();
@@ -44,8 +55,8 @@ function useStaysOpen() {
       clearTimeout(timer);
       // oxlint-disable-next-line studio/no-loose-timers -- the click a release sends, and the focus a layer gives back, come after the event looked at
       timer = setTimeout(() => {
-        if (!isPressUnderWay() && !isLayerUp()) {
-          setStaysOpen(false);
+        if (!isPressUnderWay() && !isLayerUp() && !isWindowAwayFrom(openBox)) {
+          setOpenBox(null);
         }
       });
     };
@@ -66,14 +77,14 @@ function useStaysOpen() {
       layers.disconnect();
       clearTimeout(timer);
     };
-  }, [staysOpen]);
+  }, [openBox]);
   return {
-    onBlur: () => {
-      if (isPressUnderWay() || isLayerUp()) {
-        setStaysOpen(true);
+    onBlur: ({ currentTarget }: FocusEvent<HTMLElement>) => {
+      if (isPressUnderWay() || isLayerUp() || isWindowAwayFrom(currentTarget)) {
+        setOpenBox(currentTarget);
       }
     },
-    staysOpen,
+    staysOpen: openBox !== null,
   };
 }
 
@@ -104,7 +115,7 @@ export function ComposerFrame({
 }: {
   /**
    * The button row along the bottom. Never pushed out of the box. It is the
-   * `composer` container, so a control can trade its words for its icon when
+   * `composer` container, so a control can take less room when
    * the row is narrow.
    */
   actions: React.ReactNode;
@@ -121,7 +132,8 @@ export function ComposerFrame({
   /**
    * Whether the box is only its editor's line while it has neither the
    * keyboard nor a menu of its own open: the button row comes back with
-   * either. It folds once a press or a layer that took the keyboard is over.
+   * either. It folds once a press or a layer that took the keyboard is over,
+   * and stays as it is while another window has the keyboard.
    */
   folds?: boolean;
   /** Px, or a CSS length. Null for no cap but the host's layout. */

@@ -3,6 +3,9 @@ import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+
 import { ActionIcon } from "./activity-icons";
 import { useIconsByName } from "./icons-by-name";
 
@@ -24,7 +27,7 @@ const at = "2026-11-05T20:00:00.000Z";
 
 beforeEach(() => {
   data.clear();
-  data.set("apps.live.list", { apps: [], commandLines: [] });
+  data.set("workspace.apps.live.list", { apps: [], commandLines: [] });
   data.set("apps.live.catalogMarks", [
     { domain: "notion.so", icon: NOTION, name: "Notion", slug: "notion" },
     { domain: "ledger.test", icon: LEDGER, name: "Ledger", slug: "ledger" },
@@ -61,6 +64,44 @@ const project = (did: "created" | "undone", name: string): ShownAction => ({
 });
 
 describe("ActionIcon", () => {
+  it("draws the type of the chat a row names, and the bubble for one no longer listed", async () => {
+    const { container, queryClient } = renderWithProviders(
+      <>
+        <Icon action={{ at, id: "maple", kind: "chat", title: "Maple" }} />
+        <Icon action={{ at, id: "gone", kind: "chat", title: "Gone" }} />
+      </>,
+    );
+    act(() => {
+      queryClient.setQueryData(chatListOptions().queryKey, [
+        {
+          archived: false,
+          branched: true,
+          firstAsk: "",
+          holds: { apps: [], files: [], sites: [] },
+          id: ChatIdSchema.parse("maple"),
+          lastUserMessageAt: 0,
+          messageCount: 0,
+          sessionId: StoreId.newSessionId(),
+          starred: false,
+          status: "failed",
+          title: "Maple",
+          titleByApp: true,
+          unread: true,
+          unreadByUser: false,
+          working: false,
+        },
+      ]);
+    });
+    await waitFor(() => {
+      expect(
+        [...container.querySelectorAll("[data-chat-type]")].map((icon) =>
+          icon.getAttribute("data-chat-type"),
+        ),
+      ).toEqual(["branch", "chat"]);
+    });
+    expect(container.querySelector("[data-chat-badge]")).toBeNull();
+  });
+
   it("draws a deleted project's mark, and the one in use of two with a name", async () => {
     data.set("workspace.projects.list", [
       { emoji: "🏺", id: "prj_1", name: "Pottery" },
@@ -100,5 +141,36 @@ describe("ActionIcon", () => {
     });
     fireEvent.error(container.querySelector("img")!);
     expect(read()).toBe("glyph");
+  });
+
+  it("marks an app's row as the account its slug names, and an older one as none", async () => {
+    const gmail = (slug: string, account: string) => ({
+      account,
+      look: { color: "#007fc3", isChosen: false },
+      name: "Notion",
+      service: "notion",
+      slug,
+      type: "web",
+      ways: [],
+    });
+    data.set("workspace.apps.live.list", {
+      apps: [gmail("notion", "Harbor Desk"), gmail("notion-2", "Northwind")],
+      commandLines: [],
+      removed: {},
+    });
+    const row = (name: string, slug?: string): ShownAction => ({
+      at,
+      did: "signed in",
+      kind: "app",
+      name,
+      ...(slug !== undefined && { slug }),
+    });
+    const markOf = async (action: ShownAction) =>
+      (await drawn(action)).container
+        .querySelector("[data-account-mark]")
+        ?.getAttribute("data-account-mark");
+    expect(await markOf(row("Notion", "notion-2"))).toBe("Northwind");
+    expect(await markOf(row("Notion", "notion"))).toBe("Harbor Desk");
+    expect(await markOf(row("Notion 2"))).toBeUndefined();
   });
 });

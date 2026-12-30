@@ -6,6 +6,7 @@ import {
 } from "../../chat/tasks-elsewhere";
 import { listComputers } from "../../computers";
 import { type ChatId } from "../../../schemas/chat-id";
+import { type Workspace } from "../../workspace";
 
 /**
  * The task of this chat's a command names: by its handle (`t1`), or by its
@@ -53,10 +54,11 @@ export async function requireChild(
  * stops it.
  */
 export async function requireHere(
+  workspace: Workspace,
   task: ChatTask,
   command: string,
 ): Promise<void> {
-  const device = await taskComputerElsewhere(task.chatId, task.id);
+  const device = await taskComputerElsewhere(workspace, task.chatId, task.id);
   if (device !== undefined) {
     const name = await computerName(device);
     const hears = (await runsElsewhere(task.chatId, task.id)) !== undefined;

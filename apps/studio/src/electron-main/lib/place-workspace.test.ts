@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDataless } from "./dataless";
 import { resolveLaunchWorkspace } from "./open-workspace";
 import { choosePlacement, placeWorkspace } from "./place-workspace";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import { checkMoveTarget } from "./workspace-move";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   defaultWorkspacePath,
+  NEW_WORKSPACE_MARKS,
   readRegistry,
   readWorkspaceIdentity,
   registerWorkspaceFolder,
@@ -20,7 +20,7 @@ import {
   workspaceMachineDirOf,
   writeJsonAtomic,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 vi.mock("./dataless", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./dataless")>()),
@@ -52,7 +52,6 @@ afterEach(() => {
 function launch({ recordWaitMs = 50 }: { recordWaitMs?: number } = {}) {
   return resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     recordWaitMs,
     userDataDir,
@@ -75,7 +74,9 @@ function workspaceAt(dir: string, id: string, formatVersion = 2) {
     id,
     name: path.basename(dir),
     settingsVersion:
-      formatVersion >= WORKSPACE_FORMAT_VERSION ? CURRENT_SETTINGS_VERSION : 0,
+      formatVersion >= WORKSPACE_FORMAT_VERSION
+        ? NEW_WORKSPACE_MARKS.settingsVersion
+        : 0,
   });
 }
 
@@ -202,7 +203,6 @@ describe("the launch decision", () => {
     expect(
       resolveLaunchWorkspace({
         log,
-        packaged: false,
         pin: pinned,
         userDataDir,
       }),
@@ -216,7 +216,6 @@ describe("the launch decision", () => {
     expect(
       resolveLaunchWorkspace({
         log,
-        packaged: false,
         pin: path.join(root, "pinned"),
         userDataDir,
       }).kind,
@@ -238,7 +237,6 @@ describe("placeWorkspace", () => {
       dir,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -252,9 +250,8 @@ describe("placeWorkspace", () => {
     });
     const identity = readWorkspaceIdentity(dir);
     expect(identity).toMatchObject({
-      formatVersion: WORKSPACE_FORMAT_VERSION,
+      ...NEW_WORKSPACE_MARKS,
       name: "Instrument",
-      settingsVersion: CURRENT_SETTINGS_VERSION,
     });
     expect(readRegistry(userDataDir)).toMatchObject({
       active: "default",
@@ -281,7 +278,6 @@ describe("placeWorkspace", () => {
       dir: now,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -294,9 +290,56 @@ describe("placeWorkspace", () => {
     );
   });
 
+  it("brings a found workspace's folder rules and unfinished move along", () => {
+    const was = path.join(home, "Instrument");
+    const machineDir = placedBefore(was, "01PLACED");
+    fs.mkdirSync(path.join(was, "Taxes"));
+    const rules = path.join(machineDir, "permissions.json");
+    const rulesOn = (folder: string) => ({
+      folders: [{ level: "never", path: path.join(folder, "Taxes") }],
+    });
+    writeJsonAtomic(rules, rulesOn(was));
+    const disk = path.join(root, "disk", "Instrument");
+    updateRegistry(userDataDir, (registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((entry) => ({
+        ...entry,
+        pendingMove: { from: disk, to: was },
+      })),
+    }));
+    const now = path.join(home, "Moved");
+    fs.renameSync(was, now);
+    const local = unplaced();
+
+    placeWorkspace({
+      dir: now,
+      home,
+      log,
+      unplaced: local,
+      userDataDir,
+    });
+
+    expect(JSON.parse(fs.readFileSync(rules, "utf8"))).toMatchObject(
+      rulesOn(now),
+    );
+    expect(readRegistry(userDataDir).workspaces[0]?.pendingMove).toEqual({
+      from: disk,
+      keepsAsides: true,
+      to: now,
+      waitedForDisk: true,
+    });
+  });
+
   it("makes a new folder for a lost workspace under its local id, keeping its sign-ins", () => {
     const was = path.join(home, "Instrument");
     const machineDir = placedBefore(was, "01PLACED");
+    updateRegistry(userDataDir, (registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((entry) => ({
+        ...entry,
+        pendingMove: { from: path.join(root, "disk"), to: was },
+      })),
+    }));
     fs.rmSync(was, { recursive: true });
     const local = unplaced();
     const dir = path.join(home, "New");
@@ -306,13 +349,16 @@ describe("placeWorkspace", () => {
       dir,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
     expect(readRegistry(userDataDir).workspaces).toMatchObject([
       { id: "default", path: dir },
     ]);
+    // What the lost one's move left is not this one's.
+    expect(
+      readRegistry(userDataDir).workspaces[0]?.pendingMove,
+    ).toBeUndefined();
     expect(fs.existsSync(path.join(machineDir, "keys", "providers.json"))).toBe(
       true,
     );
@@ -357,18 +403,14 @@ describe("choosePlacement", () => {
     ).toMatchObject({ path: moved, workspaceId: "01LAB" });
   });
 
-  it("restarts into a workspace an earlier build left in an older format, under this local id", () => {
+  it("opens a workspace a build before 2.0 left where it is, under this local id", () => {
     const local = unplaced();
     const older = path.join(home, "Older");
     workspaceAt(older, "01OLDER", 0);
 
     expect(
       choosePlacement({ dir: older, unplaced: local, userDataDir }),
-    ).toEqual({ id: "default", kind: "restart" });
-    expect(readRegistry(userDataDir)).toMatchObject({
-      active: "default",
-      workspaces: [{ id: "default", path: older }],
-    });
+    ).toEqual({ kind: "here" });
   });
 });
 

@@ -12,10 +12,7 @@ import { type RegionInput } from "../lib/image-preview";
 import { measureImage } from "../lib/render-image";
 import { grantFolder } from "../lib/chat/grants";
 import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { installFileChecks } from "../lib/workspace-files";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
@@ -49,7 +46,9 @@ cpSync(
   { recursive: true },
 );
 
-const chatId = createMockChatConfigForDir(fixturesPath, { model });
+const { chatId } = createMockChatConfigForDir(fixturesPath, {
+  model,
+});
 
 // A folder granted to the chat: another copy, outside the home folder, which a
 // chat reaches too and which would own a path in the repository's fixtures
@@ -1165,7 +1164,7 @@ describe("toModelOutput", () => {
     expect(
       unsupportedFormatMessage("undecodable-image", "image/png"),
     ).toMatchInlineSnapshot(
-      `"Cannot read \`./photo.png\` as an image: nothing identifies these bytes as one. It may be a different format under an image's name, or not an image at all. Identify it once with \`ffprobe -v error -show_format -show_streams -of json './photo.png'\` or \`file\`. If it is a format that converts, convert it and read the result; if it is not, say so rather than reading this file again."`,
+      `"Cannot read \`./photo.png\` as an image: nothing identifies these bytes as one. It may be a different format under an image's name, or not an image at all. Identify it once with \`ffprobe -v error -show_format -show_streams -of json './photo.png'\` or \`file\`. If it is a format that converts, convert it and read the result; if it is not, reading this file again gives the same answer."`,
     );
   });
 
@@ -1383,21 +1382,17 @@ describe("toModelOutput", () => {
 
 describe("a file in a synced folder", () => {
   const coming = path.join(fixturesPath, "synced");
+  const requestDownload = vi.fn(() => Promise.resolve());
   let restore = () => {};
 
   beforeAll(async () => {
     await fs.mkdir(coming, { recursive: true });
     await fs.writeFile(path.join(coming, "kept.md"), "words");
-    const config = getWorkspaceConfig();
-    restore = () => {
-      setWorkspaceConfig(config);
-    };
-    setWorkspaceConfig({
-      ...config,
+    restore = installFileChecks({
       cloudServiceOf: (file) =>
         file.startsWith(coming) ? "icloud-drive" : undefined,
       isDataless: (file) => file === path.join(coming, "kept.md"),
-      requestDownload: vi.fn(() => Promise.resolve()),
+      requestDownload,
     });
   });
 
@@ -1410,9 +1405,7 @@ describe("a file in a synced folder", () => {
     expect(result._unsafeUnwrapErr().message).toBe(
       "File `./synced/kept.md` isn't downloaded to this computer yet. iCloud Drive is downloading it now. Try again shortly.",
     );
-    expect(getWorkspaceConfig().requestDownload).toHaveBeenCalledWith(
-      path.join(coming, "kept.md"),
-    );
+    expect(requestDownload).toHaveBeenCalledWith(path.join(coming, "kept.md"));
   });
 
   it("says a file not there may not have synced yet", async () => {

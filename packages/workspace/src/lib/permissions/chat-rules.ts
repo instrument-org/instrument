@@ -7,15 +7,14 @@ import { type StoreId } from "../../schemas/store-id";
 import { type MountedFolder } from "../../schemas/mounted-folder";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { folderReach } from "../chat/folder-reach";
-import { chatGrants } from "../chat/grants";
 import { FFMPEG_DIR } from "../ffmpeg";
-import { chatDenials } from "./denials";
 import { type NativeReach } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { readPermissionSettings, type Rules, rulesFor } from "./rules";
+import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * The rules one chat's shell is held to: Settings › Permissions, the chat's
@@ -37,21 +36,23 @@ export async function chatRules({
   sessionId?: StoreId.Session;
 }): Promise<Rules> {
   const home = os.homedir();
+  const settings = await readablePermissionSettings();
+  const held = chatId === WINDOW_ID ? undefined : settings?.chats[chatId];
   const rules = rulesFor({
     extraAllows: Object.values(folders)
       .map((folder) => folder.path)
       .filter((folderPath) => path.resolve(folderPath) !== path.resolve(home)),
     // The same folders the shell mounts read-only, so the file tools and the
     // commands agree about a skill the agent was told to read where it is.
-    extraReadOnly: skillSourceRoots(getWorkspaceConfig())
+    extraReadOnly: skillSourceRoots(workspacePlaces())
       .filter((root) => root.readOnly)
       .map((root) => root.dir),
-    denials: (await chatDenials(chatId))
+    denials: (held?.denials ?? [])
       .filter((denial) => denial.kind === "folder")
       .map((denial) => denial.target),
-    grants: chatId === WINDOW_ID ? [] : await chatGrants(chatId),
+    grants: held?.grants ?? [],
     home,
-    settings: await readPermissionSettings(),
+    settings,
   });
   return sessionId
     ? {
@@ -110,9 +111,7 @@ function toolBinFolders(toolBinDir: string): string[] {
  * The Mac app bundle the running binary is in, which a chat's `node` is: its
  * outermost `.app`. Undefined for a binary in no bundle.
  */
-export function runningAppBundle(
-  execPath = process.execPath,
-): string | undefined {
+export function runningAppBundle(execPath = appExecPath()): string | undefined {
   const parts = execPath.split("/");
   const app = parts.findIndex((part) => part.endsWith(".app"));
   return app > 0 ? parts.slice(0, app + 1).join("/") : undefined;
@@ -123,7 +122,7 @@ export function nativeReachFor(
   rules: Rules,
   layout: WorkspaceFsLayout,
 ): NativeReach {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   const appBundle = runningAppBundle();
   return {
     readOnly: [

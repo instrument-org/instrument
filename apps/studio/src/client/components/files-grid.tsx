@@ -15,11 +15,16 @@ import { CHAT_FOLDER_NAMES } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
 
 import { type CardVersion, CardVersionContext } from "./card-version";
-import { FilePreviewCard } from "./file-preview-card";
+import { FilePreviewCard, UnreachableFileRowCard } from "./file-preview-card";
 import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
-import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
+import {
+  AbsentVersionCard,
+  PictureCard,
+  PicturePlaceholder,
+  PictureRows,
+} from "./picture-card";
 import { VideoCard } from "./video-card";
 import { VIDEO_PLACEHOLDER_RATIO } from "./video-skim";
 import { Skeleton } from "./ui/skeleton";
@@ -32,7 +37,16 @@ import { Skeleton } from "./ui/skeleton";
 export const ROW_CARD_GRID =
   "grid grid-cols-[minmax(0,20rem)] gap-2 @lg:grid-cols-[repeat(2,minmax(0,20rem))]";
 
+/** A card for a version of a file whose contents are not on this computer. */
+export interface AbsentVersion {
+  /** Where they are, or that they are missing. */
+  label: string;
+  number: number | undefined;
+}
+
 interface FilesGridProps {
+  /** The files whose cards stand for a version not on this computer, by host path: each keeps its place and opens nothing. */
+  absent?: ReadonlyMap<string, AbsentVersion>;
   alignEnd?: boolean;
   /**
    * Lays the media tiles out for the conversation's column rather than a
@@ -69,6 +83,7 @@ interface FilesGridProps {
 }
 
 export function FilesGrid({
+  absent,
   alignEnd = false,
   chatColumn = false,
   compact = false,
@@ -87,13 +102,17 @@ export function FilesGrid({
 
   const mainFiles = preserveOrder ? files : bucketByChatFolder(files);
 
+  // A drawing with no contents here has no picture for a tile, only a row.
+  const standsAsMedia = (file: ViewerFile) =>
+    isMediaFile(file) &&
+    (standsInPictureRows(file) || !absent?.has(file.hostPath));
   const [pictureFiles, mediaFiles] = fork(
-    compact ? [] : mainFiles.filter(isMediaFile),
+    compact ? [] : mainFiles.filter(standsAsMedia),
     standsInPictureRows,
   );
   const listFiles = compact
     ? mainFiles
-    : mainFiles.filter((file) => !isMediaFile(file));
+    : mainFiles.filter((file) => !standsAsMedia(file));
   const rowCardFiles = compact ? [] : listFiles.filter(hasRowCardPreview);
   const otherFiles = compact
     ? listFiles
@@ -148,33 +167,48 @@ export function FilesGrid({
             ...pendingPictures.map(pendingKey),
           ]}
         >
-          {pictureFiles.map((file) => (
-            <CardVersionContext
-              key={file.hostPath}
-              value={versions?.get(file.hostPath)}
-            >
-              <MiddleOrOptionClickOpens target={targetOf(file)}>
-                {getFileType(file) === "video" ? (
-                  <VideoCard
-                    file={file}
-                    onOpen={(at) => {
-                      showChatFile(
-                        chatPathOf(file),
-                        at === undefined ? undefined : { time: at },
-                      );
-                    }}
-                  />
-                ) : (
-                  <PictureCard
-                    file={file}
-                    onOpen={() => {
-                      handleFileClick(file);
-                    }}
-                  />
-                )}
-              </MiddleOrOptionClickOpens>
-            </CardVersionContext>
-          ))}
+          {pictureFiles.map((file) => {
+            const missing = absent?.get(file.hostPath);
+            if (missing) {
+              return (
+                <AbsentVersionCard
+                  filename={file.filename}
+                  isVideo={getFileType(file) === "video"}
+                  key={file.hostPath}
+                  label={missing.label}
+                  layoutKey={file.hostPath}
+                  number={missing.number}
+                />
+              );
+            }
+            return (
+              <CardVersionContext
+                key={file.hostPath}
+                value={versions?.get(file.hostPath)}
+              >
+                <MiddleOrOptionClickOpens target={targetOf(file)}>
+                  {getFileType(file) === "video" ? (
+                    <VideoCard
+                      file={file}
+                      onOpen={(at) => {
+                        showChatFile(
+                          chatPathOf(file),
+                          at === undefined ? undefined : { time: at },
+                        );
+                      }}
+                    />
+                  ) : (
+                    <PictureCard
+                      file={file}
+                      onOpen={() => {
+                        handleFileClick(file);
+                      }}
+                    />
+                  )}
+                </MiddleOrOptionClickOpens>
+              </CardVersionContext>
+            );
+          })}
           {pendingPictures.map((file) => (
             <PicturePlaceholder
               key={pendingKey(file)}
@@ -217,9 +251,10 @@ export function FilesGrid({
                 data-slot="files-grid-media"
                 key={pendingKey(file)}
               >
+                {/* The tile's box, and the room of the line under it. */}
                 <Skeleton
                   className={cn(
-                    "w-full rounded-2xl",
+                    "mb-7 w-full rounded-2xl",
                     MEDIA_CARD_ASPECT[mediaTileShape],
                   )}
                 />
@@ -235,20 +270,31 @@ export function FilesGrid({
             className={cn(ROW_CARD_GRID, alignEnd && "justify-items-end")}
             data-slot="files-grid-cards"
           >
-            {rowCardFiles.map((file) => (
-              <div data-slot="files-grid-card" key={file.hostPath}>
-                <CardVersionContext value={versions?.get(file.hostPath)}>
-                  <MiddleOrOptionClickOpens target={targetOf(file)}>
-                    <FilePreviewCard
-                      file={file}
-                      onClick={() => {
-                        handleFileClick(file);
-                      }}
+            {rowCardFiles.map((file) => {
+              const missing = absent?.get(file.hostPath);
+              return (
+                <div data-slot="files-grid-card" key={file.hostPath}>
+                  {missing ? (
+                    <UnreachableFileRowCard
+                      label={missing.label}
+                      number={missing.number}
+                      path={chatPathOf(file)}
                     />
-                  </MiddleOrOptionClickOpens>
-                </CardVersionContext>
-              </div>
-            ))}
+                  ) : (
+                    <CardVersionContext value={versions?.get(file.hostPath)}>
+                      <MiddleOrOptionClickOpens target={targetOf(file)}>
+                        <FilePreviewCard
+                          file={file}
+                          onClick={() => {
+                            handleFileClick(file);
+                          }}
+                        />
+                      </MiddleOrOptionClickOpens>
+                    </CardVersionContext>
+                  )}
+                </div>
+              );
+            })}
             {pendingRowCards.map((file) => (
               <div data-slot="files-grid-card" key={pendingKey(file)}>
                 {/* A row card's box without its contents: its edge and its

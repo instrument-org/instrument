@@ -12,9 +12,7 @@ import {
 } from "./agent-pickers";
 
 const notePageRefusedPicker = vi.hoisted(() => vi.fn());
-vi.mock("@instrument-org/workspace/electron", () => ({
-  notePageRefusedPicker,
-}));
+vi.mock("./workspace-browser", () => ({ notePageRefusedPicker }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
 
 // The page's own globals the hold wraps, and what each answers unwrapped.
@@ -25,6 +23,10 @@ const PAGE_GLOBALS = `
   function showDirectoryPicker() { return "folder picker"; }
   globalThis.HTMLVideoElement = class HTMLVideoElement {
     requestPictureInPicture() { return "floating"; }
+  };
+  globalThis.HTMLInputElement = class HTMLInputElement {
+    constructor(type) { this.localName = "input"; this.type = type; }
+    showPicker() { return "field picker"; }
   };
   globalThis.DOMException = class DOMException extends Error {
     constructor(message, name) { super(message); this.name = name; }
@@ -273,9 +275,12 @@ describe("pickers held while an agent drives a tab", () => {
     expect(documents.map(pickers)).toEqual([HELD, HELD]);
     expect(documents.map((document) => document.own())).toEqual(own);
     // Wrapped once: the second hold reached each document's control.
-    expect(documents.map((document) => document.listeners.length)).toEqual([
-      1, 1,
-    ]);
+    expect(
+      documents.map(
+        ({ listeners }) =>
+          listeners.filter(({ type }) => type !== "click").length,
+      ),
+    ).toEqual([1, 1]);
     expect(sent).toMatchInlineSnapshot(`
       [
         "Page.enable",
@@ -326,6 +331,42 @@ describe("pickers held while an agent drives a tab", () => {
         "Runtime.releaseObjectGroup",
       ]
     `);
+  });
+
+  it("keep a color or date field's picker closed, by script or by click, until the person's input", async () => {
+    const { documents, entry, settled } = tab();
+    const [top] = documents;
+    const showPicker = (type: string) =>
+      top.run(`new HTMLInputElement("${type}").showPicker()`);
+    const clickOpens = (type: string) => {
+      const field = top.run(`new HTMLInputElement("${type}")`);
+      const preventDefault = vi.fn();
+      for (const { handler, type: heard } of top.listeners) {
+        if (heard === "click") {
+          // Cast: the page script's own listener.
+          (handler as (event: unknown) => void)({
+            composedPath: () => [field],
+            preventDefault,
+          });
+        }
+      }
+      return preventDefault.mock.calls.length === 0;
+    };
+
+    await holdPickersForAgent(entry);
+    expect(["color", "date"].map(showPicker)).toEqual([undefined, undefined]);
+    expect(["color", "date", "checkbox"].map(clickOpens)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    // Chromium answers an upload's with the file chooser main intercepts.
+    expect(showPicker("file")).toBe("field picker");
+
+    releasePickersToPerson(entry);
+    await settled();
+    expect(showPicker("date")).toBe("field picker");
+    expect(clickOpens("date")).toBe(true);
   });
 
   it("leave nothing on the page's global, and read as the page's own functions", async () => {

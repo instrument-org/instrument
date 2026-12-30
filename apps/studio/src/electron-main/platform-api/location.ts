@@ -3,7 +3,7 @@ import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
   type ApproximateLocation,
   ApproximateLocationSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { powerMonitor } from "electron";
 
 /** How long one lookup stands before the next asks again. */

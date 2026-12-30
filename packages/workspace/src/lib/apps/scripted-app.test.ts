@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -26,17 +27,18 @@ import { openPermissionAsks } from "../chat/asks";
 import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { noteMacAppAnswer } from "../permissions/macos";
+import { installMacosAccess } from "../permissions/macos-access";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMemoryAppsConfig } from "./memory-config";
 import {
   applyServedAppCatalog,
   builtInAppCatalogRevision,
   getAppCatalog,
   resetServedAppCatalog,
 } from "./catalog";
-import { readConnection } from "./connection";
 import { setUpFromDirectory } from "./set-up";
 import { registerInstalledApps } from "./step-probes";
 import { loadApp } from "./store";
@@ -162,7 +164,7 @@ describe("a served directory", () => {
 describe("a Mac app the directory has scripts for", () => {
   let scratch: string;
   let standIn: ReturnType<typeof macAppsStandIn>;
-  let config: ReturnType<typeof getWorkspaceConfig>;
+  let apps: WorkspaceAppsConfig;
 
   beforeAll(async () => {
     scratch = await mkdtemp(path.join(os.tmpdir(), "scripted-app-"));
@@ -173,7 +175,7 @@ describe("a Mac app the directory has scripts for", () => {
   });
 
   beforeEach(() => {
-    config = getWorkspaceConfig();
+    apps = createMemoryAppsConfig();
     standIn = macAppsStandIn(path.join(scratch, String(Date.now())), [
       {
         bundleId: TICKMARK.bundleId,
@@ -186,7 +188,6 @@ describe("a Mac app the directory has scripts for", () => {
   });
 
   afterEach(() => {
-    setWorkspaceConfig(config);
     registerInstalledApps(undefined);
     vi.unstubAllGlobals();
   });
@@ -197,15 +198,15 @@ describe("a Mac app the directory has scripts for", () => {
    */
   async function chatNamed(
     name: string,
-    more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
+    access: Parameters<typeof installMacosAccess>[0] = {},
   ) {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    const chatId = createMockChatConfig(ChatIdSchema.parse(name));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+    ({ apps } = services);
+    usePlaces({
       macAppsServer: standIn.launch,
-      ...more,
     });
+    onTestFinished(installMacosAccess(access));
     await mkdir(chatDir(chatId), { recursive: true });
     await mkdir(workDir(chatId), { recursive: true });
     const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
@@ -219,6 +220,7 @@ describe("a Mac app the directory has scripts for", () => {
         const bash = await createLocalBashEnv({
           chatId,
           role: "chat",
+          services,
           sessionId,
         });
         const asks: string[] = [];
@@ -254,7 +256,7 @@ describe("a Mac app the directory has scripts for", () => {
   it("is set up on its scripts, waiting on the app and then on the go-ahead", async () => {
     await chatNamed("scripted-app-set-up");
     registerInstalledApps(() => Promise.resolve(new Set()));
-    expect(await setUpFromDirectory({ slug: "tickmark" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "tickmark" })).toEqual({
       kind: "set-up",
       slug: "tickmark",
     });
@@ -267,12 +269,21 @@ describe("a Mac app the directory has scripts for", () => {
       runtime: "bundled",
       type: "mcp-local",
     });
-    expect((await readConnection("tickmark"))?.status).toBe("needs-steps");
+    expect((await apps.connections.get("tickmark"))?.status).toBe(
+      "needs-steps",
+    );
     registerInstalledApps(() =>
       Promise.resolve(new Set(["com.example.tickmark"])),
     );
-    await runAppTest({ signal: AbortSignal.timeout(5000), slug: app.slug });
-    expect((await readConnection("tickmark"))?.status).toBe("needs-approval");
+    await runAppTest({
+      apps,
+      personData: {},
+      signal: AbortSignal.timeout(5000),
+      slug: app.slug,
+    });
+    expect((await apps.connections.get("tickmark"))?.status).toBe(
+      "needs-approval",
+    );
     expect(standIn.calls()).toEqual([]);
   });
 
@@ -295,7 +306,7 @@ describe("a Mac app the directory has scripts for", () => {
 
   it("answers a chat's call with what the script printed, its values as argv", async () => {
     const chat = await chatNamed("scripted-app-call");
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     const tools = await chat.exec("instrument app tools tickmark");
     expect(tools.result.stdout).toContain("add_count");
     expect(tools.result.stdout).toContain("list_counters");
@@ -314,7 +325,7 @@ describe("a Mac app the directory has scripts for", () => {
     const chat = await chatNamed("scripted-app-refused", {
       macAppAccess: () => Promise.resolve("unknown"),
     });
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     standIn.refuse(["tickmark"]);
     const { asks, result } = await chat.exec(
       `instrument app call tickmark list_counters '{}'`,
@@ -335,7 +346,7 @@ describe("a Mac app the directory has scripts for", () => {
     const chat = await chatNamed("scripted-app-standing", {
       macAppAccess: () => Promise.resolve("denied"),
     });
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     const { asks, result } = await chat.exec(
       `instrument app call tickmark list_counters '{}'`,
     );

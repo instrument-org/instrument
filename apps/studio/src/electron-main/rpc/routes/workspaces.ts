@@ -29,7 +29,10 @@ import {
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
-import { iCloudDriveOffer } from "@/electron-main/lib/workspace-folder-check";
+import {
+  iCloudDriveOffer,
+  workspacePlaceConcern,
+} from "@/electron-main/lib/workspace-folder-check";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import {
   getResolvedWorkspace,
@@ -65,11 +68,12 @@ import {
   WorkspaceColorSchema,
   WorkspaceIdentitySchema,
   workspaceMachineDirOf,
-  workspacePlaceConcern,
-} from "@/electron-main/lib/workspaces";
+  samePath,
+  instrumentFolderUnchosen,
+  removeIfEmptySync,
+} from "@instrument-org/workspace/launch";
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
-import { samePath } from "@/electron-main/lib/path-identity";
 import { base, devOnly } from "@/electron-main/rpc/base";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -77,10 +81,6 @@ import {
   platformApiOrigin,
 } from "@/electron-main/platform-api/base-url";
 import { readBearerTokensIn } from "@/electron-main/stores/workspace/session";
-import {
-  instrumentFolderUnchosen,
-  removeIfEmptySync,
-} from "@instrument-org/workspace/electron";
 import { isStillSyncing } from "@/electron-main/lib/workspace-refusal";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { HOME_FOLDERS } from "@instrument-org/shared";
@@ -320,7 +320,11 @@ const remove = devOnly
     // say what is its own.
     const ownMachineDir = machineDirOwnedBy(getUserDataDir(), listing);
     if (listing.isReachable) {
-      await trashAndLocate(workspaceLayout(listing.path).dataDir);
+      // Gone already from a folder still there, which the Trash refuses.
+      const { dataDir } = workspaceLayout(listing.path);
+      if (fs.existsSync(dataDir)) {
+        await trashAndLocate(dataDir);
+      }
       removeFolderIfEmpty(listing.path);
     }
     // The sign-ins go with the workspace, so the platform session behind
@@ -679,7 +683,6 @@ const place = base
         placeWorkspace({
           dir: input.path,
           log: logger,
-          packaged: app.isPackaged,
           unplaced: run,
           userDataDir: getUserDataDir(),
         }),

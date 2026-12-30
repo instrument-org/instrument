@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { zoomAtom, zoomPickedAsTextSizeAtom } from "@/client/atoms/zoom";
 import {
   TextSizeExample,
@@ -11,10 +12,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import {
-  DEFAULT_ANSWER,
-  pressDefaultOnReturn,
-} from "@/client/components/ui/press-default";
 import { inPage } from "@/client/lib/page-zoom";
 import { APP_NAME } from "@instrument-org/shared";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -80,7 +77,6 @@ export function TextSizeIntro({
         closesForLink
         maxWidth={inPage(660)}
         onExitComplete={onExited}
-        onKeyDown={pressDefaultOnReturn}
         // The keyboard starts on the dialog itself, with nothing ringed.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -107,14 +103,9 @@ export function TextSizeIntro({
           />
           <TextSizeSlider onChange={setDragged} onSettle={apply} size={size} />
           <div className="mt-7 flex w-full justify-end">
-            <Button
-              {...DEFAULT_ANSWER}
-              onClick={close}
-              size="lg"
-              variant="brand"
-            >
+            <DefaultButton onClick={close} size="lg">
               Done
-            </Button>
+            </DefaultButton>
           </div>
           <DialogClose asChild>
             <Button

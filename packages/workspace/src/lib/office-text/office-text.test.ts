@@ -121,7 +121,7 @@ describe("readOfficeFile", () => {
       pastTheEnd: await refused(hello, { offset: 5 }),
     }).toMatchInlineSnapshot(`
       {
-        "cutShort": "\`./file\` could not be read: not a ZIP file. It may be damaged, or too large to read here: try it once in \`python\` (python-docx, python-pptx or openpyxl), and if that fails too, tell the user it needs to be sent or downloaded again.",
+        "cutShort": "\`./file\` could not be read: not a ZIP file. It may be damaged, or too large to read here: try it once in \`python\` (python-docx, python-pptx or openpyxl), and if that fails too, it needs to be sent or downloaded again.",
         "locked": "\`./file\` is locked with a password, so nothing in it can be read. Ask the user for a copy saved without one, or for the password: \`python\` with msoffcrypto-tool (from \`pip\`) unlocks a copy with it.",
         "noSlide": "\`./file\` has 1 slide, and no slide 9.",
         "notOffice": "\`./file\` is not a Word, PowerPoint or Excel file, whatever its name says. \`file './file'\` tells what it is, and \`unzip -l './file'\` lists what is in it if it is a ZIP.",

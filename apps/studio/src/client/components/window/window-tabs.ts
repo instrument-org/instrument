@@ -1,8 +1,14 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { atom, type Atom, useAtomValue, useSetAtom } from "jotai";
+import { atom, type Atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
-import { createContext, useCallback, useContext, useMemo } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+} from "react";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import {
   getTabRouter,
@@ -46,6 +52,7 @@ import {
 import { draftsAtom } from "@/client/drafts/store";
 import { type Draft } from "@/shared/drafts";
 import {
+  nextUpAfter,
   NO_OPENERS,
   type Opening,
   prunedOpeners,
@@ -60,9 +67,8 @@ import {
 } from "@/shared/window/tab-ops";
 import { openPictureKeys } from "@/shared/tab-pictures";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
-import { useIsGroupOpen } from "./open-groups";
+import { useIsGroupOpen, windowTabGroupsAtom } from "./open-groups";
 import { openLinkAddress } from "./open-link-address";
-import { standInTabsAtom } from "./stand-in-tabs";
 import {
   asksPartOf,
   matchScreen,
@@ -172,16 +178,14 @@ function sharingWith(was: WindowTabs, now: WindowTabs): WindowTabs {
     : shared;
 }
 
-/** The tabs this window shows, with its own links between them. */
-const storedTabsAtom = atom<WindowTabs>((get) => ({
-  ...get(shownTabsAtom),
-  openers: get(openersAtom),
-}));
-
-/** The window's tabs, to read; every change goes through `useWindowTabs`. */
-export const windowTabsAtom = atom(
-  (get) => get(standInTabsAtom) ?? get(storedTabsAtom),
-);
+/**
+ * The tabs this window shows, with its own links between them, to read;
+ * every change goes through `useWindowTabs`.
+ */
+export const windowTabsAtom = atom<WindowTabs>((get) => {
+  const shown = get(shownTabsAtom);
+  return { ...shown, openers: prunedOpeners(get(openersAtom), shown.tabs) };
+});
 
 /**
  * The window's tabs as a group drawn out of sight reads them, where one is
@@ -256,14 +260,10 @@ export const glintingNewChatTabsAtom = atom(NO_GLINTS);
 /**
  * One change to the tabs, by its name (`tab-ops.ts`), applied to them as they
  * are at that moment with the group on screen as it is then. Answers what
- * the change answers; nothing over a picture of a window.
+ * the change answers.
  */
 const applyAtom = atom(null, (get, set, command: TabCommand): unknown => {
-  // A picture of a window changes nothing.
-  if (get(standInTabsAtom) !== undefined) {
-    return undefined;
-  }
-  const current = get(storedTabsAtom);
+  const current = get(windowTabsAtom);
   const onScreen = get(groupOnScreenAtom);
   const { state: next, value } = applyTabCommand(
     current,
@@ -351,6 +351,71 @@ export function useWindowTabsChange(): TabsChange {
       apply({ args, op }) as never,
     [apply],
   );
+}
+
+/**
+ * Carries this window's links between its tabs (`TabOpeners`) through what
+ * main changes for an agent, which knows none of them: a page that opened up
+ * on a side is linked to the tab it came up over, and where the tab up on a
+ * side closed, the one it came up over is up again.
+ */
+export function useAgentTabLinks() {
+  const store = useStore();
+  const change = useWindowTabsChange();
+  useEffect(() => {
+    let last = store.get(windowTabsAtom);
+    return store.sub(windowTabsAtom, () => {
+      const was = last;
+      const now = store.get(windowTabsAtom);
+      last = now;
+      if (
+        was.activeByGroup === now.activeByGroup &&
+        was.besideByGroup === now.besideByGroup
+      ) {
+        return;
+      }
+      // A change of the window's own has said what is linked to what by here.
+      const { openers: own } = store.get(openersAtom);
+      for (const group of store.get(windowTabGroupsAtom) ?? []) {
+        const before = groupLayoutOf(was, group).sides;
+        for (const { tabs, up } of groupLayoutOf(now, group).sides) {
+          const over = before.find((side) =>
+            tabs.some((tab) => tab.id === side.up),
+          )?.up;
+          if (
+            up !== undefined &&
+            over !== undefined &&
+            own[up] === undefined &&
+            !was.tabs.some((tab) => tab.id === up)
+          ) {
+            change("linkedOver", up, over);
+          }
+        }
+        const isThere = (tab: { id: string }) =>
+          tabsIn(now, group).some((each) => each.id === tab.id);
+        for (const { tabs, up } of before) {
+          const link = up === undefined ? undefined : was.openers?.openers[up];
+          if (
+            up === undefined ||
+            link === undefined ||
+            own[up] !== link ||
+            isThere({ id: up })
+          ) {
+            continue;
+          }
+          const left = tabs.filter((tab) => tab.id === up || isThere(tab));
+          const next = nextUpAfter(
+            left,
+            up,
+            prunedOpeners(was.openers ?? NO_OPENERS, left),
+          );
+          if (next !== undefined) {
+            change("raiseTab", next.id);
+          }
+        }
+      }
+    });
+  }, [change, store]);
 }
 
 /**
@@ -662,13 +727,15 @@ export function useWindowTabs() {
       run("selectShowing", href) ?? false,
     /**
      * Opens a screen at an address in a group (the group on screen, unless
-     * one is named): up at once when that group is on screen or when asked,
-     * and otherwise behind whatever it has up.
+     * one is named): up at once when that group is on screen, unless it is
+     * to wait (`behind`), or when asked, and otherwise behind whatever it
+     * has up.
      */
     openScreen: (
       to: string,
       {
         after,
+        behind = false,
         group,
         id: given,
         from,
@@ -677,6 +744,7 @@ export function useWindowTabs() {
       }: {
         /** The tab it opens right after, on that tab's side. */
         after?: string;
+        behind?: boolean;
         group?: string;
         /** The tab's id, for one the strip already draws by it: a file held over it. */
         id?: string;
@@ -692,6 +760,7 @@ export function useWindowTabs() {
       }
       return run("openScreen", {
         ...(after === undefined ? {} : { after }),
+        ...(behind ? { behind } : {}),
         ...(from === undefined ? {} : { from }),
         ...(group === undefined ? {} : { group }),
         href,
@@ -814,7 +883,7 @@ export function useWindowTabs() {
         behind = false,
         from,
       }: {
-        /** At the end of the side of the tab `from` names, else of the side with the keyboard, linked to no tab: a bookmark's (`OpenFrom` `bookmark`). */
+        /** At the end of the side of the tab `from` names, else of the side with the keyboard: a bookmark's (`OpenFrom` `bookmark`). */
         atEnd?: boolean;
         behind?: boolean;
         /** The tab it was asked from, which it opens right after; left out, it was asked of the window, and opens after the tab up. */
@@ -857,11 +926,15 @@ export function useWindowTabs() {
     startedOver: (id: string) => {
       run("startedOver", id);
     },
+    /** A tab brought up by anything but the person's own pick of it in its strip, which a close goes back from (`arriveAt`). */
+    arriveAt: (id: string, options: { keepsKeyboard?: boolean } = {}) => {
+      run("arriveAt", id, options);
+    },
     /** One tab up on its side, the keyboard staying where it is (`raiseTab`). */
     raise: (id: string) => {
       run("raiseTab", id);
     },
-    /** One tab up in its group, with the keyboard, where it was not the person's pick of it (`selectTab`). */
+    /** One tab up in its group, with the keyboard, where nobody asked for it: a copy as its original stood, a drag drawing what it would do (`selectTab`). */
     bringUp: (id: string) => {
       run("selectTab", id);
     },

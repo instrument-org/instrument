@@ -9,6 +9,7 @@ import {
   expect,
   it,
   onTestFinished,
+  vi,
 } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -16,10 +17,11 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { forgetApps, seedApp } from "../test/helpers/seed-app";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { brokenLinksIn } from "./broken-links";
 import { projectsStore, writeProjectRecords } from "./chat/project-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 const REFERENCE = `# Instrument reference
 
@@ -43,11 +45,11 @@ describe("brokenLinksIn", () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "broken-links-"));
+    await writeWorkspaceRecord(root);
     chatRoot = path.join(root, "work", "links-chat");
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
     const systemSkills = path.join(root, "system-skills");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),
       rootDir: WorkspaceDirSchema.parse(root),
       systemSkillsDir: AbsolutePathSchema.parse(systemSkills),
@@ -162,6 +164,25 @@ describe("brokenLinksIn", () => {
         )
       ).map(({ link }) => link),
     ).toEqual(["instrument://app/plotwise.tools"]);
+  });
+
+  it("reads a file link by the app's address from home and from its drive", async () => {
+    const home = vi.spyOn(os, "homedir").mockReturnValue(root);
+    // The link form of a path: a slash before a Windows drive letter.
+    const report = path.join(chatRoot, "sales", "report.md");
+    const linkPath = `/${report.replaceAll("\\", "/")}`.replace(/^\/+/, "/");
+    try {
+      expect(
+        await check(
+          [
+            "[home](instrument://file/~/work/links-chat/sales/report.md)",
+            `[drive](instrument://file${linkPath})`,
+          ].join("\n"),
+        ),
+      ).toEqual([]);
+    } finally {
+      home.mockRestore();
+    }
   });
 
   it("says when a link opens nothing for its shape rather than its file", async () => {

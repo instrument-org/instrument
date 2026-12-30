@@ -1,6 +1,6 @@
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
-import { rpcClient } from "@/client/rpc/client";
+import { onHostRun, rpcClient } from "@/client/rpc/client";
 import { FolderRow, OUTLINED_ROW_CLASS } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
@@ -301,13 +301,19 @@ function PermissionAskCard({
   // The look runs on the computer the card belongs to, where the prompt is.
   const looks = asking && ask.here;
   const look = useEffectEvent(() => {
-    if (looks) {
-      retry.mutate({ askId: ask.id, id: chatId });
-    }
+    retry.mutate({ askId: ask.id, id: chatId });
   });
   useEffect(() => {
+    if (!looks) {
+      return;
+    }
     // Once a card starts asking; the look waits as long as the prompt does.
     look();
+    // It ends with the run of the workspace's host it was made in, while the
+    // prompt stays up, so the next run looks again.
+    return onHostRun(() => {
+      look();
+    });
   }, [looks, ask.id]);
   // Another computer's card, which this one can't answer: what it waits on
   // there, in place of the answers.
@@ -325,10 +331,10 @@ function PermissionAskCard({
   // The box beside the answers: on a folder, app or location card it keeps either
   // answer for every chat, and on a card for one file directly in the home
   // folder it widens a yes to the whole home folder, for a person tired of
-  // being asked file by file. Left off a folder of sign-ins, so nobody keeps
-  // one open with a stray click.
+  // being asked file by file. Left off a folder of sign-ins, which is opened to
+  // one chat at a time.
   const [boxChecked, setBoxChecked] = useState(false);
-  const box = holds
+  const box = ask.holdsSignIns
     ? undefined
     : ask.file
       ? "Allow the whole home folder"
@@ -423,6 +429,7 @@ function PermissionAskCard({
         dismiss={letGo}
         done={choice("allowed")}
         elsewhere={elsewhere}
+        place={stack.length > 1 ? `1 of ${stack.length}` : undefined}
         skip={choice("declined")}
       />
     );
@@ -461,7 +468,7 @@ function PermissionAskCard({
                 ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
                   `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
                 : isFolder
-                  ? `Instrument needs access to ${name} to finish your task.`
+                  ? `Instrument needs access to ${name} to continue.`
                   : `${macAppPermission(name).turnOn}.`)}
           </ChatBoxLine>
         ) : null}
@@ -533,7 +540,7 @@ function PermissionAskCard({
         {holds ? <AskWarning>{holds}</AskWarning> : null}
         {ask.failed && !ask.answered ? (
           <AskWarning title={ask.failed.message}>
-            {`Error applying your answer on ${ask.computer}. Please try again.`}
+            {`Couldn’t apply your answer on ${ask.computer}. Please try again.`}
           </AskWarning>
         ) : null}
         {ask.away && !ask.answered ? (
@@ -1133,6 +1140,7 @@ function PageWaitCard({
   dismiss,
   done,
   elsewhere,
+  place,
   skip,
 }: {
   ask: Ask;
@@ -1140,6 +1148,8 @@ function PageWaitCard({
   dismiss: Omit<Parameters<typeof AnswerButton>[0], "children">;
   done: Omit<Parameters<typeof AnswerButton>[0], "children">;
   elsewhere: string | undefined;
+  /** Where it is among several cards waiting ("1 of 5"). */
+  place: string | undefined;
   skip: Omit<Parameters<typeof AnswerButton>[0], "children">;
 }) {
   const windowTabs = useWindowTabs();
@@ -1161,7 +1171,7 @@ function PageWaitCard({
     }
     const id = tab?.id ?? ask.target;
     if (appWindow?.showTab?.(id) !== true) {
-      windowTabs.select(id);
+      windowTabs.arriveAt(id);
     }
   };
   // Whether the page is on screen now: its group is, and its side has it up.
@@ -1208,7 +1218,14 @@ function PageWaitCard({
           onClick={showPage}
           type="button"
         >
-          <span className="text-sm font-medium">{title}</span>
+          <span className="flex items-baseline justify-between gap-x-3">
+            <span className="min-w-0 text-sm font-medium">{title}</span>
+            {place ? (
+              <span className="shrink-0 text-xs text-faint-foreground tabular-nums">
+                {place}
+              </span>
+            ) : null}
+          </span>
           {asker?.reason ? (
             <span className="text-[13px] text-muted-foreground">
               {asker.reason}
@@ -1261,6 +1278,7 @@ function PageWaitCard({
         type="button"
       >
         <ChatBoxHead
+          end={place}
           icon={
             <PageFavicon
               className="size-4.5"

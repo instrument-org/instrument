@@ -13,7 +13,7 @@ import { hostPathWithin } from "../host-path";
 import { removeEntrySync } from "../move-entry";
 import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { dotEntriesIn } from "./disk";
 import {
   appEnv,
@@ -23,17 +23,9 @@ import {
   toolCaches,
 } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
-import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
+import { type NativeReach, reachesSshKeys } from "./reach";
 
 const BWRAP = "/usr/bin/bwrap";
-
-/**
- * How many deleted chats a command's sandbox closes, two folders each.
- * bubblewrap makes every mount again for each command, reading the ones
- * before it as it goes: this many add about 50 ms to a command's start, and
- * three times as many about 250.
- */
-const DELETED_CHATS_CLOSED = 100;
 
 /**
  * A step inside the sandbox that closes every file descriptor the command
@@ -114,6 +106,58 @@ export function bwrapAvailable(): boolean {
   return bwrapState() === "works";
 }
 
+/** A folder or file bubblewrap mounts, and what a program may do there. */
+type Entry = {
+  access: "none" | "read" | "write";
+  depth: number;
+  path: string;
+  /** Which of two at one depth mounts over the other, the higher. */
+  rank: number;
+  /** Where `path` leads, which is where it is bound. */
+  real: string;
+};
+
+/**
+ * The folders between a closed or read-only place and the writable folder it
+ * is in, each bound writable where it is. The place is held only where its
+ * rule names it, and renaming a folder above it would carry it out from
+ * under the rule for every later command. The kernel refuses to rename or
+ * remove a folder something is mounted on, but not one with a mount further
+ * in. What is in them can be changed as before, though a move between one
+ * and a folder outside it is one between two mounts, which `mv` makes a copy.
+ */
+function heldInPlace(entries: readonly Entry[]): Entry[] {
+  const bound = new Map(entries.map((entry) => [entry.real, entry]));
+  const held = new Map<string, Entry>();
+  for (const place of entries) {
+    if (place.access === "write") {
+      continue;
+    }
+    const between: string[] = [];
+    let folder = path.dirname(place.real);
+    while (
+      !bound.has(folder) &&
+      !held.has(folder) &&
+      folder !== path.dirname(folder)
+    ) {
+      between.push(folder);
+      folder = path.dirname(folder);
+    }
+    if (held.has(folder) || bound.get(folder)?.access === "write") {
+      for (const real of between) {
+        held.set(real, {
+          access: "write",
+          depth: depthOf(real),
+          path: real,
+          rank: place.rank,
+          real,
+        });
+      }
+    }
+  }
+  return [...held.values()];
+}
+
 /**
  * bubblewrap's arguments for the rules: the whole system as it is, the home
  * folder read-only, then each rule's folder bound over it from shallow to
@@ -139,18 +183,10 @@ export function bwrapArgs(
       appEnv.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.() ?? 0}`,
   },
 ): string[] {
-  const { home, dangerouslyAllowEveryFolder } = reach.rules;
-  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
-  type Access = "none" | "read" | "write";
-  const entries: {
-    access: Access;
-    depth: number;
-    path: string;
-    rank: number;
-    real: string;
-  }[] = [];
+  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const entries: Entry[] = [];
   const added = new Set<string>();
-  const add = (target: string, access: Access, rank: number) => {
+  const add = (target: string, access: Entry["access"], rank: number) => {
     const key = `${access}:${target}`;
     if (!added.has(key)) {
       added.add(key);
@@ -245,7 +281,10 @@ export function bwrapArgs(
     (a, b) => a.depth - b.depth || a.rank - b.rank,
   );
   const lastFor = new Map(sorted.map((entry) => [entry.path, entry]));
-  const ordered = sorted.filter((entry) => lastFor.get(entry.path) === entry);
+  const kept = sorted.filter((entry) => lastFor.get(entry.path) === entry);
+  const ordered = [...kept, ...heldInPlace(kept)].toSorted(
+    (a, b) => a.depth - b.depth || a.rank - b.rank,
+  );
   // A tool's cache or the chat's own folder that is not there yet is made
   // before it is bound, so a first run on a new computer can write it: an
   // unbound folder would stay read-only with the home folder around it. So
@@ -304,10 +343,6 @@ export function bwrapArgs(
   const mounted = new Set<string>();
   const passedThrough = new Set<string>();
   const shut = new Set<string>();
-  const isShut = (real: string): boolean =>
-    shut.has(real) ||
-    (real !== path.dirname(real) && isShut(path.dirname(real)));
-  const opened = ordered.filter(({ access }) => access !== "none");
   const madeOnTheWay = new Set<string>();
   // The folders between `real` and a closed folder passed through around it,
   // made searchable and no more where bubblewrap would make them listable.
@@ -352,7 +387,10 @@ export function bwrapArgs(
     // A closed place in a folder closed with nothing open in it is closed
     // with it. bubblewrap would have to make what stands in for it in that
     // folder's empty one, which is read-only, and would start nothing.
-    if (entry.access === "none" && isShut(real)) {
+    if (
+      entry.access === "none" &&
+      [...shut].some((folder) => hostPathWithin(folder, real) !== null)
+    ) {
       continue;
     }
     args.push(...onTheWay(real));
@@ -369,8 +407,9 @@ export function bwrapArgs(
       // what opens in it: a program naming anything else there finds it
       // missing. Where each really is, since that is where it is bound: a
       // folder named through a link can open inside this one.
-      const opensInside = opened.some(
+      const opensInside = ordered.some(
         (other) =>
+          other.access !== "none" &&
           other.depth > entry.depth &&
           hostPathWithin(real, other.real) !== null,
       );
@@ -404,7 +443,7 @@ export function bwrapArgs(
  */
 function unreadableFile(): string {
   const file = path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox,
+    runtimeLayout(workspacePlaces().runtimeDir).sandbox,
     "closed-file",
   );
   let found: Stats | undefined;

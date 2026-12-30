@@ -206,6 +206,30 @@ describe("ProjectDialog", () => {
     });
   });
 
+  it("leaves a name changed elsewhere while it was open", async () => {
+    const onChange = vi.fn(() => Promise.resolve());
+    const dialog = (name: string) => (
+      <ProjectDialog
+        mode="edit"
+        onChange={onChange}
+        onDelete={vi.fn()}
+        onInstructions={vi.fn()}
+        onOpenChange={vi.fn()}
+        open
+        otherNames={[]}
+        project={{ id: "prj_1", name }}
+      />
+    );
+    const { rerender } = renderWithProviders(dialog("Garden"));
+    rerender(dialog("Garden 2027"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add folder…" }));
+    await screen.findByLabelText("Users › me › Garden");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onChange).toHaveBeenCalledWith({ folders: [{ path: GARDEN }] });
+  });
+
   it("renames a project with no color of its own without giving it one", async () => {
     const { onChange } = editing({ name: "Garden" });
 

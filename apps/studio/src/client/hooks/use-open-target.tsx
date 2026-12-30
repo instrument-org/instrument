@@ -14,7 +14,8 @@ import {
 } from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
-import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
+import { askFileInfoAtom } from "@/client/components/window/file-info-asks";
+import { lookAtAtom } from "@/client/components/window/look-at";
 import { chatOfHref, matchScreen } from "@/shared/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { copyableOf, isWebPage, type OpenTarget } from "@/shared/open-target";
@@ -572,14 +573,15 @@ function placeRuns(
 /**
  * What the rows a file or folder has on any menu outside Files do, by where
  * it is on this computer (`where`, worked out when a row is picked): Preview
- * over the window, Info at its corner, Show in Files, the system's file
- * manager where the window has Files of its own, Copy Path and, on a Mac,
- * Share. Preview and Info only in a window with places of its own, where the
- * panel and the card are drawn.
+ * over the window, Info at the corner of the tab the menu is in, Show in
+ * Files, the system's file manager where the window has Files of its own, Copy
+ * Path and, on a Mac, Share. Preview and Info only in a window with places of
+ * its own, where the panel and the card are drawn.
  */
 export function useFileRowRuns() {
   const store = useStore();
   const appWindow = useContext(WindowContext);
+  const from = useContext(GroupTabContext)?.id;
   return (
     where: () => Promise<string> | string,
     kind: "file" | "folder",
@@ -610,7 +612,7 @@ export function useFileRowRuns() {
       ...(appWindow
         ? {
             info: act((hostPath) => {
-              store.set(fileInfoAtAtom, { hostPath, kind });
+              store.set(askFileInfoAtom, { from, hostPath, kind });
             }),
             preview: act((hostPath) => {
               store.set(

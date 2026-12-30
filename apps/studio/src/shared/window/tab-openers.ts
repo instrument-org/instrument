@@ -16,6 +16,8 @@ export interface TabOpeners {
 }
 
 interface TabOpener {
+  /** One that came up in front of its opener, the tab the person was on, which a close goes back to. */
+  front?: true;
   /** A new tab's, which holds only until the person switches away from it. */
   once?: true;
   opener: string;
@@ -30,8 +32,9 @@ interface TabSource {
 /**
  * Why the person opened a tab: a link followed from a tab, a copy of a tab or
  * something asked of the window while a tab was up (`asked`), or a new tab of
- * their own. Back returns only along a link. An open with no reason (an
- * agent's, a drop, a reopen) is linked to nothing.
+ * their own. Back returns only along a link. An open with no reason (a
+ * bookmark's, an agent's, a drop) is as one `asked` in front, and behind is
+ * linked to nothing.
  */
 export type Opening =
   | { reason: "asked" | "link"; tab?: string }
@@ -45,9 +48,10 @@ export function addressOfTab(tab: WindowTab): string | undefined {
 }
 
 /**
- * The tab up on a side once the one at `id` goes: the nearest it opened, else
- * the nearest opened from where it was, right before left in both; else the
- * one it was opened from, else its right neighbor, else its left.
+ * The tab up on a side once the one at `id` goes: the nearest it opened; else
+ * the one it came up in front of; else the nearest opened from where it was,
+ * right before left in both; else the one it was opened from, else its right
+ * neighbor, else its left.
  */
 export function nextUpAfter(
   side: readonly WindowTab[],
@@ -62,12 +66,13 @@ export function nextUpAfter(
   const outward = [...side.slice(at + 1), ...side.slice(0, at).toReversed()];
   const openedFrom = (key: string) =>
     outward.find((tab) => openers[tab.id]?.opener === key);
-  const opener = openers[closing.id]?.opener;
+  const link = openers[closing.id];
+  const opener = link && outward.find((tab) => tab.id === link.opener);
   return (
     openedFrom(closing.id) ??
-    (opener === undefined
-      ? undefined
-      : (openedFrom(opener) ?? outward.find((tab) => tab.id === opener))) ??
+    (link?.front === true ? opener : undefined) ??
+    (link && openedFrom(link.opener)) ??
+    opener ??
     outward[0]
   );
 }
@@ -99,13 +104,20 @@ export function lastOpenedFrom(
   return last;
 }
 
-/** With every opener on a side forgotten: the person started on something else. */
+/**
+ * With every opener on a side forgotten: the person started on something
+ * else. `keepsFront` leaves those of the tabs that came up in front, which
+ * still go back to the tab the person was on.
+ */
 export function forgetOpeners(
   links: TabOpeners,
   side: readonly WindowTab[],
+  { keepsFront = false }: { keepsFront?: boolean } = {},
 ): TabOpeners {
   const keys = new Set(side.map((tab) => tab.id));
-  const kept = Object.entries(links.openers).filter(([key]) => !keys.has(key));
+  const kept = Object.entries(links.openers).filter(
+    ([key, { front }]) => !keys.has(key) || (keepsFront && front === true),
+  );
   return kept.length === Object.keys(links.openers).length
     ? links
     : { ...links, openers: Object.fromEntries(kept) };
@@ -135,7 +147,10 @@ export function switchedTabs(
 }
 
 /** A tab closed or taken off its side: what it opened is its opener's. */
-export function handOnOpener(links: TabOpeners, gone: WindowTab): TabOpeners {
+export function handOnOpener(
+  links: TabOpeners,
+  gone: { id: string },
+): TabOpeners {
   const key = gone.id;
   const opener = links.openers[key]?.opener;
   const openers = Object.fromEntries(
@@ -152,6 +167,23 @@ export function handOnOpener(links: TabOpeners, gone: WindowTab): TabOpeners {
     }),
   );
   return { ...links, openers };
+}
+
+/**
+ * A tab that was open came up in front of another on its side, by anything
+ * but the person's own pick of it, so a close goes back to that one. What was
+ * opened from it before is its opener's.
+ */
+export function cameUpOver(
+  links: TabOpeners,
+  tab: WindowTab,
+  up: WindowTab,
+): TabOpeners {
+  const { openers, sources } = handOnOpener(links, tab);
+  return {
+    openers: { ...openers, [tab.id]: { front: true, opener: up.id } },
+    sources,
+  };
 }
 
 /** A tab just opened on a side, linked to what it opened from. */
@@ -181,7 +213,9 @@ export function withOpened(
 ): TabOpeners {
   const key = tab.id;
   // One in front starts a task of its own, as Chromium has it.
-  const kept = isFront ? forgetOpeners(links, side) : links;
+  const kept = isFront
+    ? forgetOpeners(links, side, { keepsFront: true })
+    : links;
   const opener = isFront ? up : source;
   const at = linkedFrom && addressOfTab(linkedFrom);
   return {
@@ -192,6 +226,7 @@ export function withOpened(
             ...kept.openers,
             [key]: {
               opener: opener.id,
+              ...(isFront ? { front: true } : {}),
               ...(opening.reason === "newTab" ? { once: true } : {}),
             },
           },
@@ -202,22 +237,26 @@ export function withOpened(
   };
 }
 
-/** With links of tabs no longer open dropped. */
+/** With links of tabs no longer open dropped, what each opened handed on to its opener (`handOnOpener`). */
 export function prunedOpeners(
   links: TabOpeners,
   tabs: readonly WindowTab[],
 ): TabOpeners {
   const open = new Set(tabs.map((tab) => tab.id));
-  const isOpen = ([key]: [string, unknown]) => open.has(key);
-  const openers = Object.entries(links.openers).filter(isOpen);
-  const sources = Object.entries(links.sources).filter(isOpen);
-  return openers.length === Object.keys(links.openers).length &&
+  const gone = Object.entries(links.openers)
+    .flatMap(([key, { opener }]) => [key, opener])
+    .filter((id) => !open.has(id));
+  const { openers } = gone.reduce(
+    (left, id) => handOnOpener(left, { id }),
+    links,
+  );
+  const sources = Object.entries(links.sources).filter(([key]) =>
+    open.has(key),
+  );
+  return gone.length === 0 &&
     sources.length === Object.keys(links.sources).length
     ? links
-    : {
-        openers: Object.fromEntries(openers),
-        sources: Object.fromEntries(sources),
-      };
+    : { openers, sources: Object.fromEntries(sources) };
 }
 
 function withoutOpener(links: TabOpeners, key: string): TabOpeners {

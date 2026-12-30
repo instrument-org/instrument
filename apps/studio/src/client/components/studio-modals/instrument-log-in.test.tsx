@@ -47,15 +47,17 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
     },
-    chatgptAccount: {
-      live: { status: live("chatgpt", () => ({ accounts: [] })) },
-    },
     claudeAccount: { live: { status: live("claude", () => account.claude) } },
-    grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
-    preferences: {
-      live: { storedDefaultModelURI: live("defaultModel", () => null) },
+    workspace: {
+      models: {
+        live: { storedDefaultModelURI: live("defaultModel", () => null) },
+      },
+      grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
+      chatgptAccount: {
+        live: { status: live("chatgpt", () => ({ accounts: [] })) },
+      },
+      providerConfig: { live: { list: live("keys", () => account.keys) } },
     },
-    providerConfig: { live: { list: live("keys", () => account.keys) } },
   }),
 }));
 vi.mock("@/client/components/connect-button", () => ({

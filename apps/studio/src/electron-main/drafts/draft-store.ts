@@ -10,6 +10,7 @@ import {
   type DraftUnstageRequest,
   claimTook,
   isOnItsWay,
+  withoutCopies,
 } from "@/shared/drafts";
 import {
   DRAFT_FILE_NAME,
@@ -17,11 +18,13 @@ import {
   type DraftOnDisk,
   draftsFolderDir,
   draftFolderItemAt,
+  isDraftFileName,
   isEmptyDraft,
   isSystemClutter,
   makeDraftFolder,
   namedByOtherDrafts,
   parseDraftFile,
+  pastedFileOf,
   readDrafts,
   removeDraft,
   removeSentFromDraft,
@@ -33,7 +36,8 @@ import {
   writeDraftFile,
 } from "@instrument-org/workspace/drafts";
 import { isStorageFullError } from "@instrument-org/workspace/disk-space";
-import { watchFolder } from "@instrument-org/workspace/electron";
+import { watchFolder } from "@instrument-org/workspace/files";
+import { isWorkspaceThereSync } from "@instrument-org/workspace/workspace-files";
 import ms from "ms";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -43,6 +47,7 @@ import { z } from "zod";
 import { logger } from "../lib/electron-logger";
 import { draftFileOf, draftOf, withFolderOf } from "./draft-record";
 import { freeNameIn } from "./free-name";
+import { IdSchema, StagedFileSchema, writeStagedFile } from "./staged-file";
 
 /**
  * How often a workspace a phone has used reads its drafts folder whatever
@@ -55,20 +60,9 @@ export const PHONE_DRAFTS_RECHECK_MS = ms("15 seconds");
 /** How long after a draft could not be written it is written again. */
 export const UNSAVED_RETRY_MS = ms("5 seconds");
 
-/** An id a window made, which one draft or one pasted item is known by. */
-const IdSchema = z.string().regex(/^[\w-]+$/);
-
-/** Bytes pasted into a draft, named by a file's own name and never a path. */
-const StageRequestSchema = z.object({
-  content: z.string(),
+/** Bytes pasted into a draft, or a file to copy into it. */
+const StageRequestSchema = StagedFileSchema.extend({
   draftId: IdSchema,
-  itemId: IdSchema,
-  name: z
-    .string()
-    .min(1)
-    .refine(
-      (name) => name === path.basename(name) && name !== "." && name !== "..",
-    ),
 }) satisfies z.ZodType<DraftStageRequest>;
 
 /** A file the app wrote into one draft's folder, by its name there and the hash of its bytes as written. */
@@ -131,7 +125,7 @@ export function createDraftStore({
 }: {
   /** This computer's device id, written as the `sender` of each draft it sends. */
   deviceId: string;
-  /** Called with the drafts each time they change, from a window or from disk. */
+  /** Called with the drafts each time they change, from a window or from disk, or one is saved late. */
   onChange: (snapshot: DraftsSnapshot) => void;
   /** Called when a draft or a paste finds no room on the disk. */
   onDiskFull: () => void;
@@ -153,6 +147,11 @@ export function createDraftStore({
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
   const finished = new Set<string>();
+  /**
+   * The drafts thrown away while the workspace was away, by id: their files
+   * are taken away once it is back.
+   */
+  const thrownAway = new Set<string>();
   /** What each draft taken away said, by id, which tells a copy of it that says something else. */
   const lastWords = new Map<string, string>();
   /** The copies of drafts on their way to the Trash, by file, which a look passes over. */
@@ -168,6 +167,10 @@ export function createDraftStore({
   const acks: Record<string, number> = {};
   /** By draft and pasted item: where its bytes were written, so a second stage of one item writes over the first. */
   const staged = new Map<string, string>();
+  /** The staged items being written, by draft and item. */
+  const writing = new Map<string, Promise<{ path: string; size: number }>>();
+  /** When the last copy into each draft's folder was whole, by the draft's id. */
+  const copiedAt = new Map<string, number>();
   /** Files moved into drafts so far, which numbers each one's key in `staged`. */
   let movedCount = 0;
   /** Every file holding each draft, as the latest look at the folder found them. */
@@ -221,13 +224,26 @@ export function createDraftStore({
 
   /**
    * A draft taken in from its file and its folder, still on its way where a
-   * window here has it on its way. Where only the folder changed, the draft
-   * is the one this store has, with what the folder has now.
+   * window here has it on its way. Where only the folder changed, or this
+   * store has words that are not saved yet, the draft is the one this store
+   * has, with what the folder has now.
    */
   const takeIn = (entry: DraftOnDisk, read = draftOf(entry, rootDir)) => {
     const id = entry.draft.id;
     const text = textOf(entry.draft);
     const known = onDisk.get(id);
+    const unsavedDraft = unsaved.has(id)
+      ? drafts.find((draft) => draft.id === id)
+      : undefined;
+    if (
+      unsavedDraft !== undefined &&
+      (known?.file !== entry.file || known.text !== text)
+    ) {
+      writeOver(entry, withFolderOf(unsavedDraft, read, entry.dir), {
+        keepFile: known?.text !== text,
+      });
+      return;
+    }
     onDisk.set(id, {
       dir: entry.dir,
       file: entry.file,
@@ -242,12 +258,54 @@ export function createDraftStore({
     const taken =
       known?.file === entry.file && known.text === text
         ? withFolderOf(current, read, entry.dir)
-        : read;
+        : {
+            ...read,
+            // Only this store knows of these, which no file says.
+            ...(current.copying && { copying: current.copying }),
+          };
     const next =
       sending.has(id) && current.send !== undefined && isOnItsWay(current)
         ? { ...taken, send: current.send }
         : taken;
     drafts = drafts.map((draft) => (draft.id === id ? next : draft));
+  };
+
+  /**
+   * A draft with words only this store has, written where its file is. With
+   * `keepFile`, for a file with words of its own, that one first gets a
+   * conflict copy's name beside it, as a sync engine would leave it, and its
+   * own name back where the draft could not be written.
+   */
+  const writeOver = (
+    { dir, file }: DraftOnDisk,
+    draft: Draft,
+    { keepFile }: { keepFile: boolean },
+  ) => {
+    const { id } = draft;
+    const known = onDisk.get(id);
+    const copy = path.join(dir, freeNameIn(dir, path.basename(file)));
+    try {
+      if (keepFile) {
+        fs.renameSync(file, copy);
+        changes += 1;
+      }
+      // No text, so the write is made whatever the file said.
+      onDisk.set(id, { dir, file, folder: folderKeyOf(draft), text: "" });
+      drafts = drafts.map((entry) => (entry.id === id ? draft : entry));
+      write(draft, { force: false });
+      if (unsaved.has(id)) {
+        if (known === undefined) {
+          onDisk.delete(id);
+        } else {
+          onDisk.set(id, known);
+        }
+        if (keepFile) {
+          fs.renameSync(copy, file);
+        }
+      }
+    } catch (error) {
+      logger.error(`Could not keep both copies of draft ${id}`, error);
+    }
   };
 
   /**
@@ -285,14 +343,22 @@ export function createDraftStore({
     }
   };
 
-  /** A draft's file brought up to date, made where there is something to keep or `force` asks for one. */
+  /**
+   * A draft's file brought up to date, made where there is something to keep
+   * or `force` asks for one. Nothing is written while the workspace is away
+   * (a disk unplugged, its folder moved): the file would be in a folder the
+   * app made at the old path, and the draft read as it was before once the
+   * workspace is back.
+   */
   const write = (draft: Draft, { force }: { force: boolean }) => {
     try {
       if (!onDisk.has(draft.id)) {
         const file = draftFileOf(draft, { dir: undefined, rootDir });
         if (!force && isEmptyDraft(file)) {
+          unsaved.delete(draft.id);
           return undefined;
         }
+        refuseWhileAway(draftsFolderDir(rootDir));
         // A draft no look or write of this store has put on disk is in no
         // folder yet.
         const made = makeDraftFolder({ draft: file, rootDir, timeZone });
@@ -323,11 +389,19 @@ export function createDraftStore({
     }
   };
 
+  /** Throws where writing in `dir` would make it in a workspace that is away. */
+  const refuseWhileAway = (dir: string) => {
+    if (!fs.existsSync(dir) && !isWorkspaceThereSync(rootDir)) {
+      throw new Error(`The workspace is not at ${rootDir}`);
+    }
+  };
+
   /** Writes each draft whose last write failed, and again later those that fail again. */
   const saveUnsaved = () => {
     clearTimeout(retry);
     retry = undefined;
     const before = drafts;
+    const waiting = unsaved.size;
     refresh(unsaved);
     for (const id of unsaved) {
       const draft = drafts.find((entry) => entry.id === id);
@@ -337,7 +411,7 @@ export function createDraftStore({
         write(draft, { force: false });
       }
     }
-    if (drafts !== before) {
+    if (drafts !== before || unsaved.size < waiting) {
       onChange(snapshot());
     }
   };
@@ -350,6 +424,7 @@ export function createDraftStore({
     const file = draftFileOf(draft, { dir: known.dir, rootDir });
     const text = textOf(file);
     if (known.text !== text) {
+      refuseWhileAway(known.dir);
       writeDraftFile(known.file, file);
       changes += 1;
     }
@@ -374,8 +449,16 @@ export function createDraftStore({
     const id = draft.id;
     const known = onDisk.get(id);
     lastWords.set(id, draft.words);
+    if (
+      known !== undefined &&
+      isGone(known.file) &&
+      !isWorkspaceThereSync(rootDir)
+    ) {
+      thrownAway.add(id);
+    }
     onDisk.delete(id);
     sending.delete(id);
+    copiedAt.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
     carried.delete(id);
     if (sent !== undefined) {
@@ -464,12 +547,13 @@ export function createDraftStore({
     const found = await look();
     const before = drafts;
     for (const [id, entries] of found) {
-      if (finished.has(id)) {
+      if (finished.has(id) || thrownAway.has(id)) {
         for (const entry of entries) {
           try {
             throwAway(entry);
+            thrownAway.delete(id);
           } catch (error) {
-            logger.error(`Could not take away finished draft ${id}`, error);
+            logger.error(`Could not take away draft ${id}`, error);
           }
         }
         continue;
@@ -478,7 +562,7 @@ export function createDraftStore({
       if (
         known !== undefined &&
         !entries.some((entry) => entry.file === known.file) &&
-        fs.existsSync(known.file)
+        !isGone(known.file)
       ) {
         continue;
       }
@@ -493,12 +577,19 @@ export function createDraftStore({
       }
       takeIn(entry, read);
     }
-    for (const [id, known] of onDisk) {
-      if (!found.has(id) && !fs.existsSync(known.file)) {
-        onDisk.delete(id);
-        sending.delete(id);
-        carried.delete(id);
-        drafts = drafts.filter((draft) => draft.id !== id);
+    const missing = [...onDisk].filter(
+      ([id]) => !found.has(id) && !unsaved.has(id),
+    );
+    // Asked before each file is, so a workspace back in between has its
+    // drafts found.
+    if (missing.length > 0 && isWorkspaceThereSync(rootDir)) {
+      for (const [id, known] of missing) {
+        if (isGone(known.file)) {
+          onDisk.delete(id);
+          sending.delete(id);
+          carried.delete(id);
+          drafts = drafts.filter((draft) => draft.id !== id);
+        }
       }
     }
     if (drafts !== before) {
@@ -512,7 +603,9 @@ export function createDraftStore({
    * whose file went is gone, and a file for a draft this store has not seen
    * is a draft of its own. A file still there that cannot be read for the
    * moment (an editor partway through a save, a placeholder a sync engine
-   * has yet to fill) leaves its draft as it was.
+   * has yet to fill) leaves its draft as it was. So does one missing with the
+   * whole workspace (`isWorkspaceThere`), and one whose draft has words that
+   * are not saved yet, which only this store has.
    *
    * One look at a time, and one more for every change heard while it ran, so
    * an older read is never taken in over a newer one.
@@ -532,6 +625,141 @@ export function createDraftStore({
       looking = undefined;
     });
     return looking;
+  };
+
+  /** Changes one draft from here, written through and told as a window's ops are. */
+  const change = (id: string, update: (draft: Draft) => Draft) => {
+    const was = drafts;
+    refresh([id]);
+    const before = drafts;
+    const next = drafts.map((draft) =>
+      draft.id === id ? update(draft) : draft,
+    );
+    if (next.some((draft, at) => draft !== before[at])) {
+      drafts = next;
+      persist(before);
+    }
+    if (drafts !== was) {
+      onChange(snapshot());
+    }
+  };
+
+  /**
+   * A copy that is whole, from what its draft is copying to what it was
+   * given, in one change, so the draft always has it. One the person took
+   * out meanwhile is not the draft's: whoever took it out moves the file to
+   * the Trash.
+   */
+  const landCopy = (draftId: string, itemId: string, file: string) => {
+    copiedAt.set(draftId, Date.now());
+    change(draftId, (draft) => {
+      const landed = withoutCopies(draft, [itemId]);
+      const [given] =
+        landed === draft
+          ? [draft]
+          : applyDraftOps(
+              [landed],
+              [
+                {
+                  at: Date.now(),
+                  id: draftId,
+                  items: [{ kind: "file", ...pastedFileOf(file) }],
+                  type: "attach",
+                },
+              ],
+            );
+      return given ?? draft;
+    });
+  };
+
+  /**
+   * Writes one staged item into its draft's own folder, under its own name,
+   * so the draft keeps it past a relaunch as a path. The folder is made for
+   * it if the draft has none yet, since a paste can arrive before any words
+   * have.
+   */
+  const placeInDraft = async (
+    request: DraftStageRequest,
+    item: string,
+  ): Promise<{ path: string; size: number }> => {
+    const draft = drafts.find((entry) => entry.id === request.draftId);
+    if (draft === undefined) {
+      throw new Error(`No draft ${request.draftId} to paste into`);
+    }
+    const where = write(draft, { force: true });
+    if (where === undefined) {
+      throw new Error(`Could not make a folder for draft ${draft.id}`);
+    }
+    // The one already written, where it is still in the folder the draft is
+    // in now: a draft's folder can be taken away and made again.
+    const was = staged.get(item);
+    // Names already pasted into this folder, one still being written too.
+    const pasted = new Set(
+      [...staged.values()]
+        .filter((other) => path.dirname(other) === where.dir)
+        .map((other) => path.basename(other)),
+    );
+    const isAgain = was !== undefined && path.dirname(was) === where.dir;
+    // Copied once: the file it was copied from may be gone by now.
+    if (isAgain && "path" in request.content) {
+      const kept = await fs.promises.stat(was).catch(() => undefined);
+      if (kept !== undefined) {
+        return { path: was, size: kept.size };
+      }
+    }
+    // A file named as a draft is would be read as one in a draft's folder.
+    const name = isDraftFileName(request.name)
+      ? request.name.replace("DRAFT", "Draft")
+      : request.name;
+    const nameIn = () =>
+      path.join(where.dir, freeNameIn(where.dir, name, pasted));
+    let file = isAgain ? was : nameIn();
+    staged.set(item, file);
+    // Under its own name only once whole: a write a full disk or a crash
+    // cut short would go with the message as the person's picture.
+    const unfinished = unfinishedPath(file);
+    if ("path" in request.content) {
+      const from = request.content.path;
+      const { mediaType, size } = pastedFileOf(from);
+      const copy = { from, id: request.itemId, mediaType, name, size };
+      change(request.draftId, (entry) => ({
+        ...entry,
+        copying: [...(entry.copying ?? []), copy],
+      }));
+    }
+    try {
+      await writeStagedFile(request.content, unfinished);
+      if (!isAgain && fs.existsSync(file)) {
+        // Something else took the name meanwhile.
+        file = nameIn();
+        if (staged.has(item)) {
+          staged.set(item, file);
+        }
+      }
+      await renameWhenAllowed(unfinished, file);
+    } catch (error) {
+      if (!isAgain) {
+        staged.delete(item);
+      }
+      await fs.promises.rm(unfinished, { force: true });
+      if (isStorageFullError(error)) {
+        onDiskFull();
+      }
+      throw error;
+    }
+    // The draft was thrown away while its bytes were written: they go to
+    // the Trash with the rest of what it had.
+    if (!staged.has(item)) {
+      await trashLeftInDraft({
+        dir: where.dir,
+        left: [{ kind: "file", path: file }],
+        moveToTrash: (target) => trashLeftBy(request.draftId, target),
+      });
+      throw new Error(`Draft ${request.draftId} was thrown away`);
+    }
+    const { size } = await fs.promises.stat(file);
+    landCopy(request.draftId, request.itemId, file);
+    return { path: file, size };
   };
 
   return {
@@ -562,8 +790,9 @@ export function createDraftStore({
             const claimed = drafts.find((draft) => draft.id === op.id);
             if (claimTook(claimed, op)) {
               sending.add(op.id);
-              unsentAsks.delete(op.id);
-              if (stageBefore.get(op.id) === "asked") {
+              // Let go of unsent just before, as a send made again has it.
+              const wasUnsentAsk = unsentAsks.delete(op.id);
+              if (wasUnsentAsk || stageBefore.get(op.id) === "asked") {
                 sendingAsked.add(op.id);
               }
             }
@@ -593,8 +822,11 @@ export function createDraftStore({
             carried.delete(op.id);
             break;
           }
+          case "create": {
+            thrownAway.delete(op.draft.id);
+            break;
+          }
           case "attach":
-          case "create":
           case "detach":
           case "keep":
           case "update": {
@@ -653,78 +885,52 @@ export function createDraftStore({
       await reconcile();
     },
 
+    /** Whether a draft has words that are not in its file yet, which quitting now would lose. */
+    hasUnsaved: () => drafts.some((draft) => unsaved.has(draft.id)),
+
+    /**
+     * When the last copy into a draft's folder was whole, which for one
+     * still being copied is no earlier than now; nothing where none was made
+     * since the store opened. Its message waits for them.
+     */
+    lastCopyAt: (id: string): number | undefined =>
+      drafts.some((draft) => draft.id === id && draft.copying !== undefined)
+        ? Date.now()
+        : copiedAt.get(id),
+
     reconcile,
 
     saveUnsaved,
 
     snapshot,
 
+    /** The drafts whose last write failed, which only this store has as they are. */
+    unsaved: () => drafts.filter((draft) => unsaved.has(draft.id)),
+
     /**
-     * Writes bytes pasted into a draft with no file behind them into the
-     * draft's own folder, under their own name, so the draft keeps them past
-     * a relaunch as a path. The folder is made for it if the draft has none
-     * yet, since a paste can arrive before any words have.
+     * Writes bytes pasted into a draft with no file behind them, or a copy of
+     * a file that is only lent, into the draft's own folder (`placeInDraft`).
+     * An item asked for again while it is written, as a box drawn again asks,
+     * is answered by the write under way.
      */
     async stage(asked: unknown): Promise<{ path: string; size: number }> {
       const request = StageRequestSchema.parse(asked);
-      const draft = drafts.find((entry) => entry.id === request.draftId);
-      if (draft === undefined) {
-        throw new Error(`No draft ${request.draftId} to paste into`);
+      const item = `${request.draftId}/${request.itemId}`;
+      const underWay = writing.get(item);
+      if (underWay !== undefined) {
+        return underWay;
       }
-      const where = write(draft, { force: true });
-      if (where === undefined) {
-        throw new Error(`Could not make a folder for draft ${draft.id}`);
-      }
-      const item = `${draft.id}/${request.itemId}`;
-      // The one already written, where it is still in the folder the draft is
-      // in now: a draft's folder can be taken away and made again.
-      const was = staged.get(item);
-      // Names already pasted into this folder, one still being written too.
-      const pasted = new Set(
-        [...staged.values()]
-          .filter((other) => path.dirname(other) === where.dir)
-          .map((other) => path.basename(other)),
-      );
-      const isAgain = was !== undefined && path.dirname(was) === where.dir;
-      const nameIn = () =>
-        path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
-      let file = isAgain ? was : nameIn();
-      staged.set(item, file);
-      const bytes = Buffer.from(request.content, "base64");
-      // Under its own name only once whole: a write a full disk or a crash
-      // cut short would go with the message as the person's picture.
-      const unfinished = unfinishedPath(file);
+      const landed = placeInDraft(request, item);
+      writing.set(item, landed);
       try {
-        await fs.promises.writeFile(unfinished, bytes);
-        if (!isAgain && fs.existsSync(file)) {
-          // Something else took the name meanwhile.
-          file = nameIn();
-          if (staged.has(item)) {
-            staged.set(item, file);
-          }
-        }
-        await renameWhenAllowed(unfinished, file);
-      } catch (error) {
-        if (!isAgain) {
-          staged.delete(item);
-        }
-        await fs.promises.rm(unfinished, { force: true });
-        if (isStorageFullError(error)) {
-          onDiskFull();
-        }
-        throw error;
+        return await landed;
+      } finally {
+        writing.delete(item);
+        // One that failed is not the draft's.
+        change(request.draftId, (draft) =>
+          withoutCopies(draft, [request.itemId]),
+        );
       }
-      // The draft was thrown away while its bytes were written: they go to
-      // the Trash with the rest of what it had.
-      if (!staged.has(item)) {
-        await trashLeftInDraft({
-          dir: where.dir,
-          left: [{ kind: "file", path: file }],
-          moveToTrash: (target) => trashLeftBy(request.draftId, target),
-        });
-        throw new Error(`Draft ${request.draftId} was thrown away`);
-      }
-      return { path: file, size: bytes.byteLength };
     },
 
     /**
@@ -896,6 +1102,15 @@ function byDraft(entries: DraftOnDisk[]): Map<string, DraftOnDisk[]> {
 /** What a draft's folder has beside its file, as one string that changes when that does. */
 function folderKeyOf({ inFolder }: Pick<Draft, "inFolder">): string {
   return JSON.stringify(inFolder ?? []);
+}
+
+/** Whether nothing is at a path. One the system can't say of, for any other error, is not gone. */
+function isGone(file: string): boolean {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
 }
 
 /** A draft's file read on its own, or nothing where it is gone or names no draft. */

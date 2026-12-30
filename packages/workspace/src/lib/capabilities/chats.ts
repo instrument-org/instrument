@@ -1,4 +1,4 @@
-import { withoutUnseen } from "@instrument-org/shared";
+import { chatAddressOf, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
 import { parallel, sleep } from "radashi";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import {
   THIS_CHAT_LEFT_OUT,
 } from "../../model-text/commands/chats-command";
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
 import { recordChatChange } from "../chat-changes";
 import { ChatReads } from "../chat-reads";
 import { cappedTitle } from "../folder-name";
@@ -22,13 +23,20 @@ import {
   listChats,
   markChatRead,
   markChatUnread,
+  mayBeWorking,
   renameChat,
   setChatProject,
   setChatStarred,
   unarchiveChat,
 } from "../chat/chats";
-import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
+import {
+  type ChatLiveness,
+  chatLiveness,
+  type WindowsAnswer,
+} from "../chat/chat-liveness";
 import { listComputers } from "../computers";
+import { writeDismissals } from "../dismissals";
+import { offerFilingTurnsDown, projectOfferKey } from "../project-offer";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
 import {
@@ -47,6 +55,7 @@ import {
 } from "../../model-text/notes/chat-state-model-text";
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { hasSomethingToStop, stopChat } from "../chat/stop-chat";
+import { readTabs } from "../chat/window-tab";
 import { clipLine } from "../chat/call-label";
 import { listChatIds } from "../chat/chat-records";
 import { shownTitleFrom } from "../chat/shown-title";
@@ -55,14 +64,21 @@ import { transcriptMessage } from "../transcript/transcript-message";
 import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceServices } from "../workspace-services";
+import { workspacePlaces } from "../workspace-places";
 import { nextRunTimes } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
 import { type Schedule } from "../../schemas/schedule";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
-import { defineCapability } from "./define";
+import { type CapabilityContext, defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
+import { type Workspace } from "../workspace";
+import {
+  type Derived,
+  indexedByRecords,
+  kept,
+  unkept,
+} from "../workspace-index";
 
 const NAME = CHATS_COMMAND.name;
 
@@ -103,6 +119,34 @@ const ListedChat = ChatStateSchema.extend({
   title: z.string(),
 });
 
+/**
+ * What a list ends with about the chats it says no place for: that they are
+ * closed, or why that can't be said.
+ */
+function placesLine(
+  chats: readonly Pick<
+    z.output<typeof ListedChat>,
+    "on_screen" | "open" | "this_chat"
+  >[],
+  windows: WindowsAnswer,
+): string {
+  switch (windows) {
+    case "none": {
+      return "\nNo window is open on this computer, so none of them is open in a tab.";
+    }
+    case "read": {
+      return chats.some(
+        (chat) => !chat.on_screen && !chat.open && !chat.this_chat,
+      )
+        ? "\nOne that says neither on screen nor open in a tab group is closed."
+        : "";
+    }
+    case "unanswered": {
+      return "\nThe window did not answer in time, so which of them are open in a tab is not known.";
+    }
+  }
+}
+
 /** How many chats a list shows unless asked for every one. */
 const CHATS_LIST_WINDOW = 25;
 
@@ -118,6 +162,7 @@ const ELSEWHERE_LISTED_MS = ms("1 hour");
 
 /** A chat's turn on another computer, by its computer's name, while heard from within the hour. */
 async function elsewhereOf(
+  workspace: Workspace,
   chatIds: readonly ChatId[],
 ): Promise<Map<ChatId, { computer: string; heardAt: number }>> {
   const found = new Map<ChatId, { computer: string; heardAt: number }>();
@@ -125,7 +170,7 @@ async function elsewhereOf(
   const turns = await Promise.all(
     chatIds.map(async (chatId) => ({
       chatId,
-      turn: await chatTurnElsewhere(chatId),
+      turn: await chatTurnElsewhere(workspace, chatId),
     })),
   );
   const heard = turns.filter(
@@ -269,6 +314,7 @@ const ids = z.array(z.string(), { error: WHICH_CHATS }).min(1, WHICH_CHATS);
  * the rest go on.
  */
 async function eachChat(
+  workspace: Workspace,
   named: readonly string[],
   change: (chat: Chat) => Promise<string | { couldNot: string }>,
 ): Promise<Outcome[]> {
@@ -277,7 +323,7 @@ async function eachChat(
     // An id is read off the records folder's names, so one that is not a
     // chat's is a slip to say, never a shape to refuse.
     const chatId = resolveChat(id as ChatId);
-    const chat = chatId && (await chatById(chatId));
+    const chat = chatId && (await chatById(workspace, chatId));
     const came = chat
       ? await change(chat)
       : { couldNot: `no chat with the id ${id}. ${NAME} list names them.` };
@@ -330,7 +376,7 @@ function scheduleOf(
   const [next] = nextRunTimes(rule, Date.now(), 1);
   const computer = computers.find((each) => each.device === runsOn);
   return {
-    ...(runsOn !== getWorkspaceConfig().deviceId && {
+    ...(runsOn !== workspacePlaces().deviceId && {
       computer: computer?.name ?? "another computer",
     }),
     name,
@@ -401,6 +447,8 @@ export const chatsList = defineCapability({
     chats: z.array(ListedChat),
     /** Matched but left out past the window. */
     omitted: z.number(),
+    /** Whether the windows said which chats are open. */
+    windows: z.enum(["none", "read", "unanswered"]),
   }),
   async run(
     { all, archived, project, scheduled, unnamed, unread, waiting, working },
@@ -420,25 +468,29 @@ export const chatsList = defineCapability({
     } else if (project === NO_PROJECT) {
       under = null;
     }
-    const schedules = getWorkspaceConfig().mayScheduleChats?.() === true;
     const asked = (chat: Chat) =>
       !(unread || waiting || working) ||
       (unread && chat.unread) ||
       (waiting && chat.status === "waiting") ||
       (working && chat.working);
-    const [listed, livenessOf] = await Promise.all([
-      listChats(),
-      chatLiveness(ctx.chatId),
+    const [listed, { of: livenessOf, windows }] = await Promise.all([
+      listChats(ctx.services.workspace),
+      chatLiveness({
+        askedBy: ctx.chatId,
+        preferences: ctx.services.preferences,
+        tabHost: ctx.services.tabHost,
+      }),
     ]);
     const filtered = listed.filter(
       (chat) =>
         chat.archived === archived &&
         (!unnamed || !chat.titled) &&
-        (!scheduled || (schedules && chat.schedule !== undefined)) &&
+        (!scheduled || chat.schedule !== undefined) &&
         asked(chat) &&
         (under === undefined || (chat.project ?? null) === under),
     );
     const elsewhereByChat = await elsewhereOf(
+      ctx.services.workspace,
       filtered.filter((chat) => !chat.working).map((chat) => chat.id),
     );
     const matched = filtered
@@ -478,7 +530,7 @@ export const chatsList = defineCapability({
           ...(liveness.seenAt === undefined
             ? {}
             : { seen_at: new Date(liveness.seenAt) }),
-          ...(schedules && chat.schedule
+          ...(chat.schedule
             ? { schedule: scheduleOf(chat.schedule, computers) }
             : {}),
           ...(chat.id === ctx.chatId ? { this_chat: true as const } : {}),
@@ -486,6 +538,7 @@ export const chatsList = defineCapability({
         };
       }),
       omitted: matched.length - shown.length,
+      windows,
     };
   },
   summary:
@@ -498,14 +551,14 @@ day was never come back to. The latest line is the one its row shows: the step i
 is on while it works, its question while it waits, else its last reply. What
 needs the user is list --unread --waiting. The liveliest ${CHATS_LIST_WINDOW} come first:
 working here or on another of the user's computers, then on screen, then open
-in a tab group, then the rest by when the user last looked at or moved them;
+in a tab group, then the closed ones by when the user last looked at or moved them;
 --all lists every match. A turn another computer last wrote to over 10 minutes
 ago reads as when it was last heard from: that computer may have quit or slept.`,
       words: ["chats", "list"],
     },
     script: {},
   },
-  text: ({ chats, omitted }) =>
+  text: ({ chats, omitted, windows }) =>
     chats.length === 0
       ? "No chats match."
       : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, liveliest first (id, began, last active, title, where it stands, latest line):\n${chats
@@ -515,7 +568,7 @@ ago reads as when it was last heard from: that computer may have quit or slept.`
           )
           .join(
             "\n",
-          )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}`,
+          )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}${placesLine(chats, windows)}`,
   where: CHATS,
 });
 
@@ -552,22 +605,49 @@ const HistoryChat = z.object({
   turns: z.array(HistoryTurn),
 });
 
+/** A chat as `history` reads it, its times in epoch ms. */
+interface ChatHistory {
+  archived: boolean;
+  createdAt: number;
+  title: string;
+  /** Oldest first, each with the user's whole message for matching. */
+  turns: { did?: string; startedAt: number; text: string }[];
+  updatedAt: number;
+}
+
+/** What `history` reads of each chat, kept in the index so only a chat that changed is read again. */
+const chatHistories = indexedByRecords<ChatHistory | undefined>(
+  "chat_histories",
+);
+
 /**
  * A chat as `history` reads it, from its own session alone: its title and
- * marks, and its turns oldest first, each with the user's whole message for
- * matching. None for a chat whose records do not read.
+ * marks, and its turns. None for a chat whose records do not read.
  */
-async function chatHistoryOf(chatId: ChatId) {
+async function chatHistoryOf(workspace: Workspace, chatId: ChatId) {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return undefined;
   }
+  const history = await chatHistories(
+    chatId,
+    sessionId,
+    () => readChatHistory(chatId, sessionId),
+    { isSettled: () => !mayBeWorking(workspace, chatId) },
+  );
+  return history && { ...history, id: chatId };
+}
+
+async function readChatHistory(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<Derived<ChatHistory | undefined>> {
   const [session, transcript] = await Promise.all([
     ChatReads.chatSession({ chatId, sessionId }),
     ChatReads.transcript({ chatId, live: false, sessionId }),
   ]);
   if (session.isErr() || transcript.isErr()) {
-    return undefined;
+    return unkept(undefined);
   }
   const turns = turnsOf(
     transcript.value.flatMap((message) => transcriptMessage(message) ?? []),
@@ -584,25 +664,23 @@ async function chatHistoryOf(chatId: ChatId) {
     }
     return [
       {
-        day: day(turn.startedAt.getTime()),
         ...(turn.summary === undefined ? {} : { did: turn.summary }),
-        ...(text === "" ? {} : { said: clipLine(text, ASKED_SHOWN) }),
+        startedAt: turn.startedAt.getTime(),
         text,
-      } satisfies HistoryTurn & { text: string },
+      },
     ];
   });
   const last = turns.at(-1);
-  return {
+  return kept({
     archived: session.value.archivedAt !== undefined,
     createdAt: session.value.createdAt.getTime(),
-    id: chatId,
     title: shownTitleFrom(session.value.title, lines[0]?.text ?? ""),
     turns: lines,
     updatedAt: Math.max(
       (session.value.updatedAt ?? session.value.createdAt).getTime(),
       (last?.endedAt ?? last?.startedAt)?.getTime() ?? 0,
     ),
-  };
+  });
 }
 
 /** Whether every word is somewhere in the texts, whatever its case. */
@@ -637,7 +715,7 @@ export const chatsHistory = defineCapability({
     const read = await parallel(
       HISTORY_READ_LIMIT,
       listChatIds().filter((id) => id !== ctx.chatId),
-      chatHistoryOf,
+      (id) => chatHistoryOf(ctx.services.workspace, id),
     );
     const matched = read
       .filter((chat) => chat !== undefined)
@@ -653,7 +731,7 @@ export const chatsHistory = defineCapability({
       const bearing = turns.filter((turn) =>
         wanted.some((word) => hasEvery([word], [turn.text, turn.did ?? ""])),
       );
-      const kept = new Set(
+      const shown = new Set(
         [...bearing.toReversed(), ...turns.toReversed()].slice(
           0,
           HISTORY_TURNS_SHOWN,
@@ -662,13 +740,19 @@ export const chatsHistory = defineCapability({
       return {
         archived: chat.archived,
         began: day(chat.createdAt),
-        hidden: turns.length - kept.size,
+        hidden: turns.length - shown.size,
         id: chat.id,
         last_activity: day(chat.updatedAt),
         title: chat.title,
         turns: turns
-          .filter((turn) => kept.has(turn))
-          .map(({ text: _text, ...turn }) => turn),
+          .filter((turn) => shown.has(turn))
+          .map(
+            ({ did, startedAt, text }): HistoryTurn => ({
+              day: day(startedAt),
+              ...(did === undefined ? {} : { did }),
+              ...(text === "" ? {} : { said: clipLine(text, ASKED_SHOWN) }),
+            }),
+          ),
       };
     });
     return { chats, omitted: matched.length - chats.length };
@@ -718,8 +802,8 @@ export const chatsRename = defineCapability({
   name: "chats.rename",
   output: Outcomes,
   render: renderOutcomes,
-  run: ({ id, title }) =>
-    eachChat([id], async (chat) => {
+  run: ({ id, title }, { services }) =>
+    eachChat(services.workspace, [id], async (chat) => {
       const before = await chatRecordTitle(chat.id);
       const after = cappedTitle(title);
       if (before === undefined || !(await renameChat(chat.id, title))) {
@@ -748,14 +832,18 @@ export const chatsRename = defineCapability({
 
 /** The chats a command's words name: their ids, or with `--all` every chat it would change. */
 async function namedOf(
-  { all = false, ids: named }: { all?: boolean; ids: readonly string[] },
+  {
+    all = false,
+    ids: named,
+    workspace,
+  }: { all?: boolean; ids: readonly string[]; workspace: Workspace },
   changes: (chat: Chat) => boolean,
 ): Promise<readonly string[]> {
   if (all) {
     if (named.length > 0) {
       throw new Error("--all takes every chat, so give no ids with it.");
     }
-    return (await listChats()).filter(changes).map((chat) => chat.id);
+    return (await listChats(workspace)).filter(changes).map((chat) => chat.id);
   }
   if (named.length === 0) {
     throw new Error(WHICH_CHATS);
@@ -783,7 +871,10 @@ function markCapability({
   did: string;
   field: "archived" | "starred" | "unread";
   /** Whether the mark was set, or what else setting it did, said after the line. */
-  mark: (chatId: ChatId) => Promise<boolean | { also: readonly string[] }>;
+  mark: (
+    chatId: ChatId,
+    services: WorkspaceServices,
+  ) => Promise<boolean | { also: readonly string[] }>;
   /** Why the chat running the command is left as it is, where marking it would end the turn marking it. */
   notThisChat?: string;
   summary: string;
@@ -803,7 +894,11 @@ function markCapability({
     render: renderOutcomes,
     run: async (input, ctx) =>
       eachChat(
-        await namedOf(input, (chat) => chat[field] !== to),
+        ctx.services.workspace,
+        await namedOf(
+          { ...input, workspace: ctx.services.workspace },
+          (chat) => chat[field] !== to,
+        ),
         async (chat) => {
           if (notThisChat !== undefined && chat.id === ctx.chatId) {
             return { couldNot: `${word}: ${chat.id} ${notThisChat}` };
@@ -811,7 +906,7 @@ function markCapability({
           if (chat[field] === to) {
             return `${chat.id} was ${already}: ${chat.title}`;
           }
-          const marked = await mark(chat.id);
+          const marked = await mark(chat.id, ctx.services);
           if (!marked) {
             return { couldNot: `${word}: ${chat.id} could not be changed.` };
           }
@@ -856,7 +951,8 @@ export const chatsArchive = markCapability({
   already: "already archived",
   did: "Archived",
   field: "archived",
-  mark: async (chatId) => archivedAlso(await archiveChatAndTabs(chatId)),
+  mark: async (chatId, services) =>
+    archivedAlso(await archiveChatAndTabs(chatId, services)),
   notThisChat:
     "is this chat, which archiving would stop mid-turn; the user archives it.",
   summary:
@@ -928,27 +1024,36 @@ export const chatsStop = defineCapability({
   render: renderOutcomes,
   async run({ ids: named }, ctx) {
     const stopped: ChatId[] = [];
-    const outcomes = await eachChat(named, async (chat) => {
-      if (chat.id === ctx.chatId) {
-        return {
-          couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
-        };
-      }
-      if (!chat.working && !(await hasSomethingToStop(chat.id))) {
-        return `${chat.id} was not working or waiting on the user: ${chat.title}`;
-      }
-      await stopChat(chat.id, {
-        captureException: getWorkspaceConfig().captureException,
-        workspaceRef: getWorkspaceActorRef(),
-      });
-      stopped.push(chat.id);
-      return `Stopped ${chat.id}: ${chat.title}`;
-    });
+    const outcomes = await eachChat(
+      ctx.services.workspace,
+      named,
+      async (chat) => {
+        if (chat.id === ctx.chatId) {
+          return {
+            couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
+          };
+        }
+        if (
+          !chat.working &&
+          !(await hasSomethingToStop(ctx.services.workspace, chat.id))
+        ) {
+          return `${chat.id} was not working or waiting on the user: ${chat.title}`;
+        }
+        await stopChat(chat.id, {
+          services: ctx.services,
+        });
+        stopped.push(chat.id);
+        return `Stopped ${chat.id}: ${chat.title}`;
+      },
+    );
     // So a list read right after shows them as they are.
     const until =
       Date.now() + Math.min(STOP_CONFIRM_MS, ctx.remainingYieldMs() / 2);
     for (const id of stopped) {
-      while ((await chatIsWorking(id)) && Date.now() < until) {
+      while (
+        (await chatIsWorking(ctx.services.workspace, id)) &&
+        Date.now() < until
+      ) {
         await sleep(STOP_POLL_MS);
       }
     }
@@ -962,6 +1067,35 @@ export const chatsStop = defineCapability({
   text: outcomesText,
   where: CHATS,
 });
+
+/**
+ * The projects of the wells each chat's tab groups sit in, by the chat, as
+ * the windows list them now; none where no window is there to ask.
+ */
+async function wellsOfChats(
+  ctx: CapabilityContext,
+): Promise<(chat: ChatId) => string[]> {
+  const listed = await readTabs({
+    action: { kind: "list" },
+    askedBy: ctx.chatId,
+    group: ctx.chatId,
+    tabHost: ctx.services.tabHost,
+  }).catch(() => undefined);
+  const windows =
+    listed === undefined || "refused" in listed ? [] : listed.answer.windows;
+  const groups = (windows ?? []).flatMap((window) => window.groups);
+  return (chat) => {
+    const address = chatAddressOf(chat);
+    return groups.flatMap((group) =>
+      group.project !== undefined &&
+      group.sides.some(({ tabs }) =>
+        tabs.some((tab) => tab.address === address),
+      )
+        ? [group.project]
+        : [],
+    );
+  };
+}
 
 export const chatsProject = defineCapability({
   input: z.object({
@@ -983,11 +1117,29 @@ export const chatsProject = defineCapability({
       );
     }
     const after = found?.id ?? null;
-    return eachChat(named, async (chat) => {
+    // Asked once, by the first chat that moves.
+    let wells: ReturnType<typeof wellsOfChats> | undefined;
+    const listed = await listProjects();
+    const readAs = (id: string) =>
+      listed.find((each) => each.id === id)?.aliasOf ?? id;
+    return eachChat(ctx.services.workspace, named, async (chat) => {
       const before = chat.project ?? null;
       const where = found ? `under ${found.name}` : "under no project";
       if (before === after) {
         return `${chat.id} was already ${where}: ${chat.title}`;
+      }
+      // Before the chat is filed, so its tab group never shows the offer to
+      // move it to the group's well, out of the project asked for here.
+      wells ??= wellsOfChats(ctx);
+      const turnedDown = offerFilingTurnsDown({
+        filedUnder: after,
+        readAs,
+        wells: (await wells)(chat.id),
+      });
+      if (turnedDown !== undefined) {
+        await writeDismissals({
+          [projectOfferKey(chat.id)]: { about: turnedDown, at: Date.now() },
+        });
       }
       if (!(await setChatProject(chat.id, after))) {
         return { couldNot: `project: ${chat.id} could not be filed.` };

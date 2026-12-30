@@ -1,6 +1,6 @@
 import { ownWayId } from "./app-ways";
 import { catalogApi, catalogEntryForApp } from "./catalog";
-import { listedWay } from "./set-up";
+import { listedWay } from "./catalog-setups";
 import { type AppInfo } from "./store";
 import { catalogSignInKind, catalogWayIn } from "./way-in";
 

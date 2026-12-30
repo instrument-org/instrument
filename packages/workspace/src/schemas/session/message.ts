@@ -1,4 +1,4 @@
-import { AIGatewayModel } from "@instrument-org/ai-gateway";
+import { AIGatewayModel } from "@instrument-org/ai-gateway/schemas";
 import {
   ProviderErrorKindSchema,
   type SyntheticModelId,
@@ -10,7 +10,6 @@ import {
   skillMentionLabel,
 } from "@instrument-org/shared/skill-mention";
 import {
-  convertToModelMessages,
   type FileUIPart,
   type ModelMessage,
   type ToolSet,
@@ -57,13 +56,14 @@ import {
 import { isToolPart } from "../../lib/is-tool-part";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { maxStepsModelNote } from "../../model-text/notes/max-steps-model-text";
-import { messageSendModelNote } from "../../model-text/notes/message-send-model-text";
+import { messageActionModelNote } from "../../model-text/notes/message-action-model-text";
 import { guideStepModelNote } from "../../model-text/notes/guide-step-model-text";
 import { pickedFilesModelLine } from "../../model-text/notes/picked-files-model-text";
 import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-text";
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
+import { closedCardsModelNote } from "../../model-text/notes/closed-cards-model-text";
 import { openQuestionsModelNote } from "../../model-text/notes/open-questions-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
 import { movedFromModelNote } from "../../model-text/notes/moved-from-model-text";
@@ -135,6 +135,13 @@ export namespace SessionMessage {
        * reason `unknown`.
        */
       appClosed: z.literal(true).optional(),
+      /**
+       * With `appClosed`, what ended the reply was a run of the workspace's
+       * host process ending while the app stayed open, which the next run's
+       * sweep writes. An earlier build reads `appClosed` alone, as the app
+       * closing.
+       */
+      restarted: z.literal(true).optional(),
       /** Absent on a reply cut off before the reason was kept. */
       reason: AbortReasonSchema.optional(),
     }),
@@ -540,6 +547,9 @@ export namespace SessionMessage {
       })),
       options,
     );
+    // Loaded here, so a process that reads records without calling a model
+    // (main) loads none of the AI SDK.
+    const { convertToModelMessages } = await import("ai");
     return withHandOffResults(
       await convertToModelMessages(
         handOff.messages.flatMap((message, index) => [
@@ -735,6 +745,11 @@ export namespace SessionMessage {
         )
         .filter(
           (part) =>
+            // The call that sent them carries these words to the model.
+            part.type !== "text" || part.metadata.sentBy === undefined,
+        )
+        .filter(
+          (part) =>
             // A call still in input-* (one the provider ran and never
             // answered) makes the AI SDK throw in toModelMessages.
             !isToolPart(part) ||
@@ -921,6 +936,8 @@ function noted<K extends SessionMessageDataPart.Name>(
   toText: (
     part: NamedDataPart<K>,
     context: NoteContext,
+    /** Every part of the message. */
+    parts: readonly SessionMessagePart.Type[],
   ) => null | string | undefined,
 ) {
   return (parts: readonly SessionMessagePart.Type[], context: NoteContext) => {
@@ -930,7 +947,7 @@ function noted<K extends SessionMessageDataPart.Name>(
     );
     return part === undefined
       ? undefined
-      : { part, text: toText(part, context) };
+      : { part, text: toText(part, context, parts) };
   };
 }
 
@@ -1040,18 +1057,28 @@ const USER_TURN_NOTES = [
   noted("intent", ({ data }) => data.text),
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
-  noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
+  noted("scheduledRun", ({ data, metadata }) =>
+    scheduledRunModelNote(data, metadata.createdAt),
+  ),
   noted("startedFromChat", ({ data }) => startedFromChatModelNote(data)),
-  noted("appEvent", ({ data }) => appEventModelNote(data)),
+  noted("appEvent", ({ data }, _context, parts) =>
+    appEventModelNote(data, {
+      inRun: parts.some((part) => part.type === "data-scheduledRun"),
+    }),
+  ),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
   noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
-  noted("messageSend", ({ data }) => messageSendModelNote(data)),
+  noted("messageAction", ({ data }) => messageActionModelNote(data)),
+  noted("messageSend", ({ data }) =>
+    messageActionModelNote({ action: "Send", messages: [data] }),
+  ),
   noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),
   noted("videoEvent", ({ data }) => videoEventModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
+  noted("closedCards", ({ data }) => closedCardsModelNote(data)),
   noted("openQuestions", ({ data }) => openQuestionsModelNote(data)),
   noted("viewContext", stated),
   tabGroupNote,

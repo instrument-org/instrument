@@ -24,15 +24,15 @@ import {
  *   or past it, leaves Favorites, as Finder's sidebar lets go of one.
  * - `attach`: a place goes with the message in a composer's box, as its
  *   folder dragged from Files' listing does; a chat goes as its chip, and
- *   a file, folder or web page's tab as its file, folder or link, the tab
- *   staying where it is.
+ *   a file, folder or web page dragged by its tab's address field as its
+ *   file, folder or link, the tab staying where it is.
  *
- * Let go where nothing takes it, a bookmark stays where it is kept, as in a
- * browser's bar.
+ * Let go where nothing takes it, past the window's edge included, a bookmark
+ * or a folder of the bar stays where it is kept.
  *
  * A bookmark, a shortcut at the bar's start or in the side panel, or a
  * place held is a piece of the window, as a tab is, which no page's content
- * takes: a bookmark or a shortcut opens as a tab from a strip, a page's
+ * takes: a bookmark or a shortcut opens as a tab from a strip, a lone page's
  * outer edge, or a page's middle as a new tab in front, with no line, and a
  * place of Files' own sidebar from a strip alone.
  *
@@ -58,11 +58,14 @@ export function outcomeOf(
   landing: Landing | undefined,
   {
     groupTitle = () => undefined,
+    isPointerElsewhere = false,
     tabCount = 1,
   }: {
     /** A group's name, which the line names it by. */
     groupTitle?: (group: string) => string | undefined;
-    /** How many tabs a whole group held brings, said where it goes to a strip. */
+    /** Whether another window holds it, so the pointer here cannot say a page's middle opens it. */
+    isPointerElsewhere?: boolean;
+    /** How many tabs a whole group or a split's side held brings, said where it goes to a strip. */
     tabCount?: number;
   } = {},
 ): Outcome {
@@ -101,7 +104,7 @@ export function outcomeOf(
       if (landing.line === undefined) {
         return goes(undefined);
       }
-      if (held.kind === "group") {
+      if (held.kind === "group" || held.kind === "side") {
         return goes(
           `Move ${String(tabCount)} ${tabCount === 1 ? "tab" : "tabs"} here`,
         );
@@ -125,17 +128,14 @@ export function outcomeOf(
     }
     case "side": {
       // A place of Files' own sidebar opens as a tab from a strip alone,
-      // and a bookmark or a shortcut from a strip, a page's outer edge, or
-      // a page's middle, which only the pointer says.
+      // and a bookmark or a shortcut from a strip, a lone page's outer edge,
+      // or a page's middle, which only the pointer says.
       if (landing.isMiddle) {
         return opensAsBookmark(held) && held.kind === "link"
-          ? goes(undefined)
+          ? goes(isPointerElsewhere ? "Open in a new tab" : undefined)
           : nothing;
       }
-      if (
-        isPageOwnPlace(held) ||
-        (opensAsBookmark(held) && !landing.isAtEdge)
-      ) {
+      if (isPageOwnPlace(held) || (opensAsBookmark(held) && !landing.split)) {
         return nothing;
       }
       if (landing.isLone && isOwnTab) {
@@ -154,7 +154,9 @@ export function outcomeOf(
       }
       const where = landing.side === 0 ? "the left" : "the right";
       return goes(
-        held.kind === "tab" ? `Move to ${where}` : `Open on ${where}`,
+        held.kind === "tab" || held.kind === "side"
+          ? `Move to ${where}`
+          : `Open on ${where}`,
       );
     }
     case "swap": {
@@ -207,9 +209,6 @@ export function outcomeOf(
         landing.tab !== undefined
         ? { does: "attach", line: undefined }
         : nothing;
-    }
-    case "window": {
-      return goes("Open in a new window");
     }
   }
 }

@@ -1,17 +1,9 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
-import { removeEntrySync } from "@instrument-org/workspace/launch";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
-import fs from "node:fs";
-import path from "node:path";
-
-import { flushStoreWrites } from "../stores/store";
-import { pathKey, pathWithin, samePath } from "./path-identity";
 import {
-  CURRENT_SETTINGS_VERSION,
-  workspaceSettingsDirOf,
-} from "./settings-migration";
-import {
+  removeEntrySync,
+  pathKey,
+  pathWithin,
+  samePath,
   createdWorkspacesDir,
   DEFAULT_WORKSPACE_ID,
   hasWorkspaceIdentity,
@@ -26,8 +18,13 @@ import {
   type WorkspaceIdentity,
   writeJsonAtomic,
   writeWorkspaceIdentity,
-  WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
+  NEW_WORKSPACE_MARKS,
+} from "@instrument-org/workspace/launch";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
+import fs from "node:fs";
+import path from "node:path";
+
+import { flushStoreWrites } from "../stores/store";
 
 /**
  * Listing, creating, and removing workspaces, for developer settings. Plain file
@@ -130,17 +127,16 @@ export function createWorkspace({
 }
 
 /**
- * Where a registered workspace's sign-ins are: in its machine folder, or for
- * one no build that keeps machine data apart has opened yet, still in its
- * settings folder.
+ * Where a registered workspace's sign-ins are, in its machine folder:
+ * nowhere for one this computer has not opened, which has no machine folder.
  */
 export function keysDirOf(
   userDataDir: string,
   workspace: { id: string; path: string },
-): string {
+): string | undefined {
   const machineDir = machineDirOwnedBy(userDataDir, workspace);
   return machineDir === undefined
-    ? workspaceSettingsDirOf(workspace.path)
+    ? undefined
     : path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.keys);
 }
 
@@ -358,18 +354,12 @@ export function populateWorkspace({
   id?: string;
   name: string;
 }) {
-  // Already at the current settings version, format and layout: there is
-  // nothing legacy in a workspace made by this build, so no migration or
-  // layout sweep ever runs on it.
   writeWorkspaceIdentity(dir, {
+    ...NEW_WORKSPACE_MARKS,
     color,
     createdBy: { kind: "person" },
-    formatVersion: WORKSPACE_FORMAT_VERSION,
     ...(id === undefined ? {} : { id }),
-    layoutVersion: WORKSPACE_LAYOUT_VERSION,
-    legacyProjectsMigrated: true,
     name,
-    settingsVersion: CURRENT_SETTINGS_VERSION,
   });
 }
 

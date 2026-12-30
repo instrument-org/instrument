@@ -181,6 +181,9 @@ export function createAppUpdater({
   let status: AppUpdaterStatus | null = null;
   let notify = false;
   let installRequest: null | Promise<InstallOutcome> = null;
+  // The person clicked to install while an automatic install was under way,
+  // which makes it theirs from its next step: it asks and tells as theirs.
+  let personJoined = false;
   let pollTimer: NodeJS.Timeout | undefined;
   // The version whose download the person canceled: polls neither download
   // it nor show it as on its way, until the person checks for updates.
@@ -597,11 +600,13 @@ export function createAppUpdater({
   const runInstall = async (
     mode: AutomaticInstall | undefined,
   ): Promise<InstallOutcome> => {
-    const quiet = mode?.type === "automatic";
+    const isQuiet = () => mode?.type === "automatic" && !personJoined;
     // Verified before the quit prompt, so discovering a superseded build never
     // costs the user a "quit with agents running?" dialog for an install that
     // then does not happen.
-    let decision = decideFromPhase(await verifyLatestVersion({ quiet }));
+    let decision = decideFromPhase(
+      await verifyLatestVersion({ quiet: isQuiet() }),
+    );
 
     // Being superseded is a race the user never asked to manage: the replacement
     // is already downloading, so wait it out and install that instead of handing
@@ -626,7 +631,9 @@ export function createAppUpdater({
       log.info(`Waiting for ${decision.version} to download before installing`);
       waitedFor = decision.version;
       const settled = await awaitDownloadSettled(remainingMs);
-      decision = decideFromPhase(await verifyLatestVersion({ quiet }));
+      decision = decideFromPhase(
+        await verifyLatestVersion({ quiet: isQuiet() }),
+      );
 
       // Starting that download already deleted the artifact it replaced, so a
       // failure with nothing on offer to replace it leaves the app with neither.
@@ -647,16 +654,21 @@ export function createAppUpdater({
     }
 
     if (decision.type !== "install") {
-      return reportNonInstall(decision, { notifyUser: !quiet });
+      return reportNonInstall(decision, { notifyUser: !isQuiet() });
     }
 
     // Confirmed after the version check and before the `installing` latch, so a
     // cancel leaves the badge on `downloaded`. before-quit then sees the
     // `installing` status and skips a second prompt. An automatic install asks
-    // no one: its own last look stands in for the prompt.
-    const approved = quiet
-      ? await mode.confirm(decision.version)
-      : await (confirmQuit?.() ?? true);
+    // no one: its own last look stands in for the prompt, and a click while
+    // it looks is asked as the person's.
+    const asksNoOne = isQuiet();
+    const approved =
+      asksNoOne && mode !== undefined
+        ? (await mode.confirm(decision.version)) ||
+          (personJoined && (await (confirmQuit?.() ?? true)))
+        : await (confirmQuit?.() ?? true);
+    const quiet = isQuiet();
     if (!approved) {
       return { type: "quit-canceled" };
     }
@@ -812,9 +824,13 @@ export function createAppUpdater({
       // mean two feed checks, two quit prompts, and two installers.
       if (installRequest) {
         log.info("Install already requested, joining the in-flight request");
+        if (mode === undefined) {
+          personJoined = true;
+        }
         return installRequest;
       }
       log.info("Install requested");
+      personJoined = false;
 
       const request = runInstall(mode).then(
         (outcome) => {

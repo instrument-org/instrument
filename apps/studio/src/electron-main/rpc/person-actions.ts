@@ -1,17 +1,9 @@
-import {
-  DEFAULT_MODEL_SETTING,
-  IMAGE_MODEL_SETTING,
-  VIDEO_MODEL_SETTING,
-} from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_NAME } from "@instrument-org/shared";
-import {
-  type ActionInput,
-  modelWords,
-} from "@instrument-org/workspace/electron";
+import { type ActionInput } from "@instrument-org/workspace/actions";
 import path from "node:path";
 import { z } from "zod";
 
@@ -81,19 +73,6 @@ function setting<I extends z.ZodType>(
 }
 
 /** An account signed in to or out of, by the provider's name, as a call's output says it went. */
-function signIn(name: string): Mapper {
-  return mapper(
-    z.unknown(),
-    z.object({ outcome: z.string() }),
-    (_input, { outcome }) =>
-      outcome === "signed-in" || outcome === "on-web"
-        ? [{ did: "signed in", kind: "account", name }]
-        : outcome === "failed"
-          ? [{ did: "sign-in failed", kind: "account", name }]
-          : [],
-  );
-}
-
 function signOut(name: string): Mapper {
   return mapper(z.unknown(), z.unknown(), () => [
     { did: "signed out", kind: "account", name },
@@ -111,9 +90,9 @@ const THEMES: Record<string, string> = {
 
 const NOTIFICATION_MODES: Record<string, string> = {
   always: "Always",
-  "needs-you": "Only when a chat needs you",
+  "needs-you": "Only when a chat needs you or a scheduled chat has an update",
   never: "Never",
-  unfocused: "Only when not focused",
+  unfocused: "When you’re using another app",
 };
 
 const RELEASE_CHANNELS: Record<string, string> = {
@@ -149,8 +128,6 @@ const ROUTES = {
       : [],
   ),
   "auth.signOut": signOut(APP_NAME),
-  "chatgptAccount.signIn": signIn("ChatGPT"),
-  "chatgptAccount.signOut": signOut("ChatGPT"),
   "claudeAccount.signOut": signOut("Claude"),
   "dictation.setLanguage": setting(
     "Dictation language",
@@ -209,8 +186,6 @@ const ROUTES = {
     z.object({ ok: z.literal(true) }),
     (input) => [{ kind: "edit", path: input.path }],
   ),
-  "grokAccount.signIn": signIn("Grok"),
-  "grokAccount.signOut": signOut("Grok"),
   "preferences.setAppIconBadge": setting(
     "Badge the app icon",
     Enabled,
@@ -249,7 +224,7 @@ const ROUTES = {
     ({ enabled }) => onOff(enabled),
   ),
   "preferences.setAgentCompletionNotifications": setting(
-    "Notify when tasks finish",
+    "Notify me",
     z.object({ mode: z.string() }),
     ({ mode }) => NOTIFICATION_MODES[mode] ?? mode,
   ),
@@ -260,42 +235,6 @@ const ROUTES = {
     "Block ads",
     z.object({ enabled: z.boolean(), site: z.string() }),
     ({ enabled, site }) => `${onOff(enabled)} on ${site}`,
-  ),
-  // Sending from a new chat saves the model it sent with, so only a save
-  // that changed it is kept.
-  "preferences.setDefaultModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: DEFAULT_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
-  ),
-  // A pick of the model already set changes nothing, so isn't kept.
-  "preferences.setImageModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: IMAGE_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
-  ),
-  "preferences.setVideoModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: VIDEO_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
   ),
   "preferences.setDeveloperMode": setting(
     "Developer mode",
@@ -345,11 +284,6 @@ const ROUTES = {
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
-  "preferences.setSuggestNextMessage": setting(
-    "Suggest a next message",
-    Enabled,
-    ({ enabled }) => onOff(enabled),
-  ),
   "preferences.setTheme": setting(
     "Theme",
     z.object({ theme: z.string() }),
@@ -379,8 +313,11 @@ const ROUTES = {
   ),
   "utils.forgetAlwaysOpenAppLinks": setting(
     "Open links without asking",
-    z.object({ scheme: z.string() }),
-    ({ scheme }) => `Ask first for ${scheme} links`,
+    z.object({ scheme: z.string().optional() }),
+    ({ scheme }) =>
+      scheme === undefined
+        ? "Ask first for all links"
+        : `Ask first for ${scheme} links`,
   ),
 } satisfies Record<RecordedSetter, Mapper> & Record<string, Mapper>;
 

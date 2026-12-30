@@ -51,10 +51,10 @@ type OpenFrom =
   /**
    * A pick in ⌘K, the address field or a new tab's box, made over the tab
    * `tab` names or else the tab up: in that tab's place, as a click on a
-   * bookmark goes in a browser. A pick over a chat that is no chat goes
-   * across from the chat instead, in place of the tab up there
-   * (`openBesideChat`), so the chat stays on screen, and so does any pick
-   * over a new chat written in (`pickGoesAcross`).
+   * bookmark goes in a browser. A chat's tab keeps its place from a pick
+   * that is no chat, and a new chat written in from any (`pickKeepsTab`):
+   * alone, the pick opens across from it; in a split, as a new tab right
+   * after it on its side.
    */
   | { kind: "pick"; tab?: string };
 
@@ -67,13 +67,13 @@ export type PickPlace = "here" | "newTab" | "newWindow";
 
 /** The open a pick asks for (`PickPlace`), made over the tab `tab` names or else the tab up. */
 export function pickAskOf(place: PickPlace, tab?: string): OpenAsk {
-  if (place === "newTab") {
-    return { gesture: "newTab" };
-  }
   if (place === "newWindow") {
     return { gesture: "window" };
   }
-  return { from: { kind: "pick", ...(tab === undefined ? {} : { tab }) } };
+  return {
+    from: { kind: "pick", ...(tab === undefined ? {} : { tab }) },
+    ...(place === "newTab" ? { gesture: "newTab" } : {}),
+  };
 }
 
 /**

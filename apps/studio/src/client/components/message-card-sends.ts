@@ -6,21 +6,22 @@ import { createContext } from "react";
 
 /**
  * What a chat's transcript lets a message card in one of its replies do with
- * the agent: send the person's message asking it to send the card, and say
- * whether a card is being sent, from the chat's records on every device.
- * Absent outside a chat's own conversation (a task, a file, a look back),
- * where Send only opens an email elsewhere or shares.
+ * the agent: send the person's message asking it to do what a button on the
+ * card says, and say which button it is doing, from the chat's records on
+ * every device. Absent outside a chat's own conversation (a task, a file, a
+ * look back), where Send only opens an email elsewhere or shares.
  */
 export const MessageCardSendsContext = createContext<
   | undefined
   | {
-      isSending: (card: { fence: number; partId: string }) => boolean;
-      /** What the person last pressed Send on for a card, which it shows from then on. */
-      lastSend: (card: {
+      /** The words of the card's button the agent is doing now, or nothing. */
+      doing: (card: { fence: number; partId: string }) => string | undefined;
+      /** What the person's last press on a card took, which it shows from then on. */
+      lastPress: (card: {
         fence: number;
         partId: string;
       }) => SessionMessageDataPart.MessageSendDataPart | undefined;
-      send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => void;
+      press: (pressed: SessionMessageDataPart.MessageActionDataPart) => void;
     }
 >(undefined);
 

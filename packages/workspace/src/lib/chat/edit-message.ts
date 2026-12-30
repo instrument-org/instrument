@@ -1,6 +1,6 @@
 import { sleep } from "radashi";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import {
   editedMessageNote,
   type EditedAwayTask,
@@ -39,12 +39,12 @@ export async function beginEdit({
   chatId,
   messageId,
   sessionId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): Promise<MessageEdit> {
   // Before anything is stopped, so an edit that can't be made costs nothing.
   await editedIn(chatId, sessionId, messageId);
@@ -56,22 +56,19 @@ export async function beginEdit({
   const told = tasks.map(({ handle, id, title }) => ({
     handle,
     title,
-    wasRunning: isWorking(chatId, id),
+    wasRunning: isWorking(workspace, chatId, id),
   }));
   const stopped = [sessionId, ...tasks.map((task) => task.id)];
   for (const each of stopped) {
-    workspaceRef.send({
-      type: "stopSessions",
-      value: {
-        id: chatId,
-        notice: { by: "person", wakesChat: false },
-        sessionId: each,
-      },
+    workspace.stopSessions({
+      id: chatId,
+      notice: { by: "person", wakesChat: false },
+      sessionId: each,
     });
   }
   await Promise.all(stopped.map((each) => closeAsksOf(chatId, each)));
   const until = Date.now() + WIND_DOWN_MS;
-  while (stopped.some((each) => isWorking(chatId, each))) {
+  while (stopped.some((each) => isWorking(workspace, chatId, each))) {
     if (Date.now() > until) {
       throw new TypedError.Conflict("The chat is still stopping.");
     }

@@ -1,4 +1,4 @@
-import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/electron";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { z } from "zod";
 
 /**

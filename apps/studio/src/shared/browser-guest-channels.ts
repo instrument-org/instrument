@@ -52,11 +52,25 @@ export const PAGE_CAPTURE_CHANNEL = "page-capture";
 export const PAGE_EDIT_CHANNEL = "page-edit";
 
 /**
+ * The page's script calling `window.open`, from the guest's preload to main,
+ * synchronously: `"start"` before the call, and `"end"` once it returned,
+ * with the name it gave where it got a window back.
+ */
+export const PAGE_SCRIPT_OPEN_CHANNEL = "page-script-open";
+
+/**
  * A Command or Control chord the page swallowed with nothing typed in and
  * nothing on the page changing after it, from the guest preload's main frame
  * to main, as the key's `code`.
  */
 export const PAGE_CHORD_UNUSED_CHANNEL = "page-chord-unused";
+
+/**
+ * A chord the page took for itself (it called `preventDefault`), by its key's
+ * code, from the guest preload's main frame to main. Not sent with text
+ * selected, where the chord acts on the text.
+ */
+export const PAGE_CHORD_TAKEN_CHANNEL = "page-chord-taken";
 
 /**
  * Whether a video of the page plays in its own floating window, from the
@@ -98,3 +112,29 @@ export const PAGE_DIALOG_CHANNEL = "page-dialog";
  * the navigation up, so a person who chooses to leave goes there.
  */
 export const PAGE_LEAVING_CHANNEL = "page-leaving";
+
+/** What a frame of a page plays that the window can control. */
+export interface PagePlayer {
+  artist: string;
+  /** The web address of the song's picture. */
+  artwork?: string | undefined;
+  /** Whether the site takes Previous Track. */
+  canGoBack: boolean;
+  /** Whether the site takes Next Track. */
+  canGoOn: boolean;
+  isPlaying: boolean;
+  /** Empty where the page names no song. */
+  title: string;
+}
+
+/** What the window's controls ask of a page's player, in the names a site registers them under. */
+export type PagePlayerAction = "nexttrack" | "pause" | "play" | "previoustrack";
+
+/** What a frame of a page plays (`PagePlayer`), or null, from its preload to main, whenever that changes. */
+export const PAGE_PLAYER_CHANNEL = "page-player";
+
+/** A press of the window's controls (`PagePlayerAction`), from main to the frame that plays. */
+export const PAGE_PLAYER_CONTROL_CHANNEL = "page-player:control";
+
+/** Whether the page makes sound, from main to its frames, for a player no document holds. */
+export const PAGE_PLAYER_SOUND_CHANNEL = "page-player:sound";

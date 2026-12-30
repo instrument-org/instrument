@@ -18,9 +18,9 @@ import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { type ToolName } from "../tools/types";
-import { type WorkspaceConfig } from "../types";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
+import { type AvailabilityServices } from "./capabilities/define";
 import { usableContextTokens } from "./context-budget";
 import { currentEnvironment } from "./environment";
 import { initializeChat } from "./initialize-chat";
@@ -28,22 +28,32 @@ import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
 import { chatDir, forgetChatFolders } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { newDeviceId } from "./records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces, type WorkspacePlaces } from "./workspace-places";
+import { useOnlyPlaces } from "../test/helpers/use-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../test/helpers/mock-services";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * The bytes a request sends for everything before the newest user turn, and
  * its tool definitions, are a function of the chat's records alone: the same
  * on another computer, after the workspace moves, after a provider is
- * connected, after a restart, and after the files the agent reads live
- * (handoff notes, a project, a skill, an app, a memory) are edited.
+ * connected, after a restart, after the files the agent reads live (handoff
+ * notes, a project, a skill, an app, a memory) are edited, and whether the
+ * app has a camera, tabs, a window and printing or has none.
  *
  * One chat is written on one computer and its request rendered there, then
  * the workspace is copied to another computer (another root, home folder,
  * platform, provider list and reported context window, and a fresh records
  * service, as a restart has) and rendered again, and once more after those
- * files change. Each letter checks the part of the request one cause of
+ * files change. On the first, the app also gains everything a command can
+ * need and loses it again within the one session. Each letter checks the part of the request one cause of
  * drift used to reach.
  */
 
@@ -52,9 +62,10 @@ const sessionId = StoreId.newSessionId();
 const model = createMockAIGatewayModel({ contextLength: 200_000 });
 
 interface Computer {
-  config: WorkspaceConfig;
   home: string;
   platform: NodeJS.Platform;
+  models: ModelAccess;
+  places: WorkspacePlaces;
   /** The window the provider reported for the model, if it did. */
   reportedWindow?: number;
   root: string;
@@ -65,14 +76,20 @@ interface Rendered {
   tools: string;
 }
 
-const base = getWorkspaceConfig();
+const base = workspacePlaces();
 const originalPlatform = process.platform;
 let records: ChatRecords | undefined;
+let models: ModelAccess = NO_MODELS;
 let rootA = "";
 let rootB = "";
 let machineA = "";
 let machineB = "";
-const renders: Record<"edited" | "first" | "moved", Rendered> = {
+const renders: Record<
+  "appGained" | "appLost" | "edited" | "first" | "moved",
+  Rendered
+> = {
+  appGained: { prefix: [], tools: "" },
+  appLost: { prefix: [], tools: "" },
   edited: { prefix: [], tools: "" },
   first: { prefix: [], tools: "" },
   moved: { prefix: [], tools: "" },
@@ -81,16 +98,15 @@ const renders: Record<"edited" | "first" | "moved", Rendered> = {
 function computer(
   root: string,
   machine: string,
-  rest: Omit<Computer, "config" | "root"> & {
+  rest: Omit<Computer, "models" | "places" | "root"> & {
     providers: AIGatewayProviderConfig.Type[];
   },
 ): Computer {
   const layout = workspaceLayout(root);
   return {
-    config: {
+    places: {
       ...base,
       chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-      getAIProviderConfigs: () => rest.providers,
       legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),
       rootDir: WorkspaceDirSchema.parse(root),
@@ -103,6 +119,7 @@ function computer(
       workspaceMachineDir: AbsolutePathSchema.parse(machine),
     },
     home: rest.home,
+    models: { ...NO_MODELS, getAIProviderConfigs: () => rest.providers },
     platform: rest.platform,
     ...(rest.reportedWindow !== undefined && {
       reportedWindow: rest.reportedWindow,
@@ -113,7 +130,8 @@ function computer(
 
 /** Puts `computer` in place as a freshly started app would find it. */
 function boot(on: Computer) {
-  setWorkspaceConfig(on.config);
+  useOnlyPlaces(on.places);
+  models = on.models;
   vi.spyOn(os, "homedir").mockReturnValue(on.home);
   Object.defineProperty(process, "platform", {
     configurable: true,
@@ -141,9 +159,9 @@ async function shutDown() {
 /** A baseline as the agent writes one: the computer it was written on, in its own words. */
 const agent: AnyAgent = {
   ...instrumentAgent,
-  getMessages: async ({ sessionId: id }) => {
+  getMessages: async ({ sessionId: id }, services) => {
     const now = new Date(0);
-    const environment = await currentEnvironment(chatId);
+    const environment = await currentEnvironment({ models, services });
     return [
       createContextMessage({
         agentName: "instrument",
@@ -156,7 +174,8 @@ const agent: AnyAgent = {
   },
 };
 
-async function render(): Promise<Rendered> {
+async function render(has: AvailabilityServices = NO_APP): Promise<Rendered> {
+  const services = createMockServices(has);
   const toolDefinitions = await Promise.all(
     (await agent.getTools()).map(async (tool) => {
       const definition = await tool.aiSDKTool({ chatId, model });
@@ -172,6 +191,7 @@ async function render(): Promise<Rendered> {
       agent,
       chatId,
       model,
+      services,
       sessionId,
       signal: AbortSignal.timeout(30_000),
     })
@@ -301,19 +321,13 @@ function imageRead(id: StoreId.Message, toolCallId: string, png: Buffer) {
 
 /** The files the agent reads live, which a request must not depend on. */
 async function writeLiveFiles(root: string, version: string) {
-  const layout = workspaceLayout(root);
   const files: [file: string, text: string][] = [
     [
-      handoffNotesPath(
-        chatDir(chatId),
-        sessionId,
-        getWorkspaceConfig().deviceId,
-      ),
+      handoffNotesPath(chatDir(chatId), sessionId, workspacePlaces().deviceId),
       "# Notes",
     ],
-    [path.join(layout.topicsDir, "Work", "TOPIC.md"), "---\nid: work\n---\n"],
     [path.join(root, "Skills", "demo", "SKILL.md"), "---\nname: demo\n---\n"],
-    [path.join(layout.memoryDir, "note.md"), "Likes tea."],
+    [path.join(root, "Memory", "note.md"), "Likes tea."],
   ];
   for (const [file, text] of files) {
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -513,6 +527,8 @@ beforeAll(async () => {
   await writeChat();
   await writeLiveFiles(rootA, "first");
   renders.first = await render();
+  renders.appGained = await render(WHOLE_APP);
+  renders.appLost = await render();
   await shutDown();
 
   await fs.rm(rootB, { force: true, recursive: true });
@@ -533,7 +549,6 @@ afterAll(async () => {
     value: originalPlatform,
   });
   vi.restoreAllMocks();
-  setWorkspaceConfig(base);
   forgetChatFolders();
   for (const root of [rootA, rootB, machineA, machineB]) {
     await fs.rm(root, { force: true, recursive: true });
@@ -574,6 +589,11 @@ describe("the request prefix", () => {
   it("D: sends the same tool definitions", () => {
     expect(renders.moved.tools).toEqual(renders.first.tools);
     expect(renders.edited.tools).toEqual(renders.first.tools);
+  });
+
+  it("stays as it was while the app gains and loses what commands need", () => {
+    expect(renders.appGained).toEqual(renders.first);
+    expect(renders.appLost).toEqual(renders.first);
   });
 
   it("is byte-identical as a whole", () => {

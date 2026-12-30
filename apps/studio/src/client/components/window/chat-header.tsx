@@ -4,18 +4,12 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
-import { featuresAtom } from "@/client/atoms/features";
-import { hasRunLeft } from "@/client/lib/schedule-times";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { chatAddressOf } from "@instrument-org/shared";
-import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
-import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { useMutation } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import {
   type ComponentProps,
   type ReactNode,
@@ -39,7 +33,10 @@ import {
 import { useScheduleInBox } from "./schedule-in-box";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
+import { chatTypeOf } from "./chat-glyph";
+import { ChatMark } from "./chat-mark";
 import {
   CHAT_TITLE_GROUP,
   ChatMenuCaret,
@@ -48,9 +45,10 @@ import {
 } from "./chat-title";
 import { type Chat, type Project } from "./chats";
 import { useDeleteChat } from "./delete-chat";
-import { useContentDrag } from "./drag/content-drag";
 import { useGroupTab } from "./group-tab";
 import { type RowAction } from "./row-shell";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { ProjectMark } from "./project-mark";
 import { NoProjectMark } from "./project-menu";
 import { type ChatRename, useChatRename } from "./use-chat-rename";
@@ -67,7 +65,6 @@ export function ChatHeader({
   className,
   fallbackTitle = "Chat",
   onArchived,
-  onDeleted,
   onNewProject,
   onOpenProject,
   onSetProject,
@@ -82,8 +79,6 @@ export function ChatHeader({
   fallbackTitle?: string;
   /** After the chat is archived from its menu, so the window can put it away. */
   onArchived?: () => void;
-  /** Told once the chat has been deleted, so the window can put it away. */
-  onDeleted: () => void;
   /** Makes a project, named for what was typed in the picker when anything was, and files the chat under it. */
   onNewProject: (name?: string) => void;
   onSetProject: (project: null | string) => void;
@@ -106,7 +101,7 @@ export function ChatHeader({
         className={cn(
           "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5",
           top?.lead ? "pl-0" : "pl-4",
-          top && PANE_TOP_ROW,
+          PANE_TOP_ROW,
           className,
         )}
         ref={head}
@@ -118,7 +113,7 @@ export function ChatHeader({
               chat={chat}
               menu={{ onArchived }}
               onDelete={() => {
-                deleteChat(chat, { onDeleted });
+                deleteChat(chat);
               }}
               onNewProject={onNewProject}
               onOpenProject={onOpenProject}
@@ -133,7 +128,9 @@ export function ChatHeader({
             </h2>
           )}
         </div>
-        <div className="flex h-8 shrink-0 items-center gap-x-1">{trailing}</div>
+        <div className="window-controls flex h-8 shrink-0 items-center gap-x-1">
+          {trailing}
+        </div>
         {top?.corner}
       </div>
     </>
@@ -150,22 +147,22 @@ function layoutWidthOf(element: HTMLElement | null) {
 }
 
 /**
- * The clock before the title while the chat's schedule has a run left,
- * dimmed while it is paused. On its own so reading the clock leaves the
- * head's render pure.
+ * The chat's mark before the title, for a scheduled chat or a branch. A plain
+ * chat's head has none: the bubble would say only that a chat is a chat. On
+ * its own so reading the time leaves the head's render pure.
  */
-function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
-  const isOn = useAtomValue(featuresAtom).scheduled_chats;
-  if (!isOn || !hasRunLeft(schedule, Date.now())) {
+function HeadMark({ chat }: { chat: Chat }) {
+  const type = chatTypeOf(chat);
+  if (type === "chat") {
     return null;
   }
   return (
-    <ClockIcon
-      className={cn(
-        "mr-1 size-4 shrink-0 self-center",
-        schedule.paused ? "text-foreground/30" : "text-foreground/65",
-      )}
-    />
+    <span
+      className="mr-2.5 flex shrink-0 self-center text-foreground/65"
+      {...(type === "branch" && { "aria-label": "Branch", role: "img" })}
+    >
+      <ChatMark chat={chat} size={16} />
+    </span>
   );
 }
 
@@ -173,8 +170,8 @@ function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
  * What a chat is under and its title, as the chat's head draws them: the
  * project opens its page and is changed from the caret after it
  * (`ChatCrumb`), a press on the
- * title puts a field in its place and a drag carries it out as the chat's
- * address, and the caret after it opens the chat's menu.
+ * title puts a field in its place and a drag of it moves the window, and the
+ * caret after it opens the chat's menu.
  */
 function ChatHeading({
   chat,
@@ -208,13 +205,7 @@ function ChatHeading({
   const chatRename = useChatRename(chat);
   const titleArrival = useTitleArrival(chat);
   const tabId = useGroupTab()?.id;
-  // Dragged, the title is the chat's address, held like any link, and a drop
-  // in this window moves its tab, as the address field's does; a press let go
-  // near where it started is still the click that renames it.
-  const titleDrag = useContentDrag(
-    { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
-    { isOff: chatRename.isEditing, tab: tabId },
-  );
+  const windowDrag = useWindowDragPress();
   // The title's width as renaming begins, which the field opens at.
   const [titleButton, setTitleButton] = useState<HTMLButtonElement | null>(
     null,
@@ -284,12 +275,7 @@ function ChatHeading({
         projects={projects}
       />
       <h2 className="flex min-w-0" ref={headingRef}>
-        {chat.branched && (
-          <GitBranchIcon
-            aria-label="Branch"
-            className="mr-1 size-3.5 shrink-0 self-center text-muted-foreground"
-          />
-        )}
+        <HeadMark chat={chat} />
         {/* The room the title asks for: its words up to the cap, and the
             padding and caret its group adds past its own pulled-back edges. */}
         <span
@@ -320,12 +306,16 @@ function ChatHeading({
               setMenuOpen(true);
             }}
           >
-            <ScheduleClock schedule={chat.schedule} />
             <ChatTitleButton
-              {...titleDrag}
               arrival={titleArrival}
               className={titleClassName}
-              onClick={rename.start}
+              onClick={(event) => {
+                if (!windowDrag.endedInDrag(event)) {
+                  rename.start();
+                }
+              }}
+              onPointerDown={windowDrag.onPointerDown}
+              onPointerMove={windowDrag.onPointerMove}
               ref={setTitleButton}
               title={chat.title}
             />
@@ -402,6 +392,7 @@ function ChatMenu({
             rename.start();
           }}
           projectMenu={projectMenu}
+          showsKeys
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -428,6 +419,7 @@ export function ChatMenuItems({
   onDelete,
   onRename,
   projectMenu,
+  showsKeys = false,
   tabKeepsBookmark = false,
 }: {
   chat: Chat;
@@ -438,6 +430,8 @@ export function ChatMenuItems({
   onRename: () => void;
   /** The projects to file the chat under, as a submenu, where the menu files it. */
   projectMenu?: ChatProjectMenu | undefined;
+  /** The chat is the one up, so its rows show the chords that act on it. */
+  showsKeys?: boolean;
   /** In a tab's menu, whose own rows already add or remove the chat's bookmark. */
   tabKeepsBookmark?: boolean;
 }) {
@@ -451,7 +445,7 @@ export function ChatMenuItems({
   const [rename, remove, schedule] = chatHeadActions({
     onDelete,
     onRename,
-    schedule: chat.archived ? undefined : scheduleFor?.(chat),
+    schedule: chat.archived ? undefined : scheduleFor(chat),
   });
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const item = (action: RowAction) => (
@@ -465,6 +459,16 @@ export function ChatMenuItems({
     >
       {action.icon}
       {action.label}
+      {showsKeys && (action.id === "read" || action.id === "unread") && (
+        <menu.Shortcut>
+          {formatAcceleratorText(WINDOW_SHORTCUTS.markUnread.accelerator)}
+        </menu.Shortcut>
+      )}
+      {showsKeys && (action.id === "archive" || action.id === "unarchive") && (
+        <menu.Shortcut>
+          {formatAcceleratorText(WINDOW_SHORTCUTS.archiveChat.accelerator)}
+        </menu.Shortcut>
+      )}
     </menu.Item>
   );
   return (

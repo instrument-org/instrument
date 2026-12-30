@@ -2,13 +2,14 @@ import type { DownloadItem } from "electron";
 
 import { publisher } from "@/electron-main/rpc/publisher";
 import { pageAddress } from "@instrument-org/shared";
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 import {
   type BrowserDownload,
   getDownloadsStore,
 } from "@/electron-main/stores/workspace/downloads";
-import fs from "node:fs";
 import nodePath from "node:path";
+
+import { isDownloadFileThere, lookForDownloadFiles } from "./download-files";
 
 // How many finished downloads the list keeps before dropping the oldest, for
 // Activity to read back past what the popover shows.
@@ -59,6 +60,11 @@ function changed() {
     progressTimer = null;
   }
   getDownloadsStore().set("downloads", list());
+  tell();
+}
+
+// Says to the window and the watchers that the list reads otherwise now.
+function tell() {
   publisher.publish("browser.downloads-changed", null);
   for (const watcher of watchers) {
     watcher();
@@ -70,10 +76,7 @@ function changed() {
 function progressed() {
   progressTimer ??= setTimeout(() => {
     progressTimer = null;
-    publisher.publish("browser.downloads-changed", null);
-    for (const watcher of watchers) {
-      watcher();
-    }
+    tell();
   }, PROGRESS_INTERVAL_MS);
 }
 
@@ -188,6 +191,21 @@ export function watchDownloads(watcher: () => void): () => void {
   };
 }
 
+/** Puts each download's file where `where` says it is now, a running one's as it was. */
+export function moveDownloads(where: (hostPath: string) => string) {
+  const moved = list().map((download) => {
+    const path =
+      download.path === null || running.has(download.id)
+        ? download.path
+        : where(download.path);
+    return path === download.path ? download : { ...download, path };
+  });
+  if (moved.some((download, index) => download !== downloads?.[index])) {
+    downloads = moved;
+    changed();
+  }
+}
+
 /** The whole list, newest first, each with its transfer while it runs. */
 export function allDownloads(): (BrowserDownload & {
   running?: DownloadItem;
@@ -198,9 +216,41 @@ export function allDownloads(): (BrowserDownload & {
   });
 }
 
+/** Whether a finished download's file was where it was saved when last looked for ({@link lookForDownloads}). */
+export function isDownloadThere(download: BrowserDownload): boolean {
+  return (
+    download.state === "completed" &&
+    download.path !== null &&
+    isDownloadFileThere(download.id)
+  );
+}
+
+/**
+ * Looks again for the files of the finished downloads, the newest `count` on
+ * the list or all of them, waiting only a moment on a disk that doesn't
+ * answer (`lookForDownloadFiles`). A file found gone or back is told of as
+ * any other change to the list.
+ */
+export function lookForDownloads(count?: number): Promise<void> {
+  return lookForDownloadFiles(
+    list()
+      .slice(0, count)
+      .flatMap(({ id, path, state }) =>
+        state === "completed" && path !== null ? [{ id, path }] : [],
+      ),
+    tell,
+  );
+}
+
+/** {@link listDownloads}, once the files it shows have been looked for. */
+export async function readDownloads() {
+  await lookForDownloads(SHOWN);
+  return listDownloads();
+}
+
 /**
  * The newest of the list, as the popover shows them, each finished download
- * saying whether its file is still where it was saved.
+ * saying whether its file is still where it was saved, as last known.
  */
 export function listDownloads(): (BrowserDownload & {
   canResume: boolean;
@@ -215,10 +265,7 @@ export function listDownloads(): (BrowserDownload & {
       ...(origins.has(download.id) ? { origin: origins.get(download.id) } : {}),
       canResume: running.get(download.id)?.canResume() ?? false,
       paused: running.get(download.id)?.isPaused() ?? false,
-      exists:
-        download.state === "completed" &&
-        download.path !== null &&
-        fs.existsSync(download.path),
+      exists: isDownloadThere(download),
     }));
 }
 

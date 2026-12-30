@@ -1,6 +1,6 @@
 # A sleeping Mac answers in dark wakes, late and with no promise
 
-**Status:** working as the platform designs it, researched and observed 2026-11-12. A Mac asleep with its lid closed runs the app for a few seconds in each maintenance dark wake, so a phone's draft can be sent and answered while it sleeps, minutes late. Nothing an app can call stretches a dark wake on battery, and Windows and Linux run nothing while asleep. We take requests in dark wakes, say a reply may be slow, report the dark wake in `status.json`, and build no keep-awake feature for now.
+**Status:** working as the platform designs it, researched and observed 2026-11-12. A Mac asleep with its lid closed runs the app for a few seconds in each maintenance dark wake, so a phone's draft can be sent and answered while it sleeps, minutes late. Nothing an app can call stretches a dark wake on battery, and Windows and Linux run nothing while asleep. We take requests in dark wakes, say a reply may be slow, report the dark wake in `status.json`, and keep the computer from sleeping by itself only while a chat works on it.
 
 ## What we saw
 
@@ -10,7 +10,7 @@ A laptop with its lid closed took drafts sent from the phone during maintenance 
 
 - A computer takes a phone's request whenever it is running, dark wakes included, and the phone tells the person a reply from a sleeping computer may be slow. Turning requests away in a dark wake would trade a late answer for none.
 - Each computer writes `.instrument/devices/<device>/status.json` (`records/device-status-file.ts`, [chat records](../architecture/chat-records.md)): awake, asleep or closed, and `darkWake` on macOS, read from `ioreg` as described below, so the phone can show which computers are asleep and which one is answering from a dark wake.
-- No keep-awake feature for now. The assertion an Electron app can hold blocks idle sleep only and does nothing in a dark wake or against a closed lid on battery (below), so it would not have changed what we saw.
+- While any chat works on the computer, or a scheduled run is under way, the app holds the assertion that stops idle sleep ([`awake-hold.ts`](../../apps/studio/src/electron-main/lib/awake-hold.ts)), so a long job goes on when the person walks away from an open laptop. The screen still turns off. The hold ends as the last chat settles or stops to ask the person something, and with the workspace's host process, so it never outlasts the work; a program left running does not count, nor does a chat that has waited more than 5 minutes for a lost connection. There is no setting. It does nothing in a dark wake or against a closed lid on battery (below), so it would not have changed what we saw above.
 
 ## What dark wake and Power Nap are
 
@@ -56,5 +56,5 @@ We found no product that documents relying on dark wakes. Every one recommends k
 ## What might change this
 
 - If people need replies from a closed laptop on time, the candidate to test is holding `caffeinate -s -w <pid>` for the length of a turn while on power, which may keep a closed Mac in a dark wake. On battery nothing an app can call will.
-- Turns should stay safe to stop at any point and to carry on in a later wake, since a dark wake can end one mid-request.
+- Turns should stay safe to stop at any point and to carry on in a later wake, since a dark wake can end one mid-request. A request the computer slept through, or made in the 30 seconds after, uses up none of its turn's tries ([`agent.ts`](../../packages/workspace/src/machines/agent.ts)).
 - What to tell the person stays plain: a Mac answers fastest when it is awake, and while it sleeps a reply may arrive late or wait until it is opened. On Windows and Linux nothing runs while the computer sleeps.

@@ -36,7 +36,8 @@ import {
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import { isWorking, ownMessages } from "./activity";
 import { logPhoneRequest } from "./log-phone-request";
 import { addChildTask, type ChatTask } from "./children";
@@ -45,6 +46,7 @@ import { openAsksOf } from "./open-asks";
 import { type OpenTurn, openTurnsElsewhere } from "./open-elsewhere";
 import { movedOnTo, moveStep, runRecords } from "./moved-turn";
 import { saveFailedTurn } from "./wake-queue";
+import { type Workspace } from "../workspace";
 
 /**
  * What a chat's devices ask one another to do (`deviceAsk` records in the
@@ -108,7 +110,7 @@ export async function runsElsewhere(
   sessionId: StoreId.Session,
 ): Promise<TaskAsk | undefined> {
   const ask = await askForTask(chatId, sessionId);
-  return ask && ask.device !== getWorkspaceConfig().deviceId ? ask : undefined;
+  return ask && ask.device !== workspacePlaces().deviceId ? ask : undefined;
 }
 
 /**
@@ -117,11 +119,12 @@ export async function runsElsewhere(
  * task is then any computer's to go on with.
  */
 export async function begunElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<OpenTurn | undefined> {
   const [turn] = await openTurnsElsewhere(chatId, sessionId);
-  return turn && !isWorking(chatId, sessionId) ? turn : undefined;
+  return turn && !isWorking(workspace, chatId, sessionId) ? turn : undefined;
 }
 
 /**
@@ -129,12 +132,13 @@ export async function begunElsewhere(
  * asked to run it, or one that has a turn of it under way.
  */
 export async function taskComputerElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<DeviceId | undefined> {
   return (
     (await runsElsewhere(chatId, sessionId))?.device ??
-    (await begunElsewhere(chatId, sessionId))?.computer.device
+    (await begunElsewhere(workspace, chatId, sessionId))?.computer.device
   );
 }
 
@@ -147,7 +151,7 @@ export async function askedFromElsewhere(
   sessionId: StoreId.Session,
 ): Promise<TaskAsk | undefined> {
   const ask = await askForTask(chatId, sessionId);
-  return ask && ask.from !== getWorkspaceConfig().deviceId ? ask : undefined;
+  return ask && ask.from !== workspacePlaces().deviceId ? ask : undefined;
 }
 
 /**
@@ -194,7 +198,7 @@ export interface Told {
 }
 
 /** What the chat's own messages have told it of one task. */
-function toldOf(
+export function toldOf(
   chatMessages: readonly SessionMessage.WithParts[],
   sessionId: StoreId.Session,
 ): Told {
@@ -374,6 +378,87 @@ function unstartedStanding(
     : waiting(`Waiting for ${name}`);
 }
 
+/** A task this computer asked another to run, which its records leave to be done. */
+export interface TaskOut {
+  device: DeviceId;
+  /**
+   * When its turn was last written to, in ms, once it began there: a launch
+   * of that computer's app since then cut the turn off. Absent before it
+   * begins, and for one a launch starts again.
+   */
+  heardAt?: number;
+}
+
+/**
+ * The tasks of the chat this computer asked others to run and is still to
+ * hear the end of, as the records say: asked or taken and not started, or
+ * with a turn at work. One at rest on a card is not, as one here is not.
+ */
+export async function tasksOutOf(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<TaskOut[]> {
+  const here = workspacePlaces().deviceId;
+  const states = await deviceAskStates(chatId, chatSessionId);
+  const stopped = new Set(
+    states.flatMap(({ ask }) => askOfKind(ask, "stop")?.stop.session ?? []),
+  );
+  const out: TaskOut[] = [];
+  for (const state of states) {
+    const task = taskAskOf(state);
+    if (!task || task.from !== here || task.device === here) {
+      continue;
+    }
+    if (!(await hasStarted(chatId, task.id))) {
+      if (
+        task.status !== "refused" &&
+        !stopped.has(task.id) &&
+        (task.status === "taken" || !task.withdrawn)
+      ) {
+        out.push({ device: task.device });
+      }
+      continue;
+    }
+    const turns = await ChatReads.turns({ chatId, sessionId: task.id });
+    const turn = turns.unwrapOr([]).at(-1);
+    if (turn && turn.standing !== "atWork") {
+      continue;
+    }
+    out.push({
+      device: task.device,
+      ...(turn &&
+        !startsAgain(turn) && {
+          heardAt: (
+            turn.replies.at(-1)?.metadata.createdAt ?? turn.at
+          ).getTime(),
+        }),
+    });
+  }
+  return out;
+}
+
+/**
+ * Whether any of these tasks is still due from its computer: one that is
+ * awake, and whose app has not launched since the task was last heard of.
+ * One asleep or closed says nothing for as long as it is, so its task holds
+ * nobody back.
+ */
+export async function isAnyStillDue(out: readonly TaskOut[]): Promise<boolean> {
+  if (out.length === 0) {
+    return false;
+  }
+  const computers = await listComputers();
+  return out.some(({ device, heardAt }) => {
+    const computer = computers.find((each) => each.device === device);
+    return (
+      computer?.state.kind === "awake" &&
+      (heardAt === undefined ||
+        computer.launchedAt === undefined ||
+        heardAt >= computer.launchedAt.getTime())
+    );
+  });
+}
+
 /** Whether a task's own log is in the chat's records yet. */
 async function hasStarted(
   chatId: ChatId,
@@ -406,7 +491,10 @@ export function watchAsks(chatId: ChatId): void {
   chatsWithAsks.add(chatId);
 }
 
-/** The chats whose asks the clock checks, each dropped once none of its asks is open. */
+/**
+ * The chats whose asks the clock checks, each dropped once none of its asks
+ * is open and none of its tasks is still to be done.
+ */
 export function watchedAsks(): ChatId[] {
   return [...chatsWithAsks];
 }
@@ -445,8 +533,8 @@ const reportedStops = new Set<string>();
  * chat has not heard of, an ask not started a few minutes on, one taken
  * after it was taken back, one refused or not answered by the give-up time,
  * which this takes back, and what came of a stop asked of one. Has the
- * clock check the chat while any of its asks waits on time, and stops once
- * none does.
+ * clock check the chat while any of its asks waits on time or any of its
+ * tasks is still to be done (`tasksOutOf`), and stops once none is.
  */
 export async function newsOfAsks(
   id: ChatId,
@@ -457,7 +545,7 @@ export async function newsOfAsks(
   if (!chatId || chatSessionId === undefined) {
     return [];
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const states = (await deviceAskStates(chatId, chatSessionId)).filter(
     ({ ask }) => ask.from === here,
   );
@@ -537,7 +625,9 @@ export async function newsOfAsks(
       });
     }
   }
-  if (!open) {
+  // An ask taken back is not open, but one taken all the same still holds the
+  // chat at work, until the clock sees its computer go to sleep.
+  if (!open && (await tasksOutOf(chatId, chatSessionId)).length === 0) {
     unwatchAsks(chatId);
   }
   return news;
@@ -715,8 +805,9 @@ const OPEN_ASKS_LOOK_BACK_MS = ms("1 day");
 
 /**
  * Has the clock check again the chats with asks this computer made that
- * were open when the app last closed, found among the chats this computer
- * wrote to within `OPEN_ASKS_LOOK_BACK_MS`.
+ * were open, or whose tasks were still to be done, when the app last closed,
+ * found among the chats this computer wrote to within
+ * `OPEN_ASKS_LOOK_BACK_MS`.
  */
 export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
   // The device the records name this computer's files by.
@@ -734,7 +825,7 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
       continue;
     }
     const open = (await asksMadeHere(chatId)).some((ask) => !ask.withdrawn);
-    if (open) {
+    if (open || (await tasksOutOf(chatId, chatSessionId)).length > 0) {
       watchAsks(chatId);
     }
   }
@@ -742,7 +833,7 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
 
 /** The asks of a chat this computer made. */
 async function asksMadeHere(chatId: ChatId): Promise<TaskAsk[]> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   return (await taskAsks(chatId)).filter(({ from }) => from === here);
 }
 
@@ -815,6 +906,7 @@ export type ListedModelRef = { id: string; name: string; provider: string };
  * or was left while the app was closed, which no arrival brings again.
  */
 export async function answerAsksLeftHere(
+  workspace: Workspace,
   actions: AskActions,
   now = getCurrentDate(),
 ): Promise<void> {
@@ -828,7 +920,7 @@ export async function answerAsksLeftHere(
         now.getTime() - OPEN_ASKS_LOOK_BACK_MS,
       ))
     ) {
-      await answerAsksHere(chatId, actions, now);
+      await answerAsksHere(workspace, chatId, actions, now);
     }
   }
 }
@@ -842,13 +934,14 @@ const chatsToLookAgain = new Set<ChatId>();
 
 /** Answers again, once, the asks of each chat waiting on the clock. */
 export async function answerAsksAgain(
+  workspace: Workspace,
   actions: AskActions,
   now = getCurrentDate(),
 ): Promise<void> {
   const chats = [...chatsToLookAgain];
   chatsToLookAgain.clear();
   for (const chatId of chats) {
-    await answerAsksHere(chatId, actions, now);
+    await answerAsksHere(workspace, chatId, actions, now);
   }
 }
 
@@ -906,6 +999,7 @@ function waitingCanFix(error: unknown): boolean {
  * computer that asked reads its turn as ended, failed, with `error`.
  */
 async function endUnstarted(
+  workspace: Workspace,
   chatId: ChatId,
   task: TaskAsk,
   error: unknown,
@@ -922,7 +1016,7 @@ async function endUnstarted(
     });
   }
   const own = await ChatReads.messageIds({ chatId, sessionId: task.id });
-  await saveFailedTurn(chatId, task.id, error, {
+  await saveFailedTurn(workspace, chatId, task.id, error, {
     after: own.unwrapOr([]).at(-1) ?? task.forkedAt,
   });
 }
@@ -950,6 +1044,7 @@ const heldSince = new Map<string, number>();
  * so one ask is answered once.
  */
 export async function answerAsksHere(
+  workspace: Workspace,
   chatId: ChatId,
   actions: AskActions,
   now = getCurrentDate(),
@@ -984,7 +1079,7 @@ export async function answerAsksHere(
       await actions.startTask(chatId, chatSessionId, task);
       startFailedAt.delete(task.id);
     } catch (error) {
-      getWorkspaceConfig().captureException(error);
+      report(error);
       const firstAt = startFailedAt.get(task.id) ?? now.getTime();
       // A start that wrote the task's log is never tried again, so it ends
       // here whatever failed.
@@ -998,7 +1093,7 @@ export async function answerAsksHere(
         return;
       }
       startFailedAt.delete(task.id);
-      await endUnstarted(chatId, task, error);
+      await endUnstarted(workspace, chatId, task, error);
     }
   };
   // A turn taken here runs once. One cut off before it replied (the app went
@@ -1039,6 +1134,19 @@ export async function answerAsksHere(
       (each): each is SessionMessage.UserWithParts =>
         each.role === "user" && each.metadata.turnAsk === ask,
     );
+    // A message that joined a turn already running has notes and no turn of
+    // its own. A reply after the notes is that turn's, which read it.
+    const { messages } = history.value;
+    if (
+      !begun &&
+      notes &&
+      messages
+        .slice(messages.indexOf(notes) + 1)
+        .some(({ role }) => role === "assistant")
+    ) {
+      turnsRunHere.add(ask);
+      return;
+    }
     const message = await arrivedMessage(chatId, chatSessionId, turn.message);
     if (!message) {
       return;
@@ -1278,20 +1386,23 @@ export type StopAsked =
  * by itself is stopped by the message its turn began from.
  */
 export async function askStopElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
   by: Stopper,
 ): Promise<StopAsked> {
   const chatSessionId = sessionOfChat(chatId);
   const task = await runsElsewhere(chatId, sessionId);
-  const begun = task ? undefined : await begunElsewhere(chatId, sessionId);
+  const begun = task
+    ? undefined
+    : await begunElsewhere(workspace, chatId, sessionId);
   if (chatSessionId !== undefined && begun) {
     const { device } = begun.computer;
     if (!begun.stopAsked) {
       const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
         at: getCurrentDate(),
         device,
-        from: getWorkspaceConfig().deviceId,
+        from: workspacePlaces().deviceId,
         id: ulid(),
         kind: "stop",
         stop: { by, message: begun.message, session: sessionId },
@@ -1315,7 +1426,7 @@ export async function askStopElsewhere(
     const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
       at: getCurrentDate(),
       device: task.device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       id: ulid(),
       kind: "stop",
       stop: { ask: task.ask, by, session: sessionId },
@@ -1331,7 +1442,7 @@ export async function askStopElsewhere(
   }
   if (
     started &&
-    !(await workingElsewhere(chatId, sessionId)) &&
+    !(await workingElsewhere(workspace, chatId, sessionId)) &&
     (await openAsksOf(chatId, sessionId)).length === 0
   ) {
     return { kind: "none" };
@@ -1420,11 +1531,12 @@ async function holdsMessage(
  * This computer holds no agent of it, so `isWorking` never says so.
  */
 export async function workingElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<boolean> {
   if (!(await runsElsewhere(chatId, sessionId))) {
-    return (await begunElsewhere(chatId, sessionId)) !== undefined;
+    return (await begunElsewhere(workspace, chatId, sessionId)) !== undefined;
   }
   const turns = await ChatReads.turns({ chatId, sessionId });
   const newest = turns.unwrapOr([]).at(-1);

@@ -1,7 +1,6 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
-import { hasRunLeft } from "@/client/lib/schedule-times";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -17,9 +16,7 @@ import {
   commandMenuEscapeAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
-  commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
-import { safe } from "@orpc/client";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -62,11 +59,8 @@ import {
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
 import { ChatMessageCount } from "@/client/components/window/chat-message-count";
-import {
-  isAtWork,
-  ChatMarkIcon,
-  chatStateIcon,
-} from "@/client/components/window/chat-mark";
+import { ChatTypeIcon } from "@/client/components/window/chat-glyph";
+import { ChatMark } from "@/client/components/window/chat-mark";
 import {
   activityLabel,
   byLastUserMessage,
@@ -92,7 +86,7 @@ import {
   findNamed,
   type Found,
   type Named,
-  orderSearch,
+  bestMatches,
   rangesOf,
 } from "@/client/components/window/name-search";
 import {
@@ -123,6 +117,7 @@ import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
@@ -150,7 +145,7 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
-import { isProvidedSource, skillSourceLabel } from "@/client/lib/skill-source";
+import { isProvidedSource } from "@/client/lib/skill-source";
 import { WindowContext } from "@/client/components/window/context";
 import { SHORTCUTS, type ShortcutAccelerator } from "@/shared/shortcuts";
 import {
@@ -167,7 +162,6 @@ import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { FlaskIcon } from "@phosphor-icons/react/Flask";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
@@ -208,6 +202,9 @@ import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
+import { useOwnApps } from "@/client/components/window/use-own-apps";
+import { appsOfPage } from "@/shared/app-visits";
+import { sameAddress } from "@/shared/bookmark-address";
 import {
   pickPlaceOf,
   useHeldPickPlace,
@@ -220,11 +217,8 @@ import { chatPickMakesGroup } from "@/shared/window/beside-chat";
 import { TabMark } from "./row-half";
 import { useRecentlyClosed } from "./window-space-menu";
 
-/**
- * Rows per kind past which a search stops listing, the same three the
- * address field shows, so every kind's best fits above the fold.
- */
-const PER_KIND_SHOWN = 3;
+/** The matches a search lists, which fit the menu without scrolling. */
+const BEST_SHOWN = 9;
 
 /** The closes a search looks through, newest first: the ones History's menu lists. */
 const MOST_CLOSED_LISTED = 10;
@@ -279,11 +273,11 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 /** Fewer typed letters than this are said in nearly every chat. */
 const FEWEST_LETTERS_FOR_MESSAGES = 3;
 /** The chats asked for by what was said in them: more than are listed, since some already are by name. */
-const MESSAGES_ASKED = 12;
+const MESSAGES_ASKED = 20;
 
 /**
  * What people also type for a command or one of the app's own pages, by its
- * row's id. Found by the start of a word, after every row whose name matches.
+ * row's id. Found by the start of a word, as a word of its name is.
  */
 const OTHER_WORDS: Partial<Record<string, string>> = {
   "clear-browsing-data": "cache cookies",
@@ -317,13 +311,9 @@ type Item = {
   isHere?: boolean;
   /** Whether what the row opens is kept as a bookmark, which its end marks with the chat list's star. */
   isBookmarked?: boolean;
-  /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
-  isPageChord?: true;
-  /** Whether a chat's icon wears the unread dot, as in a tab. */
-  isUnread?: boolean;
-  /** Whether a chat's icon is the spinner, as a working group's row is. */
-  isWorking?: boolean;
-  icon: ReactNode;
+  /** The chat the row is, or closed tabs led by one: its mark leads the row in place of an icon, and its name is in bold while it is unread. */
+  chat?: Chat | undefined;
+  icon?: ReactNode;
   id: string;
   /** A file's name, cut in its middle when the row is short of room, with its folder giving way first. */
   isFileName?: true;
@@ -350,17 +340,19 @@ type Item = {
    * place.
    */
   switchTo?: () => void;
+  /** Whether a plain pick goes to a tab already open rather than opening one, which the row's end says: an app whose website a tab is on. */
+  switches?: true;
   type: "item";
 };
 
 /** Where a screen a row names opens: where a pick goes (`PickPlace`), or a tab group of its own (`newGroup`). */
 export type ScreenPlace = "newGroup" | PickPlace;
 
-/** A second name for a row that never puts it over one whose name matches (`Named.also`). */
+/** Another word people type for a row, which finds it as a word of its name does (`Named.also`). */
 function alsoOf(name: string | undefined): Pick<Named<unknown>, "also"> {
   return name === undefined
     ? {}
-    : { also: { atBest: MATCH_STEPS.inside, name } };
+    : { also: { atBest: MATCH_STEPS.startsWords, name } };
 }
 
 /** A row made for what a search found, given what to draw as matched in its name. */
@@ -378,14 +370,16 @@ type Row =
  * then what they find by name (`name-match.ts`) among this window's tab
  * groups and the tabs open in them, files and folders, chats, projects, the
  * apps set up here, pages,
- * and commands with the actions for the tab in front. One row is promoted
- * over the sections as the top result: what the person picked the last time
- * they typed these words, or words that go on from them, or else the best match of any kind when the words
- * are its name or start it. The sections follow in the order of their best
- * match, three rows each at most (`orderSearch`). A name one wrong letter
- * away is found only when nothing else was. Then the chats the words were
- * said in that no row lists yet, newest first, and a web search for words
- * that are a search. Before anything is typed,
+ * and commands with the actions for the tab in front. The first is what the
+ * person picked the last time they typed these words, or words that go on
+ * from them, or else the best match of any kind when the words are its name
+ * or start it. The best of every kind follow in one list with no headings
+ * (`bestMatches`), the last of them a chat the words were said in that no
+ * row lists by name. Each row says by itself what it is: only something of
+ * the app's own (a command, a page of it) and a folder stand without a muted
+ * word after the name. A name one wrong letter away is found only when
+ * nothing else was. Under a line is a web search for words that are a
+ * search. Before anything is typed,
  * the tab groups as the sidebar lists them, the chats talked to last that
  * none of them has open, what the tab in front offers (a chat, a
  * page or a file), and the commands worth reaching often.
@@ -424,6 +418,8 @@ export function useCommandMenuRows({
   words: string;
 }): {
   isBang: boolean;
+  /** The commands a search looks through, and Start a chat, for what the agent is told of the menu. */
+  commands: readonly { id: string; label: string }[];
   rows: Row[];
   selection: Selection;
   words: string;
@@ -436,7 +432,7 @@ export function useCommandMenuRows({
   // the directory is no place to go yet.
   const appsBySlug = useAppsBySlug();
   const installed = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   // The skills a person keeps, theirs and other agents', which open as
   // folders the way Settings' rows do; the ones Instrument ships have no
@@ -489,6 +485,36 @@ export function useCommandMenuRows({
     };
   };
 
+  const ownApps = useOwnApps();
+  /**
+   * The tab of this window, other than the one in front, on an app's website:
+   * one at the address its row opens, else any on the site. None where other
+   * apps share the site (two accounts of a service), since nothing about a
+   * page says which it is.
+   */
+  const tabOnSiteOf = (slug: string, website: string) => {
+    const onSite = allTabs.filter((tab) => {
+      if (
+        tab.kind !== "page" ||
+        tab.url === undefined ||
+        tab.group === undefined ||
+        tab.id === frontTab?.id
+      ) {
+        return false;
+      }
+      const apps = appsOfPage(tab.url, ownApps);
+      return apps.length === 1 && apps[0]?.slug === slug;
+    });
+    return (
+      onSite.find(
+        (tab) =>
+          tab.kind === "page" &&
+          tab.url !== undefined &&
+          sameAddress(tab.url, website),
+      ) ?? onSite[0]
+    );
+  };
+
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -498,7 +524,6 @@ export function useCommandMenuRows({
   const toggleDevTools = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
-  const pageBehind = useAtomValue(commandMenuPageAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -521,6 +546,10 @@ export function useCommandMenuRows({
 
   // What the tab up on the side with the keyboard offers, under what it is.
   const { frontTab, titleOfTab } = sources;
+  // The tab group a pick is made in, which closes behind the pick when it is
+  // only a blank new tab.
+  const pickedFrom =
+    frontTab?.group === undefined ? {} : { from: frontTab.group };
   const front = useFrontTabActions({
     chats,
     tab: frontTab,
@@ -596,7 +625,7 @@ export function useCommandMenuRows({
           },
         ]
       : []),
-    ...(appWindow && features.scheduled_chats
+    ...(appWindow
       ? [
           {
             icon: <ClockIcon />,
@@ -946,7 +975,7 @@ export function useCommandMenuRows({
         .map((entry) => ({
           otherWords: "otherWords" in entry ? entry.otherWords : undefined,
           row: {
-            detail: settingsTabTitle(entry.tab),
+            detail: `Settings › ${settingsTabTitle(entry.tab)}`,
             icon: <ScreenMark name="settings" />,
             id: `setting-${entry.id}`,
             label: entry.title,
@@ -1002,6 +1031,15 @@ export function useCommandMenuRows({
   // A path still being looked for, once the look has gone on long enough
   // to say so.
   const [looking, setLooking] = useState<string>();
+  // The path Return was pressed on, until it opens. Other words, or the menu
+  // closing, call it off.
+  const pathPressed = useRef<string>(undefined);
+  useEffect(
+    () => () => {
+      pathPressed.current = undefined;
+    },
+    [active, typed],
+  );
   const missed =
     typedPath !== undefined && missedAt?.typed === typedPath.typed
       ? missedAt.outcome
@@ -1015,15 +1053,20 @@ export function useCommandMenuRows({
     if (!typedPath) {
       return;
     }
-    if (looking === typedPath.typed) {
+    if (pathPressed.current === typedPath.typed) {
       return;
     }
+    pathPressed.current = typedPath.typed;
     const located = await locateTypedPath(typedPath, {
       onSlow: () => {
         setLooking(typedPath.typed);
       },
     });
     setLooking(undefined);
+    if (pathPressed.current !== typedPath.typed) {
+      return;
+    }
+    pathPressed.current = undefined;
     if (
       located.kind === "failed" ||
       (located.kind === "missing" && typedPath.alsoSearch)
@@ -1048,7 +1091,7 @@ export function useCommandMenuRows({
     label: "Start a chat",
     ranges: null,
     run: () => {
-      shell.startChatWith(words);
+      shell.startChatWith(words, pickedFrom);
     },
     type: "item",
   };
@@ -1156,15 +1199,62 @@ export function useCommandMenuRows({
       ...entry,
       value: (ranges) => thingItem(entry.value, entry.id, ranges),
     }));
+  // The apps set up here, each with its website where a pick opens that.
+  const appRows = (installed.data?.apps ?? []).flatMap((record) => {
+    const app = appsBySlug.get(record.slug);
+    return app === undefined
+      ? []
+      : [
+          {
+            app: { ...app, name: app.title ?? app.name },
+            slug: record.slug,
+            website: websiteOfApp(record),
+          },
+        ];
+  });
+  const ownTitles = new Set([
+    settingsPage.label,
+    ...pageNames,
+    ...shownSettingsTabs.map((tab) => `Settings › ${settingsTabTitle(tab)}`),
+  ]);
+  const readsAs = (name: string, where: string | undefined) =>
+    `${name}\n${where ?? ""}`;
+  const appsReadAs = new Set(
+    appRows.map(({ app, website }) =>
+      readsAs(app.name, website && whereOfAddress(website)),
+    ),
+  );
+  // An action for the tab in front is found among the commands, and says
+  // what it acts on.
+  const searchedCommands = [
+    ...frontActions.map((action) => ({
+      ...action,
+      detail: front && `This ${front.kind}`,
+    })),
+    ...menuCommands.commands
+      .filter((command) => command.id !== menuCommands.split?.id)
+      .map(({ chord, icon, id, label, leavesItself, run, scope }) => ({
+        ...(chord === undefined ? {} : { chord }),
+        detail: scope && `This ${scope}`,
+        icon: <span className="contents [&_svg]:size-4">{icon}</span>,
+        id: `command:${id}`,
+        label,
+        ...(leavesItself ? { leavesItself } : {}),
+        run,
+      })),
+    ...commands,
+  ];
+  const commandNames = new Set(
+    searchedCommands.map(({ label }) => label.toLowerCase()),
+  );
   const searched: {
     entries: Named<ItemOf>[];
-    label: string;
+    /** Whether the words ask for the whole kind. */
+    listsAll?: boolean;
     words?: ReturnType<typeof foldWords>;
   }[] = [
     {
       entries: thingsOf(openGroups),
-      // copy: neil
-      label: "Open tabs",
     },
     // The tabs and tab groups closed lately, as History's menu lists them,
     // found by the same rule as Settings' rows. A chat closed by itself is
@@ -1183,8 +1273,11 @@ export function useCommandMenuRows({
                 id: `closed:${entry.id}`,
                 name: titleOfTab(entry.tab),
                 value: (ranges) => ({
+                  chat: chats.find((each) => each.id === chatOfTab(entry.tab)),
                   detail:
-                    entry.tabCount > 1 ? `${entry.tabCount} tabs` : undefined,
+                    entry.tabCount > 1
+                      ? `Recently closed · ${entry.tabCount} tabs`
+                      : "Recently closed",
                   icon: (
                     <TabMark
                       appsBySlug={appsBySlug}
@@ -1196,39 +1289,30 @@ export function useCommandMenuRows({
                   label: titleOfTab(entry.tab),
                   ranges,
                   run: () => {
-                    shell.reopenClosed(entry.id);
+                    shell.reopenClosed(entry.id, pickedFrom);
                   },
                   type: "item",
                 }),
               }),
             )
         : [],
-      label: "Recently closed",
     },
     // The sidebar's folders and the files opened lately.
     {
       entries: thingsOf([...sources.named.folders, ...sources.named.files]),
-      label: "Files",
     },
-    { entries: thingsOf(sources.named.chats), label: "Chats" },
+    { entries: thingsOf(sources.named.chats) },
     {
       entries: thingsOf(sources.named.projects),
-      label: "Projects",
+      listsAll: projectAsk.name === "",
       words: foldWords(projectAsk.name),
     },
     {
-      entries: (installed.data?.apps ?? [])
-        .flatMap(({ slug }) => {
-          const app = appsBySlug.get(slug);
-          return app === undefined ? [] : [[slug, app] as const];
-        })
-        .map(([slug, app]) => ({
-          id: `app:${slug}`,
-          name: app.title ?? app.name,
-          value: (ranges) =>
-            appItem(slug, { ...app, name: app.title ?? app.name }, ranges),
-        })),
-      label: "Apps",
+      entries: appRows.map(({ app, slug, website }) => ({
+        id: `app:${slug}`,
+        name: app.name,
+        value: (ranges) => appItem(slug, app, website, ranges),
+      })),
     },
     {
       entries: (skillList.data ?? [])
@@ -1239,7 +1323,7 @@ export function useCommandMenuRows({
           name: skill.title,
           // Its folder, as Settings' row opens it.
           value: (ranges) => ({
-            detail: skillSourceLabel(skill.source),
+            detail: "Skill",
             icon: <CubeIcon />,
             id: `skill:${skill.id}`,
             label: skill.title,
@@ -1251,11 +1335,14 @@ export function useCommandMenuRows({
             type: "item",
           }),
         })),
-      label: "Skills",
     },
     {
       entries: [
-        ...thingsOf(sources.named.screens),
+        // A bookmark of one of these pages under the page's own name is left
+        // to the page's row.
+        ...thingsOf(
+          sources.named.screens.filter(({ name }) => !ownTitles.has(name)),
+        ),
         ...[...ownPages, ...debugIndex].map(
           (page): Named<ItemOf> => ({
             ...alsoOf(otherWordsOf(page.id)),
@@ -1275,52 +1362,51 @@ export function useCommandMenuRows({
           }),
         ),
       ],
-      label: "Instrument",
     },
-    { entries: thingsOf(sources.named.pages), label: "Web" },
-    // An action for the tab in front is found among the commands, and says
-    // what it acts on. A command found by what it acts on is one that only
-    // contains the words.
+    // Pages whose rows would read the same are one row, the best of them,
+    // and one that would read as an app's row is left to the app. Its visits
+    // don't put a site's page over Instrument's own page of the same name.
     {
-      entries: [
-        ...frontActions.map((action) => ({
-          ...action,
-          detail: front && `This ${front.kind}`,
-        })),
-        ...menuCommands.commands
-          .filter((command) => command.id !== menuCommands.split?.id)
-          .map(({ chord, icon, id, label, leavesItself, run, scope }) => ({
-            ...(chord === undefined ? {} : { chord }),
-            detail: scope && `This ${scope}`,
-            icon: <span className="contents [&_svg]:size-4">{icon}</span>,
-            id: `command:${id}`,
-            label,
-            ...(leavesItself ? { leavesItself } : {}),
-            run,
-          })),
-        ...commands,
-      ].map((command) => ({
-        ...alsoOf(otherWordsOf(command.id) ?? command.detail),
+      entries: thingsOf(
+        sources.named.pages.flatMap((entry) => {
+          const row = readsAs(entry.name, entry.value.where);
+          return appsReadAs.has(row)
+            ? []
+            : [
+                {
+                  ...entry,
+                  row,
+                  use: ownTitles.has(entry.name) ? undefined : entry.use,
+                },
+              ];
+        }),
+      ),
+    },
+    // A command found by what it acts on is one that only contains the words.
+    {
+      entries: searchedCommands.map((command) => ({
+        ...(command.detail === undefined
+          ? {}
+          : { also: { atBest: MATCH_STEPS.inside, name: command.detail } }),
+        ...alsoOf(otherWordsOf(command.id)),
         id: command.id,
         name: command.label,
         value: (ranges) => ({ ...command, ranges, type: "item" }),
       })),
-      label: "Commands",
     },
     // After the commands, so words that name a command and a setting both
-    // still put the command first.
+    // still put the command first. A setting named as a command is left to it.
     {
-      entries: settingsEntryRows.map(
-        ({ otherWords, row }): Named<ItemOf> => ({
-          ...(otherWords === undefined
-            ? {}
-            : { also: { atBest: MATCH_STEPS.inside, name: otherWords } }),
-          id: row.id,
-          name: row.label,
-          value: (ranges) => ({ ...row, ranges, type: "item" }),
-        }),
-      ),
-      label: "Settings",
+      entries: settingsEntryRows
+        .filter(({ row }) => !commandNames.has(row.label.toLowerCase()))
+        .map(
+          ({ otherWords, row }): Named<ItemOf> => ({
+            ...alsoOf(otherWords),
+            id: row.id,
+            name: row.label,
+            value: (ranges) => ({ ...row, ranges, type: "item" }),
+          }),
+        ),
     },
   ];
   // Each kind's matches, each ready to be made its row: one that notes the
@@ -1329,7 +1415,7 @@ export function useCommandMenuRows({
     searched.map((kind) => {
       const kindWords = kind.words ?? folded;
       const found: Found<ItemOf>[] =
-        kind.label === "Projects" && projectAsk.name === ""
+        kind.listsAll === true
           ? kind.entries.map((entry) => ({
               entry,
               name: entry.name,
@@ -1366,7 +1452,6 @@ export function useCommandMenuRows({
             },
           }),
         ),
-        label: kind.label,
       };
     });
   const exact = isSearch ? find(false) : [];
@@ -1375,22 +1460,8 @@ export function useCommandMenuRows({
     isSearch && exact.every((kind) => kind.found.length === 0)
       ? find(true)
       : exact;
-  const ordered = orderSearch({
-    kinds,
-    perKind: PER_KIND_SHOWN,
-    remembered: isSearch ? rememberedPicks(picks.log, words, sources.now) : [],
-  });
-  const foundSections: { items: Item[]; label: string }[] = [
-    ...(ordered.promoted
-      ? [{ items: [ordered.promoted.entry.value()], label: "Top result" }]
-      : []),
-    ...ordered.sections.map((section) => ({
-      items: section.rows.map((row) => row.entry.value()),
-      label: section.label,
-    })),
-  ];
-  // The archived chats the words find are counted after the chats, as the
-  // chat list counts what its filter keeps out, and its search lists them.
+  // The archived chats the words find are only counted, as the chat list
+  // counts what its filter keeps out, and its search lists them.
   const archivedCount = isSearch
     ? findNamed(sources.archivedChats, folded).length
     : 0;
@@ -1407,42 +1478,24 @@ export function useCommandMenuRows({
     },
     type: "item",
   };
-  const kindOrder = searched.map((kind) => kind.label);
-  const chatsAt = foundSections.findIndex(
-    (section) => section.label === "Chats",
-  );
-  const afterChats = foundSections.findIndex(
-    (section) => kindOrder.indexOf(section.label) > kindOrder.indexOf("Chats"),
-  );
-  const named =
-    archivedCount === 0
-      ? foundSections
-      : chatsAt === -1
-        ? foundSections.toSpliced(
-            afterChats === -1 ? foundSections.length : afterChats,
-            0,
-            {
-              items: [archivedItem],
-              label: "Chats",
-            },
-          )
-        : foundSections.with(chatsAt, {
-            items: [...(foundSections[chatsAt]?.items ?? []), archivedItem],
-            label: "Chats",
-          });
-
+  const bestNamed = (limit: number) =>
+    bestMatches({
+      kinds,
+      limit,
+      remembered: isSearch
+        ? rememberedPicks(picks.log, words, sources.now)
+        : [],
+    }).map((found) => found.entry.value());
   // The chats the words were said in, but the ones a row lists already and
   // the archived ones, which are only counted.
-  const listedIds = new Set(
-    named.flatMap((section) => section.items.map((item) => item.id)),
-  );
+  const listedIds = new Set(bestNamed(BEST_SHOWN).map((item) => item.id));
   for (const row of sources.groupRows) {
     if (row.chat !== undefined && listedIds.has(`group:${row.entry.group}`)) {
       listedIds.add(`chat:${row.chat}`);
     }
   }
-  const messageItems = (isSearch ? saidIn : [])
-    .flatMap(({ at, chatId, excerpt }): Item[] => {
+  const messageItems = (isSearch ? saidIn : []).flatMap(
+    ({ at, chatId, excerpt }): Item[] => {
       const chat = chats.find((each) => each.id === chatId);
       return chat === undefined ||
         listedIds.has(`chat:${chatId}`) ||
@@ -1459,8 +1512,25 @@ export function useCommandMenuRows({
               excerpt,
             },
           ];
-    })
-    .slice(0, PER_KIND_SHOWN);
+    },
+  );
+  // The best few of everything found, a chat found by what was said in it
+  // among them whenever there is one.
+  const namedItems = bestNamed(
+    messageItems.length > 0 ? BEST_SHOWN - 1 : BEST_SHOWN,
+  );
+  const listed = [
+    ...namedItems,
+    ...messageItems.slice(0, BEST_SHOWN - namedItems.length),
+  ];
+  const bestItems =
+    listed.length === 0 && archivedCount > 0 ? [archivedItem] : listed;
+  // Words that are no address, or a name whose ending no site has, which may
+  // as well be a search.
+  const isWebSearch =
+    (address === undefined ||
+      (address.kind === "page" && address.doubt === "host")) &&
+    isSearchWords(words);
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1473,34 +1543,6 @@ export function useCommandMenuRows({
     chats.filter((chat) => !chat.archived && !openChats.has(chat.id)),
   ).slice(0, RECENT_CHATS_SHOWN);
 
-  // Called up over a page, the page's own use of the chord leads the rows, so
-  // a site with a menu on the same keys is a pick away.
-  const pageChordItems: Item[] = pageBehind
-    ? [
-        {
-          chord: WINDOW_SHORTCUTS.commandMenu.accelerator,
-          icon: (
-            <PageFavicon
-              hasTooltip={false}
-              url={pageBehind.host ? `https://${pageBehind.host}/` : undefined}
-            />
-          ),
-          id: "page-chord",
-          isPageChord: true,
-          label: `Use ${pageBehind.host || "the Page"}’s Shortcut`,
-          ranges: null,
-          run: () => {
-            void safe(
-              rpcClient.browser.page.passCommandMenuChord.call({
-                pageId: pageBehind.pageId,
-              }),
-            );
-          },
-          type: "item",
-        },
-      ]
-    : [];
-
   const sections: {
     /** Set apart from the sections over it by a line, in place of a heading. */
     divided?: boolean;
@@ -1510,7 +1552,6 @@ export function useCommandMenuRows({
     ? [{ items: bangRows, label: "Switches" }]
     : words === ""
       ? [
-          { items: pageChordItems, label: "" },
           {
             // All tabs under them is the way to the rest, and to each one's
             // tabs.
@@ -1617,20 +1658,22 @@ export function useCommandMenuRows({
                 },
               ]
             : []),
-          ...named,
-          { items: messageItems, label: "Messages" },
-          // Words that are no address, or a name whose ending no site has,
-          // which may as well be a search.
-          ...((address === undefined ||
-            (address.kind === "page" && address.doubt === "host")) &&
-          isSearchWords(words)
-            ? [
-                {
-                  items: [webSearchItem, ...pastSearchItems, startChatItem],
-                  label: "",
-                },
-              ]
-            : []),
+          { divided: typedPath !== undefined, items: bestItems, label: "" },
+          {
+            divided: bestItems.length > 0,
+            items: isWebSearch
+              ? [
+                  webSearchItem,
+                  // Past searches take the room the matches leave.
+                  ...pastSearchItems.slice(
+                    0,
+                    Math.max(0, BEST_SHOWN - bestItems.length),
+                  ),
+                  startChatItem,
+                ]
+              : [],
+            label: "",
+          },
         ];
 
   function appItem(
@@ -1641,9 +1684,13 @@ export function useCommandMenuRows({
       name: string;
       site: string | undefined;
     },
+    website: string | undefined,
     ranges: null | number[],
   ): Item {
+    const openTab =
+      website === undefined ? undefined : tabOnSiteOf(slug, website);
     return {
+      detail: website === undefined ? "App" : whereOfAddress(website),
       icon: (
         <AccountIcon face={app.face}>
           <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
@@ -1653,17 +1700,19 @@ export function useCommandMenuRows({
       label: app.name,
       navigates: true,
       ranges,
-      // Its website where it has one, its page in Instrument otherwise.
-      run: (place) => {
-        const record = installed.data?.apps.find((each) => each.slug === slug);
-        const website = record && websiteOfApp(record);
+      // Its website where it has one, in the tab already on it for a plain
+      // pick, and its page in Instrument otherwise.
+      run: (place = "here") => {
         if (website === undefined) {
           openScreen(`${APPS_HREF}/${slug}`, place);
+        } else if (openTab !== undefined && place === "here") {
+          showTab(openTab);
         } else {
           openPage(website, place);
         }
       },
       type: "item",
+      ...(openTab === undefined ? {} : { switches: true }),
     };
   }
 
@@ -1767,11 +1816,19 @@ export function useCommandMenuRows({
   }
 
   function fileItem(
-    file: { name: string; path: string },
+    file: { chat?: Chat | undefined; name: string; path: string },
     ranges: null | number[],
   ): Item {
     return {
       detail: parentSegmentFromPath(file.path),
+      ...(file.chat && {
+        ending: (
+          <span className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <ChatTypeIcon chat={file.chat} className="size-3.5 shrink-0" />
+            <span className="truncate">{file.chat.title}</span>
+          </span>
+        ),
+      }),
       icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),
@@ -1810,17 +1867,8 @@ export function useCommandMenuRows({
         project?.name ??
         (chat.archived ? "Archived" : undefined),
       isBookmarked: bookmarkedChats.has(chat.id),
-      isUnread: chat.unread,
-      isWorking: isAtWork(chat),
+      chat,
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon:
-        chatStateIcon(chat) ??
-        (features.scheduled_chats &&
-        hasRunLeft(chat.schedule, now.getTime()) ? (
-          <ClockIcon />
-        ) : (
-          <ChatCircleIcon />
-        )),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),
@@ -1861,10 +1909,14 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         // Another window's group comes up there as it was left.
-        if (found && !row.isElsewhere) {
+        const isAtLead = found && !row.isElsewhere;
+        if (isAtLead) {
           selectTab(row.lead.id);
         }
-        shell.showGroup(group, here === undefined ? {} : { from: here });
+        shell.showGroup(group, {
+          ...(isAtLead ? { at: [row.lead.id] } : {}),
+          ...(here === undefined ? {} : { from: here }),
+        });
       },
       type: "item",
     };
@@ -1872,12 +1924,13 @@ export function useCommandMenuRows({
 
   function projectItem(project: Project, ranges: null | number[]): Item {
     return {
+      detail: "Project",
       icon: <ProjectMark project={project} />,
       id: `project:${project.id}`,
       label: project.name,
       ranges,
       run: () => {
-        shell.openProject(project.id);
+        shell.openProject(project.id, pickedFrom);
       },
       type: "item",
     };
@@ -1959,7 +2012,13 @@ export function useCommandMenuRows({
     typed,
     words,
   });
-  return { isBang, rows, selection, words };
+  return {
+    commands: [...searchedCommands, startChatItem],
+    isBang,
+    rows,
+    selection,
+    words,
+  };
 }
 
 /**
@@ -1976,20 +2035,19 @@ function runItem(
   if (item === undefined) {
     return;
   }
-  const switchToTab =
-    isSwitch && place === "here" && item.switchTo !== undefined;
+  const isPressed = isSwitch && place === "here" && item.switchTo !== undefined;
   rpcClient.window.noteCommandMenuPick
     .call({
       by,
       otherGroup: item.groupRow !== undefined && !item.isHere,
       place,
       row: (item.id.split(":", 1)[0] ?? item.id).slice(0, 64),
-      switchToTab,
+      switchToTab: isPressed || (place === "here" && item.switches === true),
     })
     .catch(() => {
       // The log line is all it is for.
     });
-  if (switchToTab) {
+  if (isPressed) {
     item.switchTo?.();
     return;
   }
@@ -2071,9 +2129,7 @@ function useSelection({
   const items = rows.filter((row) => row.type === "item");
   const ids = items.map((item) => item.id);
   const first =
-    words === ""
-      ? (items.find((item) => !item.isHere && !item.isPageChord)?.id ?? ids[0])
-      : ids[0];
+    words === "" ? (items.find((item) => !item.isHere)?.id ?? ids[0]) : ids[0];
   const id =
     picked?.words === words && ids.includes(picked.id) ? picked.id : first;
 
@@ -2086,6 +2142,12 @@ function useSelection({
   const runPicked = (place: PickPlace) => {
     runItem(pickedItem, place, { by: "key", isSwitch: isSwitchKeyed });
   };
+  // Other words, or the menu closing, call off a Return still waiting.
+  useEffect(() => {
+    if (!active || returnFor.current?.words !== typed) {
+      returnFor.current = undefined;
+    }
+  }, [active, typed]);
   const runWaiting = useEffectEvent(() => {
     if (returnFor.current?.words === words) {
       const { place } = returnFor.current;
@@ -2315,12 +2377,10 @@ function CommandMenuList({
 /** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
 function GroupRowText({
   shownProject,
-  isHere,
   ranges,
   row,
 }: {
   shownProject: Project | undefined;
-  isHere: boolean;
   ranges: null | number[];
   row: OpenGroupRow;
 }) {
@@ -2338,7 +2398,6 @@ function GroupRowText({
         ) : undefined
       }
       held={own?.lead}
-      isOnScreen={isHere}
       name={own?.name}
       sides={row.sides}
       titleRanges={ranges}
@@ -2359,12 +2418,7 @@ function ChatEnding({
   return (
     <>
       <span className="ml-auto flex shrink-0" inert>
-        <HoldMarks
-          appsBySlug={appsBySlug}
-          chatId={chat.id}
-          className="max-w-40 justify-end gap-1 overflow-hidden"
-          holds={chat.holds}
-        />
+        <HoldMarks appsBySlug={appsBySlug} holds={chat.holds} />
       </span>
       <ChatMessageCount chat={chat} />
       <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
@@ -2480,10 +2534,13 @@ function CommandMenuBody({
   const { isBang, rows, selection, words } = useCommandMenuRows({
     active: open,
     closeGroups,
-    // A row's action, run once the menu is out of the way.
+    // A row's action, run once the menu has started to fade, which drawing
+    // what the row opens would otherwise hold up.
     done: (run) => (place) => {
       close();
-      run(place);
+      void afterNextPaint().then(() => {
+        run(place);
+      });
     },
     openPage: (url, place = "here") => {
       openPage(url, place);
@@ -2499,8 +2556,8 @@ function CommandMenuBody({
     (row) => row.type === "item" && row.id === selection.id,
   );
 
-  return (
-    <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
+  const shown = (
+    <>
       {allTabs ? (
         <AllTabsMenu
           back={() => {
@@ -2551,8 +2608,40 @@ function CommandMenuBody({
           />
         </>
       )}
+    </>
+  );
+  return (
+    <div
+      className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground"
+      // The field has the keyboard until the menu is gone.
+      onKeyDownCapture={(event) => {
+        if (!open && event.key === "Enter") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <StillWhileClosing open={open}>{shown}</StillWhileClosing>
     </div>
   );
+}
+
+/**
+ * What the menu showed as it closed, kept while it fades out: its rows answer
+ * to the tab in front, which a pick has changed by then.
+ */
+function StillWhileClosing({
+  children,
+  open,
+}: {
+  children: ReactNode;
+  open: boolean;
+}) {
+  const [last, setLast] = useState(children);
+  if (open && last !== children) {
+    setLast(children);
+  }
+  return open ? children : last;
 }
 
 /**
@@ -2659,6 +2748,7 @@ function ResultRows({
                     row.groupRow
                       ? "flex-col items-stretch py-1.5"
                       : itemClassName,
+                    row.chat?.unread && "font-semibold text-foreground",
                   )}
                   data-selected={row.id === selection.id}
                   id={`${listId}-${virtualItem.index}`}
@@ -2673,22 +2763,22 @@ function ResultRows({
                   {row.groupRow ? (
                     <GroupRowText
                       shownProject={row.groupShownProject}
-                      isHere={row.isHere === true}
                       ranges={row.ranges}
                       row={row.groupRow}
                     />
                   ) : (
                     <>
-                      {/* The dot outside the icon's fade, so it reads as it does in a tab. */}
-                      <ChatMarkIcon
-                        isUnread={row.isUnread === true}
-                        isWorking={row.isWorking === true}
-                        icon={
-                          <span className="flex size-4 shrink-0 items-center justify-center opacity-60">
-                            {row.icon}
-                          </span>
-                        }
-                      />
+                      {row.chat ? (
+                        <ChatMark
+                          chat={row.chat}
+                          className="opacity-60"
+                          size={16}
+                        />
+                      ) : (
+                        <span className="flex size-4 shrink-0 items-center justify-center opacity-60">
+                          {row.icon}
+                        </span>
+                      )}
                       {row.excerpt ? (
                         <ExcerptText excerpt={row.excerpt} title={row.label} />
                       ) : (
@@ -2722,6 +2812,8 @@ function ResultRows({
                       )}
                       {isPicked && held !== "here" && row.navigates ? (
                         <PickPlaceLabel place={held} />
+                      ) : row.switches ? (
+                        <PickPlaceLabel place="openTab" />
                       ) : row.switchTo ? (
                         <SwitchToTabButton
                           isKeyed={isPicked && selection.isSwitchKeyed}

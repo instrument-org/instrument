@@ -1,4 +1,5 @@
 import { type DroppedFolder } from "@/client/hooks/use-file-drop-region";
+import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 
 type TransferItem = Pick<DataTransferItem, "getAsFile" | "kind" | "type"> & {
   webkitGetAsEntry: () => null | Pick<FileSystemEntry, "isDirectory">;
@@ -60,14 +61,16 @@ export function splitTransferItems({
  * Places an app or the system puts a file only to hand it over: the Mac's
  * temporary folder (a screenshot thumbnail), an app's containers (what another
  * device copied, in useractivityd's), caches, Mail and Messages storage, a
- * Photos library, and Windows' temporary folder and Outlook's cache. iCloud
- * Drive and `Library/CloudStorage` are the person's own files.
+ * Photos library, Windows' temporary folder and Outlook's cache, and on any
+ * system the folder an older version of a file is copied from. iCloud Drive
+ * and `Library/CloudStorage` are the person's own files.
  */
 const BORROWED_PLACES = [
   /^(?:\/private)?\/var\/folders\//,
   /\/Library\/(?:Caches|Containers|Group Containers|Mail|Messages)\//,
   /\.photoslibrary\//,
   /[\\/]AppData[\\/]Local[\\/](?:Microsoft[\\/]Windows[\\/]INetCache|Temp)[\\/]/i,
+  new RegExp(String.raw`[\\/]${COPIED_VERSION_PREFIX}[^\\/]+[\\/]`),
 ];
 
 /**

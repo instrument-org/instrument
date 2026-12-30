@@ -1,3 +1,4 @@
+import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { shownName } from "@instrument-org/shared";
 import {
   aboutFiles,
@@ -32,6 +33,7 @@ import {
   type ComposerMenuView,
   type ComposerPlaces,
 } from "@/client/components/composer-add-menu";
+import { ComposerActions } from "@/client/components/composer-actions";
 import { ComposerFrame } from "@/client/components/composer-frame";
 import { FileDropRegion } from "@/client/components/file-drop-region";
 import {
@@ -60,9 +62,7 @@ import {
 import { STOP_CHAT } from "@/shared/shortcut-guide";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
-import { openPlans } from "@/client/lib/billing-website";
-import { useProviderSwitch } from "@/client/components/settings/provider-switch";
-import { useSignInAgain } from "@/client/hooks/use-sign-in-again";
+import { useModelActions } from "@/client/hooks/use-model-actions";
 import {
   canCancelDictation,
   isDictating,
@@ -79,7 +79,6 @@ import { feedbackReport } from "@/client/lib/problem-reports";
 import {
   dismissedOffersIn,
   imageNoticeFor,
-  type ModelAction,
   noticeFor,
   reachModel,
   readModelStatus,
@@ -96,6 +95,7 @@ import {
   isBorrowedPath,
   splitTransferItems,
 } from "@/client/lib/transfer-items";
+import { dataUrlOf } from "@/client/lib/read-file";
 import { cn, commandKeyHeld, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -145,26 +145,37 @@ import { featuresAtom } from "../atoms/features";
 import {
   appendDictationToPromptAtom,
   draftKeyString,
+  landingKeyAtom,
+  landsInItsBoxAtom,
   type PromptDraftKey,
   promptDraftRefAtom,
   releasePromptDraftRefAtom,
   removeTransientDraftAtom,
+  spokenIntoAtom,
+  type SpokenInto,
 } from "../atoms/prompt-value";
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { SessionContextRing } from "./session-context-ring";
 import { Spinner } from "./ui/spinner";
 
+/**
+ * A file the box needs a copy of, since it has no place of its own that
+ * lasts: `file` is what the window can read (a pasted picture, a dropped
+ * file), and `from` is where one that is only lent lies (`isBorrowedPath`).
+ */
+export interface FileToCopy {
+  id: string;
+  mimeType: string;
+  name: string;
+  size: number;
+  source: { file: Blob; from?: string } | { file?: undefined; from: string };
+  type: "file";
+  url?: string;
+}
+
 export type AttachedItem =
-  | {
-      content: string;
-      id: string;
-      mimeType: string;
-      name: string;
-      size: number;
-      type: "file";
-      url?: string;
-    }
+  | FileToCopy
   | {
       id: string;
       mimeType: string;
@@ -181,6 +192,24 @@ export type AttachedItem =
     };
 
 const MAX_FILE_PREVIEW_SIZE = 10 * 1024 * 1024;
+
+/** A file known by its path alone, as the box takes it: where it lies, or to be copied where it is only lent. */
+function fileAt({
+  mimeType,
+  name,
+  path,
+  size,
+}: {
+  mimeType: string;
+  name: string;
+  path: string;
+  size: number;
+}): AttachedItem {
+  const file = { id: ulid(), mimeType, name, size, type: "file" as const };
+  return isBorrowedPath(path)
+    ? { ...file, source: { from: path } }
+    : { ...file, path };
+}
 
 /** Everything a submit clears, so a rejected one can put it back, and everything a surface keeps of a composer it puts away. */
 export interface PromptInputDraft {
@@ -212,7 +241,7 @@ export interface PromptInputRef {
   /**
    * Follows a change made to what the box holds from outside it, such as a
    * file put into a draft's folder or taken out of it: adds each item whose
-   * path the box does not have yet, and drops each one whose path or id is
+   * path or id the box does not have yet, and drops each one whose path or id is
    * in `gone`, and each one with a path `keep` says no to.
    */
   mergeItems: (change: {
@@ -275,6 +304,10 @@ interface PromptInputProps {
   onShowItem?: (item: { kind: "file" | "folder"; path: string }) => void;
   /** The attached file or folder the host shows now, whose chip is drawn raised. */
   shownPath?: string;
+  /** A line of its own over everything else in the box, saying what goes with the message that the person never put there. */
+  goingAlong?: React.ReactNode;
+  /** What a send with nothing in the box says for the person; without it, an empty box sends nothing. */
+  wordsWhenEmpty?: string;
   /** What goes with the words besides files, drawn first in the row attached files land in: places marked in a file, say. */
   attachmentsLead?: React.ReactNode;
   autoFocus?: boolean;
@@ -340,7 +373,8 @@ interface PromptInputProps {
   /** Without it, the box offers no choices about the model. */
   onModelChoiceChange?: (choice: ModelChoice | undefined) => void;
   onSubmit: (value: {
-    files?: FileUpload.Input[];
+    /** A file to copy goes as its copy, which `useDraftStaging`'s `filesOf` gives. */
+    files?: (FileToCopy | FileUpload.Input)[];
     folders?: { path: string }[];
     /** Sent with the command key: the agent stops the step it is on and reads this next. */
     interrupt?: boolean;
@@ -402,6 +436,8 @@ export const PromptInput = ({
   onNameProject,
   onShowItem,
   shownPath,
+  goingAlong,
+  wordsWhenEmpty,
   attachmentsLead,
   autoFocus = false,
   keepsWords = false,
@@ -483,7 +519,11 @@ export const PromptInput = ({
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const draftKeyed = draftKeyString(draftKey);
-  const { setValue, value } = useComposerWords(draftKey, promptEditorRef);
+  const { setValue, value } = useComposerWords(
+    draftKey,
+    promptEditorRef,
+    reportedItems,
+  );
   const onWordsChangeEvent = useEffectEvent((words: string) => {
     onWordsChange?.(words);
   });
@@ -497,6 +537,13 @@ export const PromptInput = ({
   useLayoutEffect(() => {
     shownDraft.current = draftKeyed;
   });
+  const speakInto = useSetAtom(spokenIntoAtom);
+  const landingKey = useSetAtom(landingKeyAtom);
+  const landsInItsBox = useSetAtom(landsInItsBoxAtom);
+  // What the take under way was spoken into, and whether its words landed in
+  // this box: only then does a Send that waited for them go.
+  const spokenInto = useRef<SpokenInto>({ key: draftKey, startedAt: 0 });
+  const landedHere = useRef(false);
   // The words land in this composer's own editor while it still shows the
   // draft it was recording for, since another tab can show that draft in an
   // editor of its own. Finished even if the composer goes away mid-recording:
@@ -504,12 +551,15 @@ export const PromptInput = ({
   const dictation = useDictation({
     finishOnUnmount: true,
     onText: (text) => {
+      const key = landingKey(spokenInto.current);
       const editor = promptEditorRef.current;
-      if (editor && shownDraft.current === draftKeyed) {
+      landedHere.current =
+        editor !== null && shownDraft.current === draftKeyString(key);
+      if (editor && landedHere.current) {
         editor.appendDictation(text);
         return;
       }
-      appendDictation({ key: draftKey, text });
+      appendDictation({ key, text });
     },
     surface: "composer",
   });
@@ -554,7 +604,7 @@ export const PromptInput = ({
     isError: modelsIsError,
     isLoading: modelsIsLoading,
     refetch: modelsRefetch,
-  } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
+  } = useModelList();
   // Read one by one: `?? {}` would be an object the compiler counts as
   // changed by the calls it is handed to below, past the hooks between,
   // and it would keep none of what is worked out from the models.
@@ -564,7 +614,7 @@ export const PromptInput = ({
   const openPickerEvent = useEffectEvent(() => {
     setPickerOpen(true);
     setAfterNotePick(undefined);
-    if (modelsErrors && modelsErrors.length > 0) {
+    if (worthAskingAgain(modelsData)) {
       void modelsRefetch();
     }
   });
@@ -613,6 +663,14 @@ export const PromptInput = ({
   // field. Taken on the way down, ahead of the chat's
   // Escape, which would stop the chat instead.
   const cancelable = canCancelDictation(dictation.phase);
+  const noteTake = useEffectEvent(() => {
+    spokenInto.current = speakInto(draftKey);
+  });
+  useEffect(() => {
+    if (cancelable) {
+      noteTake();
+    }
+  }, [cancelable]);
   const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const { target } = event;
     if (
@@ -669,7 +727,7 @@ export const PromptInput = ({
   // The apps the workspace has, for a slash to name: any standing, since a
   // message can be about an app before it is connected.
   const { data: appList } = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   const appsBySlug = useAppsBySlug();
   // Named with the account where the service has several, so two Gmails read apart.
@@ -684,7 +742,7 @@ export const PromptInput = ({
   const composerProjects: ComposerProject[] = [...useProjectsById().values()];
 
   const { data: disabledProviders } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
   );
   const { data: signedOutAccounts } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),
@@ -696,8 +754,6 @@ export const PromptInput = ({
   // policy change, a withdrawn model or a newer release can change underneath
   // the user without anything here being touched.
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const providerSwitch = useProviderSwitch();
-  const signInAgain = useSignInAgain();
   // Counts the sends the notice refused, for the row to flash at each one.
   const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
@@ -743,58 +799,23 @@ export const PromptInput = ({
   // The image model every chat makes images with, read while the picker can
   // show it or a chat that made an image can offer its newer release.
   const imageModel = useImageModel({ enabled: pickerOpen || hasMadeImage });
-  // While the sign-in it started waits on the browser, the action cancels it;
-  // this computer's model says nothing while the message goes to another.
-  const modelNotice = isElsewhere
-    ? undefined
-    : notice?.action?.kind === "sign-in" &&
-        signInAgain.waiting(notice.action.account)
-      ? { ...notice, action: { ...notice.action, label: "Cancel" } }
-      : notice;
-  const handleModelAction = (action: ModelAction) => {
-    switch (action.kind) {
-      case "add-provider": {
-        openLogin();
-        break;
-      }
-      case "choose": {
-        setPickerOpen(true);
-        break;
-      }
-      case "enable": {
-        providerSwitch.setEnabled(action.id, true);
-        break;
-      }
-      case "log-in": {
-        openLogin({ instrumentOnly: true });
-        break;
-      }
-      case "retry": {
-        void modelsRefetch();
-        break;
-      }
-      case "see-plans": {
-        openPlans();
-        break;
-      }
-      case "sign-in": {
-        if (signInAgain.waiting(action.account)) {
-          signInAgain.cancel(action.account);
-          break;
-        }
-        signInAgain.signIn(action.account, action.accountId);
-        break;
-      }
-      case "switch": {
-        changeModel(action.model.uri);
-        break;
-      }
-      case "switch-image": {
-        imageModel.picker.onValueChange(action.uri);
-        break;
-      }
-    }
-  };
+  const modelActions = useModelActions({
+    onChoose: () => {
+      setPickerOpen(true);
+    },
+    onRetry: () => {
+      void modelsRefetch();
+    },
+    onSwitch: ({ model }) => {
+      changeModel(model.uri);
+    },
+    onSwitchImage: ({ uri }) => {
+      imageModel.picker.onValueChange(uri);
+    },
+  });
+  // This computer's model says nothing while the message goes to another.
+  const modelNotice =
+    isElsewhere || !notice ? undefined : modelActions.withCancel(notice);
   const dismissOffer =
     modelStatus.kind === "newer"
       ? () => {
@@ -805,7 +826,7 @@ export const PromptInput = ({
     <ModelNoticeRow
       notice={modelNotice}
       nudge={noticeNudge}
-      onAction={handleModelAction}
+      onAction={modelActions.act}
       onDismiss={dismissOffer}
     />
   );
@@ -816,7 +837,7 @@ export const PromptInput = ({
     imageModel.offer && (
       <ModelNoticeRow
         notice={imageNoticeFor(imageModel.offer)}
-        onAction={handleModelAction}
+        onAction={modelActions.act}
         onDismiss={imageModel.dismissOffer}
       />
     );
@@ -892,61 +913,46 @@ export const PromptInput = ({
 
   const processFiles = (files: File[] | FileList) => {
     for (const file of files) {
-      const shouldCreatePreview =
-        file.size <= MAX_FILE_PREVIEW_SIZE && file.type.startsWith("image/");
-      const filePath = window.api.getFilePath(file);
-      const shouldUsePath =
-        filePath.trim().length > 0 && !isBorrowedPath(filePath);
-
-      if (shouldUsePath && !shouldCreatePreview) {
-        setAttachedItems((prev) => [
-          ...prev,
-          {
-            id: ulid(),
-            mimeType: file.type,
-            name: file.name,
-            path: filePath,
-            size: file.size,
-            type: "file",
-          },
-        ]);
+      const path = window.api.getFilePath(file);
+      const attached = {
+        id: ulid(),
+        mimeType: file.type,
+        name: file.name,
+        size: file.size,
+        type: "file" as const,
+      };
+      const item: AttachedItem =
+        path.trim() === ""
+          ? { ...attached, source: { file } }
+          : isBorrowedPath(path)
+            ? { ...attached, source: { file, from: path } }
+            : { ...attached, path };
+      const add = (added: AttachedItem) => {
+        setAttachedItems((prev) => [...prev, added]);
+      };
+      if (
+        file.size > MAX_FILE_PREVIEW_SIZE ||
+        !file.type.startsWith("image/")
+      ) {
+        add(item);
         continue;
       }
-
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.split(",")[1] ?? "";
-        setAttachedItems((prev) => [
-          ...prev,
-          shouldUsePath
-            ? {
-                id: ulid(),
-                mimeType: file.type,
-                name: file.name,
-                path: filePath,
-                size: file.size,
-                type: "file",
-                url: dataUrl,
-              }
-            : {
-                content: base64,
-                id: ulid(),
-                mimeType: file.type,
-                name: file.name,
-                size: file.size,
-                type: "file",
-                url: shouldCreatePreview ? dataUrl : undefined,
-              },
-        ]);
-      });
-      reader.addEventListener("error", () => {
-        toast.error("Couldn’t attach the file", {
-          cause: reader.error,
-          line: fileLine({ path: file.name }),
-        });
-      });
-      reader.readAsDataURL(file);
+      dataUrlOf(file).then(
+        (url) => {
+          add({ ...item, url });
+        },
+        (error: unknown) => {
+          if ("source" in item) {
+            // Whether it can be read is its copy's to say.
+            add(item);
+            return;
+          }
+          toast.error("Couldn’t attach the file", {
+            cause: error,
+            line: fileLine({ path: file.name }),
+          });
+        },
+      );
     }
   };
 
@@ -1023,7 +1029,8 @@ export const PromptInput = ({
 
   // What the Photos picker hands over is kept by its path, as files added
   // from the open panel are: moved into the draft's own folder where the box
-  // writes into one, so it outlasts a relaunch and goes with the message.
+  // writes into one, so it outlasts a relaunch and goes with the message. A
+  // box with no draft is given it in a temporary folder, to copy it from.
   const handlePhotosPick = async () => {
     const draftId = draftFor?.();
     const [error, photos] = await safe(
@@ -1037,21 +1044,21 @@ export const PromptInput = ({
       return;
     }
     const added = photos.map(
-      ({ filename, mimeType, path, size }) =>
-        ({
-          id: ulid(),
-          mimeType,
-          name: filename,
-          path,
-          size,
-          type: "file",
-        }) satisfies AttachedItem,
+      ({ filename, mimeType, path, size }): AttachedItem => {
+        const photo = { mimeType, name: filename, path, size };
+        return draftId === undefined
+          ? fileAt(photo)
+          : { ...photo, id: ulid(), type: "file" };
+      },
     );
     setAttachedItems((prev) => {
       const held = new Set(
         prev.flatMap((item) => ("path" in item ? [item.path] : [])),
       );
-      return [...prev, ...added.filter((item) => !held.has(item.path))];
+      return [
+        ...prev,
+        ...added.filter((item) => !("path" in item && held.has(item.path))),
+      ];
     });
   };
 
@@ -1073,14 +1080,12 @@ export const PromptInput = ({
         ? prev
         : [
             ...prev,
-            {
-              id: ulid(),
+            fileAt({
               mimeType: file.mimeType,
               name: file.filename,
               path: file.path,
               size: file.size,
-              type: "file",
-            },
+            }),
           ],
     );
   };
@@ -1230,7 +1235,10 @@ export const PromptInput = ({
   }, [sendsWhenDone]);
   const showsWhenDone = sendsWhenDone && isWhenDoneHeld && isActiveTab;
   const hasSomethingToSend = Boolean(
-    value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
+    value.trim() ||
+    attachedItems.length > 0 ||
+    hasAttachmentsLead ||
+    wordsWhenEmpty,
   );
   const canSubmit =
     !isLoading &&
@@ -1272,21 +1280,23 @@ export const PromptInput = ({
     const prompt =
       !trimmedPrompt && hasAttachments
         ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
-        : trimmedPrompt;
+        : hasNothing && wordsWhenEmpty
+          ? wordsWhenEmpty
+          : trimmedPrompt;
 
     onSubmit({
       files:
         attachedFiles.length > 0
-          ? attachedFiles.map((f) => ({
-              filename: f.name,
-              ...("path" in f
+          ? attachedFiles.map((f) =>
+              "path" in f
                 ? {
+                    filename: f.name,
                     mimeType: f.mimeType,
                     path: f.path,
                     size: f.size,
                   }
-                : { content: f.content }),
-            }))
+                : f,
+            )
           : undefined,
       folders:
         attachedFolders.length > 0
@@ -1305,7 +1315,7 @@ export const PromptInput = ({
   };
 
   // Enter pressed while recording waits for the words, then sends them with
-  // whatever else is in the box. It goes on the render that has them, since
+  // whatever else is in the box, where they landed in it. It goes on the render that has them, since
   // the send reads the draft as rendered.
   const sendWhenLanded = useRef<{ how: SendHow }>(undefined);
   const submitLanded = useEffectEvent((how: SendHow) => {
@@ -1328,9 +1338,21 @@ export const PromptInput = ({
         break;
       }
       case "land-then-send": {
+        // The box has moved on from what the take was spoken into, so its
+        // words go there and the send is of what the box has.
+        if (
+          draftKeyString(spokenInto.current.key) !== draftKeyed ||
+          !landsInItsBox(spokenInto.current)
+        ) {
+          dictation.stop();
+          handleSubmit(how);
+          break;
+        }
         dictation.stop({
           onLanded: () => {
-            sendWhenLanded.current = { how };
+            if (landedHere.current) {
+              sendWhenLanded.current = { how };
+            }
           },
         });
         break;
@@ -1384,10 +1406,13 @@ export const PromptInput = ({
             ),
         );
         const held = new Set(
-          kept.flatMap((item) => ("path" in item ? [item.path] : [])),
+          kept.flatMap((item) =>
+            "path" in item ? [item.id, item.path] : [item.id],
+          ),
         );
         const arriving = added.filter(
-          (item) => !("path" in item && held.has(item.path)),
+          (item) =>
+            !held.has(item.id) && !("path" in item && held.has(item.path)),
         );
         return kept.length === prev.length && arriving.length === 0
           ? prev
@@ -1452,16 +1477,8 @@ export const PromptInput = ({
         }
         setAttachedItems((prev) => [
           ...prev,
-          ...restFiles.map(
-            ({ mimeType, path, size }) =>
-              ({
-                id: ulid(),
-                mimeType,
-                name: shownName(path),
-                path,
-                size,
-                type: "file",
-              }) satisfies AttachedItem,
+          ...restFiles.map(({ mimeType, path, size }) =>
+            fileAt({ mimeType, name: shownName(path), path, size }),
           ),
         ]);
       });
@@ -1527,23 +1544,17 @@ export const PromptInput = ({
       const lineCount = text.split("\n").length;
       const filename = `pasted-text-${lineCount}-lines.txt`;
 
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.split(",")[1] ?? "";
-        setAttachedItems((prev) => [
-          ...prev,
-          {
-            content: base64,
-            id: ulid(),
-            mimeType: "text/plain",
-            name: filename,
-            size: blob.size,
-            type: "file",
-          },
-        ]);
-      });
-      reader.readAsDataURL(blob);
+      setAttachedItems((prev) => [
+        ...prev,
+        {
+          id: ulid(),
+          mimeType: "text/plain",
+          name: filename,
+          size: blob.size,
+          source: { file: blob },
+          type: "file",
+        },
+      ]);
 
       toast.info("Attached your text as a file", {
         lead: <FileLead path={filename} />,
@@ -1598,241 +1609,245 @@ export const PromptInput = ({
       >
         <ComposerFrame
           actions={
-            <>
-              {/* Gives way first, down to the plus and the least of what is
-                beside it, so the model and Send keep their room; only then
-                does the model's name truncate. Flex shares the squeeze in
-                proportion, so the factor is large enough that the model's
-                share rounds to nothing: a sliver of a pixel would cut even
-                "Auto" short. `min-w-0` lets a chip beside the plus truncate
-                rather than push Send out of the box; in a narrow row the
-                chip is down to its icon, and the model gives way to it. */}
-              <div className="flex min-w-0 shrink-1000000 items-center gap-1.5 @max-sm/composer:min-w-auto">
-                {addMenu && (
-                  <ComposerAddMenu
-                    actions={actions}
-                    disabled={isLoading}
-                    onNewSkill={() => {
-                      promptEditorRef.current?.insertText(NEW_SKILL_ASK);
-                    }}
-                    onReturnFocus={() => {
-                      promptEditorRef.current?.focus();
-                    }}
-                    onSelectSkill={(skill) => {
-                      promptEditorRef.current?.insertText(
-                        skillMentionToken(skill.id),
-                      );
-                    }}
-                    onViewChange={setMenuView}
-                    places={composerPlaces}
-                    skills={userInvocableSkills}
-                    triggerClassName="size-7 rounded-full [&_svg]:size-4"
-                    view={menuView}
-                  />
-                )}
-                {besidePlus}
-              </div>
+            <ComposerActions
+              end={
+                <>
+                  {!dictating &&
+                    features.context_ring &&
+                    id &&
+                    selectedSessionId && (
+                      <SessionContextRing
+                        id={id}
+                        model={selectedModel}
+                        selectedSessionId={selectedSessionId}
+                      />
+                    )}
 
-              <div className="flex min-w-0 flex-auto items-center justify-end gap-4 @max-[16rem]/composer:gap-2">
-                {!dictating &&
-                  features.context_ring &&
-                  id &&
-                  selectedSessionId && (
-                    <SessionContextRing
-                      id={id}
-                      model={selectedModel}
-                      selectedSessionId={selectedSessionId}
+                  {!dictating && isElsewhere && modelElsewhere}
+                  {!dictating && !isElsewhere && (
+                    <ModelPicker
+                      align="end"
+                      choice={modelChoice}
+                      className="min-w-0 shrink"
+                      connections={modelsData?.connections}
+                      disabled={isLoading}
+                      errors={modelsErrors}
+                      hasShortcut
+                      images={{
+                        finds: (query) =>
+                          findsMediaModels(imageModel.picker.models, query),
+                        panel: ({ lead: tabs, onClose, query }) => (
+                          <MediaModelsPanel
+                            {...imageModel.picker}
+                            initialQuery={query}
+                            lead={tabs}
+                            onClose={onClose}
+                            onPick={imageModel.picker.onValueChange}
+                          />
+                        ),
+                      }}
+                      isError={modelsIsError}
+                      isLoading={modelsIsLoading}
+                      models={models}
+                      modelURI={reached.uri}
+                      notice={modelNotice}
+                      onAction={modelActions.act}
+                      onAddProvider={() => {
+                        // Opened from a note, the picker is choosing what this
+                        // chat goes on with, so the sheet's pick answers that.
+                        openLogin(
+                          { forStoppedChat: afterNotePick !== undefined },
+                          afterNotePick &&
+                            ((picked) => {
+                              if (picked && picked !== reached.uri) {
+                                changeModel(picked);
+                                afterNotePick.onPick(picked);
+                              }
+                            }),
+                        );
+                      }}
+                      onChoiceChange={onModelChoiceChange}
+                      onChoiceClosed={() => {
+                        promptEditorRef.current?.focus();
+                      }}
+                      onClose={() => {
+                        setPickerOpen(false);
+                        setAfterNotePick(undefined);
+                        // A model picked just now is not in `modelURI` until
+                        // the next render.
+                        if (modelURI || hasPicked.current) {
+                          promptEditorRef.current?.focus();
+                        }
+                        hasPicked.current = false;
+                      }}
+                      onOpenChange={(open) => {
+                        setPickerOpen(open);
+                        // Opened from the box itself, a pick only changes the model.
+                        if (open) {
+                          setAfterNotePick(undefined);
+                        }
+                        if (open && worthAskingAgain(modelsData)) {
+                          void modelsRefetch();
+                        }
+                      }}
+                      onValueChange={(uri, picked) => {
+                        hasPicked.current = true;
+                        setAfterNotePick(undefined);
+                        changeModel(uri, picked);
+                        if (afterNotePick && uri !== reached.uri) {
+                          afterNotePick.onPick(uri);
+                        }
+                      }}
+                      open={pickerOpen}
+                      selectedModel={selectedModel}
+                      signedOut={signedOutAccounts}
                     />
                   )}
 
-                {!dictating && isElsewhere && modelElsewhere}
-                {!dictating && !isElsewhere && (
-                  <ModelPicker
-                    align="end"
-                    choice={modelChoice}
-                    className="min-w-0 shrink"
-                    disabled={isLoading}
-                    errors={modelsErrors}
-                    hasShortcut
-                    images={{
-                      finds: (query) =>
-                        findsMediaModels(imageModel.picker.models, query),
-                      panel: ({ lead: tabs, onClose, query }) => (
-                        <MediaModelsPanel
-                          {...imageModel.picker}
-                          initialQuery={query}
-                          lead={tabs}
-                          onClose={onClose}
-                          onPick={imageModel.picker.onValueChange}
-                        />
-                      ),
-                    }}
-                    isError={modelsIsError}
-                    isLoading={modelsIsLoading}
-                    models={models}
-                    modelURI={reached.uri}
-                    notice={modelNotice}
-                    onAction={handleModelAction}
-                    onAddProvider={() => {
-                      // Opened from a note, the picker is choosing what this
-                      // chat goes on with, so the sheet's pick answers that.
-                      openLogin(
-                        { forStoppedChat: afterNotePick !== undefined },
-                        afterNotePick &&
-                          ((picked) => {
-                            if (picked && picked !== reached.uri) {
-                              changeModel(picked);
-                              afterNotePick.onPick(picked);
-                            }
-                          }),
-                      );
-                    }}
-                    onChoiceChange={onModelChoiceChange}
-                    onChoiceClosed={() => {
-                      promptEditorRef.current?.focus();
-                    }}
-                    onClose={() => {
-                      setPickerOpen(false);
-                      setAfterNotePick(undefined);
-                      // A model picked just now is not in `modelURI` until
-                      // the next render.
-                      if (modelURI || hasPicked.current) {
-                        promptEditorRef.current?.focus();
-                      }
-                      hasPicked.current = false;
-                    }}
-                    onOpenChange={(open) => {
-                      setPickerOpen(open);
-                      // Opened from the box itself, a pick only changes the model.
-                      if (open) {
-                        setAfterNotePick(undefined);
-                      }
-                      if (open && modelsErrors && modelsErrors.length > 0) {
-                        void modelsRefetch();
-                      }
-                    }}
-                    onValueChange={(uri, picked) => {
-                      hasPicked.current = true;
-                      setAfterNotePick(undefined);
-                      changeModel(uri, picked);
-                      if (afterNotePick && uri !== reached.uri) {
-                        afterNotePick.onPick(uri);
-                      }
-                    }}
-                    open={pickerOpen}
-                    selectedModel={selectedModel}
-                  />
-                )}
-
-                {/* While dictating: Cancel, the wave, and Done where the
+                  {/* While dictating: Cancel, the wave, and Done where the
                   microphone was. Send stays, and sends once the words land,
                   as Enter does. */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <DictationControls
-                    accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
-                    dictation={dictation}
-                    disabled={isLoading}
-                    escapeCancels
-                    waveClassName="@max-sm/composer:w-12"
-                  />
-                  {!dictating && onStop && !canSubmit && !isLoading && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Stop"
-                          className="size-8 shrink-0 rounded-full p-0"
-                          // Stop comes up where Send was, so a double
-                          // click on Send ends on it.
-                          onClick={(event) => {
-                            if (event.detail !== 2) {
-                              onStop();
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <DictationControls
+                      accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
+                      dictation={dictation}
+                      disabled={isLoading}
+                      escapeCancels
+                      waveClassName="@max-sm/composer:w-12"
+                    />
+                    {!dictating && onStop && !canSubmit && !isLoading && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label="Stop"
+                            className="size-8 shrink-0 rounded-full p-0"
+                            // Stop comes up where Send was, so a double
+                            // click on Send ends on it.
+                            onClick={(event) => {
+                              if (event.detail !== 2) {
+                                onStop();
+                              }
+                            }}
+                            variant="brand"
+                          >
+                            <StopIcon className="size-4" weight="fill" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="flex items-center gap-2">
+                          Stop
+                          <ShortcutKeys accelerator={STOP_CHAT.accelerator} />
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
+                    {(dictating || !onStop || canSubmit || isLoading) && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label={goLabel}
+                            className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
+                            // A send the note holds back still answers a
+                            // click, by flashing the note.
+                            disabled={
+                              dictating
+                                ? dictation.phase.kind === "starting" ||
+                                  isSendingDictation ||
+                                  isLoading
+                                : !canSubmit &&
+                                  !onGo &&
+                                  !(
+                                    holdsSend &&
+                                    hasSomethingToSend &&
+                                    !isLoading
+                                  )
                             }
-                          }}
-                          variant="brand"
-                        >
-                          <StopIcon className="size-4" weight="fill" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="flex items-center gap-2">
-                        Stop
-                        <ShortcutKeys accelerator={STOP_CHAT.accelerator} />
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                  {(dictating || !onStop || canSubmit || isLoading) && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label={goLabel}
-                          className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
-                          // A send the note holds back still answers a
-                          // click, by flashing the note.
-                          disabled={
-                            dictating
-                              ? dictation.phase.kind === "starting" ||
-                                isSendingDictation ||
-                                isLoading
-                              : !canSubmit &&
-                                !onGo &&
-                                !(holdsSend && hasSomethingToSend && !isLoading)
-                          }
-                          onClick={
-                            (!dictating && onGo) ||
-                            (() => {
-                              send();
-                            })
-                          }
-                          variant="brand"
-                        >
-                          {isLoading || isSendingDictation ? (
-                            <Spinner className="size-5" delay={0} />
-                          ) : goSearches ? (
-                            <MagnifyingGlassIcon className="size-5" />
-                          ) : onGo ? (
-                            <ArrowRightIcon className="size-5" />
-                          ) : showsWhenDone ? (
-                            <ClockIcon
-                              aria-label="Sends when done"
-                              className="size-5"
+                            onClick={
+                              (!dictating && onGo) ||
+                              (() => {
+                                send();
+                              })
+                            }
+                            variant="brand"
+                          >
+                            {isLoading || isSendingDictation ? (
+                              <Spinner className="size-5" delay={0} />
+                            ) : goSearches ? (
+                              <MagnifyingGlassIcon className="size-5" />
+                            ) : onGo ? (
+                              <ArrowRightIcon className="size-5" />
+                            ) : showsWhenDone ? (
+                              <ClockIcon
+                                aria-label="Sends when done"
+                                className="size-5"
+                              />
+                            ) : (
+                              <ArrowUpIcon className="size-5" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        {dictating ? (
+                          <TooltipContent className="flex items-center gap-2">
+                            Send
+                            <ShortcutKeys accelerator="Enter" />
+                          </TooltipContent>
+                        ) : canSendNow && !onGo ? (
+                          <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
+                            {goLabel}
+                            <ShortcutKeys accelerator="Enter" />
+                            Send when done
+                            <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
+                            Stop and send
+                            <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+                          </TooltipContent>
+                        ) : (
+                          <TooltipContent className="flex items-center gap-2">
+                            {goLabel}
+                            <ShortcutKeys
+                              accelerator={
+                                goSearches ? "CmdOrCtrl+Enter" : "Enter"
+                              }
                             />
-                          ) : (
-                            <ArrowUpIcon className="size-5" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      {dictating ? (
-                        <TooltipContent className="flex items-center gap-2">
-                          Send
-                          <ShortcutKeys accelerator="Enter" />
-                        </TooltipContent>
-                      ) : canSendNow && !onGo ? (
-                        <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
-                          {goLabel}
-                          <ShortcutKeys accelerator="Enter" />
-                          Send when done
-                          <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
-                          Stop and send
-                          <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
-                        </TooltipContent>
-                      ) : (
-                        <TooltipContent className="flex items-center gap-2">
-                          {goLabel}
-                          <ShortcutKeys
-                            accelerator={
-                              goSearches ? "CmdOrCtrl+Enter" : "Enter"
-                            }
-                          />
-                        </TooltipContent>
-                      )}
-                    </Tooltip>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    )}
+                  </div>
+                </>
+              }
+              start={
+                <>
+                  {addMenu && (
+                    <ComposerAddMenu
+                      actions={actions}
+                      disabled={isLoading}
+                      onNewSkill={() => {
+                        promptEditorRef.current?.insertText(NEW_SKILL_ASK);
+                      }}
+                      onReturnFocus={() => {
+                        promptEditorRef.current?.focus();
+                      }}
+                      onSelectSkill={(skill) => {
+                        promptEditorRef.current?.insertText(
+                          skillMentionToken(skill.id),
+                        );
+                      }}
+                      onViewChange={setMenuView}
+                      places={composerPlaces}
+                      skills={userInvocableSkills}
+                      triggerClassName="size-7 rounded-full [&_svg]:size-4"
+                      view={menuView}
+                    />
                   )}
-                </div>
-              </div>
-            </>
+                  {besidePlus}
+                </>
+              }
+            />
           }
           actionsInto={actionsInto}
           attachments={
-            (lead || hasAttachmentsLead || attachedItems.length > 0) && (
+            (goingAlong ||
+              lead ||
+              hasAttachmentsLead ||
+              attachedItems.length > 0) && (
               // A file lands in the corner of a box the user is looking away
               // from, at the caret, so it grows into place rather than appearing
               // there. `initial={false}`: the first one is carried in by the row
@@ -1840,6 +1855,7 @@ export const PromptInput = ({
               // Every child here needs a key of its own: presence tells them
               // apart by key, and two keyless ones read as the same child.
               <AnimatePresence initial={false}>
+                <Fragment key="going-along">{goingAlong}</Fragment>
                 <Fragment key="lead">{lead}</Fragment>
                 <Fragment key="attachments-lead">{attachmentsLead}</Fragment>
                 {attachedItems.map((item) => (

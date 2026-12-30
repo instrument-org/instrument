@@ -5,11 +5,11 @@ import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { spyOnReports } from "../test/helpers/report-spy";
 import { withTestRecords } from "../test/helpers/with-test-records";
 import { ChatWrites } from "./chat-writes";
 import { createSession } from "./create-session";
 import { madeRoomForTasks } from "./make-room-for-tasks";
-import { getWorkspaceConfig } from "./workspace-config";
 
 withTestRecords();
 
@@ -89,7 +89,7 @@ describe("madeRoomForTasks", () => {
   // Images are stored as blobs beside the log, and their text alone is far
   // too short to be worth clearing.
   it("clears the images a nearly full chat read", async () => {
-    const captured = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captured = spyOnReports();
     const sessionId = StoreId.newSessionId();
     const chatId = await chatFor(sessionId);
     (await createSession({ chatId, sessionId }))._unsafeUnwrap();

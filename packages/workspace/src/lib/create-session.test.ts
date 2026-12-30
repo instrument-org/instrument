@@ -8,7 +8,9 @@ import { sessionOfChat } from "./record-folders";
 
 describe("ensureChatSession", () => {
   it("writes the session a chat's settings name when the chat has none, once", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("no-session-row"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("no-session-row"),
+    );
 
     const first = await ensureChatSession(chatId);
     const again = await ensureChatSession(chatId);

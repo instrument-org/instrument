@@ -7,10 +7,9 @@ import {
 } from "@/client/hooks/use-file-presence";
 import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
-import { useState } from "react";
 
 import { FileTypeIcon } from "./extend/file-system-icons";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import { ImageWithFallback } from "./image-with-fallback";
 import { PreviewListItem } from "./preview-list-item";
 import {
@@ -33,7 +32,6 @@ export function FilePreviewListItem({
   const { filename, hostPath } = file;
   const fileType = getFileType(file);
   const { url } = file;
-  const [imageLoadError, setImageLoadError] = useState(false);
   const dragProps = useFileDrag(file);
   const fileActions = useFileActionVisibility(file);
   const hasFileActions =
@@ -72,9 +70,6 @@ export function FilePreviewListItem({
               className="max-h-full max-w-full"
               fallbackClassName="size-12 rounded-lg"
               filename={filename}
-              onError={() => {
-                setImageLoadError(true);
-              }}
               showCheckerboard
               src={url}
             />
@@ -120,11 +115,7 @@ export function FilePreviewListItem({
     <ContextMenu>
       <ContextMenuTrigger className="contents">{content}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          canCopy={!imageLoadError}
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

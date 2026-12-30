@@ -1,55 +1,80 @@
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
-  closeHeldStores,
   CopierClient,
   copierInThisProcess,
-  type DeviceId,
   installRecordsCopier,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
+import { closeHeldStores } from "@instrument-org/workspace/synced-stores";
+import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
+import { upgradeWorkspace } from "@instrument-org/workspace/upgrade";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import {
-  upgradeWorkspace,
-  upgradeWorkspaceStores,
+  launchUpgrades,
+  moveDraftsIn,
 } from "@/electron-main/lib/upgrade-workspace";
+import {
+  bindHostRun,
+  expectHostRuns,
+  noteHostStarted,
+} from "@/electron-main/lib/workspace-host-client";
+
+/** The number of the last run `runLaunchUpgrades` linked, so the end of one never ends the next. */
+let runs = 0;
 
 /**
- * A launch's upgrades as `createWorkspaceActor` runs them: those over the
- * workspace folder, then the copier (in this process), then those over the
- * synced stores once it has looked, and what they wrote sent on to the
- * workspace folder. The copier is stopped after.
+ * What a launch brings into this build's shape, as `createWorkspaceActor`
+ * runs it: a top-level `Drafts/`, then the upgrades, on the copier (in this
+ * process) and a started run of the workspace's host served in this process
+ * (`hostRunInThisProcess`), and what they wrote sent on to the workspace
+ * folder. The copier and the run are stopped after.
  */
 export async function runLaunchUpgrades({
   deviceId,
-  inAppData,
   rootDir,
 }: {
   deviceId: DeviceId;
-  inAppData: boolean;
   rootDir: string;
 }): Promise<void> {
-  await upgradeWorkspace({ deviceId, inAppData, rootDir });
-  const machineDir = workspaceMachineDir();
-  const folderDataDir = workspaceLayout(rootDir).dataDir;
-  const copier = new CopierClient({
-    connect: () =>
-      copierInThisProcess(
-        { device: deviceId, folderDataDir, machineDir },
-        { sendDelayMs: 0, steadyMs: 0, watch: false },
-      ),
-    device: deviceId,
-    folderDataDir,
-    machineDir,
+  const host = hostRunInThisProcess();
+  const run = (runs += 1);
+  expectHostRuns();
+  await bindHostRun({
+    client: host.client,
+    closed: host.closed,
+    run,
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
   });
-  const uninstall = installRecordsCopier(copier);
-  copier.start();
   try {
-    await upgradeWorkspaceStores({ deviceId, records: copier, rootDir });
-    await copier.settled();
+    moveDraftsIn(rootDir);
+    const machineDir = workspaceMachineDir();
+    const folderDataDir = workspaceLayout(rootDir).dataDir;
+    const copier = new CopierClient({
+      connect: () =>
+        copierInThisProcess(
+          { device: deviceId, folderDataDir, machineDir },
+          { sendDelayMs: 0, steadyMs: 0, watch: false },
+        ),
+      device: deviceId,
+      folderDataDir,
+      machineDir,
+    });
+    const uninstall = installRecordsCopier(copier);
+    copier.start();
+    // The run's start, which installs the copier in the host.
+    noteHostStarted(run);
+    try {
+      await upgradeWorkspace(launchUpgrades(deviceId, rootDir, copier));
+      await copier.settled();
+    } finally {
+      // The stores were held on this copier, which goes with them.
+      await closeHeldStores();
+      uninstall();
+      copier.stop();
+    }
   } finally {
-    // The stores were held on this copier, which goes with them.
-    await closeHeldStores();
-    uninstall();
-    copier.stop();
+    host.close();
   }
 }

@@ -4,7 +4,7 @@ import { type RPCOutput } from "@/client/rpc/client";
 import {
   type ClaimedInvite,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
 /**

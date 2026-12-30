@@ -2,8 +2,8 @@ import ms from "ms";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { getCurrentDate } from "../get-current-date";
-import { getWorkspaceConfig } from "../workspace-config";
 import { type AppManifest } from "./manifest";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * X's hosts: its site and the one it had as Twitter, bare or as `www.` and
@@ -38,8 +38,10 @@ export function isXApp(manifest: AppManifest): boolean {
  * an account with a plan xAI has not said it lacks, and not disabled in
  * Settings, which leaves it out of the provider configs.
  */
-export function grokPlanSignedIn(): boolean {
-  return getWorkspaceConfig()
+export function grokPlanSignedIn(
+  models: Pick<ModelAccess, "getAIProviderConfigs">,
+): boolean {
+  return models
     .getAIProviderConfigs()
     .some((config) => config.type === "grok-account");
 }

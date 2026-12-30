@@ -1,23 +1,27 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { type TabLifetime } from "../../machines/window-browser";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP, type OpenedTab } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
-import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
-import { type BrowserTargetId, browserTargetOf } from "../../types";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import {
+  createMockChatConfigForDir,
+  createStubBrowserConfig,
+} from "../../test/helpers/mock-chat-config";
+import { browserTargetOf, type PageSight } from "../../types";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { getChatState, setChatState } from "../chat-record";
 import { chatDir } from "../record-folders";
+import { type TabHost } from "../tab-host";
 import { closeChatTabs, closeTabsOverCap } from "./tab-cap";
 
-const lifetimes = vi.hoisted(() => new Map<string, TabLifetime>());
-const closes = vi.hoisted(() => [] as string[]);
+const sights = new Map<string, PageSight>();
+const closes: string[] = [];
 /** The tabs the window lists for the chat; undefined for no window to ask. */
-const listed = vi.hoisted(() => ({
+const listed = {
   /** The tab each page draws, by the page's id, where the tab's own id is another: a tab on an HTML file. */
   drawnFor: new Map<string, string>(),
   ids: undefined as string[] | undefined,
@@ -29,24 +33,21 @@ const listed = vi.hoisted(() => ({
   up: new Set<string>(),
   /** Tabs the person moved to a tab group of their own. */
   elsewhere: [] as string[],
-}));
+};
 
-vi.mock(import("../../machines/window-browser"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  tabLifetime: (targetId: BrowserTargetId) => lifetimes.get(targetId),
-}));
-vi.mock(import("./window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  askWindow: ({ action }: { action: { kind: string; tabId?: string } }) => {
-    if (action.kind === "close" && action.tabId) {
+const tabHost: TabHost = {
+  tabs: tabsAnswering(({ action }) => {
+    if (action.kind === "close") {
       closes.push(action.tabId);
     }
-    if (action.kind === "list" && listed.inNoGroup) {
-      return Promise.resolve({ requestId: "list", windows: [{ groups: [] }] });
+    if (action.kind !== "list") {
+      return {};
     }
-    if (action.kind === "list" && listed.ids) {
-      return Promise.resolve({
-        requestId: "list",
+    if (listed.inNoGroup) {
+      return { windows: [{ groups: [] }] };
+    }
+    if (listed.ids) {
+      return {
         pages: listed.ids.map((id) => ({
           id: listed.drawnFor.get(id) ?? id,
           targetId: id,
@@ -104,17 +105,21 @@ vi.mock(import("./window-tab"), async (importOriginal) => ({
             ],
           },
         ],
-      });
+      };
     }
-    return Promise.resolve(undefined);
-  },
-}));
+    return { refused: "the window did not answer." };
+  }),
+};
+const browser = {
+  ...createStubBrowserConfig(),
+  pageSight: (targetId: string) => sights.get(targetId),
+};
 
 let chatId: ChatId;
 let root: string;
 
 beforeEach(async () => {
-  lifetimes.clear();
+  sights.clear();
   closes.length = 0;
   listed.ids = undefined;
   listed.inNoGroup = false;
@@ -125,7 +130,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "tab-cap-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("tab-cap-test")),
-  );
+  ).chatId;
   await fs.mkdir(chatDir(chatId), { recursive: true });
 });
 
@@ -133,14 +138,19 @@ afterEach(async () => {
   await fs.rm(root, { force: true, recursive: true });
 });
 
+const overCap = () => closeTabsOverCap({ browser, chatId, tabHost });
+const closeAll = (options: { trashed: boolean }) =>
+  closeChatTabs({ browser, chatId, tabHost, ...options });
+
+const hiddenFor = (minutes: number): PageSight => ({
+  drawn: false,
+  leftAloneAt: Date.now() - minutes * 60_000,
+});
+
 /** A tab an agent opened, out of sight for `minutes`, or on screen with none. */
 function openedTab(minutes: null | number, used = false): OpenedTab {
   const id = browserTargetOf(StoreId.newTabId());
-  lifetimes.set(id, {
-    drawn: minutes === null,
-    hiddenForMs: minutes === null ? null : minutes * 60_000,
-    unloadsInMs: minutes === null ? null : 0,
-  });
+  sights.set(id, minutes === null ? { drawn: true } : hiddenFor(minutes));
   return used ? { id, usedByPerson: true } : { id };
 }
 
@@ -154,7 +164,7 @@ const closePaths = [
     path: "archive",
     run: async (tab: OpenedTab) => {
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
-      await closeChatTabs(chatId, { trashed: false }).done;
+      await closeAll({ trashed: false }).done;
     },
   },
   {
@@ -162,14 +172,14 @@ const closePaths = [
     path: "trash",
     run: async (tab: OpenedTab) => {
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
-      await closeChatTabs(chatId, { trashed: true }).done;
+      await closeAll({ trashed: true }).done;
     },
   },
   {
     closesUsed: false,
     path: "hidden-tab cap",
     run: async (tab: OpenedTab) => {
-      lifetimes.set(tab.id, { drawn: false, hiddenForMs: 9e9, unloadsInMs: 0 });
+      sights.set(tab.id, hiddenFor(150_000));
       await setChatState(chatDir(chatId), {
         openedTabs: [
           ...Array.from({ length: CHAT_HIDDEN_TAB_CAP }, (_, i) =>
@@ -178,7 +188,7 @@ const closePaths = [
           tab,
         ],
       });
-      await closeTabsOverCap(chatId);
+      await overCap();
     },
   },
 ];
@@ -207,7 +217,7 @@ describe("closeChatTabs", () => {
       openedTabs: [openedTab(1), openedTab(2), openedTab(3, true)],
     });
 
-    const { closed, done } = closeChatTabs(chatId, { trashed: false });
+    const { closed, done } = closeAll({ trashed: false });
 
     expect(await closed).toBe(2);
     await done;
@@ -221,7 +231,7 @@ describe("closeTabsOverCap", () => {
     );
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -234,7 +244,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([oldest.id]);
     const state = await getChatState(chatDir(chatId));
@@ -255,7 +265,7 @@ describe("closeTabsOverCap", () => {
     listed.drawnFor.set(page.id, fileTab);
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([fileTab]);
     expect((await getChatState(chatDir(chatId))).closedTabs).toEqual([
@@ -276,7 +286,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([idle.id]);
   });
@@ -288,7 +298,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -304,7 +314,7 @@ describe("closeTabsOverCap", () => {
       .filter((tab) => tab !== closedByPerson)
       .map((tab) => tab.id);
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
     const state = await getChatState(chatDir(chatId));
@@ -322,7 +332,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([unused.id]);
   });
@@ -337,7 +347,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -348,7 +358,7 @@ describe("closeTabsOverCap", () => {
     );
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -363,7 +373,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([unloaded.id]);
   });
@@ -378,7 +388,7 @@ describe("closing a chat's tabs", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await Promise.all([closeTabsOverCap(chatId), closeTabsOverCap(chatId)]);
+    await Promise.all([overCap(), overCap()]);
 
     const { closedTabs } = await getChatState(chatDir(chatId));
     expect(closedTabs.filter((closed) => closed.id === tab.id)).toHaveLength(1);
@@ -392,8 +402,8 @@ describe("a tab on an HTML file whose page changed", () => {
   function walked(minutes: number) {
     const tab = openedTab(minutes);
     const next = browserTargetOf(StoreId.newTabId());
-    lifetimes.set(next, lifetimes.get(tab.id)!);
-    lifetimes.delete(tab.id);
+    sights.set(next, sights.get(tab.id)!);
+    sights.delete(tab.id);
     listed.drawnFor.set(next, tab.id);
     return { next, tab };
   }
@@ -406,7 +416,7 @@ describe("a tab on an HTML file whose page changed", () => {
     listed.ids = [...others.map((each) => each.id), next];
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([tab.id]);
     expect((await getChatState(chatDir(chatId))).closedTabs).toEqual([
@@ -416,7 +426,7 @@ describe("a tab on an HTML file whose page changed", () => {
 
   it("is kept while it shows a file no page draws", async () => {
     const tab = openedTab(500);
-    lifetimes.delete(tab.id);
+    sights.delete(tab.id);
     const others = Array.from({ length: CHAT_HIDDEN_TAB_CAP }, (_, i) =>
       openedTab(i + 1000),
     );
@@ -424,7 +434,7 @@ describe("a tab on an HTML file whose page changed", () => {
     listed.pageless = [tab.id];
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).not.toContain(tab.id);
     expect(
@@ -440,15 +450,11 @@ describe("a tab on an HTML file whose page changed", () => {
     "is closed as the chat is archived or trashed by its new page being on screen or not: %o",
     async ({ closed, onScreen, trashed }) => {
       const { next, tab } = walked(5);
-      lifetimes.set(next, {
-        drawn: onScreen,
-        hiddenForMs: onScreen ? null : 5 * 60_000,
-        unloadsInMs: null,
-      });
+      sights.set(next, onScreen ? { drawn: true } : hiddenFor(5));
       listed.ids = [next];
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-      await closeChatTabs(chatId, { trashed }).done;
+      await closeAll({ trashed }).done;
 
       expect(closes).toEqual(closed ? [tab.id] : []);
     },
@@ -456,13 +462,13 @@ describe("a tab on an HTML file whose page changed", () => {
 
   it("is left open as the chat is archived while it is on screen showing a file no page draws", async () => {
     const tab = openedTab(5);
-    lifetimes.delete(tab.id);
+    sights.delete(tab.id);
     listed.ids = [];
     listed.pageless = [tab.id];
     listed.up.add(tab.id);
     await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-    await closeChatTabs(chatId, { trashed: false }).done;
+    await closeAll({ trashed: false }).done;
 
     expect(closes).toEqual([]);
   });
@@ -482,7 +488,7 @@ describe("a chat state an earlier build wrote", () => {
       openedTabs: [...others, page, oldest],
     });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([oldest.id]);
     const ids = (await getChatState(chatDir(chatId))).openedTabs.map(
@@ -509,7 +515,7 @@ describe("an agent's tab the person moved to a tab group of their own", () => {
     listed.ids = others.map((each) => each.id);
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
     expect(
@@ -521,7 +527,7 @@ describe("an agent's tab the person moved to a tab group of their own", () => {
     const tab = moved();
     await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-    const { closed, done } = closeChatTabs(chatId, { trashed: false });
+    const { closed, done } = closeAll({ trashed: false });
 
     expect(await closed).toBe(0);
     await done;
@@ -535,7 +541,7 @@ it("closes a tab an agent opened as its chat, in no tab group, is put in the tra
   listed.inNoGroup = true;
   await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-  await closeChatTabs(chatId, { trashed: true }).done;
+  await closeAll({ trashed: true }).done;
 
   expect(closes).toEqual([tab.id]);
 });

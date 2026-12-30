@@ -23,7 +23,7 @@ export function useOpenUsagePage(plan: keyof typeof USAGE_PAGES) {
   const tab = useGroupTab()?.id;
   const openLink = useOpenExternalLink();
   const { data } = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   const isSignedInHere =
     data?.apps.find((app) => app.slug === plan)?.status === "connected";

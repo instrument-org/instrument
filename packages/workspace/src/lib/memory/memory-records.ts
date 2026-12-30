@@ -8,7 +8,7 @@ import {
   withUnknownFieldsOf,
 } from "../synced-store/synced-record";
 import { utcStamp } from "../utc-stamp";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 /**
  * What the app keeps about each memory apart from its words: the chat it was
@@ -35,7 +35,7 @@ export type MemoryRecord = z.output<typeof MemoryRecordSchema>;
 /** The memory store of the workspace a memory folder is at the top of. */
 function memoryStore(dir: string) {
   return heldStore("memory", {
-    device: getWorkspaceConfig().deviceId,
+    device: workspacePlaces().deviceId,
     rootDir: path.dirname(dir),
   });
 }

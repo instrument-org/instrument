@@ -28,9 +28,10 @@ import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { type ComponentProps, type ComponentType, type ReactNode } from "react";
 
 import { AppIcon, SignInBadge } from "./app-icon";
+import { ChatGlyph } from "./chat-glyph";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
-import { matchScreen } from "@/shared/window/window-href";
+import { chatOfHref, matchScreen } from "@/shared/window/window-href";
 
 /**
  * The app's own built-in apps, as the address field's chip names them: Chat,
@@ -96,6 +97,8 @@ export function appName(app: BuiltInApp): string {
   return isScreenName(app) ? SCREENS[app].title : titleOf(app);
 }
 
+const CHAT_MARK_CLASS_NAME = "size-3.5 shrink-0 text-foreground/70";
+
 /** A built-in app's mark: the chat bubble for Chat, Files' folder, and each page's own. */
 export function AppMark({
   app,
@@ -105,11 +108,7 @@ export function AppMark({
   className?: string;
 }) {
   if (app === "chat") {
-    return (
-      <ChatCircleIcon
-        className={cn("size-3.5 shrink-0 text-foreground/70", className)}
-      />
-    );
+    return <ChatCircleIcon className={cn(CHAT_MARK_CLASS_NAME, className)} />;
   }
   if (app === "files") {
     return (
@@ -271,7 +270,7 @@ export const FIELD_CHIP_PRESSED =
 
 /**
  * The mark an address wears wherever it is kept, the mark its tab wears: a
- * site's icon, a folder's or a file's mark, the chat bubble for a chat,
+ * site's icon, a folder's or a file's mark, a chat's type icon,
  * and a built-in page's own; a place inside an app wears the app's mark.
  */
 export function AddressMark({
@@ -305,7 +304,12 @@ export function AddressMark({
       />
     );
   }
-  return <AppMark app={appOfHref(target.href)} className={className} />;
+  const chat = chatOfHref(target.href);
+  return chat === undefined ? (
+    <AppMark app={appOfHref(target.href)} className={className} />
+  ) : (
+    <ChatGlyph chat={chat} className={cn(CHAT_MARK_CLASS_NAME, className)} />
+  );
 }
 
 /** The built-in app a screen's href is in, for its mark. */

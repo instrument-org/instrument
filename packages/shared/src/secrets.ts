@@ -373,12 +373,36 @@ export function redactSecrets(text: string): string {
  * needs. Bounded runs keep it linear on long lines.
  */
 const URL_QUERY_PATTERN =
-  /(\bhttps?:\/\/[^\s?#"'`<>]{1,2048})[?#][^\s"'`<>]{0,8192}?(?=[.,;:!)\]]*(?:[\s"'`<>]|$))/gi;
+  /(\bhttps?:\/\/[^\s?#"'`<>]{1,2048})[?#](?!\[query\])[^\s"'`<>]{0,8192}?(?=[.,;:!)\]]*(?:[\s"'`<>]|$))/gi;
 
-/** `text` with every web address's query and fragment written `?[query]`. */
+/** `text` with every web address's query and fragment written `?[query]`, one written so already left as it is. */
 export function redactUrlQueries(text: string): string {
   if (!text.includes("://")) {
     return text;
   }
   return text.replaceAll(URL_QUERY_PATTERN, "$1?[query]");
+}
+
+/**
+ * A query or fragment parameter named for a credential (`token`, `api_key`,
+ * `X-Amz-Signature`), with its value. `\u0026` is how JSON inside a string
+ * writes the `&` before one.
+ */
+const URL_TOKEN_PATTERN =
+  /((?:[?&#;]|\\u0026)[\w-]{0,40}(?:auth|code|credential|jwt|key|password|secret|session|sig|signature|token)=)([^\s"'`<>&#;\\)\]]{8,4096})/gi;
+
+/**
+ * `text` with the credentials in its web addresses' queries taken out and the
+ * rest of each address kept, for a record whose reader needs what was asked
+ * for. Only a value with letters and digits in it, as a generated one has, so
+ * `?key=documents` stays.
+ */
+export function redactUrlTokens(text: string): string {
+  return text.replaceAll(
+    URL_TOKEN_PATTERN,
+    (match, name: string, value: string) =>
+      isMixed(value) && !isPlaceholder(value)
+        ? `${name}[secret: token]`
+        : match,
+  );
 }

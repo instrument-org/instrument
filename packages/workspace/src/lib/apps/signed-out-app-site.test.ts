@@ -1,13 +1,15 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type AppConnection } from "./connection";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { signedOutAppAt, signedOutAppNoteFor } from "./signed-out-app-site";
 import { type AppInfo, loadApp } from "./store";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const slack: AppInfo = {
   manifest: {
@@ -67,16 +69,13 @@ describe("signedOutAppAt", () => {
 });
 
 describe("signedOutAppNoteFor", () => {
-  const previous = getWorkspaceConfig();
-
   afterEach(async () => {
-    setWorkspaceConfig(previous);
     await forgetApps();
   });
 
   it("names the connection of an app that needs the sign-in, once a session, and records the site on the app", async () => {
-    setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
-    const { connections } = getWorkspaceConfig().apps;
+    apps = createMemoryAppsConfig();
+    const { connections } = apps;
     await seedApp("slack", {
       name: "Slack",
       setup: { ...slackOnWeb.manifest, service: "slack" },
@@ -89,15 +88,17 @@ describe("signedOutAppNoteFor", () => {
       ["slack", "connected"],
       ["slack.tools", "needs-sign-in"],
     ] as const) {
-      await connections.set(slug, {
-        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+      const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
+      await connections.change(slug, () => ({
+        manifestHash,
         status,
         updatedAt: 0,
-      });
+      }));
     }
     const sessionId = StoreId.newSessionId();
     const note = () =>
       signedOutAppNoteFor({
+        apps,
         address: "https://app.slack.com/client/T0/C0",
         role: "chat",
         sessionId,

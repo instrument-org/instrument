@@ -8,7 +8,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import { expandHomePath } from "@instrument-org/shared";
 import {
   browserTargetOf,
@@ -287,7 +287,7 @@ function keepHistoryOf(id: string, target: BrowserTargetId, drawnIn: DrawnIn) {
     return;
   }
   const url = fileUrlOf(path);
-  void rpcClient.browser.keepHistory
+  void mainClient.browser.keepHistory
     .call({
       as: pageComingBack(drawnIn, url, id),
       leaving: false,
@@ -347,13 +347,18 @@ function tookHostLoad(target: BrowserTargetId, url: string) {
  */
 const placesSent = new Map<string, string>();
 
+/** The place in its file an address names, from the `?` or `#` that starts it. */
+const placeIn = (url: string | undefined) => /[?#].*/.exec(url ?? "")?.[0];
+
 /**
- * Whether a surface's page is to go to the place in its file `url` names: one
- * not the last it was sent to. A file's address escapes a `?` or a `#` in its
- * name, so one of them as written starts the place.
+ * Whether a surface's page, on its file already, is to go to the place in it
+ * `url` names: one not the last it was sent to, wherever the file was then. A
+ * file's address escapes a `?` or a `#` in its name, so one of them as written
+ * starts the place.
  */
 function isNewPlace(member: string, url: string) {
-  return /[?#]/.test(url) && placesSent.get(member) !== url;
+  const place = placeIn(url);
+  return place !== undefined && placeIn(placesSent.get(member)) !== place;
 }
 
 /** Notes where a surface's page was sent, as `isNewPlace` reads it. */

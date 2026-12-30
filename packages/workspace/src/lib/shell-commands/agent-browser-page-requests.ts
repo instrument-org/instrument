@@ -25,9 +25,8 @@ const POINTER_MOVES = new Set(["hover", "mouse"]);
 
 /**
  * Notes the requests a command starts in the page, for the next read of it to
- * wait for, when the command is one that acts in the page or runs a script
- * there. Returns what to call once it has run. A command that goes to another
- * page has waits of its own.
+ * wait for, when the command is one that acts in the page, opens another or
+ * runs a script there. Returns what to call once it has run.
  */
 export function watchRequestsOf(
   args: string[],
@@ -37,9 +36,8 @@ export function watchRequestsOf(
   if (isEval(args)) {
     return watchPageRequests(sessionId, { mayOnlyRead: true });
   }
-  return POINTER_MOVES.has(subcommand) ||
-    (changesWhatPageShows(args) && !opensAnotherPage(args))
-    ? watchPageRequests(sessionId)
+  return POINTER_MOVES.has(subcommand) || changesWhatPageShows(args)
+    ? watchPageRequests(sessionId, { opensPage: opensAnotherPage(args) })
     : undefined;
 }
 

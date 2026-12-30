@@ -11,7 +11,7 @@ const TRUNCATE_MAX_LINES = 2000;
 export const TRUNCATE_HEAD_BYTES = 10 * 1024; // 10 KB
 export const TRUNCATE_TAIL_BYTES = 10 * 1024; // 10 KB
 
-interface TruncateMiddleResult {
+export interface TruncateMiddleResult {
   content: string;
   /** Bytes of `text` shown in the head and in the tail of `content`. */
   keptHeadBytes: number;

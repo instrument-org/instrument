@@ -1,5 +1,5 @@
 import { gitWithoutSignIn } from "../../model-text/commands/command-sign-in-model-text";
-import { appCommandGate } from "./command-gate";
+import { type AskAppCommandGate } from "./command-gate";
 import {
   commandSignIn,
   personsProgram,
@@ -52,7 +52,9 @@ export type GitSignIn = {
  * sign-in for github.com, once they connected `gh` as an app. It is asked for
  * on each run and stored nowhere.
  */
-export async function gitSignIn(): Promise<GitSignIn> {
+export async function gitSignIn(
+  askAppCommandGate: AskAppCommandGate,
+): Promise<GitSignIn> {
   const gh = commandSignIn("gh");
   if (gh?.way.kind !== "token") {
     throw new Error("gh gives its sign-in as a token");
@@ -64,8 +66,8 @@ export async function gitSignIn(): Promise<GitSignIn> {
       WANTS_SIGN_IN.test(printed) ? gitWithoutSignIn(gh, why) : undefined,
     token: undefined,
   });
-  const gate = await appCommandGate(gh.command);
-  if (gate === undefined || "refusal" in gate) {
+  const gate = await askAppCommandGate(gh.command);
+  if (gate === undefined || !("signIn" in gate)) {
     return without("not-connected");
   }
   if (gate.signIn !== "use") {

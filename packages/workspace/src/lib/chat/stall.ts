@@ -5,6 +5,8 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { awakeMs } from "../awake-clock";
+import { dropsBetween } from "../connection-drops";
+import { connectionWaitSince } from "../connection-wait";
 import { isToolPart } from "../is-tool-part";
 
 /**
@@ -79,7 +81,9 @@ export function lastProgressAt(
  * Decides, check by check, which working tasks have stalled enough to wake
  * their chat. The first wake for a stall comes once a task has gone
  * `STALL_AFTER_MS` without progress, the next after twice as long again,
- * then twice that, while the same stall goes on; progress starts it over.
+ * then twice that, while the same stall goes on; progress starts it over. A
+ * task waiting for the internet has not stalled, and its time counts from
+ * when the connection is back.
  */
 export function stallWatch() {
   const stalls = new Map<
@@ -88,15 +92,22 @@ export function stallWatch() {
   >();
   return {
     /**
-     * Whether a task whose last progress was at `progressAt` wakes its chat
+     * Whether a task whose last progress was at `lastProgress` wakes its chat
      * now, and if so the moment the note counts from (the stall's start, or
      * the last wake for it), for the sleeps it names.
      */
     check(
       sessionId: StoreId.Session,
-      progressAt: number,
+      lastProgress: number,
       now: number,
     ): { since: number } | undefined {
+      if (connectionWaitSince(sessionId) !== undefined) {
+        return undefined;
+      }
+      const progressAt = Math.max(
+        lastProgress,
+        dropsBetween(lastProgress, now).at(-1)?.end ?? 0,
+      );
       const stall = stalls.get(sessionId);
       const same = stall?.progressAt === progressAt ? stall : undefined;
       if (!same) {

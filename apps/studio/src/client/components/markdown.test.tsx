@@ -1,3 +1,4 @@
+import { installWindowStubs } from "@/tests/window-stubs";
 import {
   type PromptDraftKey,
   storedWordsAtom,
@@ -61,12 +62,6 @@ vi.mock("./file-actions-menu", () => ({
     ) : null,
 }));
 
-// What opens a picture card's file asks the main process, which is the card's
-// own tests' business.
-vi.mock("@/client/hooks/use-file-open-control", () => ({
-  useFileOpenControl: () => ({ open: vi.fn(), showOpen: false }),
-}));
-
 // A chip is drawn from its path, so nothing under `workspace` may be reached
 // while rendering one. `utils` stays real enough for the external-link path,
 // which is a different question and still needs the main process.
@@ -99,13 +94,15 @@ vi.mock("@/client/rpc/client", async () => {
         },
       },
       utils: {
-        // Only Visual Studio Code is installed, and it has no icon to show.
+        // Only Visual Studio Code and Maps are installed, with no icons to show.
         appForLink: {
           queryOptions: ({ input }: { input: { url: string } }) => ({
             queryFn: () =>
               input.url.startsWith("vscode:")
                 ? { iconUrl: null, name: "Visual Studio Code" }
-                : null,
+                : input.url.startsWith("https://maps.apple.com/")
+                  ? { iconUrl: null, name: "Maps" }
+                  : null,
             queryKey: ["appForLink", input],
           }),
         },
@@ -157,7 +154,8 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
 vi.mock("@/client/lib/live-computer-folder", () => ({
   listedModifiedAt: () => undefined,
 }));
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `${FILE_BASE}${hostPath}`,
   hostPathOfComputerFileUrl: (url: string) =>
@@ -464,6 +462,27 @@ describe("Markdown links", () => {
       expect(APP_LINKS.opened).toHaveLength(3);
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("draws a Maps link as Maps' chip on a Mac, and a web link elsewhere", async () => {
+    const reply =
+      "Start at [City Lights](https://maps.apple.com/place?place-id=I1).";
+    renderMarkdown(reply);
+    expect(
+      await screen.findByRole("button", { name: "City Lights" }),
+    ).toBeTruthy();
+    cleanup();
+
+    Object.defineProperty(window, "electron", {
+      configurable: true,
+      value: { process: { platform: "win32" } },
+    });
+    try {
+      renderMarkdown(reply);
+      expect(screen.getByRole("link", { name: "City Lights" })).toBeTruthy();
+    } finally {
+      installWindowStubs();
+    }
   });
 
   it("leaves a link no app here opens as plain text", async () => {

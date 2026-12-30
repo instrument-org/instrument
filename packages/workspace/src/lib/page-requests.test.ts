@@ -13,6 +13,9 @@ import {
   watchPageRequests,
 } from "./page-requests";
 import { noteTabCommand } from "./tab-activity";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("sort-the-orders");
 const PAGE = "page-1" as BrowserTargetId;
@@ -26,7 +29,11 @@ const sendCommand = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   sessionId = StoreId.newSessionId();
-  noteTabCommand({ tabId: "t1", targetId: PAGE }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: "t1", targetId: PAGE },
+    { chatId: CHAT, sessionId },
+  );
   draws = [];
   sendCommand.mockReset().mockImplementation(
     () =>
@@ -282,6 +289,35 @@ describe("holdForPageRequests", () => {
     expect(sendCommand).not.toHaveBeenCalled();
   });
 
+  it("says once that the page went to another document before the hold began", async () => {
+    click(() => {
+      starts("next", { type: "Document" });
+    });
+    event("Page.frameNavigated", { frame: {} });
+    const read = hold();
+    await turn();
+    expect(read.result).toEqual({ leftPage: true, loading: [] });
+    const next = hold();
+    await turn();
+    expect(next.result).toEqual(THROUGH);
+  });
+
+  it("holds after a page is opened for what that page loads for itself, and not for the one it left", async () => {
+    const end = watchPageRequests(sessionId, { opensPage: true });
+    starts("left-behind");
+    event("Page.frameNavigated", { frame: {} });
+    starts("feed");
+    end();
+    const read = hold();
+    await turn();
+    expect(read.result).toBeUndefined();
+    finishes("feed");
+    await turn();
+    draws[0]?.();
+    await turn();
+    expect(read.result).toEqual(THROUGH);
+  });
+
   it("does not hold for what a page polls after a script that started nothing", async () => {
     watchPageRequests(sessionId, { mayOnlyRead: true })();
     starts("poll");
@@ -338,6 +374,7 @@ describe("holdForPageRequests", () => {
     });
     vi.setSystemTime(Date.now() + 1);
     noteTabCommand(
+      browser,
       { tabId: "t2", targetId: OTHER_PAGE },
       { chatId: CHAT, sessionId },
     );
@@ -402,6 +439,15 @@ describe("takeFailedPageRequests", () => {
       starts("aside");
     });
     event("Network.loadingFailed", { ...how, requestId: "aside" });
+    expect(takeFailedPageRequests(sessionId)).toEqual([]);
+  });
+
+  it("leaves out what a page asked for as it opened, much of it ads", () => {
+    const end = watchPageRequests(sessionId, { opensPage: true });
+    event("Page.frameNavigated", { frame: {} });
+    starts("ad");
+    end();
+    answers("ad", 404);
     expect(takeFailedPageRequests(sessionId)).toEqual([]);
   });
 

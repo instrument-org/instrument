@@ -15,7 +15,10 @@ import {
   siteGuideNoteFor,
 } from "./site-guides";
 import { noteTabCommand } from "./tab-activity";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-12-02-guides");
 
@@ -24,14 +27,18 @@ function guide(name: string, hosts: string): string {
 }
 
 function sitesDir(): string {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).sites;
+  return runtimeLayout(workspacePlaces().runtimeDir).sites;
 }
 
 /** A session that drove one tab, whose page is at `page.address`. */
 function driven() {
   const sessionId = StoreId.newSessionId();
   const tab = browserTargetOf(StoreId.newTabId());
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   const page: { address: string | undefined } = { address: undefined };
   const note = () =>
     siteGuideNote({

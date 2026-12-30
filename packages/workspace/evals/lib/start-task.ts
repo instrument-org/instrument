@@ -5,6 +5,7 @@ import { cliSubcommands, runSubcommand } from "../../src/lib/capabilities/cli";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 /** What the chat's stand-in first step hands its task, as `task new` takes it. */
 export interface StartsTask {
@@ -28,6 +29,7 @@ export async function startTaskForChat(
   { brief, name }: StartsTask,
   /** The chat's model, which the step is recorded as answering from. */
   model: AIGatewayModel.Type,
+  services: WorkspaceServices,
 ): Promise<void> {
   if (!TASK_NEW) {
     throw new Error("no instrument task new");
@@ -41,6 +43,7 @@ export async function startTaskForChat(
       chatId,
       remainingYieldMs: () => Number.POSITIVE_INFINITY,
       role: "chat",
+      services,
       sessionId,
     },
     { cwd: "/", fs: new InMemoryFs(), stdin: encodeUtf8ToBytes(`${brief}\n`) },

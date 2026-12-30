@@ -28,8 +28,9 @@ import {
 } from "./pnpm-outside";
 import { outsidePnpmEnv } from "./run-pnpm";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workDir } from "./work-dir";
+import { usePlaces } from "../test/helpers/use-places";
 
 vi.mock(import("./run-pnpm"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -585,7 +586,7 @@ describe("outsidePnpmEnv", () => {
 });
 
 describe("outsidePlan", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("pnpm-outside"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("pnpm-outside"));
   let work: string;
 
   beforeEach(() => {
@@ -593,8 +594,7 @@ describe("outsidePlan", () => {
     mkdirSync(work, { recursive: true });
     // An executable no rule lets the chat change stands in for the app's
     // pnpm.
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       pnpmBinPath: AbsolutePathSchema.parse(process.execPath),
     });
   });
@@ -643,8 +643,7 @@ describe("outsidePlan", () => {
     const pnpm = path.join(work, "pnpm", "bin", "pnpm.mjs");
     mkdirSync(path.dirname(pnpm), { recursive: true });
     writeFileSync(pnpm, "");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       pnpmBinPath: AbsolutePathSchema.parse(pnpm),
     });
     expect(
@@ -658,7 +657,9 @@ describe("outsidePlan", () => {
 });
 
 describe("installOutside", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("pnpm-outside-run"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("pnpm-outside-run"),
+  );
   let project: string;
   let store: string;
 
@@ -668,7 +669,7 @@ describe("installOutside", () => {
     );
     mkdirSync(path.join(project, "node_modules"));
     store = path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).installCaches,
+      runtimeLayout(workspacePlaces().runtimeDir).installCaches,
       "pnpm-store",
     );
     const { runPnpmCommand, runPnpmOutsideSandbox } =

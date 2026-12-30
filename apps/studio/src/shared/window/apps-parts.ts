@@ -60,6 +60,7 @@ const PERSONAL: AppCategory[] = [
   "files",
   "passwords",
   "money",
+  "health",
   "shopping",
   "travel",
   "food",

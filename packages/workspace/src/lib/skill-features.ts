@@ -1,4 +1,4 @@
-import { getWorkspaceConfig } from "./workspace-config";
+import { type PreferenceReads } from "./settings/preference-reads";
 
 /**
  * Skills offered to the agent only while one of the app's Developer flags is
@@ -16,9 +16,9 @@ export type SkillFeature = "guides";
 
 /** The skills the agent is offered: all but those tied to a flag that is off, or to any flag where no host says. */
 export function offeredSkills<Skill extends { name: string }>(
+  { isFeatureOn }: Pick<PreferenceReads, "isFeatureOn">,
   skills: readonly Skill[],
 ): Skill[] {
-  const { isFeatureOn } = getWorkspaceConfig();
   return skills.filter((skill) => {
     const feature = SKILL_FEATURES.get(skill.name);
     return feature === undefined || isFeatureOn?.(feature) === true;

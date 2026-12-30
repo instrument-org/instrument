@@ -5,7 +5,7 @@ description: Run, write, or read Instrument agent evals (`pnpm eval`) against re
 
 # Workspace evals
 
-`packages/workspace/evals/` boots the real workspace machine and runs the actual agent loop against real models. `evals/cases/` holds committed cases with assertions; `--prompt` runs a throwaway one.
+`packages/workspace/evals/` boots the real workspace and runs the actual agent loop against real models. `evals/cases/` holds committed cases with assertions; `--prompt` runs a throwaway one.
 
 The harness is the agents' own tool. Nobody runs evals by hand, so it serves whatever check you need next: when a behavior cannot be expressed as a case (a state the run never reaches, a wait it cannot script, an assertion with no helper), change the harness until it can, rather than recording the behavior as untested.
 

@@ -46,7 +46,8 @@ const END_TURN_REASON =
 
 /**
  * The Agent SDK's `query`, loaded the first time a session starts rather
- * than with the gateway, which the app loads before its first window.
+ * than with the gateway, which the workspace's host loads as it starts: the
+ * host's start is held to a budget, and the first turn waits on it.
  */
 let query: typeof import("@anthropic-ai/claude-agent-sdk").query | undefined;
 

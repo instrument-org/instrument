@@ -1,4 +1,9 @@
-import { defaultStringifySearch } from "@tanstack/react-router";
+import { joinHostPath, relativeHostPath } from "@/shared/window/host-path";
+import { expandHomePath } from "@instrument-org/shared";
+import {
+  defaultParseSearch,
+  defaultStringifySearch,
+} from "@tanstack/react-router";
 
 /** A file Files draws as its page, at its `file://` address: an HTML file, as `getFileType` names one. */
 const PAGE_FILE = /\.html?$/i;
@@ -107,17 +112,21 @@ const FILES_ADDRESS_PATHS = new Set(["file", "root", "tree"]);
 /**
  * A Files address (`/files?root=<path>`) with the folder or file each of its
  * paths names put where `where` says that path is now; any other address,
- * and an address naming nothing `where` moves, as it was.
+ * and an address naming nothing `where` moves, as it was. The folder it
+ * stands in and what is selected are written below its root, so one that
+ * moved is written below it still, or, gone from under the root, becomes the
+ * root. `home` is the home folder a root written `~` is read against.
  */
 export function movedFilesAddress(
   address: string,
   where: (hostPath: string) => string,
+  home?: string,
 ): string {
   if (!address.startsWith("/files?")) {
     return address;
   }
   const at = address.indexOf("?");
-  const query = address
+  const pairs = address
     .slice(at + 1)
     .split("&")
     .map((pair) => {
@@ -143,7 +152,57 @@ export function movedFilesAddress(
       const encoded = encodeURIComponent(moved);
       return `${key}=${value.includes("+") ? encoded.replaceAll("%20", "+") : encoded}`;
     });
-  return `${address.slice(0, at)}?${query.join("&")}`;
+  const query = new Map(pairs.map((pair) => [pair.split("=")[0], pair]));
+  for (const [key, value] of Object.entries(
+    movedBelowRoot(defaultParseSearch(address.slice(at)), where, home),
+  )) {
+    query.set(key, defaultStringifySearch({ [key]: value }).slice(1));
+  }
+  return `${address.slice(0, at)}?${[...query.values()].filter(Boolean).join("&")}`;
+}
+
+/**
+ * What a move changes of a Files address's folder and selection, both written
+ * below its root: nothing where they are at the same place below the root,
+ * wherever the root itself went.
+ */
+function movedBelowRoot(
+  { path, root, select }: { path?: unknown; root?: unknown; select?: unknown },
+  where: (hostPath: string) => string,
+  home: string | undefined,
+): { path?: string; root?: string; select?: string | undefined } {
+  const base = expandHomePath(typeof root === "string" ? root : "~", home);
+  const movedBase = where(base);
+  /** Where a prefix below the root is now, below `under`; undefined when it is not there. */
+  const below = (prefix: string, under: string) => {
+    const hostPath = joinHostPath(base, prefix);
+    const moved = where(hostPath);
+    if (moved === hostPath && under === base) {
+      return prefix;
+    }
+    const relative = relativeHostPath(under, moved);
+    return relative === null
+      ? undefined
+      : `${relative}${prefix.endsWith("/") ? "/" : ""}`;
+  };
+  const selected = typeof select === "string" && select !== "" ? select : null;
+  const movedPath =
+    typeof path === "string" && path !== "" ? below(path, movedBase) : path;
+  if (typeof path === "string" && movedPath === undefined) {
+    const folder = where(joinHostPath(base, path));
+    return {
+      path: "",
+      root: folder,
+      ...(selected === null ? {} : { select: below(selected, folder) }),
+    };
+  }
+  const movedSelect = selected === null ? null : below(selected, movedBase);
+  return {
+    ...(typeof movedPath === "string" && movedPath !== path
+      ? { path: movedPath }
+      : {}),
+    ...(movedSelect === selected ? {} : { select: movedSelect ?? undefined }),
+  };
 }
 
 /**

@@ -217,8 +217,8 @@ function PlanUsage({ accountId }: { accountId: string }) {
         <Alert className="mt-3" role="note" variant="note">
           <div className="col-start-2 flex items-center justify-between gap-4">
             <p className="text-pretty">
-              Running low? {APP_NAME}’s own models keep you going until your
-              Claude usage resets.
+              Running low? Use {APP_NAME}’s AI models until your Claude usage
+              resets.
             </p>
             <Button
               onClick={() => {

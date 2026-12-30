@@ -1,0 +1,52 @@
+import {
+  type MainServices,
+  type StartValues,
+} from "@instrument-org/workspace/workspace-host-protocol";
+
+import { browserService } from "./browser";
+import { copierService } from "./copier";
+import { filesService } from "./files";
+import { hostSetupService } from "./host-setup";
+import { logsService } from "./logs";
+import { modelsService } from "./models";
+import { personDataService } from "./person-data";
+import { preferencesService } from "./preferences";
+import { printingService } from "./printing";
+import { processesService } from "./processes";
+import { shellService } from "./shell";
+import { signInPagesService } from "./sign-in-pages";
+import { tabHostService } from "./tab-host";
+import { telemetryService } from "./telemetry";
+import { trashService } from "./trash";
+
+/**
+ * What main serves the workspace's host process, one service per file, for
+ * the run of the host whose link `closed` ends: what the link left on the
+ * browser's pages and the pages it has opening for an agent go with it.
+ */
+export function mainServices({
+  closed,
+  startValues,
+}: {
+  closed: AbortSignal;
+  /** The workspace's start values, as main reads them where it runs. */
+  startValues: () => StartValues;
+}): MainServices {
+  return {
+    browser: browserService(closed),
+    copier: copierService(),
+    files: filesService(),
+    hostSetup: hostSetupService({ startValues }),
+    logs: logsService(),
+    models: modelsService(),
+    personData: personDataService(),
+    preferences: preferencesService(),
+    printing: printingService(),
+    processes: processesService(),
+    shell: shellService(),
+    signInPages: signInPagesService(),
+    tabHost: tabHostService(closed),
+    telemetry: telemetryService(),
+    trash: trashService(),
+  };
+}

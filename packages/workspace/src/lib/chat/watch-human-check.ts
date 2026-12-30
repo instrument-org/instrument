@@ -1,10 +1,9 @@
 import { sleep } from "radashi";
 
-import { type ChatId } from "../../schemas/chat-id";
-import { type BrowserTargetId } from "../../types";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type BrowserConfig, type BrowserTargetId } from "../../types";
 import { chatAskStates } from "./asks";
-import { closePassedCheck } from "./drive-asks";
+import { type ChatTabsOptions } from "./chat-page-tabs";
+import { closePageCard } from "./drive-asks";
 
 const LOOK_EVERY_MS = 1000;
 
@@ -15,7 +14,15 @@ const LOOK_EVERY_MS = 1000;
  * runs; a card still up after a restart is answered by its buttons.
  */
 export async function closeOnceCheckPasses(
-  { askId, chatId }: { askId: string; chatId: ChatId },
+  {
+    askId,
+    browser,
+    chatId,
+    tabHost,
+  }: ChatTabsOptions & {
+    askId: string;
+    browser: Pick<BrowserConfig, "humanCheckPassed">;
+  },
   targetId: BrowserTargetId,
   check: { documentId: number; url: string },
 ): Promise<void> {
@@ -27,12 +34,14 @@ export async function closeOnceCheckPasses(
     if (ask?.kind !== "permission") {
       return;
     }
-    const passed = await getWorkspaceConfig()
-      .browser.humanCheckPassed?.(targetId, check)
+    const passed = await browser
+      .humanCheckPassed?.(targetId, check)
       // A guest that went away mid-look has not passed.
       .catch(() => false);
     if (passed) {
-      await closePassedCheck(chatId, ask);
+      await closePageCard({ browser, chatId, tabHost }, ask, {
+        checkPassed: true,
+      });
       return;
     }
   }

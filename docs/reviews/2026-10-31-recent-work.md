@@ -91,7 +91,7 @@ Five blind readers took one area each, following `REVIEW.md`: the capability reg
 ### J. A moment's lock on `workspace.json` skips a launch's chat folders
 
 - Status: fixed `96b78f3a1`
-- Where: [convert-chat-records.ts:204](/apps/studio/src/electron-main/lib/convert-chat-records.ts#L204)
+- Where: `convert-chat-records.ts:204` (since removed)
 - What: `markConverted` reads `workspace.json` before its `try`, and since `c4dfcd295` that read throws on any error but a missing file, so a sync client or antivirus holding the file on Windows sends the error out of `convertChatRecords`, and that launch skips `writeConvertedChatFolders` and its notice.
 - Verification: traced statically.
 

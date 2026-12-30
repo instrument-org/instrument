@@ -11,6 +11,7 @@ import {
 import {
   addPages,
   addScreen,
+  arriveAt,
   closeSide,
   closeTab,
   dropGroup,
@@ -21,6 +22,7 @@ import {
   groupAroundPage,
   groupStanding,
   keepPageWithNoGroup,
+  linkedOver,
   pageBackToNoGroup,
   type PageGivenGroup,
   markOpenedBy,
@@ -116,6 +118,7 @@ const UNOPENED = { unopened: true } as const;
 
 export const TAB_OPS = {
   addPages: plain(addPages),
+  arriveAt: plain(arriveAt),
   closeSide: plain(closeSide),
   closeTab: plain(closeTab),
   dropGroup: plain(dropGroup),
@@ -123,6 +126,7 @@ export const TAB_OPS = {
   focusSide: plain(focusSide),
   joinSides: plain(joinSides),
   keepPageWithNoGroup: plain(keepPageWithNoGroup),
+  linkedOver: plain(linkedOver),
   pageBackToNoGroup: plain(pageBackToNoGroup),
   swapSides: plain(swapSides),
   markOpenedBy: plain(markOpenedBy),
@@ -425,14 +429,16 @@ export const TAB_OPS = {
 
   /**
    * A screen at an address in a group (the group on screen, unless one is
-   * named): up at once when that group is on screen or when asked, and
-   * otherwise behind whatever it has up. Answers its tab.
+   * named): up at once when that group is on screen, unless it is to wait
+   * (`behind`), or when asked, and otherwise behind whatever it has up.
+   * Answers its tab.
    */
   openScreen: (
     state: WindowTabs,
     { onScreen }: TabOpContext,
     ask: {
       after?: string;
+      behind?: boolean;
       from?: Opening;
       group?: string;
       href: string;
@@ -452,7 +458,7 @@ export const TAB_OPS = {
         href: ask.href,
         id: ask.id,
         ...(ask.from === undefined ? {} : { from: ask.from }),
-        select: ask.select || key === onScreen,
+        select: ask.select || (key === onScreen && ask.behind !== true),
         ...(ask.side === undefined ? {} : { side: ask.side }),
       }),
       value: ask.id,
@@ -529,7 +535,7 @@ export const TAB_OPS = {
     const tab =
       onScreen === undefined ? undefined : tabShowing(state, [onScreen], href);
     return tab
-      ? { state: pickTab(state, tab.id), value: true }
+      ? { state: arriveAt(state, tab.id), value: true }
       : unchanged(state, false);
   },
 
@@ -598,5 +604,6 @@ export function applyTabCommand(
     ...args: readonly unknown[]
   ) => Outcome<unknown>;
   const { state: after, value } = change(state, context, ...command.args);
-  return { state: withChatSides(state, after), value };
+  const isReopen = command.op === "reopenSide" || command.op === "reopenTab";
+  return { state: withChatSides(state, after, { isReopen }), value };
 }

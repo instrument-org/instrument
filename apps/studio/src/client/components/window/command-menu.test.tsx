@@ -1,13 +1,10 @@
 import { chatsAskAtom } from "@/client/components/window/chats-ask";
 import { pageRequestAtom } from "@/client/atoms/page-requests";
-import {
-  commandMenuOpenAtom,
-  openCommandMenuOverPage,
-} from "@/client/atoms/command-menu";
+import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileAddressOf } from "@/shared/bookmark-address";
@@ -16,6 +13,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useCommandMenuRows } from "./command-menu";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 // Nothing is at any path the menu looks for.
 vi.mock("@/client/lib/locate-typed-path", async (importOriginal) => ({
@@ -31,19 +29,19 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
   useDeveloperMode: () => true,
 }));
 
-// What a query answers, by its path; every other query stays pending.
+// What a query answers, by its path, or a function of its input that does;
+// every other query stays pending.
 const answers = new Map<string, unknown>();
-// The plain calls made, by path, in order.
-const calls: { input: unknown; route: string }[] = [];
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      call: (route, input) => {
-        calls.push({ input, route });
-        return undefined;
+      query: (route, input) => {
+        const answer = answers.get(route);
+        return typeof answer === "function"
+          ? (answer(input) as unknown)
+          : answer;
       },
-      query: (route) => answers.get(route),
     },
   ),
 }));
@@ -81,6 +79,7 @@ vi.mock("@/client/bookmarks/store", async (importOriginal) => {
   const { keptPaths } = await import("@/shared/bookmark-address");
   const bookmarksAtom = atom([
     { title: "Weather Radar", url: "https://radar.example.com/" },
+    { title: "Settings › Memory", url: "instrument://settings/memory" },
     {
       title: "Tax Returns",
       url: fileAddressOf(join(tmpdir(), "Tax Returns"), { isFolder: true }),
@@ -155,7 +154,6 @@ const listed = () =>
 afterEach(() => {
   installWindowStubs();
   answers.clear();
-  calls.length = 0;
   getDefaultStore().set(commandMenuOpenAtom, false);
 });
 
@@ -203,7 +201,11 @@ function MenuRows({
         row.type === "header" ? (
           <li key={`header-${index}`}>{row.label}</li>
         ) : row.type === "item" ? (
-          <li data-bookmarked={row.isBookmarked} key={row.id}>
+          <li
+            data-bookmarked={row.isBookmarked}
+            data-where={row.detail}
+            key={row.id}
+          >
             <button
               onClick={() => {
                 row.run();
@@ -227,7 +229,6 @@ describe("the debug pages in the command menu in developer mode", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Debug Pages",
           "Search the web for “debug”",
           "Start a chat",
@@ -249,6 +250,24 @@ describe("a path the command menu found nothing at", () => {
 
     expect(screen.queryByText("Can’t find “/nowhere/x”")).toBeNull();
     expect(screen.getByRole("button", { name: "/nowhere/x" })).toBeTruthy();
+  });
+});
+
+describe("a path the command menu is still looking for", () => {
+  it.each([
+    ["opens once found", "/Users/nowhere/x.md", 1],
+    ["is called off by other words", "/Users/nowhere/y.md", 0],
+  ])("%s", async (_what, next, opens) => {
+    const openScreen = vi.fn<(href: string) => void>();
+    const { rerender } = renderWithProviders(
+      <MenuRows openScreen={openScreen} words="/Users/nowhere/x.md" />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "/Users/nowhere/x.md" }),
+    );
+    rerender(<MenuRows openScreen={openScreen} words={next} />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openScreen).toHaveBeenCalledTimes(opens);
   });
 });
 
@@ -278,7 +297,7 @@ describe("folders and bookmarks in the command menu", () => {
     expect(
       await screen.findByRole("button", { name: "Documents" }),
     ).toBeTruthy();
-    expect(screen.getAllByRole("listitem")[1]?.textContent).toBe("Documents");
+    expect(screen.getAllByRole("listitem")[0]?.textContent).toBe("Documents");
     expect(screen.queryByRole("button", { name: "Backup Disk" })).toBeNull();
   });
 
@@ -301,15 +320,194 @@ describe("folders and bookmarks in the command menu", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Weather Radar",
-          "Web",
           "Weather Today",
           "Search the web for “weather”",
           "Start a chat",
         ]
       `);
   });
+});
+
+describe("rows that would read the same", () => {
+  it("are one: a page at the same site by the same title, and an app over its website", async () => {
+    answers.set("workspace.apps.live.list", {
+      apps: [
+        {
+          connectedHere: true,
+          connections: [],
+          home: "https://mail.example.com/",
+          icon: undefined,
+          look: { color: "#007fc3", isChosen: false },
+          name: "Postbox",
+          slug: "postbox",
+          status: "connected",
+          type: "web",
+        },
+      ],
+      commandLines: [],
+      invalid: [],
+      toSetUp: [],
+    });
+    answers.set(
+      "history.live.recent",
+      [
+        ["Postbox", "https://mail.example.com/u/1"],
+        ["Postbox inbox", "https://mail.example.com/a"],
+        ["Postbox inbox", "https://mail.example.com/b"],
+        ["Postbox inbox", "https://mail.example.org/"],
+      ].map(([title, url]) => ({ favicon: undefined, title, url })),
+    );
+    renderWithProviders(<MenuRows words="postbox" />);
+
+    await screen.findByRole("button", { name: "Postbox" });
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual([
+      "Postbox",
+      "Postbox inbox",
+      "Postbox inbox",
+      "Search the web for “postbox”",
+      "Start a chat",
+    ]);
+  });
+});
+
+describe("an app whose website a tab is on", () => {
+  const APP = {
+    connectedHere: true,
+    connections: [],
+    home: "https://mail.example.com/",
+    icon: undefined,
+    look: { color: "#007fc3", isChosen: false },
+    name: "Postbox",
+    slug: "postbox",
+    status: "connected",
+    type: "web",
+  };
+  const onPage = (id: string, url: string): WindowTab => ({
+    group: "mail",
+    id,
+    kind: "page",
+    openedAt: 0,
+    url,
+  });
+  const openPage = vi.fn();
+  const showTab = vi.fn();
+  function AppRow() {
+    const { rows } = useCommandMenuRows({
+      active: true,
+      closeGroups: () => undefined,
+      done: (run) => run,
+      openPage,
+      openScreen: () => undefined,
+      showTab,
+      words: "postbox",
+    });
+    const row = rows.find(
+      (each) => each.type === "item" && each.id === "app:postbox",
+    );
+    return row?.type === "item" ? (
+      <>
+        <button
+          onClick={() => {
+            row.run();
+          }}
+          type="button"
+        >
+          {row.switches ? "goes to its tab" : "opens it"}
+        </button>
+        <button
+          onClick={() => {
+            row.run("newTab");
+          }}
+          type="button"
+        >
+          new tab
+        </button>
+      </>
+    ) : null;
+  }
+  function renderRow(apps: object[], tabs: WindowTab[]) {
+    openPage.mockClear();
+    showTab.mockClear();
+    answers.set("workspace.apps.live.list", {
+      apps,
+      commandLines: [],
+      invalid: [],
+      toSetUp: [],
+    });
+    getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs });
+    renderWithDefaultStore(<AppRow />);
+  }
+  afterEach(() => {
+    getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs: [] });
+  });
+
+  it("goes to that tab wherever on the site it is, and opens another in a new tab", async () => {
+    const inbox = onPage("inbox", "https://mail.example.com/u/2/letter");
+    renderRow([APP], [onPage("other", "https://example.org/"), inbox]);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "goes to its tab" }),
+    );
+    expect(showTab).toHaveBeenCalledWith(inbox);
+    expect(openPage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "new tab" }));
+    expect(openPage).toHaveBeenCalledWith(APP.home, "newTab");
+  });
+
+  it("opens the site where a second account of the service shares it", async () => {
+    renderRow(
+      [APP, { ...APP, name: "Postbox work", slug: "postbox-work" }],
+      [onPage("inbox", "https://mail.example.com/u/2")],
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "opens it" }));
+    expect(showTab).not.toHaveBeenCalled();
+    expect(openPage).toHaveBeenCalledWith(APP.home, "here");
+  });
+});
+
+it("lists a part of Settings once when it is bookmarked too", async () => {
+  renderWithProviders(<MenuRows words="memory" />);
+
+  await screen.findByRole("button", { name: "Memory" });
+  expect(
+    screen.queryByRole("button", { name: "Settings › Memory" }),
+  ).toBeNull();
+});
+
+it("leaves a setting named as a command to the command", async () => {
+  renderWithProviders(<MenuRows words="check for updates" />);
+
+  await screen.findByRole("button", { name: "Check for Updates" });
+  expect(
+    screen.queryByRole("button", { name: "Check for updates" }),
+  ).toBeNull();
+});
+
+it("lists Instrument's own page before a visited site's page of the same name", async () => {
+  answers.set("history.live.recent", [
+    {
+      favicon: undefined,
+      at: Date.now(),
+      title: "Settings",
+      url: "https://mail.example.com/settings",
+      visitCount: 9,
+    },
+  ]);
+  const { container } = renderWithProviders(<MenuRows words="settings" />);
+
+  await waitFor(() => {
+    expect(screen.getAllByRole("button", { name: "Settings" })).toHaveLength(2);
+  });
+  expect(
+    [...container.querySelectorAll("li")]
+      .filter((item) => item.textContent === "Settings")
+      .map((item) => item.dataset.where),
+  ).toEqual([undefined, "mail.example.com"]);
 });
 
 describe("a folder kept as a bookmark", () => {
@@ -325,18 +523,17 @@ describe("a folder kept as a bookmark", () => {
     expect(opened).toEqual([folderHref(join(tmpdir(), "Tax Returns"))]);
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
-      [
-        "Top result",
-        "Tax Returns",
-        "Search the web for “tax”",
-        "Start a chat",
-      ]
-    `);
+        [
+          "Tax Returns",
+          "Search the web for “tax”",
+          "Start a chat",
+        ]
+      `);
   });
 });
 
 describe("a page visited before the recent ones", () => {
-  it("is found under Web by the words in its title", async () => {
+  it("is found by the words in its title", async () => {
     answers.set("history.find", [
       {
         at: 1,
@@ -352,12 +549,33 @@ describe("a page visited before the recent ones", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Lantern Festival Tickets",
           "Search the web for “lantern”",
           "Start a chat",
         ]
       `);
+    answers.delete("history.find");
+  });
+
+  it("is found by a title longer than the eight words history takes", async () => {
+    const title = "How to Fold a Paper Crane in Ten Easy Steps";
+    answers.set("history.find", ({ words }: { words: string[] }) => {
+      if (words.length > 8) {
+        throw new Error("Input validation failed");
+      }
+      return [
+        {
+          at: 1,
+          title,
+          typedCount: 0,
+          url: "https://cranes.example.com/",
+          visitCount: 1,
+        },
+      ];
+    });
+    renderWithProviders(<MenuRows words={title.toLowerCase()} />);
+
+    expect(await screen.findByRole("button", { name: title })).toBeTruthy();
     answers.delete("history.find");
   });
 });
@@ -400,7 +618,6 @@ describe("a tab group closed lately", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Recently closed",
           "Garden Planting Calendar",
           "Search the web for “planting”",
           "Start a chat",
@@ -481,69 +698,5 @@ describe("built-in pages in the command menu", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({ href });
     expect(openScreen).not.toHaveBeenCalled();
     getDefaultStore().set(pageRequestAtom, null);
-  });
-});
-
-/** The menu's rows with nothing typed, each a button, the one Return runs marked. */
-function PickedRows() {
-  const { rows, selection } = useCommandMenuRows({
-    active: true,
-    closeGroups: () => undefined,
-    done: (run) => run,
-    openPage: () => undefined,
-    openScreen: () => undefined,
-    showTab: () => undefined,
-    words: "",
-  });
-  return (
-    <ul>
-      {rows.flatMap((row) =>
-        row.type === "item" ? (
-          <li key={row.id}>
-            <button
-              aria-current={row.id === selection.id}
-              onClick={() => {
-                row.run();
-              }}
-              type="button"
-            >
-              {row.label}
-            </button>
-          </li>
-        ) : (
-          []
-        ),
-      )}
-    </ul>
-  );
-}
-
-describe("the command menu called up over a page", () => {
-  it("leads with the page's own shortcut, which Return passes over and a click hands to the page", async () => {
-    openCommandMenuOverPage({ host: "notion.so", pageId: 7 });
-    renderWithDefaultStore(<PickedRows />);
-
-    const buttons = screen.getAllByRole("button");
-    expect(buttons[0]?.textContent).toBe("Use notion.so’s Shortcut");
-    expect(buttons[0]?.getAttribute("aria-current")).toBe("false");
-    expect(screen.getByRole("button", { current: true })).not.toBe(buttons[0]);
-
-    fireEvent.click(screen.getByText("Use notion.so’s Shortcut"));
-    await vi.waitFor(() => {
-      expect(
-        calls.filter(
-          ({ route }) => route === "browser.page.passCommandMenuChord",
-        ),
-      ).toEqual([
-        { input: { pageId: 7 }, route: "browser.page.passCommandMenuChord" },
-      ]);
-    });
-  });
-
-  it("has no such row when called up in the window", () => {
-    getDefaultStore().set(commandMenuOpenAtom, true);
-    renderWithDefaultStore(<PickedRows />);
-
-    expect(screen.queryByText(/Shortcut$/)).toBeNull();
   });
 });

@@ -5,9 +5,8 @@ import {
   type StoreId,
   turnsOf,
 } from "@instrument-org/workspace/client";
-import { ArrowDownIcon } from "@phosphor-icons/react/ArrowDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { PauseIcon } from "@phosphor-icons/react/Pause";
+import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { AnimatePresence } from "motion/react";
@@ -15,7 +14,6 @@ import { type ReactNode, use, useState } from "react";
 
 import { ChatBox, ChatBoxHead } from "../chat-box";
 import { WorkingMark } from "../icons/working-mark";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { WarningMark } from "../warning-mark";
 import { taskHref } from "../window/tab-location";
@@ -187,7 +185,6 @@ function LiveTaskCard({
           <Badges
             apps={facts.apps ?? []}
             files={facts.files}
-            moreSites={facts.moreSites}
             sites={facts.sites ?? []}
           />
         )
@@ -228,12 +225,7 @@ function LiveTaskCard({
 }
 
 /** How a task that is not working stands. */
-export type TaskStanding =
-  | "continued"
-  | "done"
-  | "failed"
-  | "stopped"
-  | "waiting";
+export type TaskStanding = "done" | "failed" | "stopped" | "waiting";
 
 export function taskStanding(facts: TaskCardFacts | undefined): TaskStanding {
   return facts?.failed
@@ -242,17 +234,12 @@ export function taskStanding(facts: TaskCardFacts | undefined): TaskStanding {
       ? "waiting"
       : facts?.stopped
         ? "stopped"
-        : facts?.handedOn
-          ? "continued"
-          : "done";
+        : "done";
 }
 
 /** What a task that is not working wears. Only one that finished wears the check. */
 export function TaskMark({ standing }: { standing: TaskStanding }) {
   switch (standing) {
-    case "continued": {
-      return <ContinuedMark />;
-    }
     case "done": {
       return <CheckIcon className="size-4 text-faint-foreground" />;
     }
@@ -263,28 +250,9 @@ export function TaskMark({ standing }: { standing: TaskStanding }) {
       return <StopCircleIcon className="size-4 text-faint-foreground" />;
     }
     case "waiting": {
-      return <PauseIcon className="size-4 text-faint-foreground" />;
+      return <QuestionIcon className="size-4 text-faint-foreground" />;
     }
   }
-}
-
-/** The mark of a card whose task went on in a later card, named on hover. */
-function ContinuedMark() {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* Over the button's reach, so it answers the pointer. */}
-        <span
-          aria-label="Continued below"
-          className="relative z-10 flex"
-          role="img"
-        >
-          <ArrowDownIcon className="size-4 text-faint-foreground" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Continued below</TooltipContent>
-    </Tooltip>
-  );
 }
 
 /** What a task's card looks like, whether or not the task exists yet. */

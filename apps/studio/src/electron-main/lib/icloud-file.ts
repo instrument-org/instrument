@@ -18,8 +18,8 @@ import { getNetworkStatus } from "./network-status";
  * or one in a folder a service the app has no name for syncs (`other`),
  * which is said of as any other file is. A file kept by name only too large
  * to be downloaded before it is opened (`CLOUD_DOWNLOAD_MAX_BYTES`) is
- * `in-cloud` until someone opens it (`downloadOpened`). A failure to look
- * says nothing about whether it is on its way, so it answers undefined too.
+ * `in-cloud` until someone opens it (`downloadOpened`) or a document that
+ * shows it (`downloadToRead`). A failure to look says nothing about whether it is on its way, so it answers undefined too.
  */
 export async function iCloudFileState(
   hostPath: string,

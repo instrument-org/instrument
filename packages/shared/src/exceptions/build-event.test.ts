@@ -392,6 +392,70 @@ describe("formatExceptionEvent", () => {
   });
 });
 
+describe("an error a repeat limit held back copies of", () => {
+  it("counts them", () => {
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [],
+      context: { heldBack: 35 },
+      contexts: CONTEXTS,
+      defaultArea: "workspace",
+      paths: {},
+    });
+    expect(event.count).toBe(36);
+  });
+});
+
+describe("an error captured for another process", () => {
+  it("carries that process's name, memory and age, and reads as thrown there", () => {
+    const process = { name: "workspace-host", rssMb: 1900, uptimeMs: 4_000 };
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [],
+      context: { process },
+      contexts: CONTEXTS,
+      defaultArea: "workspace",
+      now: Date.UTC(2026, 9, 19, 12),
+      paths: { appRoot: APP, home: HOME },
+    });
+
+    // Its other contexts are the app's, whichever process threw.
+    expect(event.contexts).toEqual({ ...CONTEXTS, process });
+    // A value an older build and the reports service know.
+    expect(event.process).toBe("main");
+    expect(formatExceptionEvent(event)).toContain(
+      "[workspace, generic, handled, error, workspace-host]",
+    );
+    expect(ExceptionEventSchema.parse(event)).toEqual(event);
+  });
+
+  it("puts the breadcrumbs a capture brings among the builder's own by time, and none of them in the context", () => {
+    const crumb = (message: string, minute: number) => ({
+      category: message.startsWith("host") ? "host.rpc" : "rpc",
+      level: "info",
+      message,
+      timestamp: Date.UTC(2026, 9, 19, 11, minute),
+    });
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [crumb("main first", 1), crumb("main third", 3)],
+      context: {
+        breadcrumbs: [crumb("host second", 2), crumb("host fourth", 4)],
+        rpcPath: "chats.open",
+      },
+      contexts: CONTEXTS,
+      defaultArea: "studio",
+      now: Date.UTC(2026, 9, 19, 12),
+      paths: { appRoot: APP, home: HOME },
+    });
+
+    expect(event.breadcrumbs.map(({ message }) => message)).toEqual([
+      "main first",
+      "host second",
+      "main third",
+      "host fourth",
+    ]);
+    expect(event.context).toEqual({ rpcPath: "chats.open" });
+  });
+});
+
 describe("what an event leaves out", () => {
   it("takes secrets and web addresses' queries out of messages and data", () => {
     const token = `lin_api_${"aB3dE5gH7j".repeat(4)}`;

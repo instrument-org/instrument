@@ -30,6 +30,18 @@ export function isDataless(file: string): boolean {
 }
 
 /**
+ * {@link isDataless}, looked at off the calling thread: a disk that stopped
+ * answering (a network share whose server is gone) holds a stat for good.
+ */
+export async function isDatalessAsync(file: string): Promise<boolean> {
+  if (process.platform !== "darwin") {
+    return false;
+  }
+  const stats = await fs.promises.stat(file).catch(() => undefined);
+  return stats !== undefined && isDatalessWith(file, stats);
+}
+
+/**
  * {@link isDataless} for a file already stat-ed: a file with contents and no
  * blocks on disk is the only kind that can be one, so most files are
  * answered without reading its flags.

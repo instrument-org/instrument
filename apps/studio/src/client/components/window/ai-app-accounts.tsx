@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import {
   claudeWaitingLine,
   grokWaitingLine,
@@ -23,7 +24,7 @@ import {
   connectPageCopy,
 } from "@/client/lib/connect-copy";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { capitalize } from "radashi";
@@ -40,8 +41,6 @@ import {
   type SignInDestinationOrLink,
   type SignInDestination,
 } from "./use-sign-in-landing";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * An AI's two accounts on its app's page, each signed in to on its own: its
@@ -109,7 +108,7 @@ export function AiAppAccounts({
 
 export function DisconnectSite({ name, slug }: { name: string; slug: string }) {
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },
@@ -177,13 +176,13 @@ function joined(...parts: (string | false | undefined)[]) {
 /** The accounts of a plan on this computer, or undefined until they are read. */
 function usePlanAccounts(provider: PlanProvider): PlanAccount[] | undefined {
   const { data: chatgpt } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   switch (provider) {
     case "chatgpt": {
@@ -252,13 +251,13 @@ function usePlan({
   );
   const [signingOut, setSigningOut] = useState<PlanAccount>();
   const signOutOfChatGPT = useMutation(
-    rpcClient.chatgptAccount.signOut.mutationOptions(),
+    rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
   );
   const signOutOfClaude = useMutation(
     rpcClient.claudeAccount.signOut.mutationOptions(),
   );
   const signOutOfGrok = useMutation(
-    rpcClient.grokAccount.signOut.mutationOptions(),
+    rpcClient.workspace.grokAccount.signOut.mutationOptions(),
   );
   const signOut = ({ id }: PlanAccount) => {
     const failed = {
@@ -361,8 +360,8 @@ function usePlan({
               Sign out of {signingOut?.label}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Chats on this account’s models will need another model. Signing in
-              again brings it back.
+              Chats on this account’s models will need another model until you
+              sign in again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

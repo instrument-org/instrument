@@ -1,7 +1,7 @@
 import { segmentsOf } from "@/shared/window/host-path";
 import { safe } from "@orpc/client";
 
-import { rpcClient } from "../rpc/client";
+import { mainClient } from "../rpc/main-client";
 import { captureException } from "./capture-exception";
 
 // The channel the person's viewers read a file on this computer through, by
@@ -95,6 +95,27 @@ export function getComputerThumbnailUrl({
 }
 
 /**
+ * A picture's channel URL as a PNG of its own size, for a format the window
+ * can't draw (a HEIC photo, a TIFF); "" for a URL that is not the channel's.
+ */
+export function pngUrlOf(url: string): string {
+  return hostPathOfComputerFileUrl(url) === undefined
+    ? ""
+    : `${url}${url.includes("?") ? "&" : "?"}as=png`;
+}
+
+/** The names of pictures the window never draws itself, whose own bytes are not worth trying. */
+const NEVER_DRAWN = /\.(?:hei[cf]|tiff?)$/i;
+
+/**
+ * Whether to show a picture from {@link pngUrlOf} from the start. Any other
+ * may still turn out to need it: an iPhone photo named `.jpg` can be a HEIC.
+ */
+export function isShownAsPng(filename: string) {
+  return NEVER_DRAWN.test(filename);
+}
+
+/**
  * A web image a file names, fetched by main on the file's own channel URL
  * (`electron-main/lib/remote-images.ts`), which draws it only while the file
  * carries no download mark. `src` is the image's https URL as the file wrote
@@ -152,7 +173,7 @@ export function hostPathOfComputerFileUrl(url: string): string | undefined {
 }
 
 export async function resolveComputerFileBase() {
-  const [error, data] = await safe(rpcClient.utils.computerFileBase.call());
+  const [error, data] = await safe(mainClient.utils.computerFileBase.call());
   if (error) {
     captureException(
       new Error("Failed to resolve the computer file channel at boot", {

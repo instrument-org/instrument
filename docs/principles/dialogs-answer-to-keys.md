@@ -11,13 +11,18 @@ What that comes to:
 
 `AlertDialogAction`, `AlertDialogCancel` and `AlertDialogContent` (`apps/studio/src/client/components/ui/alert-dialog.tsx`) do all of this, so a confirmation gets it by using them; `keys` on an action and `onCloseTab` on the content are for the shortcut case.
 
+A `DialogContent` does the same once its filled button is a `DefaultButton` (`apps/studio/src/client/components/ui/answer-buttons.tsx`), with `CancelButton` beside it. A form over a web page passes `pressDefaultOnReturn` as its `onKeyDown`. A button in a card that a key presses only from one of its fields shows the key only while that field has the caret, as a question card's Send does.
+
 **Applies when:** a dialog asks the person to confirm or choose: removing, discarding, stopping, picking between two ways on.
 
 **Not:**
 
 - A reason for Return to submit a form whose fields still need typing: in a text field Return stays the field's.
 - A license for a single-key shortcut anywhere else in the app.
+- A prompt a site or an extension brings up to get something of the person's: more access, a certificate, their screen. It can appear while they are typing, so a stray Return would say yes. Its filled button is a plain `Button`, which Return presses only with the keyboard on it, and Esc still cancels.
+- A key for its own sake: a button gets one where someone would want the keyboard for it.
 
 **Sources:**
 
 - Ruled 2026-11-30 after a second ⌘W canceled the stop-before-closing dialog while it closed a pinned tab group: shortcuts shown, not browser focus, is what makes the app feel native.
+- Ruled 2026-12-28: a key belongs where a person is likely to benefit from it, and Return does not grant an extension access.

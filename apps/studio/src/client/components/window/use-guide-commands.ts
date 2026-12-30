@@ -120,13 +120,13 @@ export function useGuideCommands({
                 draftNamedIn(tab.href) === draft),
           );
     if (writing) {
-      windowTabs.bringUp(writing.id);
+      windowTabs.arriveAt(writing.id);
       return { scope: "newChat", tabId: writing.id };
     }
     const across =
       draft === undefined ? composerBeside(state, tabId) : undefined;
     if (across?.scope === "newChat") {
-      windowTabs.bringUp(across.tabId);
+      windowTabs.arriveAt(across.tabId);
       return across;
     }
     const opened = windowTabs.openScreenBeside(newChatHref(draft), {

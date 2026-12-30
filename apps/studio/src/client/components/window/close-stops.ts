@@ -8,6 +8,7 @@ import {
 import { type Chat } from "./chats";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { chatOfTab } from "@/shared/window/tab-model";
+import { isDrawnInTab } from "@/shared/kept-state";
 
 /**
  * Whether closing a chat's tab stops it: something of the chat's at work,
@@ -52,21 +53,26 @@ export interface StoppedByPage {
 
 /**
  * The chats a close of these tabs stops since an agent of theirs is on a page
- * among them (`inUse`), each once with the first such page in tab order,
- * while the chat is at work. A chat the list does not have has nobody to
- * ask about.
+ * among them (`inUse`), a file tab's drawn page included, which `allTabs`
+ * has, each once with the first such page in tab order, while the chat is at
+ * work. A chat the list does not have has nobody to ask about.
  */
 export function chatsStoppedByPages(
   tabs: readonly WindowTab[],
   chats: readonly Chat[] | undefined,
   inUse: readonly { chatId: ChatId; targetId: BrowserTargetId }[] | undefined,
+  allTabs: readonly WindowTab[],
 ): StoppedByPage[] {
   const seen = new Set<ChatId>();
   return tabs.flatMap((tab) => {
-    if (tab.kind !== "page") {
+    const page =
+      tab.kind === "page"
+        ? tab
+        : allTabs.find((each) => isDrawnInTab(each, tab.id));
+    if (page?.kind !== "page") {
       return [];
     }
-    const target = browserTargetOf(visitIdOf(tab));
+    const target = browserTargetOf(visitIdOf(page));
     return (inUse ?? []).flatMap(({ chatId, targetId }) => {
       const chat = chats?.find((each) => each.id === chatId);
       if (
@@ -82,8 +88,8 @@ export function chatsStoppedByPages(
         {
           chat,
           page: {
-            title: tab.title ?? "",
-            url: tab.url ?? tab.openedUrl ?? "",
+            title: page.title ?? "",
+            url: page.url ?? page.openedUrl ?? "",
           },
           // As agents name it, which the note that the page closed says.
           tab: tab.id,

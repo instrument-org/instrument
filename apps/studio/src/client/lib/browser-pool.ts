@@ -1,13 +1,9 @@
 import { captureException } from "@/client/lib/capture-exception";
-import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
-import {
-  focusPage,
-  isPersonInPage,
-  returnKeyboardFromAgent,
-} from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isPageOnSideWithoutKeyboard,
   PAGE_ON_SCREEN,
 } from "@/client/lib/keyboard-place";
@@ -16,9 +12,10 @@ import {
   callOffKeyboardSends,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
-  keepKeyboardOnItsSide,
   onHostBlur,
+  pageLostKeyboard,
   pagePressed,
+  pageTookKeyboard,
   passKeyboardTo,
   recordHostFocus,
   releaseGuestFocus,
@@ -33,7 +30,9 @@ import {
   nextLoad,
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
-import { rpcClient } from "@/client/rpc/client";
+import { printPage } from "@/client/lib/print-page";
+import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
+import { mainClient } from "@/client/rpc/main-client";
 import {
   BROWSER_GUEST_VIEWPORT,
   BROWSER_ZOOM_MAX,
@@ -177,6 +176,7 @@ import {
   initPopupPool,
   isPopupShown,
   isPopupTarget,
+  popupElements,
   reconcilePopups,
   withdrawPopupSlot,
 } from "./popup-pool";
@@ -209,7 +209,6 @@ interface WebviewElement extends HTMLElement {
   reloadIgnoringCache(): void;
   /** A message to the guest's preload, on a channel it listens on. */
   send(channel: string, ...args: unknown[]): void;
-  setAudioMuted(muted: boolean): void;
   setZoomFactor(factor: number): void;
   stop(): void;
   stopFindInPage(
@@ -300,16 +299,30 @@ function noteGuestState({ state, targetId, webContentsId }: GuestStateMessage) {
 // The slot currently showing each guest.
 const paintOwners = new Map<BrowserTargetId, symbol>();
 
+// A popup's page is held by a pool of its own, and is ready from the start.
 setPagePool({
   // A spare is never shown or focused until a tab takes it.
-  count: () => [...pool.values()].filter((pooled) => !pooled.spare).length,
-  guestOf: (targetId) => pool.get(targetId)?.webview,
-  guests: () =>
-    [...pool].map(([targetId, pooled]) => [targetId, pooled.webview]),
-  isShownInSlot: (targetId) => paintOwners.has(targetId),
+  count: () =>
+    [...pool.values()].filter((pooled) => !pooled.spare).length +
+    popupElements().length,
+  guestOf: (targetId) =>
+    pool.get(targetId)?.webview ?? getPopupElement(targetId) ?? undefined,
+  guests: () => [
+    ...[...pool].map(([targetId, pooled]): [BrowserTargetId, HTMLElement] => [
+      targetId,
+      pooled.webview,
+    ]),
+    ...popupElements(),
+  ],
+  isShownInSlot: (targetId) =>
+    paintOwners.has(targetId) || isPopupShown(targetId),
   readyGuestOf: (targetId) => {
     const pooled = pool.get(targetId);
-    return pooled?.handle ? pooled.webview : undefined;
+    return pooled
+      ? pooled.handle
+        ? pooled.webview
+        : undefined
+      : (getPopupElement(targetId) ?? undefined);
   },
 });
 
@@ -492,7 +505,7 @@ export function takeSpareId({
       pooled.spare = false;
       delete pooled.container.dataset.spare;
       pooled.blankStart = loads;
-      rpcClient.browser.spareTaken
+      mainClient.browser.spareTaken
         .call({ targetId: pooled.targetId })
         .catch(() => {
           // Main only uses this to close a spare whose tab never opens;
@@ -573,7 +586,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.live.targets.call(
+        const subscription = await mainClient.browser.live.targets.call(
           undefined,
           { signal },
         );
@@ -600,7 +613,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.restoreHostFocus.call(undefined, {
+          await mainClient.browser.events.restoreHostFocus.call(undefined, {
             signal,
           });
         for await (const { taken } of subscription) {
@@ -622,7 +635,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.events.pagePressed.call(
+        const subscription = await mainClient.browser.events.pagePressed.call(
           undefined,
           { signal },
         );
@@ -645,7 +658,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.events.stepPage.call(
+        const subscription = await mainClient.browser.events.stepPage.call(
           undefined,
           { signal },
         );
@@ -669,7 +682,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.zoomOutForAgent.call(undefined, {
+          await mainClient.browser.events.zoomOutForAgent.call(undefined, {
             signal,
           });
         for await (const { targetId } of subscription) {
@@ -692,7 +705,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.setGuestSurface.call(undefined, {
+          await mainClient.browser.events.setGuestSurface.call(undefined, {
             signal,
           });
         for await (const { size, targetId } of subscription) {
@@ -727,7 +740,7 @@ export function initBrowserPool(): () => void {
   void keepListening({
     signal,
     start: (streamSignal) =>
-      rpcClient.browser.events.pageZoomed.call(undefined, {
+      mainClient.browser.events.pageZoomed.call(undefined, {
         signal: streamSignal,
       }),
     onEach: ({ targetId }) => {
@@ -736,7 +749,10 @@ export function initBrowserPool(): () => void {
   });
   followLoadFailures(signal);
   followMissedWheels(signal);
-  const stopPopups = initPopupPool();
+  const stopPopups = initPopupPool({
+    onLoaded: notifyShownPageLoaded,
+    onShownChange: notifyShown,
+  });
   const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
   return () => {
@@ -752,6 +768,12 @@ export function initBrowserPool(): () => void {
 }
 
 const shownPageLoadedListeners = new Set<() => void>();
+
+function notifyShownPageLoaded() {
+  for (const listener of shownPageLoadedListeners) {
+    listener();
+  }
+}
 
 /** Calls `listener` each time a page a slot shows finishes loading. */
 export function onShownPageLoaded(listener: () => void) {
@@ -804,6 +826,9 @@ type PageEdge = "down" | "escape" | "up";
  */
 const edgeHandlers = new Map<BrowserTargetId, (edge: PageEdge) => void>();
 
+/** Who is offered an Escape any page had no use for, the latest first; see `onUnusedEscape`. */
+const unusedEscapeHandlers: (() => boolean)[] = [];
+
 /** Pages with something of their own open over them that Escape closes (see `PAGE_LAYER_CHANNEL`). */
 const layeredPages = new Set<BrowserTargetId>();
 
@@ -832,6 +857,22 @@ export function onPageEdge(
   return () => {
     if (edgeHandlers.get(targetId) === handler) {
       edgeHandlers.delete(targetId);
+    }
+  };
+}
+
+/**
+ * Offers an Escape a local page had no use for to `handler`, until the
+ * returned function is called: for a card floating over the window that
+ * leaves the keyboard in the page. True takes it, ahead of the page's own
+ * `onPageEdge`. A card behind an open dialog is not offered it.
+ */
+export function onUnusedEscape(handler: () => boolean): () => void {
+  unusedEscapeHandlers.unshift(handler);
+  return () => {
+    const at = unusedEscapeHandlers.indexOf(handler);
+    if (at !== -1) {
+      unusedEscapeHandlers.splice(at, 1);
     }
   };
 }
@@ -868,7 +909,7 @@ export function setPaintHost(targetId: BrowserTargetId, owner: symbol) {
  * crop, used for the panel's device-preview menu so a device narrower or
  * shorter than the panel doesn't just flush its rendered content into a
  * corner. The guest's actual emulated layout (what the page inside thinks
- * its viewport is) is set separately via `rpcClient.browser.setEmulatedDevice`
+ * its viewport is) is set separately via `mainClient.browser.setEmulatedDevice`
  * (CDP, main-process side): Electron does not reliably re-layout an
  * already-loaded guest just because its host element was resized, so that
  * concern and this one are deliberately independent -- see device-emulation.ts.
@@ -1126,7 +1167,7 @@ function restoreOnceHidden(targetId: BrowserTargetId, hidden: boolean) {
       agentLayouts.delete(targetId);
       agentZooms.delete(targetId);
       applyPaintHost(pooled);
-      void safe(rpcClient.browser.rejoinSiteZoom.call({ targetId })).then(
+      void safe(mainClient.browser.rejoinSiteZoom.call({ targetId })).then(
         () => {
           pooled.webview.dispatchEvent(new Event("zoom-set"));
         },
@@ -1181,7 +1222,7 @@ function fitAgentLayout(
 }
 
 function zoomAlone(targetId: BrowserTargetId, factor: number) {
-  return rpcClient.browser.zoomGuestAlone.call({ factor, targetId });
+  return mainClient.browser.zoomGuestAlone.call({ factor, targetId });
 }
 
 /** The zoom the agent's side gave the target's page, while the person has not zoomed it themselves. */
@@ -1266,6 +1307,7 @@ function disposeWebview(targetId: BrowserTargetId) {
     return;
   }
   pooled.container.remove();
+  noteWakeOnlyArea(targetId, null);
   pool.delete(targetId);
   if (pooled.handle) {
     guestStates.delete(pooled.handle.webContentsId);
@@ -1325,15 +1367,10 @@ function ensureWebview(
   // unreliable for `<webview>` guests, but focus/blur on the element itself
   // tracks the host document's activeElement correctly.
   webview.addEventListener("focus", () => {
-    void rpcClient.browser.syncFocus.call({
-      byPerson: isPersonInPage(webview),
-      focused: true,
-      targetId,
-    });
-    keepKeyboardOnItsSide(targetId);
+    pageTookKeyboard(targetId, webview);
   });
   webview.addEventListener("blur", () => {
-    void rpcClient.browser.syncFocus.call({ focused: false, targetId });
+    pageLostKeyboard(targetId);
   });
   // A key the page had no use for, for whoever walks what it is shown
   // beside; and whether something of the page's is open over it.
@@ -1355,6 +1392,13 @@ function ensureWebview(
       return;
     }
     const [edge] = args ?? [];
+    if (
+      edge === "escape" &&
+      dialogInFront() === null &&
+      unusedEscapeHandlers.some((handler) => handler())
+    ) {
+      return;
+    }
     if (edge === "up" || edge === "down" || edge === "escape") {
       edgeHandlers.get(targetId)?.(edge);
     }
@@ -1396,9 +1440,7 @@ function ensureWebview(
   webview.addEventListener("did-stop-loading", () => {
     follow({ type: "did-stop-loading" });
     if (pool.get(targetId)?.lastReportedShown === true) {
-      for (const listener of shownPageLoadedListeners) {
-        listener();
-      }
+      notifyShownPageLoaded();
     }
   });
 
@@ -1528,12 +1570,10 @@ function guestHandle(
   const kept = () => guestStates.get(webContentsId);
   // Main clears it, and says what steps the guest has then.
   const clearHistory = () =>
-    safe(rpcClient.browser.clearHistory.call({ targetId }));
+    safe(mainClient.browser.clearHistory.call({ targetId }));
   const allowSound = () => {
     if (document.hasFocus()) {
-      guard(() => {
-        webview.setAudioMuted(false);
-      }, undefined);
+      void safe(mainClient.browser.allowPageSound.call({ targetId }));
     }
   };
   return {
@@ -1553,7 +1593,7 @@ function guestHandle(
     },
     leaveHistory: async (left) => {
       isLeaving = true;
-      await rpcClient.browser.keepHistory
+      await mainClient.browser.keepHistory
         .call({ ...left, leaving: true, targetId })
         .catch(clearHistory)
         .finally(() => {
@@ -1564,6 +1604,7 @@ function guestHandle(
     clearHistory: () => {
       void clearHistory();
     },
+    favicons: () => [],
     find: (text, options) => {
       guard(() => webview.findInPage(text, options), 0);
     },
@@ -1590,15 +1631,12 @@ function guestHandle(
       }, undefined);
     },
     print: () => {
-      // Main runs the dialog, on the Mac outside the app's process, since
-      // Chromium's own stops every window until it closes.
-      void rpcClient.browser.page.print
-        .call({ webContentsId })
-        .catch((error: unknown) => {
-          toast.error("Couldn’t print the page", { cause: error });
-        });
+      printPage(webContentsId);
     },
-    reload: ({ ignoreCache = false } = {}) => {
+    reload: ({ byItself = false, ignoreCache = false } = {}) => {
+      if (!byItself) {
+        allowSound();
+      }
       guard(() => {
         if (ignoreCache) {
           webview.reloadIgnoringCache();
@@ -1618,7 +1656,7 @@ function guestHandle(
       agentZooms.delete(targetId);
       agentLayouts.delete(targetId);
       // Main zooms it, as its site's zoom, which it remembers for the site.
-      void safe(rpcClient.browser.zoomGuest.call({ factor, targetId })).then(
+      void safe(mainClient.browser.zoomGuest.call({ factor, targetId })).then(
         () => {
           webview.dispatchEvent(new Event("zoom-set"));
         },
@@ -1630,10 +1668,12 @@ function guestHandle(
       !isLeaving &&
       guard(() => {
         if (direction === "back" && webview.canGoBack()) {
+          allowSound();
           webview.goBack();
           return true;
         }
         if (direction === "forward" && webview.canGoForward()) {
+          allowSound();
           webview.goForward();
           return true;
         }
@@ -1816,6 +1856,7 @@ function placeGuest(targetId: BrowserTargetId) {
   if (!winner) {
     paintOwners.delete(targetId);
     pooled.webview.removeAttribute(PAGE_ON_SCREEN);
+    noteWakeOnlyArea(targetId, null);
     releaseGuestFocus(targetId);
     applyPaintHost(pooled);
     leaveFullScreen(pooled);
@@ -1841,6 +1882,7 @@ function placeGuest(targetId: BrowserTargetId) {
   pooled.webview.setAttribute(PAGE_ON_SCREEN, "");
   pooled.webview.removeAttribute("tabindex");
   pooled.lastVisibleBounds = bounds;
+  noteWakeOnlyArea(targetId, partInside(bounds, clip));
   pooled.shownAbovePane = layer > WINDOW_LAYERS.page;
   if (layer === WINDOW_LAYERS.page) {
     notePaneSize(targetId, { height: bounds.height, width: bounds.width });
@@ -2010,7 +2052,7 @@ function reportEffectiveSurface(
     return;
   }
   pooled.lastReportedSurface = size;
-  void rpcClient.browser.syncGuestSurface.call({
+  void mainClient.browser.syncGuestSurface.call({
     height: size.height,
     targetId: pooled.targetId,
     width: size.width,
@@ -2026,7 +2068,7 @@ function reportShown(pooled: PooledWebview, shown: boolean) {
   }
   pooled.lastReportedShown = shown;
   notifyShown();
-  void rpcClient.browser.syncGuestShown.call({
+  void mainClient.browser.syncGuestShown.call({
     shown,
     targetId: pooled.targetId,
   });
@@ -2035,7 +2077,7 @@ function reportShown(pooled: PooledWebview, shown: boolean) {
 // Tell main whether any of this window can be seen. A page up in it draws as
 // though it can until main lets it rest.
 function reportInView() {
-  void rpcClient.browser.syncWindowInView
+  void mainClient.browser.syncWindowInView
     .call({ inView: !document.hidden })
     .catch(() => {
       // Nothing the person did, and a page main hears nothing about goes on
@@ -2044,7 +2086,7 @@ function reportInView() {
 }
 
 function reportRasterBudget() {
-  void rpcClient.browser.syncRasterBudget.call(maxRasterSize());
+  void mainClient.browser.syncRasterBudget.call(maxRasterSize());
 }
 
 /**
@@ -2145,7 +2187,7 @@ function followMissedWheels(signal: AbortSignal) {
         missedWheelToldAt.set(pooled, event.timeStamp);
         const style = getComputedStyle(pooled.container);
         void safe(
-          rpcClient.browser.noteWheelMissedPage.call({
+          mainClient.browser.noteWheelMissedPage.call({
             asleep: pooled.asleep,
             opacity: style.opacity,
             over: onPage || !target ? undefined : describeElement(target),

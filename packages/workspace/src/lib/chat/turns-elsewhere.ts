@@ -4,6 +4,7 @@ import {
   fetchModel,
   type ModelChoice,
 } from "@instrument-org/ai-gateway";
+import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import path from "node:path";
 import { ulid } from "ulid";
 
@@ -18,7 +19,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type Stopper } from "../../schemas/stop-notice";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
@@ -32,6 +33,7 @@ import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
+import { forgetDraft } from "../drafts/under-way";
 import { computerNotesMessage } from "../new-message";
 import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
@@ -40,7 +42,10 @@ import { chatRecords } from "../records/chat-records";
 import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { findModel } from "../model-access/find-model";
+import { claudeAccountsRead } from "../model-access/model-list";
+import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
@@ -57,6 +62,8 @@ import {
   GIVE_UP_MS,
   type ListedModelRef,
 } from "./tasks-elsewhere";
+import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -98,7 +105,7 @@ export async function askTurnElsewhere({
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
     at: await laterThanAskedOf(chatId, message),
     device,
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id,
     kind: "turn",
     turn: {
@@ -145,6 +152,52 @@ async function turnAskStates(
   });
 }
 
+/** Whether any computer was asked to run the chat's turn for the message, however that ask stands. */
+export async function isTurnAskedFor(
+  chatId: ChatId,
+  message: StoreId.Message,
+): Promise<boolean> {
+  return (await turnAskStates(chatId)).some(
+    ({ ask }) => ask.turn.message === message,
+  );
+}
+
+/**
+ * Whether every reply since a message is another computer's, in a turn it
+ * began before the message, and no computer was asked to run the message's
+ * own turn: what was written then is no answer to it.
+ */
+export async function onlyEarlierTurnsElsewhereRepliedSince({
+  chatId,
+  message,
+  messages,
+  sessionId,
+}: {
+  chatId: ChatId;
+  message: StoreId.Message;
+  messages: readonly SessionMessage.WithParts[];
+  sessionId: StoreId.Session;
+}): Promise<boolean> {
+  const turns = await ChatReads.turns({ chatId, sessionId });
+  if (turns.isErr()) {
+    return false;
+  }
+  const since = new Set(
+    messages
+      .slice(messages.findIndex(({ id }) => id === message))
+      .map(({ id }) => id),
+  );
+  const replied = turns.value.filter(({ replies }) =>
+    replies.some(({ id }) => since.has(id)),
+  );
+  const here = workspacePlaces().deviceId;
+  return (
+    replied.length > 0 &&
+    replied.every((turn) => turn.device !== here && !since.has(turn.message)) &&
+    !(await isTurnAskedFor(chatId, message))
+  );
+}
+
 /** Takes a turn ask back, so the computer it named no longer runs it. */
 export async function withdrawTurnAsk(
   chatId: ChatId,
@@ -184,7 +237,7 @@ export async function giveUpTurnAsks(
   chatId: ChatId,
   now = getCurrentDate(),
 ): Promise<void> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   let open = false;
   for (const { ask, state } of await turnAskStates(chatId)) {
     if (ask.from !== here || state.status !== "pending") {
@@ -233,10 +286,12 @@ export type TurnElsewhere = {
  * itself.
  */
 export async function turnElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<TurnElsewhere | undefined> {
   return (
-    (await askedTurnElsewhere(chatId)) ?? (await begunTurnElsewhere(chatId))
+    (await askedTurnElsewhere(chatId)) ??
+    (await begunTurnElsewhere(workspace, chatId))
   );
 }
 
@@ -246,6 +301,7 @@ export async function turnElsewhere(
  * neither sent a message nor stopped.
  */
 async function begunTurnElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<TurnElsewhere | undefined> {
   const chatSessionId = sessionOfChat(chatId);
@@ -255,7 +311,7 @@ async function begunTurnElsewhere(
   const turn = (await begunTurns(chatId, chatSessionId)).find(
     ({ computer }) => computer.state.kind === "awake" && computer.takesTurns,
   );
-  return turn && !isWorking(chatId, chatSessionId)
+  return turn && !isWorking(workspace, chatId, chatSessionId)
     ? {
         at: turn.at,
         device: turn.computer.device,
@@ -281,6 +337,7 @@ async function begunTurns(
  * anywhere.
  */
 export async function computerOnTurn(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<DeviceId | undefined> {
   const asked = await askedTurnElsewhere(chatId);
@@ -291,7 +348,7 @@ export async function computerOnTurn(
   ) {
     return asked.device;
   }
-  return (await begunTurnElsewhere(chatId))?.device;
+  return (await begunTurnElsewhere(workspace, chatId))?.device;
 }
 
 /**
@@ -342,7 +399,7 @@ async function askedTurnElsewhere(
   if (chatSessionId === undefined) {
     return undefined;
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const asks = await turnAskStates(chatId);
   const newestFromHere = asks.findLast(({ ask }) => ask.from === here);
   if (!newestFromHere) {
@@ -540,7 +597,7 @@ async function askStop(
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
     at: getCurrentDate(),
     device,
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id,
     kind: "stop",
     stop: { ...stop, session: chatSessionId },
@@ -553,6 +610,7 @@ async function askStop(
 
 /** The chat's turn under way or asked for, wherever it is, and the message it answers. */
 async function turnToMove(
+  workspace: Workspace,
   chatId: ChatId,
   chatSessionId: StoreId.Session,
 ): Promise<
@@ -565,7 +623,7 @@ async function turnToMove(
     }
   | undefined
 > {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
   const opener = history.isOk()
     ? history.value.messages.findLast(startsTurn)
@@ -583,13 +641,13 @@ async function turnToMove(
     : undefined;
   const only = asked && takenFromOutside(asked);
   const found = { message, ...(only === undefined ? {} : { onlyThere: only }) };
-  if (isWorking(chatId, chatSessionId)) {
+  if (isWorking(workspace, chatId, chatSessionId)) {
     return { ...found, device: here, ...(ask ? { ask } : {}) };
   }
   if (ask) {
     return { ...found, ask, device: ask.ask.device };
   }
-  const open = await chatTurnElsewhere(chatId);
+  const open = await chatTurnElsewhere(workspace, chatId);
   return open ? { ...found, device: open.device } : undefined;
 }
 
@@ -602,7 +660,7 @@ async function turnToMove(
 function takenFromOutside(
   message: SessionMessage.WithParts,
 ): string | undefined {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   return message.parts
     .flatMap((part) =>
       part.type === "data-attachments"
@@ -635,6 +693,7 @@ export async function moveTurn({
   device,
   model,
   stopHere,
+  workspace,
 }: {
   chatId: ChatId;
   device: DeviceId;
@@ -642,12 +701,13 @@ export async function moveTurn({
   model?: ListedModelRef | undefined;
   /** Ends the chat's turn on this computer, with the tasks it started here. */
   stopHere: () => Promise<unknown>;
+  workspace: Workspace;
 }): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const turn =
     chatSessionId === undefined
       ? undefined
-      : await turnToMove(chatId, chatSessionId);
+      : await turnToMove(workspace, chatId, chatSessionId);
   if (
     chatSessionId === undefined ||
     turn === undefined ||
@@ -656,9 +716,9 @@ export async function moveTurn({
   ) {
     return false;
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   let after: string | undefined;
-  if (isWorking(chatId, chatSessionId)) {
+  if (isWorking(workspace, chatId, chatSessionId)) {
     await stopHere();
   } else if (
     turn.ask === undefined ||
@@ -729,14 +789,18 @@ export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
  * connection or none lists the model.
  */
 export async function modelForListed(
+  models: ModelAccess,
   listed: ListedModelRef,
 ): Promise<AIGatewayModel.Type | undefined> {
-  const config = getWorkspaceConfig();
-  for (const each of config.getAIProviderConfigs()) {
+  if (listed.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type) {
+    // Its connections are main's to tell, once it has read Claude Code.
+    await claudeAccountsRead(models);
+  }
+  for (const each of models.getAIProviderConfigs()) {
     if (each.type !== listed.provider) {
       continue;
     }
-    const model = config.modelCache
+    const model = models.modelCache
       .read(each.cacheIdentifier)
       ?.find(
         (cached) => cached.canonicalId === listed.id && !cached.restricted,
@@ -745,10 +809,10 @@ export async function modelForListed(
       continue;
     }
     const found = await fetchModel({
-      captureException: config.captureException,
-      configs: config.getAIProviderConfigs(),
-      modelCache: config.modelCache,
-      modelRoutes: config.modelRoutes,
+      captureException: report,
+      configs: models.getAIProviderConfigs(),
+      modelCache: models.modelCache,
+      modelRoutes: models.modelRoutes,
       modelURI: model.uri,
     });
     if (found.ok) {
@@ -772,8 +836,8 @@ export async function runTurnForMessage({
   message,
   model,
   notes: written,
+  services,
   turnAsk,
-  workspaceRef,
 }: {
   chatId: ChatId;
   /** What was chosen for the model with it, when anything was. */
@@ -782,9 +846,9 @@ export async function runTurnForMessage({
   model: AIGatewayModel.Type;
   /** The notes a run cut off before its turn started wrote, which start it now. */
   notes?: SessionMessage.UserWithParts | undefined;
+  services: WorkspaceServices;
   /** The turn ask it runs for, which its notes name. */
   turnAsk?: string;
-  workspaceRef: WorkspaceActorRef;
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
   StoreId.noteMessageRead(message.id);
@@ -803,6 +867,7 @@ export async function runTurnForMessage({
     (await computerNotesMessage({
       asked: message,
       chatId,
+      services,
       ...(turnAsk
         ? { movedFrom: await movedFrom(chatId, sessionId, turnAsk), turnAsk }
         : {}),
@@ -813,9 +878,12 @@ export async function runTurnForMessage({
       throw saved.error;
     }
   }
-  workspaceRef.send({
-    type: "addMessage",
-    value: { id: chatId, message: notes, model, saved: true, sessionId },
+  services.workspace.addMessage({
+    id: chatId,
+    message: notes,
+    model,
+    saved: true,
+    sessionId,
   });
   const session = await ChatReads.session({ chatId, sessionId });
   if (session.isOk() && isUntitledChatSessionTitle(session.value.title)) {
@@ -824,13 +892,14 @@ export async function runTurnForMessage({
         chatId,
         message,
         model,
-        workspaceConfig: getWorkspaceConfig(),
+        models: services.models,
+        workspace: services.workspace,
       });
       if (title.isOk()) {
         await updateSessionTitle({ chatId, sessionId, title: title.value });
       }
     })().catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     });
   }
 }
@@ -859,7 +928,7 @@ async function movedFrom(
 async function newestTurnAskFromHere(
   chatId: ChatId,
 ): Promise<{ ask: TurnAsk; state: DeviceAskState } | undefined> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   return (await turnAskStates(chatId)).findLast(({ ask }) => ask.from === here);
 }
 
@@ -902,7 +971,11 @@ export async function takeBackAskedTurn(
   const retracted = await ChatWrites.retract(chatId, chatSessionId, [
     messageId,
   ]);
-  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  forgetDraft(draftId);
+  return { draftIds: [draftId] };
 }
 
 /** One Run here at a time per chat, so a second press finds the first one's turn begun. */
@@ -917,22 +990,22 @@ const runsHereInOrder = createWriteQueue();
  */
 export async function runAskedTurnHere({
   chatId,
-  workspaceRef,
+  services,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  services: WorkspaceServices;
 }): Promise<boolean> {
   return await runsHereInOrder(chatId, () =>
-    runAskedTurnHereNow({ chatId, workspaceRef }),
+    runAskedTurnHereNow({ chatId, services }),
   );
 }
 
 async function runAskedTurnHereNow({
   chatId,
-  workspaceRef,
+  services,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  services: WorkspaceServices;
 }): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const newest = await newestTurnAskFromHere(chatId);
@@ -956,10 +1029,12 @@ async function runAskedTurnHereNow({
   ) {
     return false;
   }
+  const { models } = services;
   const model =
-    (newest.ask.turn.model && (await modelForListed(newest.ask.turn.model))) ??
-    (await chatModelHere(chatId)) ??
-    (await defaultModelHere());
+    (newest.ask.turn.model &&
+      (await modelForListed(models, newest.ask.turn.model))) ??
+    (await chatModelHere(models, chatId)) ??
+    (await defaultModelHere(models));
   if (!model) {
     throw new TypedError.NotFound("No model on this computer runs this chat");
   }
@@ -986,8 +1061,8 @@ async function runAskedTurnHereNow({
     ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
     message,
     model,
+    services,
     turnAsk,
-    workspaceRef,
   });
   return true;
 }
@@ -1017,35 +1092,30 @@ async function begunAfter(
 
 /** The chat's model setting, as this computer runs it. */
 async function chatModelHere(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModel.Type | undefined> {
-  return await modelHere(await chatModelURI(chatId));
+  return await modelHere(models, await chatModelURI(models, chatId));
 }
 
 /**
  * This computer's default model, which a turn runs on when it was asked with
  * no model, or with one this computer lacks.
  */
-export async function defaultModelHere(): Promise<
-  AIGatewayModel.Type | undefined
-> {
-  return await modelHere(await getWorkspaceConfig().defaultModelURI?.());
+export async function defaultModelHere(
+  models: ModelAccess,
+): Promise<AIGatewayModel.Type | undefined> {
+  return await modelHere(models, await models.defaultModelURI?.());
 }
 
 async function modelHere(
+  models: ModelAccess,
   uri: AIGatewayModelURI.Type | undefined,
 ): Promise<AIGatewayModel.Type | undefined> {
   if (uri === undefined) {
     return undefined;
   }
-  const config = getWorkspaceConfig();
-  const found = await fetchModel({
-    captureException: config.captureException,
-    configs: config.getAIProviderConfigs(),
-    modelCache: config.modelCache,
-    modelRoutes: config.modelRoutes,
-    modelURI: uri,
-  });
+  const found = await findModel(models, uri);
   return found.ok ? found.value : undefined;
 }
 
@@ -1088,7 +1158,10 @@ const heardEnds = new Set<string>();
  * ended, as the records that arrived say: taken there, and the chat's turn
  * after its message over. Each ask's end is said once per process.
  */
-export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
+export async function askedTurnEnded(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const newest = await newestTurnAskFromHere(chatId);
   if (
@@ -1098,14 +1171,14 @@ export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
   ) {
     return false;
   }
-  if ((await turnElsewhere(chatId)) !== undefined) {
+  if ((await turnElsewhere(workspace, chatId)) !== undefined) {
     return false;
   }
   heardEnds.add(newest.ask.id);
   return true;
 }
 
-/** The turns asked of this computer whose end `endsTurnAskedByPhone` has told. */
+/** The turns asked of this computer whose end `endsTurnAskedByPhone` or `cutOffTurnAskedByPhone` has told. */
 const toldAskedOfHere = new Set<string>();
 
 /**
@@ -1135,6 +1208,32 @@ export async function endsTurnAskedByPhone(chatId: ChatId): Promise<boolean> {
   toldAskedOfHere.add(newest.ask.id);
   return await isPhone({
     device: newest.ask.from,
+    devicesDir: runningDevicesFolder().devicesDir,
+  });
+}
+
+/**
+ * Whether the chat's newest turn here, found cut off, was one the person's
+ * phone asked this computer for.
+ */
+export async function cutOffTurnAskedByPhone(chatId: ChatId): Promise<boolean> {
+  const sessionId = sessionOfChat(chatId);
+  if (sessionId === undefined) {
+    return false;
+  }
+  const here = chatRecords().device;
+  const turn = (await ChatReads.turns({ chatId, sessionId }))
+    .unwrapOr([])
+    .findLast(({ device }) => device === here);
+  const asked = (await deviceAskStates(chatId, sessionId)).find(
+    ({ ask }) => ask.id === turn?.ask,
+  );
+  if (asked === undefined) {
+    return false;
+  }
+  toldAskedOfHere.add(asked.ask.id);
+  return await isPhone({
+    device: asked.ask.from,
     devicesDir: runningDevicesFolder().devicesDir,
   });
 }

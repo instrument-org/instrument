@@ -1,7 +1,10 @@
 import { MAC_BRIDGE_FILES, PACKAGED_RESOURCES } from "@instrument-org/shared";
-// Type only: the iCloud check reaches this file before the window is up,
-// where the workspace package must not load (check-startup-bundle.ts).
-import type { FinderEntry } from "@instrument-org/workspace/electron";
+// From `launch`: the iCloud check reaches this file before the window is up,
+// where the rest of the workspace package must not load (check-startup-bundle.ts).
+import {
+  type FinderEntry,
+  FinderEntrySchema,
+} from "@instrument-org/workspace/launch";
 import { app } from "electron";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -66,12 +69,12 @@ export function macHelperBinPath(): string | undefined {
 }
 
 /**
- * The Mac apps' MCP server, built beside the main process's own entry
+ * The Mac apps' MCP server, one of the workspace's programs
  * (`electron.vite.config.ts`), which the app runs as Node by its own
  * executable.
  */
 export function macAppsServerPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "mac-apps-server.js");
+  return path.join(app.getAppPath(), "out", "workspace", "mac-apps-server.js");
 }
 
 /**
@@ -114,6 +117,7 @@ interface MacCalls {
   automationStatus: [bundleId: string, request: string];
   bundleIdentifier: [];
   caseSensitivity: [path: string];
+  cloneFile: [from: string, to: string];
   defaultApp: [target: string];
   downloadPercent: [path: string];
   deleteNotice: [recordName: string];
@@ -124,6 +128,14 @@ interface MacCalls {
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
+  postQuietNotification: [
+    id: string,
+    chat: string,
+    title: string,
+    subtitle: string,
+    body: string,
+  ];
+  pathOfFileId: [folder: string, fileId: string];
   preventActivation: [windowNumber: number];
   promptOnScreen: [];
   renameExclusive: [from: string, to: string];
@@ -145,7 +157,11 @@ type MacModule = MacAsyncCalls & {
   /** Missing from a module built before it had the call. */
   isOnActiveSpace?: (windowNumber: number) => boolean | undefined;
   /** Missing from a module built before it had the call. */
+  setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
+  /** Missing from a module built before it had the call. */
   watchKeyValueStore?: (heard: (json: string) => void) => boolean;
+  /** Missing from a module built before it had the call. */
+  watchPresses?: (heard: (json: string) => void) => boolean;
 };
 
 /** What a function of the module answers when it could not do what it was asked. */
@@ -360,6 +376,25 @@ export function macIsOnActiveSpace(windowNumber: number): boolean | undefined {
   return loadModule()?.isOnActiveSpace?.(windowNumber);
 }
 
+/**
+ * Says where a click that brings one of the app's windows forward goes no
+ * further (a website, a chat, an open dialog), from the window's top left in
+ * its own pixels. The window is named by its window number;
+ * anywhere else it presses what is under it (`acceptFirstMouse`). Answers
+ * whether it could: false where Chromium's page view goes by another name.
+ * Undefined off macOS, in a build without the module or one built before it
+ * had the call.
+ */
+export function macSetWakeOnlyAreas(
+  windowNumber: number,
+  areas: { height: number; width: number; x: number; y: number }[],
+): boolean | undefined {
+  return loadModule()?.setWakeOnlyAreas?.(
+    windowNumber,
+    areas.flatMap(({ height, width, x, y }) => [x, y, width, height]),
+  );
+}
+
 let macModule: MacModule | null | undefined;
 
 /**
@@ -416,6 +451,24 @@ export async function renameExclusive(
 }
 
 /**
+ * Clones a file to a name nothing is at, in no longer for a large one, which
+ * Node's own clone flag does not do on macOS. The clone has the original's
+ * permissions and none of its flags, extended attributes or dates, as a copy
+ * by Node has. False, with nothing left at `to`, wherever that could not be
+ * done: another disk or one that cannot clone, off macOS and in a build
+ * without the module. The caller copies it then.
+ */
+export async function cloneFile(from: string, to: string): Promise<boolean> {
+  const answer = await ask(
+    "cloneFile",
+    orFailed(z.object({ cloned: z.literal(true) })),
+    from,
+    to,
+  );
+  return answer !== undefined && !("error" in answer);
+}
+
+/**
  * Whether the disk under `folder` tells names apart by case, as the disk
  * itself says. Undefined off macOS, in a build without the module, and for
  * a disk that does not say.
@@ -431,6 +484,27 @@ export async function caseSensitivity(
   return answer === undefined || "error" in answer
     ? undefined
     : answer.caseSensitive;
+}
+
+/**
+ * Where the file with an id (its inode number) is now, on the disk `folder`
+ * is on. Undefined when it has been deleted, off macOS, on a disk that finds
+ * no file by its id, and in a build without the module or without the call.
+ */
+export async function pathOfFileId(
+  folder: string,
+  fileId: string,
+): Promise<string | undefined> {
+  if (!loadModule()?.pathOfFileId) {
+    return undefined;
+  }
+  const answer = await ask(
+    "pathOfFileId",
+    orFailed(z.object({ path: z.string() })),
+    folder,
+    fileId,
+  );
+  return answer === undefined || "error" in answer ? undefined : answer.path;
 }
 
 /**
@@ -548,9 +622,18 @@ export class TrashNoPermissionError extends Error {
   override name = "TrashNoPermissionError";
 }
 
+/**
+ * The Mac's own module (`instrument-mac.node`) this process loads, for the
+ * workspace's host process to load too. Undefined off macOS and in a build
+ * without it.
+ */
+export function macModulePath(): string | undefined {
+  return bridgeFile(MAC_BRIDGE_FILES.module);
+}
+
 function loadModule(): MacModule | null {
   if (macModule === undefined) {
-    const file = bridgeFile(MAC_BRIDGE_FILES.module);
+    const file = macModulePath();
     // `as`: a native module's exports are untyped; the shape is FUNCTIONS in
     // addon.m, and every answer is parsed by `ask` before it is trusted.
     macModule = file
@@ -811,8 +894,6 @@ export async function printWithHelper({
  * or in a build without the module, which leaves the listing as `stat` has it.
  */
 export async function finderEntries(folder: string): Promise<FinderEntry[]> {
-  const { FinderEntrySchema } =
-    await import("@instrument-org/workspace/electron");
   const answer = await ask(
     "finderEntries",
     orFailed(z.object({ entries: FinderEntrySchema.array() })),
@@ -981,6 +1062,40 @@ export function isDataless(filePath: string): boolean {
   return loadModule()?.isDataless(filePath) ?? false;
 }
 
+/**
+ * Puts a notification straight in Notification Center, with no banner and no
+ * sound while the app is not active. Clicks on it reach the objects
+ * `Notification.getHistory` answers, and it outlives the app's quit. False
+ * off macOS and in a build without the module.
+ */
+export async function postQuietNotification({
+  body = "",
+  chat,
+  id,
+  subtitle = "",
+  title,
+}: {
+  body?: string;
+  chat: string;
+  id: string;
+  subtitle?: string;
+  title: string;
+}): Promise<boolean> {
+  const answer = await ask(
+    "postQuietNotification",
+    orFailed(z.object({ posted: z.literal(true) })),
+    id,
+    chat,
+    title,
+    subtitle,
+    body,
+  );
+  if (answer !== undefined && "error" in answer) {
+    throw new Error(answer.error);
+  }
+  return answer !== undefined;
+}
+
 const SavedNoticeSchema = z.union([
   /** The save or the delete went through. */
   z.object({ saved: z.literal(true) }),
@@ -1017,6 +1132,33 @@ export async function saveNotice(
       JSON.stringify(fields),
     )) ?? { unavailable: true }
   );
+}
+
+const PressSchema = z.object({
+  at: z.number(),
+  isFront: z.boolean(),
+  /** It only brought the window forward (`macSetWakeOnlyAreas`). */
+  isWakeOnly: z.boolean(),
+  view: z.string(),
+  windowNumber: z.number(),
+  x: z.number(),
+  y: z.number(),
+});
+
+/**
+ * Hears each press of the main button on a window of the app as macOS gives
+ * it to the app, before Chromium sees it, for as long as the app runs. Hears
+ * nothing off macOS and in a build without the module.
+ */
+export function watchPresses(
+  heard: (press: z.output<typeof PressSchema>) => void,
+): void {
+  loadModule()?.watchPresses?.((json) => {
+    const press = PressSchema.safeParse(JSON.parse(json));
+    if (press.success) {
+      heard(press.data);
+    }
+  });
 }
 
 const KeyValueStoreNewsSchema = z.object({

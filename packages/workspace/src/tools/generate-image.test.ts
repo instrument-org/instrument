@@ -14,6 +14,7 @@ import { withTempDir } from "../test/helpers/temp-dir";
 import { capabilityContexts } from "../lib/capabilities/context";
 import { StoreId } from "../schemas/store-id";
 import { GenerateImage, generateImageCapability } from "./generate-image";
+import { type WorkspaceServices } from "../lib/workspace-services";
 
 // 1x1 transparent PNG
 const PNG_BASE64 =
@@ -44,6 +45,7 @@ const model = createMockAIGatewayModel();
 const root = withTempDir("generate-image");
 
 let chatId: ChatId;
+let services: WorkspaceServices;
 let photosDir: string;
 
 beforeEach(async () => {
@@ -52,10 +54,10 @@ beforeEach(async () => {
   await fs.mkdir(photosDir, { recursive: true });
   await fs.mkdir(chatDir, { recursive: true });
 
-  chatId = createMockChatConfigForDir(chatDir, {
+  ({ chatId, services } = createMockChatConfigForDir(chatDir, {
     imageModel: mockImageModel,
     model,
-  });
+  }));
   await grantFolder({ chatId, path: photosDir, source: "attached" });
 });
 
@@ -109,6 +111,7 @@ describe("GenerateImage source images", () => {
         prompt: "A stylized version of the cat",
         sourceImages: [photo("cat.png")],
       }),
+      services,
     );
 
     const output = result._unsafeUnwrap();
@@ -145,6 +148,7 @@ describe("GenerateImage source images", () => {
         filePath: "output/drawn",
         prompt: "A cat",
       }),
+      services,
     );
 
     const output = result._unsafeUnwrap();
@@ -173,6 +177,7 @@ describe("GenerateImage source images", () => {
         filePath: "output/drawn",
         prompt: "A cat",
       }),
+      services,
     );
 
     const output = result._unsafeUnwrap();
@@ -193,6 +198,7 @@ describe("GenerateImage source images", () => {
         prompt: "A stylized version of the photo",
         sourceImages: [photo("IMG_4021.heic")],
       }),
+      services,
     );
 
     expect(result._unsafeUnwrap().state).toBe("success");
@@ -208,6 +214,7 @@ describe("GenerateImage source images", () => {
         prompt: "x",
         sourceImages: [photo("missing.png")],
       }),
+      services,
     );
 
     expect(result._unsafeUnwrapErr().message).toBe(
@@ -226,6 +233,7 @@ describe("GenerateImage source images", () => {
         prompt: "x",
         sourceImages: [photo("cat.png")],
       }),
+      services,
     );
 
     expect(result._unsafeUnwrapErr().message).toBe(
@@ -236,13 +244,17 @@ describe("GenerateImage source images", () => {
   // A finished image goes straight where it belongs, such as the chat's own
   // folder, and is named back by its full path, as the file tools name it.
   it("generates into a folder it may write to", async () => {
-    const result = await runTool(GenerateImage, {
-      ...makeExecuteArgs({
-        explanation: "write into the folder",
-        filePath: photo("cats/generated"),
-        prompt: "A cat",
-      }),
-    });
+    const result = await runTool(
+      GenerateImage,
+      {
+        ...makeExecuteArgs({
+          explanation: "write into the folder",
+          filePath: photo("cats/generated"),
+          prompt: "A cat",
+        }),
+      },
+      services,
+    );
 
     const output = result._unsafeUnwrap();
     expect(output.state === "success" && output.images[0]?.filePath).toBe(
@@ -266,6 +278,7 @@ describe("GenerateImage at a path that has an image", () => {
             filePath: photo("posters/poster"),
             prompt,
           }),
+          services,
         ),
       );
     }
@@ -287,13 +300,17 @@ describe("GenerateImage into a folder it may not write", () => {
     const elsewhere = path.join(root.path, "Elsewhere");
     await fs.mkdir(elsewhere, { recursive: true });
 
-    const result = await runTool(GenerateImage, {
-      ...makeExecuteArgs({
-        explanation: "write outside",
-        filePath: shellPath(path.join(elsewhere, "generated")),
-        prompt: "A cat",
-      }),
-    });
+    const result = await runTool(
+      GenerateImage,
+      {
+        ...makeExecuteArgs({
+          explanation: "write outside",
+          filePath: shellPath(path.join(elsewhere, "generated")),
+          prompt: "A cat",
+        }),
+      },
+      services,
+    );
 
     expect(result.isErr()).toBe(true);
     expect(doGenerate).not.toHaveBeenCalled();
@@ -306,19 +323,26 @@ describe("GenerateImage with nothing that makes images", () => {
     const claude = createMockAIGatewayModel({ provider: "claude-account" });
     const chatDir = path.join(root.path, "tasks", "claude");
     await fs.mkdir(chatDir, { recursive: true });
-    const claudeChat = createMockChatConfigForDir(chatDir, { model: claude });
+    const { chatId: claudeChat, services: claudeServices } =
+      createMockChatConfigForDir(chatDir, {
+        model: claude,
+      });
     const input = {
       explanation: "make the header",
       filePath: "header",
       prompt: "A help desk team, flat illustration",
     };
 
-    const result = await runTool(GenerateImage, {
-      chatId: claudeChat,
-      input,
-      model: claude,
-      signal: AbortSignal.timeout(30_000),
-    });
+    const result = await runTool(
+      GenerateImage,
+      {
+        chatId: claudeChat,
+        input,
+        model: claude,
+        signal: AbortSignal.timeout(30_000),
+      },
+      claudeServices,
+    );
 
     const output = result._unsafeUnwrap();
     expect(output).toMatchObject({
@@ -329,7 +353,7 @@ describe("GenerateImage with nothing that makes images", () => {
       .toMatchInlineSnapshot(`
         {
           "type": "error-text",
-          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. They can also add a provider that makes images at [Image model](instrument://settings/image-model).",
+          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Leave the image for now: when they sign in from the card, you are woken to make it. They can also add a provider that makes images at [Image model](instrument://settings/image-model).",
         }
       `);
   });
@@ -345,7 +369,7 @@ describe("GenerateImage when the image model fails", () => {
     };
 
     const output = (
-      await runTool(GenerateImage, makeExecuteArgs(input))
+      await runTool(GenerateImage, makeExecuteArgs(input), services)
     )._unsafeUnwrap();
 
     expect(output).toMatchObject({
@@ -355,12 +379,12 @@ describe("GenerateImage when the image model fails", () => {
     });
     expect(GenerateImage.toModelOutput({ input, output, toolCallId: "call_1" }))
       .toMatchInlineSnapshot(`
-      {
-        "type": "error-text",
-        "value": "Failed to generate image with Auto on Instrument: quota
-      The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model). When another model might make it, say so and link that setting.",
-      }
-    `);
+        {
+          "type": "error-text",
+          "value": "Failed to generate image with Auto on Instrument: quota
+        The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model).",
+        }
+      `);
   });
 });
 
@@ -378,7 +402,7 @@ describe("instrument.images.generate", () => {
     });
     const script = {
       ...capabilityContexts(
-        { chatId, role: "chat", sessionId: StoreId.newSessionId() },
+        { chatId, role: "chat", services, sessionId: StoreId.newSessionId() },
         "script",
       )(),
       callingModel: () => Promise.resolve(model),

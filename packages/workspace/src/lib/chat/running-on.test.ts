@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
+import { type DeviceId } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { writtenIn } from "../../test/helpers/chat-task";
@@ -13,15 +14,19 @@ import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { askedWorkOn } from "./running-on";
+import { workspacePlaces } from "../workspace-places";
+import { recordAsk } from "./asks";
+import { askedWorkOn, chatsWorkedInHere, workForElsewhere } from "./running-on";
+import { usePlaces } from "../../test/helpers/use-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "running-on-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });
@@ -117,11 +122,119 @@ describe("the work another computer runs for the workspace's chats", () => {
     const chat = await chatWithMessage();
     await turnTaken(chat);
 
-    expect(await askedWorkOn(chatRecords().device)).toMatchObject([
+    expect(await askedWorkOn(workspace, chatRecords().device)).toMatchObject([
       { chatId: chat.chatId, from: DEVICE_B, kind: "turn" },
     ]);
 
     await replied(chat);
-    expect(await askedWorkOn(chatRecords().device)).toEqual([]);
+    expect(await askedWorkOn(workspace, chatRecords().device)).toEqual([]);
+  });
+});
+
+describe("what this computer runs for other devices", () => {
+  // The records are written as `chatRecords().device`, whose answers count only for that device.
+  beforeEach(() => {
+    usePlaces({ deviceId: chatRecords().device });
+  });
+
+  /** A task of a new chat's that `from` asked this computer for, and it took. */
+  async function taskTaken(from: DeviceId) {
+    const chat = await chatWithMessage();
+    const task = StoreId.newSessionId();
+    const here = workspacePlaces().deviceId;
+    const asked = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+      at: new Date(),
+      device: here,
+      from,
+      id: "ask-1",
+      kind: "task",
+      task: {
+        brief: "Look in Downloads.",
+        forkedAt: chat.messageId,
+        handle: "t1",
+        session: task,
+        title: "Find the signed contract",
+      },
+    });
+    if (asked.isErr()) throw asked.error;
+    const answered = await ChatWrites.deviceAnswer(
+      chat.chatId,
+      chat.sessionId,
+      { ask: "ask-1", result: "taken" },
+    );
+    if (answered.isErr()) throw answered.error;
+    return { chatId: chat.chatId, task };
+  }
+
+  /** A workspace where the session's agent is alive. */
+  const working = (chatId: ChatId, sessionId: StoreId.Session) =>
+    recordingWorkspace({
+      state: {
+        sessionRefsByChatId: new Map([
+          [
+            chatId,
+            [
+              {
+                getSnapshot: () => ({
+                  context: { sessionId, whenDone: [] },
+                  tags: new Set(["agent.alive"]),
+                }),
+              },
+            ],
+          ],
+        ]),
+      },
+    });
+
+  it("lists one while its agent works, and not once it has stopped", async () => {
+    const { chatId, task } = await taskTaken(DEVICE_B);
+
+    expect(await workForElsewhere(working(chatId, task), chatId)).toEqual([
+      {
+        chatId,
+        from: "another computer",
+        kind: "task",
+        sessionId: task,
+        title: "Find the signed contract",
+      },
+    ]);
+    expect(await workForElsewhere(workspace, chatId)).toEqual([]);
+  });
+
+  it("lists a message sent here while its turn runs, and not a later turn of the chat's", async () => {
+    const chat = await chatWithMessage();
+    await turnTaken(chat);
+    const atWork = working(chat.chatId, chat.sessionId);
+
+    expect(await workForElsewhere(atWork, chat.chatId)).toMatchObject([
+      { from: "another computer", kind: "turn", sessionId: chat.sessionId },
+    ]);
+
+    await replied(chat);
+    expect(await workForElsewhere(atWork, chat.chatId)).toEqual([]);
+  });
+
+  it("still finds one that has waited on a card for days, and not a chat gone quiet", async () => {
+    const quiet = await taskTaken(DEVICE_B);
+    const { chatId, task } = await taskTaken(DEVICE_B);
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      path.join(rootDir, "Contracts"),
+    );
+    const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+    const found = await chatsWorkedInHere(workspace, inThreeDays);
+    expect(found).toContain(chatId);
+    expect(found).not.toContain(quiet.chatId);
+    expect(await workForElsewhere(workspace, chatId)).toMatchObject([
+      { kind: "task", sessionId: task, waitingFor: expect.any(String) },
+    ]);
+  });
+
+  it("leaves out one this computer asked itself for", async () => {
+    const { chatId, task } = await taskTaken(workspacePlaces().deviceId);
+
+    expect(await workForElsewhere(working(chatId, task), chatId)).toEqual([]);
   });
 });

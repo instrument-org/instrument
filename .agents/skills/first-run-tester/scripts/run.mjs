@@ -89,7 +89,12 @@ const REGISTRY = path.join(CHECKOUT, "registry");
 const RUNS = path.join(WORK, "runs");
 // The same home and temp folder for every studio-drive command, so each one
 // finds the instance record and the cache the boot made under them.
-const DRIVE_ENV = { HOME: SANDBOX_HOME, TMPDIR: `${path.join(SANDBOX, "tmp")}/` };
+const DRIVE_ENV = {
+  HOME: SANDBOX_HOME,
+  // Its caches stay in the stand-in home, where the sandbox can write.
+  STUDIO_DRIVE_CACHE_HOME: "",
+  TMPDIR: `${path.join(SANDBOX, "tmp")}/`,
+};
 const INSPECT_PORT = flag("--inspect", "9377");
 const MODEL = flag("--model", "claude-opus-5-5");
 // The developer strip along the bottom of a dev build's window, which a

@@ -1,12 +1,15 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Favicon } from "@/client/components/favicon";
 import { projectColor } from "@/client/components/window/project-colors";
 import { projectIcon } from "@/client/components/window/project-icons";
 import { projectTint } from "@/client/components/window/project-tint";
 import { cn } from "@/client/lib/utils";
-import { type RPCOutput } from "@/client/rpc/client";
-import { type CSSProperties, type ReactNode, useState } from "react";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 
 export type AccountLook = App["look"];
 
@@ -33,6 +36,61 @@ export function accountName(
   return app.look.name ?? app.account;
 }
 
+/** Whether each account's picture asked for this session is here, by address: false for one that couldn't be had. */
+const pictures = new Map<string, boolean>();
+const loading = new Set<string>();
+const listeners = new Set<() => void>();
+
+function subscribeToPictures(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function loadPicture(address: string) {
+  if (loading.has(address) || pictures.get(address) === true) {
+    return;
+  }
+  const settle = (isHere: boolean) => {
+    loading.delete(address);
+    pictures.set(address, isHere);
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  const image = new Image();
+  // jsdom can't decode ahead, so the picture is drawn as it is.
+  if (typeof image.decode !== "function") {
+    settle(true);
+    return;
+  }
+  loading.add(address);
+  image.src = address;
+  image.decode().then(
+    () => {
+      settle(true);
+    },
+    () => {
+      settle(false);
+    },
+  );
+}
+
+/** The account's picture once it is here, which one a service shows is fetched for; its other marks stand until then. */
+function useHerePicture({ picture }: AccountLook): string | undefined {
+  const isHere = useSyncExternalStore(
+    subscribeToPictures,
+    () => picture !== undefined && pictures.get(picture) === true,
+  );
+  useEffect(() => {
+    if (picture !== undefined) {
+      loadPicture(picture);
+    }
+  }, [picture]);
+  return isHere ? picture : undefined;
+}
+
 /**
  * An account's mark by itself, `size` pixels across: its picture or its
  * company's icon in a square, its icon, emoji or else first letter in a
@@ -47,19 +105,16 @@ export function AccountMark({
   face: AccountFace;
   size: number;
 }) {
-  const [missing, setMissing] = useState<string>();
+  const picture = useHerePicture(look);
   const icon = projectIcon(look.icon);
   const box = { height: size, width: size };
-  if (look.picture !== undefined && look.picture !== missing) {
+  if (picture !== undefined) {
     return (
       <img
         alt=""
         className={cn("block shrink-0 object-cover", className)}
         draggable={false}
-        onError={() => {
-          setMissing(look.picture);
-        }}
-        src={look.picture}
+        src={picture}
         style={{ ...box, borderRadius: squareCorner(size) }}
       />
     );
@@ -108,6 +163,8 @@ export function AccountMark({
       fallback={letter}
       hasTooltip={false}
       style={{ ...box, borderRadius: squareCorner(size) }}
+      // Its white plate is white in dark too, where a site's dark icon is often white.
+      theme="light"
       url={look.site}
     />
   );
@@ -121,11 +178,6 @@ function firstLetter(label: string) {
 
 function squareCorner(size: number) {
   return Math.max(3, Math.round(size * 0.24));
-}
-
-/** Whether a mark is drawn as a square rather than a circle. */
-function isSquare(look: AccountLook) {
-  return look.picture !== undefined || look.site !== undefined;
 }
 
 /** The clear edge between an app's icon and the mark on its corner. */
@@ -150,15 +202,32 @@ export function AccountIcon({
   /** The mark's own size, in pixels. */
   size?: number;
 }) {
-  if (face === undefined) {
-    return children;
-  }
+  return face === undefined ? (
+    children
+  ) : (
+    <MarkedIcon face={face} reach={reach} size={size}>
+      {children}
+    </MarkedIcon>
+  );
+}
+
+function MarkedIcon({
+  children,
+  face,
+  reach,
+  size,
+}: {
+  children: ReactNode;
+  face: AccountFace;
+  reach: number;
+  size: number;
+}) {
+  // A picture and a site's icon are square, every other mark a circle.
+  const isSquare =
+    useHerePicture(face.look) !== undefined || face.look.site !== undefined;
   return (
     <span className="relative inline-grid shrink-0">
-      <span
-        className="grid"
-        style={cutAround({ isSquare: isSquare(face.look), reach, size })}
-      >
+      <span className="grid" style={cutAround({ isSquare, reach, size })}>
         {children}
       </span>
       <span

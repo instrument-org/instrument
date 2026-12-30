@@ -1,4 +1,4 @@
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 import { splitFrontMatter } from "@instrument-org/shared";
@@ -11,10 +11,9 @@ import { isRecord } from "../is-record";
  * in the folder reads them as its own, and an edit there, by hand or by that
  * agent, is the project's instructions and can change nothing else.
  *
- * Builds before this one kept the rest of a project (its id, mark, tint,
- * about line, when it was made, whether it was retired) as plain YAML front
- * matter over the instructions. That now lives in the projects store
- * (`project-records.ts`). A key in the front matter this build does not
+ * The rest of a project (its id, mark, tint, about line, when it was made,
+ * whether it was retired) is in the projects store (`project-records.ts`).
+ * The 2.0 betas kept it as plain YAML front matter over the instructions. A key in the front matter this build does not
  * know is the person's, or another program's, and stays in the file.
  *
  * The folders a project has name paths on one computer and are kept in that
@@ -30,7 +29,7 @@ export {
 
 /**
  * The front-matter keys earlier builds wrote, and so the ones that are nobody
- * else's: what the launch takes out of the file into the projects store.
+ * else's.
  * `projectId` is the 1.x project a build that called projects topics joined
  * one to.
  */
@@ -76,7 +75,7 @@ export const ProjectFileSchema = z.object({
   retired: z.boolean().optional(),
 });
 
-export type ProjectFile = z.output<typeof ProjectFileSchema>;
+type ProjectFile = z.output<typeof ProjectFileSchema>;
 
 /**
  * A moment as a project keeps it: to the second, which is all `created` ever
@@ -117,23 +116,6 @@ export function parseProjectFile(
   return fieldsOf({}, { at, instructions: normalized });
 }
 
-/**
- * A project from a loose record of what was said about it, each key taken only
- * where it says something this build can use and the rest kept as `others`;
- * nothing where no `id` is named.
- *
- * The settings file a build before this one wrote is such a record, as is
- * front matter, which is why the coercion is here rather than in either
- * reader: a wrong type for a tint should cost the tint, never the project.
- */
-export function projectFileOf(
-  front: Record<string, unknown>,
-  { at, instructions = "" }: { at: Date; instructions?: string },
-): ProjectFile | undefined {
-  const { id, ...rest } = fieldsOf(front, { at, instructions });
-  return id ? { ...rest, id } : undefined;
-}
-
 function fieldsOf(
   front: Record<string, unknown>,
   { at, instructions }: { at: Date; instructions: string },
@@ -162,60 +144,6 @@ function fieldsOf(
   };
 }
 
-/**
- * The file with the front-matter keys `drop` names taken out (by default every
- * key an earlier build wrote), its instructions and anyone else's keys kept;
- * the empty string where nothing is left, and nothing at all where the front
- * matter names none of them (or is not YAML), so there is nothing to write.
- */
-export function withoutFrontMatterKeys(
-  text: string,
-  drop: ReadonlySet<string> = OWN_KEYS,
-): string | undefined {
-  const normalized = text.replaceAll("\r\n", "\n");
-  const split = splitFrontMatter(normalized);
-  if (!split.ok) {
-    return undefined;
-  }
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(split.block) as unknown;
-  } catch {
-    return undefined;
-  }
-  if (!isRecord(parsed) || !Object.keys(parsed).some((key) => drop.has(key))) {
-    return undefined;
-  }
-  return renderInstructionsFile({
-    instructions: split.body,
-    others: Object.fromEntries(
-      Object.entries(parsed).filter(([key]) => !drop.has(key)),
-    ),
-  });
-}
-
-/**
- * The file: the instructions, under the front matter this build does not know
- * where there is any, as it was found. Nothing at all for a project with
- * neither, which needs no file.
- */
-export function renderInstructionsFile({
-  instructions,
-  others,
-}: {
-  instructions?: string;
-  others?: Record<string, unknown>;
-}): string {
-  const body = instructions?.trim() ?? "";
-  if (others === undefined || Object.keys(others).length === 0) {
-    return body ? `${body}\n` : "";
-  }
-  // No line wrapping: folding a long value would change the file every time
-  // a different build wrote it.
-  const block = stringifyYaml(others, { lineWidth: 0 }).trimEnd();
-  return `---\n${block}\n---\n${body ? `\n${body}\n` : ""}`;
-}
-
 function dateOf(value: unknown): Date | undefined {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : value;
@@ -227,22 +155,6 @@ function dateOf(value: unknown): Date | undefined {
     return new Date(Date.parse(value));
   }
   return undefined;
-}
-
-/**
- * The paths under a `folders:` list, which builds before this one wrote into
- * the front matter for the folders granted under a project, each by its path,
- * or written on its own the way a person would. Read once per computer, by
- * `moveProjectFolders`; nothing else reads the key.
- */
-export function listedFolderPaths(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.flatMap((entry: unknown) => {
-    const folderPath = isRecord(entry) ? words(entry.path) : words(entry);
-    return folderPath ? [folderPath] : [];
-  });
 }
 
 /** A front-matter value as the text it names, or nothing where it names none. */

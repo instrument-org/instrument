@@ -6,13 +6,14 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { sessionsFor } from "../evals/harness";
-import { buildReportWorkspaceConfig } from "../evals/utils";
+import { reportPlaces } from "../evals/utils";
 import { getChatInfos } from "../src/lib/chat-info";
 import { listChildTasks } from "../src/lib/chat/children";
 import { loadChatIndex, sessionOfChat } from "../src/lib/record-folders";
 import { WAKE_SUMMARY_MAX_LENGTH } from "../src/lib/chat/wake-summary";
 import { getUsageSummary } from "../src/lib/usage-summary";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installForScript } from "./lib/install-for-script";
+import { NO_MODELS } from "../src/test/helpers/no-models";
 
 /**
  * What each chat's conversation and each task it started handed back, and
@@ -31,10 +32,11 @@ if (!workspaceRootDir) {
 }
 
 const absolute = path.resolve(workspaceRootDir);
-setWorkspaceConfig(buildReportWorkspaceConfig(absolute));
+const places = reportPlaces(absolute);
+installForScript(places);
 await loadChatIndex();
 
-const chats = await getChatInfos({
+const chats = await getChatInfos(NO_MODELS, {
   direction: "asc",
   sortBy: "createdAt",
 });

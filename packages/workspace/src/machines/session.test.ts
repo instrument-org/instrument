@@ -17,6 +17,7 @@ import {
   expect,
   it,
   type Mock,
+  onTestFinished,
   vi,
 } from "vitest";
 import {
@@ -58,18 +59,15 @@ import {
 import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { sessionToShorthand } from "../test/helpers/session-to-shorthand";
 import { type WhenDoneSend } from "../lib/chat/when-done";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { onAgentNews } from "../lib/agent-news";
 import { TOOLS } from "../tools/all";
+import { sessionMachine, type SessionMachineParentEvent } from "./session";
 import {
-  sessionMachine,
-  type SessionMachineParentEvent,
+  REQUEST_ABORT_BACKSTOP_MS,
   STOP_FAILSAFE_MS,
-} from "./session";
-import { REQUEST_ABORT_BACKSTOP_MS } from "./agent";
-import { type WorkspaceActorRef } from "./workspace";
+} from "../lib/chat/stop-failsafe";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { stopAndSendQueued } from "../lib/chat/when-done-sends";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -343,13 +341,13 @@ describe("sessionMachine", () => {
 
     // Provider config id defaults to the shared mock; the parallel-sessions
     // test passes distinct ids so each session resolves its own model override
-    // via the workspace singleton.
+    // (`mockProviderConfigs`).
     const model = createMockAIGatewayModel({
       features: modelFeatures,
       providerConfigId,
     });
 
-    const testTaskConfig = createMockChatConfig(
+    const { chatId: testTaskConfig, services } = createMockChatConfig(
       ChatIdSchema.parse(chatFolder),
       {
         aiSDKModel: aiSDKModel ?? mockLanguageModel,
@@ -385,6 +383,7 @@ describe("sessionMachine", () => {
         queuedMessages,
         runRequested,
         savedMessageIds: [],
+        services,
         sessionId,
         chatId: testTaskConfig,
       },
@@ -1122,13 +1121,13 @@ describe("sessionMachine", () => {
       );
     });
 
-    await stopAgentsForQuit({
-      getSnapshot: () => ({
-        context: {
+    await stopAgentsForQuit(
+      recordingWorkspace({
+        state: {
           sessionRefsByChatId: new Map([[result.chatId, [result.actor]]]),
         },
       }),
-    } as unknown as WorkspaceActorRef); // the quit reads only its sessions
+    ); // the quit reads only its sessions
 
     expect(result.actor.getSnapshot().status).toBe("done");
     const { sessions } = await foldChatInFolder(
@@ -1662,6 +1661,37 @@ describe("sessionMachine", () => {
       },
     );
 
+    // Stop and send on a queued message: the step it waits on stops, and it
+    // runs next. Pressed again once the agent has it, it stops nothing.
+    it("stops the step a queued message waits on and answers it next", async () => {
+      const result = await startTurn([writeFileChunks, finishChunks]);
+      const steer = userMessage("Make it about a submarine captain instead.");
+      result.actor.send({
+        model: createMockAIGatewayModel(),
+        type: "addMessage",
+        value: steer,
+      });
+      const press = () =>
+        stopAndSendQueued({
+          chatId: result.chatId,
+          messageId: steer.id,
+          workspace: recordingWorkspace({
+            state: {
+              sessionRefsByChatId: new Map([[result.chatId, [result.actor]]]),
+            },
+          }),
+        });
+      expect(press()).toBe(true);
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(shorthand).toContain("interrupted by a newer message");
+      expect(shorthand.indexOf("submarine captain")).toBeLessThan(
+        shorthand.indexOf("I'm done."),
+      );
+      expect(await writtenEnds(result.chatId)).toEqual(["stopped", "finished"]);
+      expect(press()).toBe(false);
+    });
+
     // Undo Send: a message taken back before the next step is never heard,
     // and never runs as a turn of its own once this one ends.
     it("drops a message taken back before the next step from the turn and the queue", async () => {
@@ -1683,6 +1713,19 @@ describe("sessionMachine", () => {
       expect(shorthand).not.toContain("submarine");
       expect(shorthand.match(/<session-context/g)).toHaveLength(2);
     });
+
+    /** The drafts the app is told are the person's again, from now on. */
+    function draftsGivenBack(): string[] {
+      const givenBack: string[] = [];
+      onTestFinished(
+        onAgentNews((news) => {
+          if (news.type === "messageTakenBack") {
+            givenBack.push(news.draft);
+          }
+        }),
+      );
+      return givenBack;
+    }
 
     /** A message sent to go once the turn ends, written into the chat as it goes. */
     function whenDoneSend(
@@ -1770,8 +1813,7 @@ describe("sessionMachine", () => {
         finishChunks,
         finishChunks,
       ]);
-      const draftReleased = vi.fn();
-      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      const givenBack = draftsGivenBack();
       result.actor.send({
         send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
         type: "sendWhenDone",
@@ -1783,13 +1825,12 @@ describe("sessionMachine", () => {
 
       const shorthand = sessionToShorthand(await runTestMachine(result));
       expect(shorthand).not.toContain("summarize");
-      expect(draftReleased).toHaveBeenCalledWith("draft-1");
+      expect(givenBack).toEqual(["draft-1"]);
     });
 
     it("gives back the drafts a failed write leaves unsent, and only those", async () => {
       const result = await startTurn([writeFileChunks, finishChunks]);
-      const draftReleased = vi.fn();
-      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      const givenBack = draftsGivenBack();
       result.actor.send({
         send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
         type: "sendWhenDone",
@@ -1807,7 +1848,7 @@ describe("sessionMachine", () => {
       });
 
       await runTestMachine(result);
-      expect(draftReleased.mock.calls).toEqual([["draft-2"], ["draft-3"]]);
+      expect(givenBack).toEqual(["draft-2", "draft-3"]);
     });
 
     describe("a message typed into a chat's working turn", () => {
@@ -1881,6 +1922,89 @@ describe("sessionMachine", () => {
         expect(shorthand.indexOf("I'm done.")).toBeGreaterThan(
           shorthand.indexOf("Buy the ground one"),
         );
+      });
+
+      // The next request reads it from the store beside the first one, so
+      // the reply answers both.
+      it("is answered once when it arrives as the one before it joins the turn", async () => {
+        answersAsChat();
+        const result = await startTurn([
+          writeFileChunks,
+          finishChunks,
+          replying("Done a second time."),
+        ]);
+        const send = async (message: SessionMessage.UserWithParts) => {
+          await ChatWrites.saveMessageWithParts(message, result.chatId);
+          result.actor.send({
+            model: createMockAIGatewayModel(),
+            saved: true,
+            type: "addMessage",
+            value: message,
+          });
+        };
+        const first = userMessage("Make it about a submarine captain");
+        await send(first);
+        const save = ChatWrites.saveMessageWithParts.bind(ChatWrites);
+        let isSent = false;
+        vi.spyOn(ChatWrites, "saveMessageWithParts").mockImplementation(
+          (message, chatId) =>
+            ResultAsync.fromSafePromise(
+              (async () => {
+                if (!isSent && message.id === first.id) {
+                  isSent = true;
+                  await send(userMessage("Buy the ground one"));
+                }
+              })(),
+            ).andThen(() => save(message, chatId)),
+        );
+
+        const shorthand = sessionToShorthand(await runTestMachine(result));
+        expect(isSent).toBe(true);
+        expect(shorthand).toContain("I'm done.");
+        expect(shorthand).toContain("Buy the ground one");
+        expect(shorthand).not.toContain("Done a second time.");
+      });
+
+      // The turn before has ended, so there is no reply for the message to
+      // supersede.
+      it("is answered when it is sent on another model as the next turn starts", async () => {
+        answersAsChat();
+        const result = await startTurn([
+          writeFileChunks,
+          finishChunks,
+          replying("Answered the first."),
+          replying("Answered the second."),
+        ]);
+        const agentRef = result.actor.getSnapshot().context.agentRef;
+        const queued = userMessage("Make it about a submarine captain");
+        const queue = agentRef?.subscribe((state) => {
+          if (state.matches("Finishing")) {
+            queue?.unsubscribe();
+            result.actor.send({
+              model: createMockAIGatewayModel(),
+              type: "addMessage",
+              value: queued,
+            });
+          }
+        });
+        let isSent = false;
+        result.actor.subscribe((state) => {
+          if (!isSent && state.matches("SavingMessageAndSpawningAgent")) {
+            isSent = true;
+            result.actor.send({
+              model: createMockAIGatewayModel({
+                canonicalId: "switched-model-id",
+              }),
+              type: "addMessage",
+              value: userMessage("Buy the ground one"),
+            });
+          }
+        });
+
+        const shorthand = sessionToShorthand(await runTestMachine(result));
+        expect(isSent).toBe(true);
+        expect(shorthand).toContain("Buy the ground one");
+        expect(shorthand).toContain("Answered the first.");
       });
 
       // Stop before the next step: the agent never read it, so it is stored
@@ -2118,6 +2242,39 @@ describe("sessionMachine", () => {
             ],
           ]
         `);
+    });
+
+    // A stop as the turn starts calls the turn off; what is sent after the
+    // stop runs as usual.
+    it("answers a message sent after a stop that called the turn off as it started", async () => {
+      const result = await createActorAndTask({
+        chunkSets: [finishChunks],
+        queuedMessages: [],
+        runRequested: true,
+      });
+      await ChatWrites.saveMessageWithParts(
+        defaultQueuedMessage,
+        result.chatId,
+      );
+      let isSent = false;
+      result.actor.subscribe((state) => {
+        if (!isSent && state.matches("SpawningAgentOverStoredMessages")) {
+          isSent = true;
+          result.actor.send({
+            notice: { by: "person", wakesChat: false },
+            type: "stop",
+          });
+          result.actor.send({
+            model: createMockAIGatewayModel(),
+            type: "addMessage",
+            value: userMessage("Buy the ground one"),
+          });
+        }
+      });
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(isSent).toBe(true);
+      expect(shorthand).toContain("I'm done.");
     });
 
     it("finishes without a turn when the session is empty", async () => {

@@ -6,42 +6,58 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
-import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
-import { browserTargetOf } from "../../types";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import {
+  createMockChatConfigForDir,
+  createStubBrowserConfig,
+} from "../../test/helpers/mock-chat-config";
+import { AbsolutePathSchema } from "../../schemas/paths";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  browserTargetOf,
+} from "../../types";
 import { getChatState, setChatState } from "../chat-record";
 import { chatStatePath } from "../chat-dir-utils";
 import { chatDir } from "../record-folders";
 import { noteTabCommand, noteTabPages } from "../tab-activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
+import { workspacePlaces } from "../workspace-places";
 import { noteOpenedTab } from "./chat-tabs";
 import { notePersonUsedTab, USE_MARK_RETRY_MS } from "./person-used-tabs";
 import { closeTabsOverCap } from "./tab-cap";
+import { installReporter } from "../reporter";
 
 /** The chat's page tabs as the window lists them, and the tabs it was asked to close. */
-const window = vi.hoisted(() => ({
+const window = {
   closes: [] as string[],
   pages: [] as { id: string; targetId: string }[],
-}));
-vi.mock(import("./window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  askWindow: ({ action }) => {
+};
+const tabHost: TabHost = {
+  tabs: tabsAnswering(({ action }) => {
     if (action.kind === "close") {
       window.closes.push(action.tabId);
     }
-    return Promise.resolve(
-      action.kind === "list"
-        ? {
-            pages: window.pages.map((page) => ({
-              ...page,
-              title: "",
-              url: "https://example.com/",
-            })),
-            requestId: "list",
-          }
-        : { requestId: "r" },
-    );
-  },
-}));
+    return action.kind === "list"
+      ? {
+          pages: window.pages.map((page) => ({
+            ...page,
+            title: "",
+            url: "https://example.com/",
+          })),
+        }
+      : {};
+  }),
+};
+const browser: BrowserConfig = {
+  ...createStubBrowserConfig(),
+  // Every page is live until the browser tells of its end.
+  getTargetMeta: () => ({
+    partitionDir: AbsolutePathSchema.parse(
+      path.join(os.tmpdir(), "person-used-tabs-profile"),
+    ),
+  }),
+};
 
 let chatId: ChatId;
 let root: string;
@@ -51,15 +67,12 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "person-used-tabs-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("person-used-tabs-test")),
-  );
+  ).chatId;
   captured = [];
   window.closes = [];
   window.pages = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    captureException: (error: unknown) => {
-      captured.push(error);
-    },
+  installReporter((error: unknown) => {
+    captured.push(error);
   });
   await fs.mkdir(chatDir(chatId), { recursive: true });
 });
@@ -70,6 +83,14 @@ afterEach(async () => {
 });
 
 const newTab = () => browserTargetOf(StoreId.newTabId());
+
+/** The person used `page`, whose tab `openerOf` names the chat of. */
+const personUses = (
+  page: BrowserTargetId,
+  openerOf: () => string | undefined,
+) => {
+  notePersonUsedTab({ browser, openerOf, page, tabHost });
+};
 
 /** Lets the fire-and-forget write land. */
 async function settle() {
@@ -86,7 +107,7 @@ describe("notePersonUsedTab", () => {
       openedTabs: [{ id }, { id: other }],
     });
 
-    notePersonUsedTab(id, () => chatId);
+    personUses(id, () => chatId);
 
     await vi.waitFor(async () => {
       expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([
@@ -105,7 +126,7 @@ describe("notePersonUsedTab", () => {
       const id = newTab();
       const session = StoreId.newSessionId();
 
-      notePersonUsedTab(id, openerOf);
+      personUses(id, openerOf);
       await settle();
       await noteOpenedTab(chatId, id, session);
 
@@ -121,13 +142,14 @@ describe("notePersonUsedTab", () => {
     const next = newTab();
     await setChatState(chatDir(chatId), { openedTabs: [{ id: tabId }] });
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId, sessionId: StoreId.newSessionId() },
     );
     // The window lists the tab drawn by a new page once it walked to another file and back.
     noteTabPages([{ id: tabId, targetId: next }]);
 
-    notePersonUsedTab(next, () => chatId);
+    personUses(next, () => chatId);
 
     await vi.waitFor(async () => {
       expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([
@@ -147,6 +169,7 @@ describe("notePersonUsedTab", () => {
       openedTabs: [{ id: tabId }, ...others],
     });
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId, sessionId: StoreId.newSessionId() },
     );
@@ -156,13 +179,13 @@ describe("notePersonUsedTab", () => {
       ...others.map(({ id }) => ({ id, targetId: id })),
     ];
 
-    notePersonUsedTab(next, () => chatId);
+    personUses(next, () => chatId);
     await vi.waitFor(async () => {
       expect(
         (await getChatState(chatDir(chatId))).openedTabs[0]?.usedByPerson,
       ).toBe(true);
     });
-    await closeTabsOverCap(chatId);
+    await closeTabsOverCap({ browser, chatId, tabHost });
 
     expect(window.closes).not.toContain(tabId);
   });
@@ -173,7 +196,7 @@ describe("notePersonUsedTab", () => {
     await setChatState(chatDir(chatId), { openedTabs: [{ id: page }] });
     noteTabPages([{ id: tabId, targetId: page }]);
 
-    notePersonUsedTab(page, () => chatId);
+    personUses(page, () => chatId);
 
     await vi.waitFor(async () => {
       expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([
@@ -186,7 +209,7 @@ describe("notePersonUsedTab", () => {
     const id = newTab();
     const session = StoreId.newSessionId();
 
-    notePersonUsedTab(id, () => "-");
+    personUses(id, () => "-");
     await settle();
     await noteOpenedTab(chatId, id, session);
 
@@ -200,7 +223,7 @@ describe("notePersonUsedTab", () => {
     const session = StoreId.newSessionId();
     await noteOpenedTab(chatId, id, session);
 
-    notePersonUsedTab(id, () => chatId);
+    personUses(id, () => chatId);
     await vi.waitFor(async () => {
       expect(
         (await getChatState(chatDir(chatId))).openedTabs[0]?.usedByPerson,
@@ -216,7 +239,7 @@ describe("notePersonUsedTab", () => {
   it("keeps a use from before the entry pending when writing the entry fails", async () => {
     const id = newTab();
     const session = StoreId.newSessionId();
-    notePersonUsedTab(id, () => undefined);
+    personUses(id, () => undefined);
     await settle();
     // The entry is read and changed, and only writing it fails.
     vi.spyOn(fs, "writeFile").mockRejectedValueOnce(new Error("disk full"));
@@ -236,17 +259,17 @@ describe("notePersonUsedTab", () => {
     const id = newTab();
     const statePath = chatStatePath(
       chatDir(chatId),
-      getWorkspaceConfig().deviceId,
+      workspacePlaces().deviceId,
     );
     // A folder where the state file goes, which no write gets past.
     await fs.mkdir(statePath);
 
-    notePersonUsedTab(id, () => chatId);
+    personUses(id, () => chatId);
     await vi.waitFor(() => {
       expect(captured).toHaveLength(1);
     });
     for (let i = 0; i < 60; i++) {
-      notePersonUsedTab(id, () => chatId);
+      personUses(id, () => chatId);
     }
     await settle();
     expect(captured).toHaveLength(1);
@@ -254,7 +277,7 @@ describe("notePersonUsedTab", () => {
     await fs.rm(statePath, { recursive: true });
     await setChatState(chatDir(chatId), { openedTabs: [{ id }] });
     vi.setSystemTime(Date.now() + USE_MARK_RETRY_MS + 1);
-    notePersonUsedTab(id, () => chatId);
+    personUses(id, () => chatId);
 
     await vi.waitFor(async () => {
       expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([

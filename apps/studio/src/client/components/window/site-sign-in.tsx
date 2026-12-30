@@ -1,7 +1,9 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
+import { openEditAccount } from "@/client/atoms/edit-account-modal";
 import { Button } from "@/client/components/ui/button";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { toast } from "@/client/lib/toast";
-import { type RPCOutput, rpcClient } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
   onSameSite,
@@ -12,15 +14,19 @@ import { BAR_MOTION } from "@/client/lib/motion";
 import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { isChatTab } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
+import { accountOffer, useAppsBySlug } from "./apps-by-slug";
 import { WindowContext } from "./context";
 import { PageStrip } from "./page-strip";
 import { useWindowTabs } from "./window-tabs";
 
 /** How long the bar over a sign-in page says the app connected before it goes. */
 const CONNECTED_FOR_MS = 4000;
+/** As long where the bar has a button to reach for, as a toast with one stays. */
+const CONNECTED_WITH_ACTION_MS = 8000;
 
 type SiteSignIn = NonNullable<WindowTab["signIn"]> & { tab: string };
 
@@ -42,10 +48,15 @@ export function useSiteSignIns(): ReadonlyMap<string, SiteSignIn> {
   );
 }
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
+/** The chat whose card asked for a sign-in, as the calls about it name it. */
+function asker(chatId: ChatId | undefined): { chatId?: ChatId } {
+  return chatId === undefined ? {} : { chatId };
+}
 
 function useApp(slug: string | undefined) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   return slug === undefined
     ? undefined
     : apps.data?.apps.find((app) => app.slug === slug);
@@ -93,7 +104,7 @@ export function useSiteSignIn({
   askedIn: ChatId | undefined;
   /**
    * A group's tab the sign-in page opens beside, on the other side of its
-   * group, and never in a tab already on the site: one signed in as another
+   * group unless a chat is up there, and never in a tab already on the site: one signed in as another
    * account of the service is no place to add one.
    */
   beside?: string | undefined;
@@ -139,7 +150,7 @@ export function useSiteSignIn({
       slug,
     });
     if (readsCookies) {
-      start.mutate({ loadsSignIn, slug, tab });
+      start.mutate({ ...asker(askedIn), loadsSignIn, slug, tab });
     }
   };
   return {
@@ -172,7 +183,12 @@ export function useSiteSignIn({
         // The tab's mark outlives a relaunch and main's cookies read as the
         // sign-in started do not: main reads them now if it has none.
         if (readsCookies) {
-          start.mutate({ loadsSignIn: false, slug, tab: started.tab });
+          start.mutate({
+            ...asker(askedIn),
+            loadsSignIn: false,
+            slug,
+            tab: started.tab,
+          });
         }
         return;
       }
@@ -180,10 +196,16 @@ export function useSiteSignIn({
         return;
       }
       if (beside !== undefined) {
+        // Across from the page, unless a chat is up there: then right after
+        // the page, so the chat stays in view.
+        const across = windowTabs.besideOf(beside);
         opened(
-          appWindow?.openPage(signInPage, {
-            from: { kind: "besideTab", tab: beside },
-          }),
+          appWindow?.openPage(
+            signInPage,
+            across !== undefined && isChatTab(across)
+              ? { from: { kind: "tab", tab: beside }, gesture: "newTab" }
+              : { from: { kind: "besideTab", tab: beside } },
+          ),
           { loadsSignIn: true },
         );
         return;
@@ -247,7 +269,10 @@ function openedAtOf(tab: WindowTab): number {
 export function useSiteSignInsEnd() {
   const signIns = useSiteSignIns();
   const windowTabs = useWindowTabs();
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const appsBySlug = useAppsBySlug();
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drop = useEffectEvent((slugs: string[]) => {
     for (const slug of slugs) {
       const tab = signIns.get(slug)?.tab;
@@ -284,17 +309,23 @@ export function useSiteSignInsEnd() {
       drop(over.split("\n"));
     }
   }, [over]);
+  const connectedForMs = [...signIns].some(
+    ([slug, { chatId }]) =>
+      chatId === undefined && accountOffer(appsBySlug.get(slug)) !== undefined,
+  )
+    ? CONNECTED_WITH_ACTION_MS
+    : CONNECTED_FOR_MS;
   useEffect(() => {
     if (connected === "") {
       return;
     }
     const timeout = window.setTimeout(() => {
       drop(connected.split("\n"));
-    }, CONNECTED_FOR_MS);
+    }, connectedForMs);
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [connected]);
+  }, [connected, connectedForMs]);
 }
 
 /**
@@ -309,6 +340,7 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   const [slug, started] =
     [...useSiteSignIns()].find(([, entry]) => entry.tab === tabId) ?? [];
   const app = useApp(slug);
+  const drawn = useAppsBySlug().get(slug ?? "");
   const name = app?.name ?? "";
   const mark = useMarkSignedIn(name);
   const { mutate: start } = useMutation(
@@ -316,18 +348,34 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   );
   const isSignedIn = app !== undefined && signedInOnSite(app, started?.from);
   const readsCookies = app?.type === "web" && !isSignedIn;
+  const chatId = started?.chatId;
   const isReduced = useReducedMotion() === true;
   // The tab's mark outlives a relaunch and main's cookies read as the
   // sign-in started do not, so a web app's sign-in shown here has main read
   // them now if it has none, and Done finds the cookies set from then on.
   useEffect(() => {
     if (slug !== undefined && readsCookies) {
-      start({ loadsSignIn: false, slug, tab: tabId });
+      start({ ...asker(chatId), loadsSignIn: false, slug, tab: tabId });
     }
-  }, [readsCookies, slug, start, tabId]);
+  }, [chatId, readsCookies, slug, start, tabId]);
+  // One a chat asked for is the agent's to name and give a picture.
+  const offer = started?.chatId === undefined ? accountOffer(drawn) : undefined;
   const bar =
     slug === undefined || app === undefined ? null : isSignedIn ? (
       <PageStrip
+        actions={
+          offer === undefined ? undefined : (
+            <Button
+              onClick={() => {
+                openEditAccount(slug);
+              }}
+              size="xs"
+              variant="outline"
+            >
+              {offer}
+            </Button>
+          )
+        }
         icon={
           <CheckIcon
             className="size-4 shrink-0 text-brand-600 dark:text-brand-400"

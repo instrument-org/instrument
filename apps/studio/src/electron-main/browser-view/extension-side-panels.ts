@@ -4,7 +4,7 @@ import {
   updateExtensionRecord,
 } from "@/electron-main/stores/workspace/browser-extensions";
 import { type ExtensionSidePanel } from "@/shared/browser-extensions";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import {
   BrowserWindow,
   type Extension,

@@ -666,7 +666,10 @@ export class BrowserFollowUp {
    * may not show it.
    */
   noteNews(line: string) {
-    this.#news.push(line.trimEnd());
+    const news = line.trimEnd();
+    if (!this.#news.includes(news)) {
+      this.#news.push(news);
+    }
   }
 
   /** What the last read of the page went ahead without, where it did. */
@@ -1211,7 +1214,7 @@ export function pageAfterText(page: PageAfter): string {
           ? ""
           : `\n${page.omittedLines} more lines are not shown. Run \`agent-browser snapshot -i\` for all of them, or add \`-s <selector>\` for one region.`;
       return [
-        `${head}. Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses).`,
+        `${head}. Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses). It lists headings and controls, never the page's text, so missing text is no sign the page is still filling in: \`agent-browser get text body\` reads it with no wait first, and the result names anything still loading.`,
         ...said,
         page.text + omitted,
       ].join("\n");

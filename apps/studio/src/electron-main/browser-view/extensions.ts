@@ -29,9 +29,8 @@ import { WINDOW_SHORTCUT_ALIASES } from "@/shared/window-shortcuts";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  notePageOpenedTab,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import {
   BaseWindow,
   BrowserWindow,
@@ -97,6 +96,7 @@ import { readExtensionIcon } from "./extension-icon";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
   accessOf,
+  agreedAccess,
   coversOrigins,
   joinAccess,
   newAccessLines,
@@ -108,8 +108,9 @@ import {
   fetchStorePackages,
 } from "./extension-store-updates";
 import { setExtensionMenuItems } from "./guest-interactions";
-import { guests } from "./guest-registry";
+import { guests, hostOfGuest } from "./guest-registry";
 import { log } from "./log";
+import { notePageOpenedTab } from "./workspace-browser";
 
 /** How long a tab an extension asked for may take to mount before the ask fails. */
 const TAB_OPEN_TIMEOUT_MS = 10_000;
@@ -350,13 +351,10 @@ export function enableBrowserExtensions(
   answerHistoryCalls(extensions, guestSession);
   answerIdentityCalls(extensions, guestSession, () => {
     const host =
-      currentTab && !currentTab.isDestroyed()
-        ? currentTab.hostWebContents
-        : null;
+      currentTab && !currentTab.isDestroyed() ? hostOfGuest(currentTab) : null;
     return (
-      (host && !host.isDestroyed()
-        ? BrowserWindow.fromWebContents(host)
-        : null) ?? BrowserWindow.getFocusedWindow()
+      (host && BrowserWindow.fromWebContents(host)) ??
+      BrowserWindow.getFocusedWindow()
     );
   });
   answerSidePanelCalls(extensions, guestSession);
@@ -509,12 +507,10 @@ function runExtensionCommand(command: ExtensionCommand, from: WebContents) {
   );
   if (ACTION_COMMANDS.has(command.name)) {
     // A window a page opened has no host; its opener's tab is in one.
-    const host = [tab, currentTab].find(
-      (contents) =>
-        contents && !contents.isDestroyed() && contents.hostWebContents,
-    )?.hostWebContents;
-    const window =
-      host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null;
+    const [host] = [tab, currentTab].flatMap((contents) =>
+      contents && !contents.isDestroyed() ? (hostOfGuest(contents) ?? []) : [],
+    );
+    const window = host ? BrowserWindow.fromWebContents(host) : null;
     if (window) {
       commandWindow(window, {
         extensionId: command.extensionId,
@@ -641,7 +637,7 @@ async function loadInstalled(
     }
     if (!extensionRecord(id)) {
       updateExtensionRecord(id, {
-        required: accessOf(oldest.manifest),
+        required: agreedAccess(accessOf(oldest.manifest)),
         version: oldest.version,
       });
     }
@@ -845,7 +841,7 @@ export function acceptExtensionUpdate(
     updateExtensionRecord(id, {
       required: joinAccess(
         requiredAccess(id),
-        accessOf(awaiting.version.manifest),
+        agreedAccess(accessOf(awaiting.version.manifest)),
       ),
     });
     if (!extensionRecord(id)?.disabled) {
@@ -936,7 +932,7 @@ async function confirmInstall(details: {
         ? "the package asks for more than its store page said"
         : undefined,
     );
-    const access = accessOf(added.manifest);
+    const access = agreedAccess(accessOf(added.manifest));
     await removeOtherVersions(before, [added]);
     const last = extensionRecord(id)?.version ?? null;
     updateExtensionRecord(id, {
@@ -1015,7 +1011,9 @@ async function confirmPermissions(
   if (!record) {
     return false;
   }
-  updateExtensionRecord(id, { optional: joinAccess(record.optional, access) });
+  updateExtensionRecord(id, {
+    optional: joinAccess(record.optional, agreedAccess(access)),
+  });
   return true;
 }
 
@@ -1404,12 +1402,15 @@ async function clearExtensionStorage(
 
 /**
  * Makes a tab guest a tab the extensions see, in the window that hosts it,
- * and hands it to an extension waiting on a tab it asked for. Returns what
- * takes the tab away again, which runs while the guest is alive.
+ * and hands it to an extension waiting on a tab it asked for. `closedItself`
+ * is told as a page in an extension's own window closes, with the tab it
+ * opened beside. Returns what takes the tab away again, which runs while the
+ * guest is alive.
  */
 export function registerExtensionTab(
   guest: WebContents,
   targetId: BrowserTargetId,
+  closedItself: (besideId: BrowserTargetId) => void,
 ): () => void {
   if (!extensions) {
     return noop;
@@ -1431,18 +1432,16 @@ export function registerExtensionTab(
   const tabs = extensionWindows.get(window);
   // A page in an extension's window may close itself, as its window could in
   // Chrome. Electron emits `close` for `window.close()` without typing it on
-  // WebContents, hence the plain emitter.
+  // WebContents, hence the plain emitter. Heard ahead of the manager's own
+  // listener, which takes the tab out of `tabs` as it lets go of the page.
   const closeSelf = () => {
     const tab = tabs?.get(guest);
     if (tab) {
-      publisher.publish("browser.popup-closed", {
-        openerId: tab.besideId,
-        targetId: tab.targetId,
-      });
+      closedItself(tab.besideId);
     }
   };
   if (tabs) {
-    (guest as NodeJS.EventEmitter).once("close", closeSelf);
+    (guest as NodeJS.EventEmitter).prependOnceListener("close", closeSelf);
   }
   return () => {
     (guest as NodeJS.EventEmitter).off("close", closeSelf);
@@ -1466,16 +1465,23 @@ export function registerExtensionTab(
 export function registerPopupTab(
   popup: WebContents,
   window: BaseWindow,
+  targetId: BrowserTargetId,
 ): () => void {
   if (!extensions) {
     return noop;
   }
   asApp(() => extensions?.addTab(popup, window));
+  tabTargets.set(popup, targetId);
   return () => {
     if (!popup.isDestroyed()) {
       asApp(() => extensions?.removeTab(popup));
     }
   };
+}
+
+/** Tells the extensions a popup's tab (`registerPopupTab`) went to another window, its page with it. */
+export function movePopupTab(popup: WebContents, window: BaseWindow): void {
+  asApp(() => extensions?.moveTab(popup, window));
 }
 
 /**
@@ -1626,8 +1632,10 @@ async function openWindowAsked(
 
 /**
  * Closes a tab for an extension: a window's tab through the window's own
- * close, and a page's popup or an extension's window, which no window tab
- * shows, by closing its page, as Chrome's `contents->Close()` does.
+ * close, or main's where no window has it in a tab
+ * (`closePagesNoWindowShows`), and a page's popup in a window of its own
+ * (`registerExtensionWindow`) by closing its page, as Chrome's
+ * `contents->Close()` does.
  */
 function closeTabAsked(tab: WebContents): void {
   if (tab.isDestroyed()) {
@@ -1678,8 +1686,15 @@ function closeWindowAsked(window: BaseWindow): void {
     return;
   }
   extensionWindows.delete(window);
-  for (const { besideId, targetId } of tabs.values()) {
-    publisher.publish("browser.popup-closed", { openerId: besideId, targetId });
+  for (const [guest, { besideId, targetId }] of tabs) {
+    const host = hostOfGuest(guest);
+    if (host) {
+      publisher.publish("browser.popup-closed", {
+        hostId: host.id,
+        openerId: besideId,
+        targetId,
+      });
+    }
   }
   window.destroy();
 }

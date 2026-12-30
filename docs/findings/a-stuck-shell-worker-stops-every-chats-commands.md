@@ -23,7 +23,7 @@ What is not proven is that the third launcher was the program held, since no sam
 ## What keeps it away
 
 - The compile is ended after 5 seconds and its rules go to `sandbox-exec`, which applies the same ones a little slower. The probe and the compile both end their program with `SIGKILL`, since one that ignores `SIGTERM` keeps the wait going past its limit.
-- While a command runs, main asks the worker every 5 seconds whether it still answers. After 12 checks with nothing back it ends the worker, fails the commands in it with a message saying so, and starts a new one for the next command. The longest an ordinary command kept the thread from answering was about a second, measured over loops, a 40 MB variable and reading 9,000 lines.
+- While a command runs, the workspace's host process asks the worker every 5 seconds whether it still answers. After 12 checks with nothing back it ends the worker, fails the commands in it with a message saying so, and starts a new one for the next command. The longest an ordinary command kept the thread from answering was about a second, measured over loops, a 40 MB variable and reading 9,000 lines.
 - A new synchronous wait for a program on this thread takes a time limit and `SIGKILL`.
 
 In the app, a shell process stopped with `kill -STOP` was replaced after 65 seconds, and the next command ran in under a second.

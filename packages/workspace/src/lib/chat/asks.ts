@@ -1,9 +1,9 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
-import { unique } from "radashi";
 import { ulid } from "ulid";
 
 import {
@@ -24,7 +24,10 @@ import {
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
+import { askedAppNames } from "../apps/app-title";
 import { type CardRowAsk, isSameRow, rowAsk } from "../apps/card-row";
+import { appTitles, type TitledAppHere } from "../apps/titles";
+import { splitWay } from "../apps/app-ways";
 import { type DeviceId } from "../../schemas/device-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -32,13 +35,15 @@ import { StoreId } from "../../schemas/store-id";
 import { publisher } from "../../rpc/publisher";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
+import { composedPath } from "../host-path";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
-import { readPermissionSettings } from "../permissions/rules";
+import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
+import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { TOOL_NAMES } from "../../tools/name";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
@@ -144,6 +149,46 @@ export async function openAdminCommands(chatId: ChatId): Promise<string[]> {
   );
 }
 
+/**
+ * The chat's own cards a message the person is sending closes unanswered,
+ * by the rule that closes them (`askStates`), oldest first: a card asking
+ * for a folder, an app, the location, a page or files. `answers` is the ask
+ * the message itself answers, by the files chosen on its card.
+ */
+export async function cardsClosedBy(
+  chatId: ChatId,
+  message: {
+    answers?: string;
+    at: Date;
+    id: StoreId.Message;
+    session: StoreId.Session;
+  },
+): Promise<Extract<AskRecord, { kind: "permission" | "pick" }>[]> {
+  const records = await askRecords(chatId);
+  const now = Date.now();
+  const left = new Set(
+    askStates({
+      ...records,
+      movedPast: {
+        ...records.movedPast,
+        session: message.session,
+        typed: message.id,
+        typedAt: message.at,
+      },
+      now,
+    }).flatMap(({ ask, live }) => (live ? [ask.id] : [])),
+  );
+  return askStates({ ...records, now }).flatMap(({ ask, live, pending }) =>
+    live &&
+    pending === undefined &&
+    (ask.kind === "permission" || ask.kind === "pick") &&
+    ask.id !== message.answers &&
+    !left.has(ask.id)
+      ? [ask]
+      : [],
+  );
+}
+
 /** Where each of the chat's asks stands now, every computer's, oldest first. */
 export async function chatAskStates(chatId: ChatId): Promise<AskState[]> {
   return askStates({ ...(await askRecords(chatId)), now: Date.now() });
@@ -163,7 +208,7 @@ function askWriter(chatId: ChatId) {
  * its records are written as.
  */
 export function thisDevice(): DeviceId {
-  return writingChatRecords()?.device ?? getWorkspaceConfig().deviceId;
+  return writingChatRecords()?.device ?? workspacePlaces().deviceId;
 }
 
 /**
@@ -252,7 +297,7 @@ export async function recordAsk(
         ask.device === thisDevice() &&
         ask.kind === "permission" &&
         ask.on === kind &&
-        ask.target === target &&
+        composedPath(ask.target) === composedPath(target) &&
         ask.automation === system?.automation,
     );
     asker.signal?.throwIfAborted();
@@ -471,17 +516,19 @@ export async function releaseQuestions(
  * closes, waking nobody.
  */
 export async function recordSignIn(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
-  apps: (CardRowAsk & { name: string })[],
+  asked: (CardRowAsk & { name: string })[],
   notOnCard: SessionMessageDataPart.NotOnCard | undefined,
   { id = asker.partId, since }: { id?: string; since?: StoreId.Message } = {},
 ): Promise<void> {
-  if (apps.length === 0) {
+  if (asked.length === 0) {
     return;
   }
+  const titles = await appTitles(apps);
   // An app's further addresses are asked for apart from the app itself.
   const isAskedAgain = (row: CardRowAsk) =>
-    apps.some((app) => isSameRow(app, row));
+    asked.some((app) => isSameRow(app, row));
   await askWrites(asker.chatId, async () => {
     const writer = askWriter(asker.chatId);
     const states = await chatAskStates(asker.chatId);
@@ -520,10 +567,11 @@ export async function recordSignIn(
     const at = getCurrentDate();
     writes.push(
       writer.ask(asker.chatId, asker.sessionId, {
-        apps: apps.map((app) => ({
+        apps: asked.map((app) => ({
           name: app.name,
           ...rowAsk(app),
           standing: "waiting",
+          ...whoseAccount(titles.get(splitWay(app.slug).app)),
         })),
         askedAt: at,
         askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
@@ -541,6 +589,20 @@ export async function recordSignIn(
   });
 }
 
+/** What a card says of whose account an app is as it asks for it. */
+function whoseAccount(
+  app: TitledAppHere | undefined,
+): Pick<SessionMessageDataPart.SignInProgress[number], "another" | "title"> {
+  if (app === undefined) {
+    return {};
+  }
+  if (app.account !== undefined) {
+    return app.title === app.name ? {} : { title: app.title };
+  }
+  // One that connected before and lost its name is not a new account.
+  return app.isUnnamed && app.neverConnected ? { another: true } : {};
+}
+
 /**
  * Has the chat wait again on an app the person answers on a card it no
  * longer waits on (a sign-in to an app they skipped there, after the card
@@ -552,6 +614,7 @@ export async function recordSignIn(
  * addresses, which only a row asking for the same matches (`isSameRow`).
  */
 export async function waitInChat(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   chatId: ChatId,
   asking: Omit<CardRowAsk, "slug"> = {},
@@ -575,6 +638,7 @@ export async function waitInChat(
     return;
   }
   await recordSignIn(
+    apps,
     {
       chatId,
       messageId: asked.messageId,
@@ -605,7 +669,7 @@ export async function computerName(device: DeviceId): Promise<string> {
   const name = await readDeviceName({
     device,
     // The local copy, which the copier takes each device's file into.
-    devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+    devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
       .devicesDir,
   });
   if (name === undefined) {
@@ -693,6 +757,12 @@ async function permissionAskOf(
       failed: { decision: ask.failed.decision, message: ask.failed.message },
     }),
     here,
+    ...(ask.on === "folder" &&
+      (here
+        ? isInPasswordsPlace(ask.target)
+        : endsAsSignInPlace(ask.target)) && {
+        holdsSignIns: true,
+      }),
     id: ask.id,
     kind: ask.on,
     ...(otherChatsAllowed > 0 && { otherChatsAllowed }),
@@ -711,13 +781,15 @@ async function otherChatsAllowing(
   if (on !== "folder" && on !== "app") {
     return 0;
   }
-  const { chats } = await readPermissionSettings();
-  return Object.entries(chats).filter(
+  const settings = await readablePermissionSettings();
+  return Object.entries(settings?.chats ?? {}).filter(
     ([id, held]) =>
       id !== chatId &&
       (on === "folder"
         ? held.grants.some(
-            (grant) => grant.kind !== "file" && grant.path === target,
+            (grant) =>
+              grant.kind !== "file" &&
+              composedPath(grant.path) === composedPath(target),
           )
         : held.appGrants.some(
             (grant) => grant.app.toLowerCase() === target.toLowerCase(),
@@ -945,8 +1017,7 @@ export function cardLine(
         ? sendKeyTitle({ app: first.name, hosts: first.hosts })
         : SEND_KEYS_TITLE;
     }
-    // An app and a further connection of it are a row each, under one name.
-    return `Waiting for you to connect ${unique(apps.map((app) => app.name)).join(", ")}`;
+    return `Waiting for you to connect ${askedAppNames(apps).join(", ")}`;
   }
   const kind = card.kind === "permission" ? card.on : card.kind;
   const status =

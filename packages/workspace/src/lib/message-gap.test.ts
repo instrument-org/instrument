@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ChatReads } from "./chat-reads";
 import { type SessionMessage } from "../schemas/session/message";
+import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
@@ -12,7 +13,7 @@ const HOUR = 60 * 60 * 1000;
 
 describe("detectMessageGap", () => {
   async function setup() {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("mock"));
     const sessionId = StoreId.newSessionId();
 
     await ChatWrites.startSession(chatId, {
@@ -45,8 +46,16 @@ describe("detectMessageGap", () => {
       );
     }
 
-    /** A task finishing, which wakes the chat on the same role. */
-    async function wake(at: Date) {
+    /** A message of one data part, as a wake or a card's answer is. */
+    async function noted(
+      at: Date,
+      part:
+        | {
+            data: SessionMessageDataPart.QuestionAnswerDataPart;
+            type: "data-questionAnswer";
+          }
+        | { data: { events: [] }; type: "data-taskEvent" },
+    ) {
       const messageId = StoreId.newMessageId();
       await ChatWrites.saveMessageWithParts(
         {
@@ -54,14 +63,13 @@ describe("detectMessageGap", () => {
           metadata: { createdAt: at, sessionId },
           parts: [
             {
-              data: { events: [] },
+              ...part,
               metadata: {
                 createdAt: at,
                 id: StoreId.newPartId(),
                 messageId,
                 sessionId,
               },
-              type: "data-taskEvent",
             },
           ],
           role: "user",
@@ -80,8 +88,8 @@ describe("detectMessageGap", () => {
           sentAt,
           sessionId,
         }),
+      noted,
       typed,
-      wake,
     };
   }
 
@@ -115,9 +123,12 @@ describe("detectMessageGap", () => {
   });
 
   it("measures from the user, not from a task that woke it meanwhile", async () => {
-    const { detect, typed, wake } = await setup();
+    const { detect, noted, typed } = await setup();
     await typed(new Date(9 * HOUR));
-    await wake(new Date(30 * HOUR));
+    await noted(new Date(30 * HOUR), {
+      data: { events: [] },
+      type: "data-taskEvent",
+    });
 
     const result = await detect(new Date(31 * HOUR));
 
@@ -125,5 +136,22 @@ describe("detectMessageGap", () => {
       data: { minutes: 22 * 60 },
       type: "data-messageGap",
     });
+  });
+
+  it("measures from the question card the user answered last", async () => {
+    const { detect, noted, typed } = await setup();
+    await typed(new Date(9 * HOUR));
+    await noted(new Date(30.5 * HOUR), {
+      data: {
+        answer: { replies: [{ skipped: true }] },
+        partId: StoreId.newPartId(),
+        questions: ["Where is the spare plug?"],
+      },
+      type: "data-questionAnswer",
+    });
+
+    const result = await detect(new Date(31 * HOUR));
+
+    expect(result).toBeUndefined();
   });
 });

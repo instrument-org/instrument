@@ -3,13 +3,15 @@ import os from "node:os";
 import { type ChatGrant } from "../permissions/rules";
 import { MountedFolder } from "../../schemas/mounted-folder";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { composedPath } from "../host-path";
 import { pathExists } from "../path-exists";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { ChatReads } from "../chat-reads";
+import { indexedByRecords, kept, unkept } from "../workspace-index";
 import { sessionOfChat } from "../record-folders";
 import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
-import { readPermissionSettings } from "../permissions/rules";
+import { readablePermissionSettings } from "../permissions/rules";
 import { outputFolderPath } from "./output-folder";
 import {
   type ListedProject,
@@ -44,7 +46,8 @@ export async function folderReach(
   const isWindow = chatId === WINDOW_ID;
   const folders: MountedFolder.Type[] = [];
   const add = (folder: MountedFolder.Type) => {
-    if (!folders.some((known) => known.path === folder.path)) {
+    const composed = composedPath(folder.path);
+    if (!folders.some((known) => composedPath(known.path) === composed)) {
       folders.push(folder);
     }
   };
@@ -70,9 +73,9 @@ export async function folderReach(
     // chat's own so a name it already uses never moves: a folder's own
     // rule, and the folders of a place of work set to Allowed (Documents,
     // or the drives, which no other folder the chat reaches holds).
-    const settings = await readPermissionSettings();
+    const settings = await readablePermissionSettings();
     const allowed = [
-      ...settings.folders
+      ...(settings?.folders ?? [])
         .filter((folder) => folder.level === "allow")
         .map((folder) => folder.path),
       ...placePaths()
@@ -80,7 +83,7 @@ export async function folderReach(
           (place) =>
             place.id !== "output" &&
             WORK_PLACES.has(place.id) &&
-            settings.places[place.id] === "allow",
+            settings?.places[place.id] === "allow",
         )
         .flatMap((place) =>
           place.paths.map((placePath) => AbsolutePathSchema.parse(placePath)),
@@ -130,13 +133,21 @@ export async function filedProject(
   if (!sessionId) {
     return undefined;
   }
-  const session = await ChatReads.chatSession({ chatId, sessionId });
-  const filed = session.isOk() ? session.value.project : undefined;
-  if (filed === undefined) {
-    return undefined;
-  }
-  return filedAs(await listProjects(), filed);
+  const { project } = await projectSettings(chatId, sessionId, async () => {
+    const session = await ChatReads.chatSession({ chatId, sessionId });
+    return session.isOk()
+      ? kept({ project: session.value.project })
+      : unkept({});
+  });
+  return project === undefined
+    ? undefined
+    : filedAs(await listProjects(), project);
 }
+
+/** Each chat's project setting, kept so what a chat reaches is worked out without reading its transcript. */
+const projectSettings = indexedByRecords<{ project?: string | undefined }>(
+  "chat_projects",
+);
 
 /**
  * The primary folder of the project the chat is filed under, which the
@@ -214,7 +225,7 @@ export function reachedProjectFolders(
 ): string[] {
   return folders.flatMap((folder) => {
     const reached = Object.values(reach).find(
-      (entry) => entry.path === folder.path,
+      (entry) => composedPath(entry.path) === composedPath(folder.path),
     );
     return reached ? [shellPath(reached.path)] : [];
   });

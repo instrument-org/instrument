@@ -3,51 +3,56 @@ import {
   type AgentCompletionNotificationMode,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
-import { shownName, NOTIFICATION_SOUNDS } from "@instrument-org/shared";
-import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
-  FILES_FENCE,
-  MESSAGE_FENCE,
-  parseMessage,
+  shownName,
+  APP_NAME,
+  NOTIFICATION_SOUNDS,
+} from "@instrument-org/shared";
+import {
   type Ask,
-  type StoreId,
-  type ChatId,
-  type DeviceId,
-  type WorkspaceActorRef,
-  type WorkspaceConfig,
-  askTargetName,
-  chatSettles,
-  chatTitle,
-  isInPasswordsPlace,
-  openAsks,
-  siteOf,
-  taskAskOpens,
+  connectAppsTitle,
+  notificationLine,
   settleIsNews,
-  workspaceRouter,
-} from "@instrument-org/workspace/electron";
-import { call, type InferRouterOutputs } from "@orpc/server";
-import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
+} from "@instrument-org/workspace/chats";
+import {
+  type DeviceId,
+  dropOldDeviceNotices,
+  NOTICE_FRESH_MS,
+  writeDeviceNotice,
+} from "@instrument-org/workspace/device";
+import {
+  askTargetName,
+  isInPasswordsPlace,
+  siteOf,
+} from "@instrument-org/workspace/permissions";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
+import {
+  type AgentNews,
+  type HostClient,
+} from "@instrument-org/workspace/workspace-host-protocol";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
-import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { sleep, unique } from "radashi";
+import { app, type BrowserWindow, Notification, powerMonitor } from "electron";
+import { fork } from "radashi";
 
-import { createChatNotifications } from "./chat-notifications";
+import { type KeptNotification } from "../stores/workspace/state";
+import { chatNotifications, isChatInFront } from "./chat-in-front";
+import { type KnownFacts } from "./agent-facts";
+import { type AgentReader } from "./follow-agent";
+import { followHost } from "./follow-host";
+import { noteNotificationUp, putNotificationsBack } from "./kept-notifications";
+import { hostClient, hostClientNow } from "./workspace-host-client";
+import { type HostRunEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
-import { createPhoneNotices } from "./phone-notices";
-
-const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
-const MAX_BUFFERED_COMPLETION_EVENTS = 100;
-const MAX_NOTIFICATION_BODY_LENGTH = 200;
+import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
 
 // Keep notifications reachable until dismissed or clicked so their event
 // handlers stay alive.
 const liveNotifications = new Set<Notification>();
-
-const chatNotifications = createChatNotifications<BrowserWindow>();
 
 /** Notes a chat coming up in a window's tab or going down, which takes its notifications away while that window has the keyboard. */
 export function noteChatOnScreen(
@@ -62,7 +67,8 @@ export function noteChatOnScreen(
 }
 
 /**
- * Chats whose running turn a phone's draft started, until the chat settles.
+ * Chats whose running turn a phone's draft started, until the chat settles
+ * or the run of the workspace's host process ends.
  * The person sent it away from this computer and reads the reply there, so
  * its settling tells of a card this computer has to answer and nothing else.
  */
@@ -78,18 +84,23 @@ export function unmarkTurnFromPhone(id: ChatId) {
   turnsFromPhone.delete(id);
 }
 
+/** A notice another computer's chat left for the one in use. */
+type OtherComputersNotice =
+  Awaited<
+    ReturnType<HostClient["workspace"]["devices"]["notices"]>
+  > extends AsyncIterable<(infer Notice)[]>
+    ? Notice
+    : never;
+
 type Chat = NonNullable<
-  InferRouterOutputs<typeof workspaceRouter>["chats"]["byId"]
+  Awaited<ReturnType<HostClient["workspace"]["chats"]["byId"]>>
 >;
-type Messages = InferRouterOutputs<typeof workspaceRouter>["message"]["list"];
 
 /** A folder card's buttons, in order, with the answer each gives. */
 const FOLDER_BUTTONS = [
   { decision: "allowed", label: "Allow" },
   { decision: "declined", label: "Don’t allow" },
 ] as const;
-
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * The card a notification says a chat waits on, as the person reads it, and
@@ -114,7 +125,7 @@ export function cardNotice(
       : undefined;
   }
   if (ask.kind === "question") {
-    const line = truncated(notificationText(ask.question));
+    const line = notificationLine(ask.question);
     return ask.answerable && line ? { buttons: false, line } : undefined;
   }
   if (ask.kind === "sign-in") {
@@ -156,19 +167,14 @@ export function cardNotice(
 
 /** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
 function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
-  // An app and a further connection of it are a row each, under one name.
-  const names = unique(
-    apps.flatMap(({ hosts, name }) => (hosts === undefined ? [name] : [])),
-  );
+  const connects = apps.filter(({ hosts }) => hosts === undefined);
   const [only] = apps;
-  if (names.length === 0 && only?.hosts !== undefined) {
+  if (connects.length === 0 && only?.hosts !== undefined) {
     return apps.length === 1
       ? sendKeyTitle({ app: only.name, hosts: only.hosts })
       : SEND_KEYS_TITLE;
   }
-  return names.length <= 2
-    ? `Connect ${LIST.format(names)}`
-    : `Connect ${names.length} apps`;
+  return connectAppsTitle(connects);
 }
 
 /** The first card this computer can answer, which the chat waits on. */
@@ -198,7 +204,7 @@ export function cardsAtRest(asks: readonly Ask[]): Ask[] {
  * What a settled chat's notification says: what its turn ended on, under
  * the line of the first card this computer can answer when none of the
  * chat's notifications told of that card already, with whether the card
- * gets its buttons. The card's line alone for a turn that said nothing, and
+ * gets its buttons, or else under the question the reply asks in its words. The card's line alone for a turn that said nothing, and
  * nothing at all for one that also left no such card (a task steered, a
  * note read): that is not a reply, and the person was not waiting on it.
  */
@@ -207,19 +213,32 @@ export function settledNotice({
   body,
   offered,
   platform,
+  question,
 }: {
   asks: readonly Ask[];
   /** The turn's last words. */
   body: string | undefined;
   offered: ReadonlySet<string>;
   platform: NodeJS.Platform;
+  /** What the reply waits on the person for, with no card (`internal.chats.replyQuestion`). */
+  question?: string;
 }):
-  | { body: string; card?: { buttons: boolean; id: string }; subtitle?: string }
+  | {
+      asksInWords?: true;
+      body: string;
+      card?: { buttons: boolean; id: string };
+      subtitle?: string;
+    }
   | undefined {
   const ask = cardToAnswer(asks);
   const notice = ask && !offered.has(ask.id) ? cardNotice(ask) : undefined;
   if (!ask || !notice) {
-    return body === undefined ? undefined : { body };
+    if (body === undefined || question === undefined) {
+      return body === undefined ? undefined : { body };
+    }
+    return platform === "darwin"
+      ? { asksInWords: true, body, subtitle: question }
+      : { asksInWords: true, body: `${question}\n${body}` };
   }
   const card = { buttons: notice.buttons, id: ask.id };
   // macOS puts the card's line over the reply; elsewhere it is the body.
@@ -229,18 +248,22 @@ export function settledNotice({
 }
 
 /**
- * What the person's phone is told of a settled chat: the line of a card it
- * waits on that the phone has not been told of, or else its reply. Nothing
- * for a turn that said nothing and left no such card.
+ * What the person's phone, or the computer they are using, is told of a
+ * settled chat: the line of a card it waits on that neither was told of, or
+ * else its reply, under what the reply asks them where it does. Nothing for a
+ * turn that said nothing and left no such card.
  */
 export function phoneNotice({
   asks,
   body,
+  question,
   told,
 }: {
   asks: readonly Ask[];
   /** The turn's last words. */
   body: string | undefined;
+  /** What the reply waits on the person for, with no card. */
+  question?: string;
   told: ReadonlySet<string>;
 }): { askId?: string; body: string; kind: "done" | "needs-you" } | undefined {
   const ask = cardToAnswer(asks);
@@ -248,13 +271,44 @@ export function phoneNotice({
   if (ask && line !== undefined) {
     return { askId: ask.id, body: line, kind: "needs-you" };
   }
-  return body === undefined ? undefined : { body, kind: "done" };
+  if (body === undefined) {
+    return undefined;
+  }
+  return question === undefined
+    ? { body, kind: "done" }
+    : { body: `${question}\n${body}`, kind: "needs-you" };
+}
+
+/**
+ * Whether the setting has the person told of a chat that finished and needs
+ * nothing of them. A scheduled run says whether it has news: one with none is
+ * told of only under `always`, and one with some even where only chats that
+ * need them are.
+ */
+export function tellsOfFinished(
+  mode: AgentCompletionNotificationMode,
+  hasNews: boolean | undefined,
+): boolean {
+  switch (mode) {
+    case "always": {
+      return true;
+    }
+    case "needs-you": {
+      return hasNews === true;
+    }
+    case "never": {
+      return false;
+    }
+    case "unfocused": {
+      return hasNews !== false;
+    }
+  }
 }
 
 /**
  * What the notification says when only chats that need the person are told
- * of (`needs-you`): what it says otherwise where that tells of a card, or that
- * the chat's turn broke off, which may have left no words. None for a chat
+ * of (`needs-you`): what it says otherwise where that tells of a card or of a
+ * question the reply asks in its words, or that the chat's turn broke off, which may have left no words. None for a chat
  * that finished.
  */
 export function needsYouNotice({
@@ -265,12 +319,93 @@ export function needsYouNotice({
   notice: ReturnType<typeof settledNotice>;
   status: Chat["status"] | undefined;
 }): ReturnType<typeof settledNotice> {
-  if (notice?.card) {
+  if (notice?.card || notice?.asksInWords) {
     return notice;
   }
   return status === "failed" || status === "limited"
     ? { body: "Stopped before it finished" }
     : undefined;
+}
+
+/** The title of a notification whose chat's own could not be read. */
+function fallbackTitle(needsPerson: boolean): string {
+  return needsPerson ? "A chat needs you" : "Chat finished";
+}
+
+/**
+ * What a chat's notification says once a crash of the workspace's host
+ * process cut its turn off: the chat's own line for that end.
+ */
+const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
+
+/**
+ * Tells the person of each chat whose turn a crash of the workspace's host
+ * process cut off, as its settling would have: under the same setting, with
+ * the app in front only for a scheduled run.
+ */
+async function notifyTurnsCutOff({
+  canRevealChat,
+  revealChat,
+  turns,
+}: {
+  canRevealChat: () => boolean;
+  revealChat: (id: ChatId) => void;
+  turns: readonly { id: ChatId; scheduled: boolean; title: string }[];
+}) {
+  if (
+    turns.length === 0 ||
+    !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+  ) {
+    return;
+  }
+  const inFront = await isAppInFront();
+  for (const { id, scheduled, title } of turns) {
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
+      continue;
+    }
+    presentNotification({
+      body: CUT_OFF_BODY,
+      chat: { id, overApp: inFront, run: scheduled },
+      onClick: () => {
+        revealChat(id);
+      },
+      sound: "ask",
+      title,
+    });
+  }
+}
+
+/**
+ * Whether what another computer's chat tells the person is for this one to
+ * show: they are using it, its setting asks for that kind, and the notice
+ * was written since the app started. One that comes when they are not using
+ * it is left alone, since the computer that wrote it tells their phone.
+ */
+function isNoticeForHere({
+  at,
+  hasNews,
+  isInUse,
+  kind,
+  mode,
+  startedAt,
+}: {
+  at: number;
+  hasNews?: boolean;
+  isInUse: boolean;
+  kind: OtherComputersNotice["kind"];
+  mode: AgentCompletionNotificationMode;
+  startedAt: number;
+}): boolean {
+  return (
+    isInUse &&
+    at >= startedAt &&
+    (kind === "needs-you" || tellsOfFinished(mode, hasNews))
+  );
 }
 
 export function shouldShowAgentCompletionNotification({
@@ -301,25 +436,29 @@ export function showAgentCompletionTestNotification() {
     return { supported: false };
   }
   presentNotification({
-    body: "You'll see a notification like this when a task finishes.",
+    body: "You'll see a notification like this when a chat finishes.",
     sound: "done",
     title: "Notifications are on",
   });
   return { supported: true };
 }
 
+/**
+ * Starts the notifications of what the workspace's chats come to, and
+ * answers the reader that shows them. What the person's other computers'
+ * chats say is followed here, on a stream of its own.
+ */
 export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
   onFinished,
   revealChat,
+  whenOtherDevice,
   whenPhone,
-  workspaceConfig,
-  workspaceRef,
 }: {
   /** Whether a click can bring the chat up: a window to bring forward, or one it opens. */
   canRevealChat: () => boolean;
-  /** This computer, which its notices to a phone are filed under. */
+  /** This computer, which its notices to the person's other devices are filed under. */
   deviceId: DeviceId;
   /** Hears each chat that came to rest without anyone stopping it. */
   onFinished: () => void;
@@ -329,11 +468,11 @@ export function startAgentCompletionNotifications({
    * answer that from here would pull every window's machinery in behind them.
    */
   revealChat: (id: ChatId) => void;
+  /** Answers true once a phone or a second computer uses the open workspace. */
+  whenOtherDevice: () => Promise<boolean>;
   /** Answers true once a phone has used the open workspace. */
   whenPhone: () => Promise<boolean>;
-  workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
-}) {
+}): AgentReader {
   /**
    * The cards a notification offered or told of, so no card is put to the
    * person twice: once a task's card has its own notification, the chat's
@@ -345,10 +484,21 @@ export function startAgentCompletionNotifications({
   void whenPhone().then((found) => {
     hasPhone = found;
   });
+  let hasOtherDevice = false;
+  void whenOtherDevice().then((found) => {
+    hasOtherDevice = found;
+    if (found) {
+      dropOldNotices();
+      // For those the last run of the app left still fresh, whose own drop
+      // ended with it.
+      setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
+    }
+  });
   const phoneLog = logger.scope("phoneNotices");
   const phone = createPhoneNotices({
     device: deviceId,
-    isOn: () => hasPhone,
+    hasOtherDevice: () => hasOtherDevice,
+    hasPhone: () => hasPhone,
     log: (line) => {
       phoneLog.info(line);
     },
@@ -365,28 +515,77 @@ export function startAgentCompletionNotifications({
       }
       return !("unavailable" in answer);
     },
-    standingOf: async (id, question) => ({
-      open:
-        question !== undefined &&
-        cardsAtRest(await asksOf(id)).some(
-          (ask) => ask.id === question && cardNotice(ask) !== undefined,
-        ),
-      unread:
-        (await chatOf({ context: { workspaceConfig, workspaceRef }, id }))
-          ?.unread === true,
-    }),
-    whereabouts: async () => ({
-      idleSeconds: powerMonitor.getSystemIdleTime(),
-      inUseElsewhere: await call(
-        workspaceRouter.devices.inUseElsewhere,
-        undefined,
-        { context: { workspaceConfig, workspaceRef } },
-      ),
-      locked: powerMonitor.getSystemIdleState(1) === "locked",
-    }),
+    showElsewhere: async (notice, { hasNews, scheduled }) => {
+      try {
+        await writeDeviceNotice({
+          device: deviceId,
+          devicesDir: mainDevicesFolder().devicesDir,
+          notice: {
+            ...notice,
+            at: Date.now(),
+            ...(hasNews === undefined ? {} : { hasNews }),
+            ...(scheduled && { scheduled }),
+          },
+        });
+        setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
+        return true;
+      } catch (error) {
+        phoneLog.warn("Could not give a notice to another computer", error);
+        return false;
+      }
+    },
+    standingOf: async (id, { cutOff, question }) => {
+      const { internal, workspace } = hostClient();
+      try {
+        const [asks, chat] = await Promise.all([
+          question === undefined ? [] : internal.chats.openAsks({ chatId: id }),
+          workspace.chats.byId({ id }),
+        ]);
+        // No settling marks a chat whose turn was cut off unread, so that
+        // stands until the chat goes on.
+        if (cutOff) {
+          const stands = chat?.working === false;
+          return { open: stands, unread: stands };
+        }
+        return {
+          open:
+            question === undefined ||
+            cardsAtRest(asks).some(
+              (ask) => ask.id === question && cardNotice(ask) !== undefined,
+            ),
+          unread: chat?.unread === true,
+        };
+      } catch (error) {
+        phoneLog.warn("Could not read a chat for its notice", error);
+        return undefined;
+      }
+    },
+    whereabouts: async () => {
+      const { devices } = hostClient().workspace;
+      const [inUseElsewhere, phoneInUse] = await Promise.all([
+        devices.inUseElsewhere(),
+        devices.phoneInUse(),
+      ]);
+      return {
+        idleSeconds: powerMonitor.getSystemIdleTime(),
+        inUseElsewhere,
+        locked: powerMonitor.getSystemIdleState(1) === "locked",
+        phoneInUse,
+      };
+    },
   });
-  /** The cards the phone was told of, as `offered` is for this computer. */
-  const toldPhone = new Set<string>();
+  /** The cards their other devices were told of, as `offered` is for this computer. */
+  const toldAway = new Set<string>();
+
+  /** Takes the notices another computer no longer shows out of this one's file. */
+  function dropOldNotices() {
+    dropOldDeviceNotices({
+      device: deviceId,
+      devicesDir: mainDevicesFolder().devicesDir,
+    }).catch((error: unknown) => {
+      phoneLog.warn("Could not take old notices out of the file", error);
+    });
+  }
 
   /**
    * Tells the person a chat came to rest with what its last turn said. A
@@ -395,64 +594,60 @@ export function startAgentCompletionNotifications({
    * the chat settling is when the reply is news, even with a card waiting on
    * the user beside it. A card it waits on is told by its line, whether or
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
+   * A scheduled run is told of once its check has said whether it has news.
    */
-  async function showNotification(settle: {
-    askedByPhone: boolean;
-    by?: Parameters<typeof settleIsNews>[0]["by"];
-    id: ChatId;
-    sessionId: StoreId.Session;
+  async function showNotification({
+    askedByPhone,
+    chatId: id,
+    fromPhone,
+    lastWords: body,
+    scheduledRun: scheduled,
+    status,
+    title,
+    ...settle
+  }: Extract<AgentNews, { type: "chatSettled" }> & {
+    /** Whether a phone's draft started its turn, which this computer sent. */
+    fromPhone: boolean;
   }) {
-    const { askedByPhone, id, sessionId } = settle;
-    const fromPhone = turnsFromPhone.delete(id);
-    if (!settleIsNews(settle)) {
-      return;
-    }
-    // Asked before any read: the scheduler finishes the run once it has
-    // checked how it went. A run notifies with the app in front too.
-    const scheduled = isScheduledRunUnderWay(id);
-    // Whether the app is in front is asked last, once the reads below are
-    // done: on Windows the answer costs a process start.
+    // Whether the app is in front is asked last: on Windows the answer costs
+    // a process start. A scheduled run notifies with the app in front too.
     const mayShow = canShowAgentCompletionNotification({
       canRevealChat,
       inFront: false,
     });
-    if (!mayShow && !hasPhone) {
+    if (!mayShow && !hasOtherDevice) {
       return;
     }
 
-    const context = { workspaceConfig, workspaceRef };
-
-    let body: string | undefined;
-    try {
-      const messages = await call(
-        workspaceRouter.message.list,
-        { id, sessionId },
-        { context },
-      );
-      body = latestTurnText(messages);
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to read agent response for notification", error);
-    }
-    const asks = cardsAtRest(await asksOf(id));
-    const forPhone = hasPhone
-      ? phoneNotice({ asks, body, told: toldPhone })
+    const asks = cardsAtRest(settle.asks);
+    const wasInFront = isChatInFront(id);
+    const { hasNews, question } = scheduled
+      ? await runNewsOf(id)
+      : { hasNews: undefined, question: await questionOf(id) };
+    const forAway = hasOtherDevice
+      ? phoneNotice({
+          asks,
+          body,
+          ...(question !== undefined && { question }),
+          told: toldAway,
+        })
       : undefined;
-    if (forPhone) {
-      if (forPhone.askId !== undefined) {
-        toldPhone.add(forPhone.askId);
+    if (forAway) {
+      if (forAway.askId !== undefined) {
+        toldAway.add(forAway.askId);
       }
       void phone.offer(
         {
-          body: forPhone.body,
+          body: forAway.body,
           chat: id,
-          kind: forPhone.kind,
-          title: (await chatOf({ context, id }))?.title ?? "Task complete",
+          kind: forAway.kind,
+          title: title ?? fallbackTitle(forAway.kind === "needs-you"),
         },
         {
           fromPhone: askedByPhone || fromPhone,
-          ...(forPhone.askId === undefined ? {} : { question: forPhone.askId }),
+          ...(hasNews !== undefined && { hasNews }),
+          scheduled,
+          ...(forAway.askId === undefined ? {} : { question: forAway.askId }),
         },
       );
     }
@@ -462,26 +657,33 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
+    // They came to the chat while its reply was checked.
+    if (!wasInFront && isChatInFront(id)) {
+      return;
+    }
     const settled = settledNotice({
       asks,
       body,
       offered,
       platform: process.platform,
+      ...(question !== undefined && { question }),
     });
-    const onlyNeedsYou =
-      getWorkspacePreferences().get("agentCompletionNotifications") ===
-      "needs-you";
-    if (settled === undefined && !onlyNeedsYou) {
-      return;
-    }
-    const chat = await chatOf({ context, id });
-    const notice = onlyNeedsYou
-      ? needsYouNotice({ notice: settled, status: chat?.status })
-      : settled;
+    const mode = getWorkspacePreferences().get("agentCompletionNotifications");
+    const notice =
+      settled !== undefined && tellsOfFinished(mode, hasNews)
+        ? settled
+        : hasNews === false || mode === "needs-you"
+          ? needsYouNotice({ notice: settled, status })
+          : undefined;
     if (notice === undefined) {
       return;
     }
     const { card } = notice;
+    const needsPerson =
+      cardToAnswer(asks) !== undefined ||
+      notice.asksInWords === true ||
+      status === "failed" ||
+      status === "limited";
 
     const inFront = await isAppInFront();
     if (
@@ -496,18 +698,27 @@ export function startAgentCompletionNotifications({
     if (card) {
       offered.add(card.id);
     }
+    // A new chat is often named while its reply is checked, so the title is
+    // read as the notification goes up.
+    const titleNow = (await titleOf(id)) ?? title ?? fallbackTitle(needsPerson);
     presentNotification({
       ...(card?.buttons && {
-        actions: folderActions({ askId: card.id, context, id }),
+        actions: folderActions({ askId: card.id, id }),
       }),
       body: notice.body,
-      chat: { id, overApp: inFront, run: scheduled },
+      chat: {
+        ...(card && { askId: card.id }),
+        ...(hasNews !== undefined && { hasNews }),
+        id,
+        overApp: inFront,
+        run: scheduled,
+      },
       onClick: () => {
         revealChat(id);
       },
-      sound: cardToAnswer(asks) ? "ask" : "done",
+      sound: cardToAnswer(asks) || notice.asksInWords ? "ask" : "done",
       ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
-      title: chat?.title ?? "Task complete",
+      title: titleNow,
     });
   }
 
@@ -517,37 +728,33 @@ export function startAgentCompletionNotifications({
    * is done: the card's line, with Allow and Don’t allow on a folder card.
    */
   async function showCardNotification({
-    askId,
-    id,
-  }: {
-    askId: string;
-    id: ChatId;
-  }) {
-    const tellPhone = hasPhone && !toldPhone.has(askId);
+    ask,
+    chatId: id,
+    title = fallbackTitle(true),
+  }: Extract<AgentNews, { type: "taskAsked" }>) {
+    const askId = ask.id;
+    const tellAway = hasOtherDevice && !toldAway.has(askId);
     const mayShow =
       !offered.has(askId) &&
       canShowAgentCompletionNotification({
         canRevealChat,
         inFront: false,
       });
-    if (!mayShow && !tellPhone) {
+    if (!mayShow && !tellAway) {
       return;
     }
-    const ask = (await asksOf(id)).find((one) => one.id === askId);
-    const notice = ask && cardNotice(ask);
+    const notice = cardNotice(ask);
     if (!notice) {
       return;
     }
-    const context = { workspaceConfig, workspaceRef };
-    const chat = await chatOf({ context, id });
-    if (tellPhone) {
-      toldPhone.add(askId);
+    if (tellAway) {
+      toldAway.add(askId);
       void phone.offer(
         {
           body: notice.line,
           chat: id,
           kind: "needs-you",
-          title: chat?.title ?? "Task complete",
+          title,
         },
         { fromPhone: turnsFromPhone.has(id), question: askId },
       );
@@ -567,46 +774,23 @@ export function startAgentCompletionNotifications({
     offered.add(askId);
     presentNotification({
       ...(notice.buttons && {
-        actions: folderActions({ askId, context, id }),
+        actions: folderActions({ askId, id }),
       }),
       body: notice.line,
-      chat: { id, overApp: inFront },
+      chat: { askId, id, overApp: inFront },
       onClick: () => {
         revealChat(id);
       },
       sound: "ask",
-      title: chat?.title ?? "Task complete",
+      title,
     });
-  }
-
-  /** The cards the chat waits on the person for, oldest first. */
-  async function asksOf(id: ChatId): Promise<Ask[]> {
-    try {
-      return await openAsks(id);
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to read the chat's cards for notification", error);
-      return [];
-    }
   }
 
   /**
    * A folder card's buttons, each answering it through the route the
    * card's own button takes, so the chat goes on as if it were clicked.
    */
-  function folderActions({
-    askId,
-    context,
-    id,
-  }: {
-    askId: string;
-    context: {
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
-    };
-    id: ChatId;
-  }) {
+  function folderActions({ askId, id }: { askId: string; id: ChatId }) {
     return {
       labels: FOLDER_BUTTONS.map(({ label }) => label),
       onAction: (index: number) => {
@@ -614,79 +798,295 @@ export function startAgentCompletionNotifications({
         if (!button) {
           return;
         }
-        call(
-          workspaceRouter.permissions.answer,
-          { askId, decision: button.decision, id },
-          { context },
-        ).catch((error: unknown) => {
-          logger
-            .scope("agentCompletionNotifications")
-            .warn("Failed to answer a card from its notification", error);
-        });
+        hostClient()
+          .workspace.permissions.answer({
+            askId,
+            decision: button.decision,
+            id,
+          })
+          .catch((error: unknown) => {
+            logger
+              .scope("agentCompletionNotifications")
+              .warn("Failed to answer a card from its notification", error);
+          });
       },
     };
   }
 
-  /** The chat as the inbox lists it, for the title its reply is filed under. */
-  async function chatOf({
-    context,
-    id,
-  }: {
-    context: {
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
-    };
-    id: ChatId;
-  }): Promise<Chat | undefined> {
+  /** What the chat's reply asks in its words and waits for; none when that can't be told. */
+  async function questionOf(chatId: ChatId): Promise<string | undefined> {
     try {
-      return await call(workspaceRouter.chats.byId, { id }, { context });
+      return await hostClient().internal.chats.replyQuestion({ chatId });
     } catch (error) {
       logger
         .scope("agentCompletionNotifications")
-        .warn("Failed to read the chat for notification", error);
+        .warn("Failed to read what the reply asks for notification", error);
       return undefined;
     }
   }
 
-  async function subscribe() {
-    while (true) {
-      try {
-        for await (const event of chatSettles({
-          maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS,
-        })) {
-          if (event.by === undefined) {
-            onFinished();
-          }
-          await showNotification(event);
-        }
-      } catch (error) {
-        logger
-          .scope("agentCompletionNotifications")
-          .error("Agent completion notification subscription failed", error);
-      }
-
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
+  /** Whether the chat's scheduled run has news and what its reply asks; news where that can't be told. */
+  async function runNewsOf(
+    chatId: ChatId,
+  ): Promise<{ hasNews?: boolean; question?: string }> {
+    try {
+      return await hostClient().internal.schedules.runNews({ chatId });
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to read what a scheduled run has for the person", error);
+      return { hasNews: true };
     }
   }
 
-  async function subscribeToCards() {
-    while (true) {
-      try {
-        for await (const opened of taskAskOpens()) {
-          await showCardNotification(opened);
-        }
-      } catch (error) {
-        logger
-          .scope("agentCompletionNotifications")
-          .error("Card notification subscription failed", error);
-      }
-
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
+  /** The chat's title as it is now, or undefined where no run of the host answers. */
+  async function titleOf(chatId: ChatId): Promise<string | undefined> {
+    try {
+      return await hostClientNow().internal.chats.chatTitle({ chatId });
+    } catch {
+      return undefined;
     }
   }
 
-  void subscribe();
-  void subscribeToCards();
+  /**
+   * Whether the person still has a notification the last quit kept to hear
+   * of, under the setting as it is now: the card it told of is still open,
+   * or its chat is still unread. Not one of a chat that is gone.
+   */
+  async function stillStands(one: KeptNotification) {
+    if (
+      !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+    ) {
+      return false;
+    }
+    const host = hostClient();
+    const id = ChatIdSchema.parse(one.chat);
+    const chat = await host.workspace.chats.byId({ id });
+    if (!chat) {
+      return false;
+    }
+    if (one.askId !== undefined) {
+      const asks = await host.internal.chats.openAsks({ chatId: id });
+      return cardsAtRest(asks).some(
+        (ask) => ask.id === one.askId && cardNotice(ask) !== undefined,
+      );
+    }
+    const onlyNeedsYou =
+      getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you";
+    return (
+      chat.unread &&
+      (!onlyNeedsYou ||
+        one.needsYou ||
+        chat.status === "failed" ||
+        chat.status === "limited")
+    );
+  }
+
+  /** Puts back the notifications the last quit kept, quietly, as live ones. */
+  function putKeptBack() {
+    void putNotificationsBack({
+      show: (one) => {
+        const chat = ChatIdSchema.parse(one.chat);
+        const noteGone = noteNotificationUp(one, {
+          click: () => {
+            noteGone();
+            forget();
+            revealChat(chat);
+          },
+        });
+        const forget = chatNotifications.add(chat, {
+          close: () => {
+            noteGone();
+            Notification.remove(one.id);
+          },
+          overApp: false,
+          run: one.run,
+        });
+      },
+      stands: stillStands,
+    });
+  }
+
+  /** When the workspace's host process last ended, in epoch ms. */
+  let hostEndedAt = 0;
+  /**
+   * When the last end of the host process that cut off a turn of each chat
+   * was, for the ones told of then, or not to be told of. What a later run
+   * finds cut off from before that end is no news, a message still unanswered
+   * behind the reply it cut off included.
+   */
+  const cutOffDealtWith = new Map<ChatId, number>();
+  /** The same of the person's phone, which is told of the turns it started or asked for. */
+  const cutOffDealtWithOnPhone = new Map<ChatId, number>();
+  /** Chats whose turn a phone's draft was starting as a crash came, which the workspace had not said were at work. */
+  const unheardFromPhone = new Set<ChatId>();
+
+  /** Tells the person's phone that a crash of the host process cut a chat's turn off. */
+  function tellPhoneCutOff({
+    id,
+    scheduled,
+    title,
+  }: {
+    id: ChatId;
+    scheduled: boolean;
+    title: string;
+  }) {
+    void phone.offer(
+      { body: CUT_OFF_BODY, chat: id, kind: "needs-you", title },
+      { cutOff: true, fromPhone: true, scheduled },
+    );
+  }
+
+  /**
+   * Tells of the chats the workspace last said were at work, at once, since
+   * the next run may be long in coming, after an end that cut them off: on
+   * the phone alone for one that a phone's draft had at work.
+   */
+  function hostEnded(
+    { atWork, schedules }: KnownFacts,
+    { cutOff }: HostRunEnd,
+  ) {
+    hostEndedAt = Date.now();
+    const turns = atWork.chats.map(({ id, title }) => ({
+      id,
+      scheduled: schedules.underWay.some(({ chatId }) => chatId === id),
+      title,
+    }));
+    const atWorkIds = new Set(turns.map(({ id }) => id));
+    for (const id of new Set([...atWorkIds, ...turnsFromPhone])) {
+      if (cutOff && !atWorkIds.has(id)) {
+        // Told of once the next run finds it, by its title.
+        unheardFromPhone.add(id);
+        continue;
+      }
+      cutOffDealtWith.set(id, hostEndedAt);
+      if (!cutOff || turnsFromPhone.has(id)) {
+        cutOffDealtWithOnPhone.set(id, hostEndedAt);
+      }
+    }
+    if (cutOff) {
+      const [fromPhone, fromHere] = fork(turns, ({ id }) =>
+        turnsFromPhone.has(id),
+      );
+      for (const turn of fromPhone) {
+        tellPhoneCutOff(turn);
+      }
+      void notifyTurnsCutOff({ canRevealChat, revealChat, turns: fromHere });
+    }
+    turnsFromPhone.clear();
+  }
+
+  /**
+   * Tells of a turn a run found cut off that the workspace had not said was
+   * at work: the end came between its message and the facts. The phone hears
+   * then too of one it asked this computer for, which only the run that
+   * found it could say.
+   */
+  async function notifyFoundCutOff({
+    askedByPhone,
+    at,
+    chatId: id,
+    scheduledRun: scheduled,
+    title,
+  }: Extract<AgentNews, { type: "turnCutOff" }>) {
+    const isDraftFromPhone = unheardFromPhone.delete(id);
+    if (
+      (askedByPhone || isDraftFromPhone) &&
+      at.getTime() > (cutOffDealtWithOnPhone.get(id) ?? 0)
+    ) {
+      cutOffDealtWithOnPhone.set(id, hostEndedAt);
+      tellPhoneCutOff({ id, scheduled, title });
+    }
+    if (at.getTime() <= (cutOffDealtWith.get(id) ?? 0)) {
+      return;
+    }
+    cutOffDealtWith.set(id, hostEndedAt);
+    if (isDraftFromPhone) {
+      return;
+    }
+    await notifyTurnsCutOff({
+      canRevealChat,
+      revealChat,
+      turns: [{ id, scheduled, title }],
+    });
+  }
+
+  const startedAt = Date.now();
+  /** The other computers' notices looked at, shown or not. */
+  const heard = new Set<string>();
+
+  /**
+   * Shows what another computer's chat tells the person while they are
+   * using this one (`isNoticeForHere`), as a chat of its own would be shown.
+   */
+  async function showOtherComputersNotice({
+    at,
+    body,
+    chat,
+    device,
+    hasNews,
+    kind,
+    scheduled = false,
+    title,
+  }: OtherComputersNotice) {
+    const key = `${device} ${at} ${chat}`;
+    if (heard.has(key)) {
+      return;
+    }
+    heard.add(key);
+    if (
+      !isNoticeForHere({
+        at,
+        ...(hasNews !== undefined && { hasNews }),
+        isInUse:
+          powerMonitor.getSystemIdleState(AWAY_AFTER_SECONDS) === "active",
+        kind,
+        mode: getWorkspacePreferences().get("agentCompletionNotifications"),
+        startedAt,
+      })
+    ) {
+      return;
+    }
+    phoneLog.info(`${kind} notice of another computer's chat came here`);
+    const inFront = await isAppInFront();
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
+      return;
+    }
+    presentNotification({
+      body,
+      chat: {
+        ...(hasNews !== undefined && { hasNews }),
+        id: chat,
+        overApp: inFront,
+        run: scheduled,
+      },
+      onClick: () => {
+        revealChat(chat);
+      },
+      sound: kind === "done" ? "done" : "ask",
+      title,
+    });
+  }
+
+  followHost(
+    (host, signal) => host.workspace.devices.notices(undefined, { signal }),
+    {
+      each: async (notices) => {
+        for (const notice of notices) {
+          await showOtherComputersNotice(notice);
+        }
+      },
+      what: "the notices of the person's other computers",
+    },
+  );
+  putKeptBack();
+  app.on("did-resign-active", putKeptBack);
   app.on("browser-window-focus", (_event, window) => {
     chatNotifications.windowFocused(window);
   });
@@ -695,60 +1095,72 @@ export function startAgentCompletionNotifications({
       chatNotifications.windowClosed(window);
     });
   });
-}
-
-/**
- * The last thing a turn said, from its text parts in order: the last that
- * still reads as something once its fences and Markdown go, so a preamble
- * before the work ("I'll compare the transcripts") gives way to the answer.
- */
-export function finalReplyText(texts: string[]): string | undefined {
-  const text = texts.map(notificationText).findLast((said) => said.length > 0);
-
-  return text === undefined ? undefined : truncated(text);
-}
-
-/** Text cut to the length a notification's body runs to, ending in an ellipsis when cut. */
-function truncated(text: string): string {
-  return text.length > MAX_NOTIFICATION_BODY_LENGTH
-    ? `${text.slice(0, MAX_NOTIFICATION_BODY_LENGTH).trimEnd()}…`
-    : text;
-}
-
-/**
- * A reply as a notification reads it: a files fence is a list of paths for
- * the app to draw as cards, so it goes; a message fence reads as the message
- * under its headers; and the rest loses its Markdown, since a notification
- * renders none, and its line breaks.
- */
-export function notificationText(reply: string): string {
-  const words = reply
-    .replaceAll(FILES_FENCE, "")
-    .replaceAll(MESSAGE_FENCE, (...match: unknown[]) => {
-      const groups = match.at(-1) as { body?: string }; // named groups of MESSAGE_FENCE
-      return parseMessage(groups.body ?? "").body;
-    });
-  return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
+  return {
+    ended: hostEnded,
+    news: async (news) => {
+      if (news.type === "taskAsked") {
+        await showCardNotification(news);
+        return;
+      }
+      if (news.type === "turnCutOff") {
+        await notifyFoundCutOff(news);
+        return;
+      }
+      if (news.type !== "chatSettled") {
+        return;
+      }
+      const fromPhone = turnsFromPhone.delete(news.chatId);
+      unheardFromPhone.delete(news.chatId);
+      if (news.by === undefined) {
+        onFinished();
+      }
+      if (settleIsNews(news)) {
+        // Not awaited: the check of one chat's reply never holds another's.
+        void showNotification({ ...news, fromPhone }).catch(
+          (error: unknown) => {
+            logger
+              .scope("agentCompletionNotifications")
+              .error("Failed to notify of a chat that settled", error);
+          },
+        );
+      }
+    },
+    what: "the notifications of chats",
+  };
 }
 
 /**
  * Tells the person a chat's scheduled run stopped short of what its schedule
- * is for, after nudging it on didn't help.
+ * is for: nudging it on didn't help, the host process ended under it twice,
+ * or a turn of it could not start (`notStarted`). Where only chats that need the person are told of, a turn
+ * that could not start is left to the chat's settling, which tells of it as
+ * of any turn that broke off (`needsYouNotice`).
  */
-export async function notifyRunStalled({
+export async function notifyRunStopped({
+  ended,
   id,
   revealChat,
 }: {
+  ended: "notStarted" | "stalled";
   id: ChatId;
   revealChat: (id: ChatId) => void;
 }) {
+  if (
+    ended === "notStarted" &&
+    getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you"
+  ) {
+    return;
+  }
   const inFront = await isAppInFront();
   if (
     !canShowAgentCompletionNotification({ canRevealChat: () => true, inFront })
   ) {
     return;
   }
-  const title = await chatTitle(id).catch(() => undefined);
+  const title = await hostClient()
+    .internal.chats.chatTitle({ chatId: id })
+    .catch(() => undefined);
   presentNotification({
     body: "Scheduled run stopped before it finished",
     chat: { id, overApp: inFront, run: true },
@@ -785,27 +1197,6 @@ function canShowAgentCompletionNotification({
   });
 }
 
-/**
- * What a chat's turn ended on: the last words among the assistant messages
- * since the last thing that woke it, since a turn is one message per step and
- * its last step may only act. Nothing when the turn only acted.
- */
-function latestTurnText(messages: Messages): string | undefined {
-  const turnStart = messages.findLastIndex(
-    (message) => message.role === "user",
-  );
-  return finalReplyText(
-    messages
-      .slice(turnStart + 1)
-      .filter((message) => message.role === "assistant")
-      .flatMap((message) =>
-        message.parts.flatMap((part) =>
-          part.type === "text" ? [part.text] : [],
-        ),
-      ),
-  );
-}
-
 function presentNotification({
   actions,
   body,
@@ -821,9 +1212,16 @@ function presentNotification({
   /**
    * The chat it is about, whether the app was in front as it went up, and
    * whether it is about a scheduled run, which takes the place of the chat's
-   * earlier run's (`createChatNotifications`).
+   * earlier run's (`createChatNotifications`), whether that run has news, and
+   * the card it tells of.
    */
-  chat?: { id: ChatId; overApp: boolean; run?: boolean };
+  chat?: {
+    askId?: string;
+    hasNews?: boolean;
+    id: ChatId;
+    overApp: boolean;
+    run?: boolean;
+  };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -842,6 +1240,34 @@ function presentNotification({
     title,
   });
   liveNotifications.add(notification);
+  const gone = () => {
+    liveNotifications.delete(notification);
+    noteGone?.();
+    forget?.();
+  };
+  const click = () => {
+    gone();
+    onClick?.();
+  };
+  const action = (index: number) => {
+    gone();
+    actions?.onAction(index);
+  };
+  const noteGone = chat
+    ? noteNotificationUp(
+        {
+          askId: chat.askId,
+          body,
+          chat: chat.id,
+          id: notification.id,
+          needsYou: sound === "ask" || chat.hasNews === true,
+          run: chat.run === true,
+          subtitle,
+          title,
+        },
+        { action, click },
+      )
+    : undefined;
   const forget = chat
     ? chatNotifications.add(chat.id, {
         close: () => {
@@ -851,16 +1277,10 @@ function presentNotification({
         ...(chat.run === true && { run: true }),
       })
     : undefined;
-  notification.once("click", () => {
-    liveNotifications.delete(notification);
-    forget?.();
-    onClick?.();
-  });
+  notification.once("click", click);
   if (actions) {
     notification.once("action", ({ actionIndex }) => {
-      liveNotifications.delete(notification);
-      forget?.();
-      actions.onAction(actionIndex);
+      action(actionIndex);
     });
   }
   notification.on("close", ({ reason }) => {
@@ -869,8 +1289,7 @@ function presentNotification({
     if (reason === "timedOut") {
       return;
     }
-    liveNotifications.delete(notification);
-    forget?.();
+    gone();
   });
   notification.show();
 }

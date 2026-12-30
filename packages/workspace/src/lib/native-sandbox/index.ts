@@ -1,19 +1,18 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import {
-  getWorkspaceConfig,
-  hasWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { programsWithoutSandbox } from "./programs-without-sandbox";
 import {
   bwrapAvailable,
   bwrapCommand,
   bwrapInstalled,
   bwrapState,
 } from "./bwrap";
+import { holdInPlace, movablePlaces } from "./held-folders";
 import { type MxcCommand, mxcLaunch, mxcPolicyFor, mxcState } from "./mxc";
 import { recordProgramStart } from "../shell-commands/command-runs";
+import { PERMISSIONS_UNREAD } from "../permissions/permissions-file";
 import { currentReach, type NativeReach } from "./reach";
 import { seatbeltAvailable, seatbeltCommand, seatbeltState } from "./seatbelt";
 
@@ -70,24 +69,18 @@ export function simulateSandboxOff(off: SandboxOff | undefined): void {
   simulatedOff = off;
 }
 
-/**
- * Records the person's choice to let native commands run with no sandbox on
- * this computer where none holds them, which every later command reads.
- */
-export function allowProgramsWithoutSandbox(allowed: boolean): void {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    programsWithoutSandbox: allowed,
-  });
-}
-
-export function nativeSandboxOff(): SandboxOff | undefined {
+/** `hasStarted` is whether the workspace has (the call context's). */
+export function nativeSandboxOff({
+  hasStarted,
+}: {
+  hasStarted: boolean;
+}): SandboxOff | undefined {
   if (simulatedOff) {
     return simulatedOff;
   }
   // Before the workspace starts nothing runs a command, and the probes read
-  // its config.
-  if (!hasWorkspaceConfig()) {
+  // its places.
+  if (!hasStarted) {
     return undefined;
   }
   const states = [seatbeltState(), bwrapState(), mxcState()];
@@ -115,20 +108,26 @@ export function nativeCommandsSandboxed(): boolean {
     currentReach() !== undefined &&
     (seatbeltAvailable() ||
       bwrapAvailable() ||
-      (mxcState() === "works" && Boolean(getWorkspaceConfig().mxcExecPath)))
+      (mxcState() === "works" && Boolean(workspacePlaces().mxcExecPath)))
   );
 }
 
 /**
  * Thrown in place of running a command with no sandbox, where none holds
  * native commands here and the person has not chosen to run them without
- * one.
+ * one, or whether they have, or the rules a sandbox would hold it to, was not
+ * read.
  */
 export class NativeSandboxUnavailableError extends Error {
-  constructor(file: string) {
-    super(
-      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and Instrument runs none without one unless the person allows it. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
-    );
+  constructor(
+    file: string,
+    why = `no sandbox holds programs to the permission settings on this computer, and ${
+      programsWithoutSandbox() === false
+        ? "Instrument runs none without one unless the person allows it"
+        : "Instrument could not read whether the person allows them without one, so it runs none"
+    }. Settings › Permissions says why and has the switch, which only they can turn on. Don't look for another way to run it. The shell's own commands and your file tools still work.`,
+  ) {
+    super(`${path.basename(file)} did not run: ${why}`);
     this.name = "NativeSandboxUnavailableError";
   }
 }
@@ -203,6 +202,9 @@ function wrap(
   if (!reach || (path.isAbsolute(file) && !existsSync(file))) {
     return unwrapped;
   }
+  if (reach.rules.unread) {
+    throw new NativeSandboxUnavailableError(file, PERMISSIONS_UNREAD);
+  }
   const seatbelt = seatbeltState();
   if (seatbelt === "works") {
     return { ...seatbeltCommand(reach, file, args), kind: "sandboxed", reach };
@@ -214,12 +216,12 @@ function wrap(
   // No sandbox holds it: it runs only where the person chose that, and on
   // Windows, which Settings says has none until MXC can hold it.
   const runsAnyway =
-    getWorkspaceConfig().programsWithoutSandbox === true ||
+    programsWithoutSandbox() === true ||
     (process.platform === "win32" && !failed);
   if (failed && !runsAnyway) {
     throw new NativeSandboxUnavailableError(file);
   }
-  const mxcExec = getWorkspaceConfig().mxcExecPath;
+  const mxcExec = workspacePlaces().mxcExecPath;
   if (mxc === "works" && mxcExec) {
     return {
       argv: [file, ...args],
@@ -261,4 +263,23 @@ export function launchNative(
   return spawned.kind === "mxc"
     ? mxcLaunch(spawned, context)
     : { args: spawned.args, file: spawned.file };
+}
+
+/**
+ * Holds the places a program just started under MXC may not open, or not
+ * change, where they are until it ends (`holdInPlace`). Seatbelt and bubblewrap refuse the rename
+ * themselves. Called in the turn of the spawn, before the launcher can have
+ * started the program.
+ */
+export function holdPlacesFor(
+  spawned: WrappedCommand,
+  child: {
+    once: (event: "close", listener: () => void) => unknown;
+    pid?: number | undefined;
+  },
+): void {
+  // A program that did not start may never say it closed.
+  if (spawned.kind === "mxc" && child.pid !== undefined) {
+    child.once("close", holdInPlace(movablePlaces(spawned.filesystem)));
+  }
 }

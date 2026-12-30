@@ -5,6 +5,10 @@ import path from "node:path";
 import { withResolvers } from "radashi";
 
 import { hasKeyring } from "./keyring";
+import {
+  copyUnreadable,
+  removeUnreadableCopies,
+} from "@instrument-org/workspace/launch";
 
 /**
  * How every key store in a workspace's `keys/` folder is written: plain JSON
@@ -105,8 +109,19 @@ export async function readSealed(text: string): Promise<string> {
   return result;
 }
 
+/**
+ * The JSON a key file with no store here holds, decrypted as it is asked for.
+ * Rejects for one that can't be decrypted, or with no keyring open.
+ */
+export async function readKeyFileText(text: string): Promise<string> {
+  if (!isKeyringOpen) {
+    throw new Error("Encryption is not available");
+  }
+  return await readSealed(text);
+}
+
 /** `json` encrypted, or undefined where there is no keyring to encrypt with (a Linux desktop without one, or CI). */
-async function seal(json: string): Promise<string | undefined> {
+export async function seal(json: string): Promise<string | undefined> {
   if (is.dev) {
     return json;
   }
@@ -134,41 +149,11 @@ export function decodeKeyFile(value: string): string {
   return json;
 }
 
-/** What the person is told when a key or sign-in can't be kept. */
-export const KEYS_NOT_SAVABLE =
-  "Your computer’s keyring isn’t available, so Instrument can’t save this. Unlock it, then try again.";
+export { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 
 /** Whether there is a keyring to encrypt a key file with. */
 export function canSaveKeys(): boolean {
   return isKeyringOpen;
-}
-
-/**
- * Throws when a change to the key store `name` in `dir` would be lost, for a
- * store that says so rather than keep the change until the app quits. A
- * removal (`removes`) is lost only where a file holds something to remove.
- */
-export function requireSavableKeys({
-  dir,
-  name,
-  removes = false,
-}: {
-  dir: () => string;
-  name: string;
-  removes?: boolean;
-}): void {
-  if (canSaveKeys()) {
-    return;
-  }
-  if (removes) {
-    const file = fs.statSync(path.join(dir(), keyFileName(name)), {
-      throwIfNoEntry: false,
-    });
-    if (file === undefined || file.size === 0) {
-      return;
-    }
-  }
-  throw new Error(KEYS_NOT_SAVABLE);
 }
 
 /**
@@ -234,7 +219,6 @@ export function keyFileWriter({
     const json = JSON.stringify(value);
     const encoded = is.dev ? json : sealed.get(json);
     if (encoded !== undefined) {
-      setAsideUndecodable(path.join(dir(), keyFileName(name)), log);
       return encoded;
     }
     // A store opening its file writes its defaults before anything is set.
@@ -247,7 +231,7 @@ export function keyFileWriter({
     } catch (error) {
       // A file that is there but failed to read (busy, no permission) is
       // still the keys a launch with the keyring wrote, and answering empty
-      // would write over them. conf's own read throws the same way.
+      // would write over them.
       if (
         error instanceof Error &&
         "code" in error &&
@@ -265,51 +249,15 @@ export function keyFileWriter({
 const KEPT_VALUES = 8;
 
 /**
- * Copies `file` to `<file>.unreadable-<ms>` when it holds something this
- * launch can't decode, before a write replaces it. A file encrypted under a
- * keyring this launch doesn't reach (a Linux session that came up on another
- * secret store) decodes again on a later launch, and the copy is then the
- * only place its other keys and sign-ins are.
- */
-function setAsideUndecodable(
-  file: string,
-  log: { error: (...data: unknown[]) => void },
-): void {
-  let text: string;
-  try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
-    text = fs.readFileSync(file, "utf8");
-  } catch {
-    return;
-  }
-  if (text === "") {
-    return;
-  }
-  try {
-    JSON.parse(decodeKeyFile(text));
-    return;
-  } catch {
-    // Undecodable: kept below.
-  }
-  const aside = `${file}.unreadable-${Date.now().toString()}`;
-  try {
-    // oxlint-disable-next-line studio/no-sync-write, studio/no-sync-content-read -- a store's serialize is synchronous, the keys folder is in this computer's machine folder, never a synced one, and this runs only on a save over a key file that can't be decoded
-    fs.copyFileSync(file, aside);
-    log.error(`Kept a key file that can't be decoded as ${aside}`);
-  } catch (error) {
-    log.error(`Could not keep the undecodable key file ${file}`, error);
-  }
-}
-
-/**
  * A key store's `deserialize`: `parse` reads the decoded JSON, and a file
- * that can't be decoded or parsed answers `fallback()`, empty. The store
- * answers from memory while its file is unchanged (`stores/store.ts`), and
- * a failed file is also remembered by its contents, for a read that memory
- * does not answer: the failure is logged once, with `lost` (what the person finds
- * missing) in the line, and the same contents answer `fallback()` without
- * being decrypted again until the file changes, which saving to the store
- * (signing in again, adding the key again) does.
+ * that can't be decoded or parsed throws, for the store (`stores/store.ts`) to
+ * answer its defaults and copy the file aside before a save replaces it. A
+ * file encrypted under a keyring this launch doesn't reach (a Linux session
+ * that came up on another secret store) decodes again on a later launch, and
+ * the copy is then the only place its other keys and sign-ins are. The failure
+ * is logged once for the same contents, with `lost` (what the person finds
+ * missing) in the line. An empty file, and any file until the keyring is open,
+ * answers `fallback()`: neither says the file is damaged.
  */
 export function keyFileDeserializer<T>({
   fallback,
@@ -329,59 +277,94 @@ export function keyFileDeserializer<T>({
   let unreadable: string | undefined;
   return (value) => {
     // An empty file is a store that has had nothing set.
-    if (value === unreadable || (value === "" && isKeyringOpen)) {
+    if (value === "" && isKeyringOpen) {
       return fallback();
     }
     try {
       return parse(JSON.parse(decodeKeyFile(value)));
     } catch (error) {
-      // Until the keyring is open no file can be decrypted, so only a failure
-      // with it open says the file itself is unreadable.
-      if (isKeyringOpen) {
-        unreadable = value;
+      if (value !== unreadable) {
+        log.error(
+          `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
+          error,
+        );
       }
-      log.error(
-        `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
-        error,
-      );
-      return fallback();
+      if (!isKeyringOpen) {
+        return fallback();
+      }
+      unreadable = value;
+      throw error;
     }
   };
 }
 
 /**
- * Writes an encrypted file that has no store. The last call wins: one still
- * being encrypted when another starts writes nothing. Undefined removes the
- * file, at once. Answers whether the file is as asked; with no keyring it is
- * left as it is.
+ * An encrypted file that has no store. A file whose contents would not read
+ * (`keepUnread`) may read again on a later launch, as when the keychain was
+ * refused in this one, so it stays until there is something to write in its
+ * place, and a copy of it after that.
  */
-export function sealedFile(): (
-  file: string,
-  json: string | undefined,
-) => Promise<boolean> {
+export function sealedFile(log: { error: (...data: unknown[]) => void }): {
+  /** Removes the file and every copy kept of it, read or not, at once: for what the person asked to be cleared. Logs what would not go. */
+  clear: (file: string) => void;
+  /** Says the file on disk would not read, for what is written after. */
+  keepUnread: () => void;
+  /**
+   * Writes the file. The last call wins: one still being encrypted when
+   * another starts writes nothing. Undefined removes the file, at once.
+   * Answers whether the file is as asked; with no keyring it is left as it is.
+   */
+  write: (file: string, json: string | undefined) => Promise<boolean>;
+} {
   let latest = 0;
-  return async (file, json) => {
-    latest += 1;
-    const write = latest;
-    if (json === undefined) {
-      fs.rmSync(file, { force: true });
-      return true;
-    }
-    const text = await seal(json);
-    if (text === undefined || write !== latest) {
-      return false;
-    }
-    const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    try {
-      await fs.promises.writeFile(temporary, text, { mode: 0o600 });
-      if (write !== latest) {
+  let isUnread = false;
+  return {
+    clear: (file) => {
+      latest += 1;
+      isUnread = false;
+      try {
+        fs.rmSync(file, { force: true });
+        removeUnreadableCopies(file);
+      } catch (error) {
+        log.error(`Could not clear ${file}`, error);
+      }
+    },
+    keepUnread: () => {
+      isUnread = true;
+    },
+    write: async (file, json) => {
+      latest += 1;
+      const write = latest;
+      if (json === undefined) {
+        if (isUnread) {
+          return false;
+        }
+        fs.rmSync(file, { force: true });
+        return true;
+      }
+      const text = await seal(json);
+      if (text === undefined || write !== latest) {
         return false;
       }
-      fs.renameSync(temporary, file);
-      return true;
-    } finally {
-      await fs.promises.rm(temporary, { force: true });
-    }
+      const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
+      await fs.promises.mkdir(path.dirname(file), { recursive: true });
+      try {
+        await fs.promises.writeFile(temporary, text, {
+          flush: true,
+          mode: 0o600,
+        });
+        if (write !== latest) {
+          return false;
+        }
+        if (isUnread) {
+          copyUnreadable(file);
+          isUnread = false;
+        }
+        fs.renameSync(temporary, file);
+        return true;
+      } finally {
+        await fs.promises.rm(temporary, { force: true });
+      }
+    },
   };
 }

@@ -17,12 +17,29 @@ import {
   SimulatedComputer,
 } from "./simulated-computer";
 import { SimulatedFiles } from "./simulated-files";
-import { isKnownTrashRace, type Problem } from "./known-trash-races";
+import {
+  isKnownTrashRace,
+  isOfChatMovedAside,
+  type Problem,
+} from "./known-trash-races";
+import {
+  type ArchivedLine,
+  archivedIn,
+  deletionProblem,
+  marksIn,
+  type NotedDelete,
+  sharingNumbers,
+  readsIn,
+  unreadOfGone,
+} from "./deletion-check";
 
 /**
  * One round: two computers share a workspace folder, a seed picks what happens
  * on them and in what order every file operation of it lands, and then all
- * goes quiet and both must have the same chats with everything said in them.
+ * goes quiet and both must have the same chats with everything said in them,
+ * a chat deleted exactly when some delete had read all of it
+ * (`deletion-check.ts`), and, in the rounds whose computers remove what was
+ * deleted, nothing left anywhere of one that is.
  */
 
 const CHATS = ["2026-12-01-trip-plans-7k3q", "2026-12-02-garden-9x2m"].map(
@@ -33,9 +50,11 @@ const CHATS = ["2026-12-01-trip-plans-7k3q", "2026-12-02-garden-9x2m"].map(
 const TROUBLES = [
   "clocks apart",
   "crashes",
+  "deletes",
   "evicted files",
   "folder lost",
   "other builds",
+  "removals",
   "trash",
 ] as const;
 type Trouble = (typeof TROUBLES)[number];
@@ -43,10 +62,15 @@ type Trouble = (typeof TROUBLES)[number];
 /** A round this long finds what one of half its steps does not. */
 const MOST_STEPS = 30;
 
+/** How long each computer is left alone at a time as all goes quiet: with removals, long enough that a day is over for each. */
+const QUIET_S = { removing: ms("7 hours") / 1000, still: ms("2 hours") / 1000 };
+
 /** Enough looks and sends by each computer in turn for everything written to reach the other and come back. */
 const TURNS_UNTIL_EVEN = 4;
 
 const STEPS = [
+  "archive",
+  "delete",
   "die",
   "evict",
   "folder back",
@@ -56,6 +80,8 @@ const STEPS = [
   "older build",
   "open",
   "put back",
+  "put back from trash",
+  "remove",
   "rename",
   "say",
   "send",
@@ -69,17 +95,21 @@ interface RoundTurn {
   computer: SimulatedComputer;
   /** How it ended, by its app; none where that never got to write one. */
   how?: TurnOutcome;
+  /** A delete began to stop it, so whether its end is written is for that to say. */
+  isStopping?: true;
   /** Which launch of the app it ran in. */
   launch: number;
   message: StoreId.Message;
-  /** Its app ended as it wrote the begin or the end, so either is in its log or not. */
+  /** The begin or the end is being written, or its app ended as it was or a delete stopped it then, so how it reads is not known. */
   isUnsure: boolean;
 }
 
 export interface RoundResult {
+  /** Of the chats deleted by a mark, how many were gone for good as all went quiet, how many were still deleted, and how many were listed again. */
+  deletes: { removed: number; stood: number; undone: number };
   /** What broke that no known limit explains, each in plain words. */
   broken: string[];
-  /** What broke as `known-trash-races.ts` says it may. */
+  /** What broke as `known-trash-races.ts` or `deletion-check.ts` says it may. */
   known: string[];
   /** How many file operations it took. */
   operations: number;
@@ -106,6 +136,7 @@ export async function runRound(
 
 class Round {
   readonly result: RoundResult = {
+    deletes: { removed: 0, stood: 0, undone: 0 },
     broken: [],
     known: [],
     operations: 0,
@@ -113,8 +144,20 @@ class Round {
   };
   readonly #chats: ChatId[];
   readonly #computers: SimulatedComputer[];
+  /** The lines that said each chat was archived or not, as each was written. */
+  readonly #archived = new Map<ChatId, ArchivedLine[]>();
+  /** What was said to keep each chat listed until a delete had read it, as `readsIn` names it. */
+  readonly #keeps = new Map<ChatId, Set<string>>();
+  /** The marks in each chat as a computer purged it, as `marksIn` names them. */
+  readonly #purged = new Map<ChatId, Set<string>>();
+  /** The deletes made by a mark, by chat. */
+  readonly #deletes = new Map<ChatId, NotedDelete[]>();
   readonly #files: SimulatedFiles;
   readonly #folderDir: string;
+  /** The messages an older build wrote straight into the workspace folder. */
+  readonly #fromOlderBuild = new Set<string>();
+  /** The messages and put backs written after a message an older build put straight into the workspace folder, whose lines can share a number with it. */
+  readonly #besideOlderBuild = new Set<string>();
   /** While the workspace folder is lost, the chats each computer listed as it went. */
   #listedAsLost: ReadonlyMap<SimulatedComputer, readonly ChatId[]> | undefined;
   /** How often each kind of step comes, in this round. */
@@ -122,7 +165,12 @@ class Round {
   readonly #putBack: () => void;
   readonly #putBackChats = new Set<ChatId>();
   readonly #random: Random;
-  /** The messages the app said it took, by chat. */
+  /** Where each message was said, and in which launch of the app, whether it took it or not. */
+  readonly #saidBy = new Map<
+    string,
+    { chat: ChatId; computer: SimulatedComputer; launch: number }
+  >();
+  /** The messages, deletes and put backs the app said it took, by chat. */
   readonly #said = new Map<ChatId, Set<string>>();
   #seconds = 0;
   /** Chats with a session, so with records to look for. */
@@ -131,6 +179,8 @@ class Round {
   readonly #troubles: ReadonlySet<Trouble>;
   /** The turns begun in each chat, oldest first. */
   readonly #turns = new Map<ChatId, RoundTurn[]>();
+  /** Each time the person unarchived a chat, as `readsIn` names it. */
+  readonly #unarchives = new Set<string>();
   #written = 0;
 
   constructor(random: Random, root: string) {
@@ -141,6 +191,9 @@ class Round {
     this.#folderDir = path.join(root, "workspace");
     this.#files = new SimulatedFiles(random);
     this.#putBack = this.#files.install();
+    const onTrashBuild = this.#troubles.has("trash")
+      ? random.pick([DEVICE_A, DEVICE_B])
+      : undefined;
     this.#computers = [
       { device: DEVICE_A, name: "A" },
       { device: DEVICE_B, name: "B" },
@@ -153,6 +206,10 @@ class Round {
           `${name}'s clock is an hour ${ahead > 0 ? "ahead" : "behind"}`,
         );
       }
+      const usesTrash = device === onTrashBuild;
+      if (usesTrash) {
+        this.#tell(`${name} is on a build that deletes by the Trash`);
+      }
       return new SimulatedComputer({
         clockMs: () => ROUND_START_MS + (this.#seconds + ahead) * 1000,
         device,
@@ -161,8 +218,26 @@ class Round {
         machineDir: path.join(root, name),
         name,
         onError: (error) => {
-          this.#broke(`${name}'s app reported ${String(error)}`);
+          (isOfChatMovedAside(error, this.#trashed)
+            ? this.result.known
+            : this.result.broken
+          ).push(`${name}'s app reported ${String(error).replace(root, "")}`);
         },
+        onPurging: (chat) => {
+          this.#tell(`${name} removes ${nameOf(chat)} for good`);
+          this.#purged.set(
+            chat,
+            new Set([
+              ...(this.#purged.get(chat) ?? []),
+              ...["chats", "removed"].flatMap((dir) =>
+                marksIn(path.join(root, name, "records", dir, chat)),
+              ),
+            ]),
+          );
+        },
+        onStopping: (chat) => this.#stopping(name, chat),
+        removes: this.#troubles.has("removals"),
+        usesTrash,
       });
     });
   }
@@ -178,8 +253,15 @@ class Round {
     }
     await this.#goQuiet();
     await this.#check();
-    if (this.result.broken.length + this.result.known.length === 0) {
-      await this.#trashWhileQuiet();
+    this.#countDeletes();
+    for (const goOn of [
+      () => this.#deleteWhileQuiet(),
+      () => this.#goAwayWhileQuiet(),
+      () => this.#trashWhileQuiet(),
+    ]) {
+      if (this.result.broken.length + this.result.known.length === 0) {
+        await goOn();
+      }
     }
   }
 
@@ -200,6 +282,18 @@ class Round {
     );
     const { name } = computer;
     switch (this.#pickStep(computer, chat)) {
+      case "archive":
+        await this.#archive(computer, chat);
+        return;
+      case "delete":
+        // With a project's delete, every chat here goes, one after another.
+        await this.#delete(
+          computer,
+          this.#random.chance(0.3)
+            ? this.#chats.filter((each) => computer.lists(each))
+            : [chat],
+        );
+        return;
       case "die": {
         const which = this.#random.pick(["app", "copier"] as const);
         this.#tell(`${name}'s ${which} is about to die`);
@@ -233,8 +327,11 @@ class Round {
         this.#tell(
           `${name} says ${message} in ${nameOf(chat)}, in an older build`,
         );
+        this.#says(computer, chat, message);
+        this.#fromOlderBuild.add(messageId(message));
         await computer.sayInOlderBuild(chat, message);
         this.#took(chat, message);
+        this.#keeps.get(chat)?.add(messageId(message));
         return;
       }
       case "open":
@@ -242,9 +339,21 @@ class Round {
         await computer.open(chat);
         return;
       case "put back":
-        this.#tell(`${name} puts back ${nameOf(chat)}`);
+        await this.#putBackDeleted(
+          computer,
+          this.#random.chance(0.3)
+            ? this.#chats.filter((each) => computer.hasDeleted(each))
+            : [chat],
+        );
+        return;
+      case "put back from trash":
+        this.#tell(`${name} puts back ${nameOf(chat)} from its Trash`);
         this.#putBackChats.add(chat);
         await computer.putBack(chat);
+        return;
+      case "remove":
+        this.#tell(`${name} looks for what is due to be removed`);
+        await this.#finishOrLeave(computer.removeDue());
         return;
       case "rename": {
         const title = `title ${++this.#written}`;
@@ -263,7 +372,7 @@ class Round {
         await this.#finishOrLeave(computer.send());
         return;
       case "trash":
-        this.#tell(`${name} deletes ${nameOf(chat)}`);
+        this.#tell(`${name} moves ${nameOf(chat)} to its Trash`);
         this.#trashed.add(chat);
         await computer.trash(chat);
         return;
@@ -277,9 +386,12 @@ class Round {
   #pickStep(computer: SimulatedComputer, chat: ChatId): Step {
     const isStarted = this.#started.has(chat);
     const isHere = isStarted && computer.has(chat);
+    const isListed = isStarted && computer.lists(chat);
     const isInTrash = computer.isInTrash(chat);
     const has = (trouble: Trouble) => this.#troubles.has(trouble);
     const can: Record<Step, boolean> = {
+      archive: has("deletes") && isListed,
+      delete: has("deletes") && isListed && !computer.usesTrash,
       die: has("crashes"),
       evict: has("evicted files") && this.#filesOfFolder().length > 0,
       "folder back": this.#listedAsLost !== undefined,
@@ -289,12 +401,14 @@ class Round {
       "older build":
         has("other builds") && isHere && computer.canRunOlderBuild(chat),
       open: isHere,
-      "put back": isInTrash,
-      rename: isHere,
-      say: isHere || !isStarted,
+      "put back": computer.hasDeleted(chat),
+      "put back from trash": isInTrash,
+      remove: has("removals") && !computer.usesTrash,
+      rename: isListed,
+      say: isListed || !isStarted,
       send: true,
-      trash: has("trash") && isHere && !isInTrash,
-      turn: isHere,
+      trash: computer.usesTrash && isHere && !isInTrash,
+      turn: isListed,
     };
     return this.#random.pick(
       STEPS.flatMap((step) =>
@@ -309,13 +423,35 @@ class Round {
     const isNew = !this.#started.has(chat);
     const message = ++this.#written;
     this.#tell(`${computer.name} says ${message} in ${nameOf(chat)}`);
+    this.#says(computer, chat, message);
     if (isNew) {
       // The app makes a new chat's folder before anything is written in it.
       fs.mkdirSync(computer.chatDir(chat), { recursive: true });
       this.#started.add(chat);
+      this.#keeps.set(chat, new Set());
     }
     if (await computer.say(chat, message, isNew)) {
       this.#took(chat, message);
+      this.#keeps.get(chat)?.add(messageId(message));
+      this.#noteBesideOlderBuild(computer, chat, messageId(message));
+    }
+  }
+
+  /** Notes a message or a put back just written, as `readsIn` names it, where its line can share a number with an older build's. */
+  #noteBesideOlderBuild(
+    computer: SimulatedComputer,
+    chat: ChatId,
+    written: string,
+  ): void {
+    const dir = computer.chatDir(chat);
+    const here = readsIn(dir);
+    if (
+      sharingNumbers(dir).has(written) ||
+      [...(this.#keeps.get(chat) ?? [])].some(
+        (each) => this.#fromOlderBuild.has(each) && !here.has(each),
+      )
+    ) {
+      this.#besideOlderBuild.add(written);
     }
   }
 
@@ -330,27 +466,146 @@ class Round {
     if (underWay && !underWay.how && !underWay.isUnsure) {
       const reply = ++this.#written;
       underWay.how = this.#random.pick(["failed", "finished", "stopped"]);
+      underWay.isUnsure = true;
       this.#tell(
         `${computer.name} ends its turn in ${nameOf(chat)} with ${reply}, ${underWay.how}`,
       );
       if (await computer.endTurn(chat, reply, underWay.how)) {
         this.#took(chat, reply);
-      } else {
-        underWay.isUnsure = true;
+        underWay.isUnsure = underWay.isStopping ?? false;
       }
       return;
     }
     this.#tell(`${computer.name} begins a turn in ${nameOf(chat)}`);
-    const begun = await computer.beginTurn(chat);
-    if (begun) {
-      const { message, written } = begun;
-      turns.push({ computer, isUnsure: !written, launch, message });
+    const before = turns.length;
+    const isWritten = await computer.beginTurn(chat, (message) => {
+      turns.push({ computer, isUnsure: true, launch, message });
+    });
+    const turn = turns[before];
+    if (turn && isWritten && !turn.isStopping) {
+      turn.isUnsure = false;
     }
   }
 
+  #says(computer: SimulatedComputer, chat: ChatId, message: number): void {
+    const launch = computer.launches;
+    this.#saidBy.set(messageId(message), { chat, computer, launch });
+  }
+
+  /** Archives the chat, or unarchives it where the computer shows it archived. */
+  async #archive(computer: SimulatedComputer, chat: ChatId): Promise<void> {
+    const dir = computer.chatDir(chat);
+    const isArchived = archivedIn(dir, computer.usesTrash)?.value ?? false;
+    this.#tell(
+      `${computer.name} ${isArchived ? "unarchives" : "archives"} ${nameOf(chat)}`,
+    );
+    const before = readsIn(dir);
+    if (!(await computer.archive(chat, !isArchived))) {
+      this.#broke("Archiving did not stand on the computer it was made on");
+    }
+    for (const each of readsIn(dir)) {
+      if (!before.has(each) && each.startsWith("unarchived")) {
+        this.#unarchives.add(each);
+        this.#keeps.get(chat)?.add(each);
+      }
+    }
+    this.#noteArchived(chat, dir);
+  }
+
+  #noteArchived(chat: ChatId, dir: string): void {
+    const newest = archivedIn(dir, true);
+    if (newest) {
+      this.#archived.set(chat, [...(this.#archived.get(chat) ?? []), newest]);
+    }
+  }
+
+  /** Has the computer delete each of the chats, noting what was in each before and after its delete was written. */
+  async #delete(
+    computer: SimulatedComputer,
+    chats: readonly ChatId[],
+  ): Promise<void> {
+    this.#tell(`${computer.name} deletes ${chats.map(nameOf).join(" and ")}`);
+    const at = computer.now();
+    await computer.delete(chats, (chat) => {
+      const dir = computer.chatDir(chat);
+      const { device } = computer;
+      const atLeast = readsIn(dir);
+      const before = new Set(marksIn(dir));
+      return (isDone) => {
+        const marks = marksIn(dir).filter(
+          (each) => each.startsWith("delete") && !before.has(each),
+        );
+        // A delete by the Trash elsewhere can have moved the chat's files
+        // aside meanwhile, and a put back there be bringing them in again.
+        const atMost = new Set([
+          ...atLeast,
+          ...readsIn(dir),
+          ...readsIn(path.join(computer.layout.arrivingDir, chat)),
+          ...readsIn(path.join(computer.layout.removedDir, chat)),
+        ]);
+        const deletes = this.#deletes.get(chat) ?? [];
+        this.#deletes.set(chat, [
+          ...deletes,
+          ...(marks.length > 0
+            ? marks
+            : [`delete by ${device} at ${at.toISOString()}`]
+          ).map((mark) => ({ atLeast, atMost, mark })),
+        ]);
+        this.#noteArchived(chat, dir);
+        for (const mark of isDone ? marks : []) {
+          this.#noted(chat, mark);
+        }
+        if (isDone && computer.lists(chat)) {
+          this.#tell(`Something new came into ${nameOf(chat)}, which stays`);
+        }
+      };
+    });
+  }
+
+  async #putBackDeleted(
+    computer: SimulatedComputer,
+    chats: readonly ChatId[],
+  ): Promise<void> {
+    this.#tell(`${computer.name} puts back ${chats.map(nameOf).join(" and ")}`);
+    const at = computer.now();
+    await computer.putBackDeleted(chats, (chat, isDone) => {
+      this.#noteArchived(chat, computer.chatDir(chat));
+      if (isDone) {
+        const mark = `putBack by ${computer.device} at ${at.toISOString()}`;
+        this.#noted(chat, mark);
+        this.#keeps.get(chat)?.add(mark);
+        this.#noteBesideOlderBuild(computer, chat, mark);
+      }
+    });
+  }
+
+  /** A delete is stopping the computer's turn in the chat; answers what to call once that is written. */
+  #stopping(name: string, chat: ChatId): () => void {
+    const turn = this.#turns
+      .get(chat)
+      ?.findLast(({ computer }) => computer.name === name);
+    if (!turn) {
+      return () => undefined;
+    }
+    turn.isStopping = true;
+    if (turn.how) {
+      // Its end is being written too, and whichever comes first stands.
+      return () => undefined;
+    }
+    turn.isUnsure = true;
+    return () => {
+      turn.how = "stopped";
+      turn.isUnsure = false;
+    };
+  }
+
   #took(chat: ChatId, message: number): void {
+    this.#noted(chat, messageId(message));
+  }
+
+  #noted(chat: ChatId, what: string): void {
     const said = this.#said.get(chat) ?? new Set();
-    said.add(messageId(message));
+    said.add(what);
     this.#said.set(chat, said);
   }
 
@@ -373,13 +628,24 @@ class Round {
     this.#tell(
       `The workspace folder is ${isEmptied ? "emptied" : "moved away"}`,
     );
+    try {
+      fs.renameSync(this.#folderDir, this.#lostDir());
+    } catch (error) {
+      const isRefused =
+        error instanceof Error && "code" in error && error.code === "EPERM";
+      // Windows moves no folder a program has a file open in.
+      if (process.platform !== "win32" || !isRefused) {
+        throw error;
+      }
+      this.#tell("It stays, with a file in it open");
+      return;
+    }
     this.#listedAsLost = new Map(
       this.#computers.map((computer) => [
         computer,
         this.#chats.filter((chat) => computer.has(chat)),
       ]),
     );
-    fs.renameSync(this.#folderDir, this.#lostDir());
     if (isEmptied) {
       fs.mkdirSync(path.join(this.#folderDir, "chats"), { recursive: true });
     }
@@ -411,7 +677,11 @@ class Round {
     }
     for (const [computer, chats] of this.#listedAsLost ?? []) {
       for (const chat of chats) {
-        if (!this.#trashed.has(chat) && !computer.has(chat)) {
+        if (
+          !this.#trashed.has(chat) &&
+          !this.#purged.has(chat) &&
+          !computer.has(chat)
+        ) {
           this.#broke(
             `${nameOf(chat)} left ${computer.name}'s list while the folder was lost`,
           );
@@ -427,22 +697,30 @@ class Round {
     return `${this.#folderDir} elsewhere`;
   }
 
-  /** Has every computer finish what it was doing and hear of all the others did, with nothing going wrong. */
-  async #goQuiet(): Promise<void> {
+  /**
+   * Has every computer, or only `on`, finish what it was doing and hear of
+   * all the others did, with nothing going wrong.
+   */
+  async #goQuiet(
+    on: readonly SimulatedComputer[] = this.#computers,
+  ): Promise<void> {
     if (this.#listedAsLost !== undefined) {
       this.#bringFolderBack();
     }
-    for (const computer of this.#computers) {
+    for (const computer of on) {
       computer.dieNoMore();
     }
     await this.#files.untilQuiet();
     for (let turn = 0; turn < TURNS_UNTIL_EVEN; turn++) {
-      await this.#openCutOff();
-      for (const computer of this.#computers) {
+      await this.#openCutOff(on);
+      for (const computer of on) {
         this.#startAgain(computer);
         await this.#files.untilQuiet();
-        this.#passTime(ms("2 hours") / 1000);
+        this.#passTime(
+          this.#troubles.has("removals") ? QUIET_S.removing : QUIET_S.still,
+        );
         for (const work of [
+          () => computer.removeDue(),
           () => computer.look(),
           () => computer.send(),
           () => computer.look(),
@@ -455,20 +733,43 @@ class Round {
     }
   }
 
-  /** Opens each chat where an app there ended partway through a turn, which closes it. */
-  async #openCutOff(): Promise<void> {
-    for (const [chat, turns] of this.#turns) {
-      for (const computer of this.#computers) {
+  /** Opens each chat where an app there ended partway through a turn, or before a message's began, which closes it. */
+  async #openCutOff(on: readonly SimulatedComputer[]): Promise<void> {
+    for (const chat of this.#started) {
+      const left = [
+        ...(this.#turns.get(chat) ?? []),
+        ...[...this.#saidBy.values()].filter((said) => said.chat === chat),
+      ];
+      for (const computer of on) {
         this.#startAgain(computer);
         if (
           computer.has(chat) &&
-          turns.some(
-            (turn) =>
-              turn.computer === computer && turn.launch < computer.launches,
+          left.some(
+            (each) =>
+              each.computer === computer && each.launch < computer.launches,
           )
         ) {
           await computer.open(chat);
         }
+      }
+    }
+  }
+
+  #countDeletes(): void {
+    const { deletes } = this.result;
+    for (const chat of this.#started) {
+      const [there] = this.#computers.filter(
+        (computer) => !computer.usesTrash && computer.has(chat),
+      );
+      if (!there && this.#purged.has(chat)) {
+        deletes.removed += 1;
+      } else if (there?.hasDeleted(chat)) {
+        deletes.stood += 1;
+      } else if (
+        there &&
+        marksIn(there.chatDir(chat)).some((mark) => mark.startsWith("delete"))
+      ) {
+        deletes.undone += 1;
       }
     }
   }
@@ -479,7 +780,7 @@ class Round {
       const problems = await this.#problemsOf(chat);
       const traces = this.#tracesOf(chat);
       for (const problem of problems) {
-        (isKnownTrashRace(problem, traces)
+        (problem.isKnown || isKnownTrashRace(problem, traces)
           ? this.result.known
           : this.result.broken
         ).push(problem.what);
@@ -496,9 +797,13 @@ class Round {
       inFolder,
     ];
     const there = places.filter(hasRecords);
+    if (there.length === 0 && this.#purged.has(chat)) {
+      return this.#problemsOfRemoved(chat);
+    }
     if (there.length === 0) {
       const kept = this.#keptOf(chat);
-      const lost = said.filter((message) => !kept.has(message));
+      // A mark says something only of a chat that is somewhere.
+      const lost = said.filter((each) => !kept.has(each) && !isMark(each));
       if (said.length > 0 && !this.#trashed.has(chat)) {
         problems.push({
           missing: said,
@@ -520,25 +825,79 @@ class Round {
     if (there.length < places.length) {
       const live = new Set(there.flatMap((dir) => [...saidIn(dir)]));
       problems.push({
+        isKnown: this.#trashed.has(chat),
         missing: said.filter((message) => !live.has(message)),
         what: `${nameOf(chat)} is on one computer and not the other`,
       });
       return problems;
     }
+    const purged = this.#purged.get(chat) ?? new Set();
+    // A computer that removed the chat with a line no other had yet took the
+    // line with it, which its delete had read.
+    const readByPurge = new Set(
+      (this.#deletes.get(chat) ?? [])
+        .filter(({ mark }) => purged.has(mark))
+        .flatMap(({ atMost }) => [...atMost]),
+    );
     const titles = new Set<string>();
     for (const computer of this.#computers) {
       const shown = await computer.open(chat);
       titles.add(shown.title ?? "no title");
-      const missing = said.filter((message) => !shown.messages.has(message));
+      const marks = new Set(marksIn(computer.chatDir(chat)));
+      const missing = said.filter(
+        (each) =>
+          !shown.messages.has(each) && !marks.has(each) && !purged.has(each),
+      );
       if (missing.length > 0) {
+        const messages = missing.filter((each) => !isMark(each));
         problems.push({
-          missing,
+          isKnown:
+            missing.every(
+              (each) =>
+                readByPurge.has(each) ||
+                // As in `#problemsOfRemoved`: its line can have had the number
+                // of one the delete had read.
+                this.#fromOlderBuild.has(each) ||
+                this.#besideOlderBuild.has(each) ||
+                !this.#keepsListed(chat, each),
+            ) && purged.size > 0,
+          // An older build shows no marks, and its Trash can have the chat
+          // from before one was written.
+          missing:
+            computer.usesTrash && messages.length > 0 ? messages : missing,
           what: `${computer.name} shows ${nameOf(chat)} without a message said in it`,
         });
       }
+      const wrong =
+        !computer.usesTrash &&
+        deletionProblem({
+          deletes: this.#deletes.get(chat) ?? [],
+          dir: computer.chatDir(chat),
+          isDeleted: computer.hasDeleted(chat),
+          purged,
+          unarchives: this.#unarchives,
+        });
+      if (wrong) {
+        problems.push({
+          isKnown:
+            wrong.isKnown ||
+            (wrong.endsAtLaunch === true && this.#trashed.has(chat)),
+          missing: [],
+          what: `${computer.name} ${wrong.what}: ${nameOf(chat)}`,
+        });
+      }
+    }
+    const [unremoved] = this.#computers.filter((each) => each.hasDeleted(chat));
+    if (this.#troubles.has("removals") && unremoved) {
+      problems.push({
+        isKnown: this.#trashed.has(chat),
+        missing: [],
+        what: `${unremoved.name} still has ${nameOf(chat)}, which is deleted`,
+      });
     }
     if (titles.size > 1) {
       problems.push({
+        isKnown: this.#trashed.has(chat),
         missing: [...titles],
         what: `${nameOf(chat)} has a different title on each computer`,
       });
@@ -562,11 +921,71 @@ class Round {
     return problems;
   }
 
+  /** What is wrong with a chat removed for good: something in it no delete had read, or a trace of it left. */
+  #problemsOfRemoved(chat: ChatId): Problem[] {
+    const problems: Problem[] = [];
+    const unread = unreadOfGone({
+      archived: this.#archived.get(chat) ?? [],
+      deletes: this.#deletes.get(chat) ?? [],
+      keeps: this.#keeps.get(chat) ?? new Set(),
+    });
+    if (unread.length > 0) {
+      const inOlderBuild = new Set(
+        this.#computers
+          .filter(({ usesTrash }) => usesTrash)
+          .flatMap(({ layout, trashDir }) =>
+            [layout.removedDir, trashDir].flatMap((dir) => [
+              ...readsIn(path.join(dir, chat)),
+            ]),
+          ),
+      );
+      problems.push({
+        // A build that deletes by the Trash moves aside a chat that is gone
+        // from the workspace folder, and what was said in it there with it.
+        // What a build with no local copy wrote can have the number of a
+        // line the delete had read (`deletion-check.ts`), and so can the next
+        // message or put back written there before that line is read.
+        isKnown: unread.every(
+          (each) =>
+            inOlderBuild.has(each) ||
+            this.#fromOlderBuild.has(each) ||
+            this.#besideOlderBuild.has(each),
+        ),
+        missing: unread,
+        what: `${nameOf(chat)} was removed with something no delete had read (${unread.join(", ")})`,
+      });
+    }
+    const marking = this.#computers.filter(({ usesTrash }) => !usesTrash);
+    const left = [
+      path.join(this.#folderDir, "chats"),
+      ...marking.flatMap(({ layout, workFoldersDir }) => [
+        layout.root,
+        workFoldersDir,
+      ]),
+    ].flatMap((dir) =>
+      fs.existsSync(dir)
+        ? fs
+            .readdirSync(dir, { encoding: "utf8", recursive: true })
+            .filter((entry) => entry.includes(chat))
+            .map((entry) => path.join(path.basename(path.dirname(dir)), entry))
+        : [],
+    );
+    if (left.length > 0) {
+      problems.push({
+        missing: [],
+        what: `${nameOf(chat)} was removed and has left ${left.join(", ")}`,
+      });
+    }
+    return problems;
+  }
+
   /**
    * Whether both computers read the same turns in the chat, each as its app
    * left it: ended as it wrote, cut off where it went without a word, and
-   * under way where it is there still. A chat deleted and put back can have
-   * lost the end of a log, so there only that both read the same.
+   * under way where it is there still. A message said by an app that ended
+   * before its turn began can have one more, cut off, first. A chat put back
+   * from the Trash, or come back after it was removed, can have lost the end
+   * of a log, so there only that both read the same.
    */
   async #turnProblemsOf(chat: ChatId): Promise<Problem[]> {
     const [first, second] = await Promise.all(
@@ -587,7 +1006,7 @@ class Round {
         what: `The turns of ${nameOf(chat)} read differently on each computer`,
       });
     }
-    if (this.#trashed.has(chat)) {
+    if (this.#trashed.has(chat) || this.#purged.has(chat)) {
       return problems;
     }
     const begun = group(
@@ -609,7 +1028,12 @@ class Round {
             device === turn.computer.device && message === turn.message,
         )
         .map(({ how }) => how);
-      if (!isEqual(read, left)) {
+      const said = this.#saidBy.get(turn.message);
+      const isCutOffFirst =
+        said?.computer === turn.computer &&
+        said.launch < turn.launch &&
+        isEqual(read, ["cutOff", ...left]);
+      if (!isEqual(read, left) && !isCutOffFirst) {
         problems.push({
           missing: [],
           what: `${whose} in ${nameOf(chat)} were left ${left.join(", ")} and read ${read.join(", ")}`,
@@ -630,6 +1054,7 @@ class Round {
       filesUnder(computer.chatDir(chat)),
     );
     return {
+      fromOlderBuild: this.#fromOlderBuild,
       inTrash: new Set(
         this.#computers.flatMap(({ layout, trashDir }) =>
           [trashDir, layout.trashedFromFolderDir].flatMap((dir) => [
@@ -652,17 +1077,103 @@ class Round {
     };
   }
 
-  /** With nothing else under way, a delete is seen everywhere, and so is its put back. */
-  async #trashWhileQuiet(): Promise<void> {
-    if (!this.#troubles.has("trash")) {
+  /** Whether something said in a chat keeps it listed until a delete has read it, as a reply does not. */
+  #keepsListed(chat: ChatId, what: string): boolean {
+    return this.#keeps.get(chat)?.has(what) ?? false;
+  }
+
+  /**
+   * With nothing else under way, a delete is seen everywhere and undone, and
+   * then, where the computers remove what is deleted, the chat is gone from
+   * each of them.
+   */
+  async #deleteWhileQuiet(): Promise<void> {
+    if (!this.#troubles.has("deletes")) {
       return;
     }
-    const chat = [...this.#started].find((each) =>
-      this.#computers.every((computer) => computer.has(each)),
+    const chat = this.#listedEverywhere();
+    if (!chat) {
+      return;
+    }
+    const onMarks = this.#computers.filter(({ usesTrash }) => !usesTrash);
+    this.#tell("All is quiet");
+    const one = this.#random.pick(onMarks);
+    await this.#delete(one, [chat]);
+    if (this.#troubles.has("removals")) {
+      // Undo, before anything is removed, on a computer the other hears.
+      await this.#putBackDeleted(one, [chat]);
+      await this.#goQuiet();
+    } else {
+      await this.#goQuiet();
+      if (onMarks.some((each) => each.lists(chat))) {
+        this.#broke(`${nameOf(chat)} was deleted and is still on a computer`);
+      }
+      await this.#putBackDeleted(this.#random.pick(onMarks), [chat]);
+      await this.#goQuiet();
+    }
+    if (!onMarks.every((each) => each.lists(chat))) {
+      this.#broke(`${nameOf(chat)} was put back and is not on every computer`);
+    }
+    await this.#check();
+  }
+
+  /**
+   * A computer deletes a chat, sends that, and is not seen for days: the
+   * other removes the chat, and it is gone from the first as that returns.
+   */
+  async #goAwayWhileQuiet(): Promise<void> {
+    const chat = this.#listedEverywhere();
+    if (
+      !chat ||
+      !this.#troubles.has("deletes") ||
+      !this.#troubles.has("removals") ||
+      this.#computers.some(({ usesTrash }) => usesTrash)
+    ) {
+      return;
+    }
+    const away = this.#random.pick(this.#computers);
+    const others = this.#computers.filter((each) => each !== away);
+    this.#tell(`All is quiet, and ${away.name} is about to go away`);
+    await this.#delete(away, [chat]);
+    await this.#files.until(away.send());
+    away.end();
+    await this.#goQuiet(others);
+    await this.#goQuiet(others);
+    if (
+      others.some((each) => each.has(chat)) ||
+      hasRecords(path.join(this.#folderDir, "chats", chat))
+    ) {
+      this.#broke(
+        `${nameOf(chat)} is still there days after ${away.name} deleted it and went`,
+      );
+    }
+    this.#tell(`${away.name} returns`);
+    await this.#goQuiet();
+    if (away.has(chat)) {
+      this.#broke(`${away.name} returned with ${nameOf(chat)}, which stays`);
+    }
+    await this.#check();
+  }
+
+  #listedEverywhere(): ChatId | undefined {
+    return [...this.#started].find((each) =>
+      this.#computers.every((computer) => computer.lists(each)),
     );
-    const computer =
-      chat && this.#computers.find((each) => !each.isInTrash(chat));
-    if (!chat || !computer) {
+  }
+
+  /** The same for one moved to the Trash by a computer that deletes so. */
+  async #trashWhileQuiet(): Promise<void> {
+    const computer = this.#computers.find(({ usesTrash }) => usesTrash);
+    const chat = [...this.#started].find((each) =>
+      this.#computers.every((there) => there.has(each)),
+    );
+    if (
+      !computer ||
+      !chat ||
+      computer.isInTrash(chat) ||
+      // One that came back from a purge stays, whatever the folder lists.
+      this.#purged.has(chat)
+    ) {
       return;
     }
     this.#tell(`All is quiet, and ${computer.name} deletes ${nameOf(chat)}`);
@@ -743,15 +1254,19 @@ function hasRecords(chatDir: string): boolean {
   );
 }
 
-/** The messages and titles in a chat's files. */
+/** The messages, titles, deletes and put backs in a chat's files. */
 function saidIn(chatDir: string): Set<string> {
-  return new Set(
-    filesUnder(chatDir)
+  return new Set([
+    ...marksIn(chatDir),
+    ...filesUnder(chatDir)
       .filter((file) => file.endsWith(".jsonl"))
       .flatMap(recordsIn)
-      .flatMap(({ message, value }) => [message?.id, value?.text])
+      .flatMap(({ message, value }) => [
+        message?.id,
+        typeof value === "object" ? value.text : undefined,
+      ])
       .filter((each) => each !== undefined),
-  );
+  ]);
 }
 
 /** Whether a line's number is not past the one before it, as every reader needs. */
@@ -770,4 +1285,9 @@ function passedOverIn(file: string): string[] {
     }
     return message ? [message.id] : [];
   });
+}
+
+/** Whether what was noted of a chat is a delete or a put back, as `marksIn` names it, and no message. */
+function isMark(noted: string): boolean {
+  return /^(?:delete|putBack) by /.test(noted);
 }

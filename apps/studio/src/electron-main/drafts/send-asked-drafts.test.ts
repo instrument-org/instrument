@@ -4,13 +4,17 @@ import {
   type DraftOp,
   type DraftsSnapshot,
 } from "@/shared/drafts";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { ASK_FRESH_MS, SEND_FRESH_MS } from "@instrument-org/shared";
 
 import { type AskedDraftCarries } from "./asked-draft-carries";
-import { type AskedReply, startSendingAskedDrafts } from "./send-asked-drafts";
+import {
+  type AskedReply,
+  isSendingAskedDraft,
+  startSendingAskedDrafts,
+} from "./send-asked-drafts";
 
 vi.mock("../lib/electron-logger", () => ({
   logger: { scope: () => ({ warn: vi.fn() }) },
@@ -45,6 +49,7 @@ function run(
   carries: () => Promise<AskedDraftCarries | undefined> = () =>
     Promise.resolve({}),
   showChat: (chatId: ChatId) => void = () => undefined,
+  mayBeSent: (error: unknown) => boolean = () => false,
 ) {
   const applied: DraftOp[] = [];
   let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
@@ -57,6 +62,7 @@ function run(
     },
     carries,
     deviceId: THIS_DEVICE,
+    mayBeSent,
     now: () => NOW,
     send,
     showChat,
@@ -240,6 +246,28 @@ describe("startSendingAskedDrafts", () => {
     expect(applied.map((op) => op.type)).toEqual(["claim"]);
   });
 
+  it("leaves a draft on its way, for settling, where the failed send may have written its message", async () => {
+    const ended = new Error("The workspace's process ended");
+    let wasBeingSent: boolean | undefined;
+    const send = vi.fn(() => {
+      wasBeingSent = isSendingAskedDraft("01KFDRAFT0000000000000001");
+      return Promise.reject(ended);
+    });
+    const applied = run(
+      [reply()],
+      send,
+      undefined,
+      undefined,
+      undefined,
+      (error) => error === ended,
+    );
+    await vi.waitFor(() => {
+      expect(wasBeingSent).toBe(true);
+      expect(isSendingAskedDraft("01KFDRAFT0000000000000001")).toBe(false);
+    });
+    expect(applied.map((op) => op.type)).toEqual(["claim"]);
+  });
+
   it("leaves a new chat's draft sent when the chat could not be shown", async () => {
     const showChat = vi.fn(() => {
       throw new Error("No window file");
@@ -303,6 +331,7 @@ describe("startSendingAskedDrafts", () => {
       apply,
       carries: () => Promise.resolve({}),
       deviceId: THIS_DEVICE,
+      mayBeSent: () => false,
       now: () => NOW,
       send,
       showChat: () => undefined,

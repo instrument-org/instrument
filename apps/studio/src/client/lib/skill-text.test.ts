@@ -12,6 +12,7 @@ describe("splitSkillText", () => {
       "Read use /release. Then /docx, maybe.",
       "Look in src/lib and at https://example.com/skills",
       "/a /b",
+      "Open /docs/setup, /review.md and /notes/",
       "Nothing to see here",
     ];
     expect(
@@ -47,6 +48,12 @@ describe("splitSkillText", () => {
         "Nothing to see here": [
           {
             "text": "Nothing to see here",
+            "type": "text",
+          },
+        ],
+        "Open /docs/setup, /review.md and /notes/": [
+          {
+            "text": "Open /docs/setup, /review.md and /notes/",
             "type": "text",
           },
         ],

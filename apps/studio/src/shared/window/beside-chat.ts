@@ -6,6 +6,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 
 import { computerTabOf } from "./file-tabs";
 import {
+  arriveAt,
   chatOfTab,
   type GroupLayout,
   groupLayoutOf,
@@ -19,7 +20,6 @@ import {
   openInGroup,
   raiseTab,
   replaceTab,
-  selectTab,
   sideIndexOf,
   tabShowing,
   type WindowTabs,
@@ -144,23 +144,25 @@ export function panelPickBeside(
 }
 
 /**
- * Whether a pick (`OpenFrom` `pick`) over a tab goes across from it rather
- * than in its place: over a chat's tab, anything but a chat, so the chat
- * stays on screen; over a new chat written in (`isWrittenNewTab`), anything,
- * so what was written stays in view.
+ * Whether a pick (`OpenFrom` `pick`) over a tab leaves it as it is rather
+ * than going in its place: over a chat's or a task's tab, anything but a
+ * chat; over a new chat written in (`isWrittenNewTab`), anything. It opens
+ * across from a tab alone, and in a split as a new tab on that tab's side.
  */
-export function pickGoesAcross(tab: WindowTab, opens: ClickOpens): boolean {
-  return isWrittenNewTab(tab) || (isChatTab(tab) && opens !== "chat");
+export function pickKeepsTab(tab: WindowTab, opens: ClickOpens): boolean {
+  return (
+    isWrittenNewTab(tab) || (pageTypeOf(tab) === "chat" && opens !== "chat")
+  );
 }
 
 /**
  * Whether a plain pick in ⌘K of a chat open in no tab group opens it as a
  * tab group of its own rather than over the tab up (`tab`), so what was up
  * stays where it was: over anything but a new tab. A blank new tab gives
- * its place, and a new chat written in keeps it across (`pickGoesAcross`).
+ * its place, and a new chat written in keeps it (`pickKeepsTab`).
  */
 export function chatPickMakesGroup(tab: undefined | WindowTab): boolean {
-  return tab !== undefined && !isHomeTab(tab) && !pickGoesAcross(tab, "chat");
+  return tab !== undefined && !isHomeTab(tab) && !pickKeepsTab(tab, "chat");
 }
 
 /**
@@ -265,6 +267,12 @@ export interface BesideAsk {
    * across, which this one takes the place of while it is up there.
    */
   replaces?: string;
+  /**
+   * On a page given its tab as an agent acts in it: it waits behind whatever
+   * is up across from the chat, and comes up only as its chat's own agent is
+   * followed to it (`isFollowedTo`).
+   */
+  waits?: boolean;
 }
 
 /** Where an open beside a chat lands (`besidePlacementOf`). */
@@ -336,6 +344,8 @@ function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
  *
  * A folder on the right side opens what it names on its own side instead,
  * right after it, so what is on the left (a chat, most often) stays in view.
+ * So does a page that lists things to open, on either side, while a chat it
+ * did not open (`replaces`) is up across from it.
  */
 function personPlacementOf(
   layout: GroupLayout,
@@ -346,22 +356,31 @@ function personPlacementOf(
   }: Pick<BesideAsk, "chatTab" | "replaces"> & { gesture: ChatGesture },
   opening: WindowTab,
 ): BesidePlacement {
-  const asking = layout.sides[1]?.tabs.find((tab) => tab.id === chatTab);
-  if (asking !== undefined && pageTypeOf(asking) === "folder") {
+  const own = sideIndexOf(layout, chatTab) ?? 0;
+  const asking = layout.sides[own]?.tabs.find((tab) => tab.id === chatTab);
+  const across = acrossFrom(layout, chatTab);
+  const upAcross = across.tabs.find((tab) => tab.id === across.up);
+  const type = asking === undefined ? undefined : pageTypeOf(asking);
+  if (
+    (type === "folder" && own === 1) ||
+    (type === "list" &&
+      upAcross !== undefined &&
+      upAcross.id !== replaces &&
+      pageTypeOf(upAcross) === "chat")
+  ) {
     const same =
       gesture === "click"
-        ? layout.sides[1]?.tabs.find((tab) => tabsShowSame(tab, opening))
+        ? layout.sides[own]?.tabs.find((tab) => tabsShowSame(tab, opening))
         : undefined;
     return same === undefined
       ? {
           after: chatTab,
           front: gesture !== "background",
           kind: "insert",
-          side: 1,
+          side: own,
         }
       : { kind: "show", tab: same.id };
   }
-  const across = acrossFrom(layout, chatTab);
   if (gesture === "background") {
     return layout.sides.length === 1
       ? { after: chatTab, front: false, kind: "insert", side: 0 }
@@ -427,7 +446,13 @@ function personPlacementOf(
  */
 export function agentPlacementOf(
   layout: GroupLayout,
-  { agent = "work", chatTab, isOnScreen = true, previous }: BesideAsk,
+  {
+    agent = "work",
+    chatTab,
+    isOnScreen = true,
+    previous,
+    waits = false,
+  }: BesideAsk,
 ): BesidePlacement {
   const isShown = isShownByAgent(agent);
   const isHandedOver = agent === "handOver";
@@ -476,7 +501,7 @@ export function agentPlacementOf(
   const isWorkedOn = layout.focused === across.side;
   const front = isShown
     ? !isOnScreen || !isWorkedOn || isAskedInFront
-    : !isWorkedOn && isOwnScratchUp;
+    : !waits && !isWorkedOn && isOwnScratchUp;
   const isAfterPrevious =
     previous !== undefined && across.tabs.some((tab) => tab.id === previous);
   const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
@@ -572,6 +597,36 @@ export function comesUpOverWorkedIn(
   return layout.focused === side && up !== undefined && up !== tabId;
 }
 
+/**
+ * Whether the tab a chat's agent just clicked or typed in comes up, so the
+ * person sees the page it works in: only over another page that agent opened
+ * to work in and never showed the person (`wasShownToPerson`), on a side
+ * without the keyboard, and never over one that is the person's by now
+ * (`isPersons`). It comes up on its own side of its own group, whatever
+ * group a window shows. Only a page tab does, since one of the app's own
+ * screens coming up is logged as the person's view of it.
+ */
+export function isFollowedTo(
+  layout: GroupLayout,
+  tabId: string,
+  { chat, isPersons }: { chat: ChatId; isPersons: (tab: WindowTab) => boolean },
+): boolean {
+  const index = sideIndexOf(layout, tabId);
+  const side = index === undefined ? undefined : layout.sides[index];
+  if (side === undefined || index === layout.focused || side.up === tabId) {
+    return false;
+  }
+  const tab = side.tabs.find((each) => each.id === tabId);
+  const up = side.tabs.find((each) => each.id === side.up);
+  return (
+    tab?.kind === "page" &&
+    up !== undefined &&
+    up.openedBy === chat &&
+    !wasShownToPerson(up) &&
+    !isPersons(up)
+  );
+}
+
 /** Where an open from a chat lands: the person's (`personPlacementOf`) or the agent's (`agentPlacementOf`). */
 function besidePlacementOf(
   layout: GroupLayout,
@@ -664,7 +719,7 @@ export function openBesideChat(
     }
   }
   if (ask.gesture !== undefined && ask.gesture !== "background") {
-    next = selectTab(next, id);
+    next = arriveAt(next, id);
   }
   const after = groupLayoutOf(next, group);
   const front = after.sides.some((side) => side.up === id);
@@ -744,7 +799,7 @@ export function handOverBesideChat(
       front: true,
       id: showing.id,
       isNew: false,
-      state: raiseTab(state, showing.id),
+      state: arriveAt(state, showing.id, { keepsKeyboard: true }),
     };
   }
   const placed = openBesideChat(

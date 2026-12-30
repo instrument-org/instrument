@@ -4,22 +4,19 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import {
   type FileAbsence,
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { type NamedCloudService } from "@/shared/icloud-file";
-import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 
 import { usePrefetchFileOpenTarget } from "../hooks/use-file-open-target";
 import { useNearViewport } from "../hooks/use-near-viewport";
@@ -27,14 +24,14 @@ import { CardVersionContext } from "./card-version";
 import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize } from "./extend/file-system-format";
-import { FileActionsMenu, FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenu, ChatFileMenuItems } from "./chat-file-menu";
+import { WindowContext } from "./window/context";
+import { PlaceMenu, usePlaceMenuProps } from "./window/place-menu";
 import { FileThumbnail } from "./file-thumbnail";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { type MediaCardShape } from "./media-card-shape";
 import { MediaCardShell } from "./media-card-shell";
-import { MediaOverlayButton } from "./media-overlay-button";
-import { OpenFileButton } from "./open-file-button";
-import { PictureCard } from "./picture-card";
+import { PictureCard, PictureLine } from "./picture-card";
 import { VideoCard } from "./video-card";
 import {
   ContextMenu,
@@ -126,6 +123,7 @@ function PresentFileCard({
           percent={percent}
           service={service}
           shape={shape}
+          size={size}
         />
       ) : (
         <FileRowCard
@@ -158,7 +156,8 @@ export function FolderRowCard({
 }) {
   const name = shownName(path);
   const { count, ref, size } = useFolderSummary(hostPath);
-  return (
+  const isInWindow = useContext(WindowContext) !== null;
+  const card = (
     <div className={ROW_CARD} ref={ref}>
       <button
         aria-label={`Open ${name}`}
@@ -200,6 +199,29 @@ export function FolderRowCard({
       </div>
       <OpensArrow />
     </div>
+  );
+  if (hostPath === undefined || !isInWindow) {
+    return card;
+  }
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <FolderMenu hostPath={hostPath} />
+    </ContextMenu>
+  );
+}
+
+/** The menu every folder outside Files' own listing has (`PlaceMenu`). */
+export function FolderMenu({
+  hostPath,
+  onLeave,
+}: {
+  hostPath: string;
+  /** Closes what the menu is in, as the menu goes somewhere. */
+  onLeave?: (() => void) | undefined;
+}) {
+  return (
+    <PlaceMenu {...usePlaceMenuProps()(hostPath, "folder")} onLeave={onLeave} />
   );
 }
 
@@ -293,10 +315,13 @@ const FOLDER_SUMMARY_STALE_MS = 60_000;
  */
 export function UnreachableFileRowCard({
   label,
+  number,
   path,
 }: {
   /** Said in place of the file's kind: missing, or the computer that has it. */
   label: string;
+  /** The version the card stands for, once its chat numbers the file's. */
+  number?: number | undefined;
   path: string;
 }) {
   const name = shownName(path);
@@ -314,6 +339,7 @@ export function UnreachableFileRowCard({
         </span>
         <span className={cn(ROW_CARD_DETAIL, "truncate")}>{label}</span>
       </div>
+      {number !== undefined && <VersionTag number={number} />}
     </div>
   );
 }
@@ -427,7 +453,7 @@ function FileRowCard({
             e.stopPropagation();
           }}
         >
-          <FileActionsMenu file={file} />
+          <ChatFileMenu file={file} />
         </div>
       )}
       {!isMissing && <OpensArrow />}
@@ -442,10 +468,7 @@ function FileRowCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -453,8 +476,8 @@ function FileRowCard({
 
 /**
  * A drawing as a media tile: the picture Excalidraw draws of it, which is what
- * a reply naming one is handing over. It opens on a click like an image; its
- * canvas is where it is edited.
+ * a reply naming one is handing over, over the line a picture has. It opens on
+ * a click like an image; its canvas is where it is edited.
  */
 function DrawingPreviewCard({
   absence,
@@ -463,6 +486,7 @@ function DrawingPreviewCard({
   percent,
   service,
   shape,
+  size,
 }: {
   /** Why the file isn't here, said over the tile; a file on its way still opens. */
   absence?: FileAbsence;
@@ -473,12 +497,10 @@ function DrawingPreviewCard({
   /** The service the file is on its way from (`fileAbsenceLabel`). */
   service: NamedCloudService;
   shape?: MediaCardShape;
+  /** In bytes, once it is known. */
+  size?: number;
 }) {
   const isMissing = absence === "missing";
-  const fileActions = useFileActionVisibility(file);
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
-  const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
-  const hasActions = fileActions.showDownload || openControl.showOpen;
 
   return (
     <MediaCardShell
@@ -487,40 +509,18 @@ function DrawingPreviewCard({
           <AbsenceBadge absence={absence} percent={percent} service={service} />
         )
       }
-      canCopy={false}
       className={cn(absence !== undefined && "opacity-60")}
       disabled={isMissing}
       file={file}
-      onClick={onClick}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-      }}
-      overlayActions={
-        hasActions && !isMissing ? (
-          <>
-            {fileActions.showDownload && (
-              <MediaOverlayButton
-                icon={<ArrowLineDownIcon className="size-3.5 shrink-0" />}
-                label="Save as…"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void downloadFile(file);
-                }}
-              />
-            )}
-            <OpenFileButton
-              control={openControl}
-              file={file}
-              iconClassName="size-3.5 shrink-0"
-              onClick={(e) => {
-                e.stopPropagation();
-              }}
-              size="xs"
-            />
-          </>
-        ) : undefined
+      line={
+        <PictureLine
+          file={file}
+          name={file.filename}
+          size={size}
+          title={file.hostPath}
+        />
       }
-      scrim={<div className="absolute inset-0 bg-black/20" />}
+      onClick={onClick}
       shape={shape}
     >
       <DrawingPicture
@@ -537,8 +537,8 @@ function DrawingPreviewCard({
 
 /**
  * What a media tile says of a file that isn't here (`fileAbsenceLabel`),
- * over whatever the thumbnail fell back to. Always on, unlike the tile's
- * hover chrome: it is the state, not a control.
+ * over whatever the thumbnail fell back to. Always on: it is the state, not a
+ * control.
  */
 function AbsenceBadge({
   absence,

@@ -8,6 +8,7 @@ import { ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * On a Mac without Apple's Command Line Tools, a developer tool stub the
@@ -19,10 +20,11 @@ const sessionId = StoreId.newSessionId();
 
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 const originalPath = process.env.PATH;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -41,7 +43,9 @@ beforeAll(async () => {
     { mode: 0o755 },
   );
   process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {

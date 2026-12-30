@@ -13,21 +13,21 @@ import {
 } from "../host-path";
 import {
   accountCanWrite,
-  isMacosPrivate,
   lockedNote,
   macosPrivateNote,
   systemOwnedNote,
 } from "./account-can-write";
-import { askFirstNote, macosRefusalNote } from "../chat/asks";
+import { askFirstNote } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import {
+  isMacosPrivate,
   macosGuardedRoot,
+  macosRefusedNote,
   noteMacosFolderAnswer,
   watchForMacosAsking,
 } from "./macos";
 import { isClosedDiskRoot } from "../disk-root";
 import {
-  deletedChatsIn,
   folderToAskFor,
   holdsAppData,
   newHomeFolder,
@@ -38,7 +38,9 @@ import {
 } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
 import { TOOL_NAMES } from "../../tools/name";
+import { PERMISSIONS_UNREAD, PERMISSIONS_UNREAD_WHY } from "./permissions-file";
 import { placePaths } from "./places";
+import { recordUsedPath } from "../shell-commands/command-runs";
 
 /**
  * What the agent reads when the rules keep it from a path, naming the folder
@@ -93,7 +95,7 @@ export function ruleRefusal({
     return closedNote(reach, shown(hostPath));
   }
   if (isMacosPrivate(hostPath)) {
-    return macosPrivateNote(shown(hostPath));
+    return macosPrivateNote(hostPath, shown(hostPath));
   }
   if (op === "write" && !accountCanWrite(hostPath)) {
     return systemOwnedNote(shown(hostPath));
@@ -240,7 +242,7 @@ export function folderAsk({
   }
   if (isMacosPrivate(hostPath)) {
     return {
-      refusal: macosPrivateNote(shown(hostPath)),
+      refusal: macosPrivateNote(hostPath, shown(hostPath)),
       why: "Your Mac keeps this folder private. You can attach the file instead.",
     };
   }
@@ -291,6 +293,9 @@ function homeRefusal(
  */
 function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
   const rule = reach.rule;
+  if (reach.unread) {
+    return { inSettings: true, why: PERMISSIONS_UNREAD_WHY };
+  }
   if (reach.stream) {
     return {};
   }
@@ -318,11 +323,14 @@ function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
 
 /**
  * What the agent reads about a path the rules never open to it this way,
- * by why: a path through an NTFS stream, the person's not now in this chat, a folder only read, a file
+ * by why: the person's rules can't be read, a path through an NTFS stream, the person's not now in this chat, a folder only read, a file
  * that runs when they log in, or a place closed in Settings. Only the last
  * is something a setting changes, so only it sends the person there.
  */
 export function closedNote(reach: Reach, shown: string): string {
+  if (reach.unread) {
+    return `${shown} is closed: ${PERMISSIONS_UNREAD}`;
+  }
   if (reach.stream) {
     return `${shown} names a file or folder by one of its streams (the part after a ":"), a second name no rule opens. Use its own path.`;
   }
@@ -331,15 +339,15 @@ export function closedNote(reach: Reach, shown: string): string {
     return `${shown} is ${APP_NAME}'s own data, which no command reads or changes; don't look for another way in. Your work folder ($${FOLDER_VARIABLES.work}) and their Files folder ($${FOLDER_VARIABLES.files}) stay open to you, and a file the person sent is read where they keep it.`;
   }
   if (rule?.denied) {
-    return `${shown}: the person said not now to this folder in this chat. Don't look for another way in; say what you skipped without it.`;
+    return `${shown}: the person said not now to this folder in this chat. Don't look for another way in.`;
   }
   if (rule?.level === "readOnly") {
     return `${shown} is read-only. Copy what you need out of it and change the copy.`;
   }
   if (rule?.source === "system" && rule.level === "never") {
-    return `${shown} runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. Tell them what to add and they can add it themselves.`;
+    return `${shown} runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. They can add a line to it themselves.`;
   }
-  return `${shown} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.`;
+  return `${shown} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions. Only they can change that setting. Don't look for another way in.`;
 }
 
 /**
@@ -380,7 +388,7 @@ async function hiddenEntriesIn(folder: string): Promise<string[]> {
  * Wrap a folder mount so the rules decide what in it the agent may read and
  * change. File contents are reads and listings are lists, which a listed
  * place allows; stat and exists answer, so a listing of the folder around a
- * closed one still shows it, but for a deleted chat's. Paths arrive
+ * closed one still shows it. Paths arrive
  * already resolved and relative to the mount, as `MountableFs` routes them.
  */
 export function rulesFs({
@@ -512,18 +520,6 @@ export function rulesFs({
       }
     }
   };
-  /** A listing of a folder, without the deleted chats in it. */
-  const withoutDeletedChats = (mountPath: string, listed: unknown) => {
-    const deleted = hostsOf(mountPath).flatMap(
-      (hostPath) => deletedChatsIn(rules, hostPath) ?? [],
-    );
-    return deleted.length === 0 || !Array.isArray(listed)
-      ? listed
-      : listed.filter((entry: string | { name: string }) => {
-          const name = typeof entry === "string" ? entry : entry.name;
-          return !deleted.some((chats) => chats.has(name));
-        });
-  };
   const reads = new Set([
     "readFile",
     "readFileBuffer",
@@ -606,7 +602,7 @@ export function rulesFs({
             );
             if (looked === "system") {
               noteMacosFolderAnswer(folder, "denied");
-              onRefusal?.(macosRefusalNote(shown));
+              onRefusal?.(macosRefusedNote(hostPath, shown));
             } else {
               onRefusal?.(lockedNote(shown));
             }
@@ -634,12 +630,9 @@ export function rulesFs({
             dir,
             named,
           );
-          return withoutDeletedChats(
-            dir,
-            await (named
-              ? macosRefused(dir, () => call(...args), { isListing: true })
-              : call(...args)),
-          );
+          return named
+            ? macosRefused(dir, () => call(...args), { isListing: true })
+            : call(...args);
         };
       }
       if (reads.has(key) || writes.has(key)) {
@@ -655,9 +648,13 @@ export function rulesFs({
           if (key === "rm") {
             await checkNothingKeptWithin("write", key, String(args[0]));
           }
-          return macosRefused(String(args[0]), () => call(...args), {
-            isRead: reads.has(key),
-          });
+          const answered = await macosRefused(
+            String(args[0]),
+            () => call(...args),
+            { isRead: reads.has(key) },
+          );
+          recordUsedPath(given(String(args[0])));
+          return answered;
         };
       }
       if (key === "cp" || key === "mv" || key === "link" || key === "symlink") {

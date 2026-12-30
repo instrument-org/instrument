@@ -1,7 +1,7 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { defaultModelModalAtom } from "@/client/atoms/default-model-modal";
 import {
-  DefaultButton,
   PROVIDER_DIALOG_WIDTH,
   SheetFrame,
 } from "@/client/components/add-provider/sheet-frame";
@@ -18,7 +18,6 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -52,7 +51,6 @@ export function DefaultModelModal() {
           key={openKey}
           maxWidth={PROVIDER_DIALOG_WIDTH}
           onExitComplete={onExitComplete}
-          onKeyDown={pressDefaultOnReturn}
           // The keyboard starts on the dialog itself, as in Add a provider.
           onOpenAutoFocus={(event) => {
             event.preventDefault();

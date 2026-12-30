@@ -2,15 +2,32 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { utcStamp } from "../utc-stamp";
+import { onAgentNews } from "../agent-news";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import {
+  reachOf,
+  readPermissionSettings,
+  rulesFor,
+  updatePermissionSettings,
+} from "../permissions/rules";
+import { readMovesAhead } from "../rewrite-stored-paths";
 import { PROJECT_ID_FILE_NAME } from "./project-file";
 import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
@@ -32,6 +49,7 @@ import {
   projectsDir,
   updateProject,
 } from "./projects";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Projects' folders are at the workspace root, so each test gets a root of
 // its own, removed after it rather than left in the machine's temporary
@@ -43,10 +61,9 @@ beforeEach(async () => {
   roots.push(root);
   // A test that keeps the workspace apart from the Instrument folder sets
   // `outputDir` itself; every other one finds `Projects/` in the workspace.
-  const { outputDir: _outputDir, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+    outputDir: undefined,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });
@@ -420,6 +437,108 @@ describe("updateProject", () => {
     ]);
   });
 
+  it("keeps a folder closed inside a project whose folder is renamed with it", async () => {
+    const made = await createProject({ name: "Trips" });
+    const closed = path.join(projectsDir(), "Trips", "Private");
+    await fs.mkdir(closed);
+    await updatePermissionSettings((settings) => ({
+      ...settings,
+      folders: [
+        {
+          addedAt: new Date(0),
+          level: "never",
+          path: AbsolutePathSchema.parse(closed),
+        },
+      ],
+    }));
+
+    await updateProject(made.id, { name: "Travel" });
+
+    const folder = path.join(projectsDir(), "Travel");
+    const rules = rulesFor({
+      extraAllows: [folder],
+      settings: await readPermissionSettings(),
+    });
+    expect(
+      ["Private/a.txt", "plan.md"].map(
+        (name) => reachOf(rules, path.join(folder, name), "read").level,
+      ),
+    ).toEqual(["never", "allow"]);
+  });
+
+  it("tells the app where a folder renamed with its project went, and of no other change", async () => {
+    const told = vi.fn();
+    onTestFinished(onAgentNews(told));
+    const made = await createProject({ name: "Trips" });
+    await updateProject(made.id, { about: "Where to next." });
+    expect(told).not.toHaveBeenCalled();
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(told.mock.calls).toEqual([
+      [
+        {
+          from: path.join(projectsDir(), "Trips"),
+          to: path.join(projectsDir(), "Travel"),
+          type: "projectFolderMoved",
+        },
+      ],
+    ]);
+  });
+
+  it("notes a folder's rename until its rules are written, for the next run to follow", async () => {
+    const machineDir = workspacePlaces().workspaceMachineDir;
+    const made = await createProject({ name: "Trips" });
+    const move = {
+      from: path.join(projectsDir(), "Trips"),
+      to: path.join(projectsDir(), "Travel"),
+    };
+    const rename = fs.rename;
+    const noted: unknown[] = [];
+    vi.spyOn(fsSync.promises, "rename").mockImplementation(async (from, to) => {
+      if (from === move.from) {
+        noted.push(...readMovesAhead(machineDir, []));
+      }
+      await rename(from, to);
+    });
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(noted).toEqual([move]);
+    expect(readMovesAhead(machineDir, [])).toEqual([]);
+  });
+
+  it("notes no rename of a folder that could not be renamed", async () => {
+    const made = await createProject({ name: "Trips" });
+    vi.spyOn(fsSync.promises, "rename").mockRejectedValue(new Error("EPERM"));
+
+    await expect(updateProject(made.id, { name: "Travel" })).rejects.toThrow(
+      "EPERM",
+    );
+
+    expect(readMovesAhead(workspacePlaces().workspaceMachineDir, [])).toEqual(
+      [],
+    );
+  });
+
+  it("leaves a folder's rename noted where its rules could not be written", async () => {
+    const machineDir = workspacePlaces().workspaceMachineDir;
+    const made = await createProject({ name: "Trips" });
+    fsSync.writeFileSync(
+      path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.permissions),
+      "{",
+    );
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(readMovesAhead(machineDir, [])).toEqual([
+      {
+        from: path.join(projectsDir(), "Trips"),
+        to: path.join(projectsDir(), "Travel"),
+      },
+    ]);
+  });
+
   it("renames a folder whose name only changes case", async () => {
     const made = await createProject({ name: "Trips" });
 
@@ -564,8 +683,7 @@ describe("updateProject", () => {
       path.join(os.tmpdir(), "projects-output-"),
     );
     roots.push(instrument);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       outputDir: AbsolutePathSchema.parse(instrument),
     });
     const made = await createProject({ name: "Trips" });
@@ -608,7 +726,7 @@ describe("updateProject", () => {
       folders: [{ path: others }],
     });
 
-    const inside = path.join(getWorkspaceConfig().rootDir, "Trips here");
+    const inside = path.join(workspacePlaces().rootDir, "Trips here");
     await fs.mkdir(inside);
     await updateProject(made.id, { folder: inside });
 
@@ -812,7 +930,7 @@ describe("project folders", () => {
       name: "Trips",
     });
     const folder = path.join(projectsDir(), "Trips");
-    const aside = path.join(getWorkspaceConfig().rootDir, "Trips aside");
+    const aside = path.join(workspacePlaces().rootDir, "Trips aside");
     await fs.rename(folder, aside);
 
     const { instructions: _gone, ...without } = made;
@@ -965,7 +1083,7 @@ function tree(dir: string): string[] {
 function otherDevice() {
   return projectsStore({
     device: DeviceIdSchema.parse("dev_Z9Y8X7W6"),
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
 }
 
@@ -988,7 +1106,7 @@ describe("a change made while another device's cannot be read", () => {
         },
       ]);
       const file = path.join(
-        getWorkspaceConfig().rootDir,
+        workspacePlaces().rootDir,
         ".instrument/devices/dev_Z9Y8X7W6/projects.jsonl",
       );
       await fs.chmod(file, 0o000);

@@ -1,4 +1,5 @@
 import { type MenuBarRow } from "@/shared/menu-bar";
+import { hostOfGuest } from "@/electron-main/browser-view/guest-registry";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   app,
@@ -67,9 +68,7 @@ export function pressMenuBarRow(id: number, window: BrowserWindow) {
   }
   const focused = webContents.getFocusedWebContents();
   const contents =
-    focused &&
-    (focused === window.webContents ||
-      focused.hostWebContents === window.webContents)
+    focused && hostOfGuest(focused) === window.webContents
       ? focused
       : window.webContents;
   runMenuItem(item, window, contents);

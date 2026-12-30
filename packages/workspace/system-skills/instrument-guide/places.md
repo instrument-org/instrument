@@ -24,7 +24,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## A website's tab
 
-- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As… (⌘S / Ctrl+S), Copy Link, Share… (Mac only), Open in <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
+- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As… (⌘S / Ctrl+S), Copy Link, Share… (Mac only), Open in <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload (⇧⌘R / Ctrl+Shift+R), Developer Tools
 - Right-click the page: Back, Forward, Reload; Save As…, Print…; View Page Source
 - Right-click selected text: Look Up “<selected text>” (Mac only); Cut, Copy, Copy Link to Highlight, Search <search engine> for “<selected text>”, Paste; Select All
 - Right-click in a text field: Look Up “<selected text>” (Mac only); Undo, Redo; Cut, Copy, Search <search engine> for “<selected text>”, Paste, Paste and Match Style; Select All
@@ -47,44 +47,44 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## A chat
 
 - Its top: Open “<project>”, Change project, <chat>, Chat menu
-- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread (⇧⌘U / Alt+Shift+U), Add to Bookmarks; Rename, Schedule…, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive (⌃⌘A / Alt+Shift+A); Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
-- Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
+- Reply box: Add to this message, Model, Dictate, Send; Stop while it works
 - Reply box's +: Browser, <this computer>; Attach files, Attach photos (Mac only), Add a folder; Apps (@), Skills (/)
 - Reply box's + › Skills: Skills, <skill>; New Skill…
 - A command that needs an administrator, a card over the reply box: Copy command, Don’t allow, Run as administrator, What does this do?, Try without administrator, I’ll run it myself
 
 ## Side panel
 
-- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Web, Bookmarks
+- Top to bottom, a heading folding its section to its first row: Close Side Panel, Apps (See all), Scheduled, Chats (See all), Files, Web, Bookmarks (See all)
 - Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
 
 ## Chats in the side panel
 
 - Top of the list: Search chats, View options, Drafts, Archived
-- View options, at the search's right: Three lines (Title, preview, project and files), Two lines (Title, then project or last reply), One line (Just the titles)
+- View options, at the search's right: Two lines (Title, then project or last reply), One line (Just the titles)
 - On a chat, pointing at it: Project, Archive, Mark as Unread, Add to Bookmarks
 - Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 
 ## Files
 
-- Right-click a file: Open (⌘O / Enter), Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app>, Move to Recycle Bin (Del, Windows only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
+- Right-click a file: Open (⌘O / Enter), Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app>, Open With (Mac only) › [<apps that open it>; Show in Finder]; Add to Chat, Move to Recycle Bin (Del, Windows only); Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Save a Copy…, Share… (Mac only)
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
 - Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app> (Mac only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Remove from Favorites
-- Right-click a file in a chat: Open in <default app>, Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…, Properties (Windows and Linux only), Info (Mac only); Copy Path, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
+- Right-click a file in a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app>, Open With (Mac only) › [<apps that open it>; Show in Finder]; Add to Chat; Copy, Copy Text, Preview, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Save a Copy…, Share… (Mac only)
 - Right-click a link to a file in a page or a Markdown file: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Preview, Properties (Windows and Linux only), Info (Mac only); Add Link to Bookmarks…, Copy Path, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
 - More, the ⋯ at the toolbar's right, with nothing selected: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only); Hide Sidebar, Show Sidebar
 
 ## Apps
 
 - A row under Ready to set up, a service used here and not added: <service> (In this browser), Remove <service> from list, Set up
-- Right-click an app's tile: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
-- ⋯ by the app's name on its page, with several accounts: Check Connection; Remove…
-- ⋯ by the app's name on its page, with one account: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
+- Right-click an app's tile, with one account: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
+- ⋯ by the app's name on its page, with one account listed in a row: Check Connection; Remove…
+- ⋯ by the app's name on its page, with one account and no row for it: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
 - ⋯ by the name of a site the user added, on its page: Check Connection; Rename App…; Remove…
-- ⋯ on an account's row: Edit Account…; Disconnect, Remove…
+- ⋯ on an account's row: Edit Account…, Connections…; Disconnect, Remove…
 
 ## Settings
 
@@ -94,4 +94,4 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Command menu
 
-- Commands: Actual Size, Check for Updates, Clear Browsing Data…, Hide Sidebar, Keyboard Shortcuts, Merge All Windows, New Skill, New Tab, New Tab Group, New Window, Reopen Closed Tab, Report a Bug, Send Feedback…, Show Bookmarks Bar, Start a chat, Use Dark Theme, Use Light Theme, Zoom In, Zoom Out
+- Commands: Actual Size, Check for Updates, Clear Browsing Data…, Hide Sidebar, Keyboard Shortcuts, Merge All Windows, New Scheduled Chat…, New Skill, New Tab, New Tab Group, New Window, Reopen Closed Tab, Report a Bug, Send Feedback…, Show Bookmarks Bar, Start a chat, Use Dark Theme, Use Light Theme, Zoom In, Zoom Out

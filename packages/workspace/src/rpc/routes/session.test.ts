@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
@@ -26,11 +27,6 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { sessionOfChat } from "../../lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -40,8 +36,20 @@ import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-mod
 import { publisher } from "../publisher";
 import { permissions } from "./permissions";
 import { session } from "./session";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
-// Whether a session has a turn running is the workspace machine's to say,
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
+
+// Whether a session has a turn running is the workspace's to say,
 // which a test has none of: none is, so a wake would start one, and no task
 // is at work.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
@@ -64,29 +72,60 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   fetchModel: vi.fn(() => Promise.resolve({ ok: true, value: {} } as never)),
 }));
 
-const sent: { type: string; value: { sessionId?: string } }[] = [];
-const workspaceRef = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  send: (event: { type: string; value: { sessionId?: string } }) => {
+const sent: WorkspaceCall[] = [];
+const workspace = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
   },
-} as unknown as WorkspaceActorRef;
+});
 const context = () => ({
-  workspaceConfig: getWorkspaceConfig(),
-  workspaceRef,
+  hasStarted: true,
+  services: createMockServices({
+    models: NO_MODELS,
+    browser,
+    tabHost: {},
+    apps,
+    workspace,
+  }),
 });
 
 const owners: StoreId.Session[] = [];
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "session-routes-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(workspaceRef);
-  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
+  startJobWake(
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace,
+    }),
+  );
+  startChatWake(
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace,
+    }),
+    {
+      askActions: askActionsFor(
+        createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace,
+        }),
+      ),
+    },
+  );
 });
 
 afterEach(async () => {
@@ -586,7 +625,7 @@ describe("session.stop", () => {
         { context: context() },
       );
 
-      expect((await chatById(chatId))?.status).toBe(status);
+      expect((await chatById(workspace, chatId))?.status).toBe(status);
     },
   );
 
@@ -623,17 +662,22 @@ describe("session.editWhenDone", () => {
       }),
       send: sessionSent,
     };
-    const holding = {
-      ...workspaceRef,
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: new Map([[chatId, [sessionRef]]]) },
-      }),
-    } as unknown as WorkspaceActorRef;
+    const holding = recordingWorkspace({
+      onCall: (event) => {
+        sent.push(event);
+      },
+      state: { sessionRefsByChatId: new Map([[chatId, [sessionRef]]]) },
+    });
 
     const answer = await call(
       session.editWhenDone,
       { id: chatId, prompt: "beta edited", whenDone: "when-done-1" },
-      { context: { ...context(), workspaceRef: holding } },
+      {
+        context: {
+          ...context(),
+          services: createMockServices({ workspace: holding }),
+        },
+      },
     );
 
     expect(answer).toEqual({ draftId: "draft-1" });
@@ -676,14 +720,14 @@ describe("session.run", () => {
       { id: chatId, modelURI: picked, sessionId: task },
       { context: context() },
     );
-    expect(await chatModelURI(chatId)).toBe(modelURI);
+    expect(await chatModelURI(NO_MODELS, chatId)).toBe(modelURI);
 
     await call(
       session.run,
       { id: chatId, modelURI: picked, sessionId: own },
       { context: context() },
     );
-    expect(await chatModelURI(chatId)).toBe(picked);
+    expect(await chatModelURI(NO_MODELS, chatId)).toBe(picked);
   });
 
   it("does nothing for a session that ends on a finished reply", async () => {

@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
   AlertDialog,
@@ -335,7 +336,7 @@ function NewWorkspaceDialog({
         <DialogHeader>
           <DialogTitle>New workspace</DialogTitle>
           <DialogDescription>
-            Its own chats, sign-ins, flags, and browser profile.
+            Its own chats, sign-ins, flags and browser profile.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -404,14 +405,15 @@ function NewWorkspaceDialog({
           >
             Create
           </Button>
-          <Button
+          <DefaultButton
+            variant="default"
             disabled={busy || name.trim() === ""}
             form="new-workspace"
             type="submit"
           >
             {opening && <Spinner />}
             {opening ? "Restarting" : "Create and open"}
-          </Button>
+          </DefaultButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -456,7 +458,8 @@ function SwitchWorkspaceDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={restarting}>Cancel</AlertDialogCancel>
-          <Button
+          <DefaultButton
+            variant="default"
             disabled={restarting}
             onClick={() => {
               if (!target) {
@@ -475,7 +478,7 @@ function SwitchWorkspaceDialog({
           >
             {restarting && <Spinner />}
             {restarting ? "Restarting" : "Restart"}
-          </Button>
+          </DefaultButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

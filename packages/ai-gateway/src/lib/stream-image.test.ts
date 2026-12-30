@@ -1,7 +1,4 @@
-import {
-  OUR_PROVIDER_CONFIG,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
@@ -9,6 +6,10 @@ import {
   type OpenRouterImageStreamEvent,
   streamOpenRouterImage,
 } from "./stream-image";
+
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 async function collect(type = "openrouter") {
   const events: OpenRouterImageStreamEvent[] = [];
@@ -19,7 +20,7 @@ async function collect(type = "openrouter") {
     prompt: "a cat",
     sessionId: "ses_1",
     signal: new AbortController().signal,
-    workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+    gatewayFetch,
   })) {
     events.push(event);
   }

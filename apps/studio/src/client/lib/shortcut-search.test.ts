@@ -39,6 +39,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
     );
     expect(lines).toMatchInlineSnapshot(`
       [
+        "General: Archive  ⌃⌘A",
         "General: Bookmark Manager  ⌥⌘B",
         "General: Choose Model  ⇧⌘M",
         "General: Close Window  ⌃⇧⌘W",
@@ -48,6 +49,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "General: Find Next  ⌘G",
         "General: Find Previous  ⇧⌘G",
         "General: Keyboard Shortcuts  ⌘/",
+        "General: Mark as Unread  ⇧⌘U",
         "General: New Tab Group  ⌘N",
         "General: New Window  ⇧⌘N",
         "General: Next Message  ↓",
@@ -90,6 +92,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "Pages: Bookmark All Tabs…  ⇧⌘D",
         "Pages: Bookmark This Tab…  ⌘D",
         "Pages: Forward  ⌘]",
+        "Pages: Hard Reload  ⇧⌘R",
         "Pages: Print…  ⌘P",
         "Pages: Reload Page  ⌘R",
         "Pages: Save Page As…  ⌘S",
@@ -100,7 +103,6 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "View: Zoom In  ⌘+",
         "View: Zoom Out  ⌘-",
         "Developer: Capture Window  ⇧⌘2",
-        "Developer: Reload App  ⇧⌘R",
         "Developer: Toggle Theme  ⇧⌘L",
       ]
     `);
@@ -150,7 +152,6 @@ describe("matchShortcuts", () => {
   it("matches on the group a shortcut belongs to", () => {
     expect(highlighted("developer")).toMatchInlineSnapshot(`
       [
-        "Reload App",
         "Toggle Theme",
         "Capture Window",
       ]

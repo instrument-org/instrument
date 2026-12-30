@@ -1,3 +1,5 @@
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,12 +20,22 @@ import { chatGrants } from "./chat/grants";
 import { newMessage } from "./new-message";
 import { reachOf, rulesFor, type Rules } from "./permissions/rules";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import {
   buildBashFs,
   buildWorkspaceFsLayout,
   shellPath,
 } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices } from "../test/helpers/mock-services";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
+
+const workspace = recordingWorkspace();
 
 /**
  * A file the person attaches is open to the chat where it is on disk, as a
@@ -76,8 +88,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -102,6 +113,15 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Tighten this up.",
+      services: createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 
@@ -282,8 +302,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -301,6 +320,15 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
+      services: createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 
@@ -336,8 +364,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -355,6 +382,15 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
+      services: createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 

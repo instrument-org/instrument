@@ -18,20 +18,24 @@ import {
   signInProgressLine,
   signInsSettled,
 } from "./sign-in-progress-model-text";
+import { SKIP_SIGN_IN_OFFERS } from "./sign-in-offers-model-text";
 import { suggestAppLine } from "./suggest-app-model-text";
 import { systemNote } from "./system-note";
 
 /**
  * The note about an app: on its own, it wakes the chat that asked, because
  * the user finished a sign-in, saved a key, or declined, and says what to do
- * next, since nobody typed anything; carried on a message the user wrote, it
- * says what changed outside the conversation, and only that. Where the
+ * next, since nobody typed anything; carried on a message the user wrote, or
+ * on a run of the chat's schedule (`inRun`), it says what changed outside the
+ * conversation, and only that. Where the
  * session was last told another computer's connections, it also tells which
  * apps are connected on this one, from the apps the note saved.
  */
 export function appEventModelNote(
   data: SessionMessageDataPart.AppEventDataPart,
+  { inRun = false }: { inRun?: boolean } = {},
 ) {
+  const onlySoYouKnow = `It is only so you know: ${inRun ? "carry on with the run" : "answer what the user wrote"}.`;
   const lines = data.events.map((each) => {
     const event = { ...each, name: connectionName(each) };
     // The detail is a sentence of the app's own where it has one, so the
@@ -56,6 +60,9 @@ export function appEventModelNote(
         if (event.plan !== undefined) {
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
+        if (event.web !== undefined && event.looksSignedIn) {
+          return `- The page where the user was signing in to ${event.name} (${event.slug}) looks signed in, so its card closed by itself; they pressed nothing. It is connected on that alone, so look first: open ${event.web} in ${APP_NAME}'s browser, or use a tab already open there. Signed out there, run \`${APP_COMMAND.name} site ${event.slug} signed-out\` and ask again with ${TOOL_NAMES.connectApp}. Signed in, work it there. ${SKIP_SIGN_IN_OFFERS} No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
+        }
         if (event.web !== undefined) {
           return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
         }
@@ -66,9 +73,9 @@ export function appEventModelNote(
           return `- ${addressAnswered(event.name, event.hosts, "declined")}`;
         }
         if (event.plan !== undefined) {
-          return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
+          return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Searching X needs it. Do not ask again unless they bring it up; carry on with what you can.`;
         }
-        return `- The user declined to connect ${event.name} (${event.slug}). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can.`;
+        return `- The user declined to connect ${event.name} (${event.slug}). Do not ask again unless they bring it up; carry on with what you can.`;
       }
       case "disconnected": {
         return event.web === undefined
@@ -79,7 +86,7 @@ export function appEventModelNote(
         if (event.signIn !== undefined) {
           return signInEnded(event, event.signIn, detail);
         }
-        return `- Connecting ${event.name} (${event.slug}) failed${detail ? `: ${detail}` : ""}. Read \`${APP_COMMAND.name} list\`, fix what you can, and tell the user in a line what happened.`;
+        return `- Connecting ${event.name} (${event.slug}) failed${detail ? `: ${detail}` : ""}. Read \`${APP_COMMAND.name} list\`, and fix what you can.`;
       }
       case "removed": {
         return `- ${event.name} (${event.slug}) was removed, along with its sign-in or key. Set it up again with \`${APP_COMMAND.name} new\` only if the user asks for it.`;
@@ -96,9 +103,9 @@ export function appEventModelNote(
     ...(data.notOnCard === undefined ? [] : notOnCardLines(data.notOnCard)),
     data.carried
       ? lines.length === 0
-        ? "It is only so you know: answer what the user wrote."
-        : "This changed outside the conversation since your last turn. It is only so you know: answer what the user wrote."
-      : "Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.",
+        ? onlySoYouKnow
+        : `This changed outside the conversation since your last turn. ${onlySoYouKnow}`
+      : "Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.",
   ];
 
   return systemNote`
@@ -158,7 +165,7 @@ function notOnCardLines(notOnCard: SessionMessageDataPart.NotOnCard): string[] {
   return [
     `Never on the card, so not connected: ${notOnCard.length === 1 ? "an app" : "apps"} your ${TOOL_NAMES.connectApp} call named that could not be asked for:`,
     ...notOnCard.map(({ reason, slug }) => `- ${slug}: ${reason}`),
-    "Your reply names each of these as not connected and says what it needs, beside what the card settled; the user has not seen this.",
+    "The user has not seen this and may take each as handled.",
   ];
 }
 
@@ -170,8 +177,8 @@ function signInCardLine(
   progress: SessionMessageDataPart.SignInProgress,
 ): string {
   return signInsSettled(progress)
-    ? `Every app on your sign-in card is answered, and this is the one note it sends: ${signInProgressLine(progress)} Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.`
-    : `Your sign-in card as it stands: ${signInProgressLine(progress)} The card shows the user the count, so leave it out; you are woken once more when no app on it is waiting.`;
+    ? `Every app on your sign-in card is answered, and this is the one note it sends: ${signInProgressLine(progress)}`
+    : `Your sign-in card as it stands: ${signInProgressLine(progress)} The card shows the user the count. You are woken once more when no app on it is waiting.`;
 }
 
 /**
@@ -194,7 +201,7 @@ function signInEnded(
         ended === "canceled"
           ? `The user stopped signing in to ${name} (${slug}) before it finished.`
           : `The sign-in to ${name} (${slug}) was left unfinished and lapsed.`;
-      return `- ${what} Ask in a line whether to ${web === undefined ? "" : "use its site or "}try again.${web === undefined ? "" : ` For the site: open ${web} in a tab, then ${TOOL_NAMES.connectApp} with "${splitWay(slug).app}.site".`} To try again: ${TOOL_NAMES.connectApp} as it is.`;
+      return `- ${what} Ask whether to ${web === undefined ? "" : "use its site or "}try again.${web === undefined ? "" : ` For the site: open ${web} in a tab, then ${TOOL_NAMES.connectApp} with "${splitWay(slug).app}.site".`} To try again: ${TOOL_NAMES.connectApp} as it is.`;
     }
     case "failed": {
       return `- Signing in to ${name} (${slug}) failed${said}. ${failedSignInNext(slug, ended, web)}`;
@@ -214,7 +221,7 @@ function failedSignInNext(
   const buttons = FAILED_SIGN_IN_OFFERS[ended]
     .map((offer) => `"${FAILED_SIGN_IN_LABELS[offer]}"`)
     .join(" and ");
-  return `The card has ${buttons}. Say why in a line and wait: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way.${web === undefined ? ` With no better one, its site can be used instead: ${moveToOwnSite(slug)}.` : ` With no better one, ${siteInstead(slug, web)}. Open that address, not a page an error names.`}`;
+  return `The card has ${buttons}. Wait for the user: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way.${web === undefined ? ` With no better one, its site can be used instead: ${moveToOwnSite(slug)}.` : ` With no better one, ${siteInstead(slug, web)}. Open that address, not a page an error names.`}`;
 }
 
 /**

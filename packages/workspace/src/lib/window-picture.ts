@@ -9,12 +9,14 @@ import {
   type WindowLook,
   type WindowSide,
 } from "../schemas/window-look";
+import { WINDOW_DID_NOT_ANSWER } from "../schemas/window-tab";
 import { type WindowCamera } from "../types";
-import { askWindow } from "./chat/window-tab";
+import { readTabs } from "./chat/window-tab";
+import { type TabHost } from "./tab-host";
 import { hostPathWithin } from "./host-path";
 import { agentPathOfFileUrl, agentPathOfHostFile } from "./local-page-address";
 import { reachOf } from "./permissions/rules";
-import { getWorkspaceConfig } from "./workspace-config";
+import { runPictureJob } from "./pictures/run-job";
 import { type WorkspaceFsLayout } from "./workspace-fs-layout";
 
 /**
@@ -86,28 +88,35 @@ export async function takeWindowPicture({
   askedBy,
   layout,
   sleepFor = (ms) => sleep(ms),
+  tabHost,
   window,
 }: {
   askedBy: ChatId;
   layout: WorkspaceFsLayout | undefined;
   sleepFor?: (ms: number) => Promise<unknown>;
+  tabHost: Pick<TabHost, "tabs" | "windowCamera">;
   window: number;
 }): Promise<WindowPicture | { error: string }> {
-  const camera = getWorkspaceConfig().windowCamera;
+  const camera = tabHost.windowCamera;
   if (!camera || !layout) {
     return { error: "there is no window to look at." };
   }
   const reading: Reading = { camera, chatId: askedBy, layout };
   const look = async (): Promise<Looked | { error: string }> => {
-    const answer = await askWindow({
+    const read = await readTabs({
       action: { kind: "look" },
       askedBy,
       group: askedBy,
+      tabHost,
       timeoutMs: LOOK_TIMEOUT_MS,
       window,
     });
-    if (!answer?.look) {
-      return { error: answer?.error ?? "the window did not answer." };
+    if ("refused" in read) {
+      return { error: read.refused };
+    }
+    const { answer } = read;
+    if (!answer.look) {
+      return { error: WINDOW_DID_NOT_ANSWER };
     }
     const shows = await decide(answer.look, reading);
     return {
@@ -139,11 +148,22 @@ export async function takeWindowPicture({
     if ("error" in after || !isSameWindow(before, after)) {
       continue;
     }
+    const pixels = await camera.frame(frame.frameId);
+    if (!pixels) {
+      continue;
+    }
+    const png = await runPictureJob(
+      "window",
+      {
+        blanked: [...after.blanked.parts, ...after.blanked.fields],
+        frame: pixels,
+        ...(frame.pointer && { pointer: frame.pointer }),
+      },
+      { handOver: [pixels.data] },
+    );
     return {
       hidden: hiddenParts(after),
-      png: frame.masked({
-        blanked: [...after.blanked.parts, ...after.blanked.fields],
-      }),
+      png: Buffer.from(png.buffer, png.byteOffset, png.byteLength),
       pointer: frame.pointer !== undefined,
     };
   }

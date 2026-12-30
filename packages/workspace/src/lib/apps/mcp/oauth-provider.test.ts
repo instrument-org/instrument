@@ -1,63 +1,18 @@
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
+import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createMemoryOAuthStore } from "../memory-config";
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
-import { applyServedAppCatalog, resetServedAppCatalog } from "../catalog";
+import {
+  applyServedAppCatalog,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "../catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
 
-import { type OriginBound } from "../origin-bound";
-import {
-  createMcpOAuthProvider,
-  mcpSignInClient,
-  type McpOAuthStore,
-} from "./oauth-provider";
+import { createMcpOAuthProvider, mcpSignInClient } from "./oauth-provider";
 import { fetchForMcp } from "./fetch";
-
-function inMemoryStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const verifiers = new Map<string, string>();
-  const states = new Map<string, string>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      verifiers.delete(slug);
-      states.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, v) => {
-      verifiers.set(slug, v);
-      return Promise.resolve();
-    },
-    saveState: (slug, s) => {
-      states.set(slug, s);
-      return Promise.resolve();
-    },
-    saveTokens: (slug, t) => {
-      tokens.set(slug, t);
-      return Promise.resolve();
-    },
-  };
-}
 
 describe("createMcpOAuthProvider", () => {
   const base = {
@@ -70,7 +25,7 @@ describe("createMcpOAuthProvider", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
     expect(provider.redirectUrl).toBe(base.redirectUrl);
     expect(provider.clientMetadata.redirect_uris).toEqual([base.redirectUrl]);
@@ -135,7 +90,7 @@ describe("createMcpOAuthProvider", () => {
           ...base,
           openAuthorization,
           redirectUrl,
-          store: inMemoryStore(),
+          store: createMemoryOAuthStore(),
         });
         const started = auth(provider, {
           fetchFn: fetchForMcp,
@@ -165,7 +120,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("round-trips client info, tokens, and the code verifier through the store", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -193,7 +148,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("hands tokens and client info only to a provider for the origin they were saved for", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const signedIn = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -226,23 +181,8 @@ describe("createMcpOAuthProvider", () => {
     });
   });
 
-  it("mints a fresh state each call (single-use CSRF token) and persists it", async () => {
-    const store = inMemoryStore();
-    const provider = createMcpOAuthProvider({
-      ...base,
-      openAuthorization: vi.fn(),
-      store,
-    });
-    const first = await provider.state?.();
-    const second = await provider.state?.();
-    expect(first).toBeTruthy();
-    expect(first).not.toBe(second);
-    // The store holds the most recent one (used to match the callback).
-    expect(await store.getState("linear")).toBe(second);
-  });
-
   it("invalidateCredentials clears tokens so a retry can re-authorize", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -262,7 +202,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("leaves tokens another caller saved after this one read its own", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const first = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -338,7 +278,7 @@ describe("createMcpOAuthProvider", () => {
           }
           return Promise.resolve(new Response(null, { status: 404 }));
         });
-        const store = inMemoryStore();
+        const store = createMemoryOAuthStore();
         const openAuthorization = vi.fn<(url: URL, why: string) => void>();
         const provider = createMcpOAuthProvider({
           ...base,
@@ -368,13 +308,13 @@ describe("createMcpOAuthProvider", () => {
     );
   });
 
-  it("throws a clear error when the code verifier is missing", async () => {
+  it("throws a clear error when the code verifier is missing", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
-    await expect(provider.codeVerifier()).rejects.toThrow(/verifier/i);
+    expect(() => provider.codeVerifier()).toThrow(/verifier/i);
   });
 
   it("opens the authorization URL via the injected browser action", async () => {
@@ -382,28 +322,23 @@ describe("createMcpOAuthProvider", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization,
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
     const url = new URL("https://mcp.linear.app/authorize?x=1");
     await provider.redirectToAuthorization(url);
     expect(openAuthorization).toHaveBeenCalledWith(url, "no-sign-in");
   });
 
-  it("uses a registered client as it stands and puts the prefix in front of the state", async () => {
-    const store = inMemoryStore();
+  it("uses a registered client as it stands", async () => {
     const provider = createMcpOAuthProvider({
       ...base,
       clientId: "registered-id",
       openAuthorization: vi.fn(),
-      statePrefix: "49200",
-      store,
+      store: createMemoryOAuthStore(),
     });
     expect(await provider.clientInformation()).toEqual({
       client_id: "registered-id",
     });
-    const state = await provider.state?.();
-    expect(state).toMatch(/^49200\.[0-9a-f-]{36}$/);
-    expect(await store.getState("linear")).toBe(state);
   });
 });
 
@@ -440,9 +375,10 @@ describe("mcpSignInClient", () => {
       expect(client).toMatchInlineSnapshot(`
         {
           "clientId": "registered-slack-client",
+          "listed": true,
           "redirectUrl": "https://api.example/oauth/slack/callback",
+          "relayedToPort": "49200",
           "scope": "canvases:read canvases:write channels:history channels:read channels:write chat:write emoji:read files:read files:write groups:history groups:read groups:write im:history im:read im:write lists:read lists:write mpim:history mpim:read mpim:write reactions:read reactions:write search:read.files search:read.im search:read.mpim search:read.private search:read.public search:read.users todos:read todos:write users:read users:read.email",
-          "statePrefix": "49200",
         }
       `);
       expect(tokenExchange).toEqual({
@@ -462,6 +398,7 @@ describe("mcpSignInClient", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "listed": true,
         "redirectUrl": "http://127.0.0.1:49200/auth/callback/app",
       }
     `);
@@ -494,8 +431,9 @@ describe("mcpSignInClient", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "listed": true,
         "redirectUrl": "https://api.example/oauth/linear/callback",
-        "statePrefix": "49200",
+        "relayedToPort": "49200",
       }
     `);
   });
@@ -622,9 +560,10 @@ describe("a registered client whose secret our API holds", () => {
           "prompt": "consent",
         },
         "clientId": "422213182201-4uoijqq6ij3r6ad8rgio6bhj2jhirim7.apps.googleusercontent.com",
+        "listed": true,
         "redirectUrl": "https://api.example/oauth/gmail/callback",
+        "relayedToPort": "49200",
         "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
-        "statePrefix": "49200",
         "tokenExchange": {
           "serverUrl": "https://gmailmcp.googleapis.com/mcp/v1",
           "tokenUrl": "https://api.example/oauth/gmail/token",
@@ -635,7 +574,7 @@ describe("a registered client whose secret our API holds", () => {
 
   it("asks for the directory's scopes and redeems and refreshes at our API", async () => {
     const tokenRequests = serveGoogle();
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const openAuthorization = vi.fn<(url: URL) => void>();
     const provider = createMcpOAuthProvider({
       ...signIn(),
@@ -839,7 +778,7 @@ describe("HubSpot's and Asana's registered clients", () => {
         openAuthorization,
         origin: new URL(serverUrl).origin,
         slug,
-        store: inMemoryStore(),
+        store: createMemoryOAuthStore(),
       });
 
       expect(await auth(provider, { fetchFn: fetchForMcp, serverUrl })).toBe(
@@ -924,7 +863,7 @@ describe("Slack's sign-in, refreshed at our API", () => {
       { error: "invalid_refresh_token", ok: false },
     ]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     await store.saveTokens("slack", {
       origin,
       value: { access_token: "at", refresh_token: "rt", token_type: "Bearer" },
@@ -962,5 +901,86 @@ describe("Slack's sign-in, refreshed at our API", () => {
     expect(warn).toHaveBeenCalledWith(
       "MCP token refresh refused: api.example HTTP 200 (invalid_refresh_token)",
     );
+  });
+
+  it("refreshes at our API with the client it was made with once the directory gives none", async () => {
+    const tokens = (n: number) => ({
+      access_token: `at-${n}`,
+      ok: true,
+      refresh_token: `kept-${n}`,
+      token_type: "Bearer",
+    });
+    const refreshed = serveSlack([tokens(2), tokens(3)]);
+    const store = createMemoryOAuthStore();
+    await store.saveTokens("slack", {
+      origin,
+      value: tokens(1),
+    });
+    const refresh = () =>
+      auth(
+        createMcpOAuthProvider({
+          ...mcpSignInClient({
+            loopbackRedirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+            relayRedirectUrl: (service) =>
+              `https://api.example/oauth/${service}/callback`,
+            relayTokenUrl: (service) =>
+              `https://api.example/oauth/${service}/token`,
+            serverUrl,
+          }),
+          openAuthorization: vi.fn(),
+          origin,
+          slug: "slack",
+          store,
+        }),
+        { fetchFn: fetchForMcp, serverUrl },
+      );
+    expect(await refresh()).toBe("AUTHORIZED");
+
+    resetServedAppCatalog();
+    expect(await refresh()).toBe("AUTHORIZED");
+    expect(refreshed).toEqual(["kept-1", "kept-2"]);
+    const last = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.findLast(([, init]) => init?.method === "POST")?.[1]?.body;
+    expect(last instanceof URLSearchParams && last.get("client_id")).toBe(
+      "slack-client",
+    );
+  });
+});
+
+describe("cameBackFrom", () => {
+  it("lets every MCP server in the directory finish signing in, whatever it says it is", async () => {
+    const endpoints = getAppCatalog().flatMap((entry) =>
+      entry.interfaces.flatMap((surface) =>
+        surface.format === "mcp" && surface.endpoint ? [surface.endpoint] : [],
+      ),
+    );
+    expect(endpoints.length).toBeGreaterThan(0);
+    const refused: string[] = [];
+    for (const endpoint of endpoints) {
+      const provider = createMcpOAuthProvider({
+        ...mcpSignInClient({
+          loopbackRedirectUrl: "http://127.0.0.1:1/auth/callback/app",
+          relayRedirectUrl: (service) => `https://api.example/${service}`,
+          relayTokenUrl: (service) => `https://api.example/${service}/token`,
+          serverUrl: endpoint,
+        }),
+        openAuthorization: vi.fn(),
+        origin: new URL(endpoint).origin,
+        slug: "app",
+        store: createMemoryOAuthStore(),
+      });
+      // Any sign-in server will do, a listed service's own included.
+      await provider.saveDiscoveryState?.({
+        authorizationServerUrl: "https://mcp.linear.app",
+      });
+      if (
+        !provider.cameBackFrom("https://elsewhere.example") ||
+        !provider.cameBackFrom(undefined)
+      ) {
+        refused.push(endpoint);
+      }
+    }
+    expect(refused).toEqual([]);
   });
 });

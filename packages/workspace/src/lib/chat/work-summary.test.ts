@@ -283,6 +283,7 @@ describe("summaryFrom", () => {
       "Read the page and made the database",
     ],
     ["Made it\nAnd some more", "Made it"],
+    ["Ran `date` in the **shell**.", "Ran date in the shell"],
     ["", undefined],
     [`Did ${"a lot of things and ".repeat(10)}`, undefined],
   ])("%s", (answer, line) => {

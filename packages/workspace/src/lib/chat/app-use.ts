@@ -3,17 +3,21 @@ import { type StoreId } from "../../schemas/store-id";
 import { splitWay } from "../apps/app-ways";
 import { ChatReads } from "../chat-reads";
 import { sessionOfChat } from "../record-folders";
-import { indexedByRecords, kept, unkept } from "../workspace-index";
+import {
+  type Derived,
+  indexedByRecords,
+  kept,
+  unkept,
+} from "../workspace-index";
 import { chatDigest, mayBeWorking } from "./chats";
 import { listChatIds } from "./chat-records";
+import { type Workspace } from "../workspace";
 
 /** A time a chat used an app: a call to it that went through, or its browser on a site. */
 export type ChatAppUse = { at: number } & ({ app: string } | { host: string });
 
 /** What each session used, kept in the index so only a chat that changed is read again. */
-const sessionUses = indexedByRecords<ChatAppUse[]>("app_uses", {
-  isSettled: (chatId) => !mayBeWorking(chatId),
-});
+const sessionUses = indexedByRecords<ChatAppUse[]>("app_uses");
 
 /**
  * What the chats and their tasks used since `since` (epoch ms), as each step
@@ -22,17 +26,23 @@ const sessionUses = indexedByRecords<ChatAppUse[]>("app_uses", {
  * once a day in each session. A call that failed is no use of its app.
  * Chats are read one after another, and one that can't be read adds nothing.
  */
-export async function appUseInChats(since: number): Promise<ChatAppUse[]> {
+export async function appUseInChats(
+  workspace: Workspace,
+  since: number,
+): Promise<ChatAppUse[]> {
   const used: ChatAppUse[] = [];
   for (const chatId of listChatIds()) {
     const sessionId = sessionOfChat(chatId);
-    const digest = sessionId && (await chatDigest(chatId, sessionId));
+    const digest =
+      sessionId && (await chatDigest(workspace, chatId, sessionId));
     if (!digest || (digest.lastMessageAt ?? 0) < since) {
       continue;
     }
     for (const session of [sessionId, ...digest.tasks]) {
       used.push(
-        ...(await usesOf(chatId, session)).filter(({ at }) => at >= since),
+        ...(await usesOf(workspace, chatId, session)).filter(
+          ({ at }) => at >= since,
+        ),
       );
     }
   }
@@ -40,10 +50,11 @@ export async function appUseInChats(since: number): Promise<ChatAppUse[]> {
 }
 
 function usesOf(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<ChatAppUse[]> {
-  return sessionUses(chatId, sessionId, async () => {
+  const derive = async (): Promise<Derived<ChatAppUse[]>> => {
     const messages = await ChatReads.transcript({
       chatId,
       live: false,
@@ -70,5 +81,8 @@ function usesOf(
       }
     }
     return kept([...uses.values()]);
+  };
+  return sessionUses(chatId, sessionId, derive, {
+    isSettled: () => !mayBeWorking(workspace, chatId),
   });
 }

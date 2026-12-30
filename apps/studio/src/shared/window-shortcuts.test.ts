@@ -52,7 +52,7 @@ describe("shortcuts kept from pages", () => {
           "Show Previous Tab",
           "Tab 1 to 8",
         ],
-        "app-passes-on": [
+        "page-then-again": [
           "Command Menu",
         ],
         "page-then-app": [
@@ -85,7 +85,7 @@ describe("shortcuts kept from pages", () => {
           "Show Previous Tab",
           "Tab 1 to 8",
         ],
-        "app-passes-on": [
+        "page-then-again": [
           "Command Menu",
         ],
         "page-then-app": [

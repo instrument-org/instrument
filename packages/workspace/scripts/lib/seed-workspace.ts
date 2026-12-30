@@ -2,11 +2,10 @@
 //
 // Everything here goes through the workspace's own libraries -- `placeChat`
 // for the directory, `ChatWrites` for the conversation -- rather than writing chat
-// files directly. That is deliberate and load-bearing: task storage is moving
-// (see docs/plans/user-chosen-working-folder.md and
-// conversation-storage.md), and a seeder that lays out `tasks/<id>/.instrument`
-// itself would keep producing plausible-looking workspaces the app can no longer
-// read. Reach for a library or a route; never for `fs.writeFile` into a task.
+// files directly. That is deliberate and load-bearing: a seeder that lays out
+// a chat's folder itself would keep producing plausible-looking workspaces the
+// app can no longer read. Reach for a library or a route; never for
+// `fs.writeFile` into a chat.
 //
 // Recorded transcripts are inserted as they were captured rather than re-run
 // through the agent loop. Re-running each tool call would need the whole
@@ -14,15 +13,11 @@
 // credentials and finish in seconds, so the recorded tool outputs stand, and
 // the artifacts a tool would have written come from the fixture's `files/`.
 
-import {
-  PRIVATE_FOLDER_NAME,
-  SETTINGS_FILE_NAME,
-} from "@instrument-org/shared";
 import { ok, safeTry } from "neverthrow";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { LEGACY_TASK_DB_FILE_NAME, TASKS_DIR_NAME } from "../../src/constants";
+import { TASKS_DIR_NAME } from "../../src/constants";
 import { resolvePathWithinChatDir } from "../../src/lib/resolve-path-within-chat-dir";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import {
@@ -41,11 +36,10 @@ import { workDir } from "../../src/lib/work-dir";
 import { updateJsonRecord } from "../../src/lib/json-record-file";
 import { addChildTask } from "../../src/lib/chat/children";
 import { grantFolder } from "../../src/lib/chat/grants";
-import { WORKSPACE_LAYOUT_VERSION } from "../../src/lib/layout-marks";
-import { StorageKey } from "../../src/lib/storage-key";
-import { writeStoreRowsSync } from "../../src/lib/store-table";
+import { NEW_WORKSPACE_MARKS } from "../../src/lib/launch/workspaces";
 import { claimWorkFolders } from "../../src/lib/work-folders";
-import { setWorkspaceConfig } from "../../src/lib/workspace-config";
+import { installForScript } from "./install-for-script";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import {
   type AbsolutePath,
@@ -57,12 +51,10 @@ import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../src/schemas/chat-id";
-import { type WorkspaceConfig } from "../../src/types";
-import { createStubWorkspaceConfig } from "./stub-workspace-config";
+import { createStubPlaces } from "./stub-places";
 import {
   type FixtureChat,
   type FixtureChatTask,
-  type FixtureTask,
   type WorkspaceFixture,
 } from "./workspace-fixture";
 
@@ -79,13 +71,10 @@ const SEEDER_DEVICE_NAME = "Fixture seeder";
 export interface SeededTask {
   /** The chat it is inside, for a task a chat started. */
   chat?: ChatId;
-  /**
-   * A chat's id, a task's session in its chat's store, or for a 1.x task,
-   * its folder's name until the launch makes it a chat.
-   */
+  /** A chat's id, or a task's session in its chat's records. */
   id: StoreId.Session | ChatId;
   key: string;
-  /** A chat's record, or a task. */
+
   kind: "chat" | "task";
   name: string;
 }
@@ -115,18 +104,11 @@ export async function seedWorkspace({
   now?: Date;
   userDataDir: string;
 }): Promise<SeededTask[]> {
-  if (fixture.tasks.length > 0 && fixture.chats.length > 0) {
-    // A 1.x workspace is swept into this build's layout at launch, and the
-    // sweep reads every chat it finds as one an earlier build left.
-    throw new Error(
-      `${fixture.name} has both 1.x tasks and chats, which no workspace holds at once. Make them two fixtures.`,
-    );
-  }
   const rootDir = path.join(userDataDir, "workspace");
-  const tasksDir = path.join(rootDir, TASKS_DIR_NAME);
+
   const machineDir = path.join(userDataDir, "machine", DEFAULT_WORKSPACE_ID);
 
-  await fs.mkdir(tasksDir, { recursive: true });
+  await fs.mkdir(rootDir, { recursive: true });
 
   const { workFoldersDir } = claimWorkFolders({
     home,
@@ -136,7 +118,7 @@ export async function seedWorkspace({
     workspaceId: () => undefined,
   });
 
-  const workspaceConfig = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     overrides: {
       // The machine folder's paths, which the seeder writes into rather than
       // merely names: the chats' folder grants are in it.
@@ -145,32 +127,14 @@ export async function seedWorkspace({
       workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
     rootDir,
-    tasksDir,
+    tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
-  // `chatDir()` and everything that writes a chat read the config from this
-  // singleton rather than taking it as an argument.
-  setWorkspaceConfig(workspaceConfig);
+  // `chatDir()` and everything that writes a chat read the installed places,
+  // rather than taking them as an argument.
+  installForScript(places);
   await loadChatIndex();
 
-  const seeded: SeededTask[] = [];
-  for (const { files, session, task } of fixture.tasks) {
-    seeded.push(
-      await seedLegacyTask({
-        files,
-        now,
-        session,
-        task,
-        tasksDir,
-        workspaceConfig,
-      }),
-    );
-  }
-
-  if (fixture.chats.length > 0) {
-    seeded.push(
-      ...(await seedChats({ fixture, home, now, rootDir, workspaceConfig })),
-    );
-  }
+  const seeded = await seedChats({ fixture, home, now, rootDir });
 
   await writeSettings({ machineDir, settings: fixture.settings });
 
@@ -179,29 +143,24 @@ export async function seedWorkspace({
 
 /**
  * Seeds the fixture's chats through the records writer, and marks the
- * workspace as already in this build's layout: the launch's layout sweep
- * reads a chat in a workspace below it as one an earlier build left, and
- * takes its records for its work.
+ * workspace as the app marks a new one: a launch opens a workspace with a
+ * data folder and no marks as one an earlier build left, and leaves its
+ * folders as they are.
  */
 async function seedChats({
   fixture,
   home,
   now,
   rootDir,
-  workspaceConfig,
 }: {
   fixture: WorkspaceFixture;
   home: string;
   now: Date;
   rootDir: string;
-  workspaceConfig: WorkspaceConfig;
 }): Promise<SeededTask[]> {
   await updateJsonRecord(
     path.join(workspaceLayout(rootDir).dataDir, "workspace.json"),
-    () => ({
-      layoutVersion: WORKSPACE_LAYOUT_VERSION,
-      legacyProjectsMigrated: true,
-    }),
+    () => NEW_WORKSPACE_MARKS,
   );
 
   // The writer every write to a chat goes through. The app installs it as the
@@ -213,8 +172,8 @@ async function seedChats({
   const records =
     borrowed ??
     new ChatRecords({
-      app: workspaceConfig.appVersion,
-      device: workspaceConfig.deviceId,
+      app: workspacePlaces().appVersion,
+      device: workspacePlaces().deviceId,
       dirOf: chatDir,
     });
   if (borrowed === undefined) {
@@ -282,7 +241,7 @@ function collectTimestamps(session: Session.WithMessagesAndParts): Date[] {
   return dates;
 }
 
-/** A fixture's files, into a chat's work folder or a 1.x task's own. */
+/** A fixture's files, into a chat's work folder. */
 async function copyFixtureFiles({
   dir,
   files,
@@ -504,83 +463,6 @@ async function seedChatTask({
   }
   await copyFixtureFiles({ dir: workDir(chatId), files });
   return fresh.id;
-}
-
-/**
- * A 1.x task as 1.x left it, flat under `tasks/`: its conversation in the
- * `task.db` of its `.instrument/`, the store's rows as the boot migration
- * reads them (`migrate-legacy-tasks.ts`), its settings beside it, and its
- * files in its own folder. The launch makes it a chat under a name of its
- * own, so its key names only its folder here.
- */
-async function seedLegacyTask({
-  files,
-  now,
-  session,
-  task,
-  tasksDir,
-  workspaceConfig,
-}: {
-  files: FixtureFile[];
-  now: Date;
-  session: Session.WithMessagesAndParts;
-  task: FixtureTask;
-  tasksDir: string;
-  workspaceConfig: WorkspaceConfig;
-}): Promise<SeededTask> {
-  const dir = path.join(tasksDir, task.key);
-  try {
-    await fs.mkdir(dir);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
-      throw new Error(
-        `tasks/${task.key} already exists in this workspace. Seed into an empty directory, or pass --fresh to rebuild.`,
-        { cause: error },
-      );
-    }
-    throw error;
-  }
-  const privateDir = path.join(dir, PRIVATE_FOLDER_NAME);
-  await fs.mkdir(privateDir, { recursive: true });
-
-  const { messages, session: fresh } = rebased(session, {
-    agedMinutes: task.agedMinutes,
-    name: task.name,
-    now,
-  });
-  const rows: [string, unknown][] = [[StorageKey.session(fresh.id), fresh]];
-  for (const { parts, ...message } of messages) {
-    rows.push([StorageKey.message(fresh.id, message.id), message]);
-    for (const part of parts) {
-      rows.push([
-        StorageKey.part(fresh.id, message.id, part.metadata.id),
-        part,
-      ]);
-    }
-  }
-  writeStoreRowsSync(path.join(privateDir, LEGACY_TASK_DB_FILE_NAME), rows);
-
-  // 1.x kept a task's name, its start and a pin in its settings file, which
-  // the boot migration reads; the current settings schema carries none of
-  // them, so the file is written as 1.x wrote it.
-  await updateJsonRecord(path.join(privateDir, SETTINGS_FILE_NAME), () => ({
-    createdAt: fresh.createdAt.toISOString(),
-    createdWithAppVersion: workspaceConfig.appVersion,
-    name: task.name,
-    ...(task.pinned ? { pinnedAt: fresh.createdAt.toISOString() } : {}),
-  }));
-
-  await copyFixtureFiles({
-    dir: AbsolutePathSchema.parse(dir),
-    files,
-  });
-
-  return {
-    id: ChatIdSchema.parse(task.key),
-    key: task.key,
-    kind: "task",
-    name: task.name,
-  };
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

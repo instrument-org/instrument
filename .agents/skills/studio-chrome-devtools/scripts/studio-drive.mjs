@@ -77,6 +77,9 @@
 //
 // `--inspect <port>` also opens the main process's V8 inspector on that port,
 // which is what `main-stalls.mjs` measures the main thread through.
+// `--inspect-host <port>` opens the workspace host process's on its own port
+// (`INSTRUMENT_INSPECT_HOST`), and holds off the heartbeat's kill of a host
+// a debugger has stopped.
 //
 // `--own-privacy` (macOS) boots an instance macOS answers with its own privacy
 // grants rather than the terminal's, which otherwise hand it Full Disk Access,
@@ -99,6 +102,13 @@
 //
 //   node studio-drive.mjs boot --purpose "document viewer" --workspace documents
 //   node studio-drive.mjs shot task.png --workspace documents
+//
+// `--feature <name>[,<name>=off]` turns a Labs flag on (or off) in a fixture's
+// workspace preferences before the boot, as Settings › Labs would, for a
+// flag that takes effect only after a restart. The flag keeps its last
+// setting across boots that do not name it.
+//
+//   node studio-drive.mjs boot --purpose "run cards" --workspace documents --feature run_cards
 //
 // `--clean-room <name>` boots a blank workspace instead, as a second process on
 // the developer's own application data pinned with INSTRUMENT_WORKSPACE: the
@@ -141,7 +151,7 @@
 // section banners labeling whatever landed under them; the cache-location
 // variables belong to a standalone CLI rather than a turbo task; and `dir` is
 // how a path is named everywhere this script reaches, from `chatDir` through
-// `workspaceConfig.chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
+// the workspace's `chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -168,12 +178,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-instance-colors.ts";
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
 import { registerStub } from "./drive/model-stub.mjs";
+import { endTree, treeAlive } from "./drive/process-tree.mjs";
 import {
   callRpc,
+  CHECKOUT_CACHE,
   CHECKOUT_KEY,
   checkoutPort,
   connect,
   DriveError,
+  driveCacheRoots,
   evaluate,
   fail,
   isAlive,
@@ -216,14 +229,7 @@ const COMMANDS = new Set([
 // A seeded workspace is rebuilt from its fixture in seconds, so it is cache and
 // not data: never in the repo, and never in the shared application-data
 // directory where it would mix with someone's real tasks.
-const WORKSPACE_CACHE_ROOT = path.join(
-  process.env.LOCALAPPDATA ??
-    (process.platform === "darwin"
-      ? path.join(homedir(), "Library", "Caches")
-      : (process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache"))),
-  "instrument-studio-drive",
-  CHECKOUT_KEY,
-);
+const WORKSPACE_CACHE_ROOT = CHECKOUT_CACHE;
 
 // Workspaces nobody has booted in this long are dropped at the next boot,
 // because nobody runs a clean command. Losing one costs a reseed, and each is
@@ -263,12 +269,14 @@ const FLAGS = new Set([
   "--close",
   "--depth",
   "--double",
+  "--feature",
   "--file",
   "--fresh",
   "--frozen",
   "--hot",
   "--idle",
   "--inspect",
+  "--inspect-host",
   "--keep-tabs",
   "--new-tab",
   "--no-model",
@@ -440,7 +448,7 @@ function touchFixture(name) {
  * fixture has changed since last time. `dirName` names the directory when it
  * is not the fixture's own (a scenario's).
  */
-function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
+function prepareWorkspace(name, { dirName = name, features, fresh, keepTabs }) {
   reapStaleWorkspaces();
 
   const { home, userDataDir } = fixtureDirs(dirName);
@@ -464,8 +472,44 @@ function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
   if (machineDir) {
     repinSettings(name, machineDir);
   }
+  if (features) {
+    if (!machineDir) {
+      fail(
+        `--feature found no machine folder for the ${name} fixture's workspace, which the app makes on its first boot. Boot it once without --feature, stop it, then boot with it.`,
+      );
+    }
+    setFeatures(machineDir, features);
+  }
 
   return { home, tasks: result.tasks, userDataDir };
+}
+
+/**
+ * Sets Labs flags in the workspace's preferences (`preferences.json` in its
+ * machine folder, `features`), each `name` on or `name=off` off, merged over
+ * what is there.
+ */
+function setFeatures(machineDir, features) {
+  const file = path.join(machineDir, "preferences.json");
+  let current = {};
+  try {
+    current = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // Not written yet: the flags are the whole file.
+  }
+  const set = Object.fromEntries(
+    features
+      .split(",")
+      .filter(Boolean)
+      .map((entry) => {
+        const [name, value] = entry.split("=");
+        return [name, value !== "off"];
+      }),
+  );
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...current, features: { ...current.features, ...set } }, undefined, "\t")}\n`,
+  );
 }
 
 /**
@@ -563,6 +607,19 @@ function ownDiagnosticsDir() {
 
 // --- clean rooms -------------------------------------------------------
 
+/**
+ * What a new workspace says of its shape, as the app marks one
+ * (`NEW_WORKSPACE_MARKS` in the workspace package's `launch/workspaces.ts`).
+ */
+const NEW_WORKSPACE_MARKS = {
+  chatRecordsConverted: true,
+  chatSettingsConverted: true,
+  formatVersion: 2,
+  layoutVersion: 10,
+  legacyProjectsMigrated: true,
+  settingsVersion: 2,
+};
+
 const CLEAN_ROOMS_ROOT = path.join(WORKSPACE_CACHE_ROOT, "clean-rooms");
 
 // The sign-in stores a clean room can start from, as the app names them in a
@@ -602,30 +659,18 @@ function workspaceMachineDir(userDataDir, workspaceDir) {
   return !existsSync(current) && existsSync(former) ? former : current;
 }
 
-function readIdentity(workspaceDir) {
-  try {
-    return JSON.parse(
-      readFileSync(
-        path.join(workspaceDir, ".instrument", "workspace.json"),
-        "utf8",
-      ),
-    );
-  } catch {
-    return {};
-  }
-}
-
 /**
- * Where a workspace's sign-ins are: in its machine folder from format 1 on,
- * registered or about to be, and in its settings folder before.
+ * Where a workspace's sign-ins are: in its machine folder, registered or
+ * about to be. The one in the application data is `default` either way.
  */
 function keysDirOf(userDataDir, workspaceDir) {
-  if (!(readIdentity(workspaceDir).formatVersion >= 1)) {
-    return path.join(workspaceDir, ".instrument", "settings");
-  }
+  const isDefault =
+    path.resolve(workspaceDir) === path.resolve(userDataDir, "workspace");
   return path.join(
     workspaceMachineDir(userDataDir, workspaceDir) ??
-      unclaimedMachineDir(userDataDir, workspaceDir),
+      (isDefault
+        ? path.join(userDataDir, "machine", "default")
+        : unclaimedMachineDir(userDataDir, workspaceDir)),
     "keys",
   );
 }
@@ -778,13 +823,10 @@ function prepareCleanRoom(name, { keepTabs, purpose, withSignIns }) {
         {
           color: "purple",
           createdBy: { kind: "agent", purpose },
-          // A blank workspace is in the format this build keeps
-          // (WORKSPACE_FORMAT_VERSION in Studio's workspaces.ts), so the
-          // launch moves nothing of the person's out of it. Developer mode,
-          // which the developer strip and `rpc` need, is a dev build's default.
-          formatVersion: 2,
+          // Developer mode, which the developer strip and `rpc` need, is a
+          // dev build's default.
           name: `Clean room: ${name}`,
-          settingsVersion: 1,
+          ...NEW_WORKSPACE_MARKS,
         },
         undefined,
         2,
@@ -1025,12 +1067,11 @@ function prepareScenario(name, { keepTabs }) {
   } else if (placed) {
     // What Continue on setup's first step makes (`placeWorkspace`): a new
     // workspace at the current format in the folder it offers in Documents,
-    // registered as the default and opened next. The versions are
-    // `WORKSPACE_FORMAT_VERSION` and `CURRENT_SETTINGS_VERSION`.
+    // registered as the default and opened next.
     mkdirSync(path.join(workspaceDir, ".instrument"), { recursive: true });
     writeFileSync(
       path.join(workspaceDir, ".instrument", "workspace.json"),
-      `${JSON.stringify({ formatVersion: 2, name: "Default", settingsVersion: 2 })}\n`,
+      `${JSON.stringify({ name: "Default", ...NEW_WORKSPACE_MARKS })}\n`,
     );
     writeFileSync(
       path.join(userDataDir, "workspaces.json"),
@@ -1185,7 +1226,7 @@ function forgetGoneDriveWorkspaces() {
   const userDataDir = devUserDataDir();
   const registryFile = path.join(userDataDir, "workspaces.json");
   const lock = `${registryFile}.lock`;
-  const driveRoot = `${path.dirname(WORKSPACE_CACHE_ROOT)}${path.sep}`;
+  const roots = driveCacheRoots().map((root) => `${root}${path.sep}`);
   try {
     writeFileSync(lock, process.pid.toString(), { flag: "wx" });
   } catch {
@@ -1195,7 +1236,7 @@ function forgetGoneDriveWorkspaces() {
     const registry = JSON.parse(readFileSync(registryFile, "utf8"));
     const isGone = (entry) => {
       const dir = path.resolve(userDataDir, entry.path);
-      return dir.startsWith(driveRoot) && !existsSync(dir);
+      return roots.some((root) => dir.startsWith(root)) && !existsSync(dir);
     };
     const gone = registry.workspaces.filter(
       (entry) => isGone(entry) && entry.id !== registry.active,
@@ -1282,17 +1323,21 @@ function reapStaleWorkspaces() {
  * has booted in `IDLE_CHECKOUT_MAX_AGE_MS`. A checkout's own reaping runs only
  * when it boots, so a worktree removed once it lands, or one left in place and
  * never booted again, would keep its fixtures and clean rooms for good. A root
- * without the marker, or with a running instance, is left alone.
+ * without the marker, or with a running instance, is left alone. With the caches
+ * on another volume, the ones in the usual cache folder age out the same way, this
+ * checkout's own included.
  */
 function reapGoneCheckouts() {
   mkdirSync(WORKSPACE_CACHE_ROOT, { recursive: true });
   writeFileSync(path.join(WORKSPACE_CACHE_ROOT, CHECKOUT_MARKER), REPO_ROOT);
-  const parent = path.dirname(WORKSPACE_CACHE_ROOT);
-  for (const entry of readdirSync(parent, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name === CHECKOUT_KEY) {
+  const entries = driveCacheRoots()
+    .filter((parent) => existsSync(parent))
+    .flatMap((parent) => readdirSync(parent, { withFileTypes: true }));
+  for (const entry of entries) {
+    const root = path.join(entry.parentPath, entry.name);
+    if (!entry.isDirectory() || root === WORKSPACE_CACHE_ROOT) {
       continue;
     }
-    const root = path.join(parent, entry.name);
     try {
       const checkout = readFileSync(path.join(root, CHECKOUT_MARKER), "utf8");
       if (
@@ -1747,10 +1792,12 @@ async function cmdBoot(
   {
     account: accountFile,
     built,
+    features,
     fresh,
     frozen,
     hot,
     inspect,
+    inspectHost,
     keepTabs,
     noModel,
     ownPrivacy,
@@ -1771,6 +1818,9 @@ async function cmdBoot(
     fail(
       "--with-sign-ins copies your sign-ins into a fixture (--workspace) or a clean room (--clean-room). Your own workspace has them already, and a scenario names its own (signIns in its file).",
     );
+  }
+  if (features && !WORKSPACE) {
+    fail("--feature sets a flag in a fixture's workspace (--workspace).");
   }
   if (withSignIns && accountFile) {
     fail("Pass --with-sign-ins or --account, not both: each brings the session the instance runs on.");
@@ -1913,7 +1963,7 @@ async function cmdBoot(
     refuseWhenDiskIsLow();
   }
   const workspace = WORKSPACE
-    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, fresh, keepTabs })
+    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, features, fresh, keepTabs })
     : undefined;
   if (CLEAN_ROOM && fresh) {
     for (const dir of [
@@ -2017,6 +2067,7 @@ async function cmdBoot(
         // Set by some editor integrations; leaving it on makes Electron run as
         // plain Node and exit without ever opening a window.
         ELECTRON_RUN_AS_NODE: undefined,
+        INSTRUMENT_INSPECT_HOST: inspectHost,
         NODE_OPTIONS: "--enable-source-maps",
         // `pnpm run` puts these in front of PATH, and a booted app inherits it
         // all the way down to the commands an agent runs. Kept identical so a
@@ -2255,32 +2306,17 @@ async function cmdStop() {
   if (!session) {
     return { stopped: false };
   }
-  const groupAlive = () => {
-    try {
-      process.kill(-session.pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const signal = (name) => {
-    try {
-      // The dev server is the process group leader; the Electron app is its child.
-      process.kill(-session.pid, name);
-    } catch {
-      // Already gone.
-    }
-  };
+  // The dev server leads the tree; the Electron app is its child.
   const settled = async (ms) => {
     for (const end = Date.now() + ms; Date.now() < end; ) {
-      if (!groupAlive() && !(await isPortLive(session.port))) {
+      if (!treeAlive(session.pid) && !(await isPortLive(session.port))) {
         return true;
       }
       await sleep(200);
     }
     return false;
   };
-  signal("SIGTERM");
+  endTree(session.pid, { port: session.port });
   if (session.standIn?.pid) {
     try {
       process.kill(session.standIn.pid, "SIGTERM");
@@ -2290,12 +2326,12 @@ async function cmdStop() {
   }
   let forced = false;
   if (!(await settled(10_000))) {
-    signal("SIGKILL");
+    endTree(session.pid, { force: true });
     forced = true;
     await settled(5000);
   }
   rmSync(sessionFile(INSTANCE), { force: true });
-  if (!groupAlive()) {
+  if (!treeAlive(session.pid)) {
     // A build from another volume is a full copy, 250 MB of it.
     rmSync(builtCopyDir(), { force: true, recursive: true });
   }
@@ -2704,10 +2740,12 @@ try {
         await cmdBoot(flag(argv, "--port"), {
           account: flag(argv, "--account"),
           built: flag(argv, "--built"),
+          features: flag(argv, "--feature"),
           fresh: argv.includes("--fresh"),
           hot: argv.includes("--hot"),
           frozen: argv.includes("--frozen"),
           inspect: flag(argv, "--inspect"),
+          inspectHost: flag(argv, "--inspect-host"),
           keepTabs: argv.includes("--keep-tabs"),
           noModel: argv.includes("--no-model"),
           ownPrivacy: argv.includes("--own-privacy"),
@@ -2764,6 +2802,17 @@ try {
   }
   process.exitCode = 1;
 }
+
+// The command is over once its result is written. Electron on Linux can answer
+// the close frame of the connection `boot` holds and leave the connection
+// open, and Node's WebSocket waits for the app to end it, so without this the
+// process stays up after printing its result.
+await Promise.all(
+  [process.stdout, process.stderr].map(
+    (stream) => new Promise((resolve) => stream.write("", resolve)),
+  ),
+);
+process.exit();
 
 /**
  * Says so when the app has reloaded since the last command ran against it.

@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { okAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,15 +15,25 @@ import {
   lastFeedbackOffer,
   recordFeedbackOffer,
 } from "../lib/feedback-offers";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { runTool } from "../test/helpers/run-tool";
 import { OfferFeedback, offeredIn } from "./offer-feedback";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let preferences: PreferenceReads = PERSON_ALLOWS;
+const services = () =>
+  createMockServices({
+    ...NO_APP,
+    apps,
+    preferences,
+    workspace: recordingWorkspace(),
+  });
 
 const role = vi.hoisted(() => ({ current: "chat" as "chat" | "task" }));
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
@@ -36,7 +47,7 @@ const NOW = new Date("2026-10-27T15:00:00Z");
 
 beforeEach(async () => {
   role.current = "chat";
-  setWorkspaceConfig({ ...getWorkspaceConfig(), mayOfferFeedback: undefined });
+  preferences = PERSON_ALLOWS;
   // The last offer is kept for the workspace on this computer, across tests.
   await recordFeedbackOffer(new Date(0));
 });
@@ -47,20 +58,24 @@ async function offer(attach?: {
   userAsked?: boolean;
   windowPicture?: boolean;
 }) {
-  const result = await runTool(OfferFeedback, {
-    chatId: CHAT,
-    input: {
-      ...attach,
-      activity: "Writing up a problem",
-      explanation: "The browser tab crashed",
-      title: "Zendesk's page crashed the browser tab three times in a row",
-      reason:
-        "Other sites loaded fine, so this looks like a bug in Instrument.",
-      writeup: "The tab crashed each of three times.",
+  const result = await runTool(
+    OfferFeedback,
+    {
+      chatId: CHAT,
+      input: {
+        ...attach,
+        activity: "Writing up a problem",
+        explanation: "The browser tab crashed",
+        title: "Zendesk's page crashed the browser tab three times in a row",
+        reason:
+          "Other sites loaded fine, so this looks like a bug in Instrument.",
+        writeup: "The tab crashed each of three times.",
+      },
+      model,
+      signal: AbortSignal.timeout(10_000),
     },
-    model,
-    signal: AbortSignal.timeout(10_000),
-  });
+    services(),
+  );
   return result._unsafeUnwrap();
 }
 
@@ -76,10 +91,7 @@ describe("offer_feedback", () => {
   });
 
   it("shows nothing once the person turned offers off", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      mayOfferFeedback: () => false,
-    });
+    preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
     expect(await offer()).toEqual({ offered: false, reason: "off" });
   });
 
@@ -96,10 +108,7 @@ describe("offer_feedback", () => {
     });
 
     it("shows the card every time, past every limit, and counts toward none", async () => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        mayOfferFeedback: () => false,
-      });
+      preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
       const last = new Date();
       await recordFeedbackOffer(last);
       vi.spyOn(ChatReads, "history").mockReturnValue(
@@ -145,10 +154,7 @@ describe("offer_feedback", () => {
   describe("when an app the directory doesn't list has worked", () => {
     let sites = 0;
     beforeEach(() => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        apps: createMemoryAppsConfig(),
-      });
+      apps = createMemoryAppsConfig();
     });
     afterEach(() => {
       vi.restoreAllMocks();
@@ -166,7 +172,7 @@ describe("offer_feedback", () => {
         slug: AppSlugSchema.parse(slug),
       });
       if (connected) {
-        await recordConnection(slug, {
+        await recordConnection(apps, slug, {
           manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
           status: "connected",
         });
@@ -204,7 +210,7 @@ describe("offer_feedback", () => {
     });
 
     it("offers once in a chat, unless the person asks", async () => {
-      const apps = [await connectedApp()];
+      const used = [await connectedApp()];
       vi.spyOn(ChatReads, "history").mockReturnValue(
         okAsync(
           ownHistory([
@@ -221,11 +227,11 @@ describe("offer_feedback", () => {
           ]),
         ),
       );
-      expect(await offer({ apps })).toEqual({
+      expect(await offer({ apps: used })).toEqual({
         offered: false,
         reason: "this-chat",
       });
-      expect(await offer({ apps, userAsked: true })).toEqual(
+      expect(await offer({ apps: used, userAsked: true })).toEqual(
         suggestion("Casebook"),
       );
     });
@@ -235,12 +241,9 @@ describe("offer_feedback", () => {
         await offer({ apps: [await connectedApp({ connected: false })] }),
       ).toEqual(none);
       expect(await offer({ apps: ["never-set-up"] })).toEqual(none);
-      const apps = [await connectedApp()];
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        mayOfferFeedback: () => false,
-      });
-      expect(await offer({ apps })).toEqual(none);
+      const used = [await connectedApp()];
+      preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
+      expect(await offer({ apps: used })).toEqual(none);
     });
 
     it("leaves the chat its own offer to report a problem", () => {

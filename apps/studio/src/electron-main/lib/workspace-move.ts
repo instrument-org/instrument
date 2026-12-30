@@ -9,13 +9,28 @@ import {
   isDirectorySync,
   mergeEntrySync,
   placeEntrySync,
-  placePaths,
+  systemPlacePaths,
   rewriteStoredPaths,
   removeEntrySync,
   removeIfEmptySync,
   removePartialCopiesSync,
   setAsideSync,
-  WORKSPACE_LAYOUT_VERSION,
+  pathWithin,
+  samePath,
+  hasWorkspaceIdentity,
+  isOldShape,
+  entryPlacedAt,
+  liveHolderOf,
+  markWorkspaceOpen,
+  movesLeft,
+  openElsewhereBy,
+  readRegistry,
+  readWorkspaceIdentity,
+  type ResolvedWorkspace,
+  updateRegistry,
+  workspaceMachineDirOf,
+  type WorkspaceRegistry,
+  WORKSPACE_FORMAT_VERSION,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { randomUUID } from "node:crypto";
@@ -29,26 +44,11 @@ import {
   type FolderWarning,
   FolderWarningSchema,
 } from "../../shared/workspace-folder-refusal";
-import { pathWithin, samePath } from "./path-identity";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   folderConcernHere,
+  isDiskTopHere,
   systemTemporaryDirs,
 } from "./workspace-folder-check";
-import {
-  hasWorkspaceIdentity,
-  liveHolderOf,
-  markWorkspaceOpen,
-  openElsewhereBy,
-  readRegistry,
-  readWorkspaceIdentity,
-  type ResolvedWorkspace,
-  updateRegistry,
-  workspaceMachineDirOf,
-  type WorkspaceRegistry,
-  MACHINE_DATA_FORMAT_VERSION,
-  WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
 
 /**
  * Moving a workspace to a folder the person picked, from Settings, the
@@ -83,7 +83,7 @@ const MoveRefusalSchema = z.enum([
   "pinned",
   /** Holds a `.instrument` folder that is not a workspace's. */
   "taken",
-  /** The workspace's layout upgrades have not finished in the app's data. */
+  /** The workspace, in the app's data, is as 1.x or a 2.0 beta left it (`isOldShape`). */
   "unfinished",
   /**
    * What is in it didn't read in time: still downloading from a cloud
@@ -271,7 +271,7 @@ function checkNewFolderTarget({
   if (!canWrite(path.dirname(target))) {
     return { kind: "refused", reason: "unwritable", ...warned };
   }
-  if (isUnsettled(workspace, userDataDir)) {
+  if (staysInAppData(workspace.path, userDataDir)) {
     return { kind: "refused", reason: "unfinished", ...warned };
   }
   return { kind: "movable", ...warned };
@@ -337,21 +337,27 @@ export function checkMoveTarget({
   if (!canWrite(target)) {
     return refused("unwritable");
   }
-  if (isUnsettled(workspace, userDataDir)) {
+  if (staysInAppData(workspace.path, userDataDir)) {
     return refused("unfinished");
   }
   return { kind: "movable", ...warned };
 }
 
-/** Whether a workspace in the app's own data has layout upgrades still to finish there. */
-function isUnsettled(
-  workspace: TargetFacts["workspace"],
+/**
+ * Whether a workspace is in the app's own data as 1.x or a 2.0 beta left it.
+ * It stays there: the builds that convert one (3.1.17 and before) do it only
+ * in the app's own data, since the top level of a folder the person picked
+ * is theirs.
+ */
+function staysInAppData(
+  workspacePath: string | undefined,
   userDataDir: string,
 ): boolean {
   return (
-    workspace.path !== undefined &&
-    pathWithin(workspace.path, userDataDir) &&
-    !isSettled(workspace.path)
+    workspacePath !== undefined &&
+    pathWithin(workspacePath, userDataDir) &&
+    hasWorkspaceIdentity(workspacePath) &&
+    isOldShape(workspacePath)
   );
 }
 
@@ -406,7 +412,7 @@ export function checkPlace({
   }
   const warning =
     concern?.reason ??
-    (placePaths(os.homedir()).some(
+    (systemPlacePaths(os.homedir()).some(
       (place) =>
         (place.id === "photos" || place.id === "mediaLibraries") &&
         place.paths.some((placePath) => samePath(target, placePath)),
@@ -428,7 +434,9 @@ export function checkPlace({
 
 /**
  * Record the move for the next launch to make, from the folder the
- * workspace is in now. The caller restarts the app.
+ * workspace is in now. The caller restarts the app. A move that brought the
+ * workspace here and still has files to bring from its own old folder (its
+ * disk is away, say) is kept behind this one (`earlier`).
  */
 export function requestWorkspaceMove({
   target,
@@ -441,17 +449,20 @@ export function requestWorkspaceMove({
 }): void {
   updateRegistry(userDataDir, (current) => ({
     ...current,
-    workspaces: current.workspaces.map((entry) =>
-      entry.id === workspace.id
-        ? {
-            ...entry,
-            pendingMove: {
-              from: entry.path,
-              to: path.resolve(target),
-            },
-          }
-        : entry,
-    ),
+    workspaces: current.workspaces.map((entry) => {
+      if (entry.id !== workspace.id) {
+        return entry;
+      }
+      const earlier = movesLeft(entry);
+      return {
+        ...entry,
+        pendingMove: {
+          ...(earlier.length > 0 && { earlier }),
+          from: entry.path,
+          to: path.resolve(target),
+        },
+      };
+    }),
   }));
 }
 
@@ -494,8 +505,8 @@ const MOVE_FAILURES = 3;
  *    where its name is free; a file manager's records go.
  * 5. Every path the app stored into `<from>` is written in the new folder
  *    (`rewriteStoredPaths`): the folder rules, a chat's grants, a project's
- *    folders, a draft's attachments, the Files tabs a window is left on and
- *    the person's recent files.
+ *    folders, a draft's attachments, and every store the app registered
+ *    (`registerAppStoredPaths`).
  * 6. Last, the original set aside is deleted, and `<from>` removed once
  *    empty. A delete that fails part-way (a file another program holds
  *    open on Windows, a locked file) costs nothing, since nothing opens the
@@ -519,7 +530,13 @@ const MOVE_FAILURES = 3;
  * three gives up what is left. Before step 1 has finished that leaves
  * everything where it was; after it, the records stay at the target, the
  * stored paths are written there, and whatever of the old folder had not
- * moved stays in it.
+ * moved stays in it. A launch that finds the records at the target and the
+ * old folder's disk away leaves the rest pending and counts no failure. Once
+ * a launch has, records still whole in the old folder are left there, by
+ * their own name: the disk may have been used on another computer meanwhile.
+ * Where the person picked the workspace's folder themselves since
+ * (`entryPlacedAt`), the original set aside is left too, and a move the entry
+ * is at neither end of is dropped with nothing moved.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -590,6 +607,18 @@ function makeMove({
 }): { done: string[]; workspace: ResolvedWorkspace } {
   const done: string[] = [];
   const { from, to } = pending;
+  if (!samePath(entry.path, from) && !samePath(entry.path, to)) {
+    updateRegistry(userDataDir, (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((other) =>
+        other.id === workspace.id ? entryPlacedAt(other, other.path) : other,
+      ),
+    }));
+    done.push(
+      `dropped the move from ${from} to ${to}, since the workspace is in ${entry.path}; left everything where it was`,
+    );
+    return { done, workspace };
+  }
   const fromData = workspaceLayout(from).dataDir;
   const toData = workspaceLayout(to).dataDir;
   const moved = { ...workspace, path: to };
@@ -598,6 +627,16 @@ function makeMove({
   const pointed = path.resolve(entry.path) === path.resolve(to);
   let at = pointed ? moved : workspace;
   const failures = pending.failures ?? 0;
+  // 2. The entry names the target.
+  const pointAtTarget = () => {
+    updateRegistry(userDataDir, (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((other) =>
+        other.id === workspace.id ? { ...other, path: to } : other,
+      ),
+    }));
+    fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+  };
   try {
     const placed =
       !pointed &&
@@ -613,6 +652,26 @@ function makeMove({
       );
       return { done, workspace: pointed || placed ? moved : workspace };
     }
+    // Not counted as a failure, which would give up what is on the disk while
+    // it is only unplugged.
+    if ((pointed || placed) && isAway(from)) {
+      at = moved;
+      if (!pointed) {
+        pointAtTarget();
+      }
+      if (!pending.waitedForDisk) {
+        updatePendingMove(userDataDir, workspace.id, { waitedForDisk: true });
+      }
+      done.push(
+        `left what is still in ${from}, whose disk is not here now; the next launch tries again`,
+        ...rewriteStoredPaths({
+          machineDir,
+          moves: [{ from, to }],
+          rootDir: to,
+        }),
+      );
+      return { done, workspace: moved };
+    }
     if (!pending.leftAside) {
       if (!pointed) {
         // 1. A whole copy at the target.
@@ -621,15 +680,11 @@ function makeMove({
             `found the whole copy at ${toData} a launch cut short made`,
           );
         } else {
-          // The upgrades that bring what 1.x and the betas left into this
-          // build's shape run only while the workspace is in the app's own
-          // data (`create-workspace-actor.ts`). Moving it out first would
-          // leave them skipped for good, so a move picked before they
-          // finished waits for the launch that does, and happens on the one
-          // after. Nothing is lost by waiting: the pick stays recorded.
-          if (pathWithin(from, userDataDir) && !isSettled(from)) {
+          // Picked in an earlier build. It waits, still recorded, for a
+          // build that converts the workspace.
+          if (staysInAppData(from, userDataDir)) {
             done.push(
-              `left the move to ${to} until a launch has finished bringing ${from} up to date`,
+              `left the move to ${to}: ${from} is as a build before 2.0 left it`,
             );
             return { done, workspace };
           }
@@ -718,14 +773,7 @@ function makeMove({
           );
         }
         at = moved;
-        // 2. The entry names the target.
-        updateRegistry(userDataDir, (current) => ({
-          ...current,
-          workspaces: current.workspaces.map((other) =>
-            other.id === workspace.id ? { ...other, path: to } : other,
-          ),
-        }));
-        fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+        pointAtTarget();
       }
       if (failures >= MOVE_FAILURES) {
         // Cleared first, so no launch comes back here whatever fails next.
@@ -747,7 +795,7 @@ function makeMove({
           );
         }
         // The original's records, whole at the target since step 1.
-        for (const aside of asidesOf(fromData)) {
+        for (const aside of pending.keepsAsides ? [] : asidesOf(fromData)) {
           try {
             removeEntrySync(aside);
           } catch (error) {
@@ -760,6 +808,10 @@ function makeMove({
       if (entryExists(fromData)) {
         if (isSameFolder(fromData, toData)) {
           done.push(`left ${fromData}, which is the target's own records`);
+        } else if (pending.waitedForDisk) {
+          done.push(
+            `left ${fromData}, which may have been used on another computer while its disk was away`,
+          );
         } else if (isRecordsOf(fromData, entry.workspaceId)) {
           setAsideSync(fromData);
         } else {
@@ -770,7 +822,7 @@ function makeMove({
       }
       try {
         // 4. The rest of the old folder.
-        moveTheRest({ done, from, to });
+        moveTheRest({ done, from, keepsAsides: pending.keepsAsides, to });
       } finally {
         // 5. Stored paths written where they went, whether or not all of
         // the rest moved: the workspace is at the target either way, and
@@ -785,7 +837,13 @@ function makeMove({
       }
     }
     // 6. The original's records deleted, and the old folder once empty.
-    const left = asidesOf(fromData).filter((aside) => {
+    const asides = asidesOf(fromData);
+    if (pending.keepsAsides && asides.length > 0) {
+      done.push(
+        `left ${asides.join(", ")}, which may be newer than the records in ${to}, a folder picked by hand`,
+      );
+    }
+    const left = (pending.keepsAsides ? [] : asides).filter((aside) => {
       try {
         removeEntrySync(aside);
         return false;
@@ -927,6 +985,7 @@ function updatePendingMove(
     copyMark?: string;
     failures?: number;
     leftAside?: true;
+    waitedForDisk?: true;
   },
 ) {
   updateRegistry(userDataDir, (current) => ({
@@ -939,6 +998,11 @@ function updatePendingMove(
   }));
 }
 
+/**
+ * Drop the pending move of the entry `id`, for the first of the ones before it
+ * that still has files to bring. One whose old folder the workspace is in
+ * again has none.
+ */
 function clearPendingMove(userDataDir: string, id: string) {
   updateRegistry(userDataDir, (current) => ({
     ...current,
@@ -946,8 +1010,20 @@ function clearPendingMove(userDataDir: string, id: string) {
       if (entry.id !== id) {
         return entry;
       }
-      const { pendingMove: _cleared, ...rest } = entry;
-      return rest;
+      const { pendingMove, ...rest } = entry;
+      const [next, ...earlier] = (pendingMove?.earlier ?? []).filter(
+        ({ from }) => !pathWithin(entry.path, from),
+      );
+      return next
+        ? {
+            ...rest,
+            pendingMove: {
+              ...next,
+              ...(earlier.length > 0 && { earlier }),
+              to: entry.path,
+            },
+          }
+        : rest;
     }),
   }));
 }
@@ -973,6 +1049,17 @@ function isFolder(dir: string) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a folder is missing along with the one it was in, or is itself a
+ * disk's top, as with its disk unplugged, which says nothing of what is in it.
+ * One gone from any other folder that is there was removed.
+ */
+function isAway(dir: string) {
+  return (
+    !entryExists(dir) && (isDiskTopHere(dir) || !isFolder(path.dirname(dir)))
+  );
 }
 
 /** Whether two paths reach one folder, by its device and file id. */
@@ -1024,23 +1111,6 @@ function isDenied(error: unknown) {
   );
 }
 
-/**
- * Whether the workspace's migrations and layout upgrades have all finished,
- * which only a workspace in the app's own data runs: one that moved with
- * something left would leave it for good, since none of them runs on a
- * folder the person picked.
- */
-function isSettled(workspacePath: string) {
-  const identity = readWorkspaceIdentity(workspacePath);
-  return (
-    !hasWorkspaceIdentity(workspacePath) ||
-    (identity.formatVersion >= MACHINE_DATA_FORMAT_VERSION &&
-      identity.settingsVersion >= CURRENT_SETTINGS_VERSION &&
-      identity.layoutVersion === WORKSPACE_LAYOUT_VERSION &&
-      identity.legacyProjectsMigrated === true)
-  );
-}
-
 /** Deletes the partial copy a move that is given up left beside `toData`. */
 function removePartialCopy(toData: string, done: string[]) {
   try {
@@ -1063,17 +1133,23 @@ const ASIDE_NAME = /\.moved-\d+-\d+$/;
 function moveTheRest({
   done,
   from,
+  keepsAsides = false,
   to,
 }: {
   done: string[];
   from: string;
+  /** Whether what an earlier try set aside stays (`keepsAsides` in the entry). */
+  keepsAsides?: boolean | undefined;
   to: string;
 }) {
   let names: string[];
   try {
     names = fs.readdirSync(from);
-  } catch {
-    return;
+  } catch (error) {
+    if (isErrorCode(error, "ENOENT") && !isAway(from)) {
+      return;
+    }
+    throw error;
   }
   for (const name of names) {
     const entry = path.join(from, name);
@@ -1088,6 +1164,9 @@ function moveTheRest({
       continue;
     }
     if (ASIDE_NAME.test(name)) {
+      if (keepsAsides) {
+        continue;
+      }
       try {
         removeEntrySync(entry);
       } catch (error) {

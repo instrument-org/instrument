@@ -2,6 +2,7 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { adminAnswerText } from "./admin-command-model-text";
+import { SKIP_SIGN_IN_OFFERS } from "./sign-in-offers-model-text";
 import { systemNote } from "./system-note";
 import { LOCATION_COMMAND } from "../commands/location-command";
 import { WAIT_CARD_WORDS } from "../../lib/screen-words";
@@ -29,11 +30,11 @@ export function permissionAnswerModelNote(
       : `the ${data.file ? "file" : "folder"} ${data.target}`;
   const said =
     data.answer === "declined" && data.macosPrivate
-      ? `The person allowed ${what}, but macOS keeps it to its own app: only Full Disk Access opens it, which ${APP_NAME} never asks for. Don't ask for it again. Carry on without it, and say in a line what you skipped because of it.`
+      ? `The person allowed ${what}, but macOS keeps it to its own app: only Full Disk Access opens it, which ${APP_NAME} never asks for. Don't ask for it again. Carry on without it.`
       : data.answer === "declined"
         ? data.kind === "folder" && !data.file
-          ? `The person said not now to ${what}. If you needed only a file or a few in it, call ${TOOL_NAMES.pickFiles} now so they can choose those themselves, rather than asking in words. Otherwise carry on without it, and say in a line what you skipped because of it.`
-          : `The person said not now to ${what}. Carry on without it, and say in a line what you skipped because of it.`
+          ? `The person said not now to ${what}. If you needed only a file or a few in it, call ${TOOL_NAMES.pickFiles} now so they can choose those themselves, rather than asking in words. Otherwise carry on without it.`
+          : `The person said not now to ${what}. Carry on without it.`
         : data.through === "windows-protection"
           ? `The person let ${APP_NAME} through Windows ransomware protection for ${what}. Run again what needed it.`
           : data.through === "macos"
@@ -50,6 +51,7 @@ function pageAnswer({
   checkPassed,
   closed,
   page,
+  pageFinished,
   target,
 }: SessionMessageDataPart.PermissionAnswerDataPart): string {
   const shown = page
@@ -64,7 +66,10 @@ function pageAnswer({
     ? "Look at the chat's open tabs before going on"
     : "Look at the page before going on";
   if (answer === "declined") {
-    return `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`;
+    return `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it.`;
+  }
+  if (pageFinished) {
+    return `The page in tab ${target} looks like the user has finished what you waited on them for, so the card closed by itself; they pressed nothing.${now} ${look}, and wait on them there again if something is still theirs to do. ${SKIP_SIGN_IN_OFFERS}`;
   }
   return checkPassed
     ? `The human check in tab ${target} is gone, so the card closed by itself.${now} ${look}.`

@@ -12,6 +12,14 @@ const REPORT_MS = 60_000;
 const AGENT_WORKING_MS = 1_000;
 
 /**
+ * How often, at most, the host tells the sampler a transcript changed: well
+ * inside `AGENT_WORKING_MS`, so a sample taken while an agent streams still
+ * counts as working, and few enough a second that a streaming chat costs
+ * main almost nothing to follow.
+ */
+export const AGENT_WORK_NOTE_MS = 250;
+
+/**
  * A sample later than this is the computer asleep or the process held, which
  * the stall monitor accounts for, and is left out here.
  */

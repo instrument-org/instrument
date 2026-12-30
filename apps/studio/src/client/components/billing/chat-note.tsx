@@ -1,8 +1,10 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
 import {
   accountNotice,
   type BillingNotice,
@@ -53,7 +55,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 /** The least time between the billing reads a finished turn makes. */
@@ -159,19 +161,15 @@ export function useChatNote({
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
-  const { data: modelsData } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: modelsData } = useModelList();
   const hasOtherModel =
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,
     ) ?? false;
   const { data: defaultModelURI } = useQuery(
-    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
-  const { mutate: saveDefaultModel } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
-  );
+  const { mutate: saveDefaultModel } = useSaveDefaultModel();
   // When Start free trial sent the person to the website, so the trial
   // that starts there leads back into the chat.
   const [trialStartedAt, setTrialStartedAt] = useState<number>();

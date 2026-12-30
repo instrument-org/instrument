@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import {
   SettingsCard,
@@ -20,7 +21,7 @@ import {
 import { waitingLine } from "@/client/components/window/apps-home";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { cn } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -29,15 +30,15 @@ import { toast } from "@/client/lib/toast";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-
 /**
  * Settings › Apps: the apps this workspace has, each opening its own page,
  * and the way to the Apps page, where a new one is found and connected, as
  * a browser's settings open its extensions.
  */
 export function AppsSection() {
-  const list = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const list = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const directory = useOpenGestures(
     { href: APPS_HREF, kind: "screen" },
     { isLink: true },
@@ -156,7 +157,7 @@ function AppRow({ app }: { app: App }) {
     (app.status === "failed" ||
       (app.status === "needs-sign-in" && Boolean(app.connection?.error)));
   return (
-    <AppContextMenu app={app} name={app.name} opens={page.destinations}>
+    <AppContextMenu app={app} name={name} opens={page.destinations}>
       <SettingsRow
         className="relative hover:bg-foreground/3"
         description={

@@ -1,19 +1,12 @@
-import ms from "ms";
 import { fork, sleep } from "radashi";
 import { waitFor } from "xstate";
 
-import { STOP_FAILSAFE_MS } from "../../machines/session";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { STOP_FAILSAFE_MS } from "./stop-failsafe";
+import { type Workspace } from "../workspace";
 import { type StopNotice } from "../../schemas/stop-notice";
 import { sessionRole } from "./children";
 import { videoRequestsAnswered } from "./video-jobs";
 import { noteTasksInterruptedByQuit } from "./wake";
-
-/**
- * How long a quit gives its agents to stop: past the failsafe that tears
- * down one that will not, with room for the cut-off turn it then writes.
- */
-export const STOP_AGENTS_FOR_QUIT_MS = STOP_FAILSAFE_MS + ms("1 second");
 
 const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
 
@@ -34,10 +27,8 @@ const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
  * long as an agent is, since its answer is what the next launch gets the
  * video by.
  */
-export async function stopAgentsForQuit(
-  workspaceRef: WorkspaceActorRef,
-): Promise<void> {
-  const { sessionRefsByChatId } = workspaceRef.getSnapshot().context;
+export async function stopAgentsForQuit(workspace: Workspace): Promise<void> {
+  const { sessionRefsByChatId } = workspace;
   const alive = [...sessionRefsByChatId].flatMap(([chatId, refs]) =>
     refs.flatMap((ref) => {
       const snapshot = ref.getSnapshot();

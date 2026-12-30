@@ -855,6 +855,9 @@ function guardListItemRestore(pmView: EditorView) {
     return make(node, proxy, ...rest);
   };
   pmView.setProps({
+    // Keeps the caret's line above the 24px fade at the bottom.
+    scrollMargin: { bottom: 24, left: 5, right: 5, top: 5 },
+    scrollThreshold: { bottom: 24, left: 0, right: 0, top: 0 },
     nodeViews: { ...pmView.props.nodeViews, list_item: listItem },
   });
 }

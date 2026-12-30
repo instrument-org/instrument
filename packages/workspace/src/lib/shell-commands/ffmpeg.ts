@@ -2,7 +2,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   binaryStdout,
   collapseProgress,
@@ -42,7 +42,7 @@ export function createFfmpegCommand(
       {
         cwd: hostCwd,
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
         },
       },

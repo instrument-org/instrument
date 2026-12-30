@@ -52,7 +52,7 @@ vi.mock("@/electron-main/lib/runtime-dir", () => ({
 vi.mock("@/electron-main/lib/electron-logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn() },
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/launch", () => ({
   runtimeLayout: () => ({ dictation: "dictation" }),
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({

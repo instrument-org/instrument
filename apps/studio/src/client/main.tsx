@@ -7,6 +7,7 @@ import { App } from "./app";
 import { featuresAtom } from "./atoms/features";
 import { FileSystemIconSpriteSheet } from "./components/extend/file-system-icons";
 import { AppWindow } from "./components/window/app-window";
+import { signInsWaitingAtom } from "./components/window/use-sign-in-landing";
 import { chatUpAtom } from "./components/window/window-tabs";
 import { initBeforeLeaving } from "./lib/before-leaving";
 import { initBrowserNavigationNotices } from "./lib/browser-navigation-notices";
@@ -21,11 +22,20 @@ import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchLayoutShifts } from "./lib/layout-shifts";
 import { watchScrollFades } from "./lib/scroll-fades";
 import { watchSlowChatOpens } from "./lib/slow-chat-opens";
+import { watchMissedPresses } from "./lib/missed-presses";
 import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
 import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
+import { sharedQueryClient } from "./lib/tab-router";
+import { endAgentWork } from "./lib/end-agent-work";
+import { queryClient } from "./router";
+import {
+  onHostRun,
+  onHostStop,
+  refetchQueriesCutOffByHost,
+} from "./rpc/client";
 
 declare global {
   var __studioRoot: Root | undefined;
@@ -40,6 +50,11 @@ watchOpenOverlays();
 watchScrollFades();
 installFocusRing();
 initSystemContextMenuOnShift();
+// The app window's tabs share one query client; every other window has the
+// single router's.
+refetchQueriesCutOffByHost(
+  window.api.windowType === "app" ? sharedQueryClient : queryClient,
+);
 
 function start() {
   const rootElement = document.querySelector("#root");
@@ -82,8 +97,18 @@ function start() {
     // The window's tabs, for driving scripts.
     initStudioDrive();
     watchLayoutShifts();
+    watchMissedPresses(new AbortController().signal);
     const frames = watchSlowFrames();
     const store = getDefaultStore();
+    // A sign-in to an app ends with the run of the host it started in.
+    const endSignIns = () => {
+      store.set(signInsWaitingAtom, new Map());
+    };
+    onHostRun(endSignIns);
+    onHostStop(endSignIns);
+    onHostStop(() => {
+      endAgentWork(sharedQueryClient);
+    });
     watchSlowChatOpens({
       chatUp: () => store.get(chatUpAtom),
       subscribe: (onChange) => store.sub(chatUpAtom, onChange),

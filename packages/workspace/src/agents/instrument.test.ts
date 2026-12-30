@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -21,12 +21,10 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import { TOOL_NAMES } from "../tools/name";
 import { instrumentAgent, shouldContinueAfterHandingOff } from "./instrument";
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const sessionId = StoreId.newSessionId();
 const createdAt = new Date("2026-01-01T00:00:00.000Z");
@@ -416,20 +414,6 @@ describe("instrumentAgent", () => {
     }
   });
 
-  it("says nothing of its own runs later only while scheduled chats are off", () => {
-    const base = getWorkspaceConfig();
-    onTestFinished(() => setWorkspaceConfig(base));
-    const withScheduling = (on: boolean) => {
-      setWorkspaceConfig({ ...base, mayScheduleChats: () => on });
-      return instrumentAgent.systemPrompt();
-    };
-
-    expect(withScheduling(false)).toBe(prompt);
-    const [claim = ""] = / Nothing of yours runs later .*/.exec(prompt) ?? [];
-    expect(claim).toContain("two hours at most");
-    expect(withScheduling(true)).toBe(prompt.replace(claim, ""));
-  });
-
   it("does the work with every tool, the chat's and a worker's alike", () => {
     expect(
       Object.values(instrumentAgent.agentTools)
@@ -448,6 +432,7 @@ describe("instrumentAgent", () => {
         TOOL_NAMES.offerFeedback,
         TOOL_NAMES.pickFiles,
         TOOL_NAMES.readFile,
+        TOOL_NAMES.sendToUser,
         TOOL_NAMES.webFetch,
         TOOL_NAMES.webSearch,
         TOOL_NAMES.writeFile,
@@ -547,13 +532,16 @@ describe("instrumentAgent.onFinish", () => {
 
     // A stop goes from the step straight to the turn's end, past
     // `shouldContinue`.
-    await instrumentAgent.onFinish({
-      chatId,
-      model,
-      parentMessageId: ask.id,
-      sessionId,
-      signal: new AbortController().signal,
-    });
+    await instrumentAgent.onFinish(
+      {
+        chatId,
+        model,
+        parentMessageId: ask.id,
+        sessionId,
+        signal: new AbortController().signal,
+      },
+      createMockServices({ apps: createMemoryAppsConfig() }),
+    );
 
     const transcript = (
       await ChatReads.transcript({ chatId, sessionId })

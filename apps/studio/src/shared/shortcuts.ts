@@ -16,8 +16,9 @@ export type ShortcutAccelerator = string | { darwin: string; default: string };
  * Who answers a chord pressed while a web page has the keyboard. `page`: the
  * page first, and the menu what it leaves, as Chrome leaves ⌘B to an editor.
  * `app`: the app ahead of the page, except a page in full screen, which is
- * offered it first. `app-always`: the app, full screen too. `app-passes-on`:
- * the app, which can hand it on to the page (the Command Menu).
+ * offered it first. `app-always`: the app, full screen too. `page-then-again`:
+ * the page first, the menu what it leaves, and the app when the page took it
+ * and it is pressed again (the Command Menu, `command-menu-in-page.ts`).
  * `page-then-app`: the page first, and the app as well when the page
  * swallowed it outside anything typed in and nothing on the page changed, as
  * Notion keeps ⌘B everywhere (`unused-page-chords.ts`).
@@ -25,8 +26,8 @@ export type ShortcutAccelerator = string | { darwin: string; default: string };
 export type PageChordOwner =
   | "app"
   | "app-always"
-  | "app-passes-on"
   | "page"
+  | "page-then-again"
   | "page-then-app";
 
 /** A chord's owner in a page, or one per platform where they differ. */
@@ -54,12 +55,6 @@ export const SHORTCUTS = {
     group: "Developer",
     inPage: "page",
     label: "Capture Window",
-  },
-  reloadApp: {
-    accelerator: "CmdOrCtrl+Shift+R",
-    group: "Developer",
-    inPage: "page",
-    label: "Reload App",
   },
   settings: {
     accelerator: "CmdOrCtrl+,",

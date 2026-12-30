@@ -76,7 +76,7 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
-        live: { catalog: live("catalog"), list: live("apps") },
+        live: { catalog: live("catalog") },
         onThisMac: {
           queryOptions: () => ({
             queryFn: () => new Promise(() => {}),
@@ -84,6 +84,7 @@ vi.mock("@/client/rpc/client", async () => {
           }),
         },
       },
+      workspace: { apps: { live: { list: live("apps") } } },
       preferences: { live: { get: live("preferences", {}) } },
       setup: {
         answer: mutation(rpc.answer),

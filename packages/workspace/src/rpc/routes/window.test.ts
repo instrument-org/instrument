@@ -4,15 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { window } from "./window";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 let home: string;
 let decorated: string[];
@@ -22,13 +20,6 @@ beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "window-route-"));
   vi.spyOn(os, "homedir").mockReturnValue(home);
   decorated = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    ensureOutputFolderIcon: (folder) => {
-      decorated.push(folder);
-      return Promise.resolve();
-    },
-  });
 });
 
 afterEach(() => {
@@ -38,10 +29,15 @@ afterEach(() => {
 
 async function ensure() {
   const context: WorkspaceRPCContext = {
-    workspaceConfig: getWorkspaceConfig(),
-    // The route never reads the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services: createMockServices({
+      files: {
+        ensureOutputFolderIcon: (folder) => {
+          decorated.push(folder);
+          return Promise.resolve();
+        },
+      },
+    }),
   };
   await call(window.ensure, undefined, { context });
 }
@@ -60,8 +56,7 @@ it("decorates the Instrument folder once it has made it", async () => {
 it("decorates the folder the person picked for their workspace", async () => {
   const picked = path.join(home, "Documents", "Instrument");
   fs.mkdirSync(picked, { recursive: true });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     outputDir: AbsolutePathSchema.parse(picked),
   });
   await ensure();

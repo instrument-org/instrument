@@ -3,10 +3,8 @@ import {
   type BookmarkOpBatch,
   type BookmarksSnapshot,
 } from "@/shared/bookmarks";
-import {
-  newDeviceId,
-  openSyncedStore,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { openSyncedStore } from "@instrument-org/workspace/synced-stores";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -51,6 +49,16 @@ vi.mock("electron", () => ({
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => main.folder,
+  workspaceMachineDir: () => path.join(main.folder, "machine"),
+}));
+// The workspace's own devices folder, with no local copy between.
+vi.mock("@/electron-main/lib/main-place", () => ({
+  mainDevicesFolder: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
+  mainStoreFolders: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
 }));
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },

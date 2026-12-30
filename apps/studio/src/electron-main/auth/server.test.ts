@@ -24,16 +24,25 @@ vi.mock("./page", () => ({
   previewOutcomes: () => [],
   renderAuthPage: (page: { kind: string }) => page.kind,
 }));
-vi.mock("../lib/apps", () => ({
-  appMark: vi.fn(),
+vi.mock("./service-mark", () => ({
   directoryMark: vi.fn(),
-  appName: vi.fn(),
-  appsReady: () => false,
-  receiveAppCallback: mocks.app,
+  serviceMark: vi.fn(),
 }));
-vi.mock("../lib/chatgpt-account", () => ({
-  chatGPTSignInOpensIn: () => "external",
-  receiveChatGPTCallback: mocks.chatgpt,
+vi.mock("./sign-in-pages", () => ({ receiveSignIn: mocks.app }));
+// The host finishes a ChatGPT sign-in; main's server hands it the redirect.
+vi.mock("../lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      accounts: {
+        chatGPTCallback: async ({ query }: { query: string }) => {
+          const finished: Promise<unknown> | undefined = mocks.chatgpt(
+            new URLSearchParams(query),
+          );
+          return finished && { inApp: false, result: await finished };
+        },
+      },
+    },
+  }),
 }));
 vi.mock("../lib/openrouter-connect", () => ({
   receiveOpenRouterCallback: mocks.openrouter,
@@ -147,8 +156,8 @@ describe("the assembled auth callback server", () => {
   it("routes connected apps independently", async () => {
     mocks.app.mockResolvedValue({
       error: "refused",
-      outcome: "failed",
-      slug: "linear",
+      kind: "failed",
+      service: { name: "Linear" },
     });
     const response = await createAuthCallbackApp().request(
       `${AUTH_CALLBACK_PATHS.app}?state=app-state&code=code`,

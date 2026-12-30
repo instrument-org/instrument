@@ -152,7 +152,7 @@ async function outputs(root: string, depth: number): Promise<string[]> {
   return found;
 }
 
-/** The chat's work folder, or none when the workspace has no config. */
+/** The chat's work folder, or the home folder before the workspace has its places. */
 function workFolder(chatId: ChatId): string {
   try {
     return workDir(chatId);

@@ -1,3 +1,4 @@
+import { FoldedNameTooltip } from "./folded-name-tooltip";
 import { featuresAtom } from "@/client/atoms/features";
 import {
   draftKeyString,
@@ -503,26 +504,35 @@ export function ComputerPicker({
   const name = nameOf(shown);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={disabled}>
+      <FoldedNameTooltip
+        name={name}
+        trigger={(chip) => (
+          <DropdownMenuTrigger asChild disabled={disabled}>
+            {chip}
+          </DropdownMenuTrigger>
+        )}
+      >
         <button
           aria-label={`Computer: ${name}`}
           className={cn(
-            "flex h-7 max-w-48 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-xs ring-1 ring-foreground/10 disabled:opacity-50",
+            "flex h-7 shrink-0 items-center gap-1.5 rounded-full px-1.75 text-xs ring-1 ring-foreground/10 disabled:opacity-50",
             isElsewhere
               ? "bg-muted font-medium text-foreground"
               : "text-muted-foreground enabled:hover:text-foreground",
-            "@max-sm/composer:w-7 @max-sm/composer:shrink-0 @max-sm/composer:justify-center @max-sm/composer:px-0",
           )}
           data-slot="composer-computer"
           type="button"
         >
           <DeviceIcon className="size-3.5 shrink-0" form={shown.form} />
-          <span className="min-w-0 truncate @max-sm/composer:hidden">
-            {name}
+          <span
+            className="flex items-center gap-1.5 pr-0.75"
+            data-fold={isElsewhere ? "other-computer" : "computer"}
+          >
+            <span className="max-w-36 truncate">{name}</span>
+            <CaretDownIcon className="size-2.5 shrink-0" />
           </span>
-          <CaretDownIcon className="size-2.5 shrink-0 @max-sm/composer:hidden" />
         </button>
-      </DropdownMenuTrigger>
+      </FoldedNameTooltip>
       <ComputerMenu
         choice={choice}
         move={move}

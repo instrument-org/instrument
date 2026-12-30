@@ -219,6 +219,24 @@ describe("createReportRedactor", () => {
     `);
   });
 
+  it("takes every other chat's id out by its shape where the chats' ids could not be read", () => {
+    const redactor = createReportRedactor({
+      chatId: "2026-11-02-fix-the-build",
+      chatIdsUnread: true,
+    });
+    expect(
+      redactor.deep({
+        file: "chats/2026-10-21-plan-sams-birthday/state.json",
+        from: "2026-11-02-fix-the-build",
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "file": "chats/[other chat]/state.json",
+        "from": "2026-11-02-fix-the-build",
+      }
+    `);
+  });
+
   it("takes a deleted chat's id out of an error's events, keeping this chat's", () => {
     const redactor = createReportRedactor({
       chatId: "2026-11-02-fix-the-build",
@@ -330,6 +348,21 @@ describe("createReportRedactor", () => {
       ),
     ).toMatchInlineSnapshot(
       `"The user's computer: [computer], macOS 27. Also [computer] and a MacBook Pro."`,
+    );
+  });
+
+  it("takes a token out of a web address in a chat and keeps the rest of the address", () => {
+    const [file] = createReportRedactor({ chatId: CHAT }).chatFiles([
+      {
+        content: JSON.stringify({
+          output:
+            "GET https://files.example.com/logs?page=2&token=tok_9f8e7d6c5b4a failed",
+        }),
+        name: "ses_1.mac.jsonl",
+      },
+    ]);
+    expect(file?.content).toBe(
+      '{"output":"GET https://files.example.com/logs?page=2&token=[secret: token] failed"}',
     );
   });
 

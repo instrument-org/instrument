@@ -1,4 +1,5 @@
 // turn end: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -52,6 +53,7 @@ import * as pageTakeover from "./notes/page-takeover-model-text";
 import * as permissionAnswer from "./notes/permission-answer-model-text";
 import * as pickedFiles from "./notes/picked-files-model-text";
 import * as project from "./notes/project-model-text";
+import * as repoInstructions from "./notes/repo-instructions-model-text";
 import * as questionAnswer from "./notes/question-answer-model-text";
 import { ChatWrites } from "../lib/chat-writes";
 import { cutOffElsewhereNote } from "./notes/cut-off-elsewhere-model-text";
@@ -64,6 +66,7 @@ import * as computersCommand from "./commands/computers-command";
 import * as darklineCommand from "./commands/darkline-command";
 import * as instrumentCommand from "./commands/instrument-command";
 import * as locationCommand from "./commands/location-command";
+import * as mapsCommand from "./commands/maps-command";
 import * as locationModelText from "./commands/location-model-text";
 import * as memoryCommand from "./commands/memory-command";
 import * as messageCommand from "./commands/message-command";
@@ -82,16 +85,13 @@ import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
+import * as pageFinishedInstructions from "./request/page-finished-instructions";
 import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
 import * as timeNotice from "./request/time-notice";
 import * as turnNotes from "./request/turn-notes";
 import * as videoEvent from "./notes/video-event-model-text";
 import * as viewContext from "./notes/view-context-model-text";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import * as workspaceInstructions from "./notes/workspace-instructions-model-text";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { DeviceIdSchema } from "../schemas/device-id";
@@ -104,8 +104,18 @@ import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "../lib/model-access/model-access";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../test/helpers/mock-services";
+import { type AvailabilityServices } from "../lib/capabilities/define";
+
+const apps = createMemoryAppsConfig();
 
 /**
  * The bytes the model reads, pinned whole: the system prompt, the session's
@@ -244,6 +254,7 @@ const MODULES = {
   jobEvent,
   locationCommand,
   locationModelText,
+  mapsCommand,
   macAppGuide,
   maxSteps,
   memory,
@@ -260,6 +271,7 @@ const MODULES = {
   permissionAnswer,
   project,
   questionAnswer,
+  repoInstructions,
   setupNews,
   signInProgress,
   signedIn,
@@ -269,6 +281,7 @@ const MODULES = {
   stoppedToolCall,
   systemNote,
   tabSound,
+  pageFinishedInstructions,
   runCheckInstructions,
   scheduleCommand,
   taskCommand,
@@ -305,7 +318,6 @@ describe.skipIf(WINDOWS)("the system prompt", () => {
 describe.skipIf(WINDOWS)("the context message", () => {
   const chatId = ChatIdSchema.parse("model-text-bytes");
   let root = "";
-  const base = getWorkspaceConfig();
 
   beforeEach(async () => {
     process.env.TZ = "America/Los_Angeles";
@@ -323,21 +335,27 @@ describe.skipIf(WINDOWS)("the context message", () => {
   });
 
   afterEach(async () => {
-    setWorkspaceConfig(base);
     state.folders = true;
     state.pythonReady = true;
     vi.restoreAllMocks();
     await fs.rm(root, { force: true, recursive: true });
   });
 
-  async function rendered(model = createMockAIGatewayModel()) {
+  async function rendered(
+    models: ModelAccess,
+    model = createMockAIGatewayModel(),
+    has: AvailabilityServices = NO_APP,
+  ) {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) throw new Error("missing chat session");
-    const messages = await instrumentAgent.getMessages({
-      chatId,
-      model,
-      sessionId,
-    });
+    const messages = await instrumentAgent.getMessages(
+      {
+        chatId,
+        model,
+        sessionId,
+      },
+      createMockServices({ ...has, apps, models }),
+    );
     return messages.map((message) =>
       message.parts
         .flatMap((part) => (part.type === "text" ? [part.text] : []))
@@ -350,12 +368,12 @@ describe.skipIf(WINDOWS)("the context message", () => {
   // the Mac-only ones everywhere else.
   it("is pinned for a signed-in user with folders", async () => {
     onTestFinished(stubPlatform("darwin"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const models: ModelAccess = {
+      ...NO_MODELS,
       getUser: () =>
         Promise.resolve({ email: "mac-user@example.com", name: "Mac User" }),
-    });
-    expect(await rendered()).toMatchSnapshot();
+    };
+    expect(await rendered(models)).toMatchSnapshot();
   });
 
   it("is pinned for a signed-out user with no folders", async () => {
@@ -363,21 +381,29 @@ describe.skipIf(WINDOWS)("the context message", () => {
     state.folders = false;
     state.pythonReady = false;
     expect(
-      await rendered(createMockAIGatewayModel({ providerId: "openrouter" })),
+      await rendered(
+        NO_MODELS,
+        createMockAIGatewayModel({ providerId: "openrouter" }),
+      ),
     ).toMatchSnapshot();
   });
 
+  it("opens with the same system prompt whatever the app has", async () => {
+    const [inApp] = await rendered(NO_MODELS, undefined, WHOLE_APP);
+    const [alone] = await rendered(NO_MODELS, undefined, NO_APP);
+    expect(inApp).toContain("instrument window");
+    expect(inApp).toBe(alone);
+  });
+
   it("pins the system information and user lines on their own", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getUser: () => Promise.resolve({ email: "mac-user@example.com" }),
-    });
     expect({
       systemInfo: getSystemInfoText({
         environment: { ...ENVIRONMENT, platform: "win32" },
         network: "<network>",
       }),
-      user: await getUserText(),
+      user: await getUserText({
+        getUser: () => Promise.resolve({ email: "mac-user@example.com" }),
+      }),
     }).toMatchSnapshot();
   });
 
@@ -451,14 +477,24 @@ describe.skipIf(WINDOWS)("the rollover notice", () => {
         undefined,
         notesPath,
         { summary: "A summary." },
-        true,
+        { replies: false, step: true },
+      ),
+      summarizedRepliesKept: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { summary: "A summary." },
+        { replies: true, step: false },
       ),
       noNotesStepCarried: contextRolloverNotice(
         undefined,
         notesPath,
         undefined,
-        true,
+        { replies: false, step: true },
       ),
+      noNotesBothKept: contextRolloverNotice(undefined, notesPath, undefined, {
+        replies: true,
+        step: true,
+      }),
       withNotes: contextRolloverNotice("Notes.", notesPath),
     }).toMatchSnapshot();
   });

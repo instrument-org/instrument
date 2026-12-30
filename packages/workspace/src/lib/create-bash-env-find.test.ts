@@ -11,6 +11,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the local patch to just-bash's `find`, carried until the upstream
@@ -33,6 +34,7 @@ let tmpDir: string;
 let attachedDir: string;
 let lockedDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
@@ -43,6 +45,7 @@ async function run(command: string) {
         path: ChatDirSchema.parse(attachedDir),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -64,7 +67,12 @@ beforeEach(async () => {
   );
   // oxlint-disable-next-line studio/no-chmod-denial-on-windows -- the one describe here skips on Windows (noMode).
   await fs.chmod(lockedDir, 0o000);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
 });
 
 afterEach(async () => {

@@ -88,37 +88,37 @@ export function takeRestored(tab: string, urls: readonly string[]): boolean {
   );
 }
 
-/** An app sign-in started that opens its authorization page in the window's browser. */
-export function expectSignIn(slug: string, authorizationUrl: string) {
-  signIns.set(slug, {
+/** The app sign-in `id` is about to open its authorization page in the window's browser. */
+export function expectSignIn(id: string, authorizationUrl: string) {
+  signIns.set(id, {
     until: Date.now() + SIGN_IN_TTL_MS,
     url: normalized(authorizationUrl),
   });
 }
 
-/** An app sign-in finished, failed, was declined or was canceled. */
-export function settleSignIn(slug: string) {
-  signIns.delete(slug);
+/** The browser came back from an app sign-in, or it is over. */
+export function settleSignIn(id: string) {
+  signIns.delete(id);
 }
 
-export function signInPending(slug: string): boolean {
-  const pending = signIns.get(slug);
+export function signInPending(id: string): boolean {
+  const pending = signIns.get(id);
   if (pending === undefined) {
     return false;
   }
   if (pending.until < Date.now()) {
-    signIns.delete(slug);
+    signIns.delete(id);
     return false;
   }
   return true;
 }
 
-/** The pending sign-in whose authorization page is at this address. */
+/** The id of the pending sign-in whose authorization page is at this address. */
 export function signInAt(url: string): string | undefined {
   const address = normalized(url);
-  for (const [slug, pending] of signIns) {
-    if (pending.url === address && signInPending(slug)) {
-      return slug;
+  for (const [id, pending] of signIns) {
+    if (pending.url === address && signInPending(id)) {
+      return id;
     }
   }
   return undefined;

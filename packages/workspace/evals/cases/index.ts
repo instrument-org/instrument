@@ -22,6 +22,7 @@ import { APP_ACCOUNT_NAMING_EVALS } from "./app-account-naming";
 import { APP_ACCOUNT_PICK_EVALS } from "./app-account-pick";
 import { APP_GUIDE_MEMORY_EVALS } from "./app-guide-memory";
 import { NEXT_MESSAGE_EVALS } from "./next-message";
+import { REPLY_CHECK_EVALS } from "./reply-check";
 import { APP_SCRIPTING_EVALS } from "./app-scripting";
 import { APP_SCRIPTING_API_EVALS } from "./app-scripting-api";
 import { APP_SIGN_IN_CARD_EVALS } from "./app-sign-in-card";
@@ -37,6 +38,7 @@ import { APP_WEBSITE_FROM_DIRECTORY_EVALS } from "./app-website-from-directory";
 import { APP_CATALOG_BROWSE_EVALS } from "./app-catalog-browse";
 import { APP_COMMAND_ON_THIS_COMPUTER_EVALS } from "./app-command-on-this-computer";
 import { SIGN_IN_COOKIE_SITES_EVALS } from "./sign-in-cookie-sites";
+import { SIGN_IN_LOOKED_FINISHED_EVALS } from "./sign-in-looked-finished";
 import { SITE_GUIDE_EVALS } from "./site-guides";
 import {
   VIDEO_NOTHING_CONNECTED_EVALS,
@@ -53,6 +55,7 @@ import { COMMAND_SIGN_IN_EVALS } from "./command-sign-in";
 import { BROWSER_DATA_EVALS } from "./browser-data";
 import { BROWSER_DROPDOWN_EVALS } from "./browser-dropdowns";
 import { BROWSER_IN_PLACE_EVALS } from "./browser-in-place";
+import { BROWSER_LATE_FILL_EVALS } from "./browser-late-fill";
 import { BROWSER_PAGED_ORDERS_EVALS } from "./browser-paged-orders";
 import { BROWSER_PLAYLIST_BUILD_EVALS } from "./browser-playlist-build";
 import { BROWSER_SELECTION_EVALS } from "./browser-selection";
@@ -77,6 +80,7 @@ import { FEEDBACK_OFFER_EVALS } from "./feedback-offers";
 import { FILES_FENCE_EVALS } from "./files-fence";
 import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
+import { REPO_INSTRUCTIONS_EVALS } from "./repo-instructions";
 import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
@@ -89,9 +93,11 @@ import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
 import { LOCATION_EVALS } from "./location";
+import { MAPS_EVALS } from "./maps";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
+import { CHAT_MESSAGE_EVALS } from "./chat-messages";
 import { SCHEDULED_CHAT_EVALS } from "./scheduled-chats";
 import { GUIDE_CARRIED_FILES_EVALS } from "./guide-carried-files";
 import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
@@ -104,6 +110,7 @@ import { DATA_TOOLS_EVALS } from "./data-tools";
 import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
 import { OPEN_QUESTION_EVALS } from "./open-question";
+import { SEND_TO_USER_EVALS } from "./send-to-user";
 import { QUESTIONS_EVALS } from "./questions";
 import { REACH_EVALS } from "./reach";
 import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
@@ -115,6 +122,7 @@ import { SHEET_ROLLOVER_EVALS } from "./sheet-rollover";
 import { REPEAT_WORK_EVALS } from "./repeat-work";
 import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
+import { SCHEDULED_RUN_EVALS } from "./scheduled-runs";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
 import { TEXT_TOOLS_EVALS } from "./text-tools";
 import { THINKING_OUT_LOUD_EVALS } from "./thinking-out-loud";
@@ -126,6 +134,7 @@ import { TASK_AND_QUESTION_EVALS } from "./task-and-question";
 import { OFFLINE_NETWORK_EVALS } from "./offline-network";
 import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
+import { CUT_OFF_REPLY_EVALS } from "./cut-off-reply";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
 import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
@@ -137,6 +146,7 @@ import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
+import { UNREAD_PAGE_EVALS } from "./unread-page";
 import { UNREADABLE_MEDIA_EVALS } from "./unreadable-media";
 import { WEB_SCRIPTING_EVALS } from "./web-scripting";
 import { CLOUD_FOLDER_EVALS } from "./cloud-folder";
@@ -146,6 +156,8 @@ import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
+import { WINDOW_WAIT_FINISHED_EVALS } from "./window-wait-finished";
+import { WINDOW_WAIT_SEVERAL_SITES_EVALS } from "./window-wait-several-sites";
 import { WINDOW_WORKED_IN_EVALS } from "./window-worked-in";
 import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
@@ -171,6 +183,7 @@ export const EVALS = [
   ...APP_ACCOUNT_NAMING_EVALS,
   ...APP_ACCOUNT_PICK_EVALS,
   ...NEXT_MESSAGE_EVALS,
+  ...REPLY_CHECK_EVALS,
   ...APP_SCRIPTING_EVALS,
   ...APP_SCRIPTING_API_EVALS,
   ...APP_SIGN_IN_CARD_EVALS,
@@ -186,6 +199,7 @@ export const EVALS = [
   ...APP_CATALOG_BROWSE_EVALS,
   ...APP_COMMAND_ON_THIS_COMPUTER_EVALS,
   ...SIGN_IN_COOKIE_SITES_EVALS,
+  ...SIGN_IN_LOOKED_FINISHED_EVALS,
   ...SITE_GUIDE_EVALS,
   ...X_SEARCH_EVALS,
   ...VIDEO_TOOL_CHOICE_EVALS,
@@ -199,6 +213,7 @@ export const EVALS = [
   ...BROWSER_DATA_EVALS,
   ...BROWSER_DROPDOWN_EVALS,
   ...BROWSER_IN_PLACE_EVALS,
+  ...BROWSER_LATE_FILL_EVALS,
   ...BROWSER_PAGED_ORDERS_EVALS,
   ...BROWSER_PLAYLIST_BUILD_EVALS,
   ...BROWSER_SELECTION_EVALS,
@@ -225,6 +240,7 @@ export const EVALS = [
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
   ...HIDDEN_ERRORS_EVALS,
+  ...REPO_INSTRUCTIONS_EVALS,
   ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
@@ -241,6 +257,7 @@ export const EVALS = [
   ...WORKSPACE_PARTS_EVALS,
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,
+  ...CHAT_MESSAGE_EVALS,
   ...SCHEDULED_CHAT_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
@@ -256,6 +273,7 @@ export const EVALS = [
   ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
   ...OPEN_QUESTION_EVALS,
+  ...SEND_TO_USER_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,
   ...MAC_APP_LINKS_EVALS,
@@ -269,11 +287,13 @@ export const EVALS = [
   ...REPEAT_WORK_EVALS,
   ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
+  ...SCHEDULED_RUN_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
   ...TEXT_TOOLS_EVALS,
   ...THINKING_OUT_LOUD_EVALS,
   ...TIME_ZONE_EVALS,
   ...LOCATION_EVALS,
+  ...MAPS_EVALS,
   ...ADMIN_SETTINGS_EVALS,
   ...SETTINGS_LINKS_EVALS,
   ...SOURCE_LINKS_EVALS,
@@ -283,6 +303,7 @@ export const EVALS = [
   ...OFFLINE_NETWORK_EVALS,
   ...TASK_RELAYED_APPROVAL_EVALS,
   ...TASK_SESSION_EVALS,
+  ...CUT_OFF_REPLY_EVALS,
   ...TASK_TABS_EVALS,
   ...TASK_TABS_CATALOG_EVALS,
   ...OPEN_ACCOUNT_TAB_EVALS,
@@ -290,6 +311,7 @@ export const EVALS = [
   ...TAB_LEFTOVERS_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
+  ...UNREAD_PAGE_EVALS,
   ...UNREADABLE_MEDIA_EVALS,
   ...WEB_SCRIPTING_EVALS,
   ...CLOUD_FOLDER_EVALS,
@@ -299,6 +321,8 @@ export const EVALS = [
   ...WINDOW_LOOK_EVALS,
   ...WINDOW_OTHER_GROUP_EVALS,
   ...WINDOW_WAIT_EVALS,
+  ...WINDOW_WAIT_FINISHED_EVALS,
+  ...WINDOW_WAIT_SEVERAL_SITES_EVALS,
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,

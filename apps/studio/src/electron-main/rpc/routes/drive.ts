@@ -13,7 +13,7 @@ import {
   pressMenuRow,
 } from "@/electron-main/windows/held-native";
 import { isDrivenInstance } from "@/electron-main/windows/on-screen";
-import { BrowserTargetIdSchema } from "@instrument-org/workspace/electron";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/schemas";
 import { app, type BrowserWindow } from "electron";
 import { z } from "zod";
 

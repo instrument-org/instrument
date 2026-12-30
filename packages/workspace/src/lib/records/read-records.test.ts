@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { FILE_START, readLog, readSettings } from "./read-records";
+import { FILE_START } from "./read-lines";
+import { readLog, readSettings } from "./read-records";
 import { type LogRecord, type SettingRecord, recordLine } from "./record";
 import {
   at,

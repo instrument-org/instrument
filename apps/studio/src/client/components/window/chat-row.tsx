@@ -1,9 +1,6 @@
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { hasReplyWaitingAtom } from "@/client/drafts/store";
 import { chatHref } from "@/shared/window/window-href";
-import { FileOpenContext } from "@/client/components/file-open-context";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
-import { PageOpenContext } from "@/client/components/page-open-context";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -17,20 +14,18 @@ import {
 } from "@/client/hooks/use-open-target";
 import { PlaceItems } from "./place-items";
 import { DraftWord } from "./draft-word";
+import { FadeTitle } from "./fade-title";
 import { withoutPathQuotes } from "@/client/lib/path-text";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { chatAddressOf } from "@instrument-org/shared";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { bookmarkedChatsAtom } from "@/client/bookmarks/store";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { type AppsBySlug } from "./apps-by-slug";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
@@ -44,7 +39,7 @@ import { ChatCopyMenu } from "./chat-copy-menu";
 import { ChatMessageCount } from "./chat-message-count";
 import { chatMenuGroups } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
-import { ChatMarkDot, chatStateIcon, isAtWork } from "./chat-mark";
+import { ChatMark } from "./chat-mark";
 import { ChatTitleField } from "./chat-title";
 import { useContentDrag } from "./drag/content-drag";
 import {
@@ -54,8 +49,7 @@ import {
   stoppedForText,
   wordRanges,
 } from "./chats";
-import { useWindow, WindowContext } from "./context";
-import { askedFromChat, type OpenAsk } from "./open-ask";
+import { useWindow } from "./context";
 import { HoldMarks } from "./hold-marks";
 import { ROW_CONTROL, RowActionBar } from "./row-action-bar";
 import { type RowAction, rowClassName, stopHere } from "./row-shell";
@@ -76,20 +70,18 @@ const PICKER_LEAVE_MS = 250;
  * One chat in the inbox, and the door into it: a click anywhere on it
  * opens the chat beside the list (a chat is never a tab, so no gesture
  * asks for one), a right click raises its menu, and the keyboard opens it
- * with Enter. The title in semibold while there is something unseen in it,
- * which is the only mark unread wears,
+ * with Enter. The chat's mark leads the title (`ChatMark`), which is in
+ * semibold while there is something unseen in it, as the mark's dot shows,
  * the word Draft after it in red while a reply waits unsent in the
  * chat, the way mail marks a conversation with a draft in it,
  * the project it is filed under as a pill in the row's corner, the agent's
  * latest line (the step it is on, the question it is waiting on, or its last
  * reply's first words), and the marks of what it holds. The title has the
- * first line with the project at its end, the latest line gets one, and what it holds sits on a
- * third line that never wraps: the files it made as chips with their names,
- * the apps and sites as marks beside them, fading out at the row's edge,
- * with the time in the row's bottom corner. A chat kept as a bookmark wears
- * a filled star past its project. Where the chat
- * stands is said by the latest line alone: shimmering while it works, behind
- * the asking bubble while it waits on the user. No avatar,
+ * first line with the time at its end; at two lines (`RowDensity`) the
+ * project, or the latest line, has the second, with the marks at its end.
+ * A chat kept as a bookmark wears a filled star past its time. Where the
+ * chat stands is said by its mark, and in words by the latest line,
+ * shimmering while it works. No avatar,
  * no name: every row here is the user's. The marks, the tag
  * control that stands in front of the title while the pointer is on the
  * row, and the actions that stand over the corner then (putting the chat
@@ -102,12 +94,11 @@ export function ChatRow({
   actions,
   appsBySlug,
   chat,
-  density = "three",
+  density,
   isArriving = false,
   isOpen,
   isPlain = false,
   isProjectShown = true,
-  mark,
   now,
   onDelete,
   onNewProject,
@@ -123,7 +114,7 @@ export function ChatRow({
   appsBySlug: AppsBySlug;
   chat: Chat;
   /** How much of the chat the row shows: see `RowDensity`. */
-  density?: RowDensity;
+  density: RowDensity;
   /** Whether the chat just started from a draft: its row arrives with a wash that settles. */
   isArriving?: boolean;
   /** Whether this chat is the one open beside the list. */
@@ -135,11 +126,6 @@ export function ChatRow({
   isPlain?: boolean;
   /** Whether the row names the project the chat is filed under: not in the list of that project, which already says it. */
   isProjectShown?: boolean;
-  /**
-   * The chat's mark ahead of its title, which wears the row's dot
-   * (`ChatMarkIcon`) in place of the gutter's.
-   */
-  mark?: ReactNode;
   /** The moment the row's time is read against. */
   now: Date;
   /**
@@ -233,12 +219,12 @@ export function ChatRow({
   // The project the chat is filed under, by name in its ink; filing is the
   // control in the corner's bar.
   const shownProject = isProjectShown ? filed : undefined;
-  const projectWords = shownProject && <ProjectWords project={shownProject} />;
-  // A one-line row with no mark has no line to say the chat is at work, so
-  // its title shimmers, as a one-line group row's does.
-  const isTitleAtWork = density === "one" && !mark && isAtWork(chat);
+  const projectWords = shownProject && (
+    // The whole of its line, up to the marks.
+    <ProjectWords className="max-w-full shrink" project={shownProject} />
+  );
   // The title takes only its own width, so the draft's word stands right
-  // after it and keeps its place as the title truncates before it.
+  // after it and keeps its place as the title fades out before it.
   const title = rename.isEditing ? (
     // Clicks and keys in the field are the field's, not the row's door.
     <span
@@ -257,31 +243,26 @@ export function ChatRow({
     </span>
   ) : (
     <>
-      <span
+      <FadeTitle
         className={cn(
-          "min-w-0 truncate text-[13px] leading-5 tracking-[-0.005em]",
+          "min-w-0 text-[13px] leading-5 tracking-[-0.005em]",
           isUnseen ? "font-semibold" : "font-medium",
-          isTitleAtWork
-            ? "shiny-text [--shimmer-base:var(--muted-foreground)]"
-            : isUnseen
-              ? "text-foreground"
-              : "text-foreground/85",
-          titleArrival.className,
+          isUnseen ? "text-foreground" : "text-foreground/85",
         )}
-        onAnimationEnd={titleArrival.onAnimationEnd}
       >
-        <FuzzyHighlight
-          ranges={wordRanges(chat.title, search)}
-          text={chat.title}
-        />
-        {isTitleAtWork && <ShimmerSweep text={chat.title} />}
-      </span>
+        {/* The arrival's sweep is a mask, so it is on the words inside the
+            one that fades their end. */}
+        <span
+          className={titleArrival.className}
+          onAnimationEnd={titleArrival.onAnimationEnd}
+        >
+          <FuzzyHighlight
+            ranges={wordRanges(chat.title, search)}
+            text={chat.title}
+          />
+        </span>
+      </FadeTitle>
       {hasDraft && <DraftWord />}
-      {/* A one-line row has no line for the question or the stop, and here
-        no mark. */}
-      {density === "one" &&
-        !mark &&
-        chatStateIcon(chat, "size-3.5 shrink-0 text-foreground/80")}
     </>
   );
   // When the user last messaged the chat, which the list is ordered by, at
@@ -370,9 +351,9 @@ export function ChatRow({
                 isPlain ? "gap-2" : "gap-1.5",
               )}
             >
-              {mark && (
-                <span className="flex shrink-0 text-foreground/65">{mark}</span>
-              )}
+              <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
+                <ChatMark chat={chat} />
+              </span>
               {title}
               {/* At one line the project stands just before the time, so
                   every title starts at the same edge. */}
@@ -402,44 +383,12 @@ export function ChatRow({
                 />
               )}
             </div>
-            {density === "three" && (
-              <>
-                {/* A line's room whatever the latest line takes, and when
-                    there is none, so the row keeps one height as its chat
-                    starts work. */}
-                <div className="h-5 min-w-0">
-                  <Peek chat={chat} search={search} />
-                </div>
-                {/* The project and what the chat holds, the files by name,
-                    then how long it is, on a line every row has whether or
-                    not it holds anything, so the list keeps one row height. */}
-                <div className="mt-1 flex h-5 min-w-0 items-center gap-2">
-                  {projectWords}
-                  {hasHolds && (
-                    <HoldsInChat chatId={chat.id}>
-                      <HoldMarks
-                        appsBySlug={appsBySlug}
-                        chatId={chat.id}
-                        className="min-w-0 flex-1 gap-1"
-                        holds={chat.holds}
-                        namedFiles
-                        wrap={false}
-                      />
-                    </HoldsInChat>
-                  )}
-                  <span className="ml-auto flex shrink-0">
-                    <ChatMessageCount chat={chat} />
-                  </span>
-                </div>
-              </>
-            )}
             {density === "two" && (
               // A chat at work, waiting or stopped says so here, since there
               // is no other line for it; otherwise the project, or the last
               // reply for a chat filed under none. The marks of what it
-              // holds stand at the row's right edge, under the time, without
-              // the files' names, the count of the rest keeping them from
-              // needing a fade; then how long the chat is.
+              // holds stand whole at the row's right edge, under the time,
+              // the words fading out before them; then how long the chat is.
               <div className="flex h-5 min-w-0 items-center gap-2">
                 <span className="flex min-w-0 flex-1">
                   {isBusy(chat) || !projectWords ? (
@@ -449,20 +398,12 @@ export function ChatRow({
                   )}
                 </span>
                 {hasHolds && (
-                  <HoldsInChat chatId={chat.id}>
-                    <HoldMarks
-                      appsBySlug={appsBySlug}
-                      chatId={chat.id}
-                      className="max-w-[45%] shrink-0 justify-end gap-1 overflow-hidden"
-                      holds={chat.holds}
-                    />
-                  </HoldsInChat>
+                  <HoldMarks appsBySlug={appsBySlug} holds={chat.holds} />
                 )}
                 <ChatMessageCount chat={chat} />
               </div>
             )}
           </div>
-          {!mark && <RowDot chat={chat} />}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -525,44 +466,32 @@ function isBusy(chat: Chat) {
 }
 
 /**
- * The dot in the row's gutter: green while the chat has something not yet
- * seen. It springs in as the chat turns unread.
- */
-function RowDot({ chat }: { chat: Chat }) {
-  const { dotRef } = useDotArrival(chat.unread);
-  if (!chat.unread) {
-    return null;
-  }
-  return (
-    <span className="absolute top-4.5 left-1.5 flex size-1.5">
-      <ChatMarkDot className="static size-1.5" ref={dotRef} />
-    </span>
-  );
-}
-
-/**
  * The project a chat is filed under, as its name in the project's ink. Folded
  * to the mark, it is the project's mark alone until its container is `@sm`
- * wide, for a line the title shares, with the name on hover.
+ * wide, for a line the title shares, with the name on hover. A name too long
+ * for its room fades out at its end.
  */
 export function ProjectWords({
+  className,
   foldsToMark = false,
   project,
 }: {
+  className?: string;
   foldsToMark?: boolean;
   project: Project;
 }) {
   const words = (
-    <span
+    <FadeTitle
       className={cn(
-        "max-w-32 shrink-0 truncate text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint",
+        "max-w-32 shrink-0 text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint",
         foldsToMark && "hidden @sm:inline",
+        className,
       )}
       data-slot="project-words"
       style={projectTint(projectColor(project))}
     >
       {project.name}
-    </span>
+    </FadeTitle>
   );
   if (!foldsToMark) {
     return words;
@@ -630,62 +559,13 @@ export function ProjectPill({
 }
 
 /**
- * Names the openers for the marks of what a chat holds: a hold is the
- * chat's, so opening one opens it as a tab of the chat's group, never
- * in place of whatever the right area had up, and brings the chat on
- * screen at that tab with its pane up. A middle or modified click asks for
- * the same tab.
- */
-function HoldsInChat({
-  chatId,
-  children,
-}: {
-  chatId: ChatId;
-  children: ReactNode;
-}) {
-  const appWindow = useWindow();
-  // A new-tab or new-window gesture asks for a place of the window's own instead.
-  const options = (asked?: OpenAsk) =>
-    askedFromChat(asked, { chat: chatId }, { newTabs: "own" });
-  return (
-    <WindowContext
-      value={{
-        ...appWindow,
-        openPage: (url, asked) => {
-          appWindow.openPage(url, options(asked));
-        },
-        openScreen: (href, asked) => {
-          appWindow.openScreen(href, options(asked));
-        },
-      }}
-    >
-      <FileOpenContext
-        value={(path, asked) => {
-          appWindow.openPath(path, {
-            ...options(asked),
-            ...(asked?.time === undefined ? {} : { time: asked.time }),
-          });
-        }}
-      >
-        <PageOpenContext
-          value={(url, asked) => {
-            appWindow.openPage(url, options(asked));
-          }}
-        >
-          {children}
-        </PageOpenContext>
-      </FileOpenContext>
-    </WindowContext>
-  );
-}
-
-/**
  * The agent's latest line: the step while it works, in brand; that its turn
- * stopped on an error, behind a red warning glyph, or short of one, in muted;
- * the question while it waits, behind the asking bubble, both in gray; and
- * otherwise, a chat the user stopped included, the last reply's first words,
- * in muted. Nothing when an idle or stopped chat has said nothing yet. One
- * line that truncates, rolling on to each new line as the transcript's do.
+ * stopped on an error, in red, or short of one, in muted; the question while
+ * it waits, in gray; and otherwise, a chat the user stopped included, the last
+ * reply's first words, in muted. Nothing when an idle or stopped chat has said
+ * nothing yet. Words alone, since the chat's mark already has the state's
+ * badge. One line that fades out at its end when it runs long, rolling on to
+ * each new line as the transcript's do.
  */
 export function Peek({
   chat,
@@ -722,32 +602,23 @@ export function Peek({
           <WorkingPeek chat={chat} />
         ) : isFailed ? (
           // The turn never got its reply out, which nothing else on the row
-          // would say: the latest line is whatever came before it.
-          <>
-            <WarningCircleIcon
-              className="size-3.5 shrink-0 text-error-700 dark:text-error-300"
-              weight="bold"
-            />
-            <span className="min-w-0 truncate text-error-700 dark:text-error-300">
-              Stopped on an error
-            </span>
-          </>
+          // would put in words: the latest line is whatever came before it.
+          <FadeTitle className="min-w-0 text-error-700 dark:text-error-300">
+            Stopped on an error
+          </FadeTitle>
         ) : isStoppedShort ? (
-          <span className="min-w-0 truncate text-muted-foreground">
+          <FadeTitle className="min-w-0 text-muted-foreground">
             {stoppedForText(chat)}
-          </span>
+          </FadeTitle>
         ) : isWaiting ? (
-          <>
-            <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
-            <span className="min-w-0 truncate text-foreground/80">
-              <Marked
-                search={search}
-                text={chat.latest?.text || "Waiting on you"}
-              />
-            </span>
-          </>
+          <FadeTitle className="min-w-0 text-foreground/80">
+            <Marked
+              search={search}
+              text={chat.latest?.text || "Waiting on you"}
+            />
+          </FadeTitle>
         ) : (
-          <span className="min-w-0 truncate text-muted-foreground">
+          <FadeTitle className="min-w-0 text-muted-foreground">
             <Marked
               search={search}
               text={withoutPathQuotes(
@@ -755,7 +626,7 @@ export function Peek({
                 window.electron.process.platform,
               )}
             />
-          </span>
+          </FadeTitle>
         )}
       </span>
     </RollingText>
@@ -842,12 +713,10 @@ function ProjectControl({
  */
 function WorkingPeek({ chat }: { chat: Chat }) {
   const step = chat.latest?.kind === "step" ? chat.latest.text : undefined;
-  // `brand-shiny-text` is an inline-block, which a parent's truncate cannot
-  // shrink, so it carries its own.
   return (
-    <span className="brand-shiny-text min-w-0 truncate">
+    <FadeTitle className="brand-shiny-text min-w-0">
       {step ?? "Instrument is working"}
       <ShimmerSweep text={step ?? "Instrument is working"} />
-    </span>
+    </FadeTitle>
   );
 }

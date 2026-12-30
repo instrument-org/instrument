@@ -1,9 +1,8 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { SCREENS } from "@/shared/instrument-screens";
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
+import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -18,6 +17,7 @@ import { ProjectMenu } from "./project-menu";
 import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { projectTint } from "./project-tint";
+import { type GroupsElsewhere } from "./project-wells";
 import { useShowRightClickMenu } from "./right-click-menu";
 
 /**
@@ -130,9 +130,11 @@ function openProjectsPage() {
 /**
  * A well's head: the project's mark on a tile a step deeper than the well
  * and its name, whose press folds the well or opens it again, and, folded,
- * how many groups are in it and the asking bubble when one of them waits on the person. A well with no
+ * how many groups are in it. A well with no
  * groups has nothing to fold, so its name opens the project's page as its
- * + does. Its pin takes it out of the sidebar, and on the well of a
+ * + does. After them comes how many tab groups the project has in other
+ * open windows, whose press brings one of those windows forward. Its pin
+ * takes it out of the sidebar, and on the well of a
  * project unpinned while its groups are open (`isPinned` false), unfilled,
  * pins it again. A right click raises the project's menu (`ProjectMenu`).
  * Ringed while a tab or a group held over it would land in it. Pressed and
@@ -141,10 +143,11 @@ function openProjectsPage() {
 export function WellHead({
   chord,
   count,
+  elsewhere,
   isDropInto,
   isFolded,
   isPinned,
-  isWaiting,
+  onBringForward,
   onCloseGroups,
   onDelete,
   onEdit,
@@ -158,10 +161,13 @@ export function WellHead({
   chord: number | undefined;
   /** How many of this window's groups are in it. */
   count: number;
+  /** The groups the other open windows have in the project, where any does. */
+  elsewhere: GroupsElsewhere | undefined;
   isDropInto: boolean;
   isFolded: boolean;
   isPinned: boolean;
-  isWaiting: boolean;
+  /** Brings forward another window with any of these groups open. */
+  onBringForward: (groups: ReadonlySet<string>) => void;
   /** Closes this window's groups in it, asking first about a chat at work. */
   onCloseGroups: () => void;
   onDelete: () => void;
@@ -175,9 +181,6 @@ export function WellHead({
   project: Project;
 }) {
   const name = `“${project.name}”`;
-  // Keyed to the waiting alone, so folding the well shows the asking bubble
-  // still; only a chat that starts waiting while it is folded springs it in.
-  const { dotRef } = useDotArrival(isWaiting);
   return (
     <ProjectMenu
       closeTabGroups={count > 0 ? { count, onClose: onCloseGroups } : undefined}
@@ -199,32 +202,41 @@ export function WellHead({
         data-drop-into={isDropInto ? "" : undefined}
         onPointerDown={onPress}
       >
-        <button
-          aria-expanded={count > 0 ? !isFolded : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 pl-1 text-left text-[13px] font-semibold text-(--project-tint-ink) outline-hidden"
-          onClick={() => {
-            if (count === 0) {
-              onNew();
-            } else {
-              onFold(!isFolded);
-            }
-          }}
-          type="button"
-        >
-          <WellName count={count} isFolded={isFolded} project={project} />
-          {/* The asking bubble a waiting chat's tab and row wear, in the
-              amber of a tab's waiting glint. */}
-          {isFolded && isWaiting && (
-            <span
-              aria-label="Waiting on you"
-              className="flex shrink-0 text-warning-700 dark:text-warning-300"
-              ref={dotRef}
-              role="img"
-            >
-              <ChatAskIcon className="size-3.5" />
-            </span>
+        <div className="relative flex h-full min-w-0 flex-1 items-center">
+          {/* Its press reaches over all of the row up to the + (`after`). */}
+          <button
+            aria-expanded={count > 0 ? !isFolded : undefined}
+            className="flex h-full min-w-0 items-center gap-2 pl-1 text-left text-[13px] font-semibold text-(--project-tint-ink) outline-hidden after:absolute after:inset-0"
+            onClick={() => {
+              if (count === 0) {
+                onNew();
+              } else {
+                onFold(!isFolded);
+              }
+            }}
+            type="button"
+          >
+            <WellName count={count} isFolded={isFolded} project={project} />
+          </button>
+          {elsewhere && (
+            <ToolbarTooltip label={elsewhereLabel(elsewhere)}>
+              <button
+                className={cn(
+                  COUNT_LOOK,
+                  "relative -mr-1 ml-1 flex h-6 items-center gap-0.75 rounded-md px-1 hover:bg-foreground/5 hover:text-(--project-tint-ink)/80",
+                )}
+                data-well-elsewhere=""
+                onClick={() => {
+                  onBringForward(elsewhere.groups);
+                }}
+                type="button"
+              >
+                <AppWindowIcon className="size-3" />
+                {elsewhere.groups.size}
+              </button>
+            </ToolbarTooltip>
           )}
-        </button>
+        </div>
         <span className="flex shrink-0 items-center" data-well-end="">
           <ToolbarTooltip label={`New chat in ${name}`}>
             <button
@@ -272,6 +284,15 @@ export function WellHead({
   );
 }
 
+/** A number of tab groups on a well's head: small, and faint in the project's ink. */
+const COUNT_LOOK =
+  "shrink-0 text-xs font-medium text-(--project-tint-ink)/55 tabular-nums";
+
+function elsewhereLabel({ groups, windows }: GroupsElsewhere): string {
+  const count = groups.size === 1 ? "1 tab group" : `${groups.size} tab groups`;
+  return `${count} in ${windows === 1 ? "another window" : "other windows"}`;
+}
+
 /** A well's head's mark, name and caret, and folded, how many groups are in it. */
 function WellName({
   count,
@@ -298,11 +319,7 @@ function WellName({
           weight="bold"
         />
       )}
-      {isFolded && count > 0 && (
-        <span className="shrink-0 text-xs font-medium text-(--project-tint-ink)/55 tabular-nums">
-          {count}
-        </span>
-      )}
+      {isFolded && count > 0 && <span className={COUNT_LOOK}>{count}</span>}
     </>
   );
 }

@@ -17,6 +17,7 @@ import { useAppsBySlug } from "./apps-by-slug";
 
 import { ProjectWords } from "./chat-row";
 import { activityLabel, draftName, type Project } from "./chats";
+import { FadeTitle } from "./fade-title";
 import { screenIdentity } from "./screen-presentation";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction, rowClassName } from "./row-shell";
@@ -57,15 +58,15 @@ export function DraftRow({
   ];
   const pill = project && <ProjectWords foldsToMark project={project} />;
   const title = (
-    <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/90">
+    <FadeTitle className="min-w-0 flex-1 text-[13px] text-foreground/90">
       {draftName(draft) ?? "New chat"}
-    </span>
+    </FadeTitle>
   );
   const isUnsentAsk = useIsUnsentAsk(draft.id);
   const standing = (
-    <span className="min-w-0 truncate text-[12px] leading-5 text-muted-foreground">
+    <FadeTitle className="min-w-0 text-[12px] leading-5 text-muted-foreground">
       {isUnsentAsk ? UNSENT_ASK_WORDS : "Draft"}
-    </span>
+    </FadeTitle>
   );
   const time = (
     <span className="shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">

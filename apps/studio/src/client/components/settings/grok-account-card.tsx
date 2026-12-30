@@ -18,12 +18,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
  */
 export function GrokAccountCard() {
   const { data: status } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   const connect = usePlanConnect();
-  const signOut = useMutation(rpcClient.grokAccount.signOut.mutationOptions());
+  const signOut = useMutation(
+    rpcClient.workspace.grokAccount.signOut.mutationOptions(),
+  );
   const checkSubscription = useMutation(
-    rpcClient.grokAccount.checkSubscription.mutationOptions(),
+    rpcClient.workspace.grokAccount.checkSubscription.mutationOptions(),
   );
   const accounts = status?.accounts ?? [];
   const pending = status?.pending;

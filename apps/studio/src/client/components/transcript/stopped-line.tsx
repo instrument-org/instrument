@@ -46,7 +46,7 @@ export function StoppedLine() {
   return (
     <ChatLine className="select-none" icon={<StopCircleIcon />}>
       {onSendFeedback ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
           <span>You stopped {APP_NAME}. What went wrong?</span>
           <span className="-my-1 flex flex-wrap items-center gap-1">
             {ANSWERS.map(({ label, tag }) => (

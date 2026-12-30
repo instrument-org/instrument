@@ -23,7 +23,9 @@ import {
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
 } from "../model-text/context/environment-model-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "./model-access/model-access";
 
 const MAC: Environment = {
   computer: "macOS (darwin 25.6.0)",
@@ -169,17 +171,12 @@ describe("currentEnvironment", () => {
   // What the image model takes depends on the setting on this computer, so it
   // is told here rather than in the tool's definition.
   it("names the image model Settings picks and what it takes", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("env-image"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getAIProviderConfigs: () => [],
-      imageModelURI: undefined,
-    });
-    expect((await currentEnvironment(chatId)).imageOptions).toBe(
-      NO_IMAGE_MODEL_TEXT,
-    );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const services = createMockServices(NO_APP);
+    expect(
+      (await currentEnvironment({ models: NO_MODELS, services })).imageOptions,
+    ).toBe(NO_IMAGE_MODEL_TEXT);
+    const models: ModelAccess = {
+      ...NO_MODELS,
       getAIProviderConfigs: () => [
         AIGatewayProviderConfig.Schema.parse({
           apiKey: "key",
@@ -194,8 +191,8 @@ describe("currentEnvironment", () => {
             "openai/gpt-image-2.6-sunburst?provider=openai&providerConfigId=image-capable",
           ),
         ),
-    });
-    expect((await currentEnvironment(chatId)).imageOptions)
+    };
+    expect((await currentEnvironment({ models, services })).imageOptions)
       .toMatchInlineSnapshot(`
       "The image model is GPT Image 2.6 Sunburst on OpenAI, which the user picks at [Image model](instrument://settings/image-model).
       The selected image model takes:
@@ -208,7 +205,9 @@ describe("currentEnvironment", () => {
 });
 
 describe("the video options where the models come from a provider's catalog", () => {
+  const services = createMockServices(NO_APP);
   let connections = 0;
+  let models: ModelAccess;
   const catalog = (durations: number[]) =>
     Response.json({
       data: [
@@ -228,8 +227,8 @@ describe("the video options where the models come from a provider's catalog", ()
     const lists = new Map<string, never[]>();
     const cache = {
       read: (id: string) => lists.get(id),
-      write: (id: string, models: unknown[]) => {
-        lists.set(id, models as never[]);
+      write: (id: string, list: unknown[]) => {
+        lists.set(id, list as never[]);
       },
     };
     // A key of its own, since a list read with one is kept in memory for it.
@@ -239,8 +238,8 @@ describe("the video options where the models come from a provider's catalog", ()
       id: "openrouter-config",
       type: "openrouter",
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    models = {
+      ...NO_MODELS,
       getAIProviderConfigs: () => [openrouter],
       imageModelCache: cache,
       imageModelURI: () => Promise.resolve(undefined),
@@ -251,20 +250,12 @@ describe("the video options where the models come from a provider's catalog", ()
             "x-ai/grok-imagine-video-1.5?provider=openrouter&providerConfigId=openrouter-config",
           ),
         ),
-    });
+    };
     return lists;
   }
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getAIProviderConfigs: () => [],
-      imageModelCache: undefined,
-      imageModelURI: undefined,
-      videoModelCache: undefined,
-      videoModelURI: undefined,
-    });
   });
 
   it("are told without waiting for the provider, from the list last read", async () => {
@@ -281,23 +272,23 @@ describe("the video options where the models come from a provider's catalog", ()
     );
 
     // Never read: what the app knows of the model stands in.
-    const first = await currentEnvironment();
+    const first = await currentEnvironment({ models, services });
     expect(first.videoOptions).toContain("- duration: 1 to 15 seconds");
 
     // The read that send started is there for the next one.
     answer(catalog([4, 8]));
     await vi.waitFor(() => expect(lists.size).toBe(1));
-    expect((await currentEnvironment()).videoOptions).toContain(
-      "- duration: 4, 8 seconds",
-    );
+    expect(
+      (await currentEnvironment({ models, services })).videoOptions,
+    ).toContain("- duration: 4, 8 seconds");
   });
 
   it("stay as a chat was told them while the list is not read yet", async () => {
     connect();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(catalog([4, 8])));
-    await currentEnvironment();
+    await currentEnvironment({ models, services });
     const told = await vi.waitFor(async () => {
-      const environment = await currentEnvironment();
+      const environment = await currentEnvironment({ models, services });
       expect(environment.videoOptions).toContain("4, 8 seconds");
       return environment;
     });
@@ -308,15 +299,19 @@ describe("the video options where the models come from a provider's catalog", ()
       vi.fn(() => new Promise<Response>(() => {})),
     );
     expect(
-      environmentChange(told, await currentEnvironment(undefined, told)),
+      environmentChange(
+        told,
+        await currentEnvironment({ models, services, told }),
+      ),
     ).toBeUndefined();
     // What it was told of another model says nothing about this one.
     expect(
       environmentChange(
         { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
-        await currentEnvironment(undefined, {
-          ...told,
-          videoOptions: NO_VIDEO_MODEL_TEXT,
+        await currentEnvironment({
+          models,
+          services,
+          told: { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
         }),
       )?.videoOptions,
     ).toContain("Grok Imagine Video 1.5 on OpenRouter");
@@ -343,7 +338,7 @@ describe("environmentChangeModelNote", () => {
       - Their Files folder (\`$INSTRUMENT_FILES\`): \`/c/Users/windows-user/Instrument\`
       - The workspace's skills folder (\`$INSTRUMENT_WORKSPACE_SKILLS\`): \`/c/Users/windows-user/Instrument/.instrument/skills\`
       Paths named earlier in this conversation may belong to the computer it ran on before; check one before you rely on it.
-      The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page and say what to change there. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
+      The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
       </instrument-system-note>"
     `);
   });
@@ -408,21 +403,22 @@ describe("detectEnvironmentChange", () => {
   async function detect(
     history: (here: Environment) => SessionMessage.WithParts[],
   ) {
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse(`environment-${++chats}`),
     );
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
       id: sessionId,
     });
-    const here = await currentEnvironment();
+    const here = await currentEnvironment({ models: NO_MODELS, services });
     for (const message of history(here)) {
       await ChatWrites.saveMessageWithParts(message, chatId);
     }
     const result = await detectEnvironmentChange({
       history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
-      chatId,
       messageId: StoreId.newMessageId(),
+      models: NO_MODELS,
+      services,
       sessionId,
     });
     return { here, part: result };

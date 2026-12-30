@@ -68,20 +68,20 @@ describe("an agent never makes a tab group", () => {
       tabs: [page("mine", OTHER)],
     };
     expect(agentChatTabOf(CHAT, working(state))).toEqual({
-      error: NO_CHAT_TAB,
+      refused: NO_CHAT_TAB,
     });
   });
 
   it("refuses for a chat whose only tab is in a group no open window lists", () => {
     const state: WindowTabs = { activeByGroup: {}, tabs: [chatTab(OTHER)] };
     expect(agentChatTabOf(CHAT, working(state, [G]))).toEqual({
-      error: NO_CHAT_TAB,
+      refused: NO_CHAT_TAB,
     });
   });
 
   it("refuses an ask from no chat at all", () => {
     expect(agentChatTabOf(undefined, () => undefined)).toEqual({
-      error: NO_CHAT,
+      refused: NO_CHAT,
     });
   });
 

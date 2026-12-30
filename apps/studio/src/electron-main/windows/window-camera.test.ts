@@ -2,16 +2,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { windowCamera } from "./window-camera";
 
-vi.mock("electron", () => ({
-  BrowserWindow: {},
-  nativeImage: {},
-  webContents: {},
+/** A window one point wide on a 2x screen, with the pointer outside it, whose frame is two pixels each way. */
+const shown = vi.hoisted(() => ({
+  window: { getContentBounds: () => ({ height: 1, width: 1, x: 0, y: 0 }) },
 }));
-vi.mock("../browser-view/capture-frame", () => ({ captureFrame: vi.fn() }));
+vi.mock("electron", () => ({
+  BrowserWindow: { fromWebContents: () => shown.window },
+  screen: { getCursorScreenPoint: () => ({ x: -1, y: -1 }) },
+  webContents: { fromId: () => ({}) },
+}));
+vi.mock("../browser-view/capture-frame", () => ({
+  captureFrame: () =>
+    Promise.resolve({
+      getScaleFactors: () => [2],
+      getSize: () => ({ height: 1, width: 1 }),
+      toBitmap: () => Buffer.alloc(16, 7),
+    }),
+}));
 vi.mock("../lib/electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn() }),
 }));
-vi.mock("./on-screen", () => ({ isDrivenInstance: () => false }));
+vi.mock("./on-screen", () => ({
+  isDrivenInstance: () => false,
+  outOfSightOf: () => undefined,
+}));
 
 const guest = vi.hoisted(() => ({
   contents: undefined as unknown,
@@ -66,7 +80,40 @@ function page(isolated: Promise<unknown>, children: (main: Frame) => Frame[]) {
 
 afterEach(() => {
   guest.documents.clear();
+  vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe("windowCamera.frame", () => {
+  it("gives the pixels of the frame capture named, once", async () => {
+    const captured = await windowCamera.capture(1);
+    expect(captured).toEqual({ frameId: expect.any(String) });
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toEqual({
+      data: Buffer.alloc(16, 7),
+      height: 2,
+      scale: 2,
+      width: 2,
+    });
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toBe(undefined);
+  });
+
+  it("gives the frame of a window that has closed since", async () => {
+    const captured = await windowCamera.capture(1);
+    vi.spyOn(shown.window, "getContentBounds").mockImplementation(() => {
+      throw new TypeError("Object has been destroyed");
+    });
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toMatchObject({
+      scale: 2,
+      width: 2,
+    });
+  });
+
+  it("lets go of a frame never given", async () => {
+    vi.useFakeTimers();
+    const captured = await windowCamera.capture(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toBe(undefined);
+  });
 });
 
 describe("windowCamera.pageShows", () => {

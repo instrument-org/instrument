@@ -3,9 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { apply, on, setCountry, userData } = vi.hoisted(() => ({
+const { apply, on, posted, setCountry, userData } = vi.hoisted(() => ({
   apply: vi.fn<(document: unknown) => "older" | "unreadable" | "used">(),
   on: vi.fn<(event: string, listener: () => void) => void>(),
+  posted: vi.fn<(message: unknown) => void>(),
   setCountry: vi.fn<(country: string | undefined) => void>(),
   userData: { dir: "" },
 }));
@@ -19,10 +20,11 @@ vi.mock("@/electron-main/platform-api/headers", () => ({
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   getSessionStore: () => ({ onDidChange: vi.fn() }),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/apps", () => ({
   applyServedAppCatalog: apply,
   setAppCatalogCountry: setCountry,
 }));
+vi.mock("./tell-host", () => ({ postToHost: posted }));
 vi.mock("./system-country", () => ({ systemCountry: () => "DE" }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }),
@@ -59,6 +61,7 @@ describe("app catalog", () => {
     fetchMock.mockReset();
     apply.mockReset();
     on.mockReset();
+    posted.mockReset();
   });
 
   it("keeps a copy it used and asks with its ETag after", async () => {
@@ -73,6 +76,10 @@ describe("app catalog", () => {
       "https://api.example/apps/catalog",
     );
     expect(apply).toHaveBeenCalledWith(served);
+    expect(posted).toHaveBeenCalledWith({
+      document: served,
+      type: "applyServedAppCatalog",
+    });
     expect(sentEtag(1)).toBe('"r1"');
   });
 
@@ -85,6 +92,7 @@ describe("app catalog", () => {
     await fetchAppCatalog();
 
     expect(sentEtag(1)).toBeNull();
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it("gives the directory the computer's country at launch", async () => {
@@ -106,7 +114,11 @@ describe("app catalog", () => {
     fetchMock.mockReturnValueOnce(new Promise(() => {}));
     startAppCatalog();
 
+    // In main's own copy at once, before the workspace starts.
     expect(apply).toHaveBeenCalledWith(served);
+    expect(apply.mock.invocationCallOrder[0]).toBeLessThan(
+      fetchMock.mock.invocationCallOrder.at(-1) ?? 0,
+    );
   });
 
   it.each(["older", "unreadable"] as const)(

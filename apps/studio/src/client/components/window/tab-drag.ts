@@ -4,21 +4,25 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   type GroupTabLanding,
   groupOfWholeKey,
+  splitSideKey,
   TabIdSchema,
   type TabMoveDestination,
   type TabStanding,
+  tabUpOfSideKey,
   wholeGroupKey,
 } from "@/shared/tabs";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { useStore } from "jotai";
 
-import { tabsOfHeldGroup } from "./drag/held-tabs";
+import { tabsOfHeldGroup, tabsOfHeldSide } from "./drag/held-tabs";
 import { endFromElsewhere } from "./drag/session";
+import { type Held } from "./drag/types";
 import { settleTabMove } from "./move-tab";
 import { fillRoom } from "./sidebar-drop";
 import { showTabCarryView, tabCarryViewAtom } from "./tab-carry-view";
 import {
   groupLayoutOf,
+  sideIndexOf,
   tabsIn,
   type WindowTabs,
 } from "@/shared/window/tab-model";
@@ -50,6 +54,48 @@ export function wholeGroupStanding(
       pathname: groupHref(group),
     },
   };
+}
+
+/** A split's side as another window would take it: under its own key, with the page of every tab on it; none once its group is one side. */
+export function splitSideStanding(
+  state: WindowTabs,
+  held: Extract<Held, { kind: "side" }>,
+): TabStanding | undefined {
+  const { front, tabs } = tabsOfHeldSide(
+    held,
+    groupLayoutOf(state, held.group),
+  );
+  if (front === undefined) {
+    return undefined;
+  }
+  return {
+    hostedPages: [],
+    isGroupTab: true,
+    neighborPages: [],
+    pages: tabs.flatMap((tab) =>
+      tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
+    ),
+    tab: {
+      id: TabIdSchema.parse(splitSideKey(front)),
+      pathname: groupHref(held.group),
+    },
+  };
+}
+
+/** The split's side a tab is on, as a drag holds it; none in a group of one side. */
+export function heldSideOf(
+  state: WindowTabs,
+  id: string,
+): Extract<Held, { kind: "side" }> | undefined {
+  const group = state.tabs.find((tab) => tab.id === id)?.group;
+  if (group === undefined) {
+    return undefined;
+  }
+  const layout = groupLayoutOf(state, group);
+  const side = sideIndexOf(layout, id);
+  return layout.sides.length === 2 && side !== undefined
+    ? { group, kind: "side", side }
+    : undefined;
 }
 
 /** A group's tab as another window would take it: by its strip key, with its page. */
@@ -170,6 +216,62 @@ export function useGroupTabMoves() {
       groups.closeAll(others, group);
     }
   };
+  /** Tabs from another window, a whole group's or a split's side's, among a side's tabs of a group here, or on a side's page there, the one that was up there up. */
+  const bringInto = (
+    group: string,
+    { front, ids }: { front: string | undefined; ids: readonly string[] },
+    landing: Extract<GroupTabLanding, { kind: "side" | "tabs" }>,
+  ) => {
+    const side = landing.side ?? 0;
+    const end =
+      groupLayoutOf(store.get(windowTabsAtom), group).sides[side]?.tabs
+        .length ?? 0;
+    ids.forEach((id, index) => {
+      groups.moveTab(
+        id,
+        group,
+        landing.kind === "tabs"
+          ? { index: (landing.index ?? end) + index, side, split: false }
+          : { side: landing.side, split: landing.split && index === 0 },
+      );
+    });
+    if (front !== undefined) {
+      windowTabs.arriveAt(front);
+    }
+  };
+  /** A split's side from another window: into the group up or one listed, where it was let go, or as a group of its own. */
+  const receiveSide = (tabUp: string, landing: GroupTabLanding) => {
+    const state = store.get(windowTabsAtom);
+    const held = heldSideOf(state, tabUp);
+    if (!held) {
+      return;
+    }
+    const groupUp = store.get(groupOnScreenAtom);
+    const fill = (group: string) => {
+      groups.moveSide(held.group, held.side, group);
+    };
+    if (landing.kind === "group") {
+      fill(landing.group);
+      groups.show(landing.group);
+      return;
+    }
+    if (landing.kind !== "new" && groupUp !== undefined) {
+      const { front, tabs } = tabsOfHeldSide(
+        held,
+        groupLayoutOf(state, held.group),
+      );
+      bringInto(groupUp, { front, ids: tabs.map((tab) => tab.id) }, landing);
+      return;
+    }
+    const at = landing.kind === "new" ? landing.at : undefined;
+    const made = groups.make({ fill, ...(at ? { place: at } : {}) });
+    if (at) {
+      fillRoom(made);
+    }
+    if (landing.kind === "new" && landing.isWindowOfItsOwn === true) {
+      listAlone(made);
+    }
+  };
   /**
    * A whole group from another window: its tabs among a side's tabs of the
    * group up, or on a side's page there, where it was let go on one, as a
@@ -183,25 +285,14 @@ export function useGroupTabMoves() {
       groupUp !== undefined &&
       groupUp !== group
     ) {
-      const state = store.get(windowTabsAtom);
-      const { front, ids } = tabsOfHeldGroup(
-        { group, height: 0, kind: "group" },
-        state,
+      bringInto(
+        groupUp,
+        tabsOfHeldGroup(
+          { group, height: 0, kind: "group" },
+          store.get(windowTabsAtom),
+        ),
+        landing,
       );
-      const side = landing.side ?? 0;
-      const end = groupLayoutOf(state, groupUp).sides[side]?.tabs.length ?? 0;
-      ids.forEach((id, index) => {
-        groups.moveTab(
-          id,
-          groupUp,
-          landing.kind === "tabs"
-            ? { index: (landing.index ?? end) + index, side, split: false }
-            : { side: landing.side, split: landing.split && index === 0 },
-        );
-      });
-      if (front !== undefined) {
-        windowTabs.select(front);
-      }
       return;
     }
     // Let go in the list, it is listed in the project there (`place`).
@@ -221,6 +312,11 @@ export function useGroupTabMoves() {
       const whole = groupOfWholeKey(key);
       if (whole !== undefined) {
         receiveWhole(whole, landing);
+        return;
+      }
+      const tabUp = tabUpOfSideKey(key);
+      if (tabUp !== undefined) {
+        receiveSide(tabUp, landing);
         return;
       }
       const state = store.get(windowTabsAtom);

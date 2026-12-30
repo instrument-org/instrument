@@ -1,11 +1,5 @@
-import {
-  type BrowserSite,
-  getBrowserSessionDir,
-  listApps,
-  splitWay,
-  type UsedAddress,
-  withWays,
-} from "@instrument-org/workspace/electron";
+import { type UsedAddress } from "@instrument-org/workspace/apps";
+import { type BrowserSiteRead } from "@instrument-org/workspace/browser";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +16,7 @@ import { configureGuestSession, sessionCookiesRestored } from "./guest-session";
 import { getHistoryStore } from "./history-store";
 import { levelDbKeys } from "./leveldb-keys";
 import { log } from "./log";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 
 /** Milliseconds from 1601, where Chromium counts its times from, to 1970. */
 const CHROMIUM_EPOCH_MS = 11_644_473_600_000;
@@ -103,32 +98,17 @@ async function siteDataOrigins(
 }
 
 /**
- * The workspace's own apps by each address it is reached at, its further
- * ways' included; a server or a command that runs here reaches none.
- */
-async function appAddresses(): Promise<SiteReads["apps"]> {
-  const { apps } = await listApps();
-  return (await withWays(apps)).flatMap(({ manifest, slug }) =>
-    manifest.type === "mcp-local" || manifest.type === "cli"
-      ? []
-      : [{ slug: splitWay(slug).app, url: manifest.url }],
-  );
-}
-
-/**
  * Every site the in-app browser has cookies, site data or visits for, as
- * `window sites` lists them (`readBrowserSites` on the workspace's config).
+ * `window sites` lists them (`PersonData.readBrowserSites`).
  * Read when asked, never kept.
  */
-export async function browserSites(): Promise<BrowserSite[]> {
-  const profileDir = getBrowserSessionDir();
-  const [cookies, apps, siteData] = await Promise.all([
+export async function browserSites(): Promise<BrowserSiteRead[]> {
+  const profileDir = browserSessionDir();
+  const [cookies, siteData] = await Promise.all([
     cookieCounts(profileDir),
-    appAddresses(),
     siteDataOrigins(profileDir),
   ]);
   return groupSites({
-    apps,
     cookies,
     siteData,
     visits: getHistoryStore().visitedPages(),
@@ -137,7 +117,7 @@ export async function browserSites(): Promise<BrowserSite[]> {
 
 /**
  * Whether the in-app browser keeps anything for the sites of `addresses`
- * (`browserHasSiteData` on the workspace's config): a cookie, read from the
+ * (`PersonData.browserHasSiteData`): a cookie, read from the
  * live session so the session cookies kept across a quit count, Local
  * Storage, IndexedDB or a visit in its history.
  */
@@ -147,7 +127,7 @@ export async function browserHasSiteData(
   await sessionCookiesRestored();
   const [live, siteData] = await Promise.all([
     browserSession().cookies.get({}),
-    siteDataOrigins(getBrowserSessionDir()),
+    siteDataOrigins(browserSessionDir()),
   ]);
   return keepsAnythingFor(
     {

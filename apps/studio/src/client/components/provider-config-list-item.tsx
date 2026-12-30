@@ -25,7 +25,6 @@ import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import { type ProviderMetadata } from "@instrument-org/ai-gateway/client";
-import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -61,7 +60,7 @@ export function ProviderConfigListItem({
   onSetEnabled: (enabled: boolean) => void;
 }) {
   const { data: openRouterCredits, isLoading: isLoadingCredits } = useQuery({
-    ...rpcClient.providerConfig.credits.queryOptions({
+    ...rpcClient.workspace.providerConfig.credits.queryOptions({
       input: { id: config.id },
     }),
     // Only OpenRouter supports credit querying right now
@@ -178,15 +177,17 @@ export function ConfirmRemoveProvider({
   open: boolean;
   type: ClientAIProviderConfig["type"];
 }) {
-  const remove = useMutation(rpcClient.providerConfig.remove.mutationOptions());
+  const remove = useMutation(
+    rpcClient.workspace.providerConfig.remove.mutationOptions(),
+  );
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
         <AlertDialogHeader lead={<ProviderLead type={type} />}>
           <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
           <AlertDialogDescription>
-            {APP_NAME} forgets its key, and chats on its models will need a
-            different model. You can add it again any time.
+            The saved key will be deleted, and chats on its models will need a
+            different model. You’ll need the key to add {label} again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

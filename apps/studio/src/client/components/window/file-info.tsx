@@ -1,7 +1,8 @@
 import { useShownSince } from "@/client/hooks/use-shown-since";
 import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
-import { computerHiddenFilesAtom } from "@/client/atoms/window";
+import { CHATS_HREF, computerHiddenFilesAtom } from "@/client/atoms/window";
+import { useFilesHandedOver } from "@/client/hooks/use-files-handed-over";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
   FileSystemFolderGlyph,
@@ -22,21 +23,40 @@ import { useTheme } from "@/client/components/theme-provider";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/shared/get-file-type";
+import { onUnusedEscape } from "@/client/lib/browser-pool";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
-import { answerCommands } from "@/client/lib/keyboard-place";
+import { placeCaretAfterPress } from "@/client/lib/keyboard-home";
+import {
+  answerCommands,
+  isLayerUp,
+  isOnSideWithoutKeyboard,
+} from "@/client/lib/keyboard-place";
 import { cn, currentOs } from "@/client/lib/utils";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { rpcClient } from "@/client/rpc/client";
 import { macosAsksBeforeReading } from "@/shared/macos-guarded-folders";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useAtom, useAtomValue } from "jotai";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useAtomValue } from "jotai";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 
 import { parentFolderOf } from "@/shared/window/host-path";
+import { chatListOptions } from "./chat-list-query";
+import { useWindow } from "./context";
 import { FileStack, stackOf } from "./file-stack";
-import { fileInfoAtAtom } from "./look-at";
+import { useFileInfoAsk } from "./file-info-asks";
+import { useGroupTab } from "./group-tab";
+import { useWindowTabsChange } from "./window-tabs";
 
 /** One file or folder the card can say something about, as its row has it. */
 export type FileInfoItem = {
@@ -65,6 +85,11 @@ export const TITLED_NAME = /\.(?:x?html?|markdown|mdx?)$/i;
  * keyboard stays where it was, so the arrows go on walking the folder and the
  * card follows what they land on, with the file still in view.
  *
+ * What a menu in the tab asked Info for (`useFileInfoAsk`) comes ahead of
+ * these, until the tab shows something else. The card is its tab's: each side
+ * of a split has its own, and the Info key and Esc reach the one on the side
+ * with the keyboard.
+ *
  * `file` is the file open on screen, which the card is about when nothing is
  * selected or the file's own menu asked; `belowRow` says the screen's row is
  * inside what the card floats over.
@@ -85,7 +110,7 @@ export function useFileInfo({
   /** Rendered inside the screen, which it floats over. */
   card: ReactNode;
   /** Whether Esc put the card away, for a handler that would otherwise use it. */
-  closeOnEscape: (event: EscapePress) => boolean;
+  closeOnEscape: (event: KeyboardEvent) => boolean;
   /** Puts the card up over the open file, from that file's own menu. */
   openOnFile: () => void;
   /** Spread onto the folder browser. */
@@ -95,6 +120,7 @@ export function useFileInfo({
   };
 } {
   const isActiveTab = useIsActiveTab();
+  const { asked, putAway } = useFileInfoAsk();
   const [isOpen, setOpen] = useState(false);
   const [selection, setSelection] = useState<FileInfoItem[]>([]);
   // The path the card was put up on by a person, which macOS may be asked
@@ -111,20 +137,26 @@ export function useFileInfo({
   const showsFolder =
     !showsFile && selection.length === 0 && folder !== undefined;
   const fileItem = useFileItem(
-    isOpen && showsFile ? file : isOpen && showsFolder ? folder : undefined,
+    asked?.hostPath ??
+      (isOpen && showsFile ? file : isOpen && showsFolder ? folder : undefined),
   );
-  const items = showsFile
-    ? [fileItem ?? bareItem(file)]
-    : showsFolder
-      ? [
-          {
-            ...(fileItem ?? bareItem(folder)),
-            kind: "folder" as const,
-            kindLabel: "Folder",
-          },
-        ]
-      : selection;
-  const isShown = isOpen && items.length > 0;
+  const items = asked
+    ? [
+        asked.kind === "folder"
+          ? folderItem(asked.hostPath, fileItem)
+          : (fileItem ?? bareItem(asked.hostPath)),
+      ]
+    : showsFile
+      ? [fileItem ?? bareItem(file)]
+      : showsFolder
+        ? [folderItem(folder, fileItem)]
+        : selection;
+  const isAsked = asked !== undefined;
+  const isShown = isAsked || (isOpen && items.length > 0);
+  const close = () => {
+    putAway();
+    setOpen(false);
+  };
 
   // The window's Info, read when it comes, so a press reads what is selected now.
   const toggle = useEffectEvent(() => {
@@ -132,8 +164,12 @@ export function useFileInfo({
     if (isTypingTarget(document.activeElement)) {
       return;
     }
+    if (isShown) {
+      close();
+      return;
+    }
     setAskedFor(items[0]?.hostPath);
-    setOpen(!isOpen && items.length > 0);
+    setOpen(items.length > 0);
   });
   useEffect(() => {
     if (!element || !isActiveTab) {
@@ -149,50 +185,70 @@ export function useFileInfo({
     });
   }, [element, isActiveTab]);
 
-  const closeOnEscape = (event: EscapePress) => {
+  const isOnKeyboardSide = () =>
+    element === null || !isOnSideWithoutKeyboard(element);
+  const closeOnEscape = (event: KeyboardEvent) => {
     if (
       !isShown ||
+      !isOnKeyboardSide() ||
       event.key !== "Escape" ||
       event.defaultPrevented ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
-      isTypingTarget(event.target)
+      event.isComposing ||
+      // In a chat the caret is nearly always in the reply box.
+      (!isAsked && isTypingTarget(event.target))
     ) {
       return false;
     }
     event.preventDefault();
-    setOpen(false);
+    close();
     return true;
   };
-  // Esc from wherever the keyboard is, once anything nearer has had its say.
+  // Esc from wherever the keyboard is, once anything nearer has had its say. A
+  // card a menu asked for takes it ahead of what it floats over (a chat's
+  // Stop, the reply box's own), with no menu or dialog up over both.
   useEffect(() => {
     if (!isShown || !isActiveTab) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      closeOnEscape(event);
+      if (isAsked && isLayerUp()) {
+        return;
+      }
+      if (closeOnEscape(event) && isAsked) {
+        event.stopPropagation();
+      }
     };
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, isAsked);
+    const stopHearingPages = onUnusedEscape(() => {
+      if (!isOnKeyboardSide()) {
+        return false;
+      }
+      close();
+      return true;
+    });
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, isAsked);
+      stopHearingPages();
     };
   });
 
   return {
-    card: isShown ? (
-      <FileInfoCard
-        askedFor={askedFor}
-        className={belowRow ? "top-12" : "top-3"}
-        items={items}
-        onClose={() => {
-          setOpen(false);
-        }}
-      />
-    ) : null,
+    card:
+      isShown && isActiveTab ? (
+        <FileInfoCard
+          askedFor={asked?.hostPath ?? askedFor}
+          className={belowRow ? "top-12" : "top-3"}
+          items={items}
+          onClose={close}
+        />
+      ) : null,
     closeOnEscape,
     openOnFile: () => {
+      putAway();
       setOnFile(true);
       setAskedFor(file);
       setOpen(true);
@@ -200,6 +256,7 @@ export function useFileInfo({
     props: {
       onInfoSelection: setSelection,
       onInfoShow: (shown) => {
+        putAway();
         setSelection(shown);
         setAskedFor(shown[0]?.hostPath);
         setOpen(shown.length > 0);
@@ -209,65 +266,24 @@ export function useFileInfo({
 }
 
 /**
- * The window's Info card, for what `fileInfoAtAtom` asks: the card Files
- * puts up for its selection, at the window's corner. Mounted once; its
- * close or Esc puts it away.
+ * The Info card of a tab with no file or folder of its own to say it about (a
+ * chat, History, a web page), up while a menu's ask is. Files draws its own.
  */
-export function WindowFileInfo() {
-  const [asked, setAsked] = useAtom(fileInfoAtAtom);
-  const item = useFileItem(asked?.hostPath);
-  useEffect(() => {
-    if (!asked) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === "Escape" &&
-        !event.defaultPrevented &&
-        !event.isComposing
-      ) {
-        setAsked(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [asked, setAsked]);
-  if (!asked) {
-    return null;
-  }
-  const shown = item ?? bareItem(asked.hostPath);
+export function TabFileInfo() {
+  const { asked } = useFileInfoAsk();
+  // Mounted only then, so the Info command is grayed with nothing to show.
+  return asked ? <AskedFileInfo /> : null;
+}
+
+function AskedFileInfo() {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const { card } = useFileInfo({ belowRow: true, element });
   return (
-    // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside the window's frame (`WindowShell`), never inside a tab
-    <div className="pointer-events-none fixed inset-0 z-(--layer-float)">
-      <FileInfoCard
-        askedFor={asked.hostPath}
-        className="pointer-events-auto top-12"
-        items={[
-          asked.kind === "folder"
-            ? { ...shown, kind: "folder", kindLabel: "Folder" }
-            : shown,
-        ]}
-        onClose={() => {
-          setAsked(null);
-        }}
-      />
+    <div className="pointer-events-none absolute inset-0" ref={setElement}>
+      {card}
     </div>
   );
 }
-
-type EscapePress = Pick<
-  KeyboardEvent,
-  | "altKey"
-  | "ctrlKey"
-  | "defaultPrevented"
-  | "key"
-  | "metaKey"
-  | "preventDefault"
-  | "shiftKey"
-  | "target"
->;
 
 /** The folder a file or folder is in, a drive's or a share's top as it is written. */
 function whereIs(hostPath: string) {
@@ -281,6 +297,18 @@ function bareItem(hostPath: string): FileInfoItem {
     kind: "file",
     kindLabel: itemKindLabel({ name }),
     name,
+  };
+}
+
+/** A folder, by its path and what its listing says of it. */
+function folderItem(
+  hostPath: string,
+  listed: FileInfoItem | undefined,
+): FileInfoItem {
+  return {
+    ...(listed ?? bareItem(hostPath)),
+    kind: "folder",
+    kindLabel: "Folder",
   };
 }
 
@@ -434,6 +462,11 @@ function LargePicture({ hostPath, name }: { hostPath: string; name: string }) {
   );
 }
 
+/**
+ * The card, at the corner of the box around it. A web page in the tab is
+ * drawn over the whole of the tab's own stack, so the card is drawn from the
+ * window's top, over a mark left in the tab that it follows.
+ */
 function FileInfoCard({
   askedFor,
   className,
@@ -446,13 +479,32 @@ function FileInfoCard({
   onClose: () => void;
 }) {
   const [only] = items;
-  return (
+  const anchor = `--file-info-${useId().replaceAll(/\W/g, "")}`;
+  const mark = useRef<HTMLDivElement>(null);
+  const groupTab = useGroupTab();
+  const changeTabs = useWindowTabsChange();
+  const card = (
     <aside
       aria-label="Info"
       className={cn(
-        "absolute right-3 z-30 flex max-h-[calc(100%-4rem)] w-74 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float-md",
+        "pointer-events-auto absolute right-3 flex max-h-[calc(100%-4rem)] w-74 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float-md",
         className,
       )}
+      // A press in the card is a press on its side, which hears nothing from
+      // outside its own tree: it gives the side the keyboard and leaves the
+      // caret in it.
+      onPointerDown={() => {
+        if (groupTab?.hasKeyboard === false) {
+          changeTabs("selectTab", groupTab.id);
+        }
+      }}
+      onPointerUp={() => {
+        const side =
+          mark.current?.closest<HTMLElement>("[data-group-side]") ?? null;
+        if (side) {
+          placeCaretAfterPress(side);
+        }
+      }}
     >
       {items.length > 1 || !only ? (
         <SeveralInfo items={items} />
@@ -474,6 +526,30 @@ function FileInfoCard({
         <XIcon className="size-3.5" />
       </button>
     </aside>
+  );
+  return (
+    <>
+      <div
+        className="pointer-events-none absolute inset-0"
+        ref={mark}
+        style={{ anchorName: anchor }}
+      />
+      {createPortal(
+        <div
+          className="pointer-events-none fixed z-(--layer-float)"
+          style={{
+            bottom: "anchor(bottom)",
+            left: "anchor(left)",
+            positionAnchor: anchor,
+            right: "anchor(right)",
+            top: "anchor(top)",
+          }}
+        >
+          {card}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -572,6 +648,7 @@ function FileInfo({ item }: { item: FileInfoItem }) {
         <InfoRow label="Duration">{clock(probe.data.durationSeconds)}</InfoRow>
       ) : null}
       <WhereRow hostPath={item.hostPath} />
+      <ChatsRow hostPath={item.hostPath} />
       <DateRows item={item} />
       {opens.appName && !item.isPackage ? (
         <InfoRow label="Opens with">
@@ -823,6 +900,38 @@ function WhereRow({ hostPath }: { hostPath: string }) {
   return (
     <InfoRow label="Where">
       <FolderTrail path={whereIs(hostPath)} wrap />
+    </InfoRow>
+  );
+}
+
+/** The chats whose replies handed the file over, each opening that chat; nothing where none did. */
+function ChatsRow({ hostPath }: { hostPath: string }) {
+  const { openScreen } = useWindow();
+  const ids = new Set(
+    useFilesHandedOver()
+      .filter((file) => file.hostPath === hostPath)
+      .map((file) => file.chatId),
+  );
+  const { data: chats = [] } = useQuery(chatListOptions());
+  const from = chats.filter((chat) => ids.has(chat.id));
+  if (from.length === 0) {
+    return null;
+  }
+  return (
+    <InfoRow label={from.length === 1 ? "Chat" : "Chats"}>
+      {from.map((chat) => (
+        <button
+          className="-mx-1 flex w-full min-w-0 items-start gap-1.5 rounded px-1 text-left hover:bg-accent"
+          key={chat.id}
+          onClick={() => {
+            openScreen(`${CHATS_HREF}/${chat.id}`);
+          }}
+          type="button"
+        >
+          <ChatCircleIcon className="mt-0.5 size-3.5 shrink-0" />
+          <span className="line-clamp-2">{chat.title}</span>
+        </button>
+      ))}
     </InfoRow>
   );
 }

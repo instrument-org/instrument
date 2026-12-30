@@ -1,4 +1,9 @@
 import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
+import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
+import {
   ACTIONS_KEY,
   REQUESTS_KEY,
 } from "@/client/components/activity/activity-keys";
@@ -20,12 +25,19 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/client/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
 import { Switch } from "@/client/components/ui/switch";
 import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -70,15 +82,26 @@ export function ActivitySection() {
       <SettingsPageHead
         actions={
           <>
-            <Button
-              onClick={() => {
-                setClearing(true);
-              }}
-              size="sm"
-              {...settingAnchor("clear-activity")}
-            >
-              Clear history…
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" {...settingAnchor("clear-activity")}>
+                  Clear history
+                  <CaretDownIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={openClearBrowsingData}>
+                  Clear Browsing Data…
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setClearing(true);
+                  }}
+                >
+                  Clear {APP_NAME} History…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               onAuxClick={history.onAuxClick}
               onClick={history.onClick}
@@ -164,14 +187,18 @@ export function ActivitySection() {
         onStop={async (clear) => {
           await setKeep.mutateAsync({ enabled: false });
           if (clear) {
-            await Promise.all([
-              rpcClient.activity.clear.call({
-                changes: true,
-                opened: true,
-                requests: true,
-              }),
-              rpcClient.history.clear.call({ closedTabs: true }),
-            ]);
+            try {
+              await Promise.all([
+                rpcClient.activity.clear.call({
+                  changes: true,
+                  opened: true,
+                  requests: true,
+                }),
+                rpcClient.history.clear.call({ closedTabs: true }),
+              ]);
+            } catch (error) {
+              toast.error("Couldn’t clear your history", { cause: error });
+            }
             startOver();
           }
         }}
@@ -230,15 +257,14 @@ function StopKeepingDialog({
           Also clear the history you have
         </label>
         <DialogFooter>
-          <Button
+          <CancelButton
             onClick={() => {
               onOpenChange(false);
             }}
-            variant="outline"
           >
             Cancel
-          </Button>
-          <Button
+          </CancelButton>
+          <DefaultButton
             disabled={isStopping}
             onClick={() => {
               setStopping(true);
@@ -260,7 +286,7 @@ function StopKeepingDialog({
             variant="default"
           >
             Stop
-          </Button>
+          </DefaultButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

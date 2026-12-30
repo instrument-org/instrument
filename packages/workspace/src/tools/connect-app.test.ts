@@ -1,11 +1,13 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readConnection, recordConnection } from "../lib/apps/connection";
+import { recordConnection, recordSiteSeen } from "../lib/apps/connection";
 import { signInProgress } from "../lib/apps/sign-in-group";
 import { type StepProbes } from "../lib/apps/step-checks";
 import { type AppManifest } from "../lib/apps/manifest";
+import { type PersonData } from "../lib/person-data";
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import {
   appsStore,
@@ -17,10 +19,6 @@ import { forgetApps } from "../test/helpers/seed-app";
 import { noteGrokPlanRefused } from "../lib/apps/x-site";
 import { type ChatId } from "../schemas/chat-id";
 import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
-import {
   closeAsksOf,
   openPermissionAsks,
   signInOfCall,
@@ -30,6 +28,8 @@ import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { AppSlugSchema } from "../lib/apps/manifest";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
 import { ChatWrites } from "../lib/chat-writes";
 import {
@@ -37,7 +37,23 @@ import {
   consumeSetupChanges,
 } from "../lib/setup-changes";
 import { withTurnContext } from "../lib/turn-context";
+import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
+import { connectAppResults } from "./connect-app-output";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "../lib/model-access/model-access";
+
+let apps: WorkspaceAppsConfig;
+let personData: PersonData = {};
+let models: ModelAccess = NO_MODELS;
+const services = () =>
+  createMockServices({
+    ...NO_APP,
+    apps,
+    models,
+    personData,
+    workspace: recordingWorkspace(),
+  });
 
 // The apps this computer has installed, in place of the ones really on it.
 const here = vi.hoisted(() => ({
@@ -94,20 +110,11 @@ const manifest = {
 beforeEach(async () => {
   here.installed = [];
   here.run = undefined;
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: {
-      ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: (service) =>
-          `https://api.example/oauth/${service}/callback`,
-        relayTokenUrl: (service) =>
-          `https://api.example/oauth/${service}/token`,
-        store: {} as never,
-      },
-    },
-  });
+  models = NO_MODELS;
+  apps = {
+    ...createMemoryAppsConfig(),
+    oauth: memoryOAuth(),
+  };
   await writeApp({
     guide: "",
     manifest,
@@ -122,20 +129,24 @@ async function ask(
   partId = StoreId.newPartId(),
   signedIn?: string[],
 ) {
-  const result = await runTool(ConnectApp, {
-    chatId,
-    partId,
-    sessionId,
-    input: {
-      activity: "Connecting Linear",
-      explanation: "To read issues",
-      reason: "So I can read your issues.",
-      slugs,
-      ...(signedIn && { signedIn }),
+  const result = await runTool(
+    ConnectApp,
+    {
+      chatId,
+      partId,
+      sessionId,
+      input: {
+        activity: "Connecting Linear",
+        explanation: "To read issues",
+        reason: "So I can read your issues.",
+        slugs,
+        ...(signedIn && { signedIn }),
+      },
+      model,
+      signal: AbortSignal.timeout(10_000),
     },
-    model,
-    signal: AbortSignal.timeout(10_000),
-  });
+    services(),
+  );
   return result._unsafeUnwrap();
 }
 
@@ -147,7 +158,7 @@ describe("connect_app", () => {
     await ask(porto);
     await ask(lisbon);
 
-    expect(await readConnection("linear")).toMatchObject({
+    expect(await apps.connections.get("linear")).toMatchObject({
       status: "needs-sign-in",
     });
     // A sign-in is no permission card.
@@ -170,7 +181,7 @@ describe("connect_app", () => {
       name: "Asana",
       slug: AppSlugSchema.parse("asana"),
     });
-    await recordConnection("asana", { status: "connected" });
+    await recordConnection(apps, "asana", { status: "connected" });
 
     const asking = await chat();
     const turn = { id: asking.chatId, sessionId: asking.sessionId };
@@ -181,7 +192,7 @@ describe("connect_app", () => {
       apps: [{ kind: "key", name: "Asana", slug: "asana.api", state: "asked" }],
     });
     // The turn's own doing, so no later message tells it as somebody else's.
-    expect(await consumeSetupChanges(turn)).toEqual([
+    expect(await consumeSetupChanges(apps, turn)).toEqual([
       expect.objectContaining({ kind: "app", name: "Asana" }),
     ]);
     expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
@@ -215,17 +226,14 @@ describe("connect_app", () => {
     const keep = async (
       auth: Extract<AppManifest, { type: "api" }>["auth"] = { kind: "bearer" },
     ) => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        apps: createMemoryAppsConfig({
-          credentials: {
-            notes: {
-              hosts: ["https://media.example.com"],
-              origin: OWN,
-              value: "k3y",
-            },
+      apps = createMemoryAppsConfig({
+        credentials: {
+          notes: {
+            hosts: ["https://media.example.com"],
+            origin: OWN,
+            value: "k3y",
           },
-        }),
+        },
       });
       await writeApp({
         guide: "GET /me",
@@ -239,7 +247,7 @@ describe("connect_app", () => {
         status: "connected" as const,
         updatedAt: 1,
       };
-      await getWorkspaceConfig().apps.connections.set("notes", connection);
+      await apps.connections.change("notes", () => connection);
       return connection;
     };
     const askFor = async (
@@ -247,20 +255,27 @@ describe("connect_app", () => {
       ...addresses: string[]
     ) =>
       (
-        await runTool(ConnectApp, {
-          chatId,
-          input: {
-            activity: "Asking about an address",
-            addresses: addresses.map((address) => ({ address, app: "notes" })),
-            explanation: "To add a photo",
-            reason: "So I can add your photo.",
-            slugs: [],
+        await runTool(
+          ConnectApp,
+          {
+            chatId,
+            input: {
+              activity: "Asking about an address",
+              addresses: addresses.map((address) => ({
+                address,
+                app: "notes",
+              })),
+              explanation: "To add a photo",
+              reason: "So I can add your photo.",
+              slugs: [],
+            },
+            model,
+            partId: StoreId.newPartId(),
+            sessionId,
+            signal: AbortSignal.timeout(10_000),
           },
-          model,
-          partId: StoreId.newPartId(),
-          sessionId,
-          signal: AbortSignal.timeout(10_000),
-        })
+          services(),
+        )
       )._unsafeUnwrap();
 
     it("puts up one row for an app's addresses, leaving out those the key goes to, and moves nothing of its connection", async () => {
@@ -285,7 +300,7 @@ describe("connect_app", () => {
           },
         ],
       });
-      expect(await readConnection("notes")).toEqual(connection);
+      expect(await apps.connections.get("notes")).toEqual(connection);
       expect(await openAsks(asking.chatId)).toMatchObject([
         {
           apps: [
@@ -360,15 +375,15 @@ describe("connect_app", () => {
     });
 
     const { manifestHash } = (await loadApp("local"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("local", {
+    await apps.connections.change("local", () => ({
       approvedManifestHash: manifestHash,
       status: "needs-key",
       updatedAt: 1,
-    });
+    }));
     expect(await ask(lisbon, ["local"])).toMatchObject({
       apps: [{ kind: "key", state: "asked" }],
     });
-    expect(await readConnection("local")).toMatchObject({
+    expect(await apps.connections.get("local")).toMatchObject({
       approvedManifestHash: manifestHash,
       status: "needs-key",
     });
@@ -392,7 +407,7 @@ describe("connect_app", () => {
     expect(await ask(lisbon, ["fantastical"])).toMatchObject({
       apps: [{ kind: "steps", state: "asked" }],
     });
-    expect(await readConnection("fantastical")).toMatchObject({
+    expect(await apps.connections.get("fantastical")).toMatchObject({
       status: "needs-steps",
     });
 
@@ -406,7 +421,7 @@ describe("connect_app", () => {
         },
       ],
     });
-    expect(await readConnection("fantastical")).toMatchObject({
+    expect(await apps.connections.get("fantastical")).toMatchObject({
       status: "needs-approval",
     });
   });
@@ -417,7 +432,7 @@ describe("connect_app", () => {
       expect(await ask(await chat(), ["github-cli"])).toMatchObject({
         apps: [{ command: "gh", kind: "run", name: "GitHub", state: "asked" }],
       });
-      expect(await readConnection("github-cli")).toMatchObject({
+      expect(await apps.connections.get("github-cli")).toMatchObject({
         account: "sam",
         status: "needs-approval",
       });
@@ -441,7 +456,7 @@ describe("connect_app", () => {
         name: "GitHub",
         slug: AppSlugSchema.parse("github"),
       });
-      await recordConnection("github", {
+      await recordConnection(apps, "github", {
         connectedAt: 1,
         status: "connected",
       });
@@ -495,20 +510,24 @@ describe("connect_app", () => {
     const lisbon = await chat();
 
     await expect(
-      runTool(ConnectApp, {
-        ...lisbon,
-        input: {
-          activity: "Connecting your apps",
-          explanation: "To read notes and issues",
-          reason: "So I can read your notes and issues.",
-          slugs: ["obsidian", "linear"],
+      runTool(
+        ConnectApp,
+        {
+          ...lisbon,
+          input: {
+            activity: "Connecting your apps",
+            explanation: "To read notes and issues",
+            reason: "So I can read your notes and issues.",
+            slugs: ["obsidian", "linear"],
+          },
+          model,
+          signal: stopped.signal,
         },
-        model,
-        signal: stopped.signal,
-      }),
+        services(),
+      ),
     ).rejects.toThrow();
     expect(await openAsks(lisbon.chatId)).toEqual([]);
-    expect(await readConnection("linear")).toBeUndefined();
+    expect(await apps.connections.get("linear")).toBeUndefined();
   });
 
   it("answers that a connected app is connected, leaving its record alone", async () => {
@@ -518,13 +537,13 @@ describe("connect_app", () => {
       status: "connected" as const,
       updatedAt: 1,
     };
-    await getWorkspaceConfig().apps.connections.set("linear", connected);
+    await apps.connections.change("linear", () => connected);
 
     const lisbon = await chat();
     expect(await ask(lisbon)).toEqual({
       apps: [{ name: "Linear", slug: "linear", state: "connected" }],
     });
-    expect(await readConnection("linear")).toEqual(connected);
+    expect(await apps.connections.get("linear")).toEqual(connected);
   });
 
   it("puts every app it names on one card, waiting on each, and says why one was not asked", async () => {
@@ -562,7 +581,7 @@ describe("connect_app", () => {
         ],
       }
     `);
-    expect(await readConnection("notion")).toMatchObject({
+    expect(await apps.connections.get("notion")).toMatchObject({
       status: "needs-sign-in",
     });
     expect(
@@ -576,7 +595,7 @@ describe("connect_app", () => {
           "type": "text",
           "value": "One card asking the user to connect Linear (linear), Notion (notion) is in the conversation, a row for each. Your turn ended on it. You are woken once, when every row is answered, with a note saying which apps they connected, as which account where it is known, and which they skipped. Do not poll, and do not test before the note.
         - jira is not on the card and is not connected: No app is "jira", and the directory has no service by that name. Look up how it is reached, set it up (\`instrument app new jira --name '<Name>' --mcp <url>\`, or \`--api <base-url> --auth bearer --test <path>\`, or \`--web <url>\`), then ask.
-        The user cannot connect an app that is not on the card. Fix each one now and ask for it with connect_app on its own, or tell the user, in your line, that it is not connected and why.",
+        The user cannot connect an app that is not on the card, and has not seen this. Fix each one now and ask for it with connect_app on its own.",
         }
       `);
   });
@@ -640,7 +659,7 @@ describe("connect_app for a service by its names", () => {
       name: "Asana",
       slug: AppSlugSchema.parse("asana-2"),
     });
-    await recordConnection("asana-2", { status: "connected" });
+    await recordConnection(apps, "asana-2", { status: "connected" });
 
     expect(await ask(await chat(), ["asana"])).toMatchObject({
       apps: [
@@ -668,26 +687,26 @@ describe("connect_app for a service by its names", () => {
 
   it("leaves a connected app as it is while another connection beside it is asked for and turned down", async () => {
     await asana({ type: "web", url: "https://app.asana.com" });
-    await recordConnection("asana", { status: "connected" });
+    await recordConnection(apps, "asana", { status: "connected" });
     const before = await stored();
 
     expect(await ask(await chat(), ["asana.tools"])).toMatchObject({
       apps: [{ kind: "sign-in", slug: "asana.tools", state: "asked" }],
     });
-    await recordConnection("asana.tools", {
+    await recordConnection(apps, "asana.tools", {
       ended: "refused",
       status: "failed",
     });
 
     expect(await stored()).toBe(before);
-    expect(await readConnection("asana")).toMatchObject({
+    expect(await apps.connections.get("asana")).toMatchObject({
       status: "connected",
     });
   });
 
   it("moves an app the service turned away to its site once the site was looked at, for every computer", async () => {
     await asana();
-    await recordConnection("asana", {
+    await recordConnection(apps, "asana", {
       ended: "refused",
       status: "failed",
     });
@@ -716,7 +735,7 @@ describe("connect_app for a service by its names", () => {
 
   it("gives a connected app's site with no card, and leaves the app as it is", async () => {
     await asana();
-    await recordConnection("asana", {
+    await recordConnection(apps, "asana", {
       manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
       status: "connected",
     });
@@ -742,8 +761,11 @@ describe("connect_app for a service by its names", () => {
     "never says an app that is %s stays connected, over its site",
     async (status, ended) => {
       await asana();
-      await recordConnection("asana", { connectedAt: 1, status: "connected" });
-      await recordConnection("asana", { ended, status });
+      await recordConnection(apps, "asana", {
+        connectedAt: 1,
+        status: "connected",
+      });
+      await recordConnection(apps, "asana", { ended, status });
 
       const output = await ask(await chat(), ["asana.site"]);
 
@@ -801,7 +823,7 @@ describe("connect_app for a service by its names", () => {
 
   it("gives the site beside a connected app the same call names", async () => {
     await asana();
-    await recordConnection("asana", {
+    await recordConnection(apps, "asana", {
       manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
       status: "connected",
     });
@@ -861,7 +883,7 @@ describe("connect_app for a web app", () => {
       }
     `);
     expect(await openAsks(lisbon.chatId)).toEqual([]);
-    expect(await readConnection("amazon")).toBe(undefined);
+    expect(await apps.connections.get("amazon")).toBe(undefined);
   });
 
   it("records no sign-in the agent says it saw on a site the chat never opened", async () => {
@@ -880,7 +902,7 @@ describe("connect_app for a web app", () => {
       }
     `);
     expect(await openAsks(lisbon.chatId)).toEqual([]);
-    expect(await readConnection("amazon")).toBe(undefined);
+    expect(await apps.connections.get("amazon")).toBe(undefined);
   });
 
   it("records a sign-in the agent saw on the site, with no card", async () => {
@@ -894,7 +916,7 @@ describe("connect_app for a web app", () => {
       ],
     });
     expect(await openAsks(lisbon.chatId)).toEqual([]);
-    expect(await readConnection("amazon")).toMatchObject({
+    expect(await apps.connections.get("amazon")).toMatchObject({
       manifestHash: (await loadApp("amazon"))._unsafeUnwrap().manifestHash,
       seenSignedIn: true,
       status: "connected",
@@ -909,38 +931,91 @@ describe("connect_app for a web app", () => {
   });
 
   it("leaves none of an earlier sign-in's cookie sites on a sign-in the agent saw", async () => {
-    await getWorkspaceConfig().apps.connections.set("amazon", {
+    await apps.connections.change("amazon", () => ({
       manifestHash: "an-earlier-manifest",
       signInCookieSites: [{ cookies: 7, site: "x.com" }],
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const lisbon = await chat();
     await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
     await ask(lisbon, ["amazon"], undefined, ["amazon"]);
 
-    const connection = await readConnection("amazon");
+    const connection = await apps.connections.get("amazon");
     expect(connection?.status).toBe("connected");
     expect(connection?.signInCookieSites).toBe(undefined);
+  });
+
+  // A record of an earlier sign-in outlives the session, and told only that
+  // the app was connected, a chat looking at a sign-in form had no way to ask.
+  it("says how to ask again for a connected site the chat has open", async () => {
+    const lisbon = await chat();
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
+    await ask(lisbon, ["amazon"], undefined, ["amazon"]);
+
+    const output = await ask(lisbon, ["amazon"]);
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+    expect(ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }))
+      .toMatchInlineSnapshot(`
+      {
+        "type": "text",
+        "value": "Amazon was last recorded as signed in, so no card was shown. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.",
+      }
+    `);
+    // The same line on a card for several.
+    const several = {
+      ...output,
+      apps: [...connectAppResults(output), ...connectAppResults(output)],
+    };
+    expect(
+      ConnectApp.toModelOutput({
+        input: INPUT,
+        output: several,
+        toolCallId: "1",
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "type": "text",
+        "value": "- Amazon was last recorded as signed in, so it has no row. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.
+      - Amazon was last recorded as signed in, so it has no row. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.",
+      }
+    `);
+
+    await recordSiteSeen(apps, "amazon", {
+      by: "chat",
+      ...(await loadApp("amazon"))._unsafeUnwrap(),
+      state: "signed-out",
+    });
+    expect(await ask(lisbon, ["amazon"])).toMatchObject({
+      apps: [{ kind: "web", slug: "amazon", state: "asked" }],
+    });
+  });
+
+  it("answers plainly for a connected site another chat opened", async () => {
+    const lisbon = await chat();
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
+    await ask(lisbon, ["amazon"], undefined, ["amazon"]);
+
+    expect(await ask(await chat(), ["amazon"])).toEqual({
+      apps: [{ name: "Amazon", slug: "amazon", state: "connected" }],
+    });
   });
 
   describe("where the chat has not opened the site", () => {
     /** The browser's answer to whether it keeps anything for a site, and the addresses it was asked about. */
     function browserAnswers(answer: () => Promise<boolean>) {
       const asked: (readonly string[])[] = [];
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      personData = {
         browserHasSiteData: (addresses) => {
           asked.push(addresses);
           return answer();
         },
-      });
+      };
       return asked;
     }
 
     afterEach(() => {
-      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
-      setWorkspaceConfig(rest);
+      personData = {};
     });
 
     it("puts the card up where the browser keeps nothing for any of the app's sites", async () => {
@@ -977,7 +1052,7 @@ describe("connect_app for a web app", () => {
       expect(
         await ask(lisbon, ["amazon"], undefined, ["amazon"]),
       ).toMatchObject({ apps: [{ slug: "amazon", state: "failure" }] });
-      expect(await readConnection("amazon")).toBe(undefined);
+      expect(await apps.connections.get("amazon")).toBe(undefined);
     });
   });
 
@@ -988,7 +1063,7 @@ describe("connect_app for a web app", () => {
     expect(await ask(lisbon, ["amazon"])).toMatchObject({
       apps: [{ kind: "web", slug: "amazon", state: "asked" }],
     });
-    expect(await readConnection("amazon")).toMatchObject({
+    expect(await apps.connections.get("amazon")).toMatchObject({
       status: "needs-sign-in",
     });
   });
@@ -999,9 +1074,8 @@ describe("connect_app for X", () => {
 
   beforeEach(async () => {
     plan.signedIn = false;
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    models = {
+      ...NO_MODELS,
       getAIProviderConfigs: () =>
         plan.signedIn
           ? [
@@ -1013,7 +1087,7 @@ describe("connect_app for X", () => {
               },
             ]
           : [],
-    });
+    };
     await writeApp({
       guide: "",
       manifest: { type: "web", url: "https://x.com" },
@@ -1057,7 +1131,7 @@ describe("connect_app for X", () => {
       }),
     ]);
     // The row asks for the plan alone, and writes nothing on X's site.
-    expect(await readConnection("x")).toBeUndefined();
+    expect(await apps.connections.get("x")).toBeUndefined();
     expect(ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }))
       .toMatchInlineSnapshot(`
         {
@@ -1098,7 +1172,7 @@ describe("connect_app for X", () => {
       apps: [{ name: "X", seen: true, slug: "x", state: "connected" }],
     });
     expect(await openAsks(lisbon.chatId)).toEqual([]);
-    expect(await readConnection("x")).toMatchObject({
+    expect(await apps.connections.get("x")).toMatchObject({
       seenSignedIn: true,
       status: "connected",
     });
@@ -1106,24 +1180,32 @@ describe("connect_app for X", () => {
     expect(await ask(lisbon, ["x"])).toMatchObject({
       apps: [{ kind: "web", plan: "grok", slug: "x", state: "asked" }],
     });
-    expect(await readConnection("x")).toMatchObject({ status: "connected" });
+    expect(await apps.connections.get("x")).toMatchObject({
+      status: "connected",
+    });
   });
 
   it("answers the plan's row by the plan and the card, whatever the site's sign-in", async () => {
-    await recordConnection("x", { status: "declined" });
+    await recordConnection(apps, "x", { status: "declined" });
     const row = { name: "X", plan: "grok" as const, slug: "x" };
-    expect(await signInProgress([row])).toEqual([
+    expect(await signInProgress([row], { apps, models })).toEqual([
       { ...row, standing: "waiting" },
     ]);
     // Turned down on the card, which keeps it.
-    expect(await signInProgress([{ ...row, standing: "declined" }])).toEqual([
-      { ...row, standing: "declined" },
-    ]);
+    expect(
+      await signInProgress([{ ...row, standing: "declined" }], {
+        apps,
+        models,
+      }),
+    ).toEqual([{ ...row, standing: "declined" }]);
 
     plan.signedIn = true;
-    expect(await signInProgress([{ ...row, standing: "declined" }])).toEqual([
-      { ...row, standing: "connected" },
-    ]);
+    expect(
+      await signInProgress([{ ...row, standing: "declined" }], {
+        apps,
+        models,
+      }),
+    ).toEqual([{ ...row, standing: "connected" }]);
   });
 
   it("asks for the site's own sign-in once the plan is signed in", async () => {

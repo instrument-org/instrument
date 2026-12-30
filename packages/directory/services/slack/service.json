@@ -43,7 +43,7 @@
   ],
   "macBundleIds": ["com.tinyspeck.slackmacgap"],
   "docsUrl": "https://docs.slack.dev",
-  "home": "https://app.slack.com",
+  "home": "https://app.slack.com/client",
   "category": "mail",
   "tier": "featured",
   "rank": 3,

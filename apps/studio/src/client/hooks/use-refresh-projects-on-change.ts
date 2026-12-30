@@ -18,17 +18,20 @@ import { useEffect } from "react";
  */
 export function useRefreshProjectsOnChange() {
   const queryClient = useQueryClient();
+  // Each event read as its own object, not by its revision, which opens at 0
+  // on every subscription, the one before's included.
   const { data } = useQuery(
-    rpcClient.workspace.projects.events.changed.experimental_liveOptions(),
+    rpcClient.workspace.projects.events.changed.experimental_liveOptions({
+      structuralSharing: false,
+    }),
   );
-  const revision = data?.revision;
 
   useEffect(() => {
-    if (revision === undefined) {
+    if (data === undefined) {
       return;
     }
     void refreshProjects(queryClient);
-  }, [revision, queryClient]);
+  }, [data, queryClient]);
 }
 
 /**

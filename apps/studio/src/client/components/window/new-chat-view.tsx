@@ -194,10 +194,7 @@ export function NewChatView({
   });
   // What was marked in files and moved here, which shows as pills and is
   // enough to send.
-  const markedCount = useComposerAsks({
-    draftId: draft?.id ?? "",
-    kind: "draft",
-  }).length;
+  const markedCount = useComposerAsks({ draftId: draft?.id }).length;
   const boundId = boxes[tabId]?.draftId ?? null;
   const key = { scope: "newChat" as const, tabId };
   const computerChoice = useComputerChoice(key);
@@ -385,6 +382,7 @@ export function NewChatView({
     },
     // A paste is on disk the moment it arrives, so it makes the draft.
     draftFor: (make) => draft?.id ?? (make ? makeDraft({ tabId }) : undefined),
+    input: inputRef,
   });
   useFolderItems({ draft, input: inputRef, staging });
 
@@ -1172,7 +1170,7 @@ export function NewChatView({
           draftFor={staging.draftId}
           draftKey={key}
           hasAttachmentsLead={markedCount > 0 || draftLinksOf(draft).length > 0}
-          isLoading={false}
+          isLoading={shell.waitingTabIds.has(tabId)}
           keyboardHome
           besidePlus={
             <>
@@ -1289,7 +1287,7 @@ export function NewChatView({
             )
           }
           onSubmit={(sending) => {
-            const send = staging.asStaged(sending);
+            const send = { ...sending, files: staging.filesOf(sending.files) };
             cancelWords(newChatWordsKey(tabId));
             const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
             sentHere.current = id;
@@ -1318,6 +1316,7 @@ export function NewChatView({
                     },
                   },
               tabId,
+              { ready: staging.whenRemoved(id) },
             );
           }}
           placeholder={
@@ -1431,7 +1430,7 @@ function isWordsOnly(draft: Draft): boolean {
 
 /** What was marked in files and moved to the draft, as pills that go with the words. */
 function MarkedPills({ draftId }: { draftId: string }) {
-  const marked = useComposerAsks({ draftId, kind: "draft" });
+  const marked = useComposerAsks({ draftId });
   return marked.length > 0 ? <AskPills asks={marked} /> : null;
 }
 

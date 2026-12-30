@@ -8,15 +8,17 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 
 ### General (`general`)
 
-How Instrument looks, notifications, suggested messages, and dictation: its microphone, language and sounds.
+How Instrument looks, notifications, suggested messages and dictation: its microphone, language and sounds.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
 - **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
 - **Search engine** (`search-engine`): Used when you search from the address bar. You can change it.
 - **Suggest searches** (`suggest-searches`): What you type in the address bar is sent to your search engine as you type.
-- **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
+- **Notify me** (`notifications`): Show a desktop notification when a chat finishes or needs you. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
+- **Keep running in the menu bar** (`keep-running`): With a chat scheduled, keep Instrument running behind its icon in the menu bar or system tray with every window closed.
+- **Open at login** (`open-at-login`): Open Instrument when you log in to this computer.
 - **Dictation on this computer** (`dictation-here`): Download what it takes to dictate without an account or a connection, or remove it.
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
@@ -33,7 +35,7 @@ Who you’re signed in to Instrument as, your plan and its usage limits, and bil
 - **Plan** (`plan`): Your free trial or subscription, and changing your plan. On it: Manage plan (`change-plan`), Payment method and invoices (`billing-portal`), Manage billing (`manage-billing`).
 - **Manage plan** (`change-plan`): Switch to another plan, or change your card or find invoices.
 - **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe.
-- **Manage billing** (`manage-billing`): Your card, invoices, and subscription, in Stripe.
+- **Manage billing** (`manage-billing`): Your card, invoices and subscription, in Stripe.
 
 ### AI providers (`providers`)
 
@@ -55,7 +57,7 @@ The services Instrument works in for you, and connecting another.
 
 ### Memory (`memory`)
 
-What Instrument remembers about you, one file per memory, which you can search, open, forget, or add to from another AI.
+What Instrument remembers about you, one file per memory, which you can search, open, delete or add to from another AI.
 
 - **Import from another AI** (`memory-import`): Bring in what another AI knows about you.
 - **Memory folder** (`memory-folder`): Open the folder of your memories, where each one is a file you can read or change.
@@ -84,16 +86,16 @@ Whether Instrument keeps a history of what you do in it, whether chats can use i
 
 - **Save history** (`keep-history`): Whether Instrument keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.
 - **Share recent activity with chats** (`share-activity`): Whether chats see what you just did in Instrument, like a folder you opened or files you moved, so they can tell what you mean.
-- **Show history** (`activity-history`): The history of what you did in Instrument and when, with the AI your chats used, which you can search, export, or clear.
-- **Clear history** (`clear-activity`): Delete the files and chats you opened, the changes you made, or your AI usage in Instrument, from a time range.
+- **Show history** (`activity-history`): The history of what you did in Instrument and when, with the AI your chats used, which you can search, export or clear.
+- **Clear history** (`clear-activity`): Clear the record of files and chats you opened, changes you made and AI usage, or the websites you visited, their cookies and cached files, from a time range.
 
 ### Storage (`storage`)
 
 Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.
 
-- **Instrument folder** (`instrument-folder`): Where your chats, projects, and memories are kept, and moving them.
+- **Instrument folder** (`instrument-folder`): Where your chats, projects and memories are kept, and moving them.
 - **Sync** (`sync`): Whether chats and settings on this computer are up to date with your Instrument folder, when they last synced, and chats that couldn’t sync.
-- **Working files** (`working-files`): Files chats make while working, stored only on this computer, by chat, and moving them to the Trash.
+- **Working files** (`working-files`): The screenshots, notes and other files chats saved while working, by chat, and moving them to the Trash.
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 
@@ -105,7 +107,7 @@ The sidebar lists this page only when the Other Computers flag is on in develope
 
 ### About (`about`)
 
-Which version of Instrument you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.
+Which version of Instrument you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source and third-party licenses.
 
 - **Version and updates** (`version`): Which version of Instrument you have, and updates. On it: What’s new (`release-notes`), Check for updates (`check-for-updates`), Download updates automatically (`download-updates`).
 - **Open source** (`open-source`): View the source, and the licenses of what it ships with. On it: View source on GitHub (`view-source`), Third-party licenses (`third-party-licenses`).
@@ -120,6 +122,11 @@ Experimental features anyone can turn on before they’re released.
 
 The sidebar lists this page only when a feature is in Labs, though a link opens it either way.
 
+- **Chat files**: Show the files, links, websites and apps of each chat in a card beside it.
+- **Chat times**: Show how long each chat in the sidebar has been working or waiting for you.
+- **Context ring**: A ring in the message box shows how much context a chat has used.
+- **Guides**: Guide pages can type each step into the message box.
+
 ## Screens
 
 Link one as `[Label](instrument://screen/<name>)`. A row listed under one is linked as a setting is, `[Label](instrument://settings/<name>)`.
@@ -132,7 +139,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 - **Extensions** (`extensions`): The Chrome extensions in your browser, and adding more from the Chrome Web Store.
 - **Files** (`files`): The folders and files on this computer, starting at home.
 - **Projects** (`projects`): Every project, newest chat first, to search, open, pin to the sidebar or make a new one.
-- **About Instrument** (`about`): The version running, checking for updates, and the open source licenses.
+- **About Instrument** (`about`): The version running, checking for updates and the open source licenses.
 - **Help** (`help`): Asking about Instrument, sending feedback, what needs you (an update ready, an account signed out, a crash to report) and news from the Instrument team.
 - **What's new** (`release-notes`): What changed in each version.
 - **Settings** (`settings`): Instrument's settings, a page per part. Link a part or a row with `instrument://settings/<name>`.
@@ -143,10 +150,10 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click, F10 or Alt (Alt+F for File), with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…, Quit Instrument
-- **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
+- **File**: New Tab Group, New Scheduled Chat…, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
-- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
-- **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat
+- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, Hard Reload, View Page Source, Actual Size, Zoom In, Zoom Out
+- **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Mark as Unread, Rename Chat…, Add to Project…, Copy, Archive, Delete Chat
 - **History**: Back, Forward, Show History, Recently Closed, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
 - **Tab**: Show Next Tab, Show Previous Tab, Duplicate Tab, Move Tab to Tab Group…, Move Tab to New Window, Close Other Tabs, New Tab in Split, Close Split, Move Tab to Other Side, Focus Left Side, Focus Right Side, Pin Tab Group, Duplicate Tab Group, Close Other Tab Groups
@@ -159,6 +166,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 
 ### General
 
+- Archive: ⌃⌘A / Alt+Shift+A
 - Bookmark Manager: ⌥⌘B / Ctrl+Shift+O
 - Choose Model: ⇧⌘M / Ctrl+Shift+M
 - Close Window: ⌃⇧⌘W / Alt+F4
@@ -168,6 +176,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Find Next: ⌘G / Ctrl+G
 - Find Previous: ⇧⌘G / Ctrl+Shift+G
 - Keyboard Shortcuts: ⌘/ / Ctrl+/
+- Mark as Unread: ⇧⌘U / Alt+Shift+U
 - New Tab Group: ⌘N / Ctrl+N
 - New Window: ⇧⌘N / Ctrl+Shift+N
 - Next Message: ↓ / ↓
@@ -222,6 +231,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Bookmark All Tabs…: ⇧⌘D / Ctrl+Shift+D
 - Bookmark This Tab…: ⌘D / Ctrl+D
 - Forward: ⌘] / Alt+→
+- Hard Reload: ⇧⌘R / Ctrl+Shift+R
 - Print…: ⌘P / Ctrl+P
 - Reload Page: ⌘R / Ctrl+R
 - Save Page As…: ⌘S / Ctrl+S

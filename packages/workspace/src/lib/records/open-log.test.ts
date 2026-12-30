@@ -267,6 +267,30 @@ describe("openLog", () => {
     });
   });
 
+  // A chat's folder can be moved aside and come back, its logs with it.
+  it.each([
+    { folder: "empty", left: 0 },
+    { folder: "back to an older log", left: 1 },
+  ])(
+    "starts no log under the name of one it has read, its folder $folder",
+    async ({ left }) => {
+      if (left > 0) {
+        await written(left);
+      }
+
+      const log = await openLog({
+        dir: dir.path,
+        header: { ...HEADER, continues: { [`${DEVICE_A}.2`]: 5 } },
+      });
+
+      const third = logFileName(session, DEVICE_A, 3);
+      expect(path.basename(log.path)).toBe(third);
+      expect(await headerOf(third)).toMatchObject({
+        continues: { [`${DEVICE_A}.2`]: 5 },
+      });
+    },
+  );
+
   it("starts the next log once the device has read more of another's", async () => {
     await openLog({
       dir: dir.path,

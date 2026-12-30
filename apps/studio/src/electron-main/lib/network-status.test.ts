@@ -5,9 +5,10 @@ vi.mock("electron", () => ({
   net: { isOnline: () => true },
   powerMonitor: { on: vi.fn() },
 }));
-vi.mock("@/electron-main/lib/electron-logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("@/electron-main/lib/electron-logger", () => {
+  const logger = { info: vi.fn(), warn: vi.fn() };
+  return { logger: { ...logger, scope: () => logger } };
+});
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));

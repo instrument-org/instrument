@@ -76,18 +76,12 @@ export function withoutPathQuotes(line: string, platform: string) {
  * command or a search as often as a path, and stays text, as does a path
  * relative to a folder nothing here names.
  *
- * Spaces are where it has to guess. A quoted path keeps its spaces, a path
- * that is the whole line keeps them when it ends in a file name or carries
- * a separator past the last one, and a Terminal's escaped space is part of a
- * name. Unquoted in a sentence, a word joins the path before it only when it
- * carries a separator itself (`My Docs/report.pdf`), or names a file where
- * the path so far names none (`My Report.pdf`).
+ * Spaces are where it has to guess. A quoted path keeps its spaces, and a
+ * Terminal's escaped space is part of a name. Unquoted, a word joins the path
+ * before it only when it carries a separator itself (`My Docs/report.pdf`),
+ * or names a file where the path so far names none (`My Report.pdf`).
  */
 export function findPaths(line: string, platform: string): FoundPath[] {
-  const whole = wholeLinePath(line, platform);
-  if (whole) {
-    return [whole];
-  }
   const found: FoundPath[] = [];
   let at = 0;
   while (at < line.length) {
@@ -120,25 +114,6 @@ export function pathToQuote(
   }
   const [bare] = findPaths(`${line} word`, platform);
   return bare?.from === 0 && bare.to === line.length ? undefined : quoted.path;
-}
-
-/** The line as one path, spaces and all, when it plainly is one. */
-function wholeLinePath(line: string, platform: string): FoundPath | undefined {
-  const trimmed = line.trim();
-  if (!/\s/u.test(trimmed) || QUOTES.has(trimmed[0] ?? "")) {
-    return;
-  }
-  const path = strongPath(trimmed, platform);
-  if (!path) {
-    return;
-  }
-  const separator = platform === "win32" ? /[\\/]/u : /\//u;
-  const afterLastSpace = trimmed.slice(trimmed.search(/\s\S*$/u) + 1);
-  if (!typedFileName(path) && !separator.test(afterLastSpace)) {
-    return;
-  }
-  const from = line.indexOf(trimmed);
-  return { from, path, quoted: false, to: from + trimmed.length };
 }
 
 /** A path starting at `at`, quoted or not, and where reading should go on from. */

@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,18 +27,17 @@ import { instructionsToldByTurn } from "../setup-news";
 import { instructionsDigest } from "../transcript/instructions-changes";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 // No session has a live agent here.
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 let counter = 0;
 const roots: string[] = [];
@@ -49,8 +49,7 @@ beforeEach(async () => {
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "projects-command-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
@@ -73,12 +72,16 @@ afterEach(() => {
 async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices({ ...NO_APP, workspace }),
+  });
   const results = [];
   for (const command of commands) {
     results.push(await withTurnContext(key, () => bash.exec(command)));
   }
-  return { changes: await consumeSetupChanges(key), results };
+  return { changes: await consumeSetupChanges(apps, key), results };
 }
 
 async function project(name: string) {
@@ -166,7 +169,7 @@ describe("instrument projects set", () => {
     );
     expect(
       results[0]?.stdout.replaceAll(
-        shellPath(getWorkspaceConfig().rootDir),
+        shellPath(workspacePlaces().rootDir),
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
@@ -229,13 +232,11 @@ describe("instrument projects create", () => {
     );
     const kitchen = await project("Kitchen");
     expect(results[0]?.stdout).toBe(
-      `Created Kitchen, id ${kitchen?.id}. Its folder is ${shellPath(path.join(getWorkspaceConfig().rootDir, "Projects", "Kitchen"))}/.\n`,
+      `Created Kitchen, id ${kitchen?.id}. Its folder is ${shellPath(path.join(workspacePlaces().rootDir, "Projects", "Kitchen"))}/.\n`,
     );
     // A project with no instructions is an empty folder.
     expect(
-      fs.readdirSync(
-        path.join(getWorkspaceConfig().rootDir, "Projects/Kitchen"),
-      ),
+      fs.readdirSync(path.join(workspacePlaces().rootDir, "Projects/Kitchen")),
     ).toEqual([]);
     const { created: _created, ...record } =
       projectRecords(await projectsStore()).get(kitchen?.id ?? "") ?? {};
@@ -300,9 +301,8 @@ describe("a project on a folder of the user's", () => {
     roots.push(outside);
     // The workspace is the folder the user picked, so it is the Instrument
     // folder every chat reaches.
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      outputDir: AbsolutePathSchema.parse(getWorkspaceConfig().rootDir),
+    usePlaces({
+      outputDir: AbsolutePathSchema.parse(workspacePlaces().rootDir),
     });
   });
 
@@ -315,7 +315,7 @@ describe("a project on a folder of the user's", () => {
   }
 
   it("makes one at once on a folder in the Instrument folder, writing nothing into it", async () => {
-    const folder = path.join(getWorkspaceConfig().rootDir, "Clients", "Acme");
+    const folder = path.join(workspacePlaces().rootDir, "Clients", "Acme");
     fs.mkdirSync(folder, { recursive: true });
 
     const { results } = await turn(
@@ -373,7 +373,7 @@ EOF`;
   it.skipIf(process.platform === "win32")(
     "asks for the folder a link in the Instrument folder leads to",
     async () => {
-      const link = path.join(getWorkspaceConfig().rootDir, "Site");
+      const link = path.join(workspacePlaces().rootDir, "Site");
       fs.symlinkSync(outside, link);
 
       const { results } =
@@ -599,7 +599,7 @@ describe("instrument projects list", () => {
     expect(
       listed
         ?.replaceAll(/prj_\w+/g, "<id>")
-        .replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>"),
+        .replaceAll(shellPath(workspacePlaces().rootDir), "<workspace>"),
     ).toMatchInlineSnapshot(`
       "  Reading  <id>  emoji 📚  folder <workspace>/Projects/Reading/
         X Growth  <id>  icon bird  color pale-blue  folder <workspace>/Projects/X Growth/
@@ -616,7 +616,7 @@ describe("instrument projects list", () => {
     await updateProject(site.id, { folders: [{ path: elsewhere }] });
     const gone = await createProject({ name: "Gone" });
     vi.useRealTimers();
-    fs.rmSync(path.join(getWorkspaceConfig().rootDir, "Projects", "Gone"), {
+    fs.rmSync(path.join(workspacePlaces().rootDir, "Projects", "Gone"), {
       recursive: true,
     });
     const listed = (await turn("instrument projects list")).results[0]?.stdout;
@@ -625,7 +625,7 @@ describe("instrument projects list", () => {
         ?.replaceAll(site.id, "<site>")
         .replaceAll(gone.id, "<gone>")
         .replaceAll(shellPath(elsewhere), "<elsewhere>")
-        .replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>"),
+        .replaceAll(shellPath(workspacePlaces().rootDir), "<workspace>"),
     ).toMatchInlineSnapshot(`
       "  Gone  <gone>  folder <workspace>/Projects/Gone/ (not on this computer)
         Site  <site>  folder <workspace>/Projects/Site/  also <elsewhere>

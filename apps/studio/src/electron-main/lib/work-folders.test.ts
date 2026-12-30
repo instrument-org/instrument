@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { settleWorkFolders, workspaceLabel } from "./work-folders";
-import { writeWorkspaceIdentity } from "./workspaces";
+import { writeWorkspaceIdentity } from "@instrument-org/workspace/launch";
 
 const base = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "work-folders-")),

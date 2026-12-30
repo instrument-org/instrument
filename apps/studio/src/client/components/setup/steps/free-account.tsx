@@ -6,7 +6,7 @@ import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
 import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
 import {
   type SignInPurpose,
   type WebsiteWaitPlace,
@@ -143,7 +143,7 @@ export function FreeAccountPage({
       hero={wait && <BrandMark className="size-16" />}
       subtitle={
         wait?.line ??
-        `Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} subscription` : "it doesn’t use your subscription or your key"}.`
+        `Sign in with Google to use these features with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} subscription` : "it doesn’t use your subscription or your key"}.`
       }
       title={wait?.title ?? `Add a free ${APP_NAME} account`}
     >

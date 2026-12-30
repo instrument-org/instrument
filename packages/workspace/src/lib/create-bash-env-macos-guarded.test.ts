@@ -10,6 +10,7 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A read inside a folder macOS guards (the Desktop here, under a home folder
@@ -20,6 +21,7 @@ import { shellPath } from "./workspace-fs-layout";
 let tmpDir: string;
 let desktop: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeAll(async () => {
   tmpDir = await fs.realpath(
@@ -28,9 +30,9 @@ beforeAll(async () => {
   desktop = path.join(tmpDir, "Desktop");
   await fs.mkdir(desktop, { recursive: true });
   await fs.writeFile(path.join(desktop, "notes.txt"), "hello");
-  chatId = createMockChatConfigForDir(
+  ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(path.join(tmpDir, "chat")),
-  );
+  ));
 });
 
 afterAll(async () => {
@@ -51,6 +53,7 @@ describe.runIf(process.platform === "darwin")("a folder macOS guards", () => {
         },
       },
       role: "chat",
+      services,
       sessionId: StoreId.newSessionId(),
     });
     const shown = shellPath(desktop);

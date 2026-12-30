@@ -7,6 +7,7 @@ import { settingAnchor } from "@/client/components/settings/settings-index";
 import { SettingsRow } from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
+import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { useImageModel, useVideoModel } from "@/client/hooks/use-media-model";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
 import { useEffect, useEffectEvent } from "react";
@@ -88,6 +89,7 @@ function MediaModelRow({
   model: ReturnType<typeof useImageModel> | ReturnType<typeof useVideoModel>;
   title: string;
 }) {
+  const isWorkspaceUp = useIsWorkspaceUp();
   return (
     <SettingsRow
       description={
@@ -103,6 +105,7 @@ function MediaModelRow({
                 {offer.newer.name.trim()} is available
               </span>
               <Button
+                disabled={!isWorkspaceUp}
                 onClick={() => {
                   picker.onValueChange(offer.newer.uri);
                 }}
@@ -117,7 +120,7 @@ function MediaModelRow({
       title={title}
       {...anchor}
     >
-      <MediaModelPicker {...picker} />
+      <MediaModelPicker {...picker} disabled={!isWorkspaceUp} />
     </SettingsRow>
   );
 }

@@ -47,13 +47,15 @@ vi.mock("@/client/rpc/client", async () => {
         openWebsiteAgain: called("openWebsiteAgain", () => undefined),
         takeLatePlan: called("takeLatePlan", () => main.isOurs),
       },
-      preferences: {
-        live: {
-          storedDefaultModelURI: {
-            experimental_liveOptions: () => ({
-              queryFn: () => Promise.resolve(main.defaultModel ?? null),
-              queryKey: ["defaultModel"],
-            }),
+      workspace: {
+        models: {
+          live: {
+            storedDefaultModelURI: {
+              experimental_liveOptions: () => ({
+                queryFn: () => Promise.resolve(main.defaultModel ?? null),
+                queryKey: ["defaultModel"],
+              }),
+            },
           },
         },
       },

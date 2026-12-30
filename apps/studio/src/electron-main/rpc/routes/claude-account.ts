@@ -1,7 +1,8 @@
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import {
   cancelClaudeSignIn,
   claudeAccountStatus,
+  claudeAccountStatusKnown,
   claudeAccountUsage,
   firstClaudeAccount,
   signInToClaude,
@@ -9,19 +10,38 @@ import {
   submitClaudeSignInCode,
   refreshClaudeAccountStatus,
 } from "@/electron-main/lib/claude-account";
-import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
+import { PlanSignInOpensInSchema } from "@instrument-org/shared";
 import { base } from "@/electron-main/rpc/base";
-import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
+import ms from "ms";
+import { sleep } from "radashi";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
+
+/**
+ * The longest a window waits for Claude Code's first answer since the launch,
+ * as long as setup does (`SETTLE_DEADLINE_MS`). One that fails settles by
+ * itself; one still running past this leaves the window with no account
+ * listed, and its answer reaches the window when it comes.
+ */
+const FIRST_READ_WAIT_MS = ms("3 seconds");
 
 const live = {
   status: base.handler(async function* ({ signal }) {
     const changes = publisher.subscribe("claude-account.updated", { signal });
     void refreshClaudeAccountStatus({ force: true });
-    yield* liveRead({ changes: [changes], read: claudeAccountStatus });
+    const known = Promise.race([
+      claudeAccountStatusKnown(),
+      sleep(FIRST_READ_WAIT_MS),
+    ]);
+    yield* liveRead({
+      changes: [changes],
+      read: async () => {
+        await known;
+        return claudeAccountStatus();
+      },
+    });
   }),
 };
 
@@ -69,7 +89,7 @@ const signOut = base
     }
     const status = await signOutOfClaude(id);
     // Signing in again later starts the account on.
-    setProviderConfigEnabled(AIProviderConfigIdSchema.parse(id), true);
+    await forgetTurnedOff(id);
     return status;
   });
 

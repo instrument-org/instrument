@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { Markdown } from "./markdown";
+import { Prose } from "./prose";
 import { UserMessage } from "./user-message";
 
 // A site's icon comes over the app protocol, which only the main process
@@ -176,6 +177,25 @@ describe("An inline link in a browser", () => {
     expect(pieces.length).toBeGreaterThan(1);
     // The first piece is on the sentence's first line.
     expect(pieces[0]?.top ?? 0).toBeLessThan(paragraphTop + lineHeight);
+  });
+
+  // A chip's frame is as tall as its font's ascent and descent plus whatever
+  // padding and border it has, whatever the line's height is, so a pixel of
+  // padding is enough for its frames on two lines of a reply to touch.
+  it("keeps the frames of a chip on neighboring lines of a reply apart", async () => {
+    await renderInBrowser(
+      <Prose headings="session" size="md" style={{ width: 280 }}>
+        <Markdown markdown="Turn up [the zoom level for everything in the window](instrument://task/zoom-level) in Settings." />
+      </Prose>,
+    );
+
+    const [first, second] = chips()[0]?.getClientRects() ?? [];
+    if (!first || !second) {
+      throw new Error("the chip did not break across lines");
+    }
+
+    // A whole pixel at least, in whichever face the browser set it in.
+    expect(second.top - first.bottom).toBeGreaterThanOrEqual(1);
   });
 
   itInEachTheme("draws the site icon on nothing", async () => {

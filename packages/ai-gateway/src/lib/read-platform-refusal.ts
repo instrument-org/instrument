@@ -66,6 +66,29 @@ export function platformRefusalCode(
   return PlatformRefusalBodySchema.safeParse(parsed).data?.error.code;
 }
 
+const AccountLimitBodySchema = z.object({
+  error: z.object({
+    code: z.literal("rate-limit-exceeded"),
+    limitedBy: z.literal("account"),
+  }),
+});
+
+/**
+ * Whether a failed response's body text from our platform says the account
+ * sent too many requests in the last minute, which every request of the
+ * account shares. False when the company behind one model throttled that
+ * model (`limitedBy: "model"`), and from a server that does not say which.
+ */
+export function isAccountRateLimit(body: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  return AccountLimitBodySchema.safeParse(parsed).success;
+}
+
 /**
  * The plan refusal a response body says, from its text. Undefined for any
  * other body: a concurrency limit, a server error, or a provider's own 402

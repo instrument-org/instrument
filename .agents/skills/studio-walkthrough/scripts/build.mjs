@@ -57,6 +57,10 @@ export const scrub = (text) => {
       /https:\/\/lh3\.googleusercontent\.com\/[^"'\s)\\]+/g,
       AVATAR,
     )
+    .replaceAll(
+      /\/Volumes\/[^"\\\n]*?\/instrument-studio-drive\/[0-9a-f]+\/clean-rooms\/[^/"\\]+/g,
+      "/Users/you/Instrument",
+    )
     .replaceAll(REPO_ROOT, "/app")
     .replaceAll(homedir(), "/Users/you")
     .replaceAll(

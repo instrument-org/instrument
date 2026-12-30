@@ -144,10 +144,13 @@ export function BookmarksSubmenu({
         </DropdownMenuItem>
         <DropdownMenuCheckboxItem
           checked={isBarShown}
+          // Its tick ends where the other rows' shortcuts and carets do.
+          className="*:data-[slot=dropdown-menu-checkbox-indicator]:right-[13px]"
           onCheckedChange={(enabled) => {
             setBarShown.mutate({ enabled });
           }}
         >
+          <span className="size-4" />
           Show Bookmarks Bar
         </DropdownMenuCheckboxItem>
         <DropdownMenuItem

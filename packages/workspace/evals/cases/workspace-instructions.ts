@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { defineEval, type Assertion } from "../harness";
 
 const ENDING = "Workspace check: cedar-47";
@@ -28,7 +28,7 @@ const followsWorkspaceInstructions: Assertion = {
 
 async function seed(instructions: string) {
   await fs.writeFile(
-    path.join(getWorkspaceConfig().rootDir, "AGENTS.md"),
+    path.join(workspacePlaces().rootDir, "AGENTS.md"),
     instructions,
   );
 }

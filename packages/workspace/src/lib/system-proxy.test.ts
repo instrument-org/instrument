@@ -1,6 +1,6 @@
 import type { Dispatcher } from "undici";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   createProxyRoutes,
@@ -32,6 +32,7 @@ describe("routeFromPac", () => {
   });
 });
 
+const ORIGIN = "https://api.example.com";
 const handler = {} as Dispatcher.DispatchHandler;
 
 function fakeDispatcher() {
@@ -153,6 +154,56 @@ describe("createSystemProxyDispatcher", () => {
     send("http://[::1]:4100");
     expect(direct.dispatch).toHaveBeenCalledTimes(3);
     expect(resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe("routes kept from another process's or thread's answers", () => {
+  /** Routes that ask `first` for each origin, as the host's ask main's. */
+  const asking = (first: ReturnType<typeof setUp>) => {
+    const lookUp = vi.fn((origin: string) => first.routes.answer(origin));
+    return { lookUp, routes: createProxyRoutes({ log: () => {}, lookUp }) };
+  };
+
+  it.each([
+    ["a failed lookup", () => Promise.reject(new Error("no PAC"))],
+    [
+      "a lookup that throws",
+      () => {
+        throw new Error("no session");
+      },
+    ],
+    ["no one to ask yet", () => undefined],
+  ])("go direct on %s without keeping it", async (_, answer) => {
+    const first = setUp(answer);
+    const { lookUp, routes } = asking(first);
+
+    expect(await routes.route(ORIGIN)).toEqual({ kind: "direct" });
+    first.resolve.mockResolvedValue("PROXY corp:8080");
+    expect(await routes.route(ORIGIN)).toEqual({
+      kind: "proxy",
+      uri: "http://corp:8080",
+    });
+    expect(lookUp).toHaveBeenCalledTimes(2);
+  });
+
+  it("keep a slow answer when it comes, however long the first waited", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    let settle = (_: string) => {};
+    const first = setUp(() => new Promise((resolve) => (settle = resolve)));
+    const { routes } = asking(first);
+
+    const route = routes.route(ORIGIN);
+    await vi.advanceTimersByTimeAsync(RESOLVE_TIMEOUT_MS * 2);
+    expect(await route).toEqual({ kind: "direct" });
+    settle("PROXY corp:8080");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(routes.kept(ORIGIN)).toEqual({
+      kind: "proxy",
+      uri: "http://corp:8080",
+    });
   });
 });
 

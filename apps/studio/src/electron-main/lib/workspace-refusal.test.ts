@@ -11,7 +11,7 @@ import {
   updateRegistry,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 /** The cloud service the test says syncs every folder, or none. */
 const syncedBy = vi.hoisted(() => ({

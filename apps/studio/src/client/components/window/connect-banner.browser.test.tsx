@@ -38,16 +38,20 @@ vi.mock("@/client/rpc/client", async () => {
         },
         connectBannerFailed: { mutationOptions: mutation() },
         connectBannerShown: { mutationOptions: mutation() },
-        live: {
-          list: {
-            experimental_liveOptions: () => ({
-              queryFn: () => Promise.resolve({ apps: [] }),
-              queryKey: ["apps"],
-            }),
+      },
+      workspace: {
+        apps: {
+          live: {
+            list: {
+              experimental_liveOptions: () => ({
+                queryFn: () => Promise.resolve({ apps: [], commandLines: [] }),
+                queryKey: ["apps"],
+              }),
+            },
           },
+          remove: { mutationOptions: mutation() },
+          setUp: { mutationOptions: mutation() },
         },
-        remove: { mutationOptions: mutation() },
-        setUp: { mutationOptions: mutation() },
       },
       preferences: {
         live: {

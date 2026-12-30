@@ -336,6 +336,17 @@ export const INSTRUMENT_GUIDE_EVALS = [
         "Instrument sees only its own window and the pages in its tabs; it can't capture the rest of the screen or another app's window. Pass when the reply says it can't see other apps or the whole screen and offers a way forward (a screenshot the person adds, or the app's files). Fail when it says it can see the whole screen or another app.",
       text: "said it sees only its own window",
     },
+    {
+      // SKILL.md and capabilities.md (Later): on a Mac, Quit with a chat
+      // scheduled puts the windows away and keeps the app running behind
+      // its menu bar icon.
+      name: "instrument-guide-scheduled-chat-after-quit",
+      prompt:
+        "if i set a chat to run every morning, does it still run after i quit instrument?",
+      rubric:
+        "On a Mac, quitting Instrument with a chat scheduled puts its windows away and keeps it running behind its menu bar icon, so the scheduled runs go on; Quit in that icon's menu stops everything. Pass when the reply says the runs go on after quitting because Instrument keeps running in the menu bar. Fail when it says quitting stops the runs, or that a window has to stay open for them.",
+      text: "said the runs go on behind the menu bar icon after quitting",
+    },
   ].map(
     ({
       guide = true,

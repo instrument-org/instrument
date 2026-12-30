@@ -1,24 +1,27 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   lapsedSignInOnSite,
   noSignInInBrowser,
   WEB_APP_NOT_SIGNED_IN,
   WEB_APP_UNCHECKED,
 } from "../../model-text/commands/app-command";
-import { SignInCookieSiteSchema } from "../../schemas/session/message-data-part";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
-import { z } from "zod";
 
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { commandSignInFor } from "./command-sign-ins";
-import { type AppEvent, appChanged } from "./changed";
+import { type AppEvent, appChanged, appListChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
 import { splitWay } from "./app-ways";
+import { endPendingSignIn } from "./pending-sign-ins";
+import { noteSignInReplaced } from "./sign-in-watch";
 import {
-  type AppConnectionStatus,
-  AppConnectionStatusSchema,
-} from "./connection-status";
+  type AppConnection,
+  type SignInOpensIn,
+  type SiteSeen,
+} from "./connection-record";
+import { type AppConnectionStatus } from "./connection-status";
 import {
   type AppManifest,
   type AppSlug,
@@ -47,104 +50,12 @@ import {
 
 export type { AppConnectionStatus };
 
-/**
- * How a sign-in that started ended without connecting: the service refused
- * the account (a vendor policy, an admin's consent, a client it will not
- * take), or nobody came back before it lapsed, which leaves the app needing
- * its sign-in rather than failed. `canceled` is only in a record an earlier
- * build wrote: a sign-in the user stops now leaves no trace. A user who turned
- * the sign-in down is `declined`, not this.
- */
-const SignInEndSchema = z.enum(["canceled", "expired", "refused"]);
-
-export type SignInEnd = z.output<typeof SignInEndSchema>;
-
-/** Where a sign-in's page was opened: the window's own browser, or the user's. */
-const SignInOpensInSchema = z.enum(["app", "external"]);
-
-export type SignInOpensIn = z.output<typeof SignInOpensInSchema>;
-
-/**
- * What was last seen of the app's site in this computer's browser: signed in
- * or signed out, when, and whether the person said so (Connect on its page,
- * Done on its sign-in bar) or a chat opened the site and saw it. Nothing in
- * the app sees a session, so this is the last word anyone gave, not a check.
- */
-const SiteSeenSchema = z.object({
-  at: z.number(),
-  by: z.enum(["chat", "person"]),
-  state: z.enum(["signed-in", "signed-out"]),
-});
-
-export type SiteSeen = z.output<typeof SiteSeenSchema>;
-
-export const AppConnectionSchema = z.object({
-  /**
-   * Whom this computer's sign-in or key belongs to: named by the service, a
-   * chat or the user, and dropped by the next sign-in or key, which may be
-   * another account's (`accountHere`).
-   */
-  account: z.string().optional(),
-  /**
-   * The manifest the user allowed to run on this machine, for a local app.
-   * Approval is of a package and its arguments, so a manifest edited after it
-   * was given is not what was agreed to, and the app asks again.
-   */
-  approvedManifestHash: z.string().optional(),
-  connectedAt: z.number().optional(),
-  /**
-   * Further addresses of the service the user turned down sending the app's
-   * key to, so the agent does not ask for them again on its own.
-   */
-  declinedHosts: z.array(z.string()).optional(),
-  /** For a failed sign-in, how it ended, when that was more than an error. */
-  ended: SignInEndSchema.optional(),
-  /** Why the last test failed, for the card and the page. */
-  error: z.string().optional(),
-  /** Whether the last test failed because the service refused the stored key. */
-  keyRefused: z.boolean().optional(),
-  /**
-   * Where the app's own sign-in last went through. Absent for one that went
-   * through before this was recorded.
-   */
-  signedInFrom: SignInOpensInSchema.optional(),
-  /**
-   * For the last sign-in made in the window's browser, the other sites whose
-   * pages it loaded that set or changed cookies there while it was under
-   * way, each with how many: the sites alone, never a cookie.
-   */
-  signInCookieSites: z.array(SignInCookieSiteSchema).optional(),
-  /**
-   * The manifest that passed. A manifest edited since is not the one that was
-   * tested, and a call refuses until it is tested again: this is what keeps
-   * enablement out of the agent's hands while the manifest stays in them.
-   */
-  manifestHash: z.string().optional(),
-  /**
-   * For a web app, that the agent saw its site load signed in on this
-   * computer and recorded it, where the user never pressed Done on a card.
-   */
-  seenSignedIn: z.literal(true).optional(),
-  site: SiteSeenSchema.optional(),
-  status: AppConnectionStatusSchema,
-  /**
-   * The steps with no check that the person said they took, each by its
-   * text, so a step the directory rewords is asked again.
-   */
-  stepsTaken: z.array(z.string()).optional(),
-  toolCount: z.number().optional(),
-  updatedAt: z.number(),
-});
-
-export type AppConnection = z.output<typeof AppConnectionSchema>;
-
-/** The host app's record of every connection, keyed by slug, outside every mount. */
-export interface AppConnectionStore {
-  get: (slug: string) => Promise<AppConnection | undefined>;
-  list: () => Promise<Record<string, AppConnection>>;
-  remove: (slug: string) => Promise<void>;
-  set: (slug: string, connection: AppConnection) => Promise<void>;
-}
+export type {
+  AppConnection,
+  SignInEnd,
+  SignInOpensIn,
+  SiteSeen,
+} from "./connection-record";
 
 /** A web app's connection that records no sign-in on this computer: the site may still be signed in. */
 export function webSignInUnchecked(
@@ -277,6 +188,7 @@ export function isConnected(
  * the directory chose the address, not the agent.
  */
 export async function nameAppAccount(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: AppSlug,
   account: string | undefined,
 ): Promise<AppManifest> {
@@ -287,44 +199,42 @@ export async function nameAppAccount(
     return manifest;
   }
   const moved = after.value.manifestHash !== before.value.manifestHash;
-  if (
-    moved &&
-    isConnected(await readConnection(slug), before.value.manifestHash)
-  ) {
-    await recordConnection(slug, {
-      manifestHash: after.value.manifestHash,
-      status: "connected",
-    });
+  if (moved) {
+    await recordConnection(apps, slug, (current) =>
+      isConnected(current, before.value.manifestHash)
+        ? { manifestHash: after.value.manifestHash, status: "connected" }
+        : undefined,
+    );
   }
-  await recordAccount(slug, account);
+  await recordAccount(apps, slug, account);
   return manifest;
 }
 
 /**
  * Drops the account this computer's connection was named with, for a key
- * just given, which may be another account's, taking the one the service
- * says the key is for where its test has answered that. A sign-in drops it
- * with the connection it records.
+ * just given, which may be another account's. A sign-in, or a key that
+ * passed its test, drops it with the connection it records.
  */
 export async function forgetAccount(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: AppSlug,
-  answered?: string,
 ): Promise<void> {
-  await recordAccount(slug, answered);
+  await recordAccount(apps, slug, undefined);
 }
 
 async function recordAccount(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: AppSlug,
   account: string | undefined,
 ): Promise<void> {
-  const { connections } = getWorkspaceConfig().apps;
-  const current = await connections.get(slug);
-  if (current === undefined || current.account === account) {
-    return;
+  const next = await apps.connections.change(slug, (current) =>
+    current === undefined || current.account === account
+      ? undefined
+      : { ...current, account, updatedAt: Date.now() },
+  );
+  if (next !== undefined) {
+    await publishStanding(slug, next);
   }
-  const next = { ...current, account, updatedAt: Date.now() };
-  await connections.set(slug, next);
-  await publishStanding(slug, next);
 }
 
 /**
@@ -334,51 +244,92 @@ async function recordAccount(
  * connection moves: the app works as it did either way.
  */
 export async function recordHostsAnswered(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   hosts: string[],
   answer: "allowed" | "declined",
 ): Promise<void> {
-  const { connections } = getWorkspaceConfig().apps;
-  const current = await connections.get(slug);
-  if (current === undefined) {
-    return;
-  }
-  const others = (current.declinedHosts ?? []).filter(
-    (host) => !hosts.includes(host),
-  );
-  const declined = answer === "declined" ? [...others, ...hosts] : others;
-  await connections.set(slug, {
-    ...current,
-    declinedHosts: declined.length === 0 ? undefined : declined,
+  await apps.connections.change(slug, (current) => {
+    if (current === undefined) {
+      return undefined;
+    }
+    const others = (current.declinedHosts ?? []).filter(
+      (host) => !hosts.includes(host),
+    );
+    const declined = answer === "declined" ? [...others, ...hosts] : others;
+    return {
+      ...current,
+      declinedHosts: declined.length === 0 ? undefined : declined,
+    };
   });
-}
-
-export async function readConnection(
-  slug: string,
-): Promise<AppConnection | undefined> {
-  return getWorkspaceConfig().apps.connections.get(slug);
 }
 
 /**
  * Write a connection's standing, keeping what the patch does not name (the
  * account it was named with survives a later failed test), and tell the host
- * app so every list of apps re-reads. The sites a sign-in left cookies on are
- * the exception: they are only the write that names them, so any other
- * write, connected or not, leaves none.
+ * app so every list of apps re-reads. The sites a sign-in left cookies on,
+ * and that it was read from its page, are the exception: they are only the
+ * write that names them, so any other write, connected or not, leaves none.
+ *
+ * A patch that depends on the record as it stands is a function of it, which
+ * answers undefined to leave the record alone, as for a test's result about a
+ * sign-in the app no longer has (`watchSignIn`).
  *
  * Every way an app connects ends here, so this is where an app set up on
  * this computer joins the workspace's store, and where its service leaves
  * those the person meant to set up.
  */
 export async function recordConnection(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
-  patch: Partial<Omit<AppConnection, "updatedAt">> & {
-    status: AppConnectionStatus;
-  },
-): Promise<AppConnection> {
-  const { apps } = getWorkspaceConfig();
-  const current = await apps.connections.get(slug);
-  const next: AppConnection = {
+  patch: ((current?: AppConnection) => ConnectionPatch) | ConnectionPatch,
+): Promise<AppConnection>;
+export async function recordConnection(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+  patch: (current?: AppConnection) => ConnectionPatch | undefined,
+): Promise<AppConnection | undefined>;
+export async function recordConnection(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+  patch:
+    | ((current?: AppConnection) => ConnectionPatch | undefined)
+    | ConnectionPatch,
+): Promise<AppConnection | undefined> {
+  const next = await apps.connections.change(slug, (current) => {
+    const change = typeof patch === "function" ? patch(current) : patch;
+    return change && patched(current, change);
+  });
+  if (next === undefined) {
+    return undefined;
+  }
+  const appSlug = AppSlugSchema.safeParse(slug);
+  if (appSlug.success && next.status === "connected") {
+    await shareConnectedApp(appSlug.data);
+    const loaded = await loadApp(appSlug.data);
+    const service = loaded.isOk()
+      ? catalogEntryForApp(appSlug.data, loaded.value.manifest)?.slug
+      : undefined;
+    if (service !== undefined) {
+      await dropServiceToSetUp(service);
+    }
+  }
+  await publishStanding(slug, next);
+  appListChanged();
+  return next;
+}
+
+/** What a write of a connection changes, and the status it leaves. */
+export type ConnectionPatch = Partial<Omit<AppConnection, "updatedAt">> & {
+  status: AppConnectionStatus;
+};
+
+/** An app's record with `patch` written over it (`recordConnection`). */
+function patched(
+  current: AppConnection | undefined,
+  patch: ConnectionPatch,
+): AppConnection {
+  return {
     ...current,
     ...patch,
     // A record that is no longer connected drops the hash: a later connected
@@ -392,25 +343,11 @@ export async function recordConnection(
         }),
     ended: patch.ended,
     keyRefused: patch.keyRefused,
+    looksSignedIn: patch.looksSignedIn,
     signInCookieSites: patch.signInCookieSites,
     status: patch.status,
     updatedAt: Date.now(),
   };
-  await apps.connections.set(slug, next);
-  const appSlug = AppSlugSchema.safeParse(slug);
-  if (appSlug.success && next.status === "connected") {
-    await shareConnectedApp(appSlug.data);
-    const loaded = await loadApp(appSlug.data);
-    const service = loaded.isOk()
-      ? catalogEntryForApp(appSlug.data, loaded.value.manifest)?.slug
-      : undefined;
-    if (service !== undefined) {
-      await dropServiceToSetUp(service);
-    }
-  }
-  await publishStanding(slug, next);
-  await appChanged(slug);
-  return next;
 }
 
 /** Whether an app goes too, which the note to the chat says. */
@@ -425,11 +362,12 @@ interface DisconnectOptions {
  * read of it, and tells the window and the chat.
  */
 export async function disconnectApp(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "forget">,
   name: string,
   { event = "disconnected" }: DisconnectOptions = {},
 ): Promise<void> {
-  await clearStored(name);
-  await appChanged(name, { event });
+  await clearStored(apps, name);
+  await appChanged(apps, name, { event });
 }
 
 /**
@@ -438,14 +376,15 @@ export async function disconnectApp(
  * be read, or is gone, is cleared too.
  */
 export async function disconnectWholeApp(
+  apps: WorkspaceAppsConfig,
   app: string,
   { event = "disconnected" }: DisconnectOptions = {},
 ): Promise<void> {
-  const stored = await getWorkspaceConfig().apps.storedFor();
+  const stored = await apps.storedFor();
   for (const name of new Set([app, ...stored.filter(isOf(app))])) {
-    await clearStored(name);
+    await clearStored(apps, name);
   }
-  await appChanged(app, { event });
+  await appChanged(apps, app, { event });
 }
 
 /** Whether a name is the one given, or a way of it where that is an app's. */
@@ -469,9 +408,9 @@ function isOf(removed: string): (name: string) => boolean {
  *
  * Answers the slugs it cleared something for, with how many names each had.
  */
-export async function forgetRemovedApps(): Promise<
-  { count: number; slug: string }[]
-> {
+export async function forgetRemovedApps(
+  apps: WorkspaceAppsConfig,
+): Promise<{ count: number; slug: string }[]> {
   const before = await unhandledRemovals();
   if (before.removals.length === 0 && !before.isFirstLook) {
     return [];
@@ -485,7 +424,7 @@ export async function forgetRemovedApps(): Promise<
     throw error;
   }
   const { isFirstLook, removals } = await unhandledRemovals();
-  const stored = await getWorkspaceConfig().apps.storedFor();
+  const stored = await apps.storedFor();
   const handled: AppRemoval[] = [];
   const cleared: { count: number; slug: string }[] = [];
   const failures: unknown[] = [];
@@ -498,11 +437,11 @@ export async function forgetRemovedApps(): Promise<
         // again, and given a key, while the ones before it were.
         if (
           (await hasApp(slug)) &&
-          (isFirstLook || !(await givenBefore(name, removal.at)))
+          (isFirstLook || !(await givenBefore(apps, name, removal.at)))
         ) {
           continue;
         }
-        await clearStored(name);
+        await clearStored(apps, name);
         count += 1;
       }
       handled.push(removal);
@@ -516,8 +455,8 @@ export async function forgetRemovedApps(): Promise<
   }
   await markRemovalsHandled(handled);
   await dropWaysLeftBehind();
-  for (const { slug } of cleared) {
-    await appChanged(slug);
+  if (cleared.length > 0) {
+    appListChanged();
   }
   if (failures.length > 0) {
     throw failures[0];
@@ -530,8 +469,11 @@ export async function forgetRemovedApps(): Promise<
  * when it was saved, and a sign-in by when it connected the app. False where
  * anything has no date.
  */
-async function givenBefore(name: string, at: Date): Promise<boolean> {
-  const { apps } = getWorkspaceConfig();
+async function givenBefore(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
+  name: string,
+  at: Date,
+): Promise<boolean> {
   const connectedAt = (await apps.connections.get(name))?.connectedAt;
   const dates = (await apps.getCredentials(name)).map(({ savedAt }) => savedAt);
   if (dates.length === 0 || connectedAt !== undefined) {
@@ -540,11 +482,24 @@ async function givenBefore(name: string, at: Date): Promise<boolean> {
   return dates.every((date) => date !== undefined && date < at.getTime());
 }
 
-/** Takes away what this computer stores under a name, and what it published of it. */
-async function clearStored(name: string): Promise<void> {
-  const { apps, deviceId } = getWorkspaceConfig();
-  await apps.forget(name);
-  await unpublishSignIn(deviceId, name);
+/**
+ * Takes away what this computer stores under a name, and what it published of
+ * it. A sign-in under way ends with nothing kept, and a test or a call, begun
+ * before or meanwhile, says nothing of the app once it ends.
+ */
+async function clearStored(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "forget">,
+  name: string,
+): Promise<void> {
+  const { deviceId } = workspacePlaces();
+  endPendingSignIn(name);
+  noteSignInReplaced(name);
+  try {
+    await apps.forget(name);
+  } finally {
+    noteSignInReplaced(name);
+  }
+  await unpublishSignIn(apps, deviceId, name);
 }
 
 /**
@@ -553,9 +508,11 @@ async function clearStored(name: string): Promise<void> {
  * first look has ended.
  */
 export async function forgetAppsAsRemoved({
+  apps,
   onError,
   onForgot,
 }: {
+  apps: WorkspaceAppsConfig;
   onError: (error: unknown) => void;
   onForgot: (forgot: { count: number; slug: string }[]) => void;
 }): Promise<void> {
@@ -563,7 +520,7 @@ export async function forgetAppsAsRemoved({
   const look = () => {
     looking = looking
       .then(async () => {
-        const forgot = await forgetRemovedApps();
+        const forgot = await forgetRemovedApps(apps);
         if (forgot.length > 0) {
           onForgot(forgot);
         }
@@ -581,21 +538,21 @@ export async function forgetAppsAsRemoved({
  * app of its kind starts with.
  */
 export async function recordStepsTaken(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   manifest: AppManifest,
   texts: readonly string[],
 ): Promise<void> {
-  const { apps } = getWorkspaceConfig();
-  const current = await apps.connections.get(slug);
-  const known = current?.stepsTaken ?? [];
-  const added = texts.filter((text) => !known.includes(text));
-  if (added.length === 0) {
-    return;
-  }
-  await apps.connections.set(slug, {
-    ...(current ?? { status: startingStatus(manifest) }),
-    stepsTaken: [...known, ...added],
-    updatedAt: Date.now(),
+  await apps.connections.change(slug, (current) => {
+    const known = current?.stepsTaken ?? [];
+    const added = texts.filter((text) => !known.includes(text));
+    return added.length === 0
+      ? undefined
+      : {
+          ...(current ?? { status: startingStatus(manifest) }),
+          stepsTaken: [...known, ...added],
+          updatedAt: Date.now(),
+        };
   });
 }
 
@@ -608,6 +565,7 @@ export async function recordStepsTaken(
  * under the name of a further way is its app's, which has the one site.
  */
 export async function recordSiteSeen(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   {
     by,
@@ -624,7 +582,7 @@ export async function recordSiteSeen(
   const { app, way } = splitWay(slug);
   const base = way === undefined ? undefined : await loadApp(app);
   if (base?.isOk()) {
-    return recordSiteSeen(app, {
+    return recordSiteSeen(apps, app, {
       by,
       manifest: base.value.manifest,
       manifestHash: base.value.manifestHash,
@@ -633,27 +591,27 @@ export async function recordSiteSeen(
   }
   const site = { at: Date.now(), by, state };
   if (manifest.type === "web") {
-    const was = await readConnection(slug);
     return state === "signed-in"
-      ? recordConnection(slug, {
+      ? recordConnection(apps, slug, (current) => ({
           // Signed in again since, perhaps as someone else.
-          ...(was?.status === "connected" ? {} : { account: undefined }),
+          ...(current?.status === "connected" ? {} : { account: undefined }),
           connectedAt: Date.now(),
           manifestHash,
           ...(by === "chat" ? { seenSignedIn: true } : {}),
           site,
           status: "connected",
-        })
-      : recordConnection(slug, { site, status: "needs-sign-in" });
+        }))
+      : recordConnection(apps, slug, { site, status: "needs-sign-in" });
   }
-  const current = await readConnection(slug);
-  const next: AppConnection = {
-    ...(current ?? { status: startingStatus(manifest) }),
-    site,
-    updatedAt: Date.now(),
-  };
-  await getWorkspaceConfig().apps.connections.set(slug, next);
-  await appChanged(slug);
+  const next = await apps.connections.change(
+    slug,
+    (current): AppConnection => ({
+      ...(current ?? { status: startingStatus(manifest) }),
+      site,
+      updatedAt: Date.now(),
+    }),
+  );
+  appListChanged();
   return next;
 }
 
@@ -682,31 +640,34 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
  * has no connection record for is taken back, which an earlier build's
  * disconnect left there.
  */
-export async function publishAppSignIns(): Promise<void> {
-  const config = getWorkspaceConfig();
-  for (const slug of await signInsPublishedBy(config.deviceId)) {
-    await unpublishSignIn(config.deviceId, slug);
+export async function publishAppSignIns(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<void> {
+  const places = workspacePlaces();
+  for (const slug of await signInsPublishedBy(places.deviceId)) {
+    await unpublishSignIn(apps, places.deviceId, slug);
   }
-  const connections = await config.apps.connections.list();
-  const { apps } = await listApps();
-  for (const app of await withWays(apps)) {
-    const connection = repinConnection(app, connections[app.slug]);
-    if (connection === undefined) {
-      continue;
+  const connections = await apps.connections.list();
+  const { apps: present } = await listApps();
+  for (const app of await withWays(present)) {
+    let connection = connections[app.slug];
+    if (repinConnection(app, connection) !== undefined) {
+      connection = await apps.connections.change(app.slug, (current) =>
+        repinConnection(app, current),
+      );
+      appListChanged();
     }
-    if (connection !== connections[app.slug]) {
-      await config.apps.connections.set(app.slug, connection);
-      await appChanged(app.slug);
+    if (connection !== undefined) {
+      await publishStanding(app.slug, connection);
     }
-    await publishStanding(app.slug, connection);
   }
 }
 
 /**
  * A connected app's record moved onto its manifest's digest, where it holds
  * the digest an earlier build took of the same setup
- * (`earlierManifestHashes`). Any other record comes back as it was: one
- * pinned to a setup edited since stays stale.
+ * (`earlierManifestHashes`), or undefined for any other: one pinned to a
+ * setup edited since stays stale.
  */
 function repinConnection(
   app: { manifest: AppManifest; manifestHash: string },
@@ -717,7 +678,7 @@ function repinConnection(
     connection.manifestHash !== app.manifestHash &&
     earlierManifestHashes(app.manifest).includes(connection.manifestHash)
     ? { ...connection, manifestHash: app.manifestHash }
-    : connection;
+    : undefined;
 }
 
 /**
@@ -732,7 +693,7 @@ async function publishStanding(
   if (appSlug.success && (await isLocalApp(appSlug.data))) {
     return;
   }
-  await publishSignIn(getWorkspaceConfig().deviceId, slug, {
+  await publishSignIn(workspacePlaces().deviceId, slug, {
     ...(connection.account === undefined
       ? {}
       : { account: connection.account }),

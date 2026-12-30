@@ -25,9 +25,9 @@ import {
   pythonLayerEnv,
   skillPythonToRun,
 } from "../skill-environments";
-import { venvPython } from "../uv";
+import { venvPython, venvSitePackages } from "../uv";
 import { pythonToRun } from "../venv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand, type RunProgram } from "./pipe-stage";
@@ -151,6 +151,13 @@ async function runNativePython(
     await linkPythonRuntime(venv, chatId);
   }
   const base = bare ? pythonBaseDir() : undefined;
+  // What goes behind the interpreter's own packages: the layer, or for a
+  // skill's environment with none, the base packages, which nothing links
+  // into it. A layered `.venv` brings them by its own `.pth`.
+  const behind =
+    skill.layer === undefined
+      ? skill.venv && pythonBaseDir()
+      : venvSitePackages(skill.layer);
   // `-I` and `-E` have Python ignore every `PYTHON*` variable, the command's
   // own `PYTHONPATH` with the shell's. Where the command puts something
   // there, it does the ignoring itself: the shell's variables are left out
@@ -159,7 +166,7 @@ async function runNativePython(
   const isolation = withoutEnvironmentFlags(finalArgs);
   const isolates =
     isolation.ignoresEnvironment &&
-    (instrument !== undefined || base !== undefined || Boolean(skill.layer));
+    (instrument !== undefined || base !== undefined || behind !== undefined);
   const shellEnv = isolates
     ? Object.fromEntries(
         Object.entries(env).filter(
@@ -196,7 +203,7 @@ async function runNativePython(
         // site-packages), as a virtualenv reads none.
         env: {
           // `node` on the PATH is the app, which runs as Node only with these.
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...shellEnv,
           ...(skill.venv
             ? {
@@ -211,7 +218,7 @@ async function runNativePython(
           ...(pythonPath === undefined ? {} : { PYTHONPATH: pythonPath }),
           // Last, and handed what `PYTHONPATH` now holds, so a skill's layer
           // goes in front of the base set rather than over it.
-          ...(skill.layer && pythonLayerEnv(skill.layer, pythonPath)),
+          ...(behind !== undefined && pythonLayerEnv(behind, pythonPath)),
         },
       },
       (result) => ({

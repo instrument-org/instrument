@@ -1,34 +1,36 @@
 import type { Protocol } from "devtools-protocol";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
-import { type NativeImage, nativeImage, type WebContents } from "electron";
+import { type NativeImage, type WebContents } from "electron";
 
 import {
-  type BrowserTargetId,
+  type Bitmap,
   CdpCommandTimeoutError,
   type CdpMethod,
   isKnownCdpMethod,
   runningScriptAskedFor,
   scriptStillRunningMessage,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { noop } from "radashi";
 
 import type { BrowserEntry } from "./entry";
 
 import { sendingAgentKeys, sendingAgentMouse } from "./agent-input";
-import { showAgentCommand, withoutAgentPointer } from "./agent-pointer";
+import { keepMenuClosed, noteRefusedPicker } from "./agent-pickers";
+import {
+  hideAgentPointer,
+  showAgentCommand,
+  withoutAgentPointer,
+} from "./agent-pointer";
 import { guests } from "./guest-registry";
 import { answerAgentDialog, noteAgentLeaving } from "./page-dialogs";
+import { capturedPixels } from "../lib/captured-pixels";
 import { captureFrame, FrameNotDrawnError } from "./capture-frame";
 import {
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
 } from "./device-metrics";
 import { applyDownloadBehavior } from "./downloads";
-import {
-  captureClip,
-  documentClip,
-  type ImageCodec,
-} from "./element-screenshot";
 import { whileEmbedderComposites } from "./embedder-draw";
 import {
   clearGuestSurface,
@@ -43,7 +45,6 @@ import {
   typeWithoutFocus,
   withTypedCharacter,
 } from "./keyboard-without-focus";
-import { handlePrintToPDF } from "./print-to-pdf";
 import {
   forgetRunningScript,
   keepRunningScript,
@@ -51,7 +52,6 @@ import {
   runningScript,
   ScriptStillRunningError,
 } from "./running-scripts";
-import { startScreencast, stopScreencast } from "./screencast";
 
 // CDP commands that put text or key events into the page. Chromium routes
 // keyboard input to the widget that holds keyboard focus, not to the
@@ -248,8 +248,8 @@ export const MAIN_OVERRIDES: {
   // host window's content area to match the emulated viewport. Electron has no
   // implementation of this command, and we must not resize the Studio window.
   // agent-browser calls it as best-effort after Emulation.setDeviceMetricsOverride
-  // (which does work); the screencast path it is intended to align doesn't apply
-  // to our capturePage-based emulated screencast. Stub it out silently.
+  // (which does work), to align a screencast, which no tab here has. Stub it
+  // out silently.
   "Browser.setContentsSize": () => ({}),
 
   // Electron does not support CDP browser context management. Track the
@@ -296,74 +296,22 @@ export const MAIN_OVERRIDES: {
     return {};
   },
 
-  "Page.captureScreenshot": async ({
-    entry,
-    forward,
-    params,
-    send,
-    targetId,
-  }) => {
+  // A capture of the viewport, or of a clip larger than it, is the
+  // workspace's to make (`answerCapture`): main gives it the frame
+  // (`captureViewportFrame`) and, a piece at a time, the clips, which it
+  // joins. A clip is the debugger's to take as asked, with the agent's
+  // pointer hidden, which a held capture has hidden already.
+  "Page.captureScreenshot": async ({ entry, forward, params }) => {
     const p = (params ?? {}) as Protocol.Page.CaptureScreenshotRequest;
-    // agent-browser asks for an element (a selector or a ref) and for the
-    // whole page (`--full`) the same way: beyond the viewport, with a clip in
-    // document coordinates. Either is taken a viewport's worth at a time,
-    // since the `<webview>` guest's compositor surface is pinned to the
-    // viewport and Chromium fills a larger clip by repeating the first
-    // viewport's worth.
-    if (p.captureBeyondViewport === true) {
-      // The debugger's answer, typed by the protocol rather than checked.
-      const metrics = (await send(
-        "Page.getLayoutMetrics",
-        {},
-      )) as Partial<Protocol.Page.GetLayoutMetricsResponse>;
-      const viewport = metrics.cssLayoutViewport;
-      const clip =
-        p.clip ??
-        (metrics.cssContentSize && documentClip(metrics.cssContentSize));
-      if (!clip || !viewport) {
-        throw new Error(
-          "The page did not report its size, so nothing beyond the viewport could be captured. Capture the viewport with `agent-browser screenshot`, or export the page with `agent-browser pdf <path>`.",
-        );
-      }
-      // A long page is many captures, each of which the guest has to draw:
-      // counted on the entry so it is not put to sleep between two of them.
-      entry.capturesRunning += 1;
-      try {
-        return await withoutAgentPointer(entry, () =>
-          captureClip({
-            codec: nativeImageCodec,
-            pageZoom: entry.webContents?.getZoomFactor(),
-            request: { ...p, clip },
-            send: (request) => send("Page.captureScreenshot", request),
-            viewport,
-          }),
-        );
-      } finally {
-        entry.capturesRunning -= 1;
-      }
-    }
-    // A clip within the viewport is the debugger's to take as asked.
-    if (p.clip) {
-      return await withoutAgentPointer(entry, forward);
-    }
-    // Plain viewport capture (no clip) -- the shape the recorder polls at 10fps and
-    // `screenshot` uses. capturePage reads the paint-host guest's live surface,
-    // which the debugger's fromSurface screenshot can't when the window is
-    // occluded.
-    try {
-      return await withoutAgentPointer(entry, () =>
-        captureViewportScreenshot(entry, p),
+    if (!p.clip) {
+      throw new Error(
+        "Main takes a capture of the viewport as the frame's pixels (`capture.frame`), not as Page.captureScreenshot",
       );
-    } catch (error) {
-      log.error(
-        `sendCommand error targetId=${targetId} method=Page.captureScreenshot error=${String(error)}`,
-      );
-      throw error;
     }
+    return entry.captureHolds.size > 0
+      ? await forward()
+      : await withoutAgentPointer(entry, forward);
   },
-
-  "Page.printToPDF": ({ entry, params }) =>
-    withoutAgentPointer(entry, () => handlePrintToPDF(entry, params)),
 
   // A guest's debugger answers Page.reload by reloading the app window that
   // embeds it, which takes every tab and the guest itself with it. The guest's
@@ -388,30 +336,6 @@ export const MAIN_OVERRIDES: {
     }
     return {};
   },
-
-  // screencastFrameAck is a flow-control signal back to the browser; since
-  // we drive the capture loop ourselves we can silently acknowledge it.
-  "Page.screencastFrameAck": () => ({}),
-
-  // Electron's debugger does not expose Page.startScreencast / stopScreencast.
-  // Emulate them by polling webContents.capturePage() and emitting synthetic
-  // Page.screencastFrame events into the event listener set.
-  "Page.startScreencast": ({ entry, params }) => {
-    const p = (params ?? {}) as Protocol.Page.StartScreencastRequest;
-    startScreencast({
-      entry,
-      format: p.format ?? "jpeg",
-      maxHeight: p.maxHeight ?? 720,
-      maxWidth: p.maxWidth ?? 1280,
-      quality: p.quality ?? 80,
-    });
-    return {};
-  },
-
-  "Page.stopScreencast": ({ entry }) => {
-    stopScreencast(entry);
-    return {};
-  },
 };
 
 /**
@@ -432,6 +356,10 @@ export const MAIN_REFUSALS: { [M in CdpMethod]?: string } = {
   // The person uses the same tab, and a frozen page stays frozen for them.
   "Page.setWebLifecycleState":
     "A tab in this browser is shared with the person using the app, so it cannot be frozen.",
+
+  // Electron's debugger has no screencast.
+  "Page.startScreencast":
+    "A tab in this browser cannot be recorded or streamed as video. Take a screenshot instead.",
 };
 
 /** Commands already reported as missing from the table, so each is logged once. */
@@ -507,22 +435,34 @@ async function forwardToDebugger({
   // moved is refused. That is the last thing asked of the page before the
   // press, so the page has the least time to move between the two: the
   // agent's pointer, which asks the page to draw the press, is shown first.
-  let press: null | { at: number; context: string } = null;
+  let press: null | { at: number; context: string; menuKept: boolean } = null;
   // Whether the agent's pointer has already been shown this command.
   let pointerShown = false;
   if (method === "Input.dispatchMouseEvent" && isPress(params)) {
-    const context = await describePress(
-      entry,
-      params,
-      frameSession,
-      describeHost,
-    );
+    const point = byAgent ? pointOf(params) : undefined;
+    const [context, menuKept] = await Promise.all([
+      describePress(entry, params, frameSession, describeHost),
+      point !== undefined &&
+        keepMenuClosedUnderPress(entry, point, frameSession),
+    ]);
     if (byAgent) {
       await showAgentCommand(entry, method, params, frameSession);
       pointerShown = true;
     }
     await refusePressOnMovedElement(entry, params, frameSession);
-    press = { at: Date.now(), context };
+    press = { at: Date.now(), context, menuKept };
+  }
+
+  // A tap reaches the page as a press too, once its touch ends.
+  const touched =
+    byAgent && method === "Input.dispatchTouchEvent"
+      ? touchPointOf(params)
+      : undefined;
+  if (
+    touched &&
+    (await keepMenuClosedUnderPress(entry, touched, frameSession))
+  ) {
+    noteRefusedPicker(entry, "menu");
   }
 
   // The session the command goes out on: a frame's own when typing is aimed
@@ -670,6 +610,9 @@ async function forwardToDebugger({
       log.info(
         `agent press targetId=${targetId} ${press.context} ack=${Date.now() - press.at}ms`,
       );
+      if (press.menuKept) {
+        noteRefusedPicker(entry, "menu");
+      }
     }
     // agent-browser presses the point it read from an element's content
     // quads, after waiting in the page for the element to hold still and
@@ -708,29 +651,36 @@ async function forwardToDebugger({
   }
 }
 
-// Serve a viewport Page.captureScreenshot from webContents.capturePage instead
-// of the debugger. capturePage reads the paint-host guest's surface directly.
-// Neither path forces a frame on its own when the Studio window is covered or
-// minimized: a page navigated to in that state has never drawn, so both wait
-// on a frame that never comes, which the forced draw is for. Throws fast on an
-// empty frame and at the deadline, so the recorder skips a frame rather than
-// the caller hanging.
-async function captureViewportScreenshot(
+/**
+ * What the guest shows now, as its pixels, for a capture of the viewport,
+ * which the workspace encodes. Taken from webContents.capturePage rather
+ * than the debugger: capturePage reads the paint-host guest's surface
+ * directly. Neither path forces a frame on its own when the Studio window is
+ * covered or minimized: a page navigated to in that state has never drawn,
+ * so both wait on a frame that never comes, which the forced draw is for.
+ * Throws fast on an empty frame and at the deadline, so the caller never
+ * hangs.
+ */
+export async function captureViewportFrame(
   entry: BrowserEntry,
-  p: Protocol.Page.CaptureScreenshotRequest,
-): Promise<Protocol.Page.CaptureScreenshotResponse> {
+): Promise<Bitmap> {
   const wc = entry.webContents;
   if (!wc || wc.isDestroyed()) {
     throw new Error("webContents unavailable");
   }
   let image: NativeImage;
   try {
-    image = await captureFrame(wc, {
-      deadlineMs: 5000,
-      forceDraw: true,
-      rejectEmpty: true,
-    });
+    image = await withoutAgentPointer(entry, () =>
+      captureFrame(wc, {
+        deadlineMs: 5000,
+        forceDraw: true,
+        rejectEmpty: true,
+      }),
+    );
   } catch (error) {
+    log.error(
+      `capture error targetId=${entry.targetId} frame error=${String(error)}`,
+    );
     if (error instanceof FrameNotDrawnError) {
       throw new Error(`${error.message}. ${SCREENSHOT_NOT_DRAWN}`, {
         cause: error,
@@ -738,24 +688,47 @@ async function captureViewportScreenshot(
     }
     throw error;
   }
-  const data =
-    p.format === "jpeg"
-      ? image.toJPEG(p.quality ?? 80).toString("base64")
-      : image.toPNG().toString("base64");
-  return { data };
+  const { bitmap, height, width } = capturedPixels(image);
+  return { data: bitmap, height, width };
 }
 
-/** Reads and writes the pieces of a capture beyond the viewport with Electron's own image type. */
-const nativeImageCodec: ImageCodec = {
-  decode: (png) => {
-    const image = nativeImage.createFromBuffer(png);
-    return { data: image.toBitmap(), ...image.getSize() };
-  },
-  encode: ({ data, height, width }, format, quality) => {
-    const image = nativeImage.createFromBitmap(data, { height, width });
-    return format === "jpeg" ? image.toJPEG(quality ?? 80) : image.toPNG();
-  },
-};
+let lastHold = 0;
+
+/** What each held guest's agent pointer comes back with once its last hold is let go (`holdCapture`). */
+const pointerHeld = new WeakMap<BrowserEntry, Promise<() => void>>();
+
+/**
+ * Holds a guest for a capture taken a piece at a time: kept on the entry, so
+ * it is not put to sleep between two pieces, and with the agent's pointer
+ * hidden until `releaseCapture` lets go of its last hold. `attachment` is that
+ * of the agent taking it. Answers the hold, and the page's zoom, which the
+ * pieces are measured under.
+ */
+export async function holdCapture(
+  entry: BrowserEntry,
+  attachment: string,
+): Promise<{ hold: number; pageZoom: number }> {
+  const hold = ++lastHold;
+  entry.captureHolds.set(hold, attachment);
+  const hidden = pointerHeld.get(entry) ?? hideAgentPointer(entry);
+  pointerHeld.set(entry, hidden);
+  await hidden;
+  return { hold, pageZoom: entry.webContents?.getZoomFactor() ?? 1 };
+}
+
+/** Lets go of a hold `holdCapture` took, unless it was let go of before; the last one brings the agent's pointer back. */
+export function releaseCapture(entry: BrowserEntry, hold: number): void {
+  if (!entry.captureHolds.delete(hold)) {
+    return;
+  }
+  if (entry.captureHolds.size === 0) {
+    const hidden = pointerHeld.get(entry);
+    pointerHeld.delete(entry);
+    void hidden?.then((unhide) => {
+      unhide();
+    });
+  }
+}
 
 // Electron's debugger does not implement the Browser domain. agent-browser
 // probes Browser.getWindowForTarget to discover window dimensions; return
@@ -802,6 +775,18 @@ function pointOf(params: unknown): Point | undefined {
   }
   const { x, y } = params;
   return typeof x === "number" && typeof y === "number" ? { x, y } : undefined;
+}
+
+/** Where a touch command puts a finger down, when it does. */
+function touchPointOf(params: unknown): Point | undefined {
+  return typeof params === "object" &&
+    params !== null &&
+    "type" in params &&
+    params.type === "touchStart" &&
+    "touchPoints" in params &&
+    Array.isArray(params.touchPoints)
+    ? pointOf(params.touchPoints[0])
+    : undefined;
 }
 
 function isPress(params: unknown): boolean {
@@ -1092,6 +1077,28 @@ async function describePress(
     describeHost(entry.targetId).catch(() => "host=unknown"),
   ]);
   return [`at=${x},${y}`, what, host].filter(Boolean).join(" ");
+}
+
+/**
+ * Keeps a dropdown's menu closed for the press about to be sent, and answers
+ * whether there is one under it. A page that cannot say is pressed anyway.
+ */
+async function keepMenuClosedUnderPress(
+  entry: BrowserEntry,
+  point: Point,
+  frameSession: string | undefined,
+): Promise<boolean> {
+  const wc = entry.webContents;
+  if (!wc) {
+    return false;
+  }
+  return withinGuestProbeTimeout(
+    keepMenuClosed(
+      (method, sent) => sendToDebugger(wc, method, sent, frameSession),
+      point,
+    ).catch(() => false),
+    () => false,
+  );
 }
 
 /**

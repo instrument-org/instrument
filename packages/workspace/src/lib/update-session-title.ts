@@ -4,7 +4,7 @@ import { cappedTitle } from "./folder-name";
 import { ChatWrites } from "./chat-writes";
 import { isUntitledChatSessionTitle } from "./generate-session-title";
 import { ChatReads } from "./chat-reads";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 export async function updateSessionTitle({
   expectedCurrentTitle,
@@ -39,7 +39,7 @@ export async function updateSessionTitle({
     },
   });
   if (renameResult.isErr()) {
-    getWorkspaceConfig().captureException(renameResult.error);
+    report(renameResult.error);
     return false;
   }
   return true;

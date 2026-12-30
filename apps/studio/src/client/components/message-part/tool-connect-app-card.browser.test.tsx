@@ -40,44 +40,53 @@ const APPS = [
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allow: mutation(() => Promise.resolve()),
-      cancelOAuth: mutation(() => Promise.resolve()),
-      dismiss: mutation(() => Promise.resolve()),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", () =>
-          Promise.resolve({
-            apps: APPS.map(([slug, name, type]) => ({
-              authKind: "oauth",
-              connection: { status: "needs-sign-in", updatedAt: 1 },
-              credentialOrigin: `https://${slug}.example.com`,
-              hasCredential: false,
-              keys: [{ isSaved: false }],
-              look: { color: "#007fc3", isChosen: false },
-              name,
-              ...(type === "web"
-                ? { signIn: `https://${slug}.example.com/login` }
-                : {}),
-              site: `https://${slug}.example.com`,
-              slug,
-              status: "needs-sign-in",
-              type,
-            })),
-          }),
-        ),
       },
       markWebSignedIn: mutation(mocks.markWebSignedIn),
-      setCredential: mutation(() => Promise.resolve()),
-      startOAuth: mutation(() =>
-        Promise.resolve({ status: "started", url: "https://login.example" }),
-      ),
       startWebSignIn: mutation(() => Promise.resolve()),
     },
-    grokAccount: {
-      live: { status: query("grok", () => Promise.resolve({ accounts: [] })) },
-    },
-    providerConfig: {
-      live: { disabled: query("disabled", () => Promise.resolve([])) },
+    workspace: {
+      apps: {
+        cancelOAuth: mutation(() => Promise.resolve()),
+        startOAuth: mutation(() =>
+          Promise.resolve({ status: "started", url: "https://login.example" }),
+        ),
+        live: {
+          list: query("apps", () =>
+            Promise.resolve({
+              apps: APPS.map(([slug, name, type]) => ({
+                authKind: "oauth",
+                connection: { status: "needs-sign-in", updatedAt: 1 },
+                credentialOrigin: `https://${slug}.example.com`,
+                hasCredential: false,
+                keys: [{ isSaved: false }],
+                look: { color: "#007fc3", isChosen: false },
+                name,
+                ...(type === "web"
+                  ? { signIn: `https://${slug}.example.com/login` }
+                  : {}),
+                site: `https://${slug}.example.com`,
+                slug,
+                status: "needs-sign-in",
+                type,
+              })),
+            }),
+          ),
+        },
+        setCredential: mutation(() => Promise.resolve()),
+        allow: mutation(() => Promise.resolve()),
+        dismiss: mutation(() => Promise.resolve()),
+      },
+
+      grokAccount: {
+        live: {
+          status: query("grok", () => Promise.resolve({ accounts: [] })),
+        },
+      },
+      providerConfig: {
+        live: { disabled: query("disabled", () => Promise.resolve([])) },
+      },
     },
     utils: {
       browserOpenTarget: {

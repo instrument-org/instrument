@@ -7,15 +7,16 @@ import { chatDir, sessionOfChat } from "../record-folders";
 import { actsIn } from "../tab-activity";
 import { isWorking } from "./activity";
 import { listChildTasks } from "./children";
-import { chatPageTabs } from "./chat-page-tabs";
+import { chatPageTabs, type ChatTabsOptions } from "./chat-page-tabs";
 import { confirmPendingUse, hasPendingUse } from "./person-used-tabs";
+import { type Workspace } from "../workspace";
 
 export {
-  agentTabIdOf,
   type ChatPageTab,
   chatPageTabs,
   type ChatTabs,
   chatTabs,
+  type ChatTabsOptions,
   openedTabId,
   pageTabNamed,
 } from "./chat-page-tabs";
@@ -113,8 +114,10 @@ export async function takeClosedTabs(
  * first: who is at work in it, by the id agents name it by. Free while
  * nothing has driven the tab.
  */
-export function workingIn(tabId: string) {
-  return actsIn(tabId).filter((act) => isWorkingNow(act));
+export function workingIn(workspace: Workspace, tabId: string) {
+  return actsIn(tabId).filter(({ chatId, sessionId }) =>
+    isWorking(workspace, chatId, sessionId),
+  );
 }
 
 /** A task at work in a tab: by its handle, its session and its title. */
@@ -130,17 +133,22 @@ interface TabHolder {
  * using a page before it closes or replaces it, and a task tell its own
  * work from another's.
  */
-export async function tabHolders(
-  chatId: ChatId,
-): Promise<Map<string, TabHolder>> {
+export async function tabHolders({
+  browser,
+  chatId,
+  tabHost,
+  workspace,
+}: ChatTabsOptions & {
+  workspace: Workspace;
+}): Promise<Map<string, TabHolder>> {
   const holders = new Map<string, TabHolder>();
   const working = await listChildTasks(chatId, (id) =>
-    isWorkingNow({ chatId, sessionId: id }),
+    isWorking(workspace, chatId, id),
   );
   if (working.length === 0) {
     return holders;
   }
-  const tabs = await chatPageTabs(chatId);
+  const tabs = await chatPageTabs({ browser, chatId, tabHost });
   for (const tab of tabs ?? []) {
     const holder = actsIn(tab.id)
       .map((act) => working.find((task) => task.id === act.sessionId))
@@ -155,19 +163,4 @@ export async function tabHolders(
     }
   }
   return holders;
-}
-
-/** Whether a session is working, or false where no workspace is running to ask. */
-export function isWorkingNow({
-  chatId,
-  sessionId,
-}: {
-  chatId: ChatId;
-  sessionId: Parameters<typeof isWorking>[1];
-}): boolean {
-  try {
-    return isWorking(chatId, sessionId);
-  } catch {
-    return false;
-  }
 }

@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   answerLocationInChat,
   locationLevel,
@@ -18,6 +17,7 @@ import {
   resetPermissionSettings,
   updatePermissionSettings,
 } from "./rules";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const chat = ChatIdSchema.parse("chat-a");
 const other = ChatIdSchema.parse("chat-b");
@@ -26,8 +26,7 @@ let file = "";
 beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "location-perms-"));
   const machineDir = `${rootDir}-machine`;
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
   });

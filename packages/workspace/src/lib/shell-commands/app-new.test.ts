@@ -1,4 +1,5 @@
 // turn end: packages/directory/services/**
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -15,9 +16,11 @@ import { createMemoryAppsConfig } from "../apps/memory-config";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { findAppIcon, setAppIcon } from "../apps/icon";
 import { loadApp, readAppGuide, removeApp } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // The checks that ask a server or a registry answer "can't tell" unless a
 // case says otherwise, so no test reaches the network.
@@ -28,14 +31,15 @@ vi.mock("../apps/preflight", () => ({
 
 const chatId = ChatIdSchema.parse("app-new-task");
 const CHAT_FOLDER = "/Users/me/chat";
-const apps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let personData: PersonData = {};
 
 beforeEach(() => {
   knowChat(chatId);
 });
 
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+  apps = createMemoryAppsConfig();
 });
 
 async function app(...args: string[]) {
@@ -46,6 +50,7 @@ async function appWithStdin(stdin: string | undefined, ...args: string[]) {
   return createAppCommand({
     chatId,
     role: "chat",
+    services: createMockServices({ models: NO_MODELS, apps, personData }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -758,13 +763,10 @@ describe("app new with a key already stored", () => {
   // needs. Sending the agent back to connect_app is how one wrong placement
   // turned into four trips to the card.
   it("says to test the stored key rather than ask for it again", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          "stored-key": { origin: "https://api.wakatime.com", value: "k3y" },
-        },
-      }),
+    apps = createMemoryAppsConfig({
+      credentials: {
+        "stored-key": { origin: "https://api.wakatime.com", value: "k3y" },
+      },
     });
 
     const result = await newApiApp("stored-key", "--auth", "basic", "--force");
@@ -780,13 +782,10 @@ describe("app new with a key already stored", () => {
   // The manifest is the agent's to write, so a key reused against whatever
   // base URL it names would go wherever the agent points it.
   it("asks the user again when the manifest points the key at another origin", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          "moved-key": { origin: "https://api.wakatime.com", value: "k3y" },
-        },
-      }),
+    apps = createMemoryAppsConfig({
+      credentials: {
+        "moved-key": { origin: "https://api.wakatime.com", value: "k3y" },
+      },
     });
 
     const result = await app(
@@ -823,6 +822,7 @@ describe("app icon", () => {
     return createAppCommand({
       chatId,
       role: "chat",
+      services: createMockServices({ models: NO_MODELS, apps, personData }),
       sessionId: StoreId.newSessionId(),
     }).execute(
       ["icon", slug, file],
@@ -922,10 +922,7 @@ describe("app new --web", () => {
   });
 
   it("says to ask at once, and lists it so, where the browser keeps nothing for the site", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browserHasSiteData: () => Promise.resolve(false),
-    });
+    personData = { browserHasSiteData: () => Promise.resolve(false) };
     try {
       const result = await app(
         "new",
@@ -945,9 +942,11 @@ describe("app new --web", () => {
       expect((await app("list")).stdout).toContain(
         "not signed in on this computer. Instrument's browser has no cookies or site data for zoom.us yet",
       );
+      expect((await app("test", "zoom-site")).stdout).toContain(
+        "so the user is not signed in there: ask with connect_app now",
+      );
     } finally {
-      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
-      setWorkspaceConfig(rest);
+      personData = {};
     }
   });
 
@@ -975,11 +974,11 @@ describe("app new --web", () => {
   it("refuses a call, saying how a web app is worked", async () => {
     await app("new", "zoom-call", "--name", "Zoom", "--web", "https://zoom.us");
     const { manifestHash } = (await loadApp("zoom-call"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("zoom-call", {
+    await apps.connections.change("zoom-call", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const result = await app("call", "zoom-call", "list_meetings");
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatchInlineSnapshot(`
@@ -1314,20 +1313,21 @@ describe("app account", () => {
     );
 
     // Connected, it can be asked who it is signed in as now.
-    await getWorkspaceConfig().apps.connections.set("notion", {
-      manifestHash: (await appOf("notion")).manifestHash,
+    const manifestHash = (await appOf("notion")).manifestHash;
+    await apps.connections.change("notion", () => ({
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const named = await app("account", "notion-2", "Acme");
     expect(named.stdout).toMatchInlineSnapshot(`
-      "notion-2 is Notion 2 (Acme) wherever it appears now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
+      "notion-2 shows as Notion · Acme now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
       "
     `);
 
     await app("account", "notion", "Personal");
     expect((await app("account", "notion-2", "Acme Inc")).stdout).toBe(
-      "notion-2 is Notion 2 (Acme Inc) wherever it appears now.\n",
+      "notion-2 shows as Notion · Acme Inc now.\n",
     );
     // A request naming only the service may mean either, which its guide says.
     expect((await app("guide", "notion")).stderr).toContain(
@@ -1366,12 +1366,13 @@ describe("app account", () => {
     );
     // Connected by the person's Connect on its site, as no chat named it.
     const site = { at: 1, by: "person", state: "signed-in" } as const;
-    await getWorkspaceConfig().apps.connections.set("gmail-work", {
-      manifestHash: (await appOf("gmail-work")).manifestHash,
+    const manifestHash = (await appOf("gmail-work")).manifestHash;
+    await apps.connections.change("gmail-work", () => ({
+      manifestHash,
       site,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const named = await app("account", "gmail-work", "name@example.com");
     const after = await appOf("gmail-work");
@@ -1380,9 +1381,7 @@ describe("app account", () => {
       "gmail-work is Gmail (name@example.com) wherever it appears now. It opens at https://mail.google.com/mail/?authuser=name%40example.com, that account's own address.
       "
     `);
-    expect(
-      await getWorkspaceConfig().apps.connections.get("gmail-work"),
-    ).toMatchObject({
+    expect(await apps.connections.get("gmail-work")).toMatchObject({
       manifestHash: after.manifestHash,
       site,
       status: "connected",
@@ -1460,7 +1459,7 @@ describe("app rename", () => {
 describe("app new for a service already here", () => {
   it.each([
     { auth: "none", expected: "Notion desktop app" },
-    { auth: "bearer", expected: "Notion 2" },
+    { auth: "bearer", expected: "Notion" },
   ])(
     "keeps the given name only for an app with no account (--auth $auth)",
     async ({ auth, expected }) => {
@@ -1516,7 +1515,7 @@ describe("app new for a service already here", () => {
     );
     expect(desktop.stdout).toContain("linear names no account yet");
     const named = await app("account", "linear", "Acme");
-    expect(named.stdout).toContain("linear is");
+    expect(named.stdout).toContain("linear shows as");
     expect(named.stdout).not.toContain("names no account yet");
   });
 });

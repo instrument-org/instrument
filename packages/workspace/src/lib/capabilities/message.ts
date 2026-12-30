@@ -5,15 +5,17 @@ import {
   MESSAGE_COMMAND,
 } from "../../model-text/commands/message-command";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
   isAgentSendable,
-  MESSAGES_SENT_KEY,
+  MESSAGES_DONE_KEY,
   messageAtFence,
-  messageSentAt,
-  messagesSentOf,
+  messageDoneAt,
+  messagesDoneOf,
 } from "../message-card-sends";
 import { defineCapability } from "./define";
 
@@ -22,118 +24,163 @@ const NAME = MESSAGE_COMMAND.name;
 const CARD = /^(?<part>prt_[0-9A-Z]+):(?<fence>\d+)$/;
 
 /**
- * Marks a message card in one of the chat's replies sent, once the agent sent
- * it for the person after they pressed its Send: the reply's part keeps when,
- * the sent message's address and the message that asked, which every device
- * draws the card from. Only a card the person asked to send is marked, and a
- * card already marked stays as it was, except that one marked with no link
- * takes the link a later run gives.
+ * Marks a message card in one of the chat's replies done, once the agent did
+ * what the button the person pressed on it says: the reply's part keeps what
+ * came of it, when, the address of what was made and the message that asked,
+ * which every device draws the card from. Only a card the person pressed a
+ * button on is marked, and a card already marked stays as it was, except that
+ * one marked with no link takes the link a later run gives. Several cards that
+ * went out as one thing, a thread's, are marked in one run.
  */
-export const messageSent = defineCapability({
+export const messageDone = defineCapability({
   input: z.object({
     card: z.string({
-      error: `sent: which card? --card <part>:<fence>, as the note on the user's message names it.`,
+      error: `done: which card? --card <part>:<fence>, as the note on the user's message names it.`,
     }),
+    as: z
+      .string({
+        error: `done: what came of it? --as "Drafted", "Sent" or "Scheduled for Monday, 9 AM".`,
+      })
+      .trim()
+      .min(1)
+      .max(60)
+      .describe("what came of it, in a word or a few, which the card shows"),
     link: z
-      .url({ error: "sent: --link takes the sent message's full address." })
+      .url({ error: "done: --link takes the full address of what you made." })
       .optional()
       .describe(
-        "the sent message's address, such as its Gmail link or Slack permalink",
+        "the address of what you made, such as a Gmail draft's or a Slack permalink",
       ),
   }),
-  name: "message.sent",
+  name: "message.done",
   output: z.object({ already: z.boolean(), at: z.string() }),
-  async run({ card, link }, { chatId, sessionId }) {
-    const named = CARD.exec(card.trim())?.groups;
-    if (!named?.part || named.fence === undefined) {
-      throw new Error(
-        `sent: "${card}" names no card. --card takes <part>:<fence>, as the note on the user's message names it.`,
+  async run({ as, card, link }, { chatId, sessionId }) {
+    const marks = [];
+    for (const each of card.split(",")) {
+      marks.push(
+        await markDone({ as, card: each.trim(), chatId, link, sessionId }),
       );
     }
-    const partId = StoreId.PartSchema.parse(named.part);
-    const fence = Number(named.fence);
-    const history = await ChatReads.history({ chatId, sessionId });
-    if (history.isErr()) {
-      throw history.error;
-    }
-    const reply = history.value.messages.find((message) =>
-      message.parts.some((part) => part.metadata.id === partId),
-    );
-    const part = reply?.parts.find((each) => each.metadata.id === partId);
-    if (reply === undefined || part?.type !== "text") {
-      throw new Error(`sent: no reply of yours has the card ${card}.`);
-    }
-    const message = messageAtFence(part.text, fence);
-    if (message === undefined || !isAgentSendable(message)) {
-      throw new Error(
-        `sent: ${card} is no card you can send in your reply. ${NAME} sent marks only a message the user pressed Send on.`,
-      );
-    }
-    const asked = history.value.messages.findLast((each) =>
-      each.parts.some(
-        (one) =>
-          one.type === "data-messageSend" && isCard(one.data, partId, fence),
-      ),
-    );
-    if (asked === undefined) {
-      throw new Error(
-        `sent: the user didn't press Send on ${card}. Only mark a card sent after they asked you to send it.`,
-      );
-    }
-    // A card marked with no link takes one given later; one with a link, or
-    // marked again with none, stays as it was.
-    const marked = messageSentAt(part.metadata, fence);
-    if (marked && (marked.link !== undefined || link === undefined)) {
-      return { already: true, at: marked.at };
-    }
-    const mark = marked
-      ? { ...marked, link }
-      : {
-          asked: asked.id,
-          at: new Date().toISOString(),
-          fence,
-          ...(link === undefined ? {} : { link }),
-        };
-    const written = await ChatWrites.updatePart(
-      { chatId, messageId: reply.id, partId, sessionId },
-      (current) => {
-        if (current.type !== "text") {
-          return current;
-        }
-        const now = messageSentAt(current.metadata, fence);
-        if (now && (now.link !== undefined || marked === undefined)) {
-          return current;
-        }
-        return {
-          ...current,
-          metadata: {
-            ...current.metadata,
-            [MESSAGES_SENT_KEY]: [
-              ...messagesSentOf(current.metadata).filter(
-                (each) => each.fence !== fence,
-              ),
-              mark,
-            ],
-          },
-        };
-      },
-    );
-    if (written.isErr()) {
-      throw written.error;
-    }
-    return { already: false, at: mark.at };
+    return {
+      already: marks.every(({ already }) => already),
+      at: marks[0]?.at ?? new Date().toISOString(),
+    };
   },
   summary:
-    "Mark a message card in your reply sent, once you sent it for the user after they pressed its Send.",
+    "Mark a message card in your reply done, once you did what the button the user pressed on it says.",
   surfaces: {
-    cli: { help: "", words: ["message", "sent"] },
+    cli: { help: "", words: ["message", "done"] },
   },
   text: ({ already }) =>
     already
-      ? "That card was marked sent already."
-      : "Marked sent. The card shows it on every device.",
+      ? "That card was marked already."
+      : "Marked. The card shows it on every device.",
   where: { roleRefusal: MESSAGE_CARDS_ARE_THE_CHATS, roles: ["chat"] },
 });
+
+async function markDone({
+  as,
+  card,
+  chatId,
+  link,
+  sessionId,
+}: {
+  as: string;
+  card: string;
+  chatId: ChatId;
+  link: string | undefined;
+  sessionId: StoreId.Session;
+}): Promise<{ already: boolean; at: string }> {
+  const named = CARD.exec(card)?.groups;
+  if (!named?.part || named.fence === undefined) {
+    throw new Error(
+      `done: "${card}" names no card. --card takes <part>:<fence>, as the note on the user's message names it.`,
+    );
+  }
+  const partId = StoreId.PartSchema.parse(named.part);
+  const fence = Number(named.fence);
+  const history = await ChatReads.history({ chatId, sessionId });
+  if (history.isErr()) {
+    throw history.error;
+  }
+  const reply = history.value.messages.find((message) =>
+    message.parts.some((part) => part.metadata.id === partId),
+  );
+  const part = reply?.parts.find((each) => each.metadata.id === partId);
+  if (reply === undefined || part?.type !== "text") {
+    throw new Error(`done: no reply of yours has the card ${card}.`);
+  }
+  const message = messageAtFence(part.text, fence);
+  if (message === undefined || !isAgentSendable(message)) {
+    throw new Error(
+      `done: ${card} is no card with a button of yours in your reply. ${NAME} done marks only a message the user pressed a button on.`,
+    );
+  }
+  const asked = history.value.messages.findLast((each) =>
+    each.parts.some((one) =>
+      cardsOf(one).some((pressed) => isCard(pressed, partId, fence)),
+    ),
+  );
+  if (asked === undefined) {
+    throw new Error(
+      `done: the user pressed no button on ${card}. Only mark a card done after they pressed one.`,
+    );
+  }
+  // A card marked with no link takes one given later; one with a link, or
+  // marked again with none, stays as it was.
+  const marked = messageDoneAt(part.metadata, fence);
+  if (marked && (marked.link !== undefined || link === undefined)) {
+    return { already: true, at: marked.at };
+  }
+  const mark = marked
+    ? { ...marked, link }
+    : {
+        as,
+        asked: asked.id,
+        at: new Date().toISOString(),
+        fence,
+        ...(link === undefined ? {} : { link }),
+      };
+  const written = await ChatWrites.updatePart(
+    { chatId, messageId: reply.id, partId, sessionId },
+    (current) => {
+      if (current.type !== "text") {
+        return current;
+      }
+      const now = messageDoneAt(current.metadata, fence);
+      if (now && (now.link !== undefined || marked === undefined)) {
+        return current;
+      }
+      return {
+        ...current,
+        metadata: {
+          ...current.metadata,
+          [MESSAGES_DONE_KEY]: [
+            ...messagesDoneOf(current.metadata).filter(
+              (each) => each.fence !== fence,
+            ),
+            mark,
+          ],
+        },
+      };
+    },
+  );
+  if (written.isErr()) {
+    throw written.error;
+  }
+  return { already: false, at: mark.at };
+}
+
+/** The cards a part's press is for, one from before a press could hold several included. */
+function cardsOf(
+  part: SessionMessagePart.Type,
+): SessionMessageDataPart.MessageSendDataPart[] {
+  return part.type === "data-messageAction"
+    ? part.data.messages
+    : part.type === "data-messageSend"
+      ? [part.data]
+      : [];
+}
 
 function isCard(
   data: SessionMessageDataPart.MessageSendDataPart,

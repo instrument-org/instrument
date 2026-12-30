@@ -204,6 +204,101 @@ async function openPicker(
 }
 
 describe("ModelPicker in a browser", () => {
+  it("says under a search which connections it couldn't look through, each with its fix", async () => {
+    const onAction = vi.fn();
+    await openPicker(sonnet, {
+      errors: [
+        {
+          config: {
+            displayName: "OpenRouter",
+            id: AIProviderConfigIdSchema.parse("openrouter-key"),
+            type: "openrouter",
+          },
+          message: "no list",
+          reason: "unknown",
+        },
+      ],
+      onAction,
+      onAddProvider: vi.fn(),
+      signedOut: [{ at: 0, id: "me", type: "chatgpt-account" }],
+    });
+    await userEvent.fill(page.getByRole("combobox").last(), "zzzz");
+
+    const openRouter = page.getByRole("region", { name: "OpenRouter" });
+    await expect
+      .element(openRouter.getByText("Couldn’t load models from OpenRouter"))
+      .toBeVisible();
+    await userEvent.click(
+      openRouter.getByRole("button", { name: "Try again" }),
+    );
+    expect(onAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "retry" }),
+    );
+    await userEvent.click(
+      page
+        .getByRole("region", { name: "ChatGPT" })
+        .getByRole("button", { name: "Sign in" }),
+    );
+    expect(onAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: "me", kind: "sign-in" }),
+    );
+  });
+
+  it("marks the signed-out account in a plan's menu, and its trigger while another is open", async () => {
+    const work = connection(
+      "work",
+      "claude-account",
+      "work@example.com",
+    )({ canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" });
+    await openPicker(work, {
+      models: [work],
+      signedOut: [
+        {
+          at: 0,
+          id: "home",
+          label: "home@example.com",
+          type: "claude-account",
+        },
+      ],
+    });
+    await userEvent.click(
+      page.getByRole("button", {
+        name: "Account: work@example.com, another account needs attention",
+      }),
+    );
+    await userEvent.click(
+      page.getByRole("menuitemcheckbox", {
+        name: "home@example.com Signed out",
+      }),
+    );
+    await expect
+      .element(page.getByText("You’re signed out of Claude"))
+      .toBeVisible();
+  });
+
+  it.each([
+    { entry: { isLoading: true as const }, says: "Loading models…" },
+    { entry: { isLocal: true as const }, says: "No models yet" },
+  ])(
+    "keeps a connection with nothing listed, saying $says",
+    async ({ entry, says }) => {
+      await openPicker(sonnet, {
+        connections: [
+          {
+            id: AIProviderConfigIdSchema.parse("studio"),
+            name: "LM Studio",
+            type: "lmstudio",
+            ...entry,
+          },
+        ],
+      });
+      await userEvent.click(
+        page.getByRole("button", { name: "LM Studio models" }),
+      );
+      await expect.element(page.getByText(says)).toBeVisible();
+    },
+  );
+
   it("offers no way to add a provider for another computer's models", async () => {
     await openPicker(sonnet, { isOtherComputer: true, onAddProvider: vi.fn() });
     await expect

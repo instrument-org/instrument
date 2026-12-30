@@ -846,6 +846,98 @@ describe("taking in", () => {
   });
 });
 
+/**
+ * iCloud Drive shows a file another computer changed by name only, at the
+ * size and time it had, until its new bytes are downloaded, and shows one it
+ * evicted the same way. Each kind is one path of its own through taking in.
+ */
+describe.each([
+  { kind: "lines", kinds: [BOOKMARKS], name: "bookmarks.jsonl" },
+  { kind: "whole", kinds: DEVICES_KINDS, name: "device.json" },
+])("a file of $kind by name only at the size and time it was", (each) => {
+  const theirs = `${DEVICE_B}/${each.name}`;
+
+  /** The versions of the file the service has and has not brought, the next one with each download. */
+  function changing() {
+    const coming: string[] = [];
+    const sync = computer({
+      download: (file) => {
+        sync.downloads.push(nameInFolder(file));
+        const next = coming.shift();
+        if (next !== undefined) {
+          rewriteLater(file, next);
+        }
+        sync.evicted.delete(file);
+        return Promise.resolve();
+      },
+      kinds: each.kinds,
+    });
+    return {
+      ...sync,
+      changeTo: (text: string) => {
+        coming.push(text);
+        sync.evicted.add(folder(theirs));
+      },
+      look: async () => {
+        await sync.copy.takeIn(each.kinds);
+        await sync.copy.fetched();
+        await sync.copy.settled();
+      },
+    };
+  }
+
+  const first = line(DEVICE_B, 0, "a");
+  const second = first + line(DEVICE_B, 1, "b");
+  const third = second + line(DEVICE_B, 2, "c");
+
+  it("is asked for each time it changed, twice within a minute too", async () => {
+    const { changeTo, downloads, look } = changing();
+    write(folder(theirs), first);
+    await look();
+    expect(downloads).toEqual([]);
+
+    changeTo(second);
+    await look();
+    expect(read(local(theirs))).toBe(second);
+
+    changeTo(third);
+    await look();
+    expect(read(local(theirs))).toBe(third);
+    expect(downloads).toEqual([theirs, theirs]);
+  });
+
+  it("is asked for once and never again where it was only evicted", async () => {
+    const { downloads, evicted, look } = changing();
+    write(folder(theirs), first);
+    await look();
+
+    for (let evictions = 0; evictions < 3; evictions++) {
+      evicted.add(folder(theirs));
+      await look();
+      await look();
+    }
+    expect(downloads).toEqual([theirs]);
+  });
+
+  it("is not asked for where it was evicted before this run", async () => {
+    const takenIn = rowsInMemory<TakenInFile>();
+    const before = computer({ kinds: each.kinds, takenIn });
+    write(folder(theirs), first);
+    await before.copy.takeIn(each.kinds);
+    before.copy.close();
+
+    const { copy, downloads } = computer({
+      evicted: new Set([folder(theirs)]),
+      kinds: each.kinds,
+      takenIn,
+    });
+    await copy.takeIn(each.kinds);
+    await copy.fetched();
+    await copy.takeIn(each.kinds);
+    expect(downloads).toEqual([]);
+  });
+});
+
 describe("seeding", () => {
   it("opens over this device's file while another device's download never ends", async () => {
     const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
@@ -887,6 +979,29 @@ describe("seeding", () => {
     await copy.settled();
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     expect(read(local(OWN)).split("\n")[1]).toContain('"seq":1');
+  });
+
+  it("sends a whole file written here while the folder's is copied in", async () => {
+    const file = `${DEVICE_A}/tab-groups.json`;
+    write(folder(file), "from the folder");
+    let isWritten = false;
+    const { copy } = computer({
+      kinds: DEVICES_KINDS,
+      onWrote: ({ why }) => {
+        if (!isWritten && why === "copied") {
+          isWritten = true;
+          write(local(file), "written here");
+          copy.wrote(file);
+        }
+      },
+    });
+
+    await copy.takeIn(DEVICES_KINDS);
+    await copy.settled();
+
+    expect(isWritten).toBe(true);
+    expect(read(local(file))).toBe("written here");
+    expect(read(folder(file))).toBe("written here");
   });
 
   it("refuses to open over this device's file while it is kept by name only, and opens once it is here", async () => {

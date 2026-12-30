@@ -2,7 +2,11 @@
 // (`shared/upgrade-intros.ts`), kept in machine state by id.
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { UPGRADE_INTROS, type UpgradeIntroId } from "@/shared/upgrade-intros";
+import {
+  type DueUpgradeIntro,
+  UPGRADE_INTROS,
+  type UpgradeIntroId,
+} from "@/shared/upgrade-intros";
 import semver from "semver";
 
 type IntroStates = Readonly<Record<string, "due" | "seen">>;
@@ -48,10 +52,50 @@ export function noteUpgradeIntros(previous: string | undefined): void {
   }
 }
 
-/** The first introduction still due, in the order they were added. */
-export function dueUpgradeIntro(): null | UpgradeIntroId {
+/** The last introduction Developer mode's command replayed this launch. */
+let replayed: DueUpgradeIntro | undefined;
+
+/**
+ * Whether the workspace has a scheduled chat or run, as this launch has read
+ * its chats; undefined until every one has been, since one still being read
+ * may be the scheduled one.
+ */
+let hasScheduled: boolean | undefined;
+
+/**
+ * Notes whether anything is scheduled, once this launch knows and at every
+ * change. Someone with a chat scheduled has no need of its introduction,
+ * which counts as seen.
+ */
+export function noteScheduledForIntros(has: boolean): void {
+  hasScheduled = has;
   const states = getMachineState().get("upgradeIntros") ?? {};
-  return UPGRADE_INTROS.find((intro) => states[intro.id] === "due")?.id ?? null;
+  if (
+    has &&
+    states["scheduled-chats"] === "due" &&
+    replayed?.id !== "scheduled-chats"
+  ) {
+    setIntro("scheduled-chats", "seen");
+  } else {
+    publisher.publish("upgradeIntros.updated", null);
+  }
+}
+
+/**
+ * The introduction to show next: the one replayed, else the first still due
+ * in the order they were added. Scheduled chats' waits for this launch to
+ * know that nothing is scheduled.
+ */
+export function dueUpgradeIntro(): DueUpgradeIntro | null {
+  const states = getMachineState().get("upgradeIntros") ?? {};
+  if (replayed && states[replayed.id] === "due") {
+    return replayed;
+  }
+  const intro = UPGRADE_INTROS.find((each) => states[each.id] === "due");
+  if (intro?.id === "scheduled-chats" && hasScheduled !== false) {
+    return null;
+  }
+  return intro ? { id: intro.id, replay: 0 } : null;
 }
 
 /** Whether a window took an introduction this launch, which shows one at most. */
@@ -59,7 +103,7 @@ let isClaimed = false;
 
 /** Whether the asking window may show `id`; yes keeps every window from any other until the next launch. */
 export function claimUpgradeIntro(id: UpgradeIntroId): boolean {
-  if (isClaimed || dueUpgradeIntro() !== id) {
+  if (isClaimed || dueUpgradeIntro()?.id !== id) {
     return false;
   }
   isClaimed = true;
@@ -80,5 +124,6 @@ export function finishUpgradeIntro(id: UpgradeIntroId): void {
 /** Makes `id` due again and free for the window that asks first, for Developer mode's command. */
 export function replayUpgradeIntro(id: UpgradeIntroId): void {
   isClaimed = false;
+  replayed = { id, replay: (replayed?.replay ?? 0) + 1 };
   setIntro(id, "due");
 }

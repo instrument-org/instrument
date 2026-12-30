@@ -1,8 +1,8 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { startAskedTask } from "../capabilities/task/fork";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
 import { listChildTasks, sessionRole } from "./children";
@@ -24,24 +24,25 @@ import { saveFailedTurn } from "./wake-queue";
  */
 export async function stopTurnAndTasksHere(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
-  const { captureException, deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const asks = await taskAsks(chatId);
   const asked = new Map(asks.map((ask) => [ask.id, ask]));
   const tasks = [
     ...(await listChildTasks(chatId))
       .map(({ id }) => id)
-      .filter((id) => isWorking(chatId, id) && !asked.has(id)),
+      .filter(
+        (id) => isWorking(services.workspace, chatId, id) && !asked.has(id),
+      ),
     ...asks.filter(({ from }) => from === deviceId).map(({ id }) => id),
   ];
   for (const sessionId of [sessionOfChat(chatId), ...tasks]) {
     if (sessionId) {
       await stopChat(chatId, {
-        captureException,
         onlyHere: true,
+        services,
         sessionId,
-        workspaceRef,
       });
     }
   }
@@ -51,11 +52,13 @@ export async function stopTurnAndTasksHere(
  * What this computer does for an ask another of the person's devices made
  * of it, once it has answered it taken.
  */
-export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
+export function askActionsFor(services: WorkspaceServices): AskActions {
   return {
-    startTask: startAskedTask,
+    startTask: (chatId, chatSessionId, ask) =>
+      startAskedTask(chatId, chatSessionId, ask, services),
     failTurn: (chatId, sessionId, { ask, message }) =>
       saveFailedTurn(
+        services.workspace,
         chatId,
         sessionId,
         new Error(
@@ -70,8 +73,8 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
         message,
         model,
         notes,
+        services,
         turnAsk: ask,
-        workspaceRef,
       }),
     stop: async (
       chatId,
@@ -82,26 +85,22 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
       // The chat's own turn, stopped as its Stop button here stops it.
       if (sessionRole(chatId, sessionId) !== "task") {
         await (tasks
-          ? stopTurnAndTasksHere(chatId, workspaceRef)
+          ? stopTurnAndTasksHere(chatId, services)
           : stopChat(chatId, {
-              captureException: getWorkspaceConfig().captureException,
               onlyHere: true,
+              services,
               sessionId,
-              workspaceRef,
             }));
         return;
       }
       // The computer that asked for the task tells the chat of the stop, from
       // the log; one started here is told of as a Stop here tells of it.
-      if (isWorking(chatId, sessionId)) {
-        workspaceRef.send({
-          type: "stopSessions",
-          value: {
-            id: chatId,
-            notice: { by, wakesChat: by === "person" },
-            ...(by === "agent" ? { reason: "chat" } : {}),
-            sessionId,
-          },
+      if (isWorking(services.workspace, chatId, sessionId)) {
+        services.workspace.stopSessions({
+          id: chatId,
+          notice: { by, wakesChat: by === "person" },
+          ...(by === "agent" ? { reason: "chat" } : {}),
+          sessionId,
         });
         return;
       }
@@ -110,14 +109,15 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
       await noteTaskStoppedOnCard(
         chatId,
         sessionId,
-        workspaceRef,
+        services,
         by === "person" ? "person" : "agent",
       );
     },
     stoppable: async (chatId, sessionId) =>
-      isWorking(chatId, sessionId) ||
+      isWorking(services.workspace, chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
     turnModel: async (listed) =>
-      (listed && (await modelForListed(listed))) ?? (await defaultModelHere()),
+      (listed && (await modelForListed(services.models, listed))) ??
+      (await defaultModelHere(services.models)),
   };
 }

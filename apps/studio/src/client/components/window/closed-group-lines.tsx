@@ -33,7 +33,6 @@ export function ClosedGroupLines({
       <GroupRowLines
         chatTitles={chatTitles}
         end={draft && !isUntouched(draft) && <DraftWord />}
-        isOnScreen={false}
         sides={sides}
       />
     </RowSourcesContext>

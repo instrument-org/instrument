@@ -9,7 +9,7 @@ import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { foldText } from "@/shared/name-match";
 import { parentSegmentFromPath, shownName } from "@instrument-org/shared";
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 import { EventPublisher } from "@orpc/server";
 import fs from "node:fs";
 import path from "node:path";
@@ -758,16 +758,15 @@ export function createHistoryStore(
     /**
      * What the person did that history keeps, as the activity readers take
      * it: their visible visits and the files they opened, from `since` to
-     * `until`, both included, newest first, at most `limit` (all without
-     * one). A page goes by the title it has now and a file by the path it
-     * is at now.
+     * `until`, both included, newest first, at most `limit`. A page goes by
+     * the title it has now and a file by the path it is at now.
      */
     personHistory({
       limit,
       since,
       until,
     }: {
-      limit?: number;
+      limit: number;
       since: number;
       until: number;
     }): HistoryAction[] {
@@ -783,7 +782,7 @@ export function createHistoryStore(
               WHERE file_opens.at BETWEEN ? AND ?
           ) ORDER BY at DESC, kind DESC, id DESC LIMIT ?`,
         )
-        .all(since, until, since, until, limit ?? -1)
+        .all(since, until, since, until, limit)
         .map((row): HistoryAction => {
           const at = new Date(Number(row.at)).toISOString();
           if (row.kind === "page") {

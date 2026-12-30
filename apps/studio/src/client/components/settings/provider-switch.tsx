@@ -22,12 +22,12 @@ export const DISABLED_LINE = `Disabled, so ${APP_NAME} won’t use it until you 
  */
 export function useProviderSwitch() {
   const { data: disabled } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
   );
   // Taken apart, since the result is a new object every render and `mutate`
   // is the same function throughout.
   const { mutate: saveEnabled } = useMutation(
-    rpcClient.providerConfig.setEnabled.mutationOptions(),
+    rpcClient.workspace.providerConfig.setEnabled.mutationOptions(),
   );
   return {
     /** Whether which are disabled has been read. */
@@ -50,7 +50,7 @@ export function EnableProvider({
   onEnabled: () => Promise<void> | void;
 }) {
   const enable = useMutation(
-    rpcClient.providerConfig.setEnabled.mutationOptions({
+    rpcClient.workspace.providerConfig.setEnabled.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t enable ${name}`, { cause: error });
       },

@@ -22,10 +22,9 @@ import {
   settleWorkspace,
   unchosenOutputFolder,
   updateRegistry,
-  workspaceLayoutMarks,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 let userDataDir: string;
 
@@ -573,36 +572,6 @@ describe("registerWorkspaceFolder", () => {
     const recents = after.openedFiles(10).map((file) => file.path);
     after.close();
     expect(recents).toEqual([path.join(found, "Notes", "a.md")]);
-  });
-});
-
-describe("layout marks", () => {
-  it("keeps the layout sweep's marks in workspace.json beside the rest", () => {
-    const dir = defaultWorkspacePath(userDataDir);
-    writeWorkspaceIdentity(dir, {
-      color: "teal",
-      createdBy: { kind: "person" },
-      formatVersion: 1,
-      name: "Mine",
-      settingsVersion: 2,
-    });
-    const marks = workspaceLayoutMarks(dir);
-    expect(marks.read()).toEqual({
-      layoutVersion: undefined,
-      legacyProjectsMigrated: undefined,
-    });
-
-    marks.write({ legacyProjectsMigrated: true });
-    marks.write({ layoutVersion: 4 });
-
-    expect(marks.read()).toEqual({
-      layoutVersion: 4,
-      legacyProjectsMigrated: true,
-    });
-    expect(readWorkspaceIdentity(dir)).toMatchObject({
-      color: "teal",
-      name: "Mine",
-    });
   });
 });
 

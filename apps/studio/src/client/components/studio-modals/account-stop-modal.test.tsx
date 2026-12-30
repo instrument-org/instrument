@@ -43,15 +43,6 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       status: { queryOptions: query("status", () => answers.status) },
     },
-    chatgptAccount: {
-      live: {
-        status: {
-          experimental_liveOptions: query("chatgpt", () => ({
-            accounts: answers.chatgptSignedIn ? [{ state: "signed-in" }] : [],
-          })),
-        },
-      },
-    },
     claudeAccount: {
       live: {
         status: {
@@ -61,16 +52,6 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    grokAccount: {
-      live: {
-        status: {
-          experimental_liveOptions: query("grok", () => ({ accounts: [] })),
-        },
-      },
-    },
-    providerConfig: {
-      live: { list: { experimental_liveOptions: query("keys", () => []) } },
-    },
     utils: {
       events: {
         windowFocusChanged: {
@@ -79,6 +60,25 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      grokAccount: {
+        live: {
+          status: {
+            experimental_liveOptions: query("grok", () => ({ accounts: [] })),
+          },
+        },
+      },
+      chatgptAccount: {
+        live: {
+          status: {
+            experimental_liveOptions: query("chatgpt", () => ({
+              accounts: answers.chatgptSignedIn ? [{ state: "signed-in" }] : [],
+            })),
+          },
+        },
+      },
+      providerConfig: {
+        live: { list: { experimental_liveOptions: query("keys", () => []) } },
+      },
       dismissals: {
         live: {
           list: {

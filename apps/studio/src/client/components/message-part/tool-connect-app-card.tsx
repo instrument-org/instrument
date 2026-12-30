@@ -1,3 +1,4 @@
+import { type AppListItem as ListedApp } from "@instrument-org/workspace/client";
 import {
   ChatBox,
   ChatBoxActions,
@@ -8,6 +9,7 @@ import {
 } from "@/client/components/chat-box";
 import { ChatLine } from "@/client/components/chat-line";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   findApp,
@@ -16,6 +18,7 @@ import {
 import {
   ConnectControls,
   localServerLine,
+  macAppAccessLine,
   useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
@@ -42,14 +45,17 @@ import { connectLine } from "@/client/lib/connect-copy";
 import { macAppPermission } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   keyMayGoLine,
   SEND_KEYS_TITLE,
 } from "@instrument-org/shared/key-address-copy";
 import {
+  askedAppNames,
+  askedAppRow,
   type ChatId,
   type ConnectAppResult,
+  connectAppsTitle,
   isSameRow,
   rowAsk,
   type SignInAsk,
@@ -61,12 +67,14 @@ import {
   KeyAddressRow,
   keyToSend,
 } from "./key-address-row";
-import { appNamesOf, furtherWords } from "./further-connection";
+import { useAskedApps } from "./asked-apps";
+import { furtherWords } from "./further-connection";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import { unique } from "radashi";
 import {
   type ReactNode,
   useContext,
@@ -76,8 +84,6 @@ import {
 } from "react";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
-
-type ListedApp = RPCOutput["apps"]["list"]["apps"][number];
 
 /** Where a row stands, from its app's connection record. */
 type RowStatus =
@@ -89,8 +95,6 @@ type RowStatus =
   | "removed"
   | "stale"
   | "waiting";
-
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * The card for a call that asked the user for apps, however many. One app is
@@ -109,7 +113,7 @@ export function ConnectAppCard({
   isLive = false,
   isMovedPast = false,
   reason,
-  rows,
+  rows: written,
 }: {
   /**
    * The rows as this computer last wrote them on the chat's sign-in, which
@@ -125,12 +129,27 @@ export function ConnectAppCard({
   reason?: string | undefined;
   rows: Row[];
 }) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drawn = useAppsBySlug();
+  const names = useAskedApps();
+  const rows = written.map((row) => ({ ...row, name: names.nameOf(row) }));
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
   const plan = useGrokPlanRow(rows.some((row) => row.plan !== undefined));
-  const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
+  const stopWebSignIn = useMutation(
+    rpcClient.apps.stopWebSignIn.mutationOptions(),
+  );
+  const dismiss = useMutation(
+    rpcClient.workspace.apps.dismiss.mutationOptions({
+      onSuccess: (_said, turnedDown) => {
+        if (turnedDown.hosts === undefined && turnedDown.plan === undefined) {
+          stopWebSignIn.mutate({ slug: turnedDown.slug });
+        }
+      },
+    }),
+  );
   const appWindow = useContext(WindowContext);
 
   const appOf = (slug: string) => findApp(apps.data, slug);
@@ -234,11 +253,19 @@ export function ConnectAppCard({
     });
   };
   const wordsOf = (row: Row) => furtherWords(row, appOf(row.slug));
-  const connectedNames = appNamesOf(
-    connected.map((row) =>
-      row.plan === undefined ? row : { name: "Grok subscription" },
-    ),
+  // Each app the card connects, as its title and rows name it.
+  const askedOf = (row: Row) =>
+    names.asked({
+      ...asked?.find((app) => isSameRow(app, row)),
+      name: row.name,
+      slug: row.slug,
+    });
+  const connectedApps = connected.map((row) =>
+    row.plan === undefined
+      ? { ...askedOf(row), another: undefined }
+      : { name: "Grok subscription", slug: `${row.slug} plan` },
   );
+  const connectedNames = askedAppNames(connectedApps);
   // How a connected app connected: the account it signed in as, or the key
   // it was given.
   const connectedLine = (row: Row) => {
@@ -252,6 +279,8 @@ export function ConnectAppCard({
         ? "Using your API key"
         : undefined;
   };
+  const askedApps = connects.map(askedOf);
+  const labelOf = (row: Row) => askedAppRow(askedOf(row), askedApps);
   const [only] = rows;
   const onlyAlone = rows.length === 1 ? only : undefined;
 
@@ -261,12 +290,14 @@ export function ConnectAppCard({
     return rows.map((row, index) => {
       const status = statuses[index];
       const icon = (
-        <AppIcon
-          icon={drawn.get(row.slug)?.icon}
-          name={row.name}
-          site={drawn.get(row.slug)?.site ?? row.site}
-          size="sm"
-        />
+        <AccountIcon face={drawn.get(row.slug)?.face}>
+          <AppIcon
+            icon={drawn.get(row.slug)?.icon}
+            name={row.name}
+            site={drawn.get(row.slug)?.site ?? row.site}
+            size="sm"
+          />
+        </AccountIcon>
       );
       return status === "connected" || status === "stale" ? (
         <ConnectedLine
@@ -276,7 +307,7 @@ export function ConnectAppCard({
             isAddressRow(row)
               ? keyMayGoLine(keyToSend(row, appOf(row.slug)))
               : (wordsOf(row)?.added ??
-                `Connected ${row.plan === undefined ? row.name : "your Grok subscription"}`)
+                `Connected ${row.plan === undefined ? names.said(row) : "your Grok subscription"}`)
           }
           onOpen={() => {
             openApp(row.slug);
@@ -284,7 +315,7 @@ export function ConnectAppCard({
         />
       ) : status === "removed" ? (
         <ChatLine icon={icon} key={rowKey(row)}>
-          {wordsOf(row)?.row ?? row.name} was removed
+          {wordsOf(row)?.row ?? names.said(row)} was removed
         </ChatLine>
       ) : null;
     });
@@ -303,7 +334,7 @@ export function ConnectAppCard({
               : connectedNames.length === 0
                 ? "No apps connected"
                 : connectedNames.length > 1
-                  ? `${connectedNames.length} apps connected`
+                  ? `${unique(connectedApps.map(({ slug }) => splitWay(slug).app)).length} apps connected`
                   : `${connectedNames.join("")} connected`
           }
         />
@@ -321,6 +352,7 @@ export function ConnectAppCard({
             ) : status === "connected" || status === "stale" ? (
               <ConnectRow
                 key={rowKey(row)}
+                label={labelOf(row)}
                 line={connectedLine(row)}
                 onOpen={() => {
                   openApp(row.slug);
@@ -331,6 +363,7 @@ export function ConnectAppCard({
             ) : (
               <ConnectRow
                 key={rowKey(row)}
+                label={labelOf(row)}
                 line={
                   status === "declined" || status === "removed"
                     ? rowLine(status, row, appOf)
@@ -346,14 +379,9 @@ export function ConnectAppCard({
     );
   }
 
-  const names = appNamesOf(connects);
   const title =
     (onlyAlone && wordsOf(onlyAlone)?.ask) ??
-    (names.length === 0
-      ? SEND_KEYS_TITLE
-      : names.length <= 2
-        ? `Connect ${LIST.format(names)}`
-        : `Connect ${names.length} apps`);
+    (connects.length === 0 ? SEND_KEYS_TITLE : connectAppsTitle(askedApps));
   const skipLeft = (
     <Button
       // Level with the button that opened a site, where Done comes up under it.
@@ -390,6 +418,7 @@ export function ConnectAppCard({
     return (
       <ConnectRow
         key={rowKey(row)}
+        label={labelOf(row)}
         line={
           row.plan !== undefined ? (
             plan.line(status, row.name)
@@ -590,6 +619,7 @@ function ConnectRow({
   adoptsTab = false,
   box,
   isLit = false,
+  label,
   line,
   onOpen,
   onSkip,
@@ -602,6 +632,8 @@ function ConnectRow({
   box?: { notNow: ReactNode; reason: string | undefined; title: string };
   /** Whether its button is the one lit as the next to press. */
   isLit?: boolean;
+  /** What the row calls its app, apart from the card's others (`askedAppRow`). */
+  label: string;
   line: ReactNode;
   /** Opens a connected app's page beside the chat. */
   onOpen?: () => void;
@@ -610,7 +642,9 @@ function ConnectRow({
   row: Row;
   status: RowStatus;
 }) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drawn = useAppsBySlug().get(row.slug);
   const appWindow = useContext(WindowContext);
   const askedIn = appWindow?.chatId;
@@ -730,16 +764,21 @@ function ConnectRow({
   const runs = app?.type === "mcp-local" ? app.runs : row.runs;
   const runsLine =
     actionable && kind === "run" && runs !== undefined
-      ? [
-          ...(row.runs === undefined || runs === row.runs
-            ? []
-            : [`The setup for ${row.name} has changed.`]),
-          localServerLine({
-            inApp: app?.type === "mcp-local" && app.inApp,
-            runs,
-          }),
-          ...(unlistedLine === undefined ? [] : [unlistedLine]),
-        ].join(" ")
+      ? app?.type === "mcp-local" && app.bundled
+        ? // macOS asks once, so a failed row's own line says where to turn it on.
+          status === "failed"
+          ? undefined
+          : macAppAccessLine(row.name)
+        : [
+            ...(row.runs === undefined || runs === row.runs
+              ? []
+              : [`The setup for ${row.name} has changed.`]),
+            localServerLine({
+              inApp: app?.type === "mcp-local" && app.inApp,
+              runs,
+            }),
+            ...(unlistedLine === undefined ? [] : [unlistedLine]),
+          ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =
@@ -770,13 +809,15 @@ function ConnectRow({
     <StepsLine isInBox={isInBox} slug={row.slug} />
   ) : null;
   const mark = (
-    <AppIcon
-      className="size-4.5"
-      icon={drawn?.icon}
-      name={row.name}
-      site={drawn?.site ?? row.site}
-      size="sm"
-    />
+    <AccountIcon face={drawn?.face}>
+      <AppIcon
+        className="size-4.5"
+        icon={drawn?.icon}
+        name={row.name}
+        site={drawn?.site ?? row.site}
+        size="sm"
+      />
+    </AccountIcon>
   );
   const keyForm = showsKey ? (
     // Numbered steps start at the card's own edge, each number under the app's
@@ -826,7 +867,7 @@ function ConnectRow({
               isQuiet && "text-muted-foreground",
             )}
           >
-            {furtherWords(row, app)?.row ?? row.name}
+            {furtherWords(row, app)?.row ?? label}
           </span>
           {lines}
         </div>
@@ -885,7 +926,7 @@ function StepsLine({ isInBox, slug }: { isInBox: boolean; slug: string }) {
  */
 function useAppSteps(slug: string) {
   return useQuery(
-    rpcClient.apps.steps.queryOptions({
+    rpcClient.workspace.apps.steps.queryOptions({
       input: { slug },
       refetchOnWindowFocus: "always",
     }),

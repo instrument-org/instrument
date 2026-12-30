@@ -1,6 +1,6 @@
 import { type Draft } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {

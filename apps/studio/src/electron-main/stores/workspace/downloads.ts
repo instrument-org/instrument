@@ -1,7 +1,7 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
+import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
+import path from "node:path";
 import { z } from "zod";
 
 /** A download in the in-app browser, as its list keeps it. */
@@ -37,27 +37,43 @@ const DownloadsSchema = z.object({
   downloads: z.array(BrowserDownloadSchema).catch([]),
 });
 
-type Downloads = z.output<typeof DownloadsSchema>;
-
-let STORE: null | Store<Downloads> = null;
+/** What the list's file is called in the workspace's browser folder, without its `.json`. */
+const DOWNLOADS_NAME = "downloads";
 
 /** The in-app browser's download list, newest first. */
-export const getDownloadsStore = (): Store<Downloads> => {
-  if (STORE === null) {
-    const defaults = DownloadsSchema.parse({});
-    STORE = new Store<Downloads>({
-      cwd: workspaceBrowserDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = DownloadsSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse browser downloads", parsed.error);
-        return defaults;
-      },
-      name: "downloads",
+export const getDownloadsStore = defineStore(() => ({
+  cwd: workspaceBrowserDir(),
+  name: DOWNLOADS_NAME,
+  schema: DownloadsSchema,
+}));
+
+/**
+ * Puts each download's file where `where` says it is now, in the file itself:
+ * run by a move at launch, before anything opens the list.
+ */
+export function rewriteDownloads(
+  browserDir: string,
+  where: (hostPath: string) => string,
+): string[] {
+  const file = path.join(browserDir, `${DOWNLOADS_NAME}.json`);
+  let moved = 0;
+  // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(file, ({ downloads }) => {
+    if (!Array.isArray(downloads)) {
+      return undefined;
+    }
+    const next = downloads.map((download: unknown): unknown => {
+      const listed = z.looseObject({ path: z.string() }).safeParse(download);
+      const at = listed.success ? where(listed.data.path) : undefined;
+      if (!listed.success || at === listed.data.path) {
+        return download;
+      }
+      moved += 1;
+      return { ...listed.data, path: at };
     });
-  }
-  return STORE;
-};
+    return moved === 0 ? undefined : { downloads: next };
+  });
+  return moved === 0
+    ? []
+    : [`wrote ${moved.toString()} download(s) where they went in ${file}`];
+}

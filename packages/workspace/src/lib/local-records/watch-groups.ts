@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import ms from "ms";
 import { watchedFolderGone } from "../watched-folder-gone";
+import { type Watcher, watch } from "../watcher-worker/client";
 import { realClearTimeout, realSetTimeout } from "./real-timers";
 
 const WATCH_SETTLE_MS = ms("1 second");
@@ -10,28 +11,32 @@ const WATCH_SETTLE_MS = ms("1 second");
  * folders at its top: a device's, a chat's) changed, a burst at a time. A
  * folder that cannot be watched is left to the copy's pass over the local
  * copy and its looks at the workspace folder, and so is one not there that
- * is not to be made (`makes`). Answers the stop.
+ * is not to be made (`makes`). A file `passesOver` names changes nothing.
+ * Answers the stop.
  */
 export function watchGroups(
   dir: string,
   onGroups: (groups: ReadonlySet<string>) => void,
-  { makes = true }: { makes?: boolean } = {},
+  {
+    makes = true,
+    passesOver = () => false,
+  }: { makes?: boolean; passesOver?: (name: string) => boolean } = {},
 ): () => void {
   let waiting = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
-  let watcher: fs.FSWatcher | undefined;
+  let watcher: Watcher | undefined;
   try {
     if (makes) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
+    watcher = watch(dir, { recursive: true }, (_event, filename) => {
       if (watchedFolderGone(dir, filename)) {
         // Left to the timer, as a folder that cannot be watched is.
         watcher?.close();
         return;
       }
-      const group = filename?.toString().split(/[\\/]/)[0];
-      if (!group) {
+      const [group, ...file] = filename?.toString().split(/[\\/]/) ?? [];
+      if (!group || passesOver(file.join("/"))) {
         return;
       }
       waiting.add(group);

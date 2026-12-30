@@ -6,7 +6,7 @@ How Studio decides what "narrow" means. The short version: a viewport media quer
 
 What sits between the window and a page moves no viewport breakpoint:
 
-- **The sidebar, the side panel and split sides.** The sidebar of tab groups is dragged between 200px and 440px, and the side panel between 240px and 440px (`SIDEBAR_WIDTH_MIN`, `SIDE_PANEL_WIDTH_MAX` and the rest in `apps/studio/src/client/atoms/tab-groups.ts`); a group shown as two sides splits what is left between them, each side no narrower than 320px (`SIDE_WIDTH_MIN`). All of it changes what a page gets and none of it moves the window.
+- **The sidebar, the side panel and split sides.** The sidebar of tab groups is dragged between 200px and 440px, and the side panel between 240px and 440px (`SIDEBAR_WIDTH_MIN`, `SIDE_PANEL_WIDTH_MAX` and the rest in `apps/studio/src/client/atoms/tab-groups.ts`); a group shown as two sides splits what is left between them, each side no narrower than 320px (`SIDE_WIDTH_MIN`). In a window too narrow for the sidebar beside two sides, the sidebar is drawn narrower, down to 200px, and takes its stored width back once there is room (`sidebarBounds`). All of it changes what a page gets and none of it moves the window.
 
 The app's zoom is the one thing a viewport breakpoint does follow. It is Electron's page zoom (`followAppZoom`, `apps/studio/src/electron-main/windows/app-zoom.ts`), adjustable 0.5x to 2x: at 2x a 1440px window is a 720px viewport to its page, media queries included. It compounds with the rest, so a zoomed-in window with a wide sidebar out can leave a page a few hundred px.
 

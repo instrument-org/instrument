@@ -11,8 +11,10 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { hostPathOf, shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * `~` in the shell is the home the rules hold, so a path the agent spells
@@ -24,10 +26,11 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let home: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let originalHome: string | undefined;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -44,14 +47,15 @@ beforeAll(async () => {
   process.env.HOME = home;
   // Where Windows reads the home folder from.
   vi.stubEnv("USERPROFILE", home);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // The system's own temp folders, which hold this test's planted home. Held
   // by MXC, a program starts through uutils, as in the app, which gives it
   // back the temp folder Windows takes from it.
-  const { tempFolders: _tests, ...system } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...system,
-    ...(system.mxcExecPath && {
+  usePlaces({
+    tempFolders: undefined,
+    ...(workspacePlaces().mxcExecPath && {
       uutilsDir: AbsolutePathSchema.parse(
         path.resolve(
           import.meta.dirname,

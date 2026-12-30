@@ -1,16 +1,30 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
-import { publisher } from "@/electron-main/rpc/publisher";
 import {
   addPick,
   type PickLog,
   pickLogSchema,
 } from "@/shared/remembered-picks";
 import { type SetupRecord, SetupRecordSchema } from "@/shared/setup";
-import { type ModelRoutes } from "@instrument-org/ai-gateway";
-import Store from "@/electron-main/stores/store";
+import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
+
+/** A chat's notification still up when the app quit (`kept-notifications.ts`). */
+const KeptNotificationSchema = z.object({
+  /** The card it told of, which it stands for until that is answered. */
+  askId: z.string().optional(),
+  body: z.string().optional(),
+  chat: z.string(),
+  id: z.string(),
+  /** Whether it said the chat needs the person or a scheduled run has news, rather than that a chat finished. */
+  needsYou: z.boolean(),
+  /** About a scheduled run. */
+  run: z.boolean(),
+  subtitle: z.string().optional(),
+  title: z.string(),
+});
+
+export type KeptNotification = z.output<typeof KeptNotificationSchema>;
 
 /**
  * What the app remembers about this workspace on this computer, which holds
@@ -58,40 +72,30 @@ export const WorkspaceStateSchema = z.object({
    * folder.
    */
   setup: SetupRecordSchema.catch({ answered: {} }),
+  /**
+   * Whether the workspace had a scheduled chat, paused ones included, when
+   * its chats were last read (`tray/keeps-running.ts`), so a launch knows
+   * before it reads them whether the app runs in the background.
+   */
+  hasScheduledChats: z.boolean().catch(false),
+  // The chats' notifications to put back at the next launch, on macOS.
+  // Notification Center is this computer's, so they stay here.
+  keptNotifications: z.array(KeptNotificationSchema).catch([]),
 });
 
 type WorkspaceState = z.output<typeof WorkspaceStateSchema>;
 
-let STORE: null | Store<WorkspaceState> = null;
-
-const getWorkspaceState = (): Store<WorkspaceState> => {
-  if (STORE === null) {
-    const defaults = WorkspaceStateSchema.parse({});
-    STORE = new Store<WorkspaceState>({
-      cwd: workspaceMachineDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = WorkspaceStateSchema.safeParse(storeJson(value));
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse workspace state", parsed.error);
-
-        return defaults;
-      },
-      name: "state",
-    });
-  }
-
-  return STORE;
-};
+const getWorkspaceState = defineStore(() => ({
+  cwd: workspaceMachineDir(),
+  name: "state",
+  schema: WorkspaceStateSchema,
+}));
 
 /**
- * This computer's model routes for the workspace, as `fetchModel` and the
- * models list read them, but for `unavailable`, which `create-workspace-actor`
- * adds from the provider configs so this store stays out of the startup bundle.
+ * This computer's model routes for the workspace, kept here for the host,
+ * which owns them: it reads them once a run and tells each one it
+ * remembers (`storedModelRoutes`). Main writes the file, its one writer,
+ * and reads them for the list a window shows until the host answers.
  */
 export const workspaceModelRoutes: Omit<ModelRoutes, "unavailable"> = {
   read: () => getWorkspaceState().get("modelRoutes"),
@@ -104,7 +108,6 @@ export const workspaceModelRoutes: Omit<ModelRoutes, "unavailable"> = {
       ...routes,
       [key]: providerConfigId,
     });
-    publisher.publish("model-routes.updated", null);
   },
 };
 
@@ -204,4 +207,28 @@ export function noteFieldPick(pick: { picked: string; typed: string }): void {
     "fieldPicks",
     addPick(readFieldPicks(), { ...pick, at: Date.now() }),
   );
+}
+
+/** Whether the workspace had a scheduled chat when its chats were last read. */
+export function readHasScheduledChats(): boolean {
+  return getWorkspaceState().get("hasScheduledChats");
+}
+
+/** Remembers whether the workspace has a scheduled chat, as its chats are read. */
+export function writeHasScheduledChats(has: boolean): void {
+  getWorkspaceState().set("hasScheduledChats", has);
+}
+
+/** The chats' notifications the last quit kept, oldest first. */
+export function readKeptNotifications(): KeptNotification[] {
+  return getWorkspaceState().get("keptNotifications");
+}
+
+export function writeKeptNotifications(kept: KeptNotification[]): void {
+  getWorkspaceState().set("keptNotifications", kept);
+}
+
+/** Calls `listener` each time whether the workspace has a scheduled chat changes. */
+export function onHasScheduledChatsChange(listener: () => void): void {
+  getWorkspaceState().onDidChange("hasScheduledChats", listener);
 }

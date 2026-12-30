@@ -28,6 +28,7 @@ export function MiddleOrOptionClickOpens({
     <span
       className="contents"
       // Keeps a held Alt from putting up the sidebar's group numbers.
+      data-card-path={target.kind === "path" ? target.path : undefined}
       data-opens-outside={openOutside ? "" : undefined}
       onAuxClick={onAuxClick}
       // Before the card's own click, which would open it in the app.

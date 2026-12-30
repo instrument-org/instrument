@@ -37,7 +37,7 @@ Severity: S1 fix now (containment, data, privacy or correctness live in shipping
 
 - Status: fixed
 - Severity: S2
-- Where: [finish-answered-drafts.ts:32](/apps/studio/src/electron-main/drafts/finish-answered-drafts.ts#L32)
+- Where: `finish-answered-drafts.ts:32`, since moved to [under-way.ts](/packages/workspace/src/lib/drafts/under-way.ts)
 - What: `settleAfterTurn` acts on every `sent` draft for the chat whose turn ended and never looks at which device sent it; the launch rule in `send.ts` does. When computer Y sends into a chat and a turn there ends on X before Y's message has synced, X finds no message and releases the draft, so the sent words come back as an unsent draft everywhere and invite a second send. From `beac1049d`.
 - Fix: skip drafts another device is sending, leaving them to their sender or the launch rule's day.
 

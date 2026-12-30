@@ -19,8 +19,14 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { addCardIfDue, RATING_CARD_GAP_MS, ratingCardDue } from "./rating-card";
+import { publisher } from "../../rpc/publisher";
+import { usePlaces } from "../../test/helpers/use-places";
+import {
+  addCardIfDue,
+  RATING_CARD_GAP_MS,
+  ratingCardDue,
+  startRatingCards,
+} from "./rating-card";
 
 const NOW = new Date("2026-11-05T15:00:00Z");
 
@@ -160,12 +166,10 @@ describe("ratingCardDue", () => {
 
 describe("addCardIfDue", () => {
   let root: string;
-  const original = getWorkspaceConfig();
 
   beforeAll(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "rating-card-"));
-    setWorkspaceConfig({
-      ...original,
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
       rootDir: WorkspaceDirSchema.parse(root),
       workspaceMachineDir: AbsolutePathSchema.parse(root),
@@ -232,5 +236,21 @@ describe("addCardIfDue", () => {
     now.current = new Date(NOW.getTime() + RATING_CARD_GAP_MS);
     await addCardIfDue(second.chatId, second.sessionId);
     expect(await cards(second)).toBe(1);
+  });
+
+  it("adds none to a chat that settles while the app may not ask", async () => {
+    const [first, second] = [await longChat(), await longChat()];
+    startRatingCards({
+      preferences: {
+        mayAskForRating: vi.fn(() => true).mockReturnValueOnce(false),
+      },
+    });
+    for (const { chatId, sessionId } of [first, second]) {
+      publisher.publish("chat.settled", { id: chatId, sessionId });
+    }
+    await vi.waitFor(async () => {
+      expect(await cards(second)).toBe(1);
+    });
+    expect(await cards(first)).toBe(0);
   });
 });

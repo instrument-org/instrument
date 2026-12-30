@@ -16,6 +16,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ShapesIcon } from "@phosphor-icons/react/Shapes";
 import { type SyntheticEvent, useState } from "react";
 
+import { AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { type OpenAddress, bookmarkClicks } from "./bookmark-menu";
 import { pressShortcut } from "./drag/press-bookmark";
@@ -111,7 +112,9 @@ function AppRow({
   const page = `/apps/${app.slug}`;
   const face = (
     <>
-      <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+      <AccountIcon face={app.face}>
+        <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+      </AccountIcon>
       <span className="min-w-0 flex-1 truncate">{app.name}</span>
     </>
   );

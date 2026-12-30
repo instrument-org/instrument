@@ -6,7 +6,6 @@ import { ApproximateLocationSchema } from "../../schemas/approximate-location";
 import { recordAsk } from "../chat/asks";
 import { placeLine } from "../location-words";
 import { locationLevel } from "../permissions/location";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { CapabilityFailure, defineCapability } from "./define";
 
 /**
@@ -16,21 +15,6 @@ import { CapabilityFailure, defineCapability } from "./define";
  * computer that asked, so the chat's records never hold it before a yes.
  */
 export const LOCATION_ASK_TARGET = "your location";
-
-/**
- * The app's lookup, kept for an hour; absent where no app is behind the
- * workspace, and in the bash worker, whose config has no functions (the
- * command runs on the main thread).
- */
-function lookUp() {
-  if (!hasWorkspaceConfig()) {
-    return undefined;
-  }
-  const config = getWorkspaceConfig();
-  return "approximateLocation" in config
-    ? config.approximateLocation
-    : undefined;
-}
 
 /**
  * `instrument location`: the person's approximate location, from the
@@ -55,7 +39,10 @@ export const locationGet = defineCapability({
     }
     // Looked up before asking, so the card shows the person the place the
     // agent would get, and nothing is asked when there is nothing to give.
-    if (placeLine(await lookUp()?.()) === undefined) {
+    if (
+      placeLine(await ctx.services.personData.approximateLocation?.()) ===
+      undefined
+    ) {
       return { kind: "refused", message: locationModelText.notFound };
     }
     const askId = await recordAsk(
@@ -77,8 +64,8 @@ export const locationGet = defineCapability({
   }),
   name: "location.get",
   output: ApproximateLocationSchema,
-  async run() {
-    const found = await lookUp()?.();
+  async run(_input, { services: { personData } }) {
+    const found = await personData.approximateLocation?.();
     if (found === undefined || placeLine(found) === undefined) {
       throw new CapabilityFailure(locationModelText.notFound, "refused");
     }
@@ -95,5 +82,7 @@ turn ends there. The word list is optional: \`${LOCATION_COMMAND.name}\` runs it
     script: {},
   },
   text: (found) => locationModelText.found(found),
-  where: { available: () => lookUp() !== undefined },
+  where: {
+    available: ({ personData }) => personData.approximateLocation !== undefined,
+  },
 });

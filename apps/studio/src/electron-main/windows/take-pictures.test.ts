@@ -42,12 +42,15 @@ vi.mock("@/electron-main/browser-view/capture-frame", () => ({
       });
     }),
 }));
+vi.mock("@/electron-main/browser-view/guest-registry", () => ({
+  guests: { get: () => ({ role: "webview" }) },
+  isTabGuest: () => true,
+}));
 // The address the guest is at, moved by the test.
 const guest = vi.hoisted(() => ({ url: "https://one.example/" }));
 vi.mock("electron", () => ({
   webContents: {
     fromId: () => ({
-      getType: () => "webview",
       getURL: () => guest.url,
       isDestroyed: () => false,
     }),

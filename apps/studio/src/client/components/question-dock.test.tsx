@@ -103,7 +103,9 @@ it("folds the last card away once it is answered, holding the pick as it goes", 
   fireEvent.click(yes);
 
   const folding = container.firstElementChild;
-  expect(folding?.hasAttribute("inert")).toBe(true);
+  await waitFor(() => {
+    expect(folding?.hasAttribute("inert")).toBe(true);
+  });
   // The keyboard leaves with it, for the reply box to take.
   expect(folding?.contains(document.activeElement)).toBe(false);
   expect(folding?.className).toContain("grid-rows-[0fr]");
@@ -158,7 +160,8 @@ it("names the question up on the card for a reply sent under it", async () => {
 
   // Both questions' rows are drawn, the second's inert until it is on show.
   fireEvent.click(screen.getAllByRole("radio", { name: "Yes" })[0]!);
-  rendered.rerender(<Read />);
-
-  expect(onScreen()).toMatchObject({ at: 2, text: "Which moon?" });
+  await waitFor(() => {
+    rendered.rerender(<Read />);
+    expect(onScreen()).toMatchObject({ at: 2, text: "Which moon?" });
+  });
 });

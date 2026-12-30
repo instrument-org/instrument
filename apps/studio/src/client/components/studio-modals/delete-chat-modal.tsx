@@ -25,7 +25,7 @@ export function DeleteChatModal() {
   if (!asking) {
     return null;
   }
-  const { chat, onDeleted } = asking;
+  const { chat } = asking;
   const named = chat.title.trim() === "" ? "this chat" : `“${chat.title}”`;
   return (
     <AlertDialog
@@ -38,9 +38,10 @@ export function DeleteChatModal() {
     >
       <AlertDialogContent>
         <AlertDialogHeader lead={<GlyphLead icon={ChatCircleIcon} />}>
-          <AlertDialogTitle>Stop and delete the chat?</AlertDialogTitle>
+          <AlertDialogTitle>{`Stop and delete ${named}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`Deleting ${named} stops what it’s working on.`}
+            It’s still working. Undo restores the chat, but the work won’t start
+            again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -48,11 +49,11 @@ export function DeleteChatModal() {
           <AlertDialogAction
             onClick={() => {
               setAsking(null);
-              void deleteChat(queryClient, chat, onDeleted);
+              void deleteChat(queryClient, chat);
             }}
             variant="destructive"
           >
-            Stop and Delete
+            Stop and Delete Chat
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -8,15 +8,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
 import { handleTaskCdpClient } from "../logic/server/routes/cdp-task-bridge";
-import { type WorkspaceActorRef } from "../machines/workspace";
 import { type WorkspaceRPCContext } from "../rpc/base";
 import { publisher } from "../rpc/publisher";
+import { tabsAnswering } from "../test/helpers/answer-tabs";
 import { activity } from "../rpc/routes/activity";
 import { chatRoutes } from "../rpc/routes/chat";
 import { chats } from "../rpc/routes/chats";
 import { debug } from "../rpc/routes/debug";
-import { message as messageRoutes } from "../rpc/routes/message";
-import { window as windowRoutes } from "../rpc/routes/window";
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -24,10 +22,13 @@ import { deviceAskOfTaskAsk, type TaskAsk } from "../schemas/task-ask";
 import { markChat } from "../test/helpers/chat-marks";
 import { chatFor } from "../test/helpers/chat-record";
 import { chatTaskFor } from "../test/helpers/chat-task";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { capabilityRunner } from "../test/helpers/run-capability";
 import { writeMessage } from "../test/helpers/told-history";
-import { browserTargetOf } from "../types";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { type BrowserConfig, browserTargetOf } from "../types";
+import { type TabHost } from "./tab-host";
 import { insertActivity } from "./activity/store";
 import { type AppConnectionStatus } from "./apps/connection";
 import { startAppEvents } from "./apps/events";
@@ -36,17 +37,18 @@ import { createMemoryAppsConfig } from "./apps/memory-config";
 import { writeApp } from "./apps/store";
 import { brokenLinksIn } from "./broken-links";
 import { getChatInfo, getChatInfos } from "./chat-info";
+import { chatSchedule, setChatSchedule } from "./chat-settings";
 import { chatGone } from "./chat-gone";
 import { ChatWrites } from "./chat-writes";
 import { recordPrint, recordQuestion, recordSignIn } from "./chat/asks";
 import { branchChat } from "./chat/branch-chat";
-import { chatPlaces } from "./chat/chat-for-agent";
+import { chatPlaces } from "./chat/chat-places";
 import { nameKey, namesBeside } from "./chat/chat-name";
 import { chatPageTabs } from "./chat/chat-page-tabs";
 import { listChatIds } from "./chat/chat-records";
 import { noteOpenedTab } from "./chat/chat-tabs";
 import { chatById, listChats, renameChat } from "./chat/chats";
-import { listChildTasks, sessionRole } from "./chat/children";
+import { sessionRole } from "./chat/children";
 import { answerPrintedFile, driveOwedAsks } from "./chat/drive-asks";
 import { leftOpenOf } from "./chat/left-open";
 import { liveChatList } from "./chat/live-chat-list";
@@ -63,6 +65,7 @@ import { startVideoJobs } from "./chat/video-jobs";
 import { wakeChatForApp } from "./chat/wake";
 import { enqueueWake } from "./chat/wake-queue";
 import { reapWorkDir } from "./chat/work-dir-reap";
+import { deletedChatsStopped } from "./delete-chat";
 import { settleSentDrafts } from "./drafts/send";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { readHandoffNotes } from "./handoff-notes";
@@ -74,6 +77,7 @@ import {
   startRecordArrivals,
   stopRecordArrivals,
 } from "./records/take-arrivals";
+import { installReporter } from "./reporter";
 import { DEVICE_B } from "./records/test-records";
 import { listWorkingFiles } from "./working-files";
 import {
@@ -81,13 +85,19 @@ import {
   settleRecordsCopies,
 } from "./local-records/held-copies";
 import { closeWorkspaceDb } from "./workspace-db";
-import { setWorkspaceActorRef } from "./workspace-actor-ref";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
+import { NO_MODELS } from "../test/helpers/no-models";
+
+const apps = createMemoryAppsConfig();
 
 /**
- * A deleted chat keeps its folder, so each of these would still find it there
- * if it looked for itself. All of them ask the index (`record-folders.ts`)
- * instead, and none may tell a deleted chat from one whose folder is gone.
+ * A deleted chat keeps its folder until it is removed, so each of these would
+ * still find it there if it looked for itself. All of them ask the index
+ * (`record-folders.ts`) instead, and none may tell a deleted chat from one
+ * whose folder is gone.
  * Three chats with the same in them: one kept, one deleted, one whose folder
  * went.
  */
@@ -105,12 +115,35 @@ const PRINTED = path.join(fs.realpathSync(os.tmpdir()), "labels.pdf");
 const model = AIGatewayModelURI.Schema.parse(
   "openai/gpt-5?provider=openai&providerConfigId=test",
 );
-const workspaceRef = {
-  getSnapshot: () => ({
-    context: { chatsBeingTrashed: [], sessionRefsByChatId: new Map() },
+const workspace = recordingWorkspace();
+
+/** Each chat's page is live, and stays. */
+const browser: BrowserConfig = {
+  ...createStubBrowserConfig(),
+  getTargetMeta: () => ({
+    partitionDir: AbsolutePathSchema.parse(path.join(rootDir, "profile")),
   }),
-  send: () => undefined,
-} as unknown as WorkspaceActorRef;
+};
+/** The window: each chat's group has one page an agent of it opened. */
+const tabHost: TabHost = {
+  tabs: tabsAnswering(({ action, chatId }) =>
+    action.kind === "list" && chatId !== undefined
+      ? {
+          pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
+          windows: [{ groups: [groupOfChats()] }],
+        }
+      : {},
+  ),
+};
+const services = createMockServices({
+  models: NO_MODELS,
+  ...NO_APP,
+  apps,
+  browser,
+  tabHost,
+  trash: STUB_TRASH,
+  workspace,
+});
 
 let rootDir: string;
 let kept: Made;
@@ -120,20 +153,7 @@ let context: WorkspaceRPCContext;
 
 beforeAll(async () => {
   rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "deleted-chat-readers-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    // The window: each chat's group has one page an agent of it opened.
-    answerTabAsk: ({ action, chatId }) =>
-      Promise.resolve(
-        action.kind === "list" && chatId !== undefined
-          ? {
-              pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
-              requestId: "list",
-              windows: [{ groups: [groupOfChats()] }],
-            }
-          : { requestId: action.kind },
-      ),
-    apps: createMemoryAppsConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workFoldersDir: AbsolutePathSchema.parse(path.join(rootDir, "work", "w")),
@@ -144,9 +164,11 @@ beforeAll(async () => {
       path.join(rootDir, "machine"),
     ),
   });
-  setWorkspaceActorRef(workspaceRef);
-  startAppEvents(workspaceRef);
-  context = { workspaceConfig: getWorkspaceConfig(), workspaceRef };
+  startAppEvents(services);
+  context = {
+    hasStarted: true,
+    services,
+  };
   await writeApp({
     guide: "",
     manifest: {
@@ -171,10 +193,13 @@ beforeAll(async () => {
   });
   await markChat(chatDir(deleted.id), "delete");
   await startRecordArrivals({
-    chatsDir: getWorkspaceConfig().chatsDir,
-    device: getWorkspaceConfig().deviceId,
+    chatsDir: workspacePlaces().chatsDir,
+    device: workspacePlaces().deviceId,
+    services,
   });
   await leftTheLists.promise;
+  // Its records stay open to what it was doing until that has stopped.
+  await deletedChatsStopped();
   stopRecordArrivals();
   fs.rmSync(chatDir(gone.id), { force: true, recursive: true });
   await chatGone(gone.id);
@@ -217,10 +242,10 @@ function groupOfChats() {
 }
 
 async function setAppStatus(status: AppConnectionStatus) {
-  await getWorkspaceConfig().apps.connections.set(APP, {
+  await apps.connections.change(APP, () => ({
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** A chat with one of everything the readers read. */
@@ -241,6 +266,18 @@ async function makeChat(title: string): Promise<Made> {
       },
       id,
     )
+  )._unsafeUnwrap();
+  (
+    await setChatSchedule(id, {
+      name: "Every day at 8:00 AM",
+      paused: true,
+      rule: {
+        recurrenceRules: [{ frequency: "daily" }],
+        start: "2026-12-07T08:00:00",
+        timeZone: "America/New_York",
+      },
+      runsOn: chatRecords().device,
+    })
   )._unsafeUnwrap();
   await writeMessage(id, session, "user", [
     { text: "Print the labels, then ask which shelf.", type: "text" },
@@ -272,7 +309,7 @@ async function makeChat(title: string): Promise<Made> {
 
   // What another computer asked of this one, what this one took, and what
   // this one asked of the other.
-  const from = getWorkspaceConfig().deviceId;
+  const from = workspacePlaces().deviceId;
   const here = chatRecords().device;
   const forkedAt = lastMessage;
   await askTask(id, session, {
@@ -309,6 +346,7 @@ async function makeChat(title: string): Promise<Made> {
     settings: { copies: 1, printer: "Pantry" },
   });
   await recordSignIn(
+    apps,
     { ...asker, messageId: lastMessage, partId },
     [{ name: "Jam Swap", slug: APP }],
     undefined,
@@ -368,11 +406,16 @@ function draftOf(id: ChatId) {
 }
 
 function workFolder(id: ChatId) {
-  return path.join(getWorkspaceConfig().workFoldersDir, id);
+  return path.join(workspacePlaces().workFoldersDir, id);
 }
 
 function scopeOf({ id, session }: Made) {
-  return { chatId: id, role: "chat" as const, sessionId: session };
+  return {
+    chatId: id,
+    role: "chat" as const,
+    services,
+    sessionId: session,
+  };
 }
 
 /** What a reader says of a chat, what it threw included, with the chat's own names left out. */
@@ -390,32 +433,6 @@ async function answerAbout(
     said = said.replaceAll(own, "its own");
   }
   return said;
-}
-
-/** Whether a window hears an ask of its tabs made in the chat. */
-async function asksHeardInWindow(id: ChatId): Promise<string[]> {
-  const stop = new AbortController();
-  const heard: string[] = [];
-  const events = await call(windowRoutes.events.tab, undefined, {
-    context,
-    signal: stop.signal,
-  });
-  const listening = (async () => {
-    for await (const { requestId } of events) {
-      heard.push(requestId);
-      if (requestId === "last") {
-        return;
-      }
-    }
-  })();
-  // Hears nothing until it is read from.
-  await new Promise(setImmediate);
-  const action = { kind: "list" } as const;
-  publisher.publish("window.tab", { action, id, requestId: "asked" });
-  publisher.publish("window.tab", { action, id: kept.id, requestId: "last" });
-  await listening;
-  stop.abort();
-  return heard;
 }
 
 /** The tabs a session's agent-browser is told it has. */
@@ -437,17 +454,19 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
       }
     },
   } as unknown as WebSocket;
-  handleTaskCdpClient(
-    socket,
-    { chatId: id, sessionId: session },
-    { ...getWorkspaceConfig(), captureException: answered.reject },
-    workspaceRef,
-  );
+  const uninstall = installReporter(answered.reject);
+  handleTaskCdpClient({
+    browser,
+    chatId: id,
+    clientWs: socket,
+    sessionId: session,
+    tabHost,
+  });
   const ask = JSON.stringify({ id: 1, method: "Target.getTargets" });
   for (const listener of heard) {
     listener(Buffer.from(ask));
   }
-  return answered.promise;
+  return answered.promise.finally(uninstall);
 }
 
 /** A video the app closed on once it was made, for the chat to be told of. */
@@ -475,12 +494,12 @@ function madeVideoOf({ id, session }: Made) {
 describe("a deleted chat", () => {
   it.each<[string, () => Promise<unknown>]>([
     ["chat/chat-records", () => Promise.resolve(listChatIds())],
-    ["chat/chats", listChats],
+    ["chat/chats", () => listChats(workspace)],
     [
       "chat/live-chat-list",
       async () => {
         const stop = new AbortController();
-        for await (const rows of liveChatList(stop.signal)) {
+        for await (const rows of liveChatList(workspace, stop.signal)) {
           stop.abort();
           return rows;
         }
@@ -489,14 +508,14 @@ describe("a deleted chat", () => {
     ],
     [
       "chat-info",
-      () => getChatInfos({ direction: "desc", sortBy: "updatedAt" }),
+      () => getChatInfos(NO_MODELS, { direction: "desc", sortBy: "updatedAt" }),
     ],
-    ["working-files", () => listWorkingFiles()],
+    ["working-files", () => listWorkingFiles(workspace, STUB_TRASH)],
     [
       "capabilities/chats",
       () => capabilityRunner("chats", "list")(["--all"], scopeOf(kept)),
     ],
-    ["chat/running-on", () => askedWorkOn(chatRecords().device)],
+    ["chat/running-on", () => askedWorkOn(workspace, chatRecords().device)],
     [
       "chat/tasks-elsewhere",
       async () => {
@@ -513,8 +532,8 @@ describe("a deleted chat", () => {
 
   /** What each reader says of one chat, by its id. */
   const byId: [string, (chat: Made) => unknown][] = [
-    ["chat/chats", ({ id }) => chatById(id)],
-    ["chat-info", ({ id }) => getChatInfo(id)],
+    ["chat/chats", ({ id }) => chatById(workspace, id)],
+    ["chat-info", ({ id }) => getChatInfo(NO_MODELS, id)],
     ["rpc/routes/chats", ({ id }) => call(chats.byId, { id }, { context })],
     [
       "rpc/routes/activity",
@@ -552,9 +571,17 @@ describe("a deleted chat", () => {
     ],
     [
       "chat/branch-chat",
-      ({ id, lastMessage }) => branchChat({ chatId: id, upTo: lastMessage }),
+      ({ id, lastMessage }) =>
+        branchChat({
+          chatId: id,
+          models: NO_MODELS,
+          personData: {},
+          trash: STUB_TRASH,
+          upTo: lastMessage,
+          workspace,
+        }),
     ],
-    ["chat/chat-for-agent", ({ id }) => chatPlaces(id)],
+    ["chat/chat-places", ({ id }) => chatPlaces(id)],
     [
       "broken-links",
       ({ id }) =>
@@ -566,25 +593,34 @@ describe("a deleted chat", () => {
     [
       "chat/organize",
       async ({ id, title }) =>
-        undoChatChanges([
-          {
-            after: (await chatById(id))?.title ?? title,
-            before: title,
-            chat: id,
-            field: "title",
-          },
-        ]).then(({ undone }) => undone),
+        undoChatChanges(
+          [
+            {
+              after: (await chatById(workspace, id))?.title ?? title,
+              before: title,
+              chat: id,
+              field: "title",
+            },
+          ],
+          services,
+        ).then(({ undone }) => undone),
     ],
-    ["chat/children", ({ id }) => listChildTasks(id)],
     ["chat/children (role)", ({ id, session }) => sessionRole(id, session)],
     ["chat/left-open", ({ id }) => leftOpenOf(id)],
-    ["chat/tab-cap", ({ id }) => closeTabsOverCap(id)],
+    [
+      "chat/tab-cap",
+      ({ id }) => closeTabsOverCap({ browser, chatId: id, tabHost }),
+    ],
     [
       "chat/chat-tabs",
       ({ id, session }) =>
         noteOpenedTab(id, browserTargetOf(tabOf(id)), session),
     ],
-    ["chat/chat-page-tabs", ({ id }) => chatPageTabs(id)],
+    [
+      "chat/chat-page-tabs",
+      ({ id }) => chatPageTabs({ browser, chatId: id, tabHost }),
+    ],
+    ["chat-settings (the schedule)", ({ id }) => chatSchedule(id)],
     ["handoff-notes", ({ id, session }) => readHandoffNotes(id, session)],
     [
       "new-message",
@@ -593,13 +629,9 @@ describe("a deleted chat", () => {
           chatId: id,
           modelURI: model,
           prompt: "And the lids?",
+          services,
           sessionId: session,
         }),
-    ],
-    [
-      "rpc/routes/message",
-      ({ id, session }) =>
-        call(messageRoutes.list, { id, sessionId: session }, { context }),
     ],
     [
       "rpc/routes/debug",
@@ -611,14 +643,9 @@ describe("a deleted chat", () => {
         ).then(({ stdout }) => stdout),
     ],
     [
-      "rpc/routes/chat",
-      ({ id }) => call(chatRoutes.state, { id }, { context }),
-    ],
-    [
       "rpc/routes/chat/export",
       ({ id }) => call(chatRoutes.markdown, { id }, { context }),
     ],
-    ["rpc/routes/window", ({ id }) => asksHeardInWindow(id)],
     ["logic/server/routes/cdp-task-bridge", targetsOf],
   ];
 
@@ -634,7 +661,7 @@ describe("a deleted chat", () => {
 
   /** The names and bytes of all a chat has: its records and its work folder. */
   function filesOf({ id }: Made): string {
-    return [path.join(getWorkspaceConfig().chatsDir, id), workFolder(id)]
+    return [path.join(workspacePlaces().chatsDir, id), workFolder(id)]
       .flatMap((dir) =>
         fs.readdirSync(dir, { recursive: true, withFileTypes: true }),
       )
@@ -652,7 +679,7 @@ describe("a deleted chat", () => {
         toBoth(({ id }) =>
           wakeChatForApp(
             [{ event: "connected", name: "Jam Swap", slug: APP }],
-            workspaceRef,
+            services,
             id,
             { quiet: true },
           ),
@@ -667,7 +694,7 @@ describe("a deleted chat", () => {
             chatId: id,
             debounceMs: 0,
             part: { data: { events: [] }, type: "data-taskEvent" },
-            workspaceRef,
+            services,
           });
           return Promise.resolve();
         }),
@@ -676,14 +703,19 @@ describe("a deleted chat", () => {
       "chat/person-used-tabs",
       () =>
         toBoth(({ id }) => {
-          notePersonUsedTab(browserTargetOf(tabOf(id)), () => id);
+          notePersonUsedTab({
+            browser,
+            openerOf: () => id,
+            page: browserTargetOf(tabOf(id)),
+            tabHost,
+          });
           return Promise.resolve();
         }),
     ],
-    ["chat/drive-asks (at launch)", () => driveOwedAsks(workspaceRef)],
+    ["chat/drive-asks (at launch)", () => driveOwedAsks(services)],
     [
       "chat/drive-asks (a file printed)",
-      () => answerPrintedFile(AbsolutePathSchema.parse(PRINTED), workspaceRef),
+      () => answerPrintedFile(AbsolutePathSchema.parse(PRINTED), services),
     ],
     [
       "apps/events",
@@ -703,13 +735,17 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs({ checkMs: () => 0, tries: 1, wakeMs: 0 });
+        await startVideoJobs(services, {
+          checkMs: () => 0,
+          tries: 1,
+          wakeMs: 0,
+        });
       },
     ],
     [
       "chat/tasks-elsewhere",
       () =>
-        answerAsksLeftHere({
+        answerAsksLeftHere(workspace, {
           failTurn: () => Promise.resolve(),
           runTurn: () => Promise.resolve(),
           startTask: (chatId, _session, { id }) =>
@@ -734,20 +770,20 @@ describe("a deleted chat", () => {
   }
 
   it("leaves its name for another chat to take", async () => {
-    const { taken } = await namesBeside(gone.id);
+    const { taken } = await namesBeside(workspace, gone.id);
 
     expect(taken).toContain(nameKey(kept.title));
     expect(taken).not.toContain(nameKey(deleted.title));
   });
 
   it("is no folder the app cannot read", async () => {
-    expect(await listInvalidChatFolders()).toEqual([]);
+    expect(await listInvalidChatFolders(workspace)).toEqual([]);
   });
 
   it("still says a draft sent into it was sent", async () => {
     const settled = await settleSentDrafts({
-      chatsDir: getWorkspaceConfig().chatsDir,
-      deviceId: getWorkspaceConfig().deviceId,
+      chatsDir: workspacePlaces().chatsDir,
+      deviceId: workspacePlaces().deviceId,
       drafts: [
         {
           chatId: deleted.id,
@@ -764,7 +800,7 @@ describe("a deleted chat", () => {
   it("keeps its work folder when the app clears empty ones", () => {
     for (const { id } of [deleted, kept]) {
       fs.rmSync(path.join(workFolder(id), "labels.csv"));
-      reapWorkDir(id, workspaceRef);
+      reapWorkDir(id, workspace);
     }
 
     expect(fs.existsSync(workFolder(kept.id))).toBe(false);

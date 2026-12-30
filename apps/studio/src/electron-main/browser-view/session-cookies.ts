@@ -42,7 +42,7 @@ let file: string | undefined;
 /** Whether the last run's cookies are still being set back, when `kept` is short of them and the file on disk is the whole of them. */
 let isRestoring = false;
 let writeTimer: NodeJS.Timeout | undefined;
-const writeSealed = sealedFile();
+const savedFile = sealedFile(log);
 
 /** What names a cookie in the store: a second with the same domain, path and name replaces it. */
 function savedCookieKey(
@@ -139,7 +139,23 @@ async function restoreSaved(session: Session, from: string): Promise<void> {
 /** Forgets every kept session cookie, for clearing the browser's site data. */
 export function forgetSessionCookies(): void {
   kept.clear();
-  void writeKept();
+  clearTimeout(writeTimer);
+  writeTimer = undefined;
+  if (file !== undefined) {
+    savedFile.clear(file);
+  }
+}
+
+/**
+ * Writes the file afresh from what is kept, for deleting one site's data: a
+ * file that would not read, or a copy of one, may have that site's cookies,
+ * and a later launch that can read it would bring them back.
+ */
+export function rewriteSessionCookies(): void {
+  if (file !== undefined && !isRestoring) {
+    savedFile.clear(file);
+    void writeKept();
+  }
 }
 
 /**
@@ -165,7 +181,7 @@ function writeLater(): void {
   }, WRITE_DELAY_MS);
 }
 
-/** Writes the kept cookies' file, or removes it when nothing is kept. Never rejects. */
+/** Writes the kept cookies' file, or removes one that read when nothing is kept. Never rejects. */
 async function writeKept(): Promise<void> {
   clearTimeout(writeTimer);
   writeTimer = undefined;
@@ -173,7 +189,7 @@ async function writeKept(): Promise<void> {
     return;
   }
   try {
-    await writeSealed(
+    await savedFile.write(
       file,
       kept.size === 0 ? undefined : JSON.stringify([...kept.values()]),
     );
@@ -183,15 +199,14 @@ async function writeKept(): Promise<void> {
 }
 
 async function readSaved(from: string): Promise<SavedCookie[]> {
-  let text: string;
   try {
-    text = await fs.promises.readFile(from, "utf8");
-  } catch {
-    return [];
-  }
-  try {
+    const text = await fs.promises.readFile(from, "utf8");
     return z.array(savedCookieSchema).parse(JSON.parse(await readSealed(text)));
   } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    savedFile.keepUnread();
     log.error("Could not read the kept session cookies", error);
     return [];
   }

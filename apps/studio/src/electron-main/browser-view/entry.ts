@@ -1,9 +1,13 @@
 import type { NavigationEntry, WebContents, WebContentsView } from "electron";
 
 import {
+  type AgentsAtPage,
+  noAgentsAtPage,
+} from "@instrument-org/workspace/browser";
+import {
   type AbsolutePath,
   type BrowserTargetId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { noop } from "radashi";
 
 import { clearGuestSurface } from "./guest-surface";
@@ -73,10 +77,13 @@ export function hasGuest(entry: BrowserEntry) {
 }
 
 export interface BrowserEntry {
-  // The folders on this computer the agent driving this guest can read, set
-  // by the CDP bridge; null until an agent has driven it. See
-  // `mayPageNavigateTo`.
-  agentFileRoots: null | readonly string[];
+  // The folders on this computer each agent attached to this guest can read,
+  // by its attachment. See `mayPageNavigateTo`.
+  agentFileRoots: Map<string, readonly string[]>;
+  // The agents attached to this guest, and what each one's commands left on it.
+  // They go with the entry: a page another window takes is a fresh guest,
+  // with nothing on it to put back.
+  agents: AgentsAtPage;
   // Whether the guest is asleep: hidden in the pool and throttled, drawing
   // nothing until a command or a slot wakes it (`guest-sleep.ts`).
   asleep: boolean;
@@ -103,8 +110,8 @@ export interface BrowserEntry {
   // any reason: explicit close, detach, renderer crash). Drained as part of
   // the disposer chain so they never fire more than once. Used to surface
   // "view destroyed" to higher layers (e.g. the window browser machine).
-  /** Captures of the guest in several pieces that have not finished, which keep it awake to draw each. */
-  capturesRunning: number;
+  /** Captures of the guest in several pieces that have not finished, each by its hold with the attachment of the agent taking it, which keep it awake to draw each piece. */
+  captureHolds: Map<number, string>;
   destructionListeners: Set<() => void>;
   detachListeners: Set<() => void>;
   // Disposers run once when the entry is torn down (either via explicit close
@@ -146,6 +153,9 @@ export interface BrowserEntry {
   // until there is a window to ask.
   hostId: null | number;
   phase: EntryPhase;
+  // Whether its tab was closed (`closeTarget`), so its guest going before it
+  // attached is no failure.
+  closeAsked: boolean;
   // The history the guest is given whole, coming up on the page at its index
   // as Chromium kept it: brought over from another window, back from being
   // discarded, or returned to by a tab's step. Its element loads nothing,
@@ -168,8 +178,6 @@ export interface BrowserEntry {
   // minimized, until the window is back or a command wakes it
   // (`covered-pages.ts`).
   resting: boolean;
-  screencastInterval: null | ReturnType<typeof setInterval>;
-  screencastSessionId: number;
   // Whether a slot in the window shows this guest rather than parking it, as
   // the renderer pool last reported (`placeGuest` in `browser-pool.ts`).
   // Main cannot see the pool's slots, and a parked guest is still laid out
@@ -186,14 +194,28 @@ export interface BrowserEntry {
   // identifier in BrowserConfig. Independent of webContents.id (which becomes
   // undefined after destruction in Electron 41+, electron/electron#50249).
   targetId: BrowserTargetId;
+  // The tab whose page opened this one as a popup, and the name it gave it
+  // (`window.open(url, name)`, empty for none). Null for every other tab.
+  openedAs: null | { name: string; opener: BrowserTargetId };
   // The view a page's popup is drawn in, in its opener's window: a tab whose
   // page is a popup has no `<webview>`, and main places the view where the
   // renderer shows the tab (`placePopup`). Null for every other tab.
   popupView: null | WebContentsView;
+  // The slot showing the popup's tab, as the renderer last placed it, kept
+  // while its page in full screen stands over the whole window instead.
+  popupSlot: null | { height: number; width: number; x: number; y: number };
   // The guest `<webview>`'s WebContents, bound in `did-attach-webview`. Null
   // between createTarget (which records the entry + asks the renderer to mount
   // a guest) and the attach completing.
   webContents: null | WebContents;
+}
+
+/** What waits for a guest to attach is refused with once its tab was closed, as asked: nothing went wrong. */
+export class TargetClosedError extends Error {
+  constructor(targetId: BrowserTargetId) {
+    super(`agent browser target closed before attach: ${targetId}`);
+    this.name = "TargetClosedError";
+  }
 }
 
 // One-shot signal for "the guest attached (and its first load settled)". Created
@@ -223,14 +245,16 @@ export function createEntry({
   targetId: BrowserTargetId;
 }): BrowserEntry {
   return {
-    agentFileRoots: null,
+    agentFileRoots: new Map(),
+    agents: noAgentsAtPage(),
     asleep: false,
     attach: createAttachSignal(),
+    closeAsked: false,
     closing: false,
     authorizedDownloadAt: 0,
     authorizedDownloadName: null,
     authorizedDownloadPath: null,
-    capturesRunning: 0,
+    captureHolds: new Map(),
     destructionListeners: new Set(),
     detachListeners: new Set(),
     disposers: new Set(),
@@ -249,12 +273,12 @@ export function createEntry({
     pendingDownloadGuids: new Map(),
     agentDownloads: new Set(),
     phase: "pending",
+    openedAs: null,
     popupView: null,
+    popupSlot: null,
     putAway: false,
     returnTo,
     resting: false,
-    screencastInterval: null,
-    screencastSessionId: 0,
     shown: false,
     spare,
     targetId,
@@ -392,7 +416,11 @@ function fireDestruction(entry: BrowserEntry) {
   // Fail any in-flight createTarget immediately instead of leaving it to time
   // out; a no-op once the guest has already attached.
   entry.attach.reject(
-    new Error(`agent browser target removed before attach: ${entry.targetId}`),
+    entry.closeAsked
+      ? new TargetClosedError(entry.targetId)
+      : new Error(
+          `agent browser target removed before attach: ${entry.targetId}`,
+        ),
   );
   for (const listener of entry.destructionListeners) {
     try {

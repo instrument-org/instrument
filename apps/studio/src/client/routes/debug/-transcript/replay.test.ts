@@ -237,7 +237,10 @@ describe("chatFrames", () => {
 
       it("draws every frame without throwing", () => {
         for (const frame of frames) {
-          const light = frame.messages.flatMap(
+          // A frame differs from the one before near its end alone, and a
+          // long chat has 1,500 of them.
+          const newest = frame.messages.slice(-20);
+          const light = newest.flatMap(
             (message) => transcriptMessage(message) ?? [],
           );
           const isRunning = frame.isAgentRunning;

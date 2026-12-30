@@ -15,7 +15,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ChatDirSchema, WorkDirSchema } from "../../schemas/paths";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { buildWorkspaceFsLayout, shellPath } from "../workspace-fs-layout";
 import { workspaceLayout } from "../workspace-layout";
 import {
@@ -31,12 +31,12 @@ const outside = path.join(base, "outside");
 // The workspace's own data, closed but for every chat's records, which it
 // reads.
 const appData = path.join(
-  workspaceLayout(getWorkspaceConfig().rootDir).dataDir,
+  workspaceLayout(workspacePlaces().rootDir).dataDir,
   `${path.basename(base)}.txt`,
 );
 // The chat's record folder, in that data.
 const record = path.join(
-  workspaceLayout(getWorkspaceConfig().rootDir).dataDir,
+  workspaceLayout(workspacePlaces().rootDir).dataDir,
   "chats",
   path.basename(base),
 );

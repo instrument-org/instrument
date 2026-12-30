@@ -1,5 +1,5 @@
 import { type LanguageModelV4 } from "@ai-sdk/provider";
-import { OUR_MODELS, type WorkspaceServerURL } from "@instrument-org/shared";
+import { OUR_MODELS } from "@instrument-org/shared";
 import { Result } from "typescript-result";
 
 import {
@@ -52,11 +52,11 @@ export interface AISDKFastModel {
 export async function getAISDKFastModel({
   config,
   modelCache,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   config: AIGatewayProviderConfig.Type;
   modelCache?: ModelCache;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): Promise<Result<AISDKFastModel, TypedError.NotFound>> {
   const testOverride = (
     config as { [TEST_MODEL_OVERRIDE_KEY]?: LanguageModelV4 }
@@ -104,7 +104,7 @@ export async function getAISDKFastModel({
           new TypedError.NotFound("The ChatGPT account lists no fast model."),
         );
       }
-      const sdk = await createOpenAISDK(config, workspaceServerURL);
+      const sdk = await createOpenAISDK(config, gatewayFetch);
       return Result.ok({
         model: sdk(luna.providerId),
         modelId: luna.providerId,
@@ -115,7 +115,7 @@ export async function getAISDKFastModel({
       });
     }
     case OUR_MODELS.providerType: {
-      const sdk = await createOpenRouterSDK(config, workspaceServerURL);
+      const sdk = await createOpenRouterSDK(config, gatewayFetch);
       return Result.ok({
         // The OpenRouter provider reads Anthropic's marker; a model that
         // caches on its own takes it and ignores it.

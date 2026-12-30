@@ -1,10 +1,11 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import type { Session, WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 

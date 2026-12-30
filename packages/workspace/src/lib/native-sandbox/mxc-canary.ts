@@ -14,8 +14,9 @@ import path from "node:path";
 import { removeEntrySync } from "../move-entry";
 import { type Rules } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { windowsSystemProgram } from "../windows-system-program";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * Whether MXC holds on this machine, decided by running it rather than by
@@ -80,7 +81,7 @@ const CANARY_TIMEOUT_MS = 20_000;
  * that turns the sandbox off.
  */
 export function sandboxStateDir(): string {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox;
+  return runtimeLayout(workspacePlaces().runtimeDir).sandbox;
 }
 
 const verdicts = new Map<string, MxcVerdict>();
@@ -225,7 +226,7 @@ export function runMxcCanary(
     return probe;
   }
   const root = path.join(
-    getWorkspaceConfig().runtimeDir,
+    workspacePlaces().runtimeDir,
     "mxc-canary",
     randomUUID(),
   );
@@ -300,7 +301,7 @@ function runInFolder(
   };
   const spawned = launch(
     { readOnly: [], readWrite: [], rules },
-    process.execPath,
+    appExecPath(),
     [
       "-e",
       CANARY_SCRIPT,
@@ -313,7 +314,7 @@ function runInFolder(
       cwd: granted,
       env: {
         ...canaryEnv(),
-        ...getWorkspaceConfig().nodeExecEnv,
+        ...workspacePlaces().nodeExecEnv,
       },
       policy: (filesystem) =>
         fault === "grant"

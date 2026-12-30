@@ -1,7 +1,10 @@
+import { captureException } from "@/client/lib/capture-exception";
+import { isPageElement } from "@/client/lib/page-element";
 import {
   focusHomeIn,
   focusPage,
   isKeyboardNowhere,
+  isPersonInPage,
   notePersonInPage,
   returnKeyboardToWindow,
 } from "@/client/lib/keyboard-home";
@@ -11,11 +14,12 @@ import {
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isPageOnSideWithoutKeyboard,
   keyboardSide,
   pageOfSide,
 } from "@/client/lib/keyboard-place";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import {
   type BrowserTargetId,
   browserTargetOrNull,
@@ -180,8 +184,8 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   const lapses = keyboardHeirs.get(targetId);
   keyboardSends.delete(targetId);
   keyboardHeirs.delete(targetId);
-  // A page on the side without the keyboard never takes it.
-  if (isPageOnSideWithoutKeyboard(targetId)) {
+  // A page on the side without the keyboard, or behind a dialog, never takes it.
+  if (isPageOnSideWithoutKeyboard(targetId) || dialogInFront() !== null) {
     return;
   }
   if (sent !== undefined && Date.now() <= sent) {
@@ -213,7 +217,7 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   guest.removeEventListener("focus", hear);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the focus listener while focus() runs
   if (!isFocusHeard && document.activeElement === guest) {
-    rpcClient.browser.syncFocus
+    mainClient.browser.syncFocus
       .call({ byPerson: true, focused: true, targetId })
       .catch(() => {
         // Bookkeeping the person did not ask for: a lost report costs at
@@ -228,7 +232,7 @@ export function callOffKeyboardSends() {
 
 export function recordHostFocus(event: FocusEvent) {
   const target = event.target;
-  if (!(target instanceof HTMLElement) || target.tagName === "WEBVIEW") {
+  if (!(target instanceof HTMLElement) || isPageElement(target)) {
     return;
   }
   // Somewhere the person put the keyboard on purpose, which outranks a page
@@ -240,7 +244,7 @@ export function recordHostFocus(event: FocusEvent) {
   // sendCommand), and a page it last heard the person take is elsewhere to
   // any page mounted after it.
   if (pool.count() > 0) {
-    void rpcClient.browser.syncHostFocus.call();
+    void mainClient.browser.syncHostFocus.call();
   }
 }
 
@@ -400,6 +404,28 @@ export function pagePressed(targetId: BrowserTargetId) {
   }
 }
 
+/**
+ * A page took the keyboard, by the person's press, the window's code, or the
+ * page itself: main is told, and a page on the side without the keyboard
+ * gives it back.
+ */
+export function pageTookKeyboard(
+  targetId: BrowserTargetId,
+  guest: HTMLElement,
+) {
+  mainClient.browser.syncFocus
+    .call({ byPerson: isPersonInPage(guest), focused: true, targetId })
+    .catch(captureException);
+  keepKeyboardOnItsSide(targetId);
+}
+
+/** A page lost the keyboard, which main is told. */
+export function pageLostKeyboard(targetId: BrowserTargetId) {
+  mainClient.browser.syncFocus
+    .call({ focused: false, targetId })
+    .catch(captureException);
+}
+
 /** How long a page that took the keyboard waits for the press main reports, which may arrive after the focus, in ms. */
 const PRESS_REPORT_WAIT_MS = 150;
 
@@ -416,7 +442,7 @@ function wasPressedJustNow(targetId: BrowserTargetId) {
  * press main may still be reporting, which gives the page's side the
  * keyboard instead.
  */
-export function keepKeyboardOnItsSide(targetId: BrowserTargetId) {
+function keepKeyboardOnItsSide(targetId: BrowserTargetId) {
   if (!isPageOnSideWithoutKeyboard(targetId)) {
     return;
   }
@@ -456,7 +482,7 @@ export function askAfterKeyboard(guest: HTMLElement) {
     keeps();
     return;
   }
-  void rpcClient.browser.returnsKeyboard.call({ targetId }).then((returns) => {
+  void mainClient.browser.returnsKeyboard.call({ targetId }).then((returns) => {
     if (returns) {
       return;
     }
@@ -472,7 +498,7 @@ export function askAfterKeyboard(guest: HTMLElement) {
         keeps();
         return;
       }
-      void rpcClient.browser.syncHostFocus.call();
+      void mainClient.browser.syncHostFocus.call();
     }, PRESS_REPORT_WAIT_MS);
   }, keeps);
 }

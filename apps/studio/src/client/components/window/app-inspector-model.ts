@@ -9,7 +9,7 @@ import type { RPCOutput } from "@/client/rpc/client";
  */
 
 export type Json = Record<string, unknown>;
-export type Tool = RPCOutput["apps"]["inspect"][number];
+export type Tool = RPCOutput["workspace"]["apps"]["inspect"][number];
 
 const TITLE_KEYS = [
   "title",

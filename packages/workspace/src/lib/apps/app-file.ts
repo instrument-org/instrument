@@ -124,9 +124,10 @@ export function appFileOf(
 }
 
 /**
- * The name a new app can take: the service's own, made plain, or with a
- * number after it when another app has that name, which is what two
- * accounts of one service come to ("Gmail", then "Gmail 2").
+ * The name a new app can take: its own, made plain, or with a number after
+ * it when another app has that name. For an app only its name tells from
+ * another, as a server on this computer; accounts of one service share the
+ * service's name (`appTitle`).
  */
 export function unusedAppName(raw: string, taken: readonly string[]): string {
   const base = appFolderName(raw);
@@ -143,8 +144,8 @@ export function unusedAppName(raw: string, taken: readonly string[]): string {
 }
 
 /**
- * What an app is called on screen: the service's own name where the app's is
- * that name as `unusedAppName` numbered it for another account ("Gmail 2"
+ * An account's name with the number an earlier build stored in it left off:
+ * the service's own name where the app's is that name numbered ("Gmail 2"
  * reads "Gmail"), else the app's own, so a name the person chose stays.
  */
 export function shownAppName(

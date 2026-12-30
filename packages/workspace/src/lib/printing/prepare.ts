@@ -1,12 +1,19 @@
 import path from "node:path";
 
 import { PRINTERS_COMMAND } from "../../model-text/commands/printers-command";
+import { pdfiumWasmPath } from "../pictures/pdfium-wasm";
+import { runPictureJob } from "../pictures/run-job";
 import { readReachedFile } from "../reached-fs";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
-import { type ReachedPath } from "../workspace-fs-layout";
+import { pageFiles } from "../permissions/page-files";
+import { shellPath } from "../shell-path";
+import {
+  type ReachedPath,
+  type WorkspaceFsLayout,
+} from "../workspace-fs-layout";
 import { type Box, type Paper, type Sides } from "./cups";
 import { fitToPrintableArea, pageSizes } from "./fit-printable-area";
 import { describePrinter, type PrinterDetail } from "./printers";
+import { type WorkspacePrinting } from "./workspace-printing";
 
 /**
  * The PDF a print sends, made the same way for `instrument printers
@@ -34,9 +41,17 @@ export interface JobSettings {
   sides?: Sides;
 }
 
+/** A file to print, and the folders of the chat that asked, whose rules say what its page may load. */
+export interface PrintFile {
+  file: ReachedPath;
+  layout: Pick<WorkspaceFsLayout, "rules">;
+}
+
 /** The PDF a job sends, built the same way for a preview and a print. */
 export interface PreparedJob {
   fitted: boolean;
+  /** The files the page asked for that the chat may not read, which are not on it. */
+  leftOut: string[];
   /** Whether its pages print at their size: cut to fit on macOS, as they are on Windows. */
   trueSize: boolean;
   margins?: Box;
@@ -49,24 +64,22 @@ export interface PreparedJob {
 }
 
 /**
- * The app's side of printing, where the config has it: the bash worker's
- * config leaves it out (the `instrument` command runs on the main thread,
- * where it is), and reading a key the worker's config lacks throws.
+ * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
+ * anything on it is in color, and the box around everything drawn on it
+ * (`pagePictures`), drawn by PDFium in the picture worker.
  */
-export function printingBridge() {
-  if (!hasWorkspaceConfig()) {
-    return undefined;
-  }
-  const config = getWorkspaceConfig();
-  return "printing" in config ? config.printing : undefined;
+export function pagePicturesOf(pdf: Uint8Array, dpi: number) {
+  return runPictureJob("pages", { dpi, pdf, wasmPath: pdfiumWasmPath() });
 }
 
-export function printing() {
-  const bridge = printingBridge();
-  if (!bridge) {
+/** The app's side of printing, or a refusal where no app is behind the workspace. */
+export function requirePrinting(
+  printing: undefined | WorkspacePrinting,
+): WorkspacePrinting {
+  if (!printing) {
     throw new Error(`${NAME} needs the app.`);
   }
-  return bridge;
+  return printing;
 }
 
 /**
@@ -99,15 +112,19 @@ function sameSize(
 
 export async function prepare(
   options: JobSettings,
-  file: ReachedPath,
+  { file, layout }: PrintFile,
+  printing: undefined | WorkspacePrinting,
 ): Promise<PreparedJob> {
   const extension = path.extname(file).toLowerCase();
-  const source =
+  const { leftOut, pdf: source } =
     extension === ".pdf"
-      ? new Uint8Array(await readReachedFile(file))
+      ? { leftOut: [], pdf: new Uint8Array(await readReachedFile(file)) }
       : extension === ".html" || extension === ".htm"
-        ? await printing().pdfOfPage(file)
-        : undefined;
+        ? await requirePrinting(printing).pdfOfPage(
+            file,
+            pageFiles(layout.rules),
+          )
+        : { leftOut: [], pdf: undefined };
   if (!source) {
     throw new Error(
       `${file}: ${NAME} prints a PDF or an HTML page. Make one from it first.`,
@@ -115,6 +132,11 @@ export async function prepare(
   }
   const printer = await describePrinter(options.printer);
   const notes: string[] = [];
+  if (leftOut.length > 0) {
+    notes.push(
+      `left out of the page, as files you can't read: ${leftOut.map((each) => JSON.stringify(shellPath(each))).join(", ")}. Ask for their folder, or use copies you can read.`,
+    );
+  }
   const paperName = options.paper ?? printer.defaultPaper;
   const paper =
     printer.papers.find(
@@ -208,6 +230,7 @@ export async function prepare(
   }
   return {
     fitted,
+    leftOut,
     trueSize: fitted || (allPaperSized && !shrinksWholePages()),
     ...(margins ? { margins } : {}),
     notes,
@@ -232,6 +255,11 @@ export function pickedPages(
     for (let page = from; page <= Math.min(to, count); page++) picked.add(page);
   }
   return picked;
+}
+
+/** Why a page asking for files its chat may not read did not go to the printer, as the agent and the card's note read it. */
+export function leftOutOfPage(leftOut: readonly string[]): string {
+  return `The page uses files this chat can’t open: ${leftOut.join(", ")}`;
 }
 
 /** A job's settings as one line, as the agent and the card's note read them. */

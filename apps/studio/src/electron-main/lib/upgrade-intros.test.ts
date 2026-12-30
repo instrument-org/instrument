@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -15,7 +15,9 @@ const {
   dueUpgradeIntro,
   finishUpgradeIntro,
   introsAfterLaunch,
+  noteScheduledForIntros,
   noteUpgradeIntros,
+  replayUpgradeIntro,
 } = await import("./upgrade-intros");
 
 const intros = [{ before: "2.1.0-0", id: "tab-groups" }];
@@ -40,10 +42,62 @@ describe("introsAfterLaunch", () => {
   });
 });
 
-it("shows someone who skipped several versions one introduction a launch", () => {
-  noteUpgradeIntros("2.0.11");
-  expect(claimUpgradeIntro("tab-groups")).toBe(true);
-  finishUpgradeIntro("tab-groups");
-  expect(dueUpgradeIntro()).toBe("text-size");
-  expect(claimUpgradeIntro("text-size")).toBe(false);
+describe("scheduled chats' introduction", () => {
+  it("waits until this launch has read every chat", () => {
+    state.clear();
+    noteUpgradeIntros("3.1.20");
+    expect(dueUpgradeIntro()).toBeNull();
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(false);
+    noteScheduledForIntros(false);
+    expect(dueUpgradeIntro()?.id).toBe("scheduled-chats");
+  });
+});
+
+describe("the introduction due", () => {
+  beforeEach(() => {
+    state.clear();
+    noteScheduledForIntros(false);
+  });
+
+  it("comes one a launch, in order, to someone who skipped several versions", () => {
+    noteUpgradeIntros("2.0.11");
+    expect(claimUpgradeIntro("tab-groups")).toBe(true);
+    finishUpgradeIntro("tab-groups");
+    expect(dueUpgradeIntro()?.id).toBe("text-size");
+    expect(claimUpgradeIntro("text-size")).toBe(false);
+    finishUpgradeIntro("text-size");
+    expect(dueUpgradeIntro()?.id).toBe("scheduled-chats");
+  });
+
+  it.each([
+    ["3.1.18", "scheduled-chats"],
+    ["3.2.0-alpha.9", "scheduled-chats"],
+    ["3.2.0-beta.1", undefined],
+    ["3.2.0", undefined],
+  ])("for someone coming from %s", (previous, id) => {
+    noteUpgradeIntros(previous);
+    expect(dueUpgradeIntro()?.id).toBe(id);
+  });
+
+  it("is not scheduled chats' for someone with one, even with that chat read late", () => {
+    noteUpgradeIntros("3.1.20");
+    noteScheduledForIntros(true);
+    expect(dueUpgradeIntro()).toBeNull();
+    noteScheduledForIntros(false);
+    expect(dueUpgradeIntro()).toBeNull();
+  });
+
+  it("is the one replayed ahead of one an upgrade owes, and each replay is told apart", () => {
+    noteUpgradeIntros("3.1.17");
+    expect(dueUpgradeIntro()?.id).toBe("text-size");
+    replayUpgradeIntro("scheduled-chats");
+    const first = dueUpgradeIntro();
+    expect(first?.id).toBe("scheduled-chats");
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(true);
+    replayUpgradeIntro("scheduled-chats");
+    expect(dueUpgradeIntro()?.replay).not.toBe(first?.replay);
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(true);
+    finishUpgradeIntro("scheduled-chats");
+    expect(dueUpgradeIntro()?.id).toBe("text-size");
+  });
 });

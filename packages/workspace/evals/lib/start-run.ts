@@ -1,24 +1,42 @@
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 
-import { type WorkspaceActorRef } from "../../src/machines/workspace";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { addChildTask } from "../../src/lib/chat/children";
 import { grantFolder } from "../../src/lib/chat/grants";
+import { enqueueWake } from "../../src/lib/chat/wake-queue";
 import { renameChat } from "../../src/lib/chat/chats";
 import { newMessage } from "../../src/lib/new-message";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { setChatModel } from "../../src/lib/chat-settings";
+import { scheduledRunEnd } from "../../src/lib/schedule/run-verdict";
+import { publisher } from "../../src/rpc/publisher";
 import { type FileUpload } from "../../src/schemas/file-upload";
 import { type LayoutRead } from "../../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId } from "../../src/schemas/chat-id";
-import { type WorkspaceConfig } from "../../src/types";
 import { noteWindowSend } from "../../src/lib/chat/window-sends";
+import { seedChatHistory, type SeededTurn } from "./seed-chat-history";
 import { type StartsTask, startTaskForChat } from "./start-task";
+import { report } from "../../src/lib/reporter";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 /** The stand-in window's web contents, as a send from it names it. */
 const STAND_IN_WINDOW = 1;
+
+/** A scheduled chat's run, and what came before it. */
+export interface StartsOnRun {
+  /** What the chat did with the message that scheduled it. */
+  answered: Omit<SeededTurn, "ask">;
+  /** The run before this one, and how it went. */
+  before?: Omit<SeededTurn, "ask"> & {
+    run: SessionMessageDataPart.ScheduledRunDataPart;
+  };
+  /** What the run's turn starts with, as the scheduler hands it over. */
+  run: SessionMessageDataPart.ScheduledRunDataPart;
+  /** What happened outside the chat between that reply and the run. */
+  since?: () => Promise<void>;
+}
 
 /**
  * Starts one eval run the way the product starts the agent it measures.
@@ -34,6 +52,11 @@ const STAND_IN_WINDOW = 1;
  * turn on it: the chat's first step is a stand-in that starts t1 through
  * `task new` (`startTaskForChat`), and the chat runs from its next message,
  * a follow-up or the task's wake.
+ *
+ * A chat case with `startsOnRun` has the prompt and its reply written as an
+ * earlier turn, with any run before, and starts on a run of its schedule,
+ * woken as the scheduler wakes one and checked once it settles, as the
+ * scheduler checks one (`lastRunCheck`).
  */
 export async function startRun(
   {
@@ -44,10 +67,11 @@ export async function startRun(
     guideStep,
     kind,
     layout,
-    messageSend,
+    messageAction,
     modelURI,
     name,
     prompt,
+    startsOnRun,
     startsTask,
     viewing,
   }: {
@@ -66,26 +90,24 @@ export async function startRun(
     /** The chat's tab group as the first message was sent. */
     layout?: LayoutRead;
     /** The Send pressed on an email card, carried on the first message. */
-    messageSend?: (chat: {
+    messageAction?: (chat: {
       chatId: ChatId;
-    }) => SessionMessageDataPart.MessageSendDataPart;
+    }) => SessionMessageDataPart.MessageActionDataPart;
     modelURI: string;
     name: string;
     prompt: string;
+    startsOnRun?: StartsOnRun;
     startsTask?: StartsTask | readonly StartsTask[];
     /** What the window had on screen, as the note on the first message. */
     viewing?: SessionMessageDataPart.ViewContextDataPart;
   },
-  {
-    workspaceConfig,
-    workspaceRef,
-  }: { workspaceConfig: WorkspaceConfig; workspaceRef: WorkspaceActorRef },
+  services: WorkspaceServices,
 ): Promise<{ id: ChatId; sessionId: StoreId.Session }> {
   const uri = AIGatewayModelURI.Schema.parse(modelURI);
   const modelResult = await fetchModel({
-    captureException: workspaceConfig.captureException,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    captureException: report,
+    configs: services.models.getAIProviderConfigs(),
+    modelCache: services.models.modelCache,
     modelURI: uri,
   });
   if (!modelResult.ok) {
@@ -113,16 +135,47 @@ export async function startRun(
     ).id;
   }
 
+  if (startsOnRun) {
+    (await setChatModel(chatId, uri))._unsafeUnwrap();
+    await seedChatHistory({
+      chatId,
+      modelURI: uri,
+      services,
+      sessionId,
+      summary: () => "",
+      turns: [
+        { ask: prompt, ...startsOnRun.answered },
+        ...(startsOnRun.before
+          ? [{ ...startsOnRun.before, ask: startsOnRun.before.run }]
+          : []),
+      ],
+    });
+    await renameChat(chatId, name);
+    await startsOnRun.since?.();
+    publisher.subscribe("chat.settled", ({ id }) => {
+      if (id === chatId) {
+        void scheduledRunEnd(services.models, chatId).catch(report);
+      }
+    });
+    await enqueueWake({
+      chatId,
+      part: { data: startsOnRun.run, type: "data-scheduledRun" },
+      services,
+    });
+    return { id: chatId, sessionId };
+  }
+
   const sent = await newMessage({
     files,
     folders,
     modelURI: uri,
     prompt,
+    services,
     sessionId,
     chatId,
     ...(guideStep ? { guideStep } : {}),
     ...(layout ? { layout } : {}),
-    ...(messageSend ? { messageSend: messageSend({ chatId }) } : {}),
+    ...(messageAction ? { messageAction: messageAction({ chatId }) } : {}),
     ...(viewing ? { viewing } : {}),
   });
   if (sent.isErr()) {
@@ -148,19 +201,16 @@ export async function startRun(
     (await setChatModel(chatId, uri))._unsafeUnwrap();
     (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     for (const each of [startsTask].flat()) {
-      await startTaskForChat(chatId, sessionId, each, model);
+      await startTaskForChat(chatId, sessionId, each, model, services);
     }
     return { id: chatId, sessionId };
   }
 
-  workspaceRef.send({
-    type: "createSession",
-    value: {
-      id: chatId,
-      message,
-      model,
-      sessionId,
-    },
+  services.workspace.createSession({
+    id: chatId,
+    message,
+    model,
+    sessionId,
   });
   return { id: chatId, sessionId };
 }

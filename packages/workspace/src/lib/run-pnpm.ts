@@ -4,6 +4,7 @@ import { execa } from "execa";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
+import { appExecPath } from "./app-exec-path";
 import { nodeToolsEnv } from "./tool-isolation";
 import { nodeBuildEnvFor, nodeInstallEnvFor } from "./tool-isolation-env";
 import { ensureBinPrograms } from "./bin-programs";
@@ -19,7 +20,7 @@ import {
   currentShellOutputSink,
 } from "./shell-commands/output-sink";
 import { watchSubprocessTree } from "./subprocess-tree";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 export const PNPM_NAME = "pnpm";
 
@@ -65,7 +66,7 @@ export async function runPnpmCommand({
   // A skill's install runs outside any shell call, and is held to the
   // chat's reach all the same.
   const chatReach = await chatNativeReach(chatId);
-  const { runtimeDir } = getWorkspaceConfig();
+  const { runtimeDir } = workspacePlaces();
   const { buildCaches, buildConfig } = runtimeLayout(runtimeDir);
   const reach = chatReach && {
     ...chatReach,
@@ -78,7 +79,7 @@ export async function runPnpmCommand({
   };
   const subprocess = execaNodeForChat(
     chatId,
-    getWorkspaceConfig().pnpmBinPath,
+    workspacePlaces().pnpmBinPath,
     args,
     {
       all: true,
@@ -127,9 +128,9 @@ export async function runPnpmOutsideSandbox({
   signal?: AbortSignal;
 }) {
   const sink = currentShellOutputSink();
-  const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
-  recordProgramStart(process.execPath, "skipped");
-  const subprocess = execa(process.execPath, [pnpmBinPath, ...args], {
+  const { nodeExecEnv, pnpmBinPath, runtimeDir } = workspacePlaces();
+  recordProgramStart(appExecPath(), "skipped");
+  const subprocess = execa(appExecPath(), [pnpmBinPath, ...args], {
     all: true,
     cancelSignal: sink ? undefined : signal,
     cwd,

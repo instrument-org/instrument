@@ -300,14 +300,13 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * moves to the workspace's store once it connects.
    */
   localApps: "local-apps",
+  /**
+   * Folders that moved on this computer whose bookmarks are not yet written
+   * where they went, taken off once they are.
+   */
+  bookmarkMoves: "bookmark-moves.json",
   /** The Chromium profiles of the app and its browser, history, page pictures, downloads. */
   browser: "browser",
-  /**
-   * The 1.x projects the 1.x upgrade filed its chats under, held until the
-   * launch's steps over the synced stores make each a project, which only
-   * they open.
-   */
-  legacyProjects: "1.x-projects.json",
   /**
    * The config folder our copy of Claude Code runs with, holding the Claude
    * subscription it is signed in to. Beside `keys` because it is one, and
@@ -347,11 +346,9 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   records: "records",
   /**
-   * What the 1.x upgrade set aside rather than delete (1.x projects and
-   * empty tasks, the records of the tasks it made into chats, the empty
-   * databases chats held): this computer's alone, since only the upgrade
-   * that set it aside reads it. Earlier builds kept it in the workspace's
-   * `.instrument/.pre-chats/`, which the copier moves here.
+   * What a 1.x upgrade set aside rather than delete (1.x projects and empty
+   * tasks, the records of the tasks it made into chats, the empty databases
+   * chats held), made by the builds up to 3.1.17.
    */
   upgradeLeftovers: "1.x-upgrade-leftovers",
   /**
@@ -366,6 +363,14 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * so a file card in a chat made from one opens it there.
    */
   movedOutputs: "moved-outputs.json",
+  /**
+   * The moves a launch step is about to make of folders the app stored paths
+   * into, kept until the paths are written where they went
+   * (`rewriteStoredPaths`), so a launch cut off between the two leaves them
+   * for the next one to write. A move made in Files is kept here
+   * too, until the workspace's host has written it into the permissions.
+   */
+  storedPathMoves: "stored-path-moves.json",
   /** The process that has the workspace open. */
   openMark: "open.pid",
   /**
@@ -374,12 +379,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   owner: "owner.json",
   /**
-   * The image model Settings › Image model names, as a model URI on its
-   * connection. A file of its own: a build that predates it rewrites
-   * `preferences.json` whole with only the keys it knows.
+   * The image model as builds before `agentState` had it kept it, read once
+   * from here (`model-picks.ts` in the workspace package) and left as it is
+   * for such a build opened again.
    */
   imageModel: "image-model.json",
-  /** The video model Settings › Video model names, kept as `imageModel` is. */
+  /** The video model, as `imageModel`. */
   videoModel: "video-model.json",
   /**
    * The videos AI providers are making for this computer's chats, by the call
@@ -387,12 +392,18 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * what came of it (`lib/chat/video-jobs.ts` in the workspace package).
    */
   videoJobs: "video-jobs.json",
+  /**
+   * What the workspace last knew on this computer of a choice in its
+   * `settings` store, for until the store is read
+   * (`lib/settings/suggest-next-message.ts` in the workspace package), and
+   * the models this computer uses, whoever chose them (`model-picks.ts` there).
+   */
+  agentState: "agent-state.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**
    * What the person chose for the workspace on this computer: theme,
-   * developer mode, notifications, the default model, the experimental
-   * flags.
+   * developer mode, notifications, the experimental flags.
    */
   preferences: "preferences.json",
   /**
@@ -409,6 +420,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   skillFolders: "skill-folders.json",
   /** What the app remembers about the workspace on this computer. */
   state: "state.json",
+  /**
+   * The batches of draft ops a window sent before the drafts were open, and
+   * the drafts a quit could not save, in `waiting-ops/drafts/`, kept until a
+   * launch has applied them (`electron-main/lib/waiting-batches.ts`).
+   */
+  waitingOps: "waiting-ops",
   /** The window's size and place, and where the person left off in it. */
   window: "window",
   /**

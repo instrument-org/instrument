@@ -40,11 +40,11 @@ So the block went the other way: the tools the agent reaches for first reach wha
 
 ## Guidance
 
-- The agent can reach the workspace server's port with any tool. A route added there must require a per-launch secret of its own, the way the model proxy and the CDP bridge do; an address check in the agent's tools would not protect it.
+- The agent can reach the workspace server's port with any tool. A route added there must require a per-launch secret of its own, the way the CDP bridge does; an address check in the agent's tools would not protect it.
 
 ## Related
 
 - `packages/workspace/src/lib/create-bash-env.ts` — the shell's network config, and the env allowlist that keeps the gateway key out of the sandbox.
 - `packages/workspace/src/tools/bash.ts` — joins stderr into model-visible output.
-- `packages/ai-gateway/src/lib/auth-middleware.ts` and `key-for-provider.ts` — why loopback exposure of the gateway is not credential exposure.
+- `packages/workspace/src/logic/ai-gateway.ts` — model calls reach the gateway inside the workspace's process, so it has no loopback address to expose.
 - `docs/findings/private-dir-masking-is-not-a-boundary.md` — the same friction-not-a-boundary shape, same underlying cause.

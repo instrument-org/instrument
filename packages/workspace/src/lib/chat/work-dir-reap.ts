@@ -1,13 +1,14 @@
 import { readdirSync, rmdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { listChatBackgroundProcesses } from "../background-processes";
 import { resolveChat } from "../record-folders";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 
 /**
  * What the system leaves in a folder it has shown, which leaves the folder
@@ -27,18 +28,18 @@ const SYSTEM_LITTER = new Set([".DS_Store"]);
  * turn left behind when the app quit or crashed before it ended are reaped
  * when the workspace starts.
  */
-export function startWorkDirReap(workspaceRef: WorkspaceActorRef): void {
+export function startWorkDirReap(workspace: Workspace): void {
   try {
-    reapWorkDirs(workspaceRef);
+    reapWorkDirs(workspace);
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
   }
   void (async () => {
     for await (const { id } of publisher.subscribe("session.done")) {
       try {
-        reapWorkDir(id, workspaceRef);
+        reapWorkDir(id, workspace);
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();
@@ -48,17 +49,17 @@ export function startWorkDirReap(workspaceRef: WorkspaceActorRef): void {
  * Removes every chat's work folder that `reapWorkDir` would: each one
  * empty, of a chat that is still there, with nothing of the chat's at work.
  */
-export function reapWorkDirs(workspaceRef: WorkspaceActorRef): void {
+export function reapWorkDirs(workspace: Workspace): void {
   let names: string[];
   try {
-    names = readdirSync(getWorkspaceConfig().workFoldersDir);
+    names = readdirSync(workspacePlaces().workFoldersDir);
   } catch {
     return;
   }
   for (const name of names) {
     const chatId = ChatIdSchema.safeParse(name);
     if (chatId.success) {
-      reapWorkDir(chatId.data, workspaceRef);
+      reapWorkDir(chatId.data, workspace);
     }
   }
 }
@@ -73,18 +74,14 @@ export function reapWorkDirs(workspaceRef: WorkspaceActorRef): void {
  * between: a new session's first command makes the folder only after this
  * has run.
  */
-export function reapWorkDir(
-  chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
-): boolean {
+export function reapWorkDir(chatId: ChatId, workspace: Workspace): boolean {
   if (resolveChat(chatId) === undefined) {
     return false;
   }
-  const { context } = workspaceRef.getSnapshot();
-  if (context.chatsBeingTrashed.includes(chatId)) {
+  if (workspace.chatsBeingTrashed.includes(chatId)) {
     return false;
   }
-  const running = (context.sessionRefsByChatId.get(chatId) ?? []).some(
+  const running = (workspace.sessionRefsByChatId.get(chatId) ?? []).some(
     (ref) => ref.getSnapshot().status === "active",
   );
   if (running) {

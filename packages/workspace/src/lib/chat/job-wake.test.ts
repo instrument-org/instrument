@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -22,10 +21,16 @@ import {
 import { readChatModelURI, setChatModel } from "../chat-settings";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { startJobWake } from "./job-wake";
 import { hasWakeOnItsWay } from "./wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
 
 // Whether a session has a turn running is the workspace machine's to say,
 // which a test has none of; a case says.
@@ -49,11 +54,11 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: unknown[] = [];
-const workspaceRef = {
-  send: (event: unknown) => {
+const workspace = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
   },
-} as unknown as WorkspaceActorRef;
+});
 
 const sessions: StoreId.Session[] = [];
 
@@ -62,12 +67,21 @@ const DEBOUNCE_MS = 50;
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "job-wake-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(workspaceRef, { debounceMs: DEBOUNCE_MS });
+  startJobWake(
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      workspace,
+    }),
+    {
+      debounceMs: DEBOUNCE_MS,
+    },
+  );
 });
 
 afterEach(async () => {
@@ -180,13 +194,13 @@ describe("a background process that ends while its session is at rest", () => {
     }
     expect(jobEventModelNote({ events: [{ ...event, durationMs: 95_000 }] }))
       .toMatchInlineSnapshot(`
-      "
-      <instrument-system-note>
-      A command you started has ended in the background:
-      - ${job.id} (\`ls ~/Documents\`) finished with exit code 0 after 2 minutes. Read what it wrote with \`fg ${job.id}\`; all of it is in \`.tool-output/${job.id}.log\`.
-      Nobody typed anything; this note is why you are awake. If the user was waiting on it, read its output and finish what they asked for. Otherwise tell them in a line what came of it.
-      </instrument-system-note>"
-    `);
+        "
+        <instrument-system-note>
+        A command you started has ended in the background:
+        - bg_1 (\`ls ~/Documents\`) finished with exit code 0 after 2 minutes. Read what it wrote with \`fg bg_1\`; all of it is in \`.tool-output/bg_1.log\`.
+        Nobody typed anything; this note is why you are awake. If the user was waiting on it, read its output and finish what they asked for.
+        </instrument-system-note>"
+      `);
 
     // The wake told it; the turn it starts ending wakes nothing more.
     publisher.publish("session.done", {
@@ -358,14 +372,14 @@ describe("a chat with a command's wake on its way", () => {
     let found = () => {};
     const lookedUp = new Promise<void>((resolve) => {
       vi.mocked(readChatModelURI).mockImplementationOnce(
-        (chatId) =>
+        (models, chatId) =>
           new ResultAsync(
             (async () => {
               resolve();
               await new Promise<void>((resume) => {
                 found = resume;
               });
-              return lookUp(chatId);
+              return lookUp(models, chatId);
             })(),
           ),
       );

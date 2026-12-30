@@ -25,7 +25,7 @@ export const buttonVariants = tv({
     },
     variant: {
       brand:
-        "bg-brand-600 button-sheen text-brand-foreground shadow-xs button-press",
+        "bg-brand-600 button-sheen text-brand-foreground shadow-xs button-press in-data-clicks-only-wake:bg-foreground/12 in-data-clicks-only-wake:text-foreground",
       default:
         // In dark mode a solid fill a step under gray-700, so nothing behind
         // it shows through, its words a touch under full strength until

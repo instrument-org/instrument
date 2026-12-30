@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { setImmediate } from "node:timers/promises";
 
 import {
@@ -29,9 +30,12 @@ import { splitWay } from "../apps/app-ways";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { credentialOrigin } from "../apps/origin-bound";
 import { appKey, appsStore, loadApp, localAppsStore } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatReads } from "../chat-reads";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 /**
  * What a request or a tool call says when the app has nothing connected that
@@ -55,7 +59,7 @@ vi.mock(import("../chat/children"), async (importOriginal) => ({
   sessionRole: () => "chat",
 }));
 
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const model = createMockAIGatewayModel();
 const service = vi.fn<typeof fetch>(() =>
   Promise.reject(new Error("the service was reached")),
@@ -140,29 +144,24 @@ async function setUp({ further, own, slug }: Setting) {
   const atItsAddress = async (name: string) =>
     credentialOrigin(valueOf(await loadApp(name)).manifest);
   const memory = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: {
-      ...memory,
-      // Each connection has a key and a sign-in: what stops a call here is
-      // where the connection stands.
-      getCredentials: async (name) => [
-        { origin: await atItsAddress(name), value: "k3y" },
-      ],
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: () => "https://relay.example/callback",
-        relayTokenUrl: () => "https://relay.example/token",
-        store: {
-          getClientInformation: () => Promise.resolve(undefined),
-          getTokens: async (name: string) => ({
-            origin: await atItsAddress(name),
-            value: { access_token: "t0ken", token_type: "Bearer" },
-          }),
-        } as never,
-      },
+  apps = {
+    ...memory,
+    // Each connection has a key and a sign-in: what stops a call here is
+    // where the connection stands.
+    getCredentials: async (name) => [
+      { origin: await atItsAddress(name), value: "k3y" },
+    ],
+    oauth: {
+      ...memoryOAuth(),
+      store: {
+        getClientInformation: () => Promise.resolve(undefined),
+        getTokens: async (name: string) => ({
+          origin: await atItsAddress(name),
+          value: { access_token: "t0ken", token_type: "Bearer" },
+        }),
+      } as never,
     },
-  });
+  };
   // Kept on this computer alone until one of its connections has worked.
   const isShared = [own.standing, ...Object.values(further)].some(
     (standing) => STANDINGS[standing]?.connectedAt !== undefined,
@@ -196,11 +195,16 @@ async function setUp({ further, own, slug }: Setting) {
   for (const [name, standing] of names) {
     const record = STANDINGS[standing];
     if (record !== undefined) {
-      await getWorkspaceConfig().apps.connections.set(name, {
-        manifestHash: valueOf(await loadApp(name)).manifestHash,
-        updatedAt: 1,
-        ...record,
-      } as AppConnection);
+      const manifestHash = valueOf(await loadApp(name)).manifestHash;
+      await apps.connections.change(
+        name,
+        () =>
+          ({
+            manifestHash,
+            updatedAt: 1,
+            ...record,
+          }) as AppConnection,
+      );
     }
   }
 }
@@ -216,26 +220,44 @@ async function inChat(role: "chat" | "task") {
   await chatFor(sessionId, chatId);
   return {
     connect: async (slug: string) => {
-      const result = await runTool(ConnectApp, {
-        chatId,
-        input: {
-          activity: "Connecting",
-          explanation: "To do the work",
-          reason: "So I can do the work.",
-          // A site is opened first, as the line before says to.
-          ...(slug.endsWith(".site")
-            ? { signedIn: [slug], slugs: [] }
-            : { slugs: [slug] }),
+      const result = await runTool(
+        ConnectApp,
+        {
+          chatId,
+          input: {
+            activity: "Connecting",
+            explanation: "To do the work",
+            reason: "So I can do the work.",
+            // A site is opened first, as the line before says to.
+            ...(slug.endsWith(".site")
+              ? { signedIn: [slug], slugs: [] }
+              : { slugs: [slug] }),
+          },
+          model,
+          sessionId,
+          signal: AbortSignal.timeout(10_000),
         },
-        model,
-        sessionId,
-        signal: AbortSignal.timeout(10_000),
-      });
+        createMockServices({
+          models: NO_MODELS,
+          ...NO_APP,
+          apps,
+          workspace: recordingWorkspace(),
+        }),
+      );
       const [asked] = connectAppResults(valueOf(result));
       return asked?.state === "failure" ? asked.message : undefined;
     },
     run: (args: string[], stdin?: string) =>
-      createAppCommand({ chatId, role, sessionId }).execute(
+      createAppCommand({
+        chatId,
+        role,
+        services: createMockServices({
+          models: NO_MODELS,
+          apps,
+          personData: {},
+        }),
+        sessionId,
+      }).execute(
         args,
         createCommandContext({
           cwd: "/Users/me/chat",
@@ -444,7 +466,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+  apps = createMemoryAppsConfig();
   resetServedAppCatalog();
   await forgetApps();
 });
@@ -479,11 +501,11 @@ describe("what a call is told where nothing connected takes it", () => {
             for (const name of ["", ".api", ".tools", ".nope"].map(
               (way) => `${setting.slug}${way}`,
             )) {
-              const found = await reachFor(name, reach, { role });
+              const found = await reachFor(apps, name, reach, { role });
               const said =
                 "refused" in found
                   ? found.refused
-                  : await otherWays(found, role);
+                  : await otherWays(apps, found, role);
               if (said !== undefined) {
                 told.push({ name, reach, role, said });
               }
@@ -514,15 +536,14 @@ it("tries a signed-in server that did not answer again before asking for a sign-
   });
 
   const lastLine = async () => {
-    const found = await reachFor(slug, "tools", { role: "chat" });
+    const found = await reachFor(apps, slug, "tools", { role: "chat" });
     return "refused" in found ? found.refused.split("\n").at(-1) : undefined;
   };
 
   expect(await lastLine()).toMatchInlineSnapshot(
     `"To connect its tools again: \`instrument app test plotwise\`."`,
   );
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({ ...config, apps: { ...config.apps, oauth: undefined } });
+  apps = { ...apps, oauth: undefined };
   expect(await lastLine()).toMatchInlineSnapshot(
     `"Signed in there, do the work there. Only where the site is signed out or can't do the job: connect_app with "plotwise"; the user signs in."`,
   );

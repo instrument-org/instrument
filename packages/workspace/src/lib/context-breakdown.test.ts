@@ -14,6 +14,8 @@ import { contextBreakdown, contextText } from "./context-breakdown";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { contextLimit } from "./tool-result-clearing";
+import { type WorkspaceServices } from "./workspace-services";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const model = createMockAIGatewayModel({ author: "anthropic" });
 const smallWindowModel = createMockAIGatewayModel({ contextLength: 1000 });
@@ -24,6 +26,7 @@ const MEMORY_TEXT = "The person keeps bees and sells honey on Saturdays.";
 
 describe("contextBreakdown", () => {
   let chatId: ChatId;
+  let services: WorkspaceServices;
   let sessionId: StoreId.Session;
   let agent: AnyAgent;
 
@@ -160,6 +163,7 @@ describe("contextBreakdown", () => {
       agent,
       chatId,
       model: asked,
+      services,
       sessionId,
       signal: AbortSignal.timeout(30_000),
     });
@@ -167,7 +171,12 @@ describe("contextBreakdown", () => {
 
   beforeEach(async () => {
     sessionId = StoreId.newSessionId();
-    chatId = createMockChatConfig(ChatIdSchema.parse("breakdown"), { model });
+    ({ chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("breakdown"),
+      {
+        model,
+      },
+    ));
     const baseline = [
       contextMessage(SYSTEM_PROMPT, "system"),
       contextMessage(CONTEXT_TEXT, "user"),
@@ -246,6 +255,7 @@ describe("contextBreakdown", () => {
         agent,
         chatId,
         model,
+        services: createMockServices(),
         sessionId,
         signal: AbortSignal.timeout(30_000),
         target,
@@ -325,6 +335,7 @@ describe("contextBreakdown", () => {
         agent,
         chatId,
         model: smallWindowModel,
+        services,
         sessionId,
         signal: AbortSignal.timeout(30_000),
       })

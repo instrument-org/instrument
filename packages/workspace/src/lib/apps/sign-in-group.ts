@@ -1,18 +1,23 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere } from "./account";
-import { type AppConnection, readConnection } from "./connection";
+import { type AppConnection } from "./connection";
 import { type CardRowAsk } from "./card-row";
 import { keyOrigins, sentAppKeys } from "./credential-origin";
 import { type AppInfo, loadApp } from "./store";
 import { grokPlanSignedIn } from "./x-site";
+import { type ModelAccess } from "../model-access/model-access";
 
 type SignInProgress = SessionMessageDataPart.SignInProgress;
 
 /** An app with a row on a sign-in card. */
 interface CardApp extends CardRowAsk {
+  /** What the row was asked with of whose account it is (`SignInProgressSchema`), kept as it stood. */
+  another?: true | undefined;
   name: string;
   /** Where the row stood when the card was last written, which the decline of a plan's row or an address's is kept in. */
   standing?: SignInProgress[number]["standing"];
+  title?: string | undefined;
 }
 
 /** How an app's connection reads on its card's row. */
@@ -40,8 +45,11 @@ function standingOf(
  * keeps. The app's own connection is its site's, which the row neither
  * asks for nor writes.
  */
-function planStanding(row: CardApp): SignInProgress[number]["standing"] {
-  if (grokPlanSignedIn()) {
+function planStanding(
+  models: Pick<ModelAccess, "getAIProviderConfigs">,
+  row: CardApp,
+): SignInProgress[number]["standing"] {
+  if (grokPlanSignedIn(models)) {
     return "connected";
   }
   return row.standing === "declined" ? "declined" : "waiting";
@@ -54,17 +62,18 @@ function planStanding(row: CardApp): SignInProgress[number]["standing"] {
  * hears of it. Undefined where the app has no key left to send.
  */
 async function addressStanding(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   row: CardApp,
   hosts: string[],
   { manifest, slug }: AppInfo,
 ): Promise<SignInProgress[number]["standing"] | undefined> {
   if (
     manifest.type !== "api" ||
-    (await sentAppKeys(slug, manifest)).length === 0
+    (await sentAppKeys(apps, slug, manifest)).length === 0
   ) {
     return undefined;
   }
-  const origins = await keyOrigins(slug, manifest);
+  const origins = await keyOrigins(apps, slug, manifest);
   if (hosts.every((host) => origins.includes(host))) {
     return "connected";
   }
@@ -79,12 +88,19 @@ async function addressStanding(
  */
 export async function signInProgress(
   card: CardApp[],
+  {
+    apps,
+    models,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+  },
 ): Promise<SignInProgress | undefined> {
   const rows = await Promise.all(
     card.map(async (row) => {
       const { hosts, plan, slug } = row;
       const [connection, loaded] = await Promise.all([
-        readConnection(slug),
+        apps.connections.get(slug),
         loadApp(slug),
       ]);
       if (loaded.isErr()) {
@@ -96,7 +112,7 @@ export async function signInProgress(
             name: loaded.value.name,
             plan,
             slug,
-            standing: planStanding(row),
+            standing: planStanding(models, row),
           },
         ];
       }
@@ -104,7 +120,7 @@ export async function signInProgress(
         return [];
       }
       if (hosts !== undefined) {
-        const standing = await addressStanding(row, hosts, loaded.value);
+        const standing = await addressStanding(apps, row, hosts, loaded.value);
         return standing === undefined
           ? []
           : [{ hosts, name: loaded.value.name, slug, standing }];
@@ -117,9 +133,11 @@ export async function signInProgress(
       return [
         {
           ...(account === undefined ? {} : { account }),
+          ...(row.another && { another: row.another }),
           name: loaded.value.name,
           slug,
           standing,
+          ...(row.title !== undefined && { title: row.title }),
         },
       ];
     }),

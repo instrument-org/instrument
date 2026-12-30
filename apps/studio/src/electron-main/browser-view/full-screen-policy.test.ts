@@ -18,10 +18,34 @@ describe("letting a page go full screen", () => {
     expect(mayEnterFullScreen(granted, now)).toBe(true);
   });
 
+  it("grants a popup shown as a tab, as any tab", () => {
+    expect(
+      mayEnterFullScreen(
+        {
+          ...granted,
+          record: {
+            entry: {},
+            htmlFullScreen: false,
+            role: "popup",
+            userInputAt: 1000,
+          },
+        },
+        1500,
+      ),
+    ).toBe(true);
+  });
+
   it.each([
     [
-      "a popup the page opened",
-      { record: { htmlFullScreen: false, role: "popup", userInputAt: 1000 } },
+      "a popup in a window of its own",
+      {
+        record: {
+          entry: null,
+          htmlFullScreen: false,
+          role: "popup",
+          userInputAt: 1000,
+        },
+      },
       1500,
     ],
     ["a contents with no record", { record: undefined }, 1500],

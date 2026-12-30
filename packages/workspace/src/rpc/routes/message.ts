@@ -2,7 +2,6 @@ import {
   AIGatewayModelURI,
   type ModelChoice,
   ModelChoiceSchema,
-  fetchModel,
 } from "@instrument-org/ai-gateway";
 import { eventIterator, type } from "@orpc/server";
 import { z } from "zod";
@@ -36,19 +35,37 @@ import {
   type WrittenOnByMessage,
   TranscriptProjection,
 } from "../../lib/transcript/feed";
-import { withDraftFolder } from "../../lib/drafts/send-from-folder";
+import {
+  type SentFromDraft,
+  withDraftFolder,
+} from "../../lib/drafts/send-from-folder";
+import {
+  draftAnswered,
+  draftUnderWay,
+  noteDraftWaits,
+  noteDraftWritten,
+  sendingDraft,
+  type WrittenDraft,
+} from "../../lib/drafts/under-way";
+import { tellApp } from "../../lib/agent-news";
+import { bareLinksIn } from "../../lib/tell-app-of-chats";
+import { chatModelURI } from "../../lib/chat-settings";
+import { effectiveDefaultModelURI } from "../../lib/model-access/default-model";
+import { unansweredMessages } from "../../lib/chat/unanswered-messages";
 import { newMessage } from "../../lib/new-message";
 import {
   askBegunTurnsToStop,
   askTurnElsewhere,
   computerOnTurn,
+  isTurnAskedFor,
+  onlyEarlierTurnsElsewhereRepliedSince,
 } from "../../lib/chat/turns-elsewhere";
 import { listedOn } from "../../lib/chat/listed-on";
 import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-model-text";
 import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
-import { setChatProject } from "../../lib/chat/chats";
+import { markChatRead, setChatProject } from "../../lib/chat/chats";
 import { setChatComputer } from "../../lib/chat-settings";
 import { noteWindowSend } from "../../lib/chat/window-sends";
 import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
@@ -64,6 +81,10 @@ import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
+import { findModel } from "../../lib/model-access/find-model";
+import { report } from "../../lib/reporter";
+import { workspacePlaces } from "../../lib/workspace-places";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 const listWithParts = base
   .input(
@@ -91,6 +112,35 @@ const listWithParts = base
   });
 
 /**
+ * Whether the session has a message of its own sent from the draft
+ * (`fromDraft`): for a window whose send met the end of the host's run, which
+ * may have stored the message before it ended. Read from the stored history,
+ * with no part or blob read back.
+ */
+const sentFromDraft = base
+  .input(
+    z.object({
+      draftId: z.string(),
+      id: ChatIdSchema,
+      sessionId: StoreId.SessionSchema,
+    }),
+  )
+  .output(z.boolean())
+  .handler(async ({ errors, input }) => {
+    const history = await ChatReads.history({
+      chatId: input.id,
+      sessionId: input.sessionId,
+    });
+    if (history.isErr()) {
+      throw toORPCError(history.error, errors);
+    }
+    return history.value.own.some(
+      (each) =>
+        each.role === "user" && each.metadata.fromDraft === input.draftId,
+    );
+  });
+
+/**
  * One send at a time per chat, in the order they arrived. The opening
  * message of a chat reads the other chats before it is stored, which can
  * take a moment, and a message sent into the chat meanwhile would otherwise
@@ -98,6 +148,112 @@ const listWithParts = base
  */
 const sendsInOrder = createWriteQueue();
 
+/**
+ * The message an earlier send of the draft stored with the same words, sent
+ * in a run of this process that ended since, or one whose send failed after
+ * storing it. Other words are another message: the draft was the person's
+ * again, and they changed it.
+ */
+async function storedMessageFrom({
+  chatId,
+  draftId,
+  prompt,
+  sessionId,
+}: {
+  chatId: ChatId;
+  draftId: string;
+  prompt: string;
+  sessionId: StoreId.Session | undefined;
+}): Promise<
+  | undefined
+  | {
+      /**
+       * Nothing has answered it (`unansweredMessages`), or only another
+       * computer went on with a turn from before it, never asked for this one.
+       */
+      isUnanswered: boolean;
+      messageId: StoreId.Message;
+      sessionId: StoreId.Session;
+    }
+> {
+  if (sessionId === undefined) {
+    return undefined;
+  }
+  const history = await ChatReads.history({ chatId, sessionId });
+  if (history.isErr()) {
+    return undefined;
+  }
+  const { messages, own } = history.value;
+  const found = own.findLast(
+    (each) => each.role === "user" && each.metadata.fromDraft === draftId,
+  );
+  const words = found?.parts.find((part) => part.type === "text");
+  if (
+    found === undefined ||
+    (words?.type === "text" ? words.text : "") !== prompt.trim()
+  ) {
+    return undefined;
+  }
+  return {
+    isUnanswered:
+      unansweredMessages(messages, sessionId)?.messages.some(
+        ({ id }) => id === found.id,
+      ) === true ||
+      (await onlyEarlierTurnsElsewhereRepliedSince({
+        chatId,
+        message: found.id,
+        messages,
+        sessionId,
+      })),
+    messageId: found.id,
+    sessionId,
+  };
+}
+
+/** The model a send that names none goes on: the chat's own, or the default. */
+async function modelToSendOn(
+  models: ModelAccess,
+  chatId: ChatId,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  return (
+    (await chatModelURI(models, chatId)) ?? effectiveDefaultModelURI(models)
+  );
+}
+
+/** Tells the app that the message is written, with the draft it came from where it came from one. */
+function noteWritten({
+  carried,
+  chatId,
+  fromDraft,
+  message,
+  words,
+}: {
+  carried: SentFromDraft;
+  chatId: ChatId;
+  fromDraft: string | undefined;
+  message: SessionMessage.UserWithParts;
+  words: string;
+}): void {
+  const links = bareLinksIn(words);
+  if (fromDraft === undefined) {
+    tellApp({ chatId, links, messageId: message.id, type: "messageWritten" });
+    return;
+  }
+  noteDraftWritten(fromDraft, chatId, {
+    carried,
+    links,
+    messageId: message.id,
+    sessionId: message.metadata.sessionId,
+  });
+}
+
+/**
+ * Sends a message, and safe to repeat for one draft (`fromDraft`): a send of
+ * a draft whose message is written, or waits for a turn to end, answers as
+ * the first did. A message an ended run of this process stored, or a send
+ * that failed after storing it, and nothing answered has its turn started
+ * here, or asked of the computer it goes to.
+ */
 const create = base
   .input(
     z.object({
@@ -122,10 +278,12 @@ const create = base
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
       /** The message card the person pressed Send on, for the agent to send. */
-      messageSend: SessionMessageDataPart.MessageSendDataPartSchema.optional(),
+      messageAction:
+        SessionMessageDataPart.MessageActionDataPartSchema.optional(),
       /** What was chosen for the model, `null` for its defaults; left out, the chat's stands. */
       modelChoice: ModelChoiceSchema.nullable().optional(),
-      modelURI: AIGatewayModelURI.Schema,
+      /** The model to send on; left out, the chat's own, or the default for a chat with none. */
+      modelURI: AIGatewayModelURI.Schema.optional(),
       /**
        * The card the files were picked on, for a message the person sent by
        * choosing files there: copied into the chat, and a folder's card
@@ -164,6 +322,11 @@ const create = base
   )
   .output(
     z.object({
+      /**
+       * An earlier send of the draft (`fromDraft`) wrote its message, and
+       * the turn it started is over, so this one started nothing.
+       */
+      answered: z.literal(true).optional(),
       sessionId: StoreId.SessionSchema,
       /** The message waits for the turn to end, under this id, unwritten. */
       whenDone: z.string().optional(),
@@ -182,9 +345,9 @@ const create = base
         id,
         interrupt,
         layout,
-        messageSend,
+        messageAction,
         modelChoice,
-        modelURI,
+        modelURI: chosenModelURI,
         picked,
         prompt,
         sessionId,
@@ -194,57 +357,233 @@ const create = base
         viewing,
         whenDone,
       },
-    }) =>
-      sendsInOrder(id, async () => {
-        const chatId = id;
+    }) => {
+      const sent = await sendingDraft(fromDraft, id, () =>
+        sendsInOrder(id, async () => {
+          const chatId = id;
+          const inHand =
+            fromDraft === undefined ? undefined : draftUnderWay(fromDraft);
+          if (inHand?.waits !== undefined) {
+            return inHand.waits;
+          }
+          if (inHand?.written !== undefined) {
+            return { sessionId: inHand.written.sessionId };
+          }
 
-        // One turn at a time: while the chat's own turn waits for or runs
-        // on another computer, a message goes only to that computer, which
-        // reads it as one sent there: in the turn it runs, or after it.
-        const toChat =
-          sessionId === undefined || sessionId === sessionOfChat(chatId);
-        const onTurn = toChat ? await computerOnTurn(chatId) : undefined;
-        if (
-          onTurn !== undefined &&
-          (edits !== undefined ||
-            (runOn !== undefined && runOn.device !== onTurn))
-        ) {
-          throw errors.INVALID_INPUT({
-            message: "The chat’s turn runs on another computer",
-          });
-        }
-
-        /**
-         * The send for another computer: the chat and the message written
-         * here, with nothing of this computer's, and that computer asked to
-         * run the turn. No model is reached and no title made here, since
-         * this computer may have no connection that runs the model.
-         */
-        const sendElsewhere = async ({
-          choice,
-          device,
-          model: listed,
-        }: {
-          choice?: ModelChoice | undefined;
-          device: DeviceId;
-          model?: ListedModelRef | undefined;
-        }) => {
-          // What goes there is named by its place in the Instrument folder,
-          // or copied along; a place outside it means nothing there.
-          const outside = (at: string) =>
-            !pathIsWithin(at, context.workspaceConfig.rootDir);
+          // One turn at a time: while the chat's own turn waits for or runs
+          // on another computer, a message goes only to that computer, which
+          // reads it as one sent there: in the turn it runs, or after it.
+          const toChat =
+            sessionId === undefined || sessionId === sessionOfChat(chatId);
+          const onTurn = toChat
+            ? await computerOnTurn(context.services.workspace, chatId)
+            : undefined;
           if (
-            edits !== undefined ||
-            picked !== undefined ||
-            folders?.some((folder) => outside(folder.path)) ||
-            asks?.asks.some((ask) => outside(ask.file.path)) ||
-            files?.some((file) => "path" in file && outside(file.path))
+            onTurn !== undefined &&
+            (edits !== undefined ||
+              (runOn !== undefined && runOn.device !== onTurn))
           ) {
             throw errors.INVALID_INPUT({
-              message:
-                "Only files in the Instrument folder go to another computer",
+              message: "The chat’s turn runs on another computer",
             });
           }
+
+          /** Notes that the draft's message is one an earlier send of it stored. */
+          const noteStored = (
+            draftId: string,
+            message: Pick<WrittenDraft, "messageId" | "sessionId">,
+          ) => {
+            noteDraftWritten(draftId, chatId, {
+              links: bareLinksIn(prompt),
+              messageId: message.messageId,
+              sessionId: message.sessionId,
+            });
+          };
+
+          /**
+           * The send for another computer: the chat and the message written
+           * here, with nothing of this computer's, and that computer asked to
+           * run the turn. No model is reached and no title made here, since
+           * this computer may have no connection that runs the model.
+           */
+          const sendElsewhere = async (
+            {
+              choice,
+              device,
+              model: listed,
+            }: {
+              choice?: ModelChoice | undefined;
+              device: DeviceId;
+              model?: ListedModelRef | undefined;
+            },
+            modelURI: AIGatewayModelURI.Type,
+          ) => {
+            const askFor = (messageId: StoreId.Message) =>
+              askTurnElsewhere({
+                chatId,
+                ...(choice ? { choice } : {}),
+                device,
+                message: messageId,
+                ...(listed ? { model: listed } : {}),
+              });
+            // What goes there is named by its place in the Instrument folder,
+            // or copied along; a place outside it means nothing there.
+            const outside = (at: string) =>
+              !pathIsWithin(at, workspacePlaces().rootDir);
+            if (
+              edits !== undefined ||
+              picked !== undefined ||
+              folders?.some((folder) => outside(folder.path)) ||
+              asks?.asks.some((ask) => outside(ask.file.path)) ||
+              files?.some((file) => "path" in file && outside(file.path))
+            ) {
+              throw errors.INVALID_INPUT({
+                message:
+                  "Only files in the Instrument folder go to another computer",
+              });
+            }
+            const chatSession = await ensureChatSession(
+              chatId,
+              sessionId ? undefined : prompt,
+            );
+            if (chatSession.isErr()) {
+              throw toORPCError(chatSession.error, errors);
+            }
+            if (sessionId !== undefined && sessionId !== chatSession.value.id) {
+              throw errors.INVALID_INPUT({
+                message:
+                  "Only a chat's own conversation runs on another computer",
+              });
+            }
+            if (project) {
+              await setChatProject(chatId, project);
+            }
+            // The chat's next message goes there too, until the person picks
+            // another computer.
+            const kept = await setChatComputer(chatId, device);
+            if (kept.isErr()) {
+              throw toORPCError(kept.error, errors);
+            }
+            // Stored by a send that ended, or failed, before it asked that
+            // computer or before its answer was heard.
+            if (fromDraft !== undefined && stored !== undefined) {
+              noteStored(fromDraft, stored);
+              if (!(await isTurnAskedFor(chatId, stored.messageId))) {
+                await askFor(stored.messageId);
+              }
+              return { sessionId: stored.sessionId };
+            }
+            const sending = await withDraftFolder({
+              files,
+              folders,
+              fromDraft,
+              rootDir: workspacePlaces().rootDir,
+            });
+            const made = await newMessage({
+              asks,
+              elsewhere: true,
+              files: sending.files,
+              folders: sending.folders,
+              ...(fromDraft ? { fromDraft } : {}),
+              ...(messageAction ? { messageAction } : {}),
+              modelChoice,
+              modelURI,
+              prompt,
+              services: context.services,
+              sessionId: chatSession.value.id,
+              chatId,
+              suggestions,
+              viewing,
+            });
+            if (made.isErr()) {
+              throw toORPCError(made.error, errors);
+            }
+            const message = made.value;
+            const saved = await ChatWrites.saveMessageWithParts(
+              message,
+              chatId,
+            );
+            if (saved.isErr()) {
+              throw toORPCError(saved.error, errors);
+            }
+            noteWritten({
+              carried: sending.sent,
+              chatId,
+              fromDraft,
+              message,
+              words: prompt,
+            });
+            await askFor(message.id);
+            return { sessionId: chatSession.value.id };
+          };
+
+          const stored =
+            fromDraft === undefined
+              ? undefined
+              : await storedMessageFrom({
+                  chatId,
+                  draftId: fromDraft,
+                  prompt,
+                  sessionId: sessionId ?? sessionOfChat(chatId),
+                });
+          if (
+            fromDraft !== undefined &&
+            stored !== undefined &&
+            !stored.isUnanswered
+          ) {
+            draftAnswered(fromDraft, chatId);
+            return { answered: true as const, sessionId: stored.sessionId };
+          }
+          const modelURI =
+            chosenModelURI ??
+            (await modelToSendOn(context.services.models, chatId));
+          if (modelURI === undefined) {
+            throw errors.INVALID_INPUT({
+              message: "No model is chosen to send with",
+            });
+          }
+
+          if (runOn) {
+            return await sendElsewhere(runOn, modelURI);
+          }
+          if (onTurn !== undefined) {
+            const model = await listedOn(onTurn, modelURI);
+            return await sendElsewhere(
+              {
+                ...(model && modelChoice ? { choice: modelChoice } : {}),
+                device: onTurn,
+                model,
+              },
+              modelURI,
+            );
+          }
+
+          const modelResult = await findModel(
+            context.services.models,
+            modelURI,
+          );
+
+          if (!modelResult.ok) {
+            throw toORPCError(modelResult.error, errors);
+          }
+
+          const model = modelResult.value;
+
+          // Stored by a send its process ended under, before the turn it was to
+          // start, or before that turn answered it.
+          if (fromDraft !== undefined && stored !== undefined) {
+            noteStored(fromDraft, stored);
+            context.services.workspace.runTurn({
+              id,
+              ifIdle: true,
+              model,
+              sessionId: stored.sessionId,
+            });
+            return { sessionId: stored.sessionId };
+          }
+
+          // The chat's own session is written with the chat; a chat from
+          // before that gets it here, whichever of its sessions is named.
           const chatSession = await ensureChatSession(
             chatId,
             sessionId ? undefined : prompt,
@@ -252,345 +591,239 @@ const create = base
           if (chatSession.isErr()) {
             throw toORPCError(chatSession.error, errors);
           }
-          if (sessionId !== undefined && sessionId !== chatSession.value.id) {
-            throw errors.INVALID_INPUT({
-              message:
-                "Only a chat's own conversation runs on another computer",
-            });
-          }
-          if (project) {
+          // Without a session named, the message goes to the chat's own.
+          const finalSessionId = sessionId ?? chatSession.value.id;
+          if (!sessionId && project) {
             await setChatProject(chatId, project);
           }
-          // The chat's next message goes there too, until the person picks
-          // another computer.
-          const kept = await setChatComputer(chatId, device);
-          if (kept.isErr()) {
-            throw toORPCError(kept.error, errors);
-          }
-          const sending = await withDraftFolder({
-            files,
-            folders,
-            fromDraft,
-            rootDir: context.workspaceConfig.rootDir,
-          });
-          const made = await newMessage({
-            asks,
-            elsewhere: true,
-            files: sending.files,
-            folders: sending.folders,
-            ...(fromDraft ? { fromDraft } : {}),
-            ...(messageSend ? { messageSend } : {}),
-            modelChoice,
-            modelURI,
-            prompt,
-            sessionId: chatSession.value.id,
-            chatId,
-            suggestions,
-            viewing,
-          });
-          if (made.isErr()) {
-            throw toORPCError(made.error, errors);
-          }
-          const message = made.value;
-          const saved = await ChatWrites.saveMessageWithParts(message, chatId);
-          if (saved.isErr()) {
-            throw toORPCError(saved.error, errors);
-          }
-          if (fromDraft !== undefined) {
-            try {
-              context.workspaceConfig.draftSent?.({
-                carried: sending.sent,
-                draftId: fromDraft,
-                messageId: message.id,
-              });
-            } catch (error) {
-              context.workspaceConfig.captureException(error);
-            }
-          }
-          await askTurnElsewhere({
-            chatId,
-            ...(choice ? { choice } : {}),
-            device,
-            message: message.id,
-            ...(listed ? { model: listed } : {}),
-          });
-          return { sessionId: chatSession.value.id };
-        };
 
-        if (runOn) {
-          return await sendElsewhere(runOn);
-        }
-        if (onTurn !== undefined) {
-          const model = await listedOn(onTurn, modelURI);
-          return await sendElsewhere({
-            ...(model && modelChoice ? { choice: modelChoice } : {}),
-            device: onTurn,
-            model,
-          });
-        }
-
-        const modelResult = await fetchModel({
-          captureException: context.workspaceConfig.captureException,
-          configs: context.workspaceConfig.getAIProviderConfigs(),
-          modelCache: context.workspaceConfig.modelCache,
-          modelRoutes: context.workspaceConfig.modelRoutes,
-          modelURI,
-        });
-
-        if (!modelResult.ok) {
-          throw toORPCError(modelResult.error, errors);
-        }
-
-        const model = modelResult.value;
-
-        // The chat's own session is written with the chat; a chat from
-        // before that gets it here, whichever of its sessions is named.
-        const chatSession = await ensureChatSession(
-          chatId,
-          sessionId ? undefined : prompt,
-        );
-        if (chatSession.isErr()) {
-          throw toORPCError(chatSession.error, errors);
-        }
-        // Without a session named, the message goes to the chat's own.
-        const finalSessionId = sessionId ?? chatSession.value.id;
-        if (!sessionId && project) {
-          await setChatProject(chatId, project);
-        }
-
-        const edit =
-          edits === undefined
-            ? undefined
-            : await beginEdit({
-                chatId,
-                messageId: edits,
-                sessionId: finalSessionId,
-                workspaceRef: context.workspaceRef,
-              }).catch((error: unknown) => {
-                throw error instanceof TypedError.Conflict ||
-                  error instanceof TypedError.NotFound ||
-                  error instanceof TypedError.Storage
-                  ? toORPCError(error, errors)
-                  : error;
-              });
-
-        const messageIdsBeforeResult = await ChatReads.messageIds({
-          chatId,
-          sessionId: finalSessionId,
-        });
-        if (messageIdsBeforeResult.isErr()) {
-          throw toORPCError(messageIdsBeforeResult.error, errors);
-        }
-        const isFirstMessageInSession =
-          messageIdsBeforeResult.value.length === 0;
-
-        // A computer asleep partway through the chat's turn would go on with
-        // it as it wakes, beside the one this message starts here.
-        const cutOff = toChat
-          ? await askBegunTurnsToStop(chatId, {
-              by: "person",
-              only: ({ computer }) => computer.state.kind === "asleep",
-            })
-          : [];
-
-        /**
-         * Makes the message and writes it, with everything its send does
-         * before the turn it starts: at once for a message sent now, and as
-         * the turn it waited out ends for one sent to go when that turn is
-         * done, so its id and its notes are of that moment.
-         */
-        const write = async ({
-          prompt: words,
-          sentWith,
-        }: {
-          prompt: string;
-          sentWith?: StoreId.Message;
-        }): Promise<SessionMessage.UserWithParts> => {
-          // A draft's folder is read now, so what landed in it a beat before
-          // the press goes too, whatever the window had seen of it.
-          const sending = await withDraftFolder({
-            files,
-            folders,
-            fromDraft,
-            rootDir: context.workspaceConfig.rootDir,
-          });
-          // Read before the message is written, while the draft still has
-          // the request a guide wrote into it.
-          const guideStep =
-            fromDraft === undefined
+          const edit =
+            edits === undefined
               ? undefined
-              : await context.workspaceConfig
-                  .guideStepOf?.({ draftId: fromDraft, prompt: words })
-                  .catch((error: unknown) => {
-                    context.workspaceConfig.captureException(error);
-                    return undefined;
-                  });
-          const messageResult = await newMessage({
-            asks,
-            files: sending.files,
-            folders: sending.folders,
-            ...(fromDraft ? { fromDraft } : {}),
-            ...(guideStep ? { guideStep } : {}),
-            ...(layout ? { layout } : {}),
-            ...(messageSend ? { messageSend } : {}),
-            modelChoice,
-            modelURI,
-            ...(picked ? { picked } : {}),
-            prompt: words,
-            sessionId: finalSessionId,
+              : await beginEdit({
+                  chatId,
+                  messageId: edits,
+                  sessionId: finalSessionId,
+                  workspace: context.services.workspace,
+                }).catch((error: unknown) => {
+                  throw error instanceof TypedError.Conflict ||
+                    error instanceof TypedError.NotFound ||
+                    error instanceof TypedError.Storage
+                    ? toORPCError(error, errors)
+                    : error;
+                });
+
+          const messageIdsBeforeResult = await ChatReads.messageIds({
             chatId,
-            suggestions,
-            viewing,
-            ...(edit ? { without: new Set(edit.takesOut) } : {}),
+            sessionId: finalSessionId,
           });
-
-          if (messageResult.isErr()) {
-            throw toORPCError(messageResult.error, errors);
+          if (messageIdsBeforeResult.isErr()) {
+            throw toORPCError(messageIdsBeforeResult.error, errors);
           }
+          const isFirstMessageInSession =
+            messageIdsBeforeResult.value.length === 0;
 
-          const made = edit
-            ? asNewVersion(messageResult.value, edit)
-            : messageResult.value;
-          const ready: SessionMessage.UserWithParts = {
-            ...made,
-            metadata: {
-              ...made.metadata,
-              ...(sentWith === undefined ? {} : { sentWith }),
-            },
-            parts: [
-              ...made.parts,
-              ...cutOff.map(({ computer }) => ({
-                data: { text: cutOffElsewhereNote(computer.name) },
-                metadata: {
-                  createdAt: made.metadata.createdAt,
-                  id: StoreId.newPartId(),
-                  messageId: made.id,
-                  sessionId: made.metadata.sessionId,
-                },
-                type: "data-intent" as const,
-              })),
-            ],
+          // A computer asleep partway through the chat's turn would go on with
+          // it as it wakes, beside the one this message starts here.
+          const cutOff = toChat
+            ? await askBegunTurnsToStop(chatId, {
+                by: "person",
+                only: ({ computer }) => computer.state.kind === "asleep",
+              })
+            : [];
+
+          /**
+           * Makes the message and writes it, with everything its send does
+           * before the turn it starts: at once for a message sent now, and as
+           * the turn it waited out ends for one sent to go when that turn is
+           * done, so its id and its notes are of that moment.
+           */
+          const write = async ({
+            prompt: words,
+            sentWith,
+          }: {
+            prompt: string;
+            sentWith?: StoreId.Message;
+          }): Promise<SessionMessage.UserWithParts> => {
+            // A draft's folder is read now, so what landed in it a beat before
+            // the press goes too, whatever the window had seen of it.
+            const sending = await withDraftFolder({
+              files,
+              folders,
+              fromDraft,
+              rootDir: workspacePlaces().rootDir,
+            });
+            // Read before the message is written, while the draft still has
+            // the request a guide wrote into it.
+            const guideStep =
+              fromDraft === undefined
+                ? undefined
+                : await context.services.tabHost
+                    .guideStepOf?.({ draftId: fromDraft, prompt: words })
+                    .catch((error: unknown) => {
+                      report(error);
+                      return undefined;
+                    });
+            const messageResult = await newMessage({
+              asks,
+              files: sending.files,
+              folders: sending.folders,
+              ...(fromDraft ? { fromDraft } : {}),
+              ...(guideStep ? { guideStep } : {}),
+              ...(layout ? { layout } : {}),
+              ...(messageAction ? { messageAction } : {}),
+              modelChoice,
+              modelURI,
+              ...(picked ? { picked } : {}),
+              prompt: words,
+              services: context.services,
+              sessionId: finalSessionId,
+              chatId,
+              suggestions,
+              viewing,
+              ...(edit ? { without: new Set(edit.takesOut) } : {}),
+            });
+
+            if (messageResult.isErr()) {
+              throw toORPCError(messageResult.error, errors);
+            }
+
+            const made = edit
+              ? asNewVersion(messageResult.value, edit)
+              : messageResult.value;
+            const ready: SessionMessage.UserWithParts = {
+              ...made,
+              metadata: {
+                ...made.metadata,
+                ...(sentWith === undefined ? {} : { sentWith }),
+              },
+              parts: [
+                ...made.parts,
+                ...cutOff.map(({ computer }) => ({
+                  data: { text: cutOffElsewhereNote(computer.name) },
+                  metadata: {
+                    createdAt: made.metadata.createdAt,
+                    id: StoreId.newPartId(),
+                    messageId: made.id,
+                    sessionId: made.metadata.sessionId,
+                  },
+                  type: "data-intent" as const,
+                })),
+              ],
+            };
+
+            if (isFirstMessageInSession) {
+              // Titling is deliberately non-blocking, so the agent's turn never
+              // waits behind it on the first message of a session.
+              void (async () => {
+                const title = await nameChat({
+                  message: ready,
+                  model,
+                  chatId,
+                  models: context.services.models,
+                  workspace: context.services.workspace,
+                });
+                if (title.isOk()) {
+                  await updateSessionTitle({
+                    sessionId: ready.metadata.sessionId,
+                    chatId,
+                    title: title.value,
+                  });
+                }
+              })().catch((error: unknown) => {
+                report(error);
+              });
+            }
+
+            // Written now, so the conversation shows it the moment it was sent; the
+            // session runs it when its turn comes and never writes it again.
+            // An edit's message goes in as the ones it replaces go out, so the
+            // words are never in neither.
+            const written = await ChatWrites.sendMessage(
+              ready,
+              chatId,
+              edit && { edited: edit.edited.id, messages: edit.takesOut },
+            );
+            if (written.isErr()) {
+              throw toORPCError(written.error, errors);
+            }
+            const message = written.value;
+            // The draft is the message's from here, kept until the turn this
+            // starts ends with the message still there, so a Stop before any
+            // answer can give it back as it was. Told before the turn starts,
+            // so its end always finds the draft sent.
+            noteWritten({
+              carried: sending.sent,
+              chatId,
+              fromDraft,
+              message,
+              words,
+            });
+            // Files chosen on a folder's card answer it in place of the folder:
+            // the card goes as a Stop would take it, waking nobody, since this
+            // message is what the agent reads next. A pick card is moved past by
+            // the message itself.
+            if (picked?.card === "folder") {
+              await dismissAsk(chatId, picked.ask);
+            }
+            // Before the turn it starts, which may look at that window. A message
+            // a phone asked this computer to send comes from no window.
+            if (context.webContentsId !== undefined) {
+              noteWindowSend(message.metadata.sessionId, {
+                at: Date.now(),
+                messageId: message.id,
+                window: context.webContentsId,
+              });
+            }
+            return message;
           };
 
-          if (isFirstMessageInSession) {
-            // Titling is deliberately non-blocking, so the agent's turn never
-            // waits behind it on the first message of a session.
-            void (async () => {
-              const title = await nameChat({
-                message: ready,
-                model,
+          const sendsWhenDone =
+            whenDone === true &&
+            edit === undefined &&
+            picked === undefined &&
+            !isFirstMessageInSession;
+          if (sendsWhenDone) {
+            const send: WhenDoneSend = {
+              createdAt: new Date(),
+              ...(fromDraft === undefined ? {} : { fromDraft }),
+              id: crypto.randomUUID(),
+              model,
+              prompt,
+              write,
+            };
+            if (
+              waitForTurnEnd({
                 chatId,
-                workspaceConfig: context.workspaceConfig,
-              });
-              if (title.isOk()) {
-                await updateSessionTitle({
-                  sessionId: ready.metadata.sessionId,
-                  chatId,
-                  title: title.value,
-                });
+                send,
+                sessionId: finalSessionId,
+                workspace: context.services.workspace,
+              })
+            ) {
+              const waits = { sessionId: finalSessionId, whenDone: send.id };
+              if (fromDraft !== undefined) {
+                noteDraftWaits(fromDraft, chatId, waits);
               }
-            })().catch((error: unknown) => {
-              context.workspaceConfig.captureException(error);
-            });
-          }
-
-          // Written now, so the conversation shows it the moment it was sent; the
-          // session runs it when its turn comes and never writes it again.
-          // An edit's message goes in as the ones it replaces go out, so the
-          // words are never in neither.
-          const [written, retracted] = await Promise.all([
-            ChatWrites.sendMessage(ready, chatId),
-            edit
-              ? ChatWrites.retract(
-                  chatId,
-                  finalSessionId,
-                  edit.takesOut,
-                  edit.edited.id,
-                )
-              : undefined,
-          ]);
-          if (written.isErr()) {
-            throw toORPCError(written.error, errors);
-          }
-          if (retracted?.isErr()) {
-            throw toORPCError(retracted.error, errors);
-          }
-          const message = written.value;
-          // Files chosen on a folder's card answer it in place of the folder:
-          // the card goes as a Stop would take it, waking nobody, since this
-          // message is what the agent reads next. A pick card is moved past by
-          // the message itself.
-          if (picked?.card === "folder") {
-            await dismissAsk(chatId, picked.ask);
-          }
-          context.workspaceConfig.lookUpSentLinkTitles?.(words);
-          // Before the turn it starts, which may look at that window. A message
-          // a phone asked this computer to send comes from no window.
-          if (context.webContentsId !== undefined) {
-            noteWindowSend(message.metadata.sessionId, {
-              at: Date.now(),
-              messageId: message.id,
-              window: context.webContentsId,
-            });
-          }
-          // The draft is the message's from here, kept until the turn this
-          // starts ends with the message still there, so a Stop before any
-          // answer can give it back as it was. Marked before the turn starts,
-          // so its end always finds the draft sent.
-          if (fromDraft !== undefined) {
-            try {
-              context.workspaceConfig.draftSent?.({
-                carried: sending.sent,
-                draftId: fromDraft,
-                messageId: message.id,
-              });
-            } catch (error) {
-              context.workspaceConfig.captureException(error);
+              return waits;
             }
           }
-          return message;
-        };
 
-        const sendsWhenDone =
-          whenDone === true &&
-          edit === undefined &&
-          picked === undefined &&
-          !isFirstMessageInSession;
-        if (sendsWhenDone) {
-          const send: WhenDoneSend = {
-            createdAt: new Date(),
-            ...(fromDraft === undefined ? {} : { fromDraft }),
-            id: crypto.randomUUID(),
-            model,
-            prompt,
-            write,
-          };
-          if (
-            waitForTurnEnd({
-              chatId,
-              send,
-              sessionId: finalSessionId,
-              workspaceRef: context.workspaceRef,
-            })
-          ) {
-            return { sessionId: finalSessionId, whenDone: send.id };
-          }
-        }
-
-        const message = await write({ prompt });
-        context.workspaceRef.send({
-          type: "addMessage",
-          value: {
+          const message = await write({ prompt });
+          context.services.workspace.addMessage({
             id,
             ...(interrupt && { interrupt }),
             message,
             model,
             saved: true,
             sessionId: message.metadata.sessionId,
-          },
-        });
-        return { sessionId: message.metadata.sessionId };
-      }),
+          });
+          return { sessionId: message.metadata.sessionId };
+        }),
+      );
+      // Someone who writes in a chat is done with what they marked it for.
+      await markChatRead(id);
+      return sent;
+    },
   );
 
 /**
@@ -895,5 +1128,6 @@ export const message = {
     whole: liveWhole,
   },
   older,
+  sentFromDraft,
   version,
 };

@@ -6,12 +6,12 @@ import {
   type Reachability,
   startPlatformApiReachability,
 } from "@/electron-main/platform-api/reachability";
+import { postToHost } from "@/electron-main/lib/tell-host";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type NetworkStatus,
   NetworkStatusSchema,
 } from "@/shared/network-status";
-import { noteConnection } from "@instrument-org/workspace/electron";
 import { app, net, powerMonitor } from "electron";
 import ms from "ms";
 
@@ -19,8 +19,9 @@ import ms from "ms";
 // address, and nothing announces one, so it is asked again on this timer too.
 // It can also keep saying there is no connection after one came up (an app
 // opened at login, before the network), so while it says that the platform
-// API is asked on this timer as well.
-const ONLINE_CHECK_INTERVAL = ms("30 seconds");
+// API is asked on this timer as well. Shorter than the tries a chat's request
+// gets last, so the workspace hears of a drop before a turn gives up on it.
+const ONLINE_CHECK_INTERVAL = ms("15 seconds");
 
 /**
  * The one status the window's corner shows. Offline takes the OS reporting no
@@ -130,7 +131,11 @@ function update() {
   const previous = status;
   status = next;
   // An Instrument server that does not answer is not the computer offline.
-  noteConnection(next !== "offline");
+  postToHost({
+    at: Date.now(),
+    connected: next !== "offline",
+    type: "noteConnection",
+  });
   logger.info(
     `Network status ${previous} -> ${next} (system ${isOnline ? "online" : "offline"}, platform API ${platformApi})`,
   );

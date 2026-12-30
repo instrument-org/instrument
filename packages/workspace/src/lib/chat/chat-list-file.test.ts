@@ -15,10 +15,13 @@ import {
 } from "../local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../records/device-file";
 import { newDeviceId } from "../records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { spyOnReports } from "../../test/helpers/report-spy";
+import { usePlaces } from "../../test/helpers/use-places";
 import { startChatListFile } from "./chat-list-file";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock("./live-chat-list", () => ({
   liveChatList: vi.fn(async function* () {
@@ -30,15 +33,14 @@ vi.mock(import("../json-record-file"), async (importOriginal) => {
   return { ...original, updateJsonRecord: vi.fn(original.updateJsonRecord) };
 });
 
-const previous = getWorkspaceConfig();
+const services = createMockServices({ workspace: recordingWorkspace() });
 const device = newDeviceId();
 let root: string;
 let stop: AbortController;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "chat-list-file-"));
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -49,7 +51,6 @@ beforeEach(() => {
 afterEach(() => {
   stop.abort();
   closeRecordsCopies();
-  setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
 });
 
@@ -69,7 +70,7 @@ const file = () =>
 it("reads no chat on a workspace no phone has used", async () => {
   says(device, "darwin");
 
-  startChatListFile({ signal: stop.signal });
+  startChatListFile(services, { signal: stop.signal });
   await new Promise((resolve) => setTimeout(resolve, 50));
 
   expect(liveChatList).not.toHaveBeenCalled();
@@ -80,7 +81,7 @@ it("follows the list and writes the file once a phone has used it", async () => 
   says(device, "darwin");
   says(newDeviceId(), "ios");
 
-  startChatListFile({ signal: stop.signal });
+  startChatListFile(services, { signal: stop.signal });
 
   await vi.waitFor(() => {
     expect(fs.existsSync(file())).toBe(true);
@@ -154,7 +155,7 @@ describe("how long a move waits", () => {
         }
       }
     });
-    startChatListFile({
+    startChatListFile(services, {
       signal: stop.signal,
       whenPhone: () => Promise.resolve(true),
     });
@@ -248,14 +249,13 @@ describe("how long a move waits", () => {
   });
 
   it("writes again soon after a write that failed", async () => {
-    const captureException = vi.fn();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException });
+    const reported = spyOnReports();
     const move = await followed([atWork]);
     vi.mocked(updateJsonRecord).mockRejectedValueOnce(new Error("disk full"));
 
     await move([{ ...atWork, title: "Hike on Saturday" }]);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(reported).toHaveBeenCalledTimes(1);
 
     await move([{ ...nextStep, title: "Hike on Saturday" }]);
     await vi.advanceTimersByTimeAsync(10_000);

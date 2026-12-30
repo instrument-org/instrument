@@ -1,7 +1,4 @@
-import {
-  AI_GATEWAY_API_KEY_NOT_NEEDED,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { AI_GATEWAY_API_KEY_NOT_NEEDED } from "@instrument-org/shared";
 import { streamText } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -50,11 +47,7 @@ function chatServer({ strict = false } = {}) {
 }
 
 async function reply(id: string, fetch: typeof globalThis.fetch) {
-  const sdk = await aiSDKForProviderConfig(
-    configOf(id),
-    "http://localhost:1" as WorkspaceServerURL, // Branded, never reached.
-    { fetch },
-  );
+  const sdk = await aiSDKForProviderConfig(configOf(id), fetch);
   const result = streamText({ model: sdk("m"), prompt: "Hello" });
   return { text: await result.text, usage: await result.usage };
 }

@@ -1,53 +1,40 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
-const copiedContents = vi.fn();
 const copiedFiles = vi.fn();
+const flush = vi.fn();
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { copyToClipboard: { call: copiedFiles } },
-    utils: { copyFileToClipboard: { call: copiedContents } },
   }),
 }));
 vi.mock("@/client/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
-const { ORPCError } = await import("@orpc/client");
 const { copyFile } = await import("./file-actions");
+const { registerFileFlush } = await import("./file-flush");
 
-const fileAt = (hostPath: string) => ({
-  filename: hostPath.split("/").at(-1) ?? hostPath,
-  hostPath,
-  url: "",
+beforeEach(() => {
+  copiedFiles.mockReset().mockResolvedValue(undefined);
+  flush.mockReset();
 });
 
-// The clipboard holds an image's pixels and a text file's text; anything else
-// goes as the file itself, for another app to paste.
-describe("copyFile", () => {
-  beforeEach(() => {
-    copiedContents.mockReset().mockResolvedValue(undefined);
-    copiedFiles.mockReset().mockResolvedValue(undefined);
+it("copies a file once what its open editor holds is on disk", async () => {
+  const withdraw = registerFileFlush("/notes/plan.md", async () => {
+    flush(copiedFiles.mock.calls.length);
   });
+  await copyFile({ filename: "plan.md", hostPath: "/notes/plan.md", url: "" });
+  withdraw();
+  expect(flush).toHaveBeenCalledExactlyOnceWith(0);
+  expect(copiedFiles.mock.calls).toEqual([[{ paths: ["/notes/plan.md"] }]]);
+});
 
-  it.each([
-    ["/clips/sunset.mp4", "file"],
-    ["/notes/plan.md", "contents"],
-  ])("copies %s as its %s", async (hostPath, copied) => {
-    await copyFile(fileAt(hostPath));
-    expect({
-      contents: copiedContents.mock.calls.length,
-      file: copiedFiles.mock.calls.map(([input]) => input),
-    }).toEqual(
-      copied === "file"
-        ? { contents: 0, file: [{ paths: [hostPath] }] }
-        : { contents: 1, file: [] },
-    );
+it("copies an older version under the file's own name", async () => {
+  await copyFile({
+    filename: "plan.pdf",
+    hostPath: "/work/Versions/plan.pdf/v3.pdf",
+    url: "instrument://computer-x/work/Versions/plan.pdf/v3.pdf?version=kept",
   });
-
-  it("copies a text file whose bytes are not text as the file", async () => {
-    copiedContents.mockRejectedValue(
-      new ORPCError("UNSUPPORTED_TYPE", { defined: true }),
-    );
-    await copyFile(fileAt("/notes/odd.txt"));
-    expect(copiedFiles.mock.calls).toEqual([[{ paths: ["/notes/odd.txt"] }]]);
-  });
+  expect(copiedFiles.mock.calls).toEqual([
+    [{ name: "plan.pdf", paths: ["/work/Versions/plan.pdf/v3.pdf"] }],
+  ]);
 });

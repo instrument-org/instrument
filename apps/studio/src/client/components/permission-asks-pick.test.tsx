@@ -375,7 +375,9 @@ describe("a folder's remember box", () => {
   });
 
   it("is left off a folder of sign-ins", async () => {
-    show([{ ...folderAsk(), target: "/Users/sam/.ssh" }]);
+    show([
+      { ...folderAsk(), holdsSignIns: true, target: "/Users/sam/.railway" },
+    ]);
 
     expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
     expect(screen.queryByRole("checkbox")).toBeNull();

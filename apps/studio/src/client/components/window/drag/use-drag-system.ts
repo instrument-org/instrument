@@ -28,9 +28,11 @@ import {
   renumberOps,
 } from "@/shared/bookmarks";
 import {
-  type GroupTabLanding,
+  type CarriedLink,
   groupOfWholeKey,
+  type HeldLanding,
   type IncomingTab,
+  tabUpOfSideKey,
 } from "@/shared/tabs";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -47,7 +49,9 @@ import {
 } from "../tab-carry-view";
 import {
   groupTabStanding,
+  heldSideOf,
   holdsOnly,
+  splitSideStanding,
   useLetGoOfWholeGroup,
   wholeGroupStanding,
 } from "../tab-drag";
@@ -59,6 +63,7 @@ import {
   sideOf,
   tabsIn,
   upTabsIn,
+  type WindowTabs,
 } from "@/shared/window/tab-model";
 import {
   newScreenId,
@@ -73,6 +78,7 @@ import {
   opensOf,
   tabsOfHeldGroup,
 } from "./held-tabs";
+import { liftedSideAtom } from "./held-side";
 import { outcomeOf } from "./letting-go";
 import { carriesFiles, whenUnheard } from "./native-drag";
 import { keptAs } from "./use-bookmarks-drag";
@@ -81,7 +87,6 @@ import {
   type Carry,
   endFromElsewhere,
   followNative,
-  dragPoint,
   followNativeNowhere,
   dragAtom,
   followRemote,
@@ -91,6 +96,9 @@ import {
 } from "./session";
 import {
   endTabInAir,
+  appLinkOfDrop,
+  carriesAppLink,
+  dropAppLinkInEditor,
   isOwnLinkSlip,
   ownLinkInAir,
   ownTabInAir,
@@ -191,9 +199,8 @@ function removeFavorite(path: string, favorites: readonly string[]) {
  * `outcomeOf` says: a tab or a whole group moves there; a link or files
  * open there as the tabs their addresses name, through the same openers as
  * every other tab (`opensOf`); anything let go on the bookmarks is kept
- * there; a place of Favorites let go where nothing takes it leaves Favorites,
- * with Undo; and a bookmark let go where nothing takes it is removed, with
- * Undo.
+ * there; and a place of Favorites let go where nothing takes it leaves
+ * Favorites, with Undo.
  */
 function useLander(
   browser: BrowserTabsHandle | null,
@@ -201,7 +208,6 @@ function useLander(
 ) {
   const windowTabs = useWindowTabs();
   const groups = useTabGroupActions();
-  const { open: openGroups } = useOpenGroups();
   const keep = useKeepBookmark();
   const store = useStore();
 
@@ -250,11 +256,11 @@ function useLander(
         previous = openOne(opens, { after: previous, group, id }) ?? previous;
       }
     };
-    /** The first in a new group, made here or for a window of its own, the rest after it. */
+    /** The first in a group, the rest after it. */
     const fill = (group: string) => {
       const id = openOne(first.opens, { group, id: first.id });
       if (id !== undefined) {
-        windowTabs.select(id);
+        windowTabs.arriveAt(id);
         openRest(group, id);
       }
     };
@@ -325,13 +331,13 @@ function useLander(
           .tabs.find((each) => each.id === landing.tab);
         if (tab?.kind === "page" && first.opens.kind === "page" && browser) {
           browser.navigateTab(tab.id, first.opens.url);
-          windowTabs.select(tab.id);
+          windowTabs.arriveAt(tab.id);
           openRest(landing.group, tab.id);
           return;
         }
         const id = openOne(first.opens, { group: landing.group }, landing.tab);
         if (id !== undefined) {
-          windowTabs.select(id);
+          windowTabs.arriveAt(id);
           openRest(landing.group, id);
         }
         return;
@@ -343,13 +349,6 @@ function useLander(
           return;
         }
         fillRoom(groups.make({ fill, place: drop.place }));
-        return;
-      }
-      case "window": {
-        groups.moveToNewWindow(
-          groups.make({ fill, isShownHere: false }),
-          openGroups,
-        );
         return;
       }
       // Where what is held lands as itself, with nothing to open.
@@ -393,14 +392,6 @@ function useLander(
         } else {
           fillRoom(groups.make({ fill, place: drop.place }));
         }
-        return;
-      }
-      case "window": {
-        groups.moveToNewWindow(
-          groups.make({ fill, isShownHere: false }),
-          openGroups,
-          { ...dragPoint },
-        );
         return;
       }
       default: {
@@ -481,12 +472,8 @@ function useLander(
           );
         });
         if (front !== undefined) {
-          windowTabs.select(front);
+          windowTabs.arriveAt(front);
         }
-        return;
-      }
-      case "window": {
-        groups.moveToNewWindow(held.group, openGroups);
         return;
       }
       default: {
@@ -605,11 +592,14 @@ function inWindow({ x, y }: Point): Point {
 /**
  * What main carries past the window's edges: a group's tab from the first
  * movement, so its picture is ready when the tab leaves the window, and a
- * whole group once its row does. Off the window the tab's strip closes up
- * behind it and the tab beside it comes up, as if it had gone, and its
- * picture goes with the pointer; let go in the open it is a group of its
- * own in a window of its own, and over another window it lands where that
- * window says. A window's only tab, or only group, takes its window along.
+ * whole group, or a split's side by its gripper, once the pointer does. Off
+ * the window the tab's strip closes up behind it and the tab beside it comes
+ * up, as if it had gone, and its picture goes with the pointer; let go in the
+ * open it is a group of its own in a window of its own, and over another
+ * window it lands where that window says. A window's only tab, or only
+ * group, takes its window along. A link, or a folder of the bookmarks bar,
+ * goes to another window alone, which opens it or keeps it where it is let
+ * go, and stays where it was pressed; let go in the open it goes nowhere.
  */
 function useCarrier() {
   const store = useStore();
@@ -852,7 +842,150 @@ function useCarrier() {
     return carry;
   };
 
+  /** A split's side, whose place is held open until it is let go, with the picture it already rides as (`liftSide`). */
+  const carrySide = (
+    held: Extract<Held, { kind: "side" }>,
+    grab: Point,
+  ): Carry => {
+    let starting: Promise<boolean> | undefined;
+    const start = async (move: PointerEvent) => {
+      const moving = splitSideStanding(store.get(windowTabsAtom), held);
+      const lifted = store.get(liftedSideAtom);
+      if (!moving || lifted?.held !== held) {
+        return false;
+      }
+      const { card, picture, pressedAt } = lifted;
+      await rpcClient.window.startTabCarry.call({
+        grab: inWindow({ x: move.clientX, y: move.clientY }),
+        isOffRow: true,
+        isOnlyTab: false,
+        moving,
+        page: {
+          height: card.height,
+          width: card.width,
+          x: card.left,
+          y: card.top,
+        },
+        pointInTab: grab.x,
+        ...(picture === null
+          ? {}
+          : {
+              taken: {
+                hold: {
+                  x: pressedAt.x / card.width,
+                  y: pressedAt.y / card.height,
+                },
+                image: picture,
+              },
+            }),
+      });
+      return true;
+    };
+    return {
+      cancel: () => {
+        void starting
+          ?.then((started) =>
+            started
+              ? rpcClient.window.endTabCarry.call({ canceled: true })
+              : undefined,
+          )
+          .catch(() => undefined);
+      },
+      followsPointer: false,
+      move: (move, isOff) => {
+        if (isOff && !starting) {
+          starting = start(move);
+        }
+        if (starting) {
+          void rpcClient.window.noteTabCarry
+            .call({ isOffRow: isOff, x: move.screenX, y: move.screenY })
+            .catch(() => {
+              // The next move says where it is again.
+            });
+        }
+      },
+      release: async (up) => {
+        const started = await starting?.catch(() => false);
+        if (started !== true) {
+          return "stays";
+        }
+        const end = await rpcClient.window.endTabCarry
+          .call({ canceled: false, point: { x: up.screenX, y: up.screenY } })
+          .catch(() => ({ kind: "none" as const }));
+        return end.kind === "none" ? "stays" : "gone";
+      },
+    };
+  };
+
+  const carryLink = (held: CarriedLink, grab: Point): Carry => {
+    let starting: Promise<boolean> | undefined;
+    let isOverAnother = false;
+    return {
+      cancel: () => {
+        void starting
+          ?.then((started) =>
+            started
+              ? rpcClient.window.endTabCarry.call({ canceled: true })
+              : undefined,
+          )
+          .catch(() => undefined);
+      },
+      followsPointer: false,
+      isDrawnElsewhere: () => isOverAnother,
+      move: (move, isPast) => {
+        if (isPast && !starting) {
+          starting = rpcClient.window.startTabCarry
+            .call({
+              grab: inWindow({ x: move.clientX, y: move.clientY }),
+              isOffRow: true,
+              isOnlyTab: false,
+              moving: {
+                hostedPages: [],
+                isGroupTab: true,
+                link: held,
+                neighborPages: [],
+                pages: [],
+                tab: {
+                  id: held.kind === "link" ? held.id : held.folder,
+                  pathname: "",
+                },
+              },
+              pointInTab: grab.x,
+            })
+            .then(() => true);
+        }
+        if (starting) {
+          void rpcClient.window.noteTabCarry
+            .call({ isOffRow: isPast, x: move.screenX, y: move.screenY })
+            .then((noted) => {
+              isOverAnother = noted.isOverAnother;
+            })
+            .catch(() => {
+              // The next move says where it is again.
+            });
+        }
+      },
+      release: async (up) => {
+        const started = await starting?.catch(() => false);
+        if (started !== true) {
+          return "stays";
+        }
+        const end = await rpcClient.window.endTabCarry.call({
+          canceled: false,
+          point: { x: up.screenX, y: up.screenY },
+        });
+        return end.kind === "landed" ? "gone" : "stays";
+      },
+    };
+  };
+
   return (held: Held, event: PointerEvent, grab: Point): Carry | undefined => {
+    if (held.kind === "link" || held.kind === "folder") {
+      return carryLink(held, grab);
+    }
+    if (held.kind === "side") {
+      return carrySide(held, grab);
+    }
     if (held.kind === "tab") {
       return carryTab(held, event, grab);
     }
@@ -863,16 +996,20 @@ function useCarrier() {
   };
 }
 
-/** Another window's tab, or whole group, as this window holds it. */
-function remoteHeldOf(
-  view: IncomingTab,
-  tabs: readonly WindowTab[],
-): Held | undefined {
+/** Another window's tab, split's side, whole group or link, as this window holds it. */
+function remoteHeldOf(view: IncomingTab, state: WindowTabs): Held | undefined {
+  if (view.link) {
+    return view.link;
+  }
   const whole = groupOfWholeKey(view.tab.id);
   if (whole !== undefined) {
     return { group: whole, height: ROW_GAP_PX, kind: "group" };
   }
-  const tab = tabs.find((each) => each.id === view.tab.id);
+  const tabUp = tabUpOfSideKey(view.tab.id);
+  if (tabUp !== undefined) {
+    return heldSideOf(state, tabUp);
+  }
+  const tab = state.tabs.find((each) => each.id === view.tab.id);
   if (tab?.group === undefined) {
     return undefined;
   }
@@ -885,13 +1022,22 @@ function remoteHeldOf(
   };
 }
 
-/** Where a landing here is, in the words main passes on to this window when the tab is let go. */
-function groupTabLandingOf(
+/** Where a landing here is, in the words main passes on to this window when the tab is let go, or "here" for what this window lands itself. */
+function heldLandingOf(
   held: Held,
   landing: Landing | undefined,
-): GroupTabLanding | undefined {
+): HeldLanding | undefined {
   if (!landing) {
     return undefined;
+  }
+  if (
+    held.kind === "link" ||
+    held.kind === "folder" ||
+    landing.kind === "bookmarks"
+  ) {
+    return outcomeOf(held, landing).does === "nothing"
+      ? undefined
+      : { kind: "here" };
   }
   // A whole group lands among a side's tabs or on a side's page as a tab
   // does, all its tabs with it, and in the sidebar only as a group of its
@@ -922,9 +1068,10 @@ function groupTabLandingOf(
 }
 
 /**
- * Follows what main says of another window's tab, or whole group, held
+ * Follows what main says of another window's tab, whole group or link held
  * over this one, measures it as any drag here is, and tells main where it
- * lands, which it hands back when the tab is let go (`receiveGroupTab`).
+ * lands, which it hands back when the tab is let go (`receiveGroupTab`), or
+ * has this window land itself (`landRemote`).
  */
 function useRemoteDrags() {
   useTabCarryView();
@@ -933,7 +1080,7 @@ function useRemoteDrags() {
   useLayoutEffect(() => {
     const held =
       view.kind === "incoming"
-        ? remoteHeldOf(view, store.get(windowTabsAtom).tabs)
+        ? remoteHeldOf(view, store.get(windowTabsAtom))
         : undefined;
     if (view.kind !== "incoming" || !held) {
       followRemote(undefined, () => undefined);
@@ -950,7 +1097,7 @@ function useRemoteDrags() {
       },
       (landing) => {
         void rpcClient.window.placeGroupTabCarry
-          .call({ landing: groupTabLandingOf(held, landing) ?? null })
+          .call({ landing: heldLandingOf(held, landing) ?? null })
           .catch(() => undefined);
       },
     );
@@ -994,7 +1141,9 @@ export function useSystemDrags() {
     /** Whether the drag carries files, or else a link, which is all it takes. */
     const carries = (event: DragEvent) =>
       carriesFiles(event) ||
-      (event.dataTransfer?.types.includes("text/uri-list") ?? false);
+      (event.dataTransfer !== null &&
+        (carriesAppLink(event.dataTransfer) ||
+          event.dataTransfer.types.includes("text/uri-list")));
 
     /** A tab of this window by its address field, which moves as its strip's tab would, so it is never opened again beside itself. */
     const ownTab = (): Extract<Held, { kind: "tab" }> | undefined => {
@@ -1152,6 +1301,7 @@ export function useSystemDrags() {
       held = undefined;
       entered.clear();
       if (!was || !released || !event.dataTransfer) {
+        dropAppLinkInEditor(event);
         return;
       }
       // Taken here and nowhere else, so the window's last resort leaves it.
@@ -1218,6 +1368,10 @@ export function useSystemDrags() {
 function linkOfDrop(
   transfer: DataTransfer,
 ): { title: string; url: string } | undefined {
+  const appLink = appLinkOfDrop(transfer);
+  if (appLink) {
+    return opensWhenDropped(appLink.url) ? appLink : undefined;
+  }
   const url = transfer
     .getData("text/uri-list")
     .split(/\r?\n/)

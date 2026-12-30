@@ -5,13 +5,17 @@ import { pathToFileURL } from "node:url";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
+import { type BrowserConfig } from "../../types";
 import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { filesNamedIn } from "../parse-files-block";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
+import { report } from "../reporter";
 import { sessionRole } from "./children";
-import { askWindow, giveTablessPageItsTab, tablessPagesOf } from "./window-tab";
+import { actOnTabs } from "./act-on-tabs";
+import { tablessPagesOf } from "./window-tab";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * The files a reply hands over that open beside the chat as the turn ends,
@@ -117,11 +121,18 @@ async function isFileHere(chatId: ChatId, path: string): Promise<boolean> {
  * The page of the chat's with no tab (`tablessPagesOf`) that shows a file
  * a reply names, by the id agents name it by; the newest where several do.
  */
-async function tablessPageOn(
-  chatId: ChatId,
-  path: string,
-): Promise<string | undefined> {
-  const pages = tablessPagesOf(chatId);
+async function tablessPageOn({
+  browser,
+  chatId,
+  path,
+  tabHost,
+}: {
+  browser: Pick<BrowserConfig, "getTargetAddress">;
+  chatId: ChatId;
+  path: string;
+  tabHost: Pick<TabHost, "tablessPages">;
+}): Promise<string | undefined> {
+  const pages = tablessPagesOf(tabHost, chatId);
   if (pages.length === 0) {
     return undefined;
   }
@@ -132,7 +143,6 @@ async function tablessPageOn(
     return undefined;
   }
   const href = pathToFileURL(hostPath).href;
-  const { browser } = getWorkspaceConfig();
   return pages.findLast((page) => {
     const at = browser.getTargetAddress(page.targetId);
     return at !== undefined && at.replace(/[?#].*$/, "") === href;
@@ -150,6 +160,7 @@ async function tablessPageOn(
  * for, or undefined.
  */
 export async function openHandedFile({
+  browser,
   chatId,
   notice,
   readMessages = async () => {
@@ -161,13 +172,16 @@ export async function openHandedFile({
     return read.isOk() ? read.value : [];
   },
   sessionId,
+  tabHost,
   isFile = isFileHere,
 }: {
+  browser: Pick<BrowserConfig, "getTargetAddress">;
   chatId: ChatId;
   isFile?: (chatId: ChatId, path: string) => Promise<boolean>;
   notice?: unknown;
   readMessages?: () => Promise<readonly SessionMessage.WithParts[]>;
   sessionId: StoreId.Session;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
 }): Promise<string | undefined> {
   if (notice !== undefined || sessionRole(chatId, sessionId) !== "chat") {
     return undefined;
@@ -183,14 +197,16 @@ export async function openHandedFile({
     if (await isFile(chatId, path)) {
       // A page of the chat's with no tab on the file, as one the agent
       // opened to check it, is the tab the window brings up beside the chat.
-      const page = await tablessPageOn(chatId, path);
-      if (page !== undefined) {
-        await giveTablessPageItsTab(chatId, page);
-      }
-      await askWindow({
-        action: { kind: "handOver", path },
+      const page = await tablessPageOn({ browser, chatId, path, tabHost });
+      await actOnTabs({
+        action: {
+          kind: "handOver",
+          path,
+          ...(page === undefined ? {} : { page }),
+        },
         askedBy: chatId,
         group: chatId,
+        tabHost,
       });
       return path;
     }
@@ -203,14 +219,16 @@ export async function openHandedFile({
  * and opens what its reply handed over (`openHandedFile`). Nothing that
  * reads a chat reaches here: only the live end of a turn does.
  */
-export function startHandedFileOpens(): void {
+export function startHandedFileOpens(services: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     void openHandedFile({
+      browser: services.browser,
       chatId: id,
       ...(notice === undefined ? {} : { notice }),
       sessionId,
+      tabHost: services.tabHost,
     }).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error, {
+      report(error, {
         area: "handed-file-open",
       });
     });

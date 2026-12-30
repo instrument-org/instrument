@@ -37,7 +37,7 @@ import {
   shellPath,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import {
   isInWorkspacePath,
   workspaceHostPath,
@@ -192,7 +192,7 @@ async function chatHistoryPaths(
   chatId: ChatId,
   filePaths: readonly string[],
 ): Promise<ChatHistoryPaths> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const here = shellPath(rootDir);
   const home = shellPath(os.homedir());
   const chats = shellPath(path.join(rootDir, CHATS_FOLDER_NAME));
@@ -410,13 +410,13 @@ function onDiskOrNull(
  * read the same way, under this computer's, once nothing here answers it as
  * written.
  *
- * A path kept before a migration moved what held it is read where it went:
+ * A path kept before a build moved what held it is read where it went:
  * a chat's files and its records were once one folder, so a relative path
  * under `attachments/` the work folder does not hold is the file the person
  * sent, in the record folder, and an earlier build's `/tasks/<task>/...` is
  * in the work folder's `tasks/`, where those folders went. What a 1.x task
- * handed over in its `output/` is in the Files folder, where the layout sweep
- * moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
+ * handed over in its `output/` is in the Files folder, where the builds that
+ * converted it moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
  * in the workspace, is read in the folder of `Files/` it went to, and one
  * under the chat's own `attachments/` there in its records. A relative path
  * nothing else answers is read in the one folder of finished work that has
@@ -434,10 +434,7 @@ function storedPathOnDisk(
   // A file kept by its place in the workspace is under the workspace's root
   // here, wherever that root was when the message was written.
   if (isInWorkspacePath(trimmed)) {
-    const inWorkspace = workspaceHostPath(
-      trimmed,
-      getWorkspaceConfig().rootDir,
-    );
+    const inWorkspace = workspaceHostPath(trimmed, workspacePlaces().rootDir);
     if (inWorkspace === null) {
       return null;
     }
@@ -521,7 +518,7 @@ function inWorkspaceRoot(
   layout: WorkspaceFsLayout,
   relative: string,
 ): AbsolutePath | null {
-  const inRoot = path.join(getWorkspaceConfig().rootDir, relative);
+  const inRoot = path.join(workspacePlaces().rootDir, relative);
   if (![inRoot, ...nameVariants(inRoot)].some((each) => existsSync(each))) {
     return null;
   }
@@ -594,7 +591,7 @@ function relativeOnDisk(
   }
   const inFiles = movedOutputOf({
     chatId,
-    machineDir: getWorkspaceConfig().workspaceMachineDir,
+    machineDir: workspacePlaces().workspaceMachineDir,
     relative,
   });
   if (inFiles !== undefined && existsSync(inFiles)) {

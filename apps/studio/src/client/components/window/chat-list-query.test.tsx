@@ -73,6 +73,8 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
+
 import {
   chatListed,
   chatListOptions,
@@ -346,5 +348,62 @@ describe("the chat list query", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("shows nothing at work once no run of the host follows, until a fresh one sends the list", async () => {
+    const queryClient = new QueryClient();
+    const { queryKey } = chatListOptions();
+    void queryClient.fetchQuery(chatListOptions());
+    await settle();
+    const first = streams.opened.at(-1);
+    first?.push({
+      epoch: "one",
+      kind: "snapshot",
+      rev: 0,
+      rows: [
+        row("idle"),
+        row("turn", { status: "working", working: true }),
+        // A card waits on the person while a task of the chat's works.
+        row("asking", { status: "waiting", working: true }),
+      ],
+    });
+    await settle();
+    const before = queryClient.getQueryData<Chat[]>(queryKey);
+
+    let portArrives = () => {};
+    first?.fail(
+      new WorkspaceStoppedError(
+        new Promise<void>((resolve) => {
+          portArrives = resolve;
+        }),
+      ),
+    );
+    await settle();
+    const [idle, turn, asking] =
+      queryClient.getQueryData<Chat[]>(queryKey) ?? [];
+    expect(idle).toBe(before?.[0]);
+    expect(turn).toMatchObject({
+      status: "failed",
+      stoppedFor: "restarted",
+      working: false,
+    });
+    expect(asking).toMatchObject({ status: "waiting", working: false });
+    expect(streams.opened.at(-1)).toBe(first);
+
+    portArrives();
+    await settle();
+    const second = streams.opened.at(-1);
+    expect(second).not.toBe(first);
+    second?.push({
+      epoch: "two",
+      kind: "snapshot",
+      rev: 0,
+      rows: [row("turn", { status: "working", working: true })],
+    });
+    await settle();
+    expect(queryClient.getQueryData<Chat[]>(queryKey)).toMatchObject([
+      { id: "turn", status: "working", working: true },
+    ]);
+    void queryClient.cancelQueries();
   });
 });

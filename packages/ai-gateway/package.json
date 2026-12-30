@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./context-windows": "./src/lib/reported-context-windows.ts",
+    "./electron": "./src/electron.ts",
     "./model-cache": "./src/lib/model-cache.ts",
     "./model-details": "./src/lib/model-details.ts",
     "./schemas": "./src/schemas/index.ts"

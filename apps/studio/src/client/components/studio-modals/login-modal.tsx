@@ -22,7 +22,6 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
@@ -162,7 +161,6 @@ function LoginModalContent({
         isSheet ? PROVIDER_DIALOG_WIDTH : isShortPage ? "480px" : "760px"
       }
       onExitComplete={onExitComplete}
-      onKeyDown={pressDefaultOnReturn}
       // The keyboard starts on the dialog itself, with nothing ringed: Return
       // and Esc answer it, and Tab reaches the rows and buttons.
       onOpenAutoFocus={(event) => {

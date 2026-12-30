@@ -59,7 +59,7 @@ A Cloudflare Worker in the internal repo, its rollout app, whose README covers i
 
 What this repo does is write the record the Worker reads, `rollout/latest.json` in the bucket, in the publish job's "Start the rollout" step, just before the feeds go up: the version, when its rollout started and how many hours it takes to reach every copy, from the `ROLLOUT_HOURS` repository variable, 24 when unset. A record that already names the version is left alone, so running the job again keeps a rollout someone changed. Only this step should start a version's record: one written while the feeds still serve the previous release replaces that release's record, and the Worker then offers the previous release to every copy, one still rolling out, paused or stopped included. The Worker can hold a copy back only with the feed the release replaced, so unless the record sends the release to every copy, the step fails, before any feed goes up, when one of the five `latest` feeds the release writes has no kept copy under `feeds/before-<version>/`, or when the record does not go up. Fix the cause and run the job again, or set `ROLLOUT_HOURS` to 0 to send the release to every copy.
 
-The internal repo's rollout CLI changes a rollout (every copy now, stop, pause, resume, a new length) and runs `release-card.yml` with a `rollout` line, so the release's Slack card says where it stands. Copies see a change at their next update check, at most an hour away. Stopping keeps the release from any copy that has not taken it; [withdrawing](#withdrawing-a-release) also takes it off the feeds of the copies inside the share.
+The internal repo's rollout CLI changes a rollout (every copy now, stop, pause, resume, a new length) and runs `release-card.yml` with a `rollout` line, so the release's Slack card says where it stands. Stopping or pausing tags the card "Rollout stopped" or "Rollout paused", and that change, or letting the release out again, is also posted as a thread reply that shows in the channel, with the reason given to the CLI's `--reason` and no mention. Copies see a change at their next update check, at most an hour away. Stopping keeps the release from any copy that has not taken it; [withdrawing](#withdrawing-a-release) also takes it off the feeds of the copies inside the share.
 
 The Worker passes the feed through unchanged whenever it can't decide, a check with no id included (the release jobs' own reads, a browser, the feed check in the `monitored-release` skill), so it can only hold a release back, never stop updates. What it leaves:
 
@@ -105,9 +105,17 @@ Komac only adds versions to a package winget-pkgs already has, so the package's 
 4. `GITHUB_TOKEN=<token> komac submit <folder>`, or on Windows `wingetcreate submit --token <token> <folder>`. On a first pull request from that account, the Microsoft CLA bot asks for the CLA to be accepted on it.
 5. Once it is merged, the token goes in the repository's `WINGET_TOKEN` secret. The workflow pushes to the token account's own fork; when the fork is somewhere else, the repository variable `WINGET_FORK_OWNER` names its owner.
 
+## The keys that publish
+
+The bucket's key (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`) and the Linux feed key are secrets of the GitHub environment `release`, which gives them only to a run from `main` or a `v*` tag. A repository-level secret is readable by a workflow on any pushed branch, so never put a copy of these there. A job that reads one names the environment, with `deployment: false` because its runs aren't deployments. Nothing waits for an approval.
+
+Two rulesets decide who can reach those refs: **Limit who creates release tags** and **Limit who pushes main** let only the two owners. A tag's run uses the workflow in the tagged commit, so a release cut from another branch needs that branch to have these jobs' `environment` lines, or its publish job finds no keys.
+
+The Apple and Windows signing keys stay at repository level, because [`preview.yml`](../../.github/workflows/preview.yml) signs builds of any branch. A signed build reaches nobody through the update feeds without the bucket's key.
+
 ## The Linux feed key
 
-The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the repository's `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret, which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
+The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret of the [`release` environment](#the-keys-that-publish), which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
 
 To create a key, outside any checkout:
 
@@ -122,7 +130,7 @@ console.log(publicKey.export({ format: "der", type: "spki" }).toString("base64")
 It prints the line for `UPDATE_FEED_PUBLIC_KEYS`. Keep `update-feed-key.pem` in the password manager, then delete the file. For the key that signs, set the secret first:
 
 ```bash
-base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument
+base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument --env release
 ```
 
 List two keys from the start, the one that signs and a spare whose private half is only in the password manager.

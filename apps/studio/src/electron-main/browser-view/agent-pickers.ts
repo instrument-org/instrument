@@ -2,14 +2,19 @@ import type { WebContents } from "electron";
 
 import { randomBytes } from "node:crypto";
 
-import {
-  notePageRefusedPicker,
-  type PagePicker,
-} from "@instrument-org/workspace/electron";
+import { type PagePicker } from "@instrument-org/workspace/browser";
 
 import type { BrowserEntry } from "./entry";
 
+import {
+  CONTROL_POPUP_SOURCE,
+  KEEP_MENU_CLOSED_SOURCE,
+} from "./control-popup-scripts";
+import { notePageRefusedPicker } from "./workspace-browser";
 import { log } from "./log";
+
+/** How long an agent's press has to reach the page, as long as its command waits for an answer. */
+const PRESS_ARRIVES_MS = 5000;
 
 const randomName = () => `_${randomBytes(16).toString("hex")}`;
 
@@ -32,6 +37,10 @@ const CONTROL_EVENT = randomName();
 // binding, which it takes off the page's global into its own closure. Each
 // wrapper is a Proxy of the page's function, and `Function.prototype.toString`
 // answers for it as for that function, so the page sees its own functions.
+// A color or date field opens its own picker on a click, a script's or the
+// agent's, so the click's default is canceled there. That and a field's
+// `showPicker` tell main nothing: a click on a date field most often asks for
+// no picker, and which part of the field it hit is hidden from the page.
 // The control is a listener for an event type only main knows: a name holds
 // the document again, taking the binding of that name, and null releases it.
 const PAGE_FUNCTION = `function (controlEvent, binding) {
@@ -65,6 +74,18 @@ const PAGE_FUNCTION = `function (controlEvent, binding) {
   wrap(globalThis, "showDirectoryPicker", refuse("folder", canceled));
   const video = globalThis.HTMLVideoElement?.prototype;
   if (video) wrap(video, "requestPictureInPicture", refuse("pictureInPicture", () => Promise.reject(new DOMException("Must be handling a user gesture if there isn't already an element in Picture-in-Picture.", "NotAllowedError"))));
+  const popupOf = ${CONTROL_POPUP_SOURCE};
+  const showPicker = (target, self, args) => {
+    const popup = held ? popupOf(self) : "";
+    if (!popup) return apply(target, self, args);
+    if (popup === "menu") { try { tell?.("menu"); } catch {} }
+  };
+  for (const control of [globalThis.HTMLInputElement, globalThis.HTMLSelectElement]) {
+    if (control) wrap(control.prototype, "showPicker", showPicker);
+  }
+  addEventListener("click", (event) => {
+    if (held && popupOf(event.composedPath()[0]) === "picker") event.preventDefault();
+  }, true);
   wrap(Function.prototype, "toString", (target, self, args) => apply(target, originals.get(self) ?? self, args));
   addEventListener(controlEvent, control);
   control(binding);
@@ -87,9 +108,11 @@ const holds = new WeakMap<BrowserEntry, PickerHold>();
  * Holds what a page would put up on the person's screen for a click while an
  * agent drives its tab: the file chooser of an upload control (intercepted
  * over the debugger, so Chromium never shows it), and the print dialog, the
- * save, open and folder pickers, and a video's floating window (wrapped in
- * each of its documents). Each
- * is refused and told to the session driving the tab
+ * save, open and folder pickers, a video's floating window, and the pickers
+ * of color and date fields (wrapped in each of its documents). A dropdown's
+ * menu opens on the press itself, sooner than a hold could be given back for
+ * the person's, so each press of an agent's keeps it closed instead
+ * (`keepMenuClosed`). Each is refused and told to the session driving the tab
  * (`notePageRefusedPicker`), until the person's own input in the tab gives
  * them back (`releasePickersToPerson`). A tab already held is left as it is.
  */
@@ -382,7 +405,7 @@ export function takesRefusedPicker(
   params: unknown,
 ): boolean {
   if (method === "Page.fileChooserOpened") {
-    refused(entry, "file");
+    noteRefusedPicker(entry, "file");
     return true;
   }
   if (method !== "Runtime.bindingCalled") {
@@ -394,12 +417,60 @@ export function takesRefusedPicker(
     return false;
   }
   if (isPagePicker(payload)) {
-    refused(entry, payload);
+    noteRefusedPicker(entry, payload);
   }
   return true;
 }
 
-function refused(entry: BrowserEntry, picker: PagePicker) {
+/**
+ * Keeps the menu of a dropdown under an agent's press closed: a menu is a
+ * window of the system's, which shows over whatever the person is doing even
+ * for a page nobody sees, and takes their keyboard while it is up. `ask`
+ * asks the session the press goes out on, whose coordinates `point` is in.
+ * Answers whether the press lands on such a dropdown.
+ */
+export async function keepMenuClosed(
+  ask: (method: string, params?: object) => Promise<unknown>,
+  point: { x: number; y: number },
+): Promise<boolean> {
+  // Casts: the debugger answers untyped.
+  const { cssLayoutViewport } = (await ask("Page.getLayoutMetrics")) as {
+    cssLayoutViewport?: { pageX: number; pageY: number };
+  };
+  if (!cssLayoutViewport) {
+    return false;
+  }
+  // The one lookup by point that reaches into frames of another origin in the
+  // same process. It takes whole pixels from the document's top left corner.
+  const { backendNodeId } = (await ask("DOM.getNodeForLocation", {
+    x: Math.round(point.x + cssLayoutViewport.pageX),
+    y: Math.round(point.y + cssLayoutViewport.pageY),
+  })) as { backendNodeId?: number };
+  if (backendNodeId === undefined) {
+    return false;
+  }
+  const objectGroup = nextObjectGroup();
+  try {
+    const { object } = (await ask("DOM.resolveNode", {
+      backendNodeId,
+      objectGroup,
+    })) as { object: RemoteObject };
+    const { result } = (await ask("Runtime.callFunctionOn", {
+      arguments: [{ value: PRESS_ARRIVES_MS }],
+      functionDeclaration: KEEP_MENU_CLOSED_SOURCE,
+      objectId: objectIdOf(object),
+      returnByValue: true,
+    })) as { result: { value?: unknown } };
+    return result.value === "menu";
+  } finally {
+    void ask("Runtime.releaseObjectGroup", { objectGroup }).catch(
+      () => undefined,
+    );
+  }
+}
+
+/** Tells the session driving a tab of a picker its page was refused. */
+export function noteRefusedPicker(entry: BrowserEntry, picker: PagePicker) {
   log.info(`picker refused for agent ${picker} targetId=${entry.targetId}`);
   notePageRefusedPicker(entry.targetId, picker);
 }
@@ -408,6 +479,7 @@ function isPagePicker(value: unknown): value is PagePicker {
   return (
     value === "file" ||
     value === "folder" ||
+    value === "menu" ||
     value === "open" ||
     value === "pictureInPicture" ||
     value === "print" ||

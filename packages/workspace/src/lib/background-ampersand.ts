@@ -79,7 +79,8 @@ function shellScript(node: SimpleCommandNode): string | undefined {
   const name = node.name ? wordText(node.name) : undefined;
   const args = node.args.map(wordText);
   if (name === "bash" || name === "sh") {
-    return commandString(args);
+    const { operand, runs } = shellArguments(args);
+    return runs === "command" ? operand : undefined;
   }
   if (name === "eval") {
     return args.join(" ");
@@ -88,13 +89,18 @@ function shellScript(node: SimpleCommandNode): string | undefined {
 }
 
 /**
- * The `-c` script among a shell's arguments, read as bash reads them: options
+ * What a shell's arguments give it to run, read as bash reads them: options
  * run up to the first word not starting with `-` or `+` (or `--`), letters
  * combine, `-o`/`-O` and `--rcfile`/`--init-file` take the next word, and
- * `-c` makes the first operand the script.
+ * the first operand is the script with `-c`, a parameter with `-s`, and the
+ * script's file with neither.
  */
-function commandString(args: string[]): string | undefined {
+export function shellArguments(args: string[]): {
+  operand: string | undefined;
+  runs: "command" | "file" | "stdin";
+} {
   let command = false;
+  let stdin = false;
   let i = 0;
   while (i < args.length) {
     const arg = args[i] ?? "";
@@ -113,12 +119,22 @@ function commandString(args: string[]): string | undefined {
     for (const flag of arg.slice(1)) {
       if (flag === "c" && arg.startsWith("-")) {
         command = true;
+      } else if (flag === "s" && arg.startsWith("-")) {
+        stdin = true;
       } else if (flag === "o" || flag === "O") {
         i++;
       }
     }
   }
-  return command ? args[i] : undefined;
+  const operand = args[i];
+  return {
+    operand,
+    runs: command
+      ? "command"
+      : stdin || operand === undefined
+        ? "stdin"
+        : "file",
+  };
 }
 
 function wordText(word: WordNode): string {

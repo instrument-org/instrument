@@ -18,7 +18,6 @@ import {
 import { runtimeLayout } from "../runtime-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import {
-  recordWindowPicture,
   type WindowPictures,
   withWindowPictures,
 } from "../shell-commands/window-pictures";
@@ -35,11 +34,17 @@ import {
   INSTRUMENT_STUB_MESSAGE,
 } from "./stub";
 import { openStepFacts, recordAppCall } from "../transcript/step-facts";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../../test/helpers/mock-services";
 
 const scope: CapabilityScope = {
   chatId: ChatIdSchema.parse("capabilities-test"),
   role: "task",
+  services: createMockServices(NO_APP),
   sessionId: StoreId.newSessionId(),
 };
 
@@ -171,8 +176,8 @@ const picture = defineCapability({
   input: z.object({}),
   name: "test.picture",
   output: z.object({}),
-  run: () => {
-    recordWindowPicture(PICTURE);
+  run: (_input, ctx) => {
+    ctx.windowPicture(PICTURE);
     return Promise.resolve({});
   },
   summary: "Takes a picture.",
@@ -547,7 +552,13 @@ describe("dispatch", () => {
 });
 
 describe("the registry", () => {
-  const script = capabilityContexts(scope, "script")();
+  // The tabs and nothing else an app has, so the lists are the same on every
+  // platform: printing is some platforms' alone.
+  const services = createMockServices({
+    ...NO_APP,
+    tabHost: WHOLE_APP.tabHost,
+  });
+  const script = capabilityContexts({ ...scope, services }, "script")();
 
   // Setting an app up is the agent's own step, with its output in front of
   // it, and the turn-enders are model tools that end the turn: neither is a
@@ -585,7 +596,7 @@ describe("the registry", () => {
   it("gives a task's script the reads alone", () => {
     expect(
       describeCapabilities(
-        capabilityContexts({ ...scope, role: "task" }, "script")(),
+        capabilityContexts({ ...scope, role: "task", services }, "script")(),
       )
         .map(({ name }) => name)
         .toSorted(),
@@ -618,7 +629,7 @@ describe("the registry", () => {
     expect(
       Object.fromEntries(
         CAPABILITIES.flatMap((capability) => {
-          const refused = unavailableReason(capability, "task");
+          const refused = unavailableReason(capability, "task", services);
           return refused === undefined ? [] : [[capability.name, refused]];
         }),
       ),
@@ -635,23 +646,31 @@ describe("the registry", () => {
         "bookmarks.newFolder": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
         "bookmarks.remove": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
         "bookmarks.rename": "only the chat changes the user's bookmarks. Say in your report what the chat should change.",
-        "chats.archive": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.list": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.mark_read": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.mark_unread": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.new": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.project": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.rename": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.schedule": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.star": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.stop": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.unarchive": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
-        "chats.unstar": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.archive": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.list": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.mark_read": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.mark_unread": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.new": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.project": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.rename": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.schedule": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.send": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.star": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.stop": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.unarchive": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
+        "chats.unstar": "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.",
         "computers.list": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
         "location.get": "location.get is not available on this computer.",
+        "maps.order": "maps.order is not available on this computer.",
+        "maps.picture": "maps.picture is not available on this computer.",
+        "maps.place": "maps.place is not available on this computer.",
+        "maps.route": "maps.route is not available on this computer.",
+        "maps.search": "maps.search is not available on this computer.",
+        "maps.street": "maps.street is not available on this computer.",
+        "maps.times": "maps.times is not available on this computer.",
         "memory.forget": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "memory.save": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
-        "message.sent": "only the chat marks its message cards sent. Say in your report what you sent.",
+        "message.done": "only the chat marks its message cards done. Say in your report what you did.",
         "printers.jobs": "printers.jobs is not available on this computer.",
         "printers.list": "printers.list is not available on this computer.",
         "printers.preview": "printers.preview is not available on this computer.",
@@ -766,10 +785,7 @@ describe.skipIf(process.platform === "win32")("the instrument program", () => {
   it("tells a script that runs it how to reach instrument, and exits 127", async () => {
     await ensureInstrumentStub();
     const result = spawnSync(
-      path.join(
-        runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
-        "instrument",
-      ),
+      path.join(runtimeLayout(workspacePlaces().runtimeDir).bin, "instrument"),
       ["app", "list"],
       { encoding: "utf8" },
     );
@@ -786,7 +802,7 @@ describe.skipIf(process.platform === "win32")(
       await ensureAgentBrowserStub();
       const result = spawnSync(
         path.join(
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           "agent-browser",
         ),
         ["eval", "document.title"],

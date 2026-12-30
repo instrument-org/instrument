@@ -1,4 +1,4 @@
-import { SEVEN_ZIP_PATH } from "@instrument-org/workspace/electron";
+import { SEVEN_ZIP_PATH } from "@instrument-org/workspace/programs";
 import { execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";

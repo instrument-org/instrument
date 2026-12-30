@@ -1,4 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  eventsOf,
+  attachOf,
+  judgingBy,
+  whenDestroyedOf,
+} from "../../../test/helpers/browser-events";
 import { WebSocket } from "ws";
 
 import { cdpMethodsHandled } from "../../../lib/cdp-methods";
@@ -6,6 +12,7 @@ import {
   announceChatTab,
   closeChatTab,
   forgetSessions,
+  noteSessionTab,
   noteTabCommand,
   tabsActedInBy,
   takeTabNews,
@@ -15,18 +22,29 @@ import {
   takeFailedPageRequests,
   watchPageRequests,
 } from "../../../lib/page-requests";
+import { endOpensWith } from "../../../lib/chat/open-tabless-page";
 import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { type WindowTabAction } from "../../../schemas/window-tab";
 import {
+  type WindowTabAction,
+  type WindowTabAnswer,
+} from "../../../schemas/window-tab";
+import {
+  type BrowserConfig,
   type BrowserTargetId,
   browserTargetOf,
-  type WorkspaceConfig,
 } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
+import { type TabHost } from "../../../lib/tab-host";
+import { createMockServices } from "../../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
+import { tabsAnswering } from "../../../test/helpers/answer-tabs";
 import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
-import { handleTaskCdpClient, isPageWork } from "./cdp-task-bridge";
+import { isPageWork } from "./cdp-page-commands";
+import { handleTaskCdpClient } from "./cdp-task-bridge";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const TASK_ID = ChatIdSchema.parse("read-the-pages");
 
@@ -37,30 +55,20 @@ const OTHER_SESSION = StoreId.SessionSchema.parse(
   "ses_01M3AX9RF3C2E9RTATMB602W0D",
 );
 
-// The workspace's config with the latest connection's browser and window,
-// which is what the bridge reaches beyond its own reads (`askWindow`, the
-// chat's pages with no tab).
-const { bridgeConfig } = vi.hoisted(() => ({
-  bridgeConfig: { config: undefined as undefined | Partial<WorkspaceConfig> },
-}));
-vi.mock("../../../lib/workspace-config", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../../../lib/workspace-config")>();
-  return {
-    ...actual,
-    getWorkspaceConfig: () => ({
-      ...actual.getWorkspaceConfig(),
-      ...(bridgeConfig.config && {
-        answerTabAsk: bridgeConfig.config.answerTabAsk,
-        browser: bridgeConfig.config.browser,
-      }),
-      tablessPages: tablessHost.tablessPages,
-    }),
-  };
-});
+/** The latest connection's browser and window. */
+let browser: BrowserConfig = createStubBrowserConfig();
+let tabHost: TabHost = {};
 
-/** The chat's pages with no tab, as the host keeps them. */
-const tablessHost = createTablessPagesHost();
+/** Making and ending a page's guest in the latest connection's browser. */
+let guests: Required<NonNullable<Parameters<typeof createTablessPagesHost>[1]>>;
+/** The chat's pages with no tab, as the app keeps them. */
+const tablessHost = createTablessPagesHost(
+  () => createMockServices({ browser, tabHost, workspace }),
+  {
+    closePage: (targetId) => guests.closePage(targetId),
+    makePage: (targetId) => guests.makePage(targetId),
+  },
+);
 
 function tablessPagesOf(chatId: string) {
   return tablessHost.tablessPages
@@ -83,7 +91,7 @@ vi.mock("../../../lib/chat/chat-tabs", () => {
   const tablessOf = tablessPagesOf;
   return {
     // The window's tabs, then the chat's pages with no tab, as `chatTabs` lists them.
-    chatPageTabs: (chatId: string) =>
+    chatPageTabs: ({ chatId }: { chatId: string }) =>
       Promise.resolve([
         ...windowList.map((entry) => ({
           ...entry,
@@ -121,13 +129,11 @@ vi.mock("../../../lib/chat-record", () => ({
 vi.mock("../../../lib/record-folders", () => ({
   chatDir: (id: string) => `/tmp/chats/${id}`,
   deletedChats: () => [],
+  recordsDir: (id: string) => `/tmp/chats/${id}`,
   resolveChat: (id: string) => id,
 }));
 vi.mock("../../../lib/chat/tab-cap", () => ({
   closeTabsOverCap: () => Promise.resolve(),
-}));
-vi.mock("../../../lib/chat-dir-utils", () => ({
-  getBrowserSessionDir: () => "/tmp/profile",
 }));
 // The chats whose folders were read for a gate.
 const { layoutsReadFor } = vi.hoisted(() => ({
@@ -152,11 +158,20 @@ vi.mock("../../../lib/session-layout", async () => {
 const asked: WindowTabAction[] = [];
 /** Whether the window leaves a restore ask unanswered, as it does past the ask's timeout. */
 let restoreUnanswered = false;
-/**
- * What the window answers an ask that is not about a page of the chat's with
- * no tab, which `askWindow` answers itself (`actOnTablessPages`).
- */
-function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
+/** What the app answers an ask of its tabs: a page of the chat's with no tab closed or brought back without asking the window. */
+async function appAnswer(
+  action: WindowTabAction,
+): Promise<undefined | WindowTabAnswer> {
+  const page = tablessHost.tablessPages
+    .list()
+    .find((each) => "tabId" in action && each.tabId === action.tabId);
+  if (page !== undefined && action.kind === "close") {
+    await guests.closePage(page.targetId);
+    return { tabId: page.tabId };
+  }
+  if (page !== undefined && action.kind === "restore") {
+    return { tabId: page.tabId, targetId: page.targetId };
+  }
   asked.push(action);
   if (action.kind === "restore" && restoreUnanswered) {
     return undefined;
@@ -164,22 +179,10 @@ function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
   if (action.kind === "close") {
     windowList = windowList.filter((entry) => entry.id !== action.tabId);
   }
-  if (action.kind === "adopt") {
-    // The host gives the page a group, so it has a tab now.
-    tablessHost.forget(action.tabId);
-    windowList = [
-      ...windowList,
-      { id: action.tabId, kind: "page", title: "", url: action.url },
-    ];
-  }
-  return action.kind === "restore" ||
-    action.kind === "close" ||
-    action.kind === "adopt"
+  return action.kind === "restore" || action.kind === "close"
     ? { tabId: action.tabId }
     : {};
 }
-
-type WindowTabAnswerish = { tabId?: string };
 
 /** What each page's guest going tells, by its page's id, so a test's pages go with it. */
 const destroyedListeners = new Map<BrowserTargetId, (() => void)[]>();
@@ -210,92 +213,92 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       // The bridge's own frames, which are JSON objects.
       sent.push(JSON.parse(data) as Record<string, unknown>),
   };
+  /** The document a live page's main frame has, as main reads it. */
+  const loadedDocumentOf = (targetId: BrowserTargetId) =>
+    live.has(targetId)
+      ? (pages.get(targetId)?.url ??
+        windowList.find((entry) => entry.id === targetId)?.url ??
+        "https://example.com/")
+      : undefined;
   const sendCommand = vi.fn(
     (..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }),
   );
-  const config = {
-    browser: {
-      closeTarget: (targetId: BrowserTargetId) => {
-        live.delete(targetId);
-        closedPages.push(targetId);
-        for (const listener of destroyedListeners.get(targetId) ?? []) {
-          listener();
-        }
-        return Promise.resolve();
-      },
-      onTargetDestroyed: (targetId: BrowserTargetId, listener: () => void) => {
-        destroyedListeners.set(targetId, [
-          ...(destroyedListeners.get(targetId) ?? []),
-          listener,
-        ]);
-        return () => undefined;
-      },
-      createTarget: (targetId: BrowserTargetId) => {
-        live.add(targetId);
-        return Promise.resolve();
-      },
-      getTargetMeta: (targetId: BrowserTargetId) =>
-        live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
-      getTargetAddress: (targetId: BrowserTargetId) =>
-        live.has(targetId)
-          ? (pages.get(targetId)?.url ??
-            windowList.find((entry) => entry.id === targetId)?.url ??
-            "https://example.com/")
-          : undefined,
-      getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
-        live.has(targetId)
-          ? (pages.get(targetId)?.url ??
-            windowList.find((entry) => entry.id === targetId)?.url ??
-            "https://example.com/")
-          : undefined,
-      isGuestAsleep: () => false,
-      listTargets: () =>
-        Promise.resolve(
-          [...live].map((id) => ({
-            id,
-            title: pages.get(id)?.title ?? "Example",
-            type: "page",
-            url: pages.get(id)?.url ?? "https://example.com/",
-          })),
-        ),
-      personInputAt: () => undefined,
-      sendCommand,
-      setAgentFileRoots: vi.fn(),
-      stopScreencast: vi.fn(),
-      subscribeEvents: (
-        targetId: BrowserTargetId,
-        onDetach: () => void,
-        onEvent: (
-          method: string,
-          params: unknown,
-          frameSession?: string,
-        ) => void,
-      ) => {
-        subscribers.set(targetId, [
-          ...(subscribers.get(targetId) ?? []),
-          { onDetach, onEvent },
-        ]);
-        return vi.fn();
-      },
-      subscribeTitle: (targetId: BrowserTargetId, onTitle: () => void) => {
-        titleWatchers.set(targetId, [
-          ...(titleWatchers.get(targetId) ?? []),
-          onTitle,
-        ]);
-        return vi.fn();
-      },
+  guests = {
+    closePage: (targetId) => {
+      live.delete(targetId);
+      closedPages.push(targetId);
+      for (const listener of destroyedListeners.get(targetId) ?? []) {
+        listener();
+      }
+      return Promise.resolve();
     },
-    answerTabAsk: ({ action }: { action: WindowTabAction }) =>
-      Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
-    captureException: vi.fn(),
-  } as unknown as WorkspaceConfig;
-  bridgeConfig.config = config;
-  handleTaskCdpClient(
-    ws as unknown as WebSocket,
-    { sessionId, chatId: TASK_ID },
-    config,
-    { send: vi.fn() } as unknown as WorkspaceServerParentRef,
-  );
+    makePage: (targetId) => {
+      live.add(targetId);
+      return Promise.resolve();
+    },
+  };
+  const listen: Parameters<typeof eventsOf>[0] = (
+    targetId,
+    onDetach,
+    onEvent,
+    onTitle,
+  ) => {
+    subscribers.set(targetId, [
+      ...(subscribers.get(targetId) ?? []),
+      { onDetach, onEvent },
+    ]);
+    titleWatchers.set(targetId, [
+      ...(titleWatchers.get(targetId) ?? []),
+      onTitle,
+    ]);
+    return vi.fn();
+  };
+  browser = {
+    whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
+      destroyedListeners.set(targetId, [
+        ...(destroyedListeners.get(targetId) ?? []),
+        listener,
+      ]);
+      return () => undefined;
+    }),
+    getTargetMeta: (targetId: BrowserTargetId) =>
+      live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
+    getTargetAddress: (targetId: BrowserTargetId) =>
+      live.has(targetId)
+        ? (pages.get(targetId)?.url ??
+          windowList.find((entry) => entry.id === targetId)?.url ??
+          "https://example.com/")
+        : undefined,
+    getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
+    isGuestAsleep: () => false,
+    listTargets: () =>
+      Promise.resolve(
+        [...live].map((id) => ({
+          id,
+          title: pages.get(id)?.title ?? "Example",
+          type: "page",
+          url: pages.get(id)?.url ?? "https://example.com/",
+        })),
+      ),
+    personInputAt: () => undefined,
+    sendCommand: judgingBy(loadedDocumentOf, sendCommand),
+    setAgentFileRoots: vi.fn(() => Promise.resolve()),
+    attach: attachOf(listen, loadedDocumentOf),
+    events: eventsOf(listen),
+  } as unknown as BrowserConfig;
+  tabHost = {
+    pages: tablessHost.pages,
+    tablessPages: tablessHost.tablessPages,
+    tabs: tabsAnswering(({ action }) => appAnswer(action)),
+  };
+  handleTaskCdpClient({
+    browser,
+    chatId: TASK_ID,
+    clientWs: ws as unknown as WebSocket,
+    sessionId,
+    tabHost,
+  });
 
   let nextId = 0;
   const command = async (
@@ -425,6 +428,7 @@ function tab({
   }
   if (worked) {
     noteTabCommand(
+      browser,
       { tabId: targetId, targetId: targetId },
       { chatId: TASK_ID, sessionId: SESSION_ID },
     );
@@ -532,6 +536,53 @@ describe("a session's browser", () => {
     );
   });
 
+  it("logs a second session at a page another is at, and when it goes to work there", async () => {
+    const info = vi.spyOn(console, "info").mockReturnValue();
+    onTestFinished(() => {
+      info.mockRestore();
+    });
+    const said = () => info.mock.calls.splice(0).map(([line]) => String(line));
+    const shared = tab({ opened: true });
+    const alone = tab({ opened: true });
+    const first = connect();
+    const second = connect(OTHER_SESSION);
+    const attachTo = async (
+      { command }: ReturnType<typeof connect>,
+      { tabId }: { tabId: string },
+    ) => {
+      const { result } = await command("Target.attachToTarget", {
+        targetId: tabId,
+      });
+      return result?.sessionId as string;
+    };
+
+    await attachTo(first, alone);
+    const own = await attachTo(first, shared);
+    noteSessionTab(SESSION_ID, shared.tabId);
+    await first.command("DOM.getDocument", {}, own);
+    expect(said()).toEqual([]);
+
+    const theirs = await attachTo(second, shared);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${SESSION_ID} (working), ${OTHER_SESSION}`,
+    ]);
+
+    noteSessionTab(OTHER_SESSION, shared.tabId);
+    await second.command("DOM.getDocument", {}, theirs);
+    await second.command("DOM.getDocument", {}, theirs);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${SESSION_ID} (working), ${OTHER_SESSION} (working)`,
+    ]);
+
+    // One that left is at the page no more.
+    await first.disconnects();
+    await attachTo(connect(), alone);
+    await attachTo(connect(), shared);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${OTHER_SESSION} (working), ${SESSION_ID}`,
+    ]);
+  });
+
   it("reaches a tab's cross-site frame through the tab's session, and only once its page asked for frames", async () => {
     const only = tab();
     const { command, emit, events, sendCommand } = connect();
@@ -624,6 +675,8 @@ describe("a session's browser", () => {
         const { closeByUser, disconnect, only } = await acted();
         if (how === "its page goes") {
           closeByUser(only.targetId);
+          // The browser tells the page going as an event, heard a turn later.
+          await flush();
         } else {
           disconnect();
         }
@@ -743,6 +796,20 @@ describe("a session's browser", () => {
     ).toContain(made.result?.targetId);
   });
 
+  it("closes, for the chat's agents, a page with no tab a run ended before writing down", async () => {
+    tab();
+    const { closedPages, command } = connect();
+    const tabId = StoreId.newTabId();
+    await guests.makePage(browserTargetOf(tabId));
+    tablessHost.keep({ chatId: TASK_ID, tabId });
+
+    const targets = await command("Target.getTargets");
+    await command("Target.closeTarget", { targetId: tabId });
+
+    expect(JSON.stringify(targets.result)).toContain(tabId);
+    expect(closedPages).toContain(browserTargetOf(tabId));
+  });
+
   it("closes a page with no tab when the agent closes it, with everything kept of it", async () => {
     tab();
     const { closedPages, command } = connect();
@@ -779,6 +846,60 @@ describe("a session's browser", () => {
     expect(tablessPagesOf(TASK_ID)).toEqual([]);
     expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([]);
+  });
+
+  it.each(["its connection ends", "the command it was for is stopped"])(
+    "leaves no page still opening as %s",
+    async (ending) => {
+      tab();
+      const { closedPages, command, disconnects, sendCommand } = connect();
+      let answer: (navigated: unknown) => void = () => undefined;
+      sendCommand.mockImplementation((...args: unknown[]) =>
+        args[1] === "Page.navigate"
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve({}),
+      );
+      const stop = new AbortController();
+      const finished = endOpensWith(SESSION_ID, stop.signal);
+      onTestFinished(finished);
+      await command("Target.createTarget", { url: "https://example.org/" });
+
+      if (ending === "its connection ends") {
+        await disconnects();
+      } else {
+        stop.abort(new Error("Stopped"));
+      }
+      answer({});
+      await flush();
+
+      expect(closedPages).toHaveLength(1);
+      expect(tablessPagesOf(TASK_ID)).toEqual([]);
+      expect(record.openedTabs).toEqual([]);
+    },
+  );
+
+  it("says an address that is a file is one, and opens no page for it", async () => {
+    tab();
+    const { closedPages, command, sendCommand } = connect();
+    sendCommand.mockImplementation((...args: unknown[]) =>
+      Promise.resolve(
+        args[1] === "Page.navigate"
+          ? { errorText: "net::ERR_ABORTED", isDownload: true }
+          : {},
+      ),
+    );
+
+    const made = await command("Target.createTarget", {
+      url: "https://example.org/menu.pdf",
+    });
+
+    expect(made.error?.message).toMatchInlineSnapshot(
+      `"https://example.org/menu.pdf is a file to download, so no tab opened for it."`,
+    );
+    expect(closedPages).toHaveLength(1);
+    expect(tablessPagesOf(TASK_ID)).toEqual([]);
   });
 
   it("makes a page asked for with no address the chat's, still with no tab, once it goes somewhere", async () => {
@@ -1140,31 +1261,6 @@ describe("a session's browser", () => {
     },
   );
 
-  it("says which tab a session is on, and nothing of a tab that is not the chat's", async () => {
-    const only = tab();
-    const { command, sendCommand } = connect();
-    const attached = await command("Target.attachToTarget", {
-      flatten: true,
-      targetId: only.tabId,
-    });
-    sendCommand.mockClear();
-
-    const own = await command(
-      "Target.getTargetInfo",
-      {},
-      attached.result?.sessionId as string,
-    );
-    const other = await command("Target.getTargetInfo", {
-      targetId: "tab_elsewhere",
-    });
-
-    expect(own.result?.targetInfo).toMatchObject({ targetId: only.tabId });
-    expect(other.error?.message).toBe(
-      "Target tab_elsewhere is not one of this chat's tabs",
-    );
-    expect(sendCommand).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["Page.navigate", { url: "file:///Users/me/other/secret.html" }],
     ["Runtime.evaluate", { expression: "document.body.innerText" }],
@@ -1215,6 +1311,7 @@ describe("a session's browser", () => {
     });
 
     closeByUser(closing.targetId);
+    await flush();
 
     expect(events("Target.detachedFromTarget")).toEqual([
       { sessionId: `session-${closing.tabId}`, targetId: closing.tabId },
@@ -1327,6 +1424,7 @@ describe("a session's browser", () => {
   it("keeps who else acted in a tab for the session's next result", async () => {
     const shared = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: SESSION_ID },
       Date.now() - 10_000,
@@ -1401,6 +1499,7 @@ describe("a tab on an HTML file", () => {
     }
     if (worked) {
       noteTabCommand(
+        browser,
         { tabId, targetId },
         { chatId: TASK_ID, sessionId: SESSION_ID },
       );
@@ -1569,6 +1668,7 @@ describe("what counts as a session's work in a page", () => {
     const shared = tab({ worked: false });
     const reader = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: reader },
       Date.now() - 10_000,
@@ -1583,6 +1683,7 @@ describe("what counts as a session's work in a page", () => {
     await command("Page.enable", {}, session);
     await command("Runtime.evaluate", { expression: "1" }, session);
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: reader },
     );
@@ -1722,6 +1823,7 @@ describe("a session reconnecting", () => {
     tab({ worked: false });
     const mine = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId },
       1,
@@ -1735,11 +1837,13 @@ describe("a session reconnecting", () => {
     const sessionId = StoreId.newSessionId();
     const mine = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId: StoreId.newSessionId() },
       2,
@@ -1821,6 +1925,7 @@ describe("a session whose tab closed under it", () => {
   it("does nothing in a tab an agent opened that another session has used since", async () => {
     const { command, neighbor, there } = await left({ opened: true });
     noteTabCommand(
+      browser,
       { tabId: neighbor.tabId, targetId: neighbor.targetId },
       { chatId: TASK_ID, sessionId: OTHER_SESSION },
       Date.now() + 1,

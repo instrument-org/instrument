@@ -1,12 +1,14 @@
+import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import { type Stopper } from "../../schemas/stop-notice";
 import path from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { isEqual, noop, sleep } from "radashi";
+import { isEqual, noop, pick, sleep } from "radashi";
 
 import {
   CUT_OFF_TOOL_CALL_ERROR_TEXT,
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
@@ -20,21 +22,28 @@ import { type MessageCardEdit } from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
-import { type StoreId } from "../../schemas/store-id";
+import { StoreId } from "../../schemas/store-id";
 import { startsTurn } from "../chat/starts-turn";
 import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { publisher } from "../../rpc/publisher";
 import { recordChanged, recordMessageChanged } from "../record-changes";
-import { chatDir } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { recordsDir } from "../record-folders";
+import { workspacePlaces } from "../workspace-places";
 import { isArriving } from "./arriving";
+import {
+  ArrivingWords,
+  readArrivingWords,
+  removeArrivingWords,
+} from "./arriving-words";
 import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
 import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
 
 export { installChatRecords, writingChatRecords } from "./installed-records";
+import { deletesTogether } from "./deletion";
 import {
+  deviceOfStem,
   logFileName,
   settingsFileName,
   parseRecordFileName,
@@ -63,7 +72,9 @@ import {
 import { type LogCursor, tailHash, type Unsequenced } from "./record-writer";
 import { type TurnOutcome } from "./recorded-turns";
 import { sessionOf } from "./session-of";
+import { report } from "../reporter";
 import { sessionTurns } from "./session-turns";
+import { unmarkedCutOff } from "./unmarked-cut-off";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -178,8 +189,18 @@ export interface ChatRecordsOptions {
    * at most; the chat used last stays folded whatever its size.
    */
   keepUnpinnedBytes?: number;
+  /**
+   * When the app launched, where this process is a run of the workspace's
+   * host process: what this device left in flight from then on was cut
+   * off by a run of it that ended while the app stayed open, which the
+   * sweep says as chats restarting rather than the app closing.
+   */
+  launchedAt?: Date;
   now?: () => Date;
-  /** Told of what fails where no caller is waiting: a sweep's writes, a sync on the way out. */
+  /**
+   * Told of what fails where no caller is waiting: a sweep's writes, but for
+   * those whose chat's folder was moved away, and a sync on the way out.
+   */
   onError?: (error: unknown) => void;
   /** Told once of each damaged file, or place in one, of a chat's records that could not be read. None tells `onError`. */
   onUnread?: (error: Error, chatId: ChatId) => void;
@@ -317,12 +338,15 @@ interface LiveThrottle {
 export class ChatRecords {
   readonly device: DeviceId;
   readonly #app: string;
+  /** The words each chat's replies have still arriving, on disk (`arriving-words.ts`). */
+  #arriving = new Map<ChatId, ArrivingWords>();
   #chats = new Map<ChatId, ChatEntry>();
   readonly #dirOf: (chatId: ChatId) => string;
   #disposed = false;
   readonly #fsync: boolean;
   readonly #keepUnpinned: number;
   readonly #keepUnpinnedBytes: number;
+  readonly #launchedAt: Date | undefined;
   #live = new Map<ChatId, Map<StoreId.Session, LiveState>>();
   readonly #now: () => Date;
   readonly #onError: (error: unknown) => void;
@@ -345,6 +369,7 @@ export class ChatRecords {
     fsync = true,
     keepUnpinned = KEEP_UNPINNED,
     keepUnpinnedBytes = KEEP_UNPINNED_BYTES,
+    launchedAt,
     now = getCurrentDate,
     onError = noop,
     onUnread = onError,
@@ -358,10 +383,16 @@ export class ChatRecords {
     this.#fsync = fsync;
     this.#keepUnpinned = keepUnpinned;
     this.#keepUnpinnedBytes = keepUnpinnedBytes;
+    this.#launchedAt = launchedAt;
     this.#now = now;
     this.#onError = onError;
     this.#onUnread = onUnread;
     this.#refoldRestMs = refoldRestMs;
+  }
+
+  /** When the app launched (`ChatRecordsOptions.launchedAt`). */
+  get launchedAt(): Date | undefined {
+    return this.#launchedAt;
   }
 
   /**
@@ -444,6 +475,9 @@ export class ChatRecords {
    * folds the chat again from its folder.
    */
   async close(chatId: ChatId): Promise<void> {
+    const arriving = this.#arriving.get(chatId);
+    this.#arriving.delete(chatId);
+    const arrivingStopped = arriving?.stop();
     this.#live.delete(chatId);
     this.#stopThrottles(chatId);
     const entry = this.#chats.get(chatId);
@@ -453,6 +487,7 @@ export class ChatRecords {
       await settled(chat);
       await this.#commitAll(chat);
     }
+    await arrivingStopped;
   }
 
   /**
@@ -474,9 +509,12 @@ export class ChatRecords {
     for (const chatId of this.#live.keys()) {
       this.#stopThrottles(chatId);
     }
+    const arriving = [...this.#arriving.values()].map((words) => words.stop());
+    this.#arriving.clear();
     this.#live.clear();
     const entries = [...this.#chats.values()];
     this.#chats.clear();
+    await Promise.all(arriving);
     await Promise.all(
       entries.map(async (entry) => {
         const chat = await onceFolded(entry);
@@ -665,11 +703,13 @@ export class ChatRecords {
    * A message and its parts, which every read sees together: one write to
    * the log, so one that fails (a full disk, a picture that could not be
    * kept) leaves nothing of the message rather than a message without its
-   * words.
+   * words. The messages it takes the place of (`replaces`) go in that write
+   * too, so neither a crash nor a failure leaves both versions of an edit.
    */
   appendMessageWithParts(
     chatId: ChatId,
     { parts, ...message }: SessionMessage.WithParts,
+    replaces?: { edited: StoreId.Message; messages: StoreId.Message[] },
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       const strays = parts.filter(
@@ -688,6 +728,16 @@ export class ChatRecords {
         [
           this.#messageRecord(chat, message),
           ...parts.map((part) => this.#partRecord(chat, part)),
+          ...(replaces && replaces.messages.length > 0
+            ? [
+                this.#retractRecord(
+                  chat,
+                  message.metadata.sessionId,
+                  replaces.messages,
+                  replaces.edited,
+                ),
+              ]
+            : []),
         ],
         {
           commit:
@@ -762,19 +812,7 @@ export class ChatRecords {
     }
     return this.#with(chatId, (chat) =>
       this.#logTogether(chat, sessionId, [
-        {
-          body: {
-            t: "retract",
-            at: this.#now(),
-            messages,
-            ...(edited !== undefined && { edited }),
-          },
-          changed: () => {
-            for (const id of messages) {
-              recordMessageChanged(chat.id, { id, removed: true, sessionId });
-            }
-          },
-        },
+        this.#retractRecord(chat, sessionId, messages, edited),
       ]),
     );
   }
@@ -858,7 +896,8 @@ export class ChatRecords {
    *
    * Not a commit point: the message is already synced, and the turn's first
    * finished step or call syncs the same file. A power cut before that
-   * leaves the message with no turn, which is as far as it had got.
+   * leaves the message with no turn, which the next open begins and ends as
+   * cut off (`unmarkedCutOff`).
    */
   turnBegan(
     chatId: ChatId,
@@ -1068,8 +1107,16 @@ export class ChatRecords {
    * so the chat is deleted when this says so and not before. The `archived`
    * line it names, which older builds go by, is written after it: where that
    * one fails the chat is deleted all the same.
+   *
+   * With `ofThisDevice`, it says only what it had read of this device's own
+   * logs: for what landed in them while the chat a first delete was written
+   * for was stopping, without taking in what another device's brought since.
    */
-  async deleted(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+  async deleted(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    { ofThisDevice = false }: { ofThisDevice?: boolean } = {},
+  ): Promise<void> {
     await this.landed(chatId);
     await this.catchUp(chatId);
     await this.#with(chatId, async (chat) => {
@@ -1079,7 +1126,10 @@ export class ChatRecords {
         standing?.value === true
           ? { at: standing.at, wrote: false }
           : { at: newerThan(at, standing?.at), wrote: true };
-      const read = chat.fold.seqsRead(sessionId);
+      const all = chat.fold.seqsRead(sessionId);
+      const read = ofThisDevice
+        ? pick(all, (_seq, stem) => deviceOfStem(stem) === this.device)
+        : all;
       await this.#log(
         chat,
         sessionId,
@@ -1103,7 +1153,7 @@ export class ChatRecords {
     await this.catchUp(chatId);
     await this.#with(chatId, async (chat) => {
       const standing = foldedSession(chat, sessionId)?.settings.archived;
-      const named = foldedSession(chat, sessionId)?.deletion?.deletes;
+      const named = deletesTogether(foldedSession(chat, sessionId)?.deletion);
       const at = this.#now();
       await this.#log(
         chat,
@@ -1118,6 +1168,26 @@ export class ChatRecords {
           at: newerThan(past, standing?.at),
           value: false,
         });
+      }
+    });
+  }
+
+  /**
+   * Writes the `archived` line the deleted chat's deletes name where none as
+   * new stands. A crash or a full disk between a `delete` and its line leaves
+   * a chat that older builds go on listing.
+   */
+  async finishDelete(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+  ): Promise<void> {
+    await this.#with(chatId, async (chat) => {
+      const standing = foldedSession(chat, sessionId)?.settings.archived;
+      const named = deletesTogether(
+        foldedSession(chat, sessionId)?.deletion,
+      )?.archivedAt;
+      if (named && (standing === undefined || standing.at < named)) {
+        await this.#archive(chat, sessionId, { at: named, value: true });
       }
     });
   }
@@ -1180,6 +1250,7 @@ export class ChatRecords {
         for (const id of ended) {
           this.#liveChanged(chatId, sessionId, id);
         }
+        this.#arriving.get(chatId)?.changed();
         // Whatever arrived and never settled is written as the turn left it,
         // so a reply cut off mid-word is still a reply the person can read.
         const cutOff = held.flatMap((part) => {
@@ -1218,6 +1289,9 @@ export class ChatRecords {
         }
         turn().parts.set(part.metadata.id, part);
         this.#liveChanged(chatId, sessionId, part.metadata.messageId);
+        if (isWords(part)) {
+          this.#wordsArriving(chatId).changed();
+        }
       },
       settle: (part) =>
         this.#with(chatId, (chat) => {
@@ -1228,6 +1302,7 @@ export class ChatRecords {
           if (state && !state.message && state.parts.size === 0) {
             drop();
           }
+          this.#arriving.get(chatId)?.changed();
           return written;
         }),
     };
@@ -1274,6 +1349,27 @@ export class ChatRecords {
       [this.#partRecord(chat, part)],
       { commit },
     );
+  }
+
+  #retractRecord(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    messages: StoreId.Message[],
+    edited?: StoreId.Message,
+  ): RecordToQueue {
+    return {
+      body: {
+        t: "retract",
+        at: this.#now(),
+        messages,
+        ...(edited !== undefined && { edited }),
+      },
+      changed: () => {
+        for (const id of messages) {
+          recordMessageChanged(chat.id, { id, removed: true, sessionId });
+        }
+      },
+    };
   }
 
   #partRecord(chat: OpenChat, part: SessionMessagePart.Type): RecordToQueue {
@@ -1776,6 +1872,7 @@ export class ChatRecords {
   async #load(chatId: ChatId, entry: ChatEntry): Promise<OpenChat> {
     const dir = this.#dirOf(chatId);
     const fold = await this.#foldFiles(dir);
+    const words = this.#swept.has(chatId) ? [] : await readArrivingWords(dir);
     const chat: OpenChat = {
       catchingUp: new Map(),
       chains: new Map(),
@@ -1793,7 +1890,7 @@ export class ChatRecords {
     entry.open = chat;
     if (!this.#swept.has(chatId)) {
       this.#swept.add(chatId);
-      this.#sweep(chat);
+      this.#sweep(chat, words);
     }
     this.#trim();
     return chat;
@@ -1802,16 +1899,78 @@ export class ChatRecords {
   /**
    * Settles what a process of this device's that is gone left in flight in
    * each session: the calls in its newest reply that never finished, as
-   * interrupted, the reply itself, as cut off, and the turn, as ended by
-   * that. Another device's are its own to settle, since that device may
-   * still be at work. Once they are settled it names their sessions on
-   * `sessions.cutOff`, which is how a chat hears of a task a crash ended
-   * (`lib/chat/wake.ts`).
+   * interrupted, the words it still had arriving (`words`), done where they
+   * stopped, the reply itself, as cut off, by the app closing or, for a
+   * reply since this launch (`launchedAt`), by chats restarting, and the
+   * turn, as ended by that. A turn that left neither (`unmarkedCutOff`) is
+   * given an empty reply cut off the same way, so whatever reads the
+   * messages, on any device, reads it as interrupted. Another device's are
+   * its own to settle, since that device may still be at work. Once they are
+   * settled it names their sessions on `sessions.cutOff`, which is how a chat
+   * hears of a task a crash ended (`lib/chat/wake.ts`), and the app of a turn
+   * of the chat's own (`lib/tell-app-of-chats.ts`).
+   *
+   * A draft's message with nothing in it is one whose write was cut between
+   * its line and its words': it goes from the session, so its draft, which
+   * still has them, reads as not sent.
    */
-  #sweep(chat: OpenChat): void {
+  #sweep(chat: OpenChat, words: SessionMessagePart.Type[]): void {
     const now = this.#now();
     const cutOff: StoreId.Session[] = [];
     const settling: Promise<void>[] = [];
+    // Each write makes the chat's folder where there is none, so a path that
+    // is missing means the folder was moved out meanwhile, as another device's
+    // delete of the chat does (`records-copy.ts`), and nothing is left to settle.
+    let isAllWritten = true;
+    const onUnwritten = (error: unknown) => {
+      isAllWritten = false;
+      if (!isMissing(error)) {
+        this.#onError(error);
+      }
+    };
+    const isSinceLaunch = (date: Date) =>
+      this.#launchedAt !== undefined && date >= this.#launchedAt;
+    let chatTurn: { at: Date; scheduledRun: boolean } | undefined;
+    const noteChatTurn = (session: FoldedSession, at: Date) => {
+      if (session.parent === undefined && isSinceLaunch(at)) {
+        const asked = session.messages.findLast(({ role }) => role === "user");
+        chatTurn = {
+          at,
+          scheduledRun:
+            asked?.parts.some(({ type }) => type === "data-scheduledRun") ===
+            true,
+        };
+      }
+    };
+    const closedOn = (restarted: boolean) => ({
+      error: {
+        appClosed: true as const,
+        kind: "aborted" as const,
+        message: "Aborted",
+        reason: "unknown" as const,
+        ...(restarted && { restarted: true as const }),
+      },
+      finishedAt: now,
+      finishReason: "aborted" as const,
+    });
+    for (const session of chat.fold.chat().sessions) {
+      const wordless = session.messages
+        .filter(
+          ({ id, metadata, parts, role }) =>
+            role === "user" &&
+            parts.length === 0 &&
+            metadata.fromDraft !== undefined &&
+            session.writtenBy.get(id) === this.device,
+        )
+        .map(({ id }) => id);
+      if (wordless.length > 0) {
+        settling.push(
+          this.#logTogether(chat, session.id, [
+            this.#retractRecord(chat, session.id, wordless),
+          ]).catch(onUnwritten),
+        );
+      }
+    }
     for (const session of chat.fold.chat().sessions) {
       const own = session.messages.findLast(
         (message) =>
@@ -1822,6 +1981,7 @@ export class ChatRecords {
         continue;
       }
       const { parts, ...message } = own;
+      const restarted = isSinceLaunch(message.metadata.createdAt);
       // A step's reply is finished once it asks for its calls, so a call
       // still going is a cut-off turn on its own.
       let wasCutOff = false;
@@ -1837,56 +1997,114 @@ export class ChatRecords {
               chat,
               SessionMessagePart.coerce({
                 ...part,
-                errorText: INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+                errorText: restarted
+                  ? RESTARTED_TOOL_CALL_ERROR_TEXT
+                  : INTERRUPTED_TOOL_CALL_ERROR_TEXT,
                 metadata: { ...part.metadata, endedAt: now },
                 state: "output-error",
               }),
               true,
-            ).catch(this.#onError),
+            ).catch(onUnwritten),
           );
           wasCutOff = true;
         }
       }
       if (message.metadata.finishedAt === undefined) {
         wasCutOff = true;
+        for (const arrived of words) {
+          const part =
+            arrived.metadata.messageId === message.id &&
+            !parts.some(({ metadata }) => metadata.id === arrived.metadata.id)
+              ? asCutOff(arrived, now)
+              : undefined;
+          if (part) {
+            settling.push(this.#part(chat, part, false).catch(onUnwritten));
+          }
+        }
         settling.push(
           this.#message(
             chat,
             {
               ...message,
-              metadata: {
-                ...message.metadata,
-                error: {
-                  appClosed: true,
-                  kind: "aborted",
-                  message: "Aborted",
-                  reason: "unknown",
-                },
-                finishedAt: now,
-                finishReason: "aborted",
-              },
+              metadata: { ...message.metadata, ...closedOn(restarted) },
             },
             true,
-          ).catch(this.#onError),
+          ).catch(onUnwritten),
         );
       }
       if (wasCutOff) {
         cutOff.push(session.id);
+        noteChatTurn(session, message.metadata.createdAt);
       }
     }
-    for (const { id } of chat.fold.chat().sessions) {
+    const endTurn = (id: StoreId.Session) => {
       // One a power cut takes is written again at the next open.
       const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
       if (ended) {
-        settling.push(ended.catch(this.#onError));
+        settling.push(ended.catch(onUnwritten));
         if (!cutOff.includes(id)) {
           cutOff.push(id);
         }
       }
+    };
+    const settleUnmarked = (id: StoreId.Session) => {
+      const folded = chat.fold.chat();
+      const session = folded.sessions.find((each) => each.id === id);
+      const unmarked =
+        session &&
+        unmarkedCutOff(folded, session, { device: this.device, now });
+      if (session && unmarked) {
+        noteChatTurn(session, unmarked.at);
+        if (!unmarked.hasBegun) {
+          settling.push(
+            this.#log(chat, id, {
+              t: "turnBegan",
+              at: now,
+              turn: unmarked.message,
+            }).catch(onUnwritten),
+          );
+        }
+        settling.push(
+          this.#message(
+            chat,
+            {
+              id: StoreId.newMessageId(),
+              metadata: {
+                ...closedOn(isSinceLaunch(unmarked.at)),
+                createdAt: now,
+                modelId: SYNTHETIC_MODEL_ID,
+                providerId: "system",
+                sessionId: id,
+                synthetic: true,
+              },
+              role: "assistant",
+            },
+            true,
+          ).catch(onUnwritten),
+        );
+      }
+      endTurn(id);
+    };
+    for (const { id } of chat.fold.chat().sessions) {
+      if (cutOff.includes(id)) {
+        endTurn(id);
+      } else {
+        settleUnmarked(id);
+      }
+      // With that turn ended, a message that waited behind it reads as one
+      // whose own turn never began.
+      settleUnmarked(id);
+    }
+    if (words.length > 0) {
+      void Promise.all(settling)
+        .then(() => (isAllWritten ? removeArrivingWords(chat.dir) : undefined))
+        .catch(this.#onError);
     }
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {
         publisher.publish("sessions.cutOff", {
+          at: now,
+          ...(chatTurn && { chatTurn }),
           id: chat.id,
           sessionIds: cutOff,
         });
@@ -1972,6 +2190,20 @@ export class ChatRecords {
     );
   }
 
+  #wordsArriving(chatId: ChatId): ArrivingWords {
+    const existing = this.#arriving.get(chatId);
+    if (existing) {
+      return existing;
+    }
+    const arriving = new ArrivingWords(this.#dirOf(chatId), () =>
+      [...(this.#live.get(chatId)?.values() ?? [])].flatMap(({ parts }) =>
+        [...parts.values()].filter(isWords),
+      ),
+    );
+    this.#arriving.set(chatId, arriving);
+    return arriving;
+  }
+
   /** Says a turn in memory changed, at most once per `LIVE_PUBLISH_MS` per session. */
   #liveChanged(
     chatId: ChatId,
@@ -2036,9 +2268,10 @@ export function keepRecordsOnMain(): void {
 }
 
 /**
- * This process's chat records, made from the workspace's config the first
- * time they are asked for, and again for a config that names another
- * device. Only the main process's main thread writes or reads records.
+ * This process's chat records, made from the workspace's places the first
+ * time they are asked for, and again for places that name another
+ * device. Only the main thread of the process the workspace runs in writes
+ * or reads records.
  */
 export function chatRecords(): ChatRecords {
   if (!isMainThread || keptOnMain) {
@@ -2048,17 +2281,17 @@ export function chatRecords(): ChatRecords {
   if (installed) {
     return installed;
   }
-  const config = getWorkspaceConfig();
-  if (made?.device !== config.deviceId) {
-    made?.dispose().catch(config.captureException);
+  const places = workspacePlaces();
+  if (made?.device !== places.deviceId) {
+    made?.dispose().catch(report);
     made = new ChatRecords({
-      app: config.appVersion,
-      device: config.deviceId,
-      dirOf: chatDir,
+      app: places.appVersion,
+      device: places.deviceId,
+      dirOf: recordsDir,
       onError: (error) => {
-        config.captureException(error);
+        report(error);
       },
-      workspaceRoot: config.rootDir,
+      workspaceRoot: places.rootDir,
     });
   }
   return made;
@@ -2155,6 +2388,11 @@ function startOf(session: FoldedSession): SessionStart {
     ...(session.handle !== undefined && { handle: session.handle }),
     ...(session.startedAs !== undefined && { startedAs: session.startedAs }),
   };
+}
+
+/** Whether a part is words the person reads as they arrive: a reply's, or its thinking. */
+function isWords(part: SessionMessagePart.Type): boolean {
+  return part.type === "text" || part.type === "reasoning";
 }
 
 /**
@@ -2322,11 +2560,15 @@ async function recordFiles(dir: string): Promise<string[]> {
       (name) => parseRecordFileName(name) !== undefined,
     );
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    if (isMissing(error)) {
       return [];
     }
     throw error;
   }
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /** How many bytes of its files a fold has read. */

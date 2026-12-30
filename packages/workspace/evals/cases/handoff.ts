@@ -53,8 +53,8 @@ export const HOME = os.homedir();
 
 /**
  * The run's Instrument folder, where results go when nobody said where. Read
- * when a check runs: the harness points the config at the run's workspace
- * after the cases are loaded.
+ * when a check runs: the harness installs the places of the run's
+ * workspace after the cases are loaded.
  */
 export function workspaceFolder(): string {
   return outputFolderPath();

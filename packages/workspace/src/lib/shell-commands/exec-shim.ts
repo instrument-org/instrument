@@ -12,9 +12,11 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "../native-env";
+import { programEnv } from "../program-search-path";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 
 import {
+  holdPlacesFor,
   launchNative,
   type NativeReach,
   NativeSandboxUnavailableError,
@@ -25,6 +27,7 @@ import {
 
 import { watchSubprocessTree } from "../subprocess-tree";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
+import { recordUsedPath } from "./command-runs";
 import {
   collectAndForward,
   currentShellOutputSink,
@@ -90,14 +93,17 @@ export function launchWithChannel(
   tokenLine?: Buffer;
 } {
   const { stderrToStdout, ...launchContext } = context;
+  if (context.cwd !== undefined) {
+    recordUsedPath(context.cwd);
+  }
   const handOver = channel?.handOver;
-  const programEnv = {
+  const launchEnv = {
     ...withSystemCertificates(withSystemProxy(env)),
     ...handOver?.env,
   };
   const launch = launchNative(spawned, {
     ...launchContext,
-    env: programEnv,
+    env: launchEnv,
     ...(handOver && spawned.kind === "mxc" ? { privateRequest: true } : {}),
   });
   if (launch.request !== undefined) {
@@ -111,7 +117,7 @@ export function launchWithChannel(
           file: "/bin/sh",
         }
       : launch,
-    spawnEnv: spawned.kind === "mxc" ? env : programEnv,
+    spawnEnv: spawned.kind === "mxc" ? env : launchEnv,
     stderrJoined,
     ...(handOver?.tokenLine && { tokenLine: handOver.tokenLine }),
   };
@@ -224,7 +230,7 @@ export async function execShim(
   const { launch, spawnEnv, stderrJoined, tokenLine } = launchWithChannel(
     spawned,
     {
-      ...(ownEnvOnly ? {} : inheritedEnv(process.env, spawned)),
+      ...(ownEnvOnly ? {} : inheritedEnv(programEnv(), spawned)),
       ...subprocessOptions.env,
     },
     scriptChannel,
@@ -271,6 +277,7 @@ export async function execShim(
     reject: false,
     stripFinalNewline: false,
   });
+  holdPlacesFor(spawned, subprocess);
   if (cancelSignal) {
     scriptChannel?.attach(cancelSignal);
   }

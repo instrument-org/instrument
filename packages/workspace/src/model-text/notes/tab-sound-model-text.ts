@@ -41,13 +41,13 @@ export function tabSoundSetModelText({
 
 /** Why `agent-browser unmute` was refused. */
 export const TAB_SOUND_REFUSED_MODEL_TEXT =
-  "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.\n";
+  "✗ The person muted this tab. Only they can unmute it, with the speaker on the tab.\n";
 
 /** The line a result ends with for each change to a tab's sound the agent has not been told. */
 export function tabSoundNewsModelText(tab: string, news: TabSoundNews): string {
   switch (news) {
     case "mutedByPerson": {
-      return `The user muted tab ${tab}. Leave it muted; tell them in your reply if the work needs sound.`;
+      return `The user muted tab ${tab}. Leave it muted: only they can unmute it.`;
     }
     case "startedMuted": {
       return `Sound started in tab ${tab}, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.`;

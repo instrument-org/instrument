@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
+import { noteConnection, resetConnectionDrops } from "../connection-drops";
+import { startConnectionWait } from "../connection-wait";
 import { lastProgressAt, stallWatch } from "./stall";
 
 type Part = SessionMessage.WithParts["parts"][number];
@@ -142,6 +144,21 @@ describe("a task's stall", () => {
     // A model call that never answers: one step, nothing in it.
     const hung = () => [userTurn(), step(START + 1000, [])];
     expect(wakesOver(30, hung)).toEqual([4, 12, 28]);
+  });
+
+  it("counts from when the connection is back, for a task that waited for it", () => {
+    const waited = (now: number) => {
+      if (now === START + ms("1 minute")) {
+        noteConnection(false);
+        startConnectionWait(sessionId);
+      }
+      if (now === START + ms("20 minutes")) {
+        noteConnection(true);
+      }
+      return [userTurn(), step(START + 1000, [])];
+    };
+    expect(wakesOver(25, waited)).toEqual([24]);
+    resetConnectionDrops();
   });
 
   it("starts over once the task makes progress again", () => {

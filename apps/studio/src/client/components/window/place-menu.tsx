@@ -1,4 +1,5 @@
 import { shownName } from "@instrument-org/shared";
+import { leavingFirst } from "@/client/components/file-actions-menu";
 import { OpenInAppMenuItems } from "@/client/components/open-in-app";
 import { ContextMenuContent } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
@@ -35,12 +36,15 @@ export function PlaceMenu({
   favorite,
   hostPath,
   kind = "folder",
+  onLeave,
   onOpen,
 }: {
   /** Adding it to Favorites, or removing it; left out where neither is offered. */
   favorite?: { isFavorite: boolean; onToggle: () => void } | undefined;
   hostPath: string;
   kind?: "file" | "folder";
+  /** Closes the list the menu is in, ahead of a row that puts something up in this window. */
+  onLeave?: (() => void) | undefined;
   /** Opens it where a press does, or, given options, in the place a row picked. */
   onOpen: (options?: OpenAsk) => void;
 }) {
@@ -112,7 +116,7 @@ export function PlaceMenu({
     <ContextMenuContent className="min-w-48">
       <LinkRowItems
         components={contextMenuComponents}
-        destinations={rows}
+        destinations={leavingFirst(rows, onLeave)}
         icons={
           favorite?.isFavorite
             ? { favorite: <MinusCircleIcon className="size-4" /> }

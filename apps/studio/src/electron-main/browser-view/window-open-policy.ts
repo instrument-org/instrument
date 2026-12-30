@@ -1,4 +1,7 @@
-import { filePathOfInstrumentLink } from "@instrument-org/shared";
+import {
+  filePathOfInstrumentLink,
+  pathOfFileLink,
+} from "@instrument-org/shared";
 import {
   type BrowserWindowConstructorOptions,
   type HandlerDetails,
@@ -8,30 +11,35 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { fromHome } from "@/electron-main/lib/link-home";
-
 // window.open shape policy for the browser guests. Sign-in popups ("Continue
 // with Google" and friends) call window.open(url, name, "width=...,height=...")
 // and finish by posting their result back to the opener; Chromium reports these
 // as `new-window`. Denying them -- window.open then returns null with no window
 // -- is what leaves such flows hanging, so allow real popups to http(s) URLs
-// and empty ones the page sends somewhere next (`isBlankPopup`). A tab's page
+// and empty ones the page sends somewhere next (`isBlankPopup`), and what a
+// tab's script opens with no size (`isScriptTab`). A tab's page
 // opens each as a tab of its own group (`adoptPopup` in manager.ts), keeping
 // the opener channel; a window left of its own, as an extension's, opens them
 // as child windows sized from their features, in the guest's locked-down,
-// same-partition session. target=_blank links and tab-opens report
-// `foreground-tab`/`background-tab` and get no window; `sameTabNavigationUrl`
-// is what keeps those from being dead clicks. A popup that asks for no opener
-// gets no window either (`asksForNoOpener`).
+// same-partition session. target=_blank links report `foreground-tab` or
+// `background-tab` and get no window; `sameTabNavigationUrl` is what keeps
+// those from being dead clicks. A popup that asks for no opener gets no window
+// either (`asksForNoOpener`). `byScript` is whether the page's `window.open`
+// asked, as its preload says (`script-opens.ts`).
 export function guestWindowOpenHandler(
   details: HandlerDetails,
+  { byScript = false }: { byScript?: boolean } = {},
 ): WindowOpenHandlerResponse {
   const webPopup =
     details.disposition === "new-window" &&
     !isWindowAsk(details) &&
     !asksForNoOpener(details) &&
     isHttpUrl(details.url);
-  if (!webPopup && !isBlankPopup(details)) {
+  if (
+    !webPopup &&
+    !isBlankPopup(details, { byScript }) &&
+    !(byScript && isScriptTab(details))
+  ) {
     return { action: "deny" };
   }
   return {
@@ -40,17 +48,33 @@ export function guestWindowOpenHandler(
   };
 }
 
+// What a page's script opens in a tab (`window.open` with no size) or from a
+// file the page made (`blob:`). It keeps its opener, so a sign-in there can
+// answer the page that opened it.
+function isScriptTab(details: HandlerDetails): boolean {
+  return (
+    (details.disposition === "foreground-tab" ||
+      details.disposition === "new-window") &&
+    !isWindowAsk(details) &&
+    !asksForNoOpener(details) &&
+    (isHttpUrl(details.url) || isBlobUrl(details.url))
+  );
+}
+
 // A popup a page opens empty and then sends to its address or writes into
 // itself: `window.open("", name, features)` followed by `popup.location =
 // url`, which help chats and payment flows do to open the window inside the
 // click and look the address up afterward. The page needs the window
 // `window.open` returns to do either, so it opens as a popup whatever its
 // disposition: a tab the app opens at an address cannot be handed back to
-// the page.
-export function isBlankPopup(details: HandlerDetails): boolean {
+// the page. A link to an empty page keeps no opener, so it is none.
+export function isBlankPopup(
+  details: HandlerDetails,
+  { byScript }: { byScript: boolean },
+): boolean {
   return (
     (details.disposition === "new-window" ||
-      details.disposition === "foreground-tab") &&
+      (details.disposition === "foreground-tab" && byScript)) &&
     !isWindowAsk(details) &&
     !asksForNoOpener(details) &&
     (details.url === "" || details.url === "about:blank")
@@ -78,9 +102,7 @@ export function pageAddressOfLink(
   if (linkPath === undefined) {
     return url;
   }
-  const spelled = fromHome(linkPath, home, hostPaths);
-  // The leading slash the link form puts in front of a drive letter.
-  const hostPath = /^\/[A-Z]:\//i.test(spelled) ? spelled.slice(1) : spelled;
+  const hostPath = pathOfFileLink(linkPath, home, hostPaths);
   return hostPaths.isAbsolute(hostPath)
     ? pathToFileURL(hostPaths.resolve(hostPath), {
         windows: hostPaths.sep === "\\",
@@ -120,9 +142,10 @@ function asksForNoOpener({ features }: HandlerDetails): boolean {
   });
 }
 
-// Whether an open can only be followed in a tab of its own, an agent's too: a
-// popup that asks for no opener, which leaves its page where it is, and a file
-// the page made (a `blob:` address), which goes with the page that made it.
+// Whether an open refused as a popup can only be followed in a tab of its own,
+// an agent's too: a popup that asks for no opener, which leaves its page where
+// it is, and a file the page made (a `blob:` address), which goes with the
+// page that made it.
 export function needsOwnTab(details: HandlerDetails): boolean {
   return (
     isBlobUrl(details.url) ||
@@ -130,10 +153,9 @@ export function needsOwnTab(details: HandlerDetails): boolean {
   );
 }
 
-// A file a page made itself, such as an invoice it wrote as a PDF. It opens by
-// address and never as a popup: a link to one keeps no opener, which nothing
-// in `HandlerDetails` says, and a popup with none is what `asksForNoOpener`
-// refuses.
+// A file a page made itself, such as an invoice it wrote as a PDF. A link to
+// one opens by address, since it keeps no opener and a popup with none is what
+// `asksForNoOpener` refuses.
 function isBlobUrl(value: string): boolean {
   return value.startsWith("blob:");
 }
@@ -143,6 +165,7 @@ function isBlobUrl(value: string): boolean {
 function isReachable(url: string, fromUrl: string | undefined): boolean {
   return (
     isHttpUrl(url) ||
+    url === "about:blank" ||
     isBlobUrl(url) ||
     (isFileUrl(url) && fromUrl !== undefined && isFileUrl(fromUrl))
   );

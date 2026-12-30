@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
@@ -312,8 +313,8 @@ export function useStripTarget({
       ? {
           landingAt: (point, { grab, held }) => {
             const root = strip();
-            // The row the sides stand in takes a side (`useSidePagesTarget`).
-            if (held.kind === "side") {
+            // The row its own sides stand in takes a side (`useSidePagesTarget`).
+            if (held.kind === "side" && held.group === group) {
               return undefined;
             }
             // A group lands its tabs in another group's strip, as at a
@@ -398,7 +399,8 @@ function heldInGroup(
   group: string,
   layout: GroupLayout,
 ): HeldInGroup {
-  if (held.kind === "group") {
+  // A side of another group's split brings its tabs as a whole group does.
+  if (held.kind === "group" || held.kind === "side") {
     return { kind: "group" };
   }
   // A bookmark or a shortcut opens as its tab wherever a tab from elsewhere
@@ -437,7 +439,7 @@ function underPointOf(
     !page ||
     !under ||
     !page.contains(under) ||
-    under.tagName === "WEBVIEW" ||
+    isPageElement(under) ||
     under.tagName === "IFRAME"
   ) {
     return "over";
@@ -530,14 +532,13 @@ function sideShows(tab: WindowTab | undefined): SideShows {
 
 /**
  * A group's sides' pages as a place to land, by one rule (`pageLandingOf`):
- * the group's outer edge, and only that, makes a side of a lone side's end,
- * or of two sides takes it into the side there (`sideZoneAt`), nothing
- * shown before the pointer is there;
+ * a lone side's outer edge, and only that, makes a side at that end
+ * (`sideZoneAt`), nothing shown before the pointer is there;
  * content goes to whatever in the page takes it (a composer, a field, a web
  * page, a folder in Files); a new tab nobody has written in turns into
  * files or a link; and content anywhere else joins the side under the
  * pointer, shown on that side's tab bar (`lastTabRowOf`). A tab, a bookmark
- * or a whole group from this window lands nowhere on a page but its edge,
+ * or a whole group from this window lands nowhere on a page but a lone one's edge,
  * which reaches deeper for them
  * (`edgeAt`), a place nowhere on a page at all, and a whole group that
  * came free of the sidebar inside an edge waits until the pointer has been
@@ -597,7 +598,7 @@ export function useSidePagesTarget({
             if (held.kind === "group" && held.group === group) {
               return undefined;
             }
-            if (held.kind === "side") {
+            if (held.kind === "side" && held.group === group) {
               return swapLandingOf(held, {
                 group,
                 point: reached,
@@ -621,7 +622,7 @@ export function useSidePagesTarget({
             const slot = openSlot();
             const zone = sideZoneAt({
               armed:
-                was?.kind === "side" && was.group === group && was.isAtEdge
+                was?.kind === "side" && was.group === group && was.split
                   ? was.side
                   : undefined,
               held: heldIn,
@@ -696,7 +697,7 @@ export function useSidePagesTarget({
           // waiting at an edge it came free inside sees the pointer leave
           // it over the strip or past the pages too.
           rect: ({ held }) => {
-            if (held.kind === "side") {
+            if (held.kind === "side" && held.group === group) {
               const row = rectOf(scroller());
               return row && pagesReach([row], window.innerWidth);
             }

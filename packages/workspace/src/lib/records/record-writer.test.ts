@@ -141,11 +141,26 @@ describe("RecordWriter", () => {
     await fs.appendFile(log.path, '{"t":"message","seq":2,"at":"2026-');
 
     const reopened = await open();
-    await expect(reopened.append(message(3))).resolves.toBe(2);
+    await expect(reopened.append(message(3))).resolves.toBe(3);
 
     const { records, skipped } = await logRecords();
     expect(skipped).toBe(1);
-    expect(records.map(({ seq }) => seq)).toEqual([0, 1, 2]);
+    expect(records.map(({ seq }) => seq)).toEqual([0, 1, 3]);
+  });
+
+  it("gives no number twice after a crash that cut off only a newline", async () => {
+    const log = await open();
+    await log.append(message(1));
+    await log.append(message(2));
+    const { size } = await fs.stat(log.path);
+    await fs.truncate(log.path, size - 1);
+
+    const reopened = await open();
+    await reopened.append(message(3));
+
+    const { records, skipped } = await logRecords();
+    expect(skipped).toBe(0);
+    expect(records.map(({ seq }) => seq)).toEqual([0, 1, 2, 3]);
   });
 
   it("tells its hook where each write went, the header and a repair included", async () => {
@@ -184,7 +199,7 @@ describe("RecordWriter", () => {
     await fs.truncate(log.path, size - 20);
 
     const reopened = await open();
-    await expect(reopened.append(message(3))).resolves.toBe(2);
+    await expect(reopened.append(message(3))).resolves.toBe(3);
 
     const { records, skipped } = await logRecords();
     expect(skipped).toBe(1);

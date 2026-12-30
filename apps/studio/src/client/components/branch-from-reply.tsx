@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
 import { useState } from "react";
 
@@ -78,7 +79,9 @@ export function BranchFromReply({
           </AlertDialogHeader>
           {text !== "" && (
             <blockquote className="rounded-xl border-l-2 border-border bg-foreground/3 py-2.5 pr-3 pl-3.5 text-sm">
-              <p className="line-clamp-3 text-foreground/80">{text}</p>
+              <p className="line-clamp-3 text-foreground/80">
+                {stripMarkdown(text)}
+              </p>
               {at && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {separatorDayLabel(at, openedAt)} {separatorTimeLabel(at)}

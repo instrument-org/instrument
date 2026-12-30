@@ -1,0 +1,21 @@
+{
+  "slug": "labcorp",
+  "name": "Labcorp",
+  "tagline": "Lab results and appointments.",
+  "benefit": "see your lab results and how they've changed",
+  "description": "Labcorp's patient account: test results and how they change over time, lab appointments, bills, and results shared from linked accounts. Reached on the web: the user signs in to patient.labcorp.com in Instrument's browser.",
+  "domain": "labcorp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.labcorp.com",
+  "signIn": "https://patient.labcorp.com",
+  "category": "health",
+  "aliases": ["mylabcorp", "labcorp patient"],
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "What do my latest results say?",
+    "How has my cholesterol changed?",
+    "When is my lab appointment?"
+  ]
+}

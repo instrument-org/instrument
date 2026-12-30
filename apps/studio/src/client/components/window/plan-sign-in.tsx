@@ -16,7 +16,7 @@ import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { showConnectToast } from "@/client/lib/connect-toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type ConnectOutcome } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useQuery } from "@tanstack/react-query";
@@ -380,7 +380,7 @@ export function PlanSignInBar({ tabId }: { tabId: string }) {
 /** The code xAI's page asks for, with that page's address, while a Grok sign-in waits. */
 export function usePendingGrokCode() {
   const { data } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   return data?.pending;
 }

@@ -59,14 +59,33 @@ export type WebSearchClientResult =
       responseBody?: string;
     };
 
+/**
+ * What a web search through the platform is sent with, which the app hands
+ * over for each search: where it goes, the headers that sign it with the
+ * account's token, and the country the system's region names.
+ */
+export interface PlatformSearchRequest {
+  headers: Record<string, string>;
+  url: string;
+  /** Biases ranking toward local results ("weather", "DMV hours"). */
+  userLocation?: string;
+}
+
 /** Why the platform refused a search for the account's plan, as it said. */
 export type PlatformSearchRefusal = PlanRefusal;
 
-export type WebSearchRequest = z.output<typeof WebSearchRequestSchema>;
+type WebSearchRequest = z.output<typeof WebSearchRequestSchema>;
 
 export type WebSearchResult = z.output<typeof WebSearchResultSchema>;
 
 type WebSearchResponse = z.output<typeof WebSearchResponseSchema>;
+
+/** What a search answers once its signal ends it. */
+export const WEB_SEARCH_CANCELED = {
+  errorMessage: "Web search was cancelled.",
+  errorType: "request-failed",
+  ok: false,
+} as const satisfies WebSearchClientResult;
 
 export const unavailableWebSearchClient: WebSearchClient = () =>
   Promise.resolve({

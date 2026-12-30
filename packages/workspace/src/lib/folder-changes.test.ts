@@ -16,11 +16,12 @@ import { reachOf } from "./permissions/rules";
 import { newDeviceId } from "./records/device-id";
 import { detectFolderChanges } from "./folder-changes";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
+import { usePlaces } from "../test/helpers/use-places";
 
 // A chat of its own per test: a chat's records are read back whole, so a
 // second case under one name would be told what the first one was.
@@ -58,8 +59,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", CHAT_ID), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     // Chats go under a workspace of the test's own, beside its folders.
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
@@ -96,7 +96,7 @@ describe("detectFolderChanges", () => {
     expect(changes?.added).toEqual([
       {
         agentPath: shellPath(downloads),
-        device: getWorkspaceConfig().deviceId,
+        device: workspacePlaces().deviceId,
         path: downloads,
       },
     ]);
@@ -108,20 +108,20 @@ describe("detectFolderChanges", () => {
     await grantFolder({ chatId: CHAT_ID, path: downloads, source: "card" });
 
     const changes = await changesSince([
-      { device: getWorkspaceConfig().deviceId, path: gone },
+      { device: workspacePlaces().deviceId, path: gone },
     ]);
 
     expect(changes?.added).toEqual([
       {
         agentPath: shellPath(downloads),
-        device: getWorkspaceConfig().deviceId,
+        device: workspacePlaces().deviceId,
         path: downloads,
       },
     ]);
     expect(changes?.removed).toEqual([
       {
         agentPath: shellPath(gone),
-        device: getWorkspaceConfig().deviceId,
+        device: workspacePlaces().deviceId,
         path: gone,
       },
     ]);
@@ -131,7 +131,7 @@ describe("detectFolderChanges", () => {
     await grantFolder({ chatId: CHAT_ID, path: downloads, source: "card" });
 
     const changes = await changesSince([
-      { device: getWorkspaceConfig().deviceId, path: downloads },
+      { device: workspacePlaces().deviceId, path: downloads },
     ]);
 
     expect(changes).toBeUndefined();
@@ -148,7 +148,7 @@ describe("detectFolderChanges", () => {
     expect((await changesSince([]))?.added).toEqual([
       {
         agentPath: shellPath(downloads),
-        device: getWorkspaceConfig().deviceId,
+        device: workspacePlaces().deviceId,
         path: downloads,
       },
     ]);
@@ -163,7 +163,7 @@ describe("detectFolderChanges", () => {
       {
         data: {
           answer: "always",
-          folders: [{ device: getWorkspaceConfig().deviceId, path: downloads }],
+          folders: [{ device: workspacePlaces().deviceId, path: downloads }],
           kind: "folder",
           target: downloads,
         },
@@ -200,9 +200,8 @@ describe("a chat continued on a second computer", () => {
 
     // The second computer reads the same records with a permission file of
     // its own, which grants nothing.
-    const first = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...first,
+    const first = workspacePlaces();
+    usePlaces({
       deviceId: newDeviceId(),
       workspaceMachineDir: AbsolutePathSchema.parse(
         path.join(rootDir, "second-machine"),
@@ -221,7 +220,7 @@ describe("a chat continued on a second computer", () => {
     ).toBe("ask");
 
     // Back on the first computer, its grant still holds and nothing changed.
-    setWorkspaceConfig(first);
+    usePlaces(first);
     expect(await detect()).toBeUndefined();
     expect(
       reachOf(

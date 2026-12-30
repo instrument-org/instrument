@@ -16,7 +16,7 @@ import { ChatRecords, installChatRecords } from "../records/chat-records";
 import { type DeviceId } from "../records/device-id";
 import { createRandom } from "../records/seeded-random";
 import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AskActions,
   answerAsksHere,
@@ -33,6 +33,10 @@ import {
   startMovedTurnNow,
   turnElsewhere,
 } from "./turns-elsewhere";
+import { usePlaces } from "../../test/helpers/use-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 /**
  * A message moved from one computer to another while the first may already
@@ -77,7 +81,7 @@ vi.mock(import("../computers"), async (importOriginal) => ({
 // No agent runs in this process but the turns `running` says.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: () => running.has(getWorkspaceConfig().deviceId),
+  isWorking: () => running.has(workspacePlaces().deviceId),
 }));
 
 let root: string;
@@ -128,8 +132,7 @@ function pass(ms: number) {
 async function on<T>(device: DeviceId, act: () => Promise<T>): Promise<T> {
   pass(10);
   installChatRecords(records.get(device));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, device, "chats")),
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(path.join(root, device)),
@@ -301,7 +304,7 @@ function actionsOn(
 async function look(device: DeviceId, { chatId }: Sent, { model = true } = {}) {
   await on(device, async () => {
     if (sessionOfChat(chatId)) {
-      await answerAsksHere(chatId, actionsOn(device, { model }));
+      await answerAsksHere(workspace, chatId, actionsOn(device, { model }));
     }
   });
 }
@@ -309,7 +312,7 @@ async function look(device: DeviceId, { chatId }: Sent, { model = true } = {}) {
 /** The person moves the message to the second computer. */
 async function moves({ chatId }: Sent, device: DeviceId = SECOND) {
   const moved = await on(ME, () =>
-    moveTurn({ chatId, device, stopHere: () => Promise.resolve() }),
+    moveTurn({ chatId, device, stopHere: () => Promise.resolve(), workspace }),
   );
   expect(moved).toBe(true);
 }
@@ -350,7 +353,8 @@ async function startedOnFirst() {
   return chat;
 }
 
-const standing = ({ chatId }: Sent) => on(ME, () => turnElsewhere(chatId));
+const standing = ({ chatId }: Sent) =>
+  on(ME, () => turnElsewhere(workspace, chatId));
 
 describe("a message moved to a second computer", () => {
   it("runs there once the first says it stopped, never both at once", async () => {
@@ -442,7 +446,7 @@ describe("a message moved to a second computer", () => {
     const stopHere = vi.fn(() => Promise.resolve());
 
     const moved = await on(ME, () =>
-      moveTurn({ chatId, device: SECOND, stopHere }),
+      moveTurn({ chatId, device: SECOND, stopHere, workspace }),
     );
 
     expect(moved).toBe(false);
@@ -469,6 +473,7 @@ describe("a message moved to a second computer", () => {
             chat.sessionId,
             "person",
           ),
+        workspace,
       }),
     );
     expect(await standing(chat)).toMatchObject({

@@ -19,6 +19,7 @@ type Read = PaletteEntry & { rgba: Rgba };
 type Pair = Read & { background: string; backgroundRgba: Rgba };
 
 function Tile({ entry }: { entry: Read }) {
+  const markdown = useReplyMarkdown();
   return (
     <div className="flex min-w-0 flex-col">
       <ColorPopover
@@ -32,15 +33,18 @@ function Tile({ entry }: { entry: Read }) {
         />
       </ColorPopover>
       <div className="mt-[0.5em] truncate text-[0.875em] leading-snug font-medium">
-        {entry.label}
+        {markdown.inline(entry.label)}
       </div>
       <div className={`${AROUND} truncate font-mono`}>{entry.color}</div>
-      {entry.note && <div className={AROUND}>{entry.note}</div>}
+      {entry.note && (
+        <div className={AROUND}>{markdown.inline(entry.note)}</div>
+      )}
     </div>
   );
 }
 
 function PairRow({ pair }: { pair: Pair }) {
+  const markdown = useReplyMarkdown();
   const ratio = contrastRatio(pair.rgba, pair.backgroundRgba);
   const grade = contrastGrade(ratio);
   return (
@@ -54,12 +58,14 @@ function PairRow({ pair }: { pair: Pair }) {
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[0.875em] leading-snug font-medium">
-          {pair.label}
+          {markdown.inline(pair.label)}
         </div>
         <div className={`${AROUND} truncate font-mono`}>
           {pair.color} on {pair.background}
         </div>
-        {pair.note && <div className={AROUND}>{pair.note}</div>}
+        {pair.note && (
+          <div className={AROUND}>{markdown.inline(pair.note)}</div>
+        )}
       </div>
       <span className="reply-pick-tag shrink-0 tabular-nums">
         {grade === "Fails" && <WarningIcon weight="fill" />}

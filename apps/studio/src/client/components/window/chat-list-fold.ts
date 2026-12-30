@@ -30,6 +30,11 @@ export interface ChatRowPaint {
  */
 export interface ChatListState {
   held?: HeldChatList<Chat>;
+  /**
+   * Set once main said no run of the workspace's host process follows, until
+   * the list sends again: nothing in the rows the last run sent is at work.
+   */
+  noRunFollows?: true;
   paints: ChatRowPaint[];
   shown?: Chat[];
 }
@@ -54,6 +59,7 @@ export function takeChatListEvent(
     return false;
   }
   state.held = held;
+  delete state.noRunFollows;
   dropReached(state);
   return true;
 }
@@ -109,15 +115,37 @@ function dropReached(state: ChatListState) {
 }
 
 /**
+ * A row at work as a later run of the host reads it once the run before
+ * ended on its work with the app open: not at work, and its turn, where
+ * that was the chat's state, stopped as `restarted`. A row not at work is
+ * the object it was.
+ */
+function asCutOff(chat: Chat): Chat {
+  if (!chat.working) {
+    return chat;
+  }
+  return {
+    ...chat,
+    working: false,
+    ...(chat.status === "working" && {
+      status: "failed" as const,
+      stoppedFor: "restarted" as const,
+    }),
+  };
+}
+
+/**
  * The rows a window shows: what it holds with every paint over it, the
- * newest last. A row no paint moved is the object held for it, and a
- * painted row that comes out as it was last shown keeps that object.
+ * newest last, each row at work shown as cut off once no run follows
+ * (`noRunFollows`). A row that neither moved is the object held for it,
+ * and one that comes out as it was last shown keeps that object.
  */
 export function shownChats(state: ChatListState): Chat[] | undefined {
-  const rows = state.held?.rows;
-  if (!rows) {
+  const held = state.held?.rows;
+  if (!held) {
     return undefined;
   }
+  const rows = state.noRunFollows ? held.map(asCutOff) : held;
   const painted = new Map<ChatId, ChatRowChange[]>();
   for (const { change, id } of state.paints) {
     painted.set(id, [...(painted.get(id) ?? []), change]);

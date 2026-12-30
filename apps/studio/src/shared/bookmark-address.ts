@@ -1,6 +1,10 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { filesLocationOf } from "@/shared/window/file-tabs";
-import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
+import {
+  fileUrlOf,
+  hostPathOfFileUrl,
+  movedHostAddress,
+} from "@/shared/file-url";
 import { copyableOf } from "@/shared/open-target";
 import { matchScreen } from "@/shared/window/window-href";
 import { missingHref } from "@/shared/window/missing-page";
@@ -142,10 +146,26 @@ function namedTargetOf(address: string): AddressTarget | undefined {
   if (link) {
     return { href: link.href, kind: "screen" };
   }
+  const linkPath = filePathOfInstrumentLink(address);
   return pathTarget(
-    filePathOfInstrumentLink(address) ??
-      onlyPathOfFilesLink(address, homeDir()),
+    linkPath === undefined
+      ? onlyPathOfFilesLink(address, homeDir())
+      : hostPathOfLinkPath(linkPath),
   );
+}
+
+/**
+ * The path an `instrument://file/` address names as the computer spells it,
+ * as `hostPathOfFileUrl` reads a `file:` address's: a Windows path without
+ * the leading slash the link form puts in front of its drive letter, and
+ * `~` read as home.
+ */
+function hostPathOfLinkPath(linkPath: string): string {
+  const drive = /^\/([a-z]:)(\/.*)?$/i.exec(linkPath);
+  if (drive) {
+    return `${drive[1] ?? ""}${(drive[2] ?? "/").replaceAll("/", "\\")}`;
+  }
+  return expandHomePath(linkPath.replace(/^\/(?=~(?:\/|$))/, ""), homeDir());
 }
 
 /**
@@ -164,6 +184,26 @@ function pathTarget(path: string | undefined): AddressTarget | undefined {
     kind: "path",
     path: isFolder && !isDriveTop ? path.slice(0, -1) : path,
   };
+}
+
+/**
+ * A kept address with the file or folder it names put where `where` says
+ * that is now, however it names one (`targetOfAddress`), and any other
+ * address as it was.
+ */
+export function movedAddress(
+  address: string,
+  where: (hostPath: string) => string,
+): string {
+  if (/^file:/i.test(address)) {
+    return movedHostAddress(address, where);
+  }
+  const target = targetOfAddress(address);
+  if (target?.kind !== "path") {
+    return address;
+  }
+  const moved = where(target.path);
+  return moved === target.path ? address : fileAddressOf(moved, target);
 }
 
 /** Whether a `file://` address names a place in its page, by a query or a fragment. */

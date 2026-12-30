@@ -95,7 +95,7 @@ describe("AccountInfo while signed out", () => {
 
   it("is done for someone with their own AI and no plan, saying what the account adds", async () => {
     await signInWith(NO_PLAN, {
-      "providerConfig.live.list": [{ id: "key", type: "openai" }],
+      "workspace.providerConfig.live.list": [{ id: "key", type: "openai" }],
     });
 
     await waitFor(() => {

@@ -1,4 +1,7 @@
-import { PAGE_DRAWN_CHANNEL } from "@/shared/browser-guest-channels";
+import {
+  PAGE_DRAWN_CHANNEL,
+  PAGE_EDGE_CHANNEL,
+} from "@/shared/browser-guest-channels";
 import { type GuestStateMessage } from "@/shared/guest-state";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import {
@@ -20,6 +23,8 @@ import {
   getGuest,
   initBrowserPool,
   isShownPageBlank,
+  onPageEdge,
+  onUnusedEscape,
   setPagePanes,
   setPaintHost,
   settlePress,
@@ -75,10 +80,14 @@ const asks = vi.hoisted(() => {
     hostFocus: { synced: 0 },
     // Each page focus the window reported to main.
     pageFocus: { synced: [] as unknown[] },
+    // Each page the window asked main to let play sound.
+    pageSound: { allowed: [] as unknown[] },
     pressed: feed<{ targetId: string }>(),
     restore: feed<{ taken: boolean }>(),
     // Whether main says a page holding the keyboard gives it back.
     returns: { value: false },
+    // Each time the window told main where it shows websites.
+    wakeOnlyAreas: { told: [] as unknown[] },
   };
 });
 
@@ -124,6 +133,12 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
+        allowPageSound: {
+          call: (input: unknown) => {
+            asks.pageSound.allowed.push(input);
+            return Promise.resolve();
+          },
+        },
         events: {
           pagePressed: { call: asks.pressed.stream },
           restoreHostFocus: { call: asks.restore.stream },
@@ -168,6 +183,14 @@ vi.mock("@/client/rpc/client", async () => {
         },
         syncRasterBudget: done,
         syncWindowInView: done,
+      },
+      window: {
+        noteWakeOnlyAreas: {
+          call: ({ areas }: { areas: unknown }) => {
+            asks.wakeOnlyAreas.told.push(areas);
+            return Promise.resolve();
+          },
+        },
       },
     }),
   };
@@ -277,6 +300,18 @@ it("marks the page's guest while a slot shows it", () => {
   expect(element()?.hasAttribute("data-page-on-screen")).toBe(true);
   setPaintHost(target, inline);
   expect(element()?.hasAttribute("data-page-on-screen")).toBe(false);
+});
+
+it("tells main where the page on screen can be seen, and once it is put away", async () => {
+  vi.spyOn(window.electron.process, "platform", "get").mockReturnValue(
+    "darwin",
+  );
+  asks.wakeOnlyAreas.told = [];
+  showOverSlot(target, inlineBounds, inline);
+  await Promise.resolve();
+  setPaintHost(target, inline);
+  await Promise.resolve();
+  expect(asks.wakeOnlyAreas.told).toEqual([[inlineBounds], []]);
 });
 
 // Tab would otherwise carry the keyboard into a page no one can see. jsdom has
@@ -518,6 +553,41 @@ it("hands out the guest only once it is ready, and never throws for one gone", (
   expect(guest?.url()).toBe("");
   expect(guest?.step("back")).toBe(false);
   expect(() => guest?.reload()).not.toThrow();
+});
+
+// Main knows whether the person muted the page; the element doesn't.
+it("asks main to let a page play when an address is typed in it, and leaves the element's mute alone", async () => {
+  asks.pageSound.allowed = [];
+  const setAudioMuted = vi.fn();
+  Object.assign(element() ?? {}, {
+    loadURL: () => Promise.resolve(),
+    setAudioMuted,
+  });
+  vi.spyOn(document, "hasFocus").mockReturnValueOnce(true);
+
+  await getGuest(target)?.load("https://example.com/typed");
+
+  expect(asks.pageSound.allowed).toEqual([{ targetId: target }]);
+  expect(setAudioMuted).not.toHaveBeenCalled();
+});
+
+it("asks main to let a page play when the person reloads or steps it, and not when it reloads by itself", () => {
+  Object.assign(element() ?? {}, {
+    canGoBack: () => true,
+    goBack: vi.fn(),
+    reload: vi.fn(),
+  });
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  asks.pageSound.allowed = [];
+  const guest = getGuest(target);
+
+  guest?.reload({ byItself: true });
+  expect(asks.pageSound.allowed).toEqual([]);
+
+  guest?.reload();
+  guest?.step("back");
+  expect(asks.pageSound.allowed).toHaveLength(2);
+  focus.mockRestore();
 });
 
 it("answers from what main last said of the guest, and asks the element only once main says it is gone", () => {
@@ -914,6 +984,58 @@ describe("the keyboard between the window and a page", () => {
     showOverSlot(target, inlineBounds, slot);
     await Promise.resolve();
     expect(document.activeElement).toBe(guest());
+  });
+
+  it("stays in a dialog opened before a page sent the keyboard came up", async () => {
+    const dialog = document.createElement("div");
+    dialog.dataset.slot = "dialog-content";
+    dialog.dataset.state = "open";
+    const name = document.createElement("input");
+    dialog.append(name);
+    giveKeyboardTo(target);
+    document.body.append(dialog);
+    try {
+      name.focus();
+      showOverSlot(target, inlineBounds, slot);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(name);
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it("offers a page's unused Escape to a card up first, unless a dialog is in front of it", () => {
+    const heard: string[] = [];
+    const letGo = [
+      onPageEdge(target, (edge) => heard.push(`page ${edge}`)),
+      onUnusedEscape(() => {
+        heard.push("card");
+        return true;
+      }),
+    ];
+    const send = (edge: string) => {
+      guest().dispatchEvent(
+        Object.assign(new Event("ipc-message"), {
+          args: [edge],
+          channel: PAGE_EDGE_CHANNEL,
+        }),
+      );
+    };
+    const dialog = document.createElement("div");
+    dialog.dataset.slot = "dialog-content";
+    dialog.dataset.state = "open";
+    try {
+      send("escape");
+      send("down");
+      document.body.append(dialog);
+      send("escape");
+      expect(heard).toEqual(["card", "page down", "page escape"]);
+    } finally {
+      dialog.remove();
+      for (const release of letGo) {
+        release();
+      }
+    }
   });
 
   it("is not in a parked page as far as a chord can tell", () => {

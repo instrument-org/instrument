@@ -15,7 +15,7 @@ import {
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
-} from "./set-up";
+} from "./catalog-setups";
 import { catalogSignInKind, catalogWayIn } from "./way-in";
 
 // The directory as listed, which is how a Mac reaches it: off the Mac an
@@ -52,6 +52,7 @@ describe("the Apps page's categories", () => {
         "files": "Google Drive, OneDrive, Dropbox, iCloud, Google Photos, Amazon Photos, Flickr, Box, Apple Photos",
         "food": "DoorDash, Uber Eats, Grubhub, Shipt, Kroger, Publix, Safeway, Albertsons, ALDI",
         "games": "Roblox, Steam, Minecraft, Xbox, PlayStation, Nintendo, Epic Games, EA, Battle.net",
+        "health": "MyChart, Medicare.gov, UnitedHealthcare, Kaiser Permanente, Aetna, Cigna, Anthem, Labcorp, Quest Diagnostics",
         "home": "Verizon, AT&T, T-Mobile, Xfinity, Spectrum, Cox, DIRECTV, Consumer Cellular, Mint Mobile",
         "life": "AARP, Ancestry, FamilySearch, Find a Grave, Evite, Paperless Post, Partiful, Luma, SignUpGenius",
         "mail": "Gmail, Slack, Outlook, WhatsApp, Yahoo, AOL Mail, Messenger, Proton, Intercom",
@@ -79,8 +80,8 @@ describe("the directory's sites", () => {
     (entry) =>
       !entry.interfaces.some(({ format }) => format === "extension") &&
       (entry.home !== undefined ||
-        !entry.interfaces.every(
-          ({ format }) => format === "mac-app" || format === "mcp-app",
+        !entry.interfaces.every(({ format }) =>
+          ["app-scripts", "mac-app", "mcp-app"].includes(format),
         )),
   );
   const withoutWww = (host: string) => host.replace(/^www\./, "");
@@ -195,6 +196,7 @@ describe("services past passes missed", () => {
     "Ashby",
     "AstroBin",
     "Atera",
+    "athenahealth",
     "Atmos Energy",
     "Auctria",
     "Aura Frames",
@@ -302,6 +304,7 @@ describe("services past passes missed", () => {
     "Emma",
     "Everfit",
     "Everlaw",
+    "Express Scripts",
     "Facet",
     "Factor",
     "Faire",
@@ -318,6 +321,7 @@ describe("services past passes missed", () => {
     "Flexport",
     "Flodesk",
     "Flywheel",
+    "FollowMyHealth",
     "Fooda",
     "FormAssembly",
     "Frame.io",
@@ -353,6 +357,7 @@ describe("services past passes missed", () => {
     "Harness",
     "Harvey",
     "HCP Terraform",
+    "healow",
     "Hedgeye",
     "Help Scout",
     "HEY",
@@ -393,6 +398,7 @@ describe("services past passes missed", () => {
     "JobTread",
     "JustCall",
     "Justworks",
+    "Kaiser Permanente",
     "Kantata",
     "Kartra",
     "Keynote",
@@ -403,6 +409,7 @@ describe("services past passes missed", () => {
     "Ko-fi",
     "Kosmi",
     "Koyfin",
+    "Labcorp",
     "Labelbox",
     "LANDR",
     "Laserfiche",
@@ -431,6 +438,7 @@ describe("services past passes missed", () => {
     "Mangomint",
     "Manychat",
     "Marq",
+    "Medicare.gov",
     "Meltwater",
     "Mercor",
     "Metropolis",
@@ -452,8 +460,10 @@ describe("services past passes missed", () => {
     "Mural",
     "Muse",
     "Music League",
+    "My Health Record",
     "My Music Staff",
     "MyCase",
+    "MyChart",
     "mymind",
     "National Car Rental",
     "Nationwide",
@@ -528,6 +538,7 @@ describe("services past passes missed", () => {
     "Pylon",
     "QR Code Generator",
     "Quartzy",
+    "Quest Diagnostics",
     "Qwoted",
     "Rackspace",
     "Raisin",
@@ -658,6 +669,7 @@ describe("services past passes missed", () => {
     "Uber Eats Manager",
     "Unbounce",
     "Uniswap",
+    "UnitedHealthcare",
     "US Mobile",
     "Userlytics",
     "UserTesting",
@@ -698,6 +710,7 @@ describe("services past passes missed", () => {
     "Zendesk",
     "ZenMaid",
     "Zite",
+    "Zocdoc",
     "Zoho Books",
     "Zoho CRM",
     "Zoho Mail",

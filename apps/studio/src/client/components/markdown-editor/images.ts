@@ -1,6 +1,7 @@
 import { troubledFiles } from "@/client/components/toast-leads";
 import { pictureAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { isWebImageSource } from "@/client/lib/blocked-image";
+import { base64Of } from "@/client/lib/read-file";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -136,20 +137,6 @@ function pastedName(type: string): string {
     .map((part) => part.toString().padStart(2, "0"))
     .join("");
   return `Pasted image ${stamp}.${extension || "png"}`;
-}
-
-function base64Of(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const url = typeof reader.result === "string" ? reader.result : "";
-      resolve(url.replace(/^data:[^,]*,/, ""));
-    });
-    reader.addEventListener("error", () => {
-      reject(reader.error ?? new Error("Couldn’t read the file"));
-    });
-    reader.readAsDataURL(file);
-  });
 }
 
 // ---------------------------------------------------------------- size
@@ -394,6 +381,7 @@ export function imageView(
     let name: string | undefined;
     // The file of a picture on this computer, followed while it is shown.
     let watch: { hostPath: string; stop: () => void } | undefined;
+    let isDestroyed = false;
     const stopWatching = () => {
       watch?.stop();
       watch = undefined;
@@ -427,7 +415,9 @@ export function imageView(
           watch = {
             hostPath,
             stop: followPictureFile(img, hostPath, (absent) => {
+              frame.classList.toggle("md-image-broken", absent !== undefined);
               if (absent !== undefined) {
+                missing.dataset.absence = absent.absence;
                 missing.textContent = pictureAbsenceLabel(
                   absent.absence,
                   name ?? "",
@@ -442,9 +432,10 @@ export function imageView(
       if (typeof src === "string") {
         show(src);
       } else {
-        // Shown once found, unless the image says another picture by then.
+        // Shown once found, unless the image is gone or says another picture
+        // by then.
         void src.then((found) => {
-          if (String(current.attrs.src ?? "") === raw) {
+          if (!isDestroyed && String(current.attrs.src ?? "") === raw) {
             show(found);
           }
         });
@@ -463,6 +454,7 @@ export function imageView(
       // Kept while the picture is the same, which may say it is on its way.
       if (shownName !== name) {
         name = shownName;
+        delete missing.dataset.absence;
         missing.textContent = pictureAbsenceLabel("missing", name);
       }
       if (src === "" && isWebImageSource(raw)) {
@@ -519,7 +511,10 @@ export function imageView(
     });
 
     return {
-      destroy: stopWatching,
+      destroy: () => {
+        isDestroyed = true;
+        stopWatching();
+      },
       dom: frame,
       ignoreMutation: () => true,
       stopEvent: (event) =>

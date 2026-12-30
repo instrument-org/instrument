@@ -21,7 +21,7 @@ import {
 import { workDir } from "./work-dir";
 
 const isWindows = process.platform === "win32";
-const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
 
 describe("workVenvDir", () => {
   it("resolves to .venv at the root of the chat's work folder", () => {
@@ -47,7 +47,7 @@ describe("venvPython", () => {
  * and none in `other/`.
  */
 function chatWithVenvs() {
-  const id = createMockChatConfigForDir(
+  const { chatId: id } = createMockChatConfigForDir(
     path.join(mkdtempSync(path.join(os.tmpdir(), "nearest-venv-")), "chat"),
   );
   const root = workDir(id);
@@ -77,7 +77,7 @@ describe("nearestVenv", () => {
   });
 
   it("finds none where no folder up to the work folder's root holds one", () => {
-    const id = createMockChatConfigForDir(
+    const { chatId: id } = createMockChatConfigForDir(
       path.join(mkdtempSync(path.join(os.tmpdir(), "nearest-venv-")), "chat"),
     );
     mkdirSync(path.join(workDir(id), "job"), { recursive: true });

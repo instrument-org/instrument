@@ -30,21 +30,15 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
-        addSite: { mutationOptions: mutation(mocks.addSite) },
-        live: {
-          list: { experimental_liveOptions: () => query("apps", { apps: [] }) },
-        },
         markWebSignedIn: {
           mutationOptions: mutation(mocks.markWebSignedIn),
         },
-        remove: { mutationOptions: mutation(() => Promise.resolve()) },
         serviceAt: {
           queryOptions: () => ({
             queryFn: mocks.service,
             queryKey: ["serviceAt"],
           }),
         },
-        setUp: { mutationOptions: mutation(mocks.setUp) },
         siteNameAt: {
           queryOptions: () => ({
             queryFn: mocks.siteName,
@@ -74,6 +68,17 @@ vi.mock("@/client/rpc/client", async () => {
         },
       },
       workspace: {
+        apps: {
+          addSite: { mutationOptions: mutation(mocks.addSite) },
+          live: {
+            list: {
+              experimental_liveOptions: () => query("apps", { apps: [] }),
+            },
+          },
+          remove: { mutationOptions: mutation(() => Promise.resolve()) },
+          setUp: { mutationOptions: mutation(mocks.setUp) },
+        },
+
         skill: {
           list: {
             queryOptions: (options: object) => ({

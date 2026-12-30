@@ -1,8 +1,4 @@
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-
+import { createMemoryOAuthStore } from "../../src/lib/apps/memory-config";
 import { appChanged } from "../../src/lib/apps/changed";
 import { type SignInCookieSite } from "../../src/schemas/session/message-data-part";
 import {
@@ -10,13 +6,10 @@ import {
   recordHostsAnswered,
   type SignInEnd,
 } from "../../src/lib/apps/connection";
-import { type McpOAuthStore } from "../../src/lib/apps/mcp/oauth-provider";
 import { loadApp } from "../../src/lib/apps/store";
 import { runAppTest } from "../../src/lib/apps/test-app";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
-  type OriginBound,
   type StoredAppKey,
 } from "../../src/lib/apps/origin-bound";
 import { type WorkspaceAppsConfig } from "../../src/types";
@@ -36,11 +29,16 @@ import { STAND_IN_KEY } from "./ways-stand-in";
  */
 export function cardOnlySignIns(): NonNullable<WorkspaceAppsConfig["oauth"]> {
   return {
-    redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
+    pages: {
+      end: () => Promise.resolve(),
+      expectPage: () => Promise.resolve(),
+      listen: () =>
+        Promise.reject(new Error("Nobody finishes a sign-in in this run")),
+    },
     relayRedirectUrl: (service) =>
       `https://api.example/oauth/${service}/callback`,
     relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-    store: memoryOAuthStore(),
+    store: createMemoryOAuthStore(),
   };
 }
 
@@ -58,15 +56,16 @@ export interface SignInOutcome {
  * it are woken through the real app-event path.
  */
 export async function endSignIn(
+  apps: WorkspaceAppsConfig,
   slug: string,
   { detail, ended }: SignInOutcome,
 ): Promise<void> {
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     ...(ended ? { ended } : {}),
     error: detail,
     status: "failed",
   });
-  await appChanged(slug, {
+  await appChanged(apps, slug, {
     detail,
     ...(ended ? { ended } : {}),
     event: "failed",
@@ -79,6 +78,7 @@ export async function endSignIn(
  * key, and Skip leaves the app as it was.
  */
 export async function answerAddresses(
+  apps: WorkspaceAppsConfig,
   slug: string,
   hosts: string[],
   answer: "connected" | "declined",
@@ -89,18 +89,19 @@ export async function answerAddresses(
     if (loaded.isErr()) {
       throw new Error(`${slug}: ${loaded.error.message}`);
     }
-    const sent = await sentAppKeys(slug, loaded.value.manifest);
+    const sent = await sentAppKeys(apps, slug, loaded.value.manifest);
     saveKeys(
       slug,
       sent.map((key) => ({ ...key, hosts: [...(key.hosts ?? []), ...hosts] })),
     );
   }
   await recordHostsAnswered(
+    apps,
     slug,
     hosts,
     answer === "connected" ? "allowed" : "declined",
   );
-  await appChanged(slug, { event: answer, hosts });
+  await appChanged(apps, slug, { event: answer, hosts });
 }
 
 /**
@@ -110,23 +111,27 @@ export async function answerAddresses(
  * waiting on it hear it through the real app-event path.
  */
 export async function answerSignIn(
+  apps: WorkspaceAppsConfig,
   slug: string,
   answer: "connected" | "declined",
   {
     account,
     cookieSites,
+    looksSignedIn,
     saveKeys,
   }: {
     account?: string;
     /** The other sites that set cookies while the user signed in. */
     cookieSites?: SignInCookieSite[];
+    /** That the site's page looked signed in, and nobody pressed Done. */
+    looksSignedIn?: true | undefined;
     /** Keeps the key the user pastes, for an app that takes one. */
     saveKeys?: (slug: string, keys: StoredAppKey[]) => void;
   } = {},
 ): Promise<void> {
   if (answer === "declined") {
-    await recordConnection(slug, { status: "declined" });
-    await appChanged(slug, { event: "declined" });
+    await recordConnection(apps, slug, { status: "declined" });
+    await appChanged(apps, slug, { event: "declined" });
     return;
   }
   const loaded = await loadApp(slug);
@@ -137,7 +142,7 @@ export async function answerSignIn(
   // stand-in servers take any.
   const { manifest } = loaded.value;
   if (manifest.type === "mcp" && manifest.auth.kind === "oauth") {
-    await getWorkspaceConfig().apps.oauth?.store.saveTokens(slug, {
+    await apps.oauth?.store.saveTokens(slug, {
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
@@ -147,16 +152,18 @@ export async function answerSignIn(
   if (saveKeys && appKeySlots(manifest).length > 0) {
     saveKeys(slug, [
       {
-        hosts: await otherKeyHosts(slug, manifest),
+        hosts: await otherKeyHosts(apps, slug, manifest),
         origin: credentialOrigin(manifest),
         value: STAND_IN_KEY,
       },
     ]);
     const report = await runAppTest({
+      apps,
+      personData: {},
       signal: AbortSignal.timeout(30_000),
       slug,
     });
-    await appChanged(slug, {
+    await appChanged(apps, slug, {
       detail: report.passed
         ? "the key was tested and works"
         : report.checks.find((check) => check.status === "fail")?.detail,
@@ -167,66 +174,28 @@ export async function answerSignIn(
   // A command line's card gives leave to use the sign-in the command has,
   // which the app then reads from the command itself.
   if (manifest.type === "cli") {
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       approvedManifestHash: loaded.value.manifestHash,
       status: "needs-approval",
     });
     const report = await runAppTest({
+      apps,
+      personData: {},
       signal: AbortSignal.timeout(30_000),
       slug,
     });
-    await appChanged(slug, { event: report.passed ? "connected" : "failed" });
+    await appChanged(apps, slug, {
+      event: report.passed ? "connected" : "failed",
+    });
     return;
   }
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     ...(account === undefined ? {} : { account }),
     ...(cookieSites === undefined ? {} : { signInCookieSites: cookieSites }),
+    ...(looksSignedIn && { looksSignedIn }),
     connectedAt: Date.now(),
     manifestHash: loaded.value.manifestHash,
     status: "connected",
   });
-  await appChanged(slug, { event: "connected" });
-}
-
-function memoryOAuthStore(): McpOAuthStore {
-  const clients = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const states = new Map<string, string>();
-  const verifiers = new Map<string, string>();
-  const done = () => Promise.resolve();
-  return {
-    clearClientInformation: (slug) => {
-      clients.delete(slug);
-      return done();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return done();
-    },
-    clearTransient: (slug) => {
-      states.delete(slug);
-      verifiers.delete(slug);
-      return done();
-    },
-    getClientInformation: (slug) => Promise.resolve(clients.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clients.set(slug, info);
-      return done();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      verifiers.set(slug, verifier);
-      return done();
-    },
-    saveState: (slug, state) => {
-      states.set(slug, state);
-      return done();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return done();
-    },
-  };
+  await appChanged(apps, slug, { event: "connected" });
 }

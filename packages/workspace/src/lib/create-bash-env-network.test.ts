@@ -10,6 +10,8 @@ import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
+import { type ChatId } from "../schemas/chat-id";
 
 // Only a real request through a real shell proves the network config handed
 // to just-bash holds: the internet, loopback, and redirects across origins.
@@ -29,10 +31,11 @@ const model = createMockAIGatewayModel();
 const sessionId = StoreId.newSessionId();
 
 let tmpDir: string;
-let chatId: ReturnType<typeof createMockChatConfigForDir>;
+let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -41,7 +44,12 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "tasks", "test");
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
   await fs.mkdir(path.join(chatRoot, ".instrument"), { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
 });
 
 afterAll(async () => {

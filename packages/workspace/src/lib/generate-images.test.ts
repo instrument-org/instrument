@@ -14,12 +14,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
-import { type WorkspaceConfig } from "../types";
 import {
   generateBufferedImage,
   generateImageStream,
   ImageRefused,
 } from "./generate-images";
+import { installReporter } from "./reporter";
 import { type SelectedImageModel } from "./select-media-model";
 
 vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
@@ -33,9 +33,10 @@ vi.mock("ai", async (importOriginal) => ({
   generateImage: vi.fn(),
 }));
 
-const workspaceConfig = {
-  captureException: vi.fn(),
-} as unknown as WorkspaceConfig;
+const captureException = vi.fn();
+beforeEach(() => {
+  installReporter(captureException);
+});
 
 const SESSION_ID = StoreId.newSessionId();
 
@@ -78,7 +79,6 @@ function callBuffered(
     } as unknown as Parameters<typeof generateBufferedImage>[0]["resolved"],
     sessionId: SESSION_ID,
     signal: new AbortController().signal,
-    workspaceConfig,
   });
 }
 
@@ -214,14 +214,13 @@ async function collectStream(
   for await (const chunk of generateImageStream({
     chatId: ChatIdSchema.parse("images"),
     count: 1,
+    gatewayFetch: fetch,
     parameters,
     prompt: "a cat",
     selected,
     sessionId: SESSION_ID,
     signal,
     sourceImages,
-    workspaceConfig,
-    workspaceServerURL: "http://localhost" as never,
   })) {
     chunks.push(chunk);
   }
@@ -380,7 +379,7 @@ describe("generateImageStream", () => {
     const chunks = await collectStream(selected);
 
     expect(chunks.at(-1)?.isErr()).toBe(true);
-    expect(workspaceConfig.captureException).toHaveBeenCalledOnce();
+    expect(captureException).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -410,7 +409,7 @@ describe("generateImageStream", () => {
       });
 
       expect(chunks.at(-1)?.isErr()).toBe(true);
-      expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+      expect(captureException).not.toHaveBeenCalled();
     },
   );
 
@@ -425,7 +424,7 @@ describe("generateImageStream", () => {
     const chunks = await collectStream(selected, { signal: controller.signal });
 
     expect(chunks.at(-1)?.isErr()).toBe(true);
-    expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("names the model and connection when the model fails", async () => {
@@ -480,7 +479,7 @@ describe("generateImageStream", () => {
 
     expect(only?.isErr() && only.error).toBeInstanceOf(ImageRefused);
     expect(doGenerate).toHaveBeenCalledOnce();
-    expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("ends on Instrument's refusal with no other model to try", async () => {
@@ -497,7 +496,7 @@ describe("generateImageStream", () => {
       refusal: spent,
     });
     expect(getImageModelFor).toHaveBeenCalledOnce();
-    expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+    expect(captureException).not.toHaveBeenCalled();
   });
 });
 
@@ -533,7 +532,7 @@ describe("an image request that fails", () => {
 
     expect(only?.isErr()).toBe(true);
     expect(generateImage).toHaveBeenCalledOnce();
-    expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it.each([

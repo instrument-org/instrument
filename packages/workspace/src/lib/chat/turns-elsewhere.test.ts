@@ -1,3 +1,5 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import {
   type AIGatewayModel,
   AIGatewayModelURI,
@@ -21,12 +23,12 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type ModelAccess } from "../model-access/model-access";
 import {
   type AskActions,
   answerAsksAgain,
@@ -39,6 +41,7 @@ import {
   askTurnAgain,
   askTurnElsewhere,
   askTurnStopElsewhere,
+  cutOffTurnAskedByPhone,
   endsTurnAskedByPhone,
   giveUpTurnAsks,
   runAskedTurnHere,
@@ -50,7 +53,19 @@ import {
 import { isWorking } from "./activity";
 import { askActionsFor } from "./ask-actions";
 import { chatTurnElsewhere } from "./chats";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 import { saveNote } from "./wake-queue";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -75,12 +90,13 @@ vi.mock(import("./activity"), async (importOriginal) => ({
   isWorking: vi.fn(() => false),
 }));
 
+const workspace = recordingWorkspace();
+
 let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "turns-elsewhere-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });
@@ -317,8 +333,8 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
     expect(await answers(chat)).toEqual([
@@ -340,6 +356,26 @@ describe("a turn asked of this computer", () => {
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
   });
 
+  it("is a phone's as it is found cut off, and one begun by a message sent here is not", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    await askerRuns("ios");
+    const begin = async (after: StoreId.Message) => {
+      const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+        after,
+      });
+      if (began.isErr()) throw began.error;
+    };
+    await begin(await notesFor(chat.chatId, chat.sessionId, ask));
+    expect(await cutOffTurnAskedByPhone(chat.chatId)).toBe(true);
+    // Nor is its chat's next settling the phone's.
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
+
+    await begin(await chatWithMessageIn(chat));
+    expect(await cutOffTurnAskedByPhone(chat.chatId)).toBe(false);
+  });
+
   it.runIf(process.platform === "darwin")(
     "is logged once when a phone asked, as it is first read",
     async () => {
@@ -348,15 +384,15 @@ describe("a turn asked of this computer", () => {
       await askerRuns("darwin");
       const fromComputer = await chatWithMessage();
       await askedHere(fromComputer);
-      await answerAsksHere(fromComputer.chatId, actions);
+      await answerAsksHere(workspace, fromComputer.chatId, actions);
       await askerRuns("ios");
       // Its file has not arrived, so it is read again before it is answered.
       const chat = await chatWithMessage("attachments/m1/notes.txt");
       const at = new Date();
       await askedHere(chat, at);
 
-      await answerAsksHere(chat.chatId, actions);
-      await answerAsksHere(chat.chatId, actions);
+      await answerAsksHere(workspace, chat.chatId, actions);
+      await answerAsksHere(workspace, chat.chatId, actions);
 
       await vi.waitFor(() => {
         expect(lines.mock.calls).toEqual([
@@ -375,7 +411,7 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor({ runs: false });
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(await answers(chat)).toEqual([
@@ -389,7 +425,7 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(await answers(chat)).toMatchObject([{ status: "pending" }]);
 
     // The copier brings the file apart from the log: no arrival of the log
@@ -397,7 +433,7 @@ describe("a turn asked of this computer", () => {
     const file = path.join(chatDir(chat.chatId), attachment);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "notes");
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([chat.messageId]);
   });
@@ -410,13 +446,13 @@ describe("a turn asked of this computer", () => {
     await askedHere({ ...chat, messageId: second });
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(ran).toEqual([]);
 
     const file = path.join(chatDir(chat.chatId), attachment);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "photo");
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([chat.messageId, second]);
   });
@@ -450,11 +486,11 @@ describe("a turn asked of this computer", () => {
     await askedHere({ ...chat, messageId });
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(ran).toEqual([]);
 
     await fs.mkdir(copy, { recursive: true });
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([messageId]);
   });
@@ -463,7 +499,7 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage("attachments/m1/notes.txt");
     await askedHere(chat, new Date(Date.now() - TAKE_MS));
 
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
 
     expect(await answers(chat)).toEqual([
       { kind: "turn", reason: "missing-file", status: "refused" },
@@ -476,8 +512,8 @@ describe("a turn asked of this computer", () => {
     await taken(chat, id);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
   });
@@ -486,13 +522,13 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage();
     await askedHere(chat);
     const { actions, ran } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     // The person sends again; the turn writes on before the ask arrives.
     const second = await chatWithMessageIn(chat);
     await replied(chat);
     await askedHere({ ...chat, messageId: second });
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId, second]);
   });
@@ -504,7 +540,7 @@ describe("a turn asked of this computer", () => {
     const notes = await notesFor(chat.chatId, chat.sessionId, id);
     const { actions, ran, startedFrom } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
     expect(startedFrom).toEqual([notes]);
@@ -518,7 +554,7 @@ describe("a turn asked of this computer", () => {
     await replied(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -536,9 +572,41 @@ describe("a turn asked of this computer", () => {
     }
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
+  });
+
+  it.each([
+    ["is not run again at launch once the turn it joined read it", true],
+    ["runs at launch when the turn it joined ended before reading it", false],
+  ])("%s", async (_, read) => {
+    const chat = await chatWithMessage();
+    const first = await askedHere(chat);
+    await taken(chat, first);
+    const after = await notesFor(chat.chatId, chat.sessionId, first);
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after,
+    });
+    if (began.isErr()) throw began.error;
+    await replied(chat);
+    const messageId = await chatWithMessageIn(chat);
+    const second = await askedHere({ ...chat, messageId });
+    await taken(chat, second);
+    const notes = await notesFor(chat.chatId, chat.sessionId, second);
+    if (read) await replied(chat, "stop");
+    const ended = await ChatWrites.turnEnded(
+      chat.chatId,
+      chat.sessionId,
+      read ? "finished" : "stopped",
+    );
+    if (ended.isErr()) throw ended.error;
+    const { actions, ran, startedFrom } = actionsFor();
+
+    await answerAsksHere(workspace, chat.chatId, actions);
+
+    expect(ran).toEqual(read ? [] : [messageId]);
+    expect(startedFrom).toEqual(read ? [] : [notes]);
   });
 
   it("is not started again once the chat has gone on here since it was cut off", async () => {
@@ -550,7 +618,7 @@ describe("a turn asked of this computer", () => {
     await replied(chat, "stop");
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -560,9 +628,19 @@ describe("a turn asked of this computer", () => {
     const ask = await askedHere(chat);
     await taken(chat, ask);
     // A failed turn is written without the actor.
-    const workspaceRef = {} as unknown as WorkspaceActorRef;
+    const workspaceRef = {} as unknown as Workspace;
 
-    await askActionsFor(workspaceRef).failTurn(chat.chatId, chat.sessionId, {
+    await askActionsFor(
+      createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
+    ).failTurn(chat.chatId, chat.sessionId, {
       ask,
       message: chat.messageId,
     });
@@ -581,26 +659,36 @@ describe("a turn asked of this computer", () => {
     await taken(chat, id);
     const { actions, failed, ran } = actionsFor({ runs: false });
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(failed).toEqual([chat.chatId]);
   });
 
   it("runs on this computer's default model when the ask names none, or one it lacks", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const models: ModelAccess = {
+      ...NO_MODELS,
       defaultModelURI: () =>
         Promise.resolve(
           AIGatewayModelURI.Schema.parse(
             "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
           ),
         ),
-    });
+    };
     // The model is read without the actor.
-    const workspaceRef = {} as unknown as WorkspaceActorRef;
+    const workspaceRef = {} as unknown as Workspace;
 
-    const { turnModel } = askActionsFor(workspaceRef);
+    const { turnModel } = askActionsFor(
+      createMockServices({
+        models,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
+    );
     expect(await turnModel(undefined)).toBe(RUNNABLE);
     // This computer has no connection that lists it.
     expect(await turnModel(SONNET)).toBe(RUNNABLE);
@@ -630,27 +718,38 @@ describe("a turn asked of this computer", () => {
     };
     const written = await ChatWrites.saveMessageWithParts(message, chat.chatId);
     if (written.isErr()) throw written.error;
-    const sent: { value: { message: { id: string } } }[] = [];
-    // Only `send` is read.
-    const workspaceRef = {
-      send: (event: (typeof sent)[number]) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const sent: WorkspaceCall[] = [];
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
     await runTurnForMessage({
       chatId: chat.chatId,
       message,
       model: RUNNABLE,
-      workspaceRef,
+      services: createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
     });
 
-    expect((sent[0]?.value.message.id ?? "") > id).toBe(true);
+    const [woken] = sent;
+    expect(woken?.type).toBe("addMessage");
+    expect(
+      (woken?.type === "addMessage" ? woken.value.message.id : "") > id,
+    ).toBe(true);
   });
 
   it("stops the chat's turn it took when asked", async () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);
     const { actions, stopped } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     const asked = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
       at: new Date(),
@@ -661,7 +760,7 @@ describe("a turn asked of this computer", () => {
       stop: { ask: id, by: "person", session: chat.sessionId },
     });
     if (asked.isErr()) throw asked.error;
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(stopped).toEqual([chat.sessionId]);
     expect(await answers(chat)).toMatchObject([
@@ -691,7 +790,7 @@ describe("a turn asked of this computer", () => {
     }
     const { actions, ran, stopped } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(stopped).toEqual([]);
@@ -720,7 +819,7 @@ describe("a stop naming the message whose turn it stops", () => {
     });
     if (asked.isErr()) throw asked.error;
     const { actions, stopped } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     return { answered: (await answers(chat))[0], stopped };
   }
 
@@ -768,16 +867,21 @@ describe("a stop naming the message whose turn it stops", () => {
     await replied(chat);
     const sent: unknown[] = [];
     vi.mocked(isWorking).mockReturnValueOnce(true);
-    const workspaceRef = {
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceActorRef; // all a stop asks of the actor
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    }); // all a stop asks of the actor
 
-    await askActionsFor(workspaceRef).stop(
-      chat.chatId,
-      chat.sessionId,
-      "person",
-    );
+    await askActionsFor(
+      createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
+    ).stop(chat.chatId, chat.sessionId, "person");
 
     expect(sent).toMatchObject([
       { type: "stopSessions", value: { sessionId: chat.sessionId } },
@@ -830,18 +934,18 @@ describe("a turn this computer asked of another", () => {
 
   it("waits, runs, and is stopping once a stop is asked", async () => {
     const chat = await askedThere();
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       model: SONNET,
       status: "waiting",
     });
 
-    await answerAsksHere(chat.chatId, actionsFor().actions);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "running",
     });
 
     expect(await askTurnStopElsewhere(chat.chatId, "person")).toBe(true);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "stopping",
     });
   });
@@ -855,15 +959,19 @@ describe("a turn this computer asked of another", () => {
       model: SONNET,
     });
 
-    expect(await chatTurnElsewhere(chat.chatId)).toMatchObject({
+    expect(await chatTurnElsewhere(workspace, chat.chatId)).toMatchObject({
       device: DEVICE_B,
     });
   });
 
   it("says why it was refused", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor({ runs: false }).actions);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actionsFor({ runs: false }).actions,
+    );
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       reason: "no-model",
       status: "refused",
     });
@@ -875,7 +983,7 @@ describe("a turn this computer asked of another", () => {
     await giveUpTurnAsks(chat.chatId);
 
     expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "unanswered",
     });
   });
@@ -885,7 +993,7 @@ describe("a turn this computer asked of another", () => {
     await withdrawTurnAsk(chat.chatId, chat.id);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -900,12 +1008,12 @@ describe("a turn this computer asked of another", () => {
     expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
     expect(ids).not.toContain(chat.messageId);
-    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
   });
 
   it("stays sent once the other computer took it", async () => {
     const chat = await askedThere(undefined, "draft-1");
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
 
     expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toBe("sent");
     // Nothing taken back that the other computer runs.
@@ -934,7 +1042,11 @@ describe("a turn this computer asked of another", () => {
 
   it("asks the same computer again with Try again, on the model chosen", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor({ runs: false }).actions);
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actionsFor({ runs: false }).actions,
+    );
     const haiku = {
       id: "claude-haiku-5-5",
       name: "Claude Haiku 5.5",
@@ -945,7 +1057,7 @@ describe("a turn this computer asked of another", () => {
       true,
     );
 
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       message: chat.messageId,
       model: haiku,
       status: "waiting",
@@ -954,8 +1066,8 @@ describe("a turn this computer asked of another", () => {
 
   it("says once that the turn ended there", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor().actions);
-    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
 
     const createdAt = new Date();
     const saved = await ChatWrites.saveMessageWithParts(
@@ -976,13 +1088,13 @@ describe("a turn this computer asked of another", () => {
     );
     if (saved.isErr()) throw saved.error;
 
-    expect(await askedTurnEnded(chat.chatId)).toBe(true);
-    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
   });
 
   it("is over once answered, though a note of a task that starts no turn follows", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
     await replied(chat, "stop");
     const event = {
       sessionId: StoreId.newSessionId(),
@@ -1000,7 +1112,7 @@ describe("a turn this computer asked of another", () => {
         data,
         type: "data-taskEvent",
       });
-      expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+      expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
     }
   });
 
@@ -1013,15 +1125,25 @@ describe("a turn this computer asked of another", () => {
       ),
     );
     if (set.isErr()) throw set.error;
-    const sent: { type: string; value: { message: { id: string } } }[] = [];
-    // Only `send` is read.
-    const workspaceRef = {
-      send: (event: (typeof sent)[number]) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const sent: WorkspaceCall[] = [];
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
-    expect(await runAskedTurnHere({ chatId: chat.chatId, workspaceRef })).toBe(
-      true,
-    );
+    expect(
+      await runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({
+          models: NO_MODELS,
+          personData: {},
+          preferences: PERSON_ALLOWS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
+      }),
+    ).toBe(true);
 
     // This computer's own ask of it stands after the one taken back.
     expect(await answers(chat)).toMatchObject([
@@ -1029,9 +1151,11 @@ describe("a turn this computer asked of another", () => {
       { kind: "turn" },
     ]);
     expect(sent.map(({ type }) => type)).toEqual(["addMessage"]);
+    const [woken] = sent;
+    const wokenId = woken?.type === "addMessage" ? woken.value.message.id : "";
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
-    expect(ids.at(-1)).toBe(sent[0]?.value.message.id);
-    expect((sent[0]?.value.message.id ?? "") > chat.messageId).toBe(true);
+    expect(ids.at(-1)).toBe(wokenId);
+    expect(wokenId > chat.messageId).toBe(true);
   });
 
   it("runs here once when Run here is pressed twice", async () => {
@@ -1045,18 +1169,40 @@ describe("a turn this computer asked of another", () => {
     if (set.isErr()) throw set.error;
     const sent: unknown[] = [];
     // Only `send` is read.
-    const workspaceRef = {
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
     const ran = await Promise.all([
-      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
-      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
+      runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({
+          models: NO_MODELS,
+          personData: {},
+          preferences: PERSON_ALLOWS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
+      }),
+      runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({
+          models: NO_MODELS,
+          personData: {},
+          preferences: PERSON_ALLOWS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
+      }),
     ]);
 
     expect(ran).toEqual([true, false]);
     expect(sent).toHaveLength(1);
     // Its turn begun here, the note over the box goes before the reply comes.
-    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
   });
 });

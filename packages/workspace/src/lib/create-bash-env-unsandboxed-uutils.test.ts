@@ -19,7 +19,8 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { wrapNativeCommand } from "./native-sandbox";
 import { nativeTextRoutes } from "./shell-commands/native-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 vi.mock(import("./native-sandbox"), async (importOriginal) => {
   const actual = await importOriginal();
@@ -47,6 +48,7 @@ const vendored = existsSync(
 const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /**
  * A file whose name holds a newline, which the operand check has to quote
@@ -57,11 +59,10 @@ const namedWithNewline =
   process.platform === "win32" ? undefined : "two\nlines.txt";
 
 async function run(command: string, outside: boolean) {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsOutsideSandbox: outside,
   });
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const { exitCode, stderr, stdout } = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -94,9 +95,10 @@ beforeAll(async () => {
   if (namedWithNewline !== undefined) {
     await fs.writeFile(path.join(chatRoot, namedWithNewline), "x\n");
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  usePlaces({
     nativeSandbox: true,
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });
@@ -107,13 +109,6 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  const {
-    nativeSandbox: _,
-    uutilsDir: __,
-    uutilsOutsideSandbox: ___,
-    ...config
-  } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
 

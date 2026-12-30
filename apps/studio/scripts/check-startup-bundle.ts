@@ -11,10 +11,10 @@
 // `out/` in the same checkout keeps its files.
 //
 // The banned packages are the guard: a banned package is moved behind an
-// `import()` where it is first used rather than unbanned. Each budget sits
-// about 20% above what loads today, so it catches an accident (a large
-// package pulled into startup) and ordinary growth passes; the sizes print on
-// every run.
+// `import()` where it is first used rather than unbanned.
+// Each budget sits about 20% above what loads today, so it catches an
+// accident (a large package pulled into startup) and ordinary growth
+// passes; the sizes print on every run.
 
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,31 +35,48 @@ const OUT_DIR = path.join(STUDIO_DIR, "out", "startup-check");
 
 const MB = 1024 * 1024;
 
+/**
+ * Packages main's startup leaves out, which it loads with `import()` where
+ * first used. `startup-imports.test.ts` checks main's source against them, so
+ * a break shows without a build.
+ */
+export const MAIN_STARTUP_BANS = [
+  "@ai-sdk/gateway",
+  "@anthropic-ai/claude-agent-sdk",
+  "@ghostery/adblocker",
+  "@milkdown/crepe",
+  "@modelcontextprotocol/sdk",
+  "@zip.js/zip.js",
+  "ai",
+  "htmlparser2",
+  "just-bash",
+  "katex",
+  "parse5",
+];
+
 const STARTUP = {
   // Everything main evaluates to start: `boot.ts`, `before-ready.ts` and
-  // `index.ts`. just-bash is not banned yet: the workspace's file layers
-  // import it throughout.
+  // `index.ts`.
   main: {
-    banned: [
-      "@anthropic-ai/claude-agent-sdk",
-      "@ghostery/adblocker",
-      "@milkdown/crepe",
-      "@zip.js/zip.js",
-      "katex",
-      "htmlparser2",
-      "parse5",
-    ],
-    budgetBytes: 10.6 * MB,
+    banned: MAIN_STARTUP_BANS,
+    budgetBytes: 5.6 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
   // window, and none of the agent. Code there imports the workspace from
-  // `@instrument-org/workspace/launch` and reaches the rest through
-  // `index.ts`, which loads once the window is up.
+  // `@instrument-org/workspace/launch` and entries that are one module, and
+  // reaches the rest through `index.ts`, which loads once the window is up.
   "main before-window": {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
     budgetBytes: 0.95 * MB,
     hint: "Load it from `index.ts` or with `import()` once the window is up, or import the workspace from `@instrument-org/workspace/launch`.",
+  },
+  // Everything the workspace's host evaluates to start, from `host-main.ts`.
+  // HTML is read into Markdown in a worker of its own.
+  workspace: {
+    banned: ["htmlparser2"],
+    budgetBytes: 8.5 * MB,
+    hint: "Import it with `import()` where it is first used, or keep it in the worker that uses it.",
   },
   preload: {
     banned: [],
@@ -82,7 +99,11 @@ const STARTUP = {
 } satisfies Partial<
   Record<
     BundleName | `${BundleName} ${string}`,
-    { banned: string[]; budgetBytes: number; hint?: string }
+    {
+      banned: string[];
+      budgetBytes: number;
+      hint?: string;
+    }
   >
 >;
 
@@ -94,7 +115,11 @@ export function startupProblems(
     banned,
     budgetBytes,
     hint = "Import it with `import()` where it is first used.",
-  }: { banned: string[]; budgetBytes: number; hint?: string },
+  }: {
+    banned: string[];
+    budgetBytes: number;
+    hint?: string;
+  },
 ) {
   const problems: string[] = [];
   if (startup.bytes > budgetBytes) {
@@ -198,7 +223,7 @@ if (import.meta.main) {
     );
   }
   const rendererFiles: [string, string][] = [];
-  for (const name of ["main", "renderer"] as const) {
+  for (const name of ["main", "renderer", "workspace"] as const) {
     const dir = path.join(OUT_DIR, BUNDLES[name]);
     for (const file of readdirSync(dir, { recursive: true })
       .map(String)

@@ -47,6 +47,7 @@ declare namespace NodeJS {
       ELECTRON_RENDERER_URL: string | undefined;
       FAKE_MICROPHONE: string | undefined;
       FORCE_DEV_AUTO_UPDATE: string | undefined;
+      FORCE_FEEDBACK_QUESTION: string | undefined;
       GITHUB_ACTIONS: string | undefined;
       GITHUB_STEP_SUMMARY: string | undefined;
       GITHUB_WORKSPACE: string | undefined;
@@ -65,8 +66,6 @@ declare namespace NodeJS {
       INSTRUMENT_VELOPACK_FEED_URL: string | undefined;
       /** scripts/billing-e2e.ts: the internal repo's apps/api checkout. */
       INSTRUMENT_API_DIR: string | undefined;
-      /** `0` keeps the agent's bash interpreter on the main thread instead of its worker. */
-      INSTRUMENT_BASH_WORKER: string | undefined;
       /** Dev only: shrinks every model's context window to this many tokens. */
       INSTRUMENT_CONTEXT_LENGTH_OVERRIDE: string | undefined;
       /** Evals only: treats every model as priced higher from this many prompt tokens. */
@@ -93,6 +92,12 @@ declare namespace NodeJS {
        * developer's application data. See electron-main/lib/diagnostics-dir.ts.
        */
       INSTRUMENT_DIAGNOSTICS_DIR: string | undefined;
+      /**
+       * Development builds only: the port the workspace host process opens
+       * its V8 inspector on, set by `studio-drive boot --inspect-host`. See
+       * electron-main/lib/workspace-host.ts.
+       */
+      INSTRUMENT_INSPECT_HOST: string | undefined;
       /**
        * In a test copy only: how often main reads every process's CPU, in
        * milliseconds, in place of once a minute. See
@@ -164,8 +169,6 @@ declare namespace NodeJS {
       PATH: string | undefined;
       /** Dev only: a proxy for all of Chromium's traffic (`socks5://127.0.0.1:25344`). See setup-environment.ts. */
       PROXY_SERVER: string | undefined;
-      /** A workspace to rehearse the launch migrations on a clone of (migration-rehearsal.test.ts). */
-      REHEARSE_WORKSPACE: string | undefined;
       /** Dev only: the port electron-vite gives the Electron child for CDP. */
       REMOTE_DEBUGGING_PORT: string | undefined;
       /** The person's login shell, read for its PATH when the passwd entry names none. */
@@ -182,6 +185,8 @@ declare namespace NodeJS {
       STUDIO_DRIVE_PURPOSE: string | undefined;
       /** Dev only: studio-drive's record for this instance, touched by every command, which the dev supervisor's idle limit reads. */
       STUDIO_DRIVE_SESSION_FILE: string | undefined;
+      /** Dev only: `1` to let an instance studio-drive holds off screen play sound. */
+      STUDIO_DRIVE_SOUND: string | undefined;
       /** Dev only: `1` to put the menu bar or tray icon up in an instance studio-drive holds off screen. */
       STUDIO_DRIVE_TRAY: string | undefined;
       /** Dev only: `1` when studio-drive booted this instance with its windows on screen (`--visible`). */
@@ -195,6 +200,8 @@ declare namespace NodeJS {
       /** Set by Windows: its own folder, such as `C:\Windows`. */
       SystemRoot: string | undefined;
       TARGET_PLATFORM: string | undefined;
+      /** The time zone; the host sets and deletes it to read its zone again (`followTimeZone`). */
+      TZ: string | undefined;
       /** How many threads Node's file I/O pool has; read once, when the pool starts (`thread-pool.ts`). */
       UV_THREADPOOL_SIZE: string | undefined;
       /** scripts/velopack-pack.ts on a test host: the command that signs the files vpk puts, quoted, in place of `{{file}}`, with a stand-in certificate. */

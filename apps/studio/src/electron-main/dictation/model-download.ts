@@ -38,6 +38,7 @@ export function pinnedModel(id: SpeechModelId): PinnedModel {
 /** Deletes what is in `dir` and belongs to no model this build pins. */
 export async function removeStrayModels(dir: string): Promise<void> {
   const pinned = SPEECH_MODEL_IDS.map((id) => pinnedModel(id).name);
+  // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup: models it can't list stay
   const names = await fs.readdir(dir).catch((): string[] => []);
   await Promise.all(
     names

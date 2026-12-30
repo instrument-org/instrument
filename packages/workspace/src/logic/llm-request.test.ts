@@ -47,7 +47,6 @@ import { turnNoteFor } from "../lib/turn-note";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../lib/llm-token-limits";
 import { mediaDigest } from "../lib/refused-media";
 import { SESSION_CONTEXT_VERSION } from "../lib/session-baseline";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { filesNamedIn } from "../lib/parse-files-block";
 import { workDir } from "../lib/work-dir";
 import { RelativePathSchema } from "../schemas/paths";
@@ -60,6 +59,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { withRecordsInPlace } from "../test/helpers/with-test-records";
 import { TOOLS } from "../tools/all";
 import { llmRequestLogic } from "./llm-request";
+import { spyOnReports } from "../test/helpers/report-spy";
 
 vi.mock(import("ulid"));
 
@@ -84,7 +84,7 @@ describe("llmRequestLogic", () => {
   /** Numbers each case's chat. */
   let chats = 0;
   /**
-   * A chats folder of this run's own. The mock config's is a fixed folder
+   * A chats folder of this run's own. `createMockChatConfig`'s is a fixed folder
    * under the system temp directory, where the logs of every past run are
    * still there to be folded, so a case taking its chat by number would be
    * handed whatever the run before it wrote under that name.
@@ -236,7 +236,7 @@ describe("llmRequestLogic", () => {
     // A chat of this case's own: every case writes into the same session, and
     // a chat's records are read back whole, so a shared chat would hand a case
     // the one before it as well.
-    const taskConfig = createMockChatConfigForDir(
+    const { chatId: taskConfig, services } = createMockChatConfigForDir(
       path.join(chatsDir, `mock-${++chats}`),
       {
         aiSDKModel: mockLanguageModel,
@@ -292,6 +292,7 @@ describe("llmRequestLogic", () => {
               self: {
                 send: vi.fn(() => onChunkReceived?.()),
               } as unknown as AnyActorRef,
+              services,
               sessionId,
               stepCount: 1,
               stop: requestStop.signal,
@@ -483,6 +484,47 @@ describe("llmRequestLogic", () => {
         },
       ]
     `);
+  });
+
+  it("saves what send_to_user says as words of the reply, before the calls after it", async () => {
+    const message = "| Shelf | Labels |\n|---|---|\n| A | 12 |";
+    const input = JSON.stringify({ message });
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        { id: "send", toolName: "send_to_user", type: "tool-input-start" },
+        { delta: input, id: "send", type: "tool-input-delta" },
+        {
+          input,
+          toolCallId: "send",
+          toolName: "send_to_user",
+          type: "tool-call",
+        },
+        { id: "read", toolName: "read_file", type: "tool-input-start" },
+        {
+          input: JSON.stringify({ filePath: "shelves.txt" }),
+          toolCallId: "read",
+          toolName: "read_file",
+          type: "tool-call",
+        },
+      ],
+    });
+    const parts =
+      messages.findLast(({ role }) => role === "assistant")?.parts ?? [];
+    expect(
+      parts
+        .filter(({ type }) => type !== "step-start")
+        .map((part) =>
+          part.type === "text" ? [part.type, part.state, part.text] : part.type,
+        ),
+    ).toEqual([
+      "tool-send_to_user",
+      ["text", "done", message],
+      "tool-read_file",
+    ]);
+    const call = parts.find(({ type }) => type === "tool-send_to_user");
+    expect(parts.find(({ type }) => type === "text")?.metadata).toMatchObject({
+      sentBy: call?.metadata.id,
+    });
   });
 
   it("joins reasoning deltas into one done reasoning part", async () => {
@@ -719,9 +761,7 @@ describe("llmRequestLogic", () => {
         },
         chunks: [],
       });
-      const captureException = vi
-        .spyOn(getWorkspaceConfig(), "captureException")
-        .mockImplementation(() => {});
+      const captureException = spyOnReports();
 
       const { messages } = await runTestMachine(testMachine);
 
@@ -789,9 +829,7 @@ describe("llmRequestLogic", () => {
         },
         chunks: [],
       });
-      const captureException = vi
-        .spyOn(getWorkspaceConfig(), "captureException")
-        .mockImplementation(() => {});
+      const captureException = spyOnReports();
 
       await runTestMachine(testMachine);
 
@@ -1692,10 +1730,7 @@ describe("llmRequestLogic", () => {
           { id: "1", type: "text-end" },
         ],
       });
-      const captureException = vi.spyOn(
-        getWorkspaceConfig(),
-        "captureException",
-      );
+      const captureException = spyOnReports();
 
       const { messages } = await runTestMachine(testMachine);
 
@@ -2100,7 +2135,7 @@ describe("llmRequestLogic", () => {
       kind: "correction",
       text: "Check the links in your reply.",
     });
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     const { messages } = await runTestMachine(testMachine);
     savePartSpy.mockRestore();
@@ -2132,7 +2167,7 @@ describe("llmRequestLogic", () => {
       fails: "answers" | "throws" = "answers",
       arrange?: () => void,
     ) {
-      const chatId = createMockChatConfigForDir(
+      const { chatId, services } = createMockChatConfigForDir(
         path.join(chatsDir, `mock-${++chats}`),
         {
           aiSDKModel: new MockLanguageModelV4(),
@@ -2178,6 +2213,7 @@ describe("llmRequestLogic", () => {
           chatId,
           model: createMockAIGatewayModel(),
           self: { send: vi.fn() } as unknown as AnyActorRef,
+          services,
           sessionId,
           stepCount: 1,
           stop: new AbortController().signal,
@@ -2235,7 +2271,7 @@ describe("llmRequestLogic", () => {
 
       const { error } = await failingRequest("answers", () => {
         vi.spyOn(ChatWrites, "savePart").mockImplementation(save);
-        captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+        captureException = spyOnReports();
       });
 
       expect(error).toEqual(unbroken);

@@ -1,6 +1,6 @@
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type ConnectOutcome } from "@instrument-org/shared";
 
-import type { CheckedProvider } from "./account-check";
+import type { CheckedProvider } from "@instrument-org/shared";
 
 /** The config types the account check covers, and the provider each is. */
 const CHECKED_TYPES: Record<string, CheckedProvider | undefined> = {

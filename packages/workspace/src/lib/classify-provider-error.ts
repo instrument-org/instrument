@@ -5,7 +5,7 @@ import {
   type ProviderErrorKind,
   STREAM_ENDED_EARLY_CODE,
 } from "@instrument-org/shared";
-import { APICallError } from "ai";
+import { APICallError } from "@ai-sdk/provider";
 
 export interface ProviderErrorClassification {
   evidence: ProviderErrorEvidence;
@@ -337,6 +337,23 @@ export function classifyProviderError(
   }
 
   return { evidence: "none", kind: "unknown" };
+}
+
+/** Whether a refusal says the account's allowance is spent, or that it has none, which waiting does not end. */
+export function isSpentAllowance({
+  body,
+  status,
+}: {
+  body: string;
+  status: number;
+}): boolean {
+  const { kind } = weighEvidence({
+    codes: structuredCodes(body),
+    isRetryable: false,
+    statusCode: status,
+    text: body,
+  });
+  return kind === "usage-limit" || kind === "auth";
 }
 
 /**

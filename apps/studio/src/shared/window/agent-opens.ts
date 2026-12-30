@@ -1,5 +1,5 @@
 import { instrumentLinkOf } from "@instrument-org/shared";
-import { type LayoutTab } from "@instrument-org/workspace/client";
+import { type LayoutTab, type Refused } from "@instrument-org/workspace/client";
 
 /**
  * Where what an agent opens may go. An agent never makes a tab group: its
@@ -21,13 +21,13 @@ export const NO_CHAT = "only a chat’s agent opens tabs, so nothing opened.";
 export function agentChatTabOf<C extends string>(
   chat: C | undefined,
   workingTab: (chat: C) => { group: string; id: string } | undefined,
-): { error: string } | { after: string; group: string } {
+): Refused | { after: string; group: string } {
   if (chat === undefined) {
-    return { error: NO_CHAT };
+    return { refused: NO_CHAT };
   }
   const tab = workingTab(chat);
   return tab === undefined
-    ? { error: NO_CHAT_TAB }
+    ? { refused: NO_CHAT_TAB }
     : { after: tab.id, group: tab.group };
 }
 

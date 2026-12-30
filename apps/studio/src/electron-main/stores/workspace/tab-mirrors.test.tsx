@@ -50,7 +50,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
+import { type ChatId, StoreId } from "@instrument-org/workspace/schemas";
 
 import { workingTabOf } from "@/shared/working-tab";
 
@@ -60,6 +60,7 @@ import {
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
+  tablessPagePlace,
 } from "./agent-page-opens";
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
 import { type ClosedEntry, closedListOf } from "./closed-list";
@@ -473,7 +474,7 @@ async function play(steps: readonly Step[]) {
       );
       if (
         close !== undefined &&
-        !("error" in close) &&
+        !("refused" in close) &&
         !("workedIn" in close)
       ) {
         for (const command of close.commands) {
@@ -491,7 +492,7 @@ async function play(steps: readonly Step[]) {
         },
         { id, now: 0 },
       );
-      if (!("error" in open)) {
+      if (!("refused" in open)) {
         tell(undefined, { command: open.command, id: `agent-${fresh()}` });
         tell(undefined, {
           command: { args: [id, CHAT], op: "markOpenedBy" },
@@ -518,7 +519,7 @@ async function play(steps: readonly Step[]) {
                 ...(ask.name === null ? {} : { name: ask.name }),
               },
       );
-      if (!("error" in change)) {
+      if (!("refused" in change)) {
         tell(undefined, { command: change.command, id: `agent-${fresh()}` });
       }
     } else if (step.kind === "agentAsk") {
@@ -532,30 +533,42 @@ async function play(steps: readonly Step[]) {
       const isWorkedIn = isWindowOpen
         ? () => true
         : (group: string) => given.has(group);
-      const request = {
-        action:
-          ask.kind === "open"
-            ? {
-                kind: "open" as const,
-                show: ask.show,
-                target: { kind: "page" as const, url: "https://example.com/" },
-              }
-            : {
-                kind: "adopt" as const,
-                tabId: id,
+      if (ask.kind === "adopt") {
+        tell(undefined, {
+          command: {
+            args: [
+              {
+                id,
+                openedAt: 0,
+                openedBy: chat,
                 url: "https://example.com/",
               },
-        chatId: chat,
+            ],
+            op: "keepPageWithNoGroup",
+          },
+          id: `agent-${fresh()}`,
+        });
+      }
+      const placeOpen = () => {
+        const { tabs } = joinTabGroups(main.members(undefined));
+        return ask.kind === "open"
+          ? agentPageOpen(
+              tabs,
+              isWorkedIn,
+              {
+                action: {
+                  kind: "open",
+                  show: ask.show,
+                  target: { kind: "page", url: "https://example.com/" },
+                },
+                chatId: chat,
+              },
+              { id, now: 0 },
+            )
+          : tablessPagePlace(tabs, isWorkedIn, { chatId: chat, tabId: id });
       };
-      const placeOpen = () =>
-        agentPageOpen(
-          joinTabGroups(main.members(undefined)).tabs,
-          isWorkedIn,
-          request,
-          { id, now: 0 },
-        );
       let open = placeOpen();
-      if (!isWindowOpen && open && "error" in open) {
+      if (!isWindowOpen && open && "refused" in open) {
         const group = `group:given-${fresh()}`;
         const giving = chatGroupGiven(
           joinTabGroups(main.members(undefined)).tabs,
@@ -568,12 +581,10 @@ async function play(steps: readonly Step[]) {
           open = placeOpen();
         }
       }
-      if (open !== undefined && !("error" in open)) {
-        if (open.command !== undefined) {
-          tell(undefined, { command: open.command, id: `agent-${fresh()}` });
-        }
+      if (open !== undefined && !("refused" in open)) {
+        tell(undefined, { command: open.command, id: `agent-${fresh()}` });
         tell(undefined, {
-          command: { args: [open.id, chat], op: "markOpenedBy" },
+          command: { args: [id, chat], op: "markOpenedBy" },
           id: `agent-${fresh()}`,
         });
       }
@@ -688,7 +699,7 @@ it.each([
       );
 
     const open = openFor(chatInClosedWindow);
-    expect(open).toMatchObject({ group: inClosedWindow, id });
+    expect(open).toMatchObject({ group: inClosedWindow });
     // The chat has its group, so none is given.
     expect(
       chatGroupGiven(tabs(), chatInClosedWindow, {
@@ -696,7 +707,7 @@ it.each([
         id: StoreId.newTabId(),
       }),
     ).toBeUndefined();
-    if (open === undefined || "error" in open || open.command === undefined) {
+    if (open === undefined || "refused" in open) {
       throw new Error("the agent's page did not open");
     }
     main.ask(undefined, { command: open.command, id: "agent-open" });
@@ -714,7 +725,7 @@ it.each([
     );
 
     // The tab main names with the asks a window answers, which a window's
-    // list reads the chat's group by (`agentChatTab`), is the chat's there.
+    // list reads the chat's group by (`agentChatTabs`), is the chat's there.
     expect(
       workingTabOf(
         tabs(),
@@ -727,7 +738,7 @@ it.each([
     ).toMatchObject({ group: inClosedWindow, id: "c1" });
 
     // A chat whose tab the person closed, in no group, still opens nothing.
-    expect(openFor(CHAT_WITH_NO_TAB)).toEqual({ error: NO_CHAT_TAB });
+    expect(openFor(CHAT_WITH_NO_TAB)).toEqual({ refused: NO_CHAT_TAB });
   },
 );
 
@@ -2005,7 +2016,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
             personUsed: () => false,
           },
         );
-        if (close === undefined || "error" in close || "workedIn" in close) {
+        if (close === undefined || "refused" in close || "workedIn" in close) {
           return undefined;
         }
         const id = fresh("agent-closed-") as TabId;
@@ -2064,7 +2075,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           { group, isOnScreen: false, url: "https://example.com/" },
           { id, now: 0 },
         );
-        if ("error" in open) {
+        if ("refused" in open) {
           return undefined;
         }
         applyAsk({ command: open.command, id: fresh("main-") });

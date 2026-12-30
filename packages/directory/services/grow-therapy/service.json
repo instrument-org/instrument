@@ -1,0 +1,15 @@
+{
+  "slug": "grow-therapy",
+  "name": "Grow Therapy",
+  "tagline": "Therapy sessions, forms, and bills.",
+  "benefit": "see your therapy sessions and forms",
+  "description": "Grow Therapy's client portal: therapy and psychiatry sessions, messages with the provider, forms and check-ins, insurance, and billing. Reached on the web: the user signs in to growtherapy.com in Instrument's browser.",
+  "domain": "growtherapy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://growtherapy.com",
+  "signIn": "https://growtherapy.com/client-login",
+  "category": "health",
+  "tier": "listed",
+  "examples": ["When is my next session?", "Which forms do I have to fill in?"]
+}

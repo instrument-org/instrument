@@ -64,7 +64,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 - Status: fixed `d1cb4c90a`
 - Impact: catastrophic where the app sends or posts
-- Where: [context.ts:59](/packages/workspace/src/lib/apps/context.ts#L59), [apps.ts:169](/apps/studio/src/electron-main/lib/apps.ts#L169), [store.ts:541](/packages/workspace/src/lib/apps/store.ts#L541)
+- Where: [context.ts:59](/packages/workspace/src/lib/apps/context.ts#L59), `apps.ts:169`, [store.ts:541](/packages/workspace/src/lib/apps/store.ts#L541)
 - What: the name is in the app's synced setup and is stated to the agent as "signed in as". Disconnecting, signing in again as someone else, or signing in on a second computer leaves it. *Test.*
 - Fix: keep the name with each computer's own sign-in, cleared on Disconnect. A web app whose address holds the account name needs its own answer.
 

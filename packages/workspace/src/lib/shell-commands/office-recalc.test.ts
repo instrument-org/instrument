@@ -15,7 +15,8 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { createBashEnv } from "../create-bash-env";
 import { zipOf } from "../office/zip";
 import { shellPath } from "../workspace-fs-layout";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 /** Stands in for the seconds LibreOffice takes, and what it writes. */
 const soffice = vi.hoisted(() => ({
@@ -54,6 +55,7 @@ vi.mock(import("../office/run"), async (importOriginal) => ({
 let tmp: string;
 let docs: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const sessionId = StoreId.newSessionId();
@@ -66,6 +68,7 @@ async function run(command: string) {
         path: AbsolutePathSchema.parse(docs),
       },
     },
+    services,
     sessionId,
   });
   return bash.exec(`cd '${shellPath(docs)}' && ${command}`, {
@@ -105,9 +108,10 @@ beforeAll(async () => {
   const chatRoot = path.join(tmp, "chats", "c");
   await fs.mkdir(chatRoot, { recursive: true });
   docs = path.join(tmp, "docs");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmp),
     // Where the recalculated copy is read from. Windows reads nothing outside
     // the folders the shell mounts.

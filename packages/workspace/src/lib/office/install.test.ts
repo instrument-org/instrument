@@ -6,7 +6,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { withTempDir } from "../../test/helpers/temp-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const downloadPinned = vi.hoisted(() => vi.fn());
 const execa = vi.hoisted(() => vi.fn());
@@ -34,8 +34,7 @@ const dir = withTempDir("office-install");
 
 beforeEach(() => {
   createMockChatConfig(ChatIdSchema.parse("2026-12-01-trip-plans-7k3q"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     runtimeDir: AbsolutePathSchema.parse(dir.path),
   });
   downloadPinned.mockImplementation(({ file }: { file: string }) =>

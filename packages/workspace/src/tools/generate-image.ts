@@ -25,8 +25,7 @@ import { IMAGE_MODEL_SETTING_LINK } from "../model-text/context/environment-mode
 import { normalizePath } from "../lib/normalize-path";
 import { prepareSourceImage } from "../lib/prepare-source-image";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
-import { getWorkspaceConfig } from "../lib/workspace-config";
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { ProviderOutputSchema, UsageOutputSchema } from "./base";
@@ -35,6 +34,7 @@ import {
   defineCapability,
 } from "../lib/capabilities/define";
 import { modelTool, recordedResult } from "../lib/capabilities/tool";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 const INPUT_PARAMS = {
   aspectRatio: "aspectRatio",
@@ -135,6 +135,7 @@ export const generateImageCapability = defineCapability({
       imageFrames({
         chatId: ctx.chatId,
         input,
+        models: ctx.services.models,
         sessionId: ctx.sessionId,
         signal: ctx.signal ?? new AbortController().signal,
       }),
@@ -181,8 +182,8 @@ export const generateImageCapability = defineCapability({
 
     The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
   `,
-      execute: ({ chatId, input, partId, sessionId, signal }) =>
-        imageFrames({ chatId, input, partId, sessionId, signal }),
+      execute: ({ chatId, input, partId, sessionId, signal }, { models }) =>
+        imageFrames({ chatId, input, models, partId, sessionId, signal }),
       readOnly: false,
       // Image generation (esp. high-quality gpt-image-2.5) can run for several
       // minutes; streaming previews keep the user informed while it works.
@@ -292,6 +293,7 @@ export const GenerateImage = modelTool(generateImageCapability);
 async function* imageFrames({
   chatId,
   input,
+  models,
   partId,
   sessionId,
   signal,
@@ -302,6 +304,7 @@ async function* imageFrames({
     prompt: string;
     sourceImages?: string[];
   };
+  models: ModelAccess;
   /** The tool call, where a call made it; a script's call has none. */
   partId?: StoreId.Part;
   sessionId: StoreId.Session;
@@ -441,7 +444,7 @@ async function* imageFrames({
 
   // Exactly the model Settings names, on its connection, with nothing to
   // fall back on.
-  const selected = await selectImageModel(getWorkspaceConfig());
+  const selected = await selectImageModel(models);
   if (selected.isErr()) {
     const unmade = selected.error;
     if (unmade.type === "workspace-no-media-provider-error") {
@@ -491,8 +494,7 @@ async function* imageFrames({
       signal,
       sourceImages: sourceImageBuffers,
       chatId,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceServerURL: getWorkspaceServerURL(),
+      gatewayFetch: aiGatewayFetch,
     })) {
       if (chunk.isErr()) {
         const generateError = chunk.error;
@@ -621,7 +623,7 @@ function failureForModel(
         ? `The image model, ${model.name} on ${model.connection}, needs the user signed in to ${APP_NAME}.`
         : "Nothing connected here makes images.";
       return surface === "tool"
-        ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`
+        ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`
         : `${what} A free ${APP_NAME} account does. Call the generate_image tool itself for one of them: that shows the person a card to sign in from. ${setting}`;
     }
     case "refused": {
@@ -630,11 +632,11 @@ function failureForModel(
           ? `their ${APP_NAME} usage has run out for now`
           : `their ${APP_NAME} account has no plan that covers it`;
       return surface === "tool"
-        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Say so in one plain sentence and leave the image for now. ${named} ${setting}`
-        : `${APP_NAME} turned the image away: ${why}. Tell the person in one plain sentence and leave the images for now. ${named} ${setting}`;
+        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Leave the image for now. ${named} ${setting}`
+        : `${APP_NAME} turned the image away: ${why}. Leave the images for now. ${named} ${setting}`;
     }
     default: {
-      return `${output.errorMessage}\n${named} ${setting} When another model might make it, say so and link that setting.`;
+      return `${output.errorMessage}\n${named} ${setting}`;
     }
   }
 }

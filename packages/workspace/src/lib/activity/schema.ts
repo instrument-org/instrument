@@ -26,6 +26,8 @@ const ACTIVITY_PURPOSES = [
   "conversation-summary",
   "title-check",
   "run-check",
+  "page-check",
+  "reply-check",
   "web-search",
   "x-search",
   "image",

@@ -1,19 +1,19 @@
-import { getBrowserSessionDir } from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { getExternalAppLinksStore } from "@/electron-main/stores/workspace/external-app-links";
 import { type Cookie, type Session } from "electron";
 
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { configureGuestSession } from "./guest-session";
 import {
   clearPictures,
   forgetSitePictures,
 } from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
-import { forgetSessionCookies } from "./session-cookies";
+import { forgetSessionCookies, rewriteSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
 export function browserSession(): Session {
-  return configureGuestSession(getBrowserSessionDir());
+  return configureGuestSession(browserSessionDir());
 }
 
 /**
@@ -111,6 +111,7 @@ export async function deleteSiteData(url: string): Promise<string | undefined> {
     origin: parsed.origin,
     storages: SITE_STORAGES.filter((storage) => storage !== "cookies"),
   });
+  rewriteSessionCookies();
   await ses.cookies.flushStore();
   await forgetSitePictures(site);
   return site;
@@ -138,7 +139,7 @@ export async function clearBrowsingData({
     await ses.cookies.flushStore();
     // The sites told they may always open another app's links are a site's
     // data too, kept by the app rather than the session.
-    getExternalAppLinksStore().set("allowed", []);
+    getExternalAppLinksStore().clear();
     forgetSiteCapture();
   }
   // The pictures kept of pages are what the sites showed, signed in or not.

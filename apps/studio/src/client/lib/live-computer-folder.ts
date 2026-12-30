@@ -1,4 +1,5 @@
 import { rpcClient } from "@/client/rpc/client";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import {
   applyFolderPatch,
   type ChatId,
@@ -67,9 +68,7 @@ function readFolder(input: {
     const abort = () => controller.abort();
     signal.addEventListener("abort", abort, { once: true });
     try {
-      const events = await rpcClient.workspace.computer.live.list.call(input, {
-        signal: controller.signal,
-      });
+      const events = await openLiveList(input, controller.signal);
       const first = await events.next();
       if (first.done || first.value.kind !== "snapshot") {
         controller.abort();
@@ -91,6 +90,28 @@ function readFolder(input: {
       signal.removeEventListener("abort", abort);
     }
   };
+}
+
+/**
+ * The folder's live listing, opened again where a run of the workspace's
+ * host ended before it answered (`LinkClosedError`), which says nothing of
+ * the folder: the call made again waits for the next run's port.
+ */
+async function openLiveList(
+  input: { id: ChatId; path: string },
+  signal: AbortSignal,
+) {
+  for (;;) {
+    try {
+      return await rpcClient.workspace.computer.live.list.call(input, {
+        signal,
+      });
+    } catch (error) {
+      if (!(error instanceof LinkClosedError) || signal.aborted) {
+        throw error;
+      }
+    }
+  }
 }
 
 /** Whether a reader marked `follow` is enabled on the listing. */

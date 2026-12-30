@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   alsoAt,
   apiReference,
@@ -66,13 +67,13 @@ export function guideToWrite(
 }
 
 /** What follows an app's guide: the service's other addresses its key goes to; empty where it has none. */
-export async function addressesOf({
-  manifest,
-  slug,
-}: Reached): Promise<string> {
+export async function addressesOf(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
+  { manifest, slug }: Reached,
+): Promise<string> {
   if (manifest.type !== "api") {
     return "";
   }
-  const [, ...others] = await keyOrigins(slug, manifest);
+  const [, ...others] = await keyOrigins(apps, slug, manifest);
   return others.length === 0 ? "" : `\n${alsoAt(requestedAs(slug), others)}\n`;
 }

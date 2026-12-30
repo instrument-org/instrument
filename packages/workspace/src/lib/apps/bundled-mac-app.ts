@@ -1,0 +1,29 @@
+import { APP_NAME } from "@instrument-org/shared";
+
+import { macAppNamed } from "../mac-apps/bundled-apps";
+import { type MacAppDefinition } from "../mac-apps/tool";
+import { type AppManifest } from "./manifest";
+
+/**
+ * The Mac app an app's manifest runs the bundled server of, whatever the
+ * app's own slug: what decides the gate on its tools (`mac-app.ts`), so an
+ * app of any name pointed at Mail is held to Mail's.
+ */
+export function bundledMacApp(
+  manifest: AppManifest,
+): MacAppDefinition | undefined {
+  return manifest.type === "mcp-local" && manifest.runtime === "bundled"
+    ? macAppNamed(manifest.package)
+    : undefined;
+}
+
+/**
+ * What a connection macOS refuses says of `app`: the permission the app
+ * needs, which is controlling a Mac app reached through its scripts and
+ * access to the data of one reached through the helper.
+ */
+export function macosRefusalError(app: MacAppDefinition): string {
+  return app.through === "helper"
+    ? `${APP_NAME} needs access to ${app.name}.`
+    : `${APP_NAME} needs permission to control ${app.name}.`;
+}

@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
@@ -48,6 +49,7 @@ export function SignInButton({
   canSignInHere,
   fix,
   first = "external",
+  isDefault = false,
   label = "Sign in",
   onCancel,
   onCopyLink,
@@ -65,6 +67,8 @@ export function SignInButton({
   first?: SignInDestination;
   /** Hands the sign-in to Instrument, from the menu where there is no room for a button of its own. */
   fix?: (() => void) | undefined;
+  /** Whether it is its dialog's filled button, which Return presses. */
+  isDefault?: boolean;
   label?: string;
   onCancel: () => void;
   /**
@@ -120,6 +124,7 @@ export function SignInButton({
       </DropdownMenuItem>
     ),
   };
+  const SignIn = isDefault ? DefaultButton : Button;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       {waiting ? (
@@ -139,7 +144,7 @@ export function SignInButton({
         </Button>
       ) : null}
       <ButtonGroup className={cn(size === "compact" && "rounded-[7px]")}>
-        <Button
+        <SignIn
           className={ink}
           disabled={off}
           onClick={() => {
@@ -149,7 +154,7 @@ export function SignInButton({
           variant={variant}
         >
           {label}
-        </Button>
+        </SignIn>
         {hasMenu ? (
           <DropdownMenu
             onOpenChange={(open) => {

@@ -1,17 +1,30 @@
+import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
-import { thisDevice } from "../../lib/chat/asks";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { recordAction } from "../../lib/actions/log";
-import { appSettings, undoSettingChanges } from "../../lib/setting-changes";
+import { TypedError } from "../../lib/errors";
+import { changesTo } from "../../lib/live-changes";
+import {
+  appSettings,
+  canSetBackHere,
+  undoSettingChanges,
+} from "../../lib/setting-changes";
+import {
+  setSuggestsNextMessage,
+  suggestsNextMessage,
+} from "../../lib/settings/suggest-next-message";
+import { WORKSPACE_SETTINGS } from "../../lib/settings/workspace-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
-import { base } from "../base";
+import { base, toORPCError } from "../base";
+import { distinct, liveRead } from "../live-read";
 
 /**
  * Takes back what a turn's `settings` commands did, from its card's entries:
- * each setting goes back to what it held before, but for one changed since. A
- * setting is one computer's, so a card from another undoes nothing here.
+ * each setting goes back to what it held before, but for one changed since.
+ * The app's settings are one computer's, so a card from another with any of
+ * them undoes nothing here (`canSetBackHere`).
  */
 const undoChanges = base
   .input(
@@ -24,11 +37,13 @@ const undoChanges = base
     }),
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
-  .handler(async ({ input }) => {
-    if (input.device !== thisDevice()) {
+  .handler(async ({ context, input }) => {
+    const ids = input.changes.map(({ id }) => id);
+    if (!canSetBackHere(ids, input.device)) {
       return { skipped: input.changes.length, undone: 0 };
     }
     const { undoneChanges, ...outcome } = await undoSettingChanges(
+      context.services.preferences,
       input.changes,
     );
     // Recorded before the card is marked, which can fail with the settings
@@ -48,20 +63,60 @@ const undoChanges = base
 
 /**
  * Each setting's value now, by id, for a card to tell what still stands, or
- * null where the card's changes were made on another computer.
+ * null where what the card changed is another computer's.
  */
 const values = base
-  .input(z.object({ device: DeviceIdSchema.optional() }))
+  .input(
+    z.object({
+      device: DeviceIdSchema.optional(),
+      /** The settings the card changed. */
+      ids: z.array(z.string()),
+    }),
+  )
   .output(z.record(z.string(), z.string()).nullable())
-  .handler(async ({ input }) =>
-    input.device === thisDevice()
+  .handler(async ({ context, input }) =>
+    canSetBackHere(input.ids, input.device)
       ? Object.fromEntries(
-          (await appSettings().list()).map((each) => [
-            each.id,
-            each.value.value,
-          ]),
+          (await appSettings(context.services.preferences).list()).map(
+            (each) => [each.id, each.value.value],
+          ),
         )
       : null,
   );
 
-export const settings = { undoChanges, values };
+/** Whether chats offer a next message, on every computer sharing the workspace. */
+const liveSuggestNextMessage = base
+  .output(eventIterator(z.boolean()))
+  .handler(async function* ({ signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [changesTo("setting.changed", signal)],
+        read: suggestsNextMessage,
+      }),
+    );
+  });
+
+const setSuggestNextMessage = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(async ({ errors, input }) => {
+    try {
+      await setSuggestsNextMessage(input.enabled);
+    } catch (error) {
+      throw toORPCError(
+        new TypedError.Storage("The setting was not saved", { cause: error }),
+        errors,
+      );
+    }
+    recordAction({
+      kind: "setting",
+      name: WORKSPACE_SETTINGS["suggest-next-message"].title,
+      value: input.enabled ? "On" : "Off",
+    });
+  });
+
+export const settings = {
+  live: { suggestNextMessage: liveSuggestNextMessage },
+  setSuggestNextMessage,
+  undoChanges,
+  values,
+};

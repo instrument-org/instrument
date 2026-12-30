@@ -1,9 +1,7 @@
 import { ActionLog, actionLog, actionsDir } from "../../lib/actions/log";
 import { type Action, type HistoryAction } from "../../lib/actions/schema";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { type PersonData } from "../../lib/person-data";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 /**
  * What the person did, without its time, as a test states it: anything but
@@ -18,18 +16,31 @@ export type RecordedAction =
 
 const history: HistoryAction[] = [];
 
+/** The app's history, as {@link recordActions} left it. */
+export const RECORDED_HISTORY: Pick<PersonData, "readPersonHistory"> = {
+  readPersonHistory: ({ limit, since, until }) =>
+    Promise.resolve(
+      history
+        .filter((each) => {
+          const at = Date.parse(each.at);
+          return at >= since && at <= until;
+        })
+        .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
+        .slice(0, limit),
+    ),
+};
+
 /**
  * Records what the person did the way the app does, each at its own time:
- * pages and files opened and files downloaded in a history the workspace's
- * config reads (`readPersonHistory`), everything else in the running
- * workspace's action log.
+ * pages and files opened and files downloaded in the history
+ * {@link RECORDED_HISTORY} reads, everything else in the running workspace's
+ * action log.
  */
 export function recordActions(actions: [at: number, RecordedAction][]) {
   let now = 0;
-  const log = new ActionLog(
-    actionsDir(getWorkspaceConfig().workspaceMachineDir),
-    { now: () => now },
-  );
+  const log = new ActionLog(actionsDir(workspacePlaces().workspaceMachineDir), {
+    now: () => now,
+  });
   for (const [at, action] of actions) {
     now = at;
     if (
@@ -44,17 +55,6 @@ export function recordActions(actions: [at: number, RecordedAction][]) {
     }
   }
   log.close();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    readPersonHistory: ({ limit, since, until }) =>
-      history
-        .filter((each) => {
-          const at = Date.parse(each.at);
-          return at >= since && at <= until;
-        })
-        .toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))
-        .slice(0, limit),
-  });
 }
 
 /** Forgets everything `recordActions` recorded. */

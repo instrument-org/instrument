@@ -1,24 +1,33 @@
 /**
  * The bash worker: runs the just-bash interpreter, its filesystem and every
- * command that only does host work, off the thread that paints the window. In
- * the app it is an Electron utility process, so running out of memory here ends
- * this process and not the app; tests and scripts run it as a worker thread.
- * See `client.ts` for the main-thread half.
+ * command that only does host work, off the workspace host's thread, which
+ * every chat's turn shares. In the app it is an Electron utility process, so
+ * running out of memory here ends this process and not the host; tests and
+ * scripts run it as a worker thread. See `client.ts` for the half on the
+ * host's thread.
  */
 import { type CaptureContext } from "@instrument-org/shared";
-import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
+import {
+  processContext,
+  STACK_FRAME_LIMIT,
+} from "@instrument-org/shared/exceptions";
+import {
+  onMessagePortMessage,
+  postMessagePortMessage,
+  type SupportedMessagePort,
+} from "@orpc/client/message-port";
 import { defineCommand, latin1FromBytes } from "just-bash";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { parentPort } from "node:worker_threads";
+import { type MessagePort, parentPort } from "node:worker_threads";
+import { pick } from "radashi";
 
-import { type WorkspaceConfig } from "../../types";
 import {
   type ChannelReply,
   type ChannelRequest,
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
 import { createLocalBashEnv } from "../create-bash-env";
-import { type AppCommandGate, setAppCommandGate } from "../apps/command-gate";
+import { type AppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
 import { setMadeFolderForwarder } from "../chat/grants";
 import { setOriginalForwarder } from "../chat/turn-originals";
@@ -29,6 +38,7 @@ import { handChat, handDeletedChats } from "../record-folders";
 import { keepRecordsOnMain } from "../records/chat-records";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
+import { spillLargeOutput } from "../shell-output-spill";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
 import { trustSystemCertificates } from "../system-certificates";
 import {
@@ -37,13 +47,20 @@ import {
   type ProxyRoute,
 } from "../system-proxy";
 import { lookUpNativeCommandProxy } from "../native-env";
-import { setWorkspaceConfig } from "../workspace-config";
+import { installPlaces, type WorkspacePlaces } from "../workspace-places";
+import { installProgramsWithoutSandbox } from "../native-sandbox/programs-without-sandbox";
+import { installReporter } from "../reporter";
+import { writeOwnWorkFile } from "../work-dir";
+import { installFileChecks } from "../workspace-files";
+import { followTimeZone } from "../workspace-host/main-state/time-zone";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
 import { setSetupTouchForwarder } from "../setup-changes";
 import {
   fromWireError,
   type FromWorker,
+  GRANTED_PORT_ARGUMENT,
+  type ShellPortGrant,
   toWireError,
   toWireResult,
   type ToWorker,
@@ -52,15 +69,35 @@ import {
   type WorkerConfig,
 } from "./protocol";
 
+/**
+ * A channel the worker hears its client on and answers it on: the one to
+ * whoever started it, or a port main granted it (`ShellPortGrant`).
+ */
+interface WorkerChannel {
+  on(
+    listener: (
+      message: ShellPortGrant | ToWorker,
+      ports: readonly SupportedMessagePort[],
+    ) => void,
+  ): void;
+  postMessage(message: FromWorker): void;
+}
+
 // As many frames as the event the main process builds keeps.
 Error.stackTraceLimit = STACK_FRAME_LIMIT;
 
-const port = parentPort ?? utilityProcessPort();
-if (!port) {
+const parent = parentPort ? threadChannel(parentPort) : utilityProcessChannel();
+if (!parent) {
   throw new Error(
     "The bash worker entry must run in a worker thread or a utility process.",
   );
 }
+/** Whether the worker's client is in the workspace's host process, at the end of a port main grants. */
+const waitsForPort = process.argv.includes(GRANTED_PORT_ARGUMENT);
+/** Where the worker's client is, once known: whoever started it, or the port main granted. */
+let channel: undefined | WorkerChannel = waitsForPort ? undefined : parent;
+/** What the worker told its client before main granted the port to it. */
+const held: FromWorker[] = [];
 keepRecordsOnMain();
 // What it downloads itself, such as LibreOffice. A trust list is per process.
 trustSystemCertificates({ info: () => undefined, warn: console.warn });
@@ -100,10 +137,10 @@ const appCommandRequests = new Map<
   (gate: AppCommandGate | undefined) => void
 >();
 let nextAppCommandRequestId = 0;
-/** Writes waiting on main to keep what they replace, by request. */
+/** Writes waiting on the host to keep what they replace, by request. */
 const keepRequests = new Map<number, (answer: KeptAnswer) => void>();
 let nextKeepRequestId = 0;
-/** Folders commands made, waiting on main to grant them, by request. */
+/** Folders commands made, waiting on the host to grant them, by request. */
 const madeFolderRequests = new Map<number, (isGranted: boolean) => void>();
 let nextMadeFolderRequestId = 0;
 
@@ -178,20 +215,22 @@ setProtectionForwarder((asker, folder, programs) => {
 });
 setSubprocessTreeObserver({
   settled: (pid) => {
-    post({ id: currentExec.getStore(), pid, state: "settled", type: "tree" });
+    postTree({
+      id: currentExec.getStore(),
+      pid,
+      state: "settled",
+      type: "tree",
+    });
   },
   started: (pid) => {
-    post({ id: currentExec.getStore(), pid, state: "started", type: "tree" });
+    postTree({
+      id: currentExec.getStore(),
+      pid,
+      state: "started",
+      type: "tree",
+    });
   },
 });
-setAppCommandGate(
-  (name) =>
-    new Promise((resolve) => {
-      const requestId = nextAppCommandRequestId++;
-      appCommandRequests.set(requestId, resolve);
-      post({ name, requestId, type: "app-command" });
-    }),
-);
 setVenvCreator(
   (venv, chatId) =>
     new Promise((resolve) => {
@@ -212,20 +251,32 @@ setPythonEnvironmentBuilder(
 setPythonBaseRefresher(() => {
   post({ type: "python-base-refresh" });
 });
+// A look at a file here says itself how it tells where the file is, so one
+// that asks the process fails rather than take a synced folder for any other.
+installFileChecks(naming("File check", {}));
 
 // The builtin `curl`, where the computer has none of its own, goes through
 // this thread's `fetch` (just-bash hands guarded-fetch the global one while
 // private ranges are allowed), so it follows the system proxy as main's
 // `fetch` does, and the computer's `curl` asks these routes for its own. The worker cannot call
 // Electron, so each origin's route is asked of main, which keeps them.
-const proxyRouteRequests = new Map<number, (route: ProxyRoute) => void>();
+const proxyRouteRequests = new Map<
+  number,
+  (route: ProxyRoute | undefined) => void
+>();
 let nextProxyRouteRequestId = 0;
 installProxyDispatcher({
   routes: createProxyRoutes({
     lookUp: (origin) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         const requestId = nextProxyRouteRequestId++;
-        proxyRouteRequests.set(requestId, resolve);
+        proxyRouteRequests.set(requestId, (route) => {
+          if (route === undefined) {
+            reject(new Error("The system's proxy could not be read"));
+          } else {
+            resolve(route);
+          }
+        });
         post({ origin, requestId, type: "proxy-route" });
       }),
   }),
@@ -233,7 +284,29 @@ installProxyDispatcher({
 // Native programs the shell starts take the same proxy in their environment.
 lookUpNativeCommandProxy();
 
-port.on("message", (message: ToWorker) => {
+parent.on((message, ports) => {
+  if (message.type === "shell-port") {
+    const [granted] = ports;
+    if (granted) {
+      channel = grantedChannel(granted);
+      channel.on(hear);
+      for (const waiting of held.splice(0)) {
+        channel.postMessage(waiting);
+      }
+    }
+    return;
+  }
+  onMessage(message);
+});
+
+/** A message on a granted port; only whoever started the worker grants one. */
+function hear(message: ShellPortGrant | ToWorker) {
+  if (message.type !== "shell-port") {
+    onMessage(message);
+  }
+}
+
+function onMessage(message: ToWorker) {
   switch (message.type) {
     case "abort": {
       runs.get(message.id)?.abort();
@@ -302,15 +375,55 @@ port.on("message", (message: ToWorker) => {
       return;
     }
   }
-});
+}
+
+/** The channel of a worker thread, which gets a granted port as its message's `port`. */
+function threadChannel(port: MessagePort): WorkerChannel {
+  return {
+    on: (listener) => {
+      port.on("message", (message: ShellPortGrant | ToWorker) => {
+        const granted =
+          message.type === "shell-port" ? message.port : undefined;
+        listener(message, granted ? [granted] : []);
+      });
+    },
+    postMessage: (message) => {
+      port.postMessage(message);
+    },
+  };
+}
+
+/** The channel of a port main granted: Electron's `MessagePortMain` here, or Node's in a thread. */
+function grantedChannel(port: SupportedMessagePort): WorkerChannel {
+  return {
+    on: (listener) => {
+      onMessagePortMessage(port, (message: ToWorker) => {
+        listener(message, []);
+      });
+      // Both kinds of port hold their messages until started.
+      if (isStartable(port)) {
+        port.start();
+      }
+    },
+    postMessage: (message) => {
+      postMessagePortMessage(port, message);
+    },
+  };
+}
+
+function isStartable(
+  port: SupportedMessagePort,
+): port is SupportedMessagePort & { start(): void } {
+  return "start" in port && typeof port.start === "function";
+}
 
 /**
- * The port to main where this is an Electron utility process. Such a process
+ * The channel to main where this is an Electron utility process. Such a process
  * runs Electron's helper program, whose path is not one the shell's `node`,
  * its sandbox or the folder rules know, so it takes the app's own, which main
  * passes as the one argument.
  */
-function utilityProcessPort() {
+function utilityProcessChannel(): undefined | WorkerChannel {
   if (!("parentPort" in process) || !process.parentPort) {
     return undefined;
   }
@@ -327,13 +440,19 @@ function utilityProcessPort() {
   }
   // Electron's; its type is in electron.d.ts, which this package does not load.
   const electronPort = process.parentPort as {
-    on(event: "message", listener: (event: { data: ToWorker }) => void): void;
+    on(
+      event: "message",
+      listener: (event: {
+        data: ShellPortGrant | ToWorker;
+        ports?: SupportedMessagePort[];
+      }) => void,
+    ): void;
     postMessage(message: FromWorker): void;
   };
   return {
-    on: (event: "message", listener: (message: ToWorker) => void) => {
-      electronPort.on(event, ({ data }) => {
-        listener(data);
+    on: (listener) => {
+      electronPort.on("message", ({ data, ports }) => {
+        listener(data, ports ?? []);
       });
     },
     postMessage: (message: FromWorker) => {
@@ -343,11 +462,31 @@ function utilityProcessPort() {
 }
 
 function captureException(error: unknown, context?: CaptureContext) {
-  post({ context, error: toWireError(error), type: "capture-exception" });
+  post({
+    context: { ...context, process: processContext("bash-worker") },
+    error: toWireError(error),
+    type: "capture-exception",
+  });
 }
 
 function post(message: FromWorker) {
-  port?.postMessage(message);
+  if (channel) {
+    channel.postMessage(message);
+  } else {
+    held.push(message);
+  }
+}
+
+/**
+ * Tells the client of a process tree started or settled, and main too
+ * where the client is in the host: main forked this process, so it hears
+ * the tree even once the host has died, and ends it then.
+ */
+function postTree(message: Extract<FromWorker, { type: "tree" }>) {
+  post(message);
+  if (waitsForPort) {
+    parent?.postMessage(message);
+  }
 }
 
 async function runExec({
@@ -360,22 +499,36 @@ async function runExec({
   deletedChats,
   path: searchPath,
   projects,
+  spillTo,
   stream,
+  timeZone,
 }: Extract<ToWorker, { type: "exec" }>) {
   const controller = new AbortController();
   runs.set(id, controller);
   // Sent as each new row appears, so a command that moves to the background
   // reports what it started before it finishes.
-  const commandRuns: CommandRuns = new CommandRuns(() => {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+  const reportRuns = () =>
+    post({
+      id,
+      rows: commandRuns.rows(),
+      type: "ran",
+      usedPaths: commandRuns.usedPaths(),
+    });
+  const commandRuns: CommandRuns = new CommandRuns(reportRuns);
+  // One workspace per process on main, so the latest places are the only ones.
+  installPlaces(workerPlaces(config));
+  installProgramsWithoutSandbox({
+    programsWithoutSandbox: () => config.programsWithoutSandbox,
   });
-  // One config per process on main, so the latest snapshot is the only one.
-  setWorkspaceConfig(workerConfig(config));
-  // A worker's environment is a copy taken when it started, which is during
-  // boot, before the login shell's PATH reaches main.
+  // What the commands run here report goes to the client.
+  installReporter(captureException);
+  // A worker's environment is a copy of main's, whose PATH is the one the
+  // app was launched with, so the PATH programs run with comes with each
+  // command.
   if (searchPath !== undefined) {
     process.env.PATH = searchPath;
   }
+  followTimeZone(timeZone);
   // Main keeps the folder index current as it makes and trashes chats, so
   // the chat comes resolved with the command rather than read here, where a
   // copy of the index would miss a chat made since.
@@ -389,6 +542,7 @@ async function runExec({
       projects,
       answerScript: (request, signal, from) =>
         answerOnMain({ from, id, request, signal }),
+      askAppCommandGate: (name) => askAppCommandGateOnMain(id, name),
       standIn: (name) => standIn(id, name),
     });
     const run = () =>
@@ -398,10 +552,16 @@ async function runExec({
     const result = await currentExec.run(id, () =>
       stream ? withShellOutputSink((text) => sendChunk(id, text), run) : run(),
     );
-    post({ id, rows: commandRuns.rows(), type: "ran" });
-    post({ id, result: toWireResult(result), type: "result" });
+    const sent =
+      spillTo === undefined
+        ? result
+        : await spillLargeOutput(result, (output) =>
+            writeOwnWorkFile(spillTo, output),
+          );
+    reportRuns();
+    post({ id, result: toWireResult(sent), type: "result" });
   } catch (error) {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+    reportRuns();
     post({ error: toWireError(error), id, type: "error" });
   } finally {
     runs.delete(id);
@@ -452,6 +612,15 @@ function answerOnMain({
   });
 }
 
+/** Whether a program may run yet (`appCommandGate`), which the apps of the exec's services say. */
+function askAppCommandGateOnMain(id: number, name: string) {
+  return new Promise<AppCommandGate | undefined>((resolve) => {
+    const requestId = nextAppCommandRequestId++;
+    appCommandRequests.set(requestId, resolve);
+    post({ id, name, requestId, type: "app-command" });
+  });
+}
+
 /** A command that runs on the main thread, with this call's argv, cwd, env and stdin. */
 function standIn(id: number, name: string) {
   return defineCommand(
@@ -490,21 +659,23 @@ function standIn(id: number, name: string) {
   );
 }
 
-function workerConfig({
-  schedulesChats,
-  ...data
-}: WorkerConfig): WorkspaceConfig {
-  const available: Partial<WorkspaceConfig> = {
-    ...data,
-    captureException,
-    mayScheduleChats: () => schedulesChats,
-  };
-  // `as`, because this is not a whole config: every other key is a function
-  // or live object on the main thread, reached only by the commands proxied
-  // there. A read that gets here anyway names the key instead of returning
-  // undefined into code that assumes it is set. `then` reads as absent so the
-  // config is not mistaken for a promise, and a key the worker is sent reads
-  // as absent when it was, since an optional one left unset never arrives.
+function workerPlaces(data: WorkerConfig): WorkspacePlaces {
+  // `as`, because these are not all the places: the device's id, the
+  // database's file and the rest are for code on the main thread.
+  return naming(
+    "Workspace place",
+    pick(data, WORKER_CONFIG_KEYS),
+  ) as WorkspacePlaces;
+}
+
+/**
+ * `available`, where a read of a key the worker is not sent throws and names
+ * it (as a `what`) instead of returning undefined into code that assumes it
+ * is set. `then` reads as absent so the value is not mistaken for a promise,
+ * and a key the worker is sent reads as absent when it was, since an optional
+ * one left unset never arrives.
+ */
+function naming<T extends object>(what: string, available: T): T {
   const sent = new Set<string>(WORKER_CONFIG_KEYS);
   return new Proxy(available, {
     get(target, key): unknown {
@@ -516,9 +687,7 @@ function workerConfig({
       ) {
         return Reflect.get(target, key);
       }
-      throw new Error(
-        `Workspace config "${key}" is not available in the bash worker.`,
-      );
+      throw new Error(`${what} "${key}" is not available in the bash worker.`);
     },
-  }) as WorkspaceConfig;
+  });
 }

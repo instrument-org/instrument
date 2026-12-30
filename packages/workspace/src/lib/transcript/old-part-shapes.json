@@ -1,6 +1,16 @@
 [
   {
     "data": {
+      "cards": [
+        { "for": "page", "target": "tab_a1", "title": "Sign in to Shopify" }
+      ]
+    },
+    "note": "as written on 2026-12-28",
+    "reads": "data-closedCards",
+    "type": "data-closedCards"
+  },
+  {
+    "data": {
       "questions": [
         {
           "ask": "prt_01M0000000000000000000000A",
@@ -164,6 +174,24 @@
       ]
     },
     "note": "as written on 2026-11-06",
+    "reads": "data-browserStatus",
+    "type": "data-browserStatus"
+  },
+  {
+    "data": {
+      "status": "tabs",
+      "tabs": [
+        {
+          "cpuPercent": 20,
+          "id": "t1",
+          "memoryMb": 300,
+          "onScreen": true,
+          "sharedWith": ["t2"],
+          "url": "https://example.com"
+        }
+      ]
+    },
+    "note": "with what each page cost, as written from 2026-10-23",
     "reads": "data-browserStatus",
     "type": "data-browserStatus"
   },
@@ -585,6 +613,27 @@
   },
   {
     "data": {
+      "action": "Compose draft",
+      "messages": [
+        {
+          "body": "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
+          "card": {
+            "fence": 0,
+            "messageId": "msg_01M0000000000000000000000R",
+            "partId": "prt_01M0000000000000000000000R"
+          },
+          "kind": "email",
+          "subject": "Moving Thursday's walkthrough to Friday",
+          "to": "Dana Whitfield <dana@whitfield.studio>"
+        }
+      ]
+    },
+    "note": "as written on 2026-12-29",
+    "reads": "data-messageAction",
+    "type": "data-messageAction"
+  },
+  {
+    "data": {
       "projects": [
         {
           "emoji": "📚",
@@ -899,5 +948,13 @@
     "note": "as written on 2026-12-28",
     "reads": "data-startedFromChat",
     "type": "data-startedFromChat"
+  },
+  {
+    "data": {
+      "question": "Leave out the pretzels?"
+    },
+    "note": "as written on 2026-12-28",
+    "reads": "data-replyQuestion",
+    "type": "data-replyQuestion"
   }
 ]

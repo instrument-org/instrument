@@ -1,17 +1,13 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { publisher } from "../../rpc/publisher";
 import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere, accountLabel } from "./account";
 import { type SignInEnd } from "./connection";
+import { serviceNamesAccount } from "./manifest";
 import { catalogEntryForApp } from "./catalog";
-import {
-  otherAppsOfService,
-  serviceNamesAccount,
-  unnamedToAsk,
-} from "./service-siblings";
+import { otherAppsOfService, unnamedToAsk } from "./service-siblings";
 import { loadApp } from "./store";
-import { maySuggestApp } from "./suggestion";
-import { getWorkspaceConfig } from "../workspace-config";
 import { signsInDirectly, webInsteadUrl } from "./site";
 
 type AppEventPayload = Omit<
@@ -29,20 +25,27 @@ export type AppEvent =
 
 /**
  * Says an app changed: its setup, its connection, its key. Every list of
- * apps reads again (`app.updated`), and, given what the user did, the chat
- * hears it under the app's own name (`app.event`), so the two can never be
- * published apart. The name is read before anything is said, so call this
- * before an app's folder goes to the trash.
+ * apps reads again (`app.updated`). For what the user did, `appChanged`
+ * says this and tells the chat.
+ */
+export function appListChanged(): void {
+  publisher.publish("app.updated", null);
+}
+
+/**
+ * Says what the user did to an app: every list of apps reads again
+ * (`appListChanged`), and the chat hears it under the app's own name
+ * (`app.event`), so the two can never be published apart. The name is read
+ * before anything is said, so call this before an app's folder goes to the
+ * trash.
  */
 export async function appChanged(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
-  happened?: Happened,
+  happened: Happened,
 ): Promise<void> {
-  publisher.publish("app.updated", null);
-  if (!happened) {
-    return;
-  }
-  const event = await appEventOf(slug, happened);
+  appListChanged();
+  const event = await appEventOf(apps, slug, happened);
   publisher.publish("app.event", event);
   // The person signed in to a plan, or let a key go further, and not to the app.
   const did =
@@ -50,7 +53,7 @@ export async function appChanged(
       ? PERSON_DID[happened.event]
       : undefined;
   if (did) {
-    recordAction({ did, kind: "app", name: event.name });
+    recordAction({ did, kind: "app", name: event.name, slug: event.slug });
   }
 }
 
@@ -77,6 +80,7 @@ type Happened = {
 
 /** What the chat is told of something the user did to an app, in the app's own name and account. */
 export async function appEventOf(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   happened: Happened,
 ): Promise<AppEventPayload> {
@@ -92,9 +96,7 @@ export async function appEventOf(
   }
   const manifest = app?.manifest;
   const recorded =
-    manifest === undefined
-      ? undefined
-      : await getWorkspaceConfig().apps.connections.get(slug);
+    manifest === undefined ? undefined : await apps.connections.get(slug);
   const connection = happened.event === "connected" ? recorded : undefined;
   // A connected app is told as whom it is signed in, any other by the name
   // it goes by.
@@ -116,12 +118,13 @@ export async function appEventOf(
   const unnamedSiblings =
     service === undefined
       ? []
-      : await unnamedToAsk(await otherAppsOfService(slug, service));
+      : await unnamedToAsk(apps, await otherAppsOfService(slug, service));
   return {
     ...(account === undefined ? {} : { account }),
     ...(manifest?.type === "api" ? { api: true as const } : {}),
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
+    ...(connection?.looksSignedIn ? { looksSignedIn: true as const } : {}),
     name: app?.name ?? slug,
     ...(happened.event === "connected" &&
     manifest !== undefined &&
@@ -133,12 +136,6 @@ export async function appEventOf(
     ...(signedInFrom === undefined ? {} : { signedInFrom }),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     slug,
-    ...(happened.event === "connected" &&
-    happened.plan === undefined &&
-    app !== undefined &&
-    (await maySuggestApp(app))
-      ? { suggest: true as const }
-      : {}),
     ...(unnamedSiblings.length === 0 ? {} : { unnamedSiblings }),
     // A web app is worked on its own site, which the chat is told.
     ...(manifest?.type === "web" ? { web: manifest.url } : {}),

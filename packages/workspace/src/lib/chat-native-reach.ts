@@ -2,7 +2,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { heldNativeReach, type NativeReach } from "./native-sandbox";
 import { nativeReachFor } from "./permissions/chat-rules";
 import { sessionLayout } from "./session-layout";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * What a native command the app starts for a chat is held to: the reach of
@@ -17,7 +17,7 @@ export async function chatNativeReach(
   if (held) {
     return held;
   }
-  if (!getWorkspaceConfig().nativeSandbox) {
+  if (!workspacePlaces().nativeSandbox) {
     return undefined;
   }
   const layout = await sessionLayout({ chatId });

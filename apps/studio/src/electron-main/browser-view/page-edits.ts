@@ -1,7 +1,7 @@
 import { PAGE_EDIT_CHANNEL } from "@/shared/browser-guest-channels";
-import { lastBrowserAgentActivity } from "@instrument-org/workspace/electron";
 import { type Input, ipcMain, type WebContents } from "electron";
 
+import { lastAgentWork } from "./agent-work";
 import { personJustUsedTab, USER_INPUT_WINDOW_MS } from "./external-app-links";
 import { type GuestRecord, guests } from "./guest-registry";
 import { log } from "./log";
@@ -77,7 +77,7 @@ export function listenForPageEdits() {
     }
     const targetId = record.entry?.targetId;
     const agentAt =
-      targetId === undefined ? undefined : lastBrowserAgentActivity(targetId);
+      targetId === undefined ? undefined : lastAgentWork(targetId);
     if (isPersonEdit(record, agentAt)) {
       notePersonEdit(record, "page");
     }

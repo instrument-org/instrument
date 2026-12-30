@@ -30,8 +30,8 @@ const pageTab = (t, { on = false, rule = false } = {}) =>
 const groupNameChip = (name) =>
   `<span class="flex min-w-0 shrink items-center pr-2 pl-1"><span class="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${name}</span></span>`;
 
-/** What closes a side's top: "panel" (the side panel toggle), "close" (×, a split side), "none" (the side panel shows) or finished HTML. */
-const sideEnd = (end) => (end === "panel" ? bareGlyph("sidebar-simple", { cls: "-scale-x-100" }) : end === "close" ? bareGlyph("x") : end === "none" ? "" : end);
+/** What closes a side's top: "panel" (the side panel toggle), "close" (the gripper and ×, a split side), "none" (the side panel shows) or finished HTML. */
+const sideEnd = (end) => (end === "panel" ? bareGlyph("sidebar-simple", { cls: "-scale-x-100" }) : end === "close" ? `<div class="flex shrink-0 items-center gap-0.5">${sideGripper}${bareGlyph("x")}</div>` : end === "none" ? "" : end);
 
 /**
  * The 40px strip over a side's pages (tab-strip.tsx): `toggle` the sidebar toggle at
@@ -288,7 +288,7 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true, .
       { icon: "puzzle-piece", label: "Extensions", sub: true },
       "rule",
       { icon: "device-mobile", label: "View As", sub: true },
-      { icon: "arrow-clockwise", label: "Hard Reload" },
+      { icon: "arrow-clockwise", label: "Hard Reload", keys: "⇧⌘R" },
       { icon: "terminal-window", label: "Developer Tools" },
     ],
     { left, top, ...at, w: 224 },
@@ -298,7 +298,7 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true, .
         [
           { icon: "star", label: "Bookmark This Tab…", keys: "⌘D" },
           { icon: `<span class="w-4"></span>`, label: "Bookmark All Tabs…", keys: "⇧⌘D" },
-          { label: "Show Bookmarks Bar" },
+          { icon: `<span class="w-4"></span>`, label: "Show Bookmarks Bar" },
           { icon: "bookmarks", label: "Bookmark Manager", keys: "⌥⌘B" },
           "rule",
           { icon: "folder-simple", label: "Competitors", sub: true },

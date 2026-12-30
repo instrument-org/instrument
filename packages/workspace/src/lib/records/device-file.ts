@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { watchDevices } from "../synced-store/watch-devices";
+import { windowsPowerShell } from "../windows-system-program";
 import { type DeviceId, DeviceIdSchema } from "./device-id";
 
 /**
@@ -200,6 +201,19 @@ function isDeviceInUse(file: DeviceFile, now = Date.now()): boolean {
 }
 
 /**
+ * Whether a computer whose own files are here may still use the workspace:
+ * its `seenAt` is within `DEVICE_IN_USE_MS`, or its `device.json` is not
+ * here yet or says nothing of when.
+ */
+export async function mayDeviceBeInUse(
+  place: { device: DeviceId; devicesDir: string },
+  now = Date.now(),
+): Promise<boolean> {
+  const seenAt = Date.parse((await readDeviceFile(place))?.seenAt ?? "");
+  return Number.isNaN(seenAt) || now - seenAt <= DEVICE_IN_USE_MS;
+}
+
+/**
  * Every device using the workspace (`isDeviceInUse`) with its file, in the
  * order of their folders' names. A device whose file is not there yet or
  * cannot be read is left out.
@@ -352,10 +366,14 @@ export async function readComputerName(
 ): Promise<string> {
   if (platform === "darwin") {
     try {
-      const { stdout } = await run("scutil", ["--get", "ComputerName"], {
-        encoding: "utf8",
-        timeout: 5000,
-      });
+      const { stdout } = await run(
+        "/usr/sbin/scutil",
+        ["--get", "ComputerName"],
+        {
+          encoding: "utf8",
+          timeout: 5000,
+        },
+      );
       const name = stdout.trim();
       if (name !== "") {
         return name;
@@ -432,7 +450,7 @@ export async function readComputerForm(
 ): Promise<ComputerForm | undefined> {
   try {
     if (platform === "darwin") {
-      const { stdout } = await run("pmset", ["-g", "batt"], {
+      const { stdout } = await run("/usr/bin/pmset", ["-g", "batt"], {
         encoding: "utf8",
         timeout: 5000,
       });
@@ -440,7 +458,7 @@ export async function readComputerForm(
     }
     if (platform === "win32") {
       const { stdout } = await run(
-        "powershell.exe",
+        windowsPowerShell(),
         [
           "-NoProfile",
           "-NonInteractive",

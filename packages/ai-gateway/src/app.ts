@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import { logger } from "hono/logger";
 
 import { PROVIDERS_PATH } from "./constants";
-import { createAuthMiddleware } from "./lib/auth-middleware";
 import { gatewayErrorHandler } from "./lib/error-handler";
 import { providerApp } from "./routes/provider";
 import { type AIGatewayEnv } from "./types";
@@ -14,8 +13,6 @@ app.onError(gatewayErrorHandler);
 if (process.env.NODE_ENV === "development") {
   app.use(logger());
 }
-
-app.use("*", createAuthMiddleware());
 
 app.route(PROVIDERS_PATH, providerApp);
 

@@ -10,6 +10,7 @@ import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type DeviceAnswer, type DeviceAsk } from "../schemas/device-ask";
 import { TypedError } from "./errors";
+import { isChatDeleted } from "./record-folders";
 import { isArriving } from "./records/arriving";
 import {
   type ChatRecords,
@@ -104,11 +105,13 @@ export namespace ChatWrites {
    * A user message sent while a turn may be running, under an id minted as it
    * is written, and answered with that id. Messages are ordered by id, and
    * getting one ready takes a while: a reply whose request read the history
-   * meanwhile would sort after a message it never saw.
+   * meanwhile would sort after a message it never saw. An edit's message goes
+   * in as the ones it takes the place of (`replaces`) go out, in one write.
    */
   export function sendMessage(
     message: SessionMessage.UserWithParts,
     chatId: ChatId,
+    replaces?: { edited: StoreId.Message; messages: StoreId.Message[] },
   ): ResultAsync<SessionMessage.UserWithParts, TypedError.Storage> {
     return records(chatId).andThen((writing) => {
       const id = StoreId.newMessageId();
@@ -122,7 +125,10 @@ export namespace ChatWrites {
           }),
         ),
       };
-      return wrote(writing.appendMessageWithParts(chatId, sent), sent);
+      return wrote(
+        writing.appendMessageWithParts(chatId, sent, replaces),
+        sent,
+      );
     });
   }
 
@@ -338,17 +344,22 @@ export namespace ChatWrites {
 /**
  * The records this process writes. A process with none in place cannot hold
  * a chat at all, which every caller here is told rather than left to assume:
- * what used to be the store's answer is now nobody's.
+ * what used to be the store's answer is now nobody's. A deleted chat takes
+ * nothing until it is put back (`delete-chat.ts`), as one whose folder is
+ * gone takes nothing.
  */
 function records(chatId: ChatId): ResultAsync<ChatRecords, TypedError.Storage> {
   const writing = writingChatRecords();
-  return writing
-    ? okAsync(writing)
-    : errAsync(
-        new TypedError.Storage(
-          `No records are in place to write chat ${chatId} to`,
-        ),
-      );
+  if (!writing) {
+    return errAsync(
+      new TypedError.Storage(
+        `No records are in place to write chat ${chatId} to`,
+      ),
+    );
+  }
+  return isChatDeleted(chatId)
+    ? errAsync(new TypedError.Storage(`Chat ${chatId} is deleted`))
+    : okAsync(writing);
 }
 
 /** An append waited for, answering with what was written. */

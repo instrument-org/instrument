@@ -4,6 +4,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
+  noteMovesAhead,
+  readMovesAhead,
   registerStoredPaths,
   rewriteStoredPaths,
   type StoredPathRewrite,
@@ -327,6 +329,38 @@ describe("a draft's context", () => {
       `- ${JSON.stringify(outside)}`,
     );
   });
+});
+
+it("notes moves ahead over a list a power cut left damaged", () => {
+  write(path.join(machine.path, "stored-path-moves.json"), "\0".repeat(64));
+
+  expect(noteMovesAhead(machine.path, [move()])).toEqual([]);
+
+  expect(readMovesAhead(machine.path, [])).toEqual([move()]);
+});
+
+it("writes a folder rule where a noted rename went, with a folder made at the old name since, and leaves one whose noted move was never made", () => {
+  const [taxes, garden] = [at("Taxes"), at("Garden")];
+  fs.mkdirSync(at("Old taxes"), { recursive: true });
+  fs.mkdirSync(taxes);
+  fs.mkdirSync(garden);
+  const rule = (folder: string) => ({ level: "never", path: folder });
+  write(
+    permissionsFile(),
+    JSON.stringify({ folders: [rule(taxes), rule(garden)] }),
+  );
+  noteMovesAhead(machine.path, [
+    { from: taxes, to: at("Old taxes") },
+    { from: garden, to: at("Yard") },
+  ]);
+
+  rewriteStoredPaths({
+    machineDir: machine.path,
+    moves: [],
+    rootDir: workspace.path,
+  });
+
+  expect(permissions().folders).toEqual([rule(at("Old taxes")), rule(garden)]);
 });
 
 describe("the stores the app registers", () => {

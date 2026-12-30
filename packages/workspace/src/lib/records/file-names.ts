@@ -27,6 +27,11 @@ export function logStem(device: DeviceId, generation: number): string {
   return generation === 1 ? device : `${device}.${generation}`;
 }
 
+/** The device whose log a stem names. */
+export function deviceOfStem(stem: string): string {
+  return stem.split(".")[0] ?? stem;
+}
+
 export function logFileName(
   session: StoreId.Session,
   device: DeviceId,
@@ -51,7 +56,7 @@ export type RecordFileName =
   | { copy?: string; device: DeviceId; kind: "settings" };
 
 /** What a sync engine adds to a name it keeps two versions under. */
-export const COPY_PATTERN = [
+const COPY_PATTERN = [
   " [0-9]+",
   " \\([^)]*\\)",
   "-[^.]+",

@@ -40,7 +40,7 @@ export function UnmadeVideoCard({
 }) {
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const { data: videoModels } = useQuery(
-    rpcClient.gateway.videoModels.live.list.experimental_liveOptions(),
+    rpcClient.workspace.videoModels.live.list.experimental_liveOptions(),
   );
   const signIns = useOptionalPlanSignIns();
   const { disabled } = useGrokPlan();

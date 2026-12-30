@@ -55,7 +55,8 @@ describe.runIf(process.platform !== "win32")("setupBinDirectory", () => {
 
     await expect(setupBinDirectory()).resolves.toBe(binDir());
 
-    expect(process.env.PATH?.split(path.delimiter)[0]).toBe(binDir());
+    // Main's own PATH stays as it was launched with.
+    expect(process.env.PATH).toBe(originalPath);
     // An entry that already exists is routine, not an exception report.
     expect(captureServerException).not.toHaveBeenCalled();
   });
@@ -69,7 +70,6 @@ describe.runIf(process.platform !== "win32")("setupBinDirectory", () => {
 
     expect(rm).not.toHaveBeenCalled();
     expect(symlink).not.toHaveBeenCalled();
-    expect(process.env.PATH?.split(path.delimiter)[0]).toBe(binDir());
   });
 
   it.each([
@@ -109,7 +109,6 @@ describe.runIf(process.platform !== "win32")("setupBinDirectory", () => {
 
     await expect(setupBinDirectory()).resolves.toBe(binDir());
 
-    expect(process.env.PATH?.split(path.delimiter)[0]).toBe(binDir());
     expect(captureServerException).toHaveBeenCalledWith(failure);
   });
 });

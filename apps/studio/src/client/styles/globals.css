@@ -1057,7 +1057,7 @@ body {
      fence's own `code` is the block's business, and `not-prose` opts out here
      as it does from Typography. */
   code:not(:where(pre code, .not-prose *)) {
-    padding: 0.125em 0.25em;
+    padding: 0 0.25em;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius) - 2px);
     background-color: var(--muted);
@@ -1385,8 +1385,8 @@ body {
   initial-value: 0px;
 }
 
-/* Scroll-driven edge fades for a scroll area, `scroll-fade-y` down and
-   `scroll-fade-x` across. The mask's stops are registered as animatable
+/* Scroll-driven edge fades for a scroll area, `scroll-fade-y` down,
+   `scroll-fade-x` across and `scroll-fade-b` at the bottom alone. The mask's stops are registered as animatable
    lengths and driven by the element's own scroll timeline, so the start fade
    appears only once scrolled in and the end fade clears at the end. Registering
    the stops via @property is what makes them interpolate.
@@ -1515,6 +1515,26 @@ body {
     animation-range:
       0 var(--scroll-fade-size),
       calc(100% - var(--scroll-fade-size)) 100%;
+  }
+}
+
+/* The bottom edge alone, for a scroller with something held at its top, such
+   as a sticky heading, which a top fade would dim. */
+@utility scroll-fade-b {
+  --scroll-fade-size: 1.5rem;
+
+  &[data-overflow-y] {
+    mask-image: linear-gradient(
+      to bottom,
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    animation-name: scroll-fade-reveal-bottom;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - var(--scroll-fade-size)) 100%;
   }
 }
 
@@ -1709,8 +1729,8 @@ body {
   border-radius: var(--radius-xl);
   background: #ffffff;
   box-shadow:
-    0 1px 2px rgb(28 25 23 / 0.05),
-    0 6px 16px -8px rgb(28 25 23 / 0.1);
+    0 1px 2px rgb(28 25 23 / 0.04),
+    0 6px 16px -8px rgb(28 25 23 / 0.07);
   &:where(.dark, .dark *) {
     border-color: rgb(255 255 255 / 0.07);
     background:
@@ -1718,9 +1738,8 @@ body {
         border-box,
       var(--background);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
-      0 1px 2px rgb(0 0 0 / 0.24),
-      0 6px 16px -8px rgb(0 0 0 / 0.5);
+      0 1px 2px rgb(0 0 0 / 0.16),
+      0 6px 16px -8px rgb(0 0 0 / 0.3);
   }
 }
 
@@ -2811,8 +2830,8 @@ code[data-stream-frame=""] {
   }
 }
 
-/* A question card's choices beside the detail of the one on show, which share
-   one shade. Opaque, so a table's held first column covers what scrolls under
+/* A question card's choices beside the detail of the one on show, whose row and
+   detail share one shade. Opaque, so a table's held first column covers what scrolls under
    it, and mixed from the box's own fill (`chat-box`). */
 .question-beside {
   --question-shade: color-mix(in oklab, var(--foreground) 5%, #ffffff);
@@ -3969,9 +3988,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   vertical-align: -0.1em;
 }
 
-/* A revised message's new words. Where a pointer hovers, the card rests on
-   the clean text and tints them only while it is pointed at or while Show
-   Changes is on; where none does, they are always tinted. */
+/* A revised message's new words, tinted until Hide Changes is picked. */
 .message-edit {
   border-radius: 0.25em;
   background-color: color-mix(in oklab, var(--brand-500) 12%, transparent);
@@ -3983,10 +4000,8 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   background-color: color-mix(in oklab, var(--brand-400) 20%, transparent);
 }
 
-@media (hover: hover) {
-  .message-edits:not(:hover, [data-changes="shown"]) .message-edit {
-    background-color: transparent;
-  }
+.message-edits[data-changes="hidden"] .message-edit {
+  background-color: transparent;
 }
 
 /* An options table's rules are the text's own color, thinned: fainter
@@ -4100,4 +4115,55 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   [data-slot="picture-card"]
   > :last-child:not(:first-child) {
   display: none;
+}
+
+/* While another window has the keyboard (`useMarkInactiveWindow`), the
+   window's controls fade: the sidebar, the side panel, the tabs behind and the
+   toolbars (`window-controls`). What the window is showing keeps its strength,
+   so it can be read from another window: the tab up, its group's row, the
+   address, and everything under them. Only ink fades, so a mark in a color of
+   its own (a chat waiting on the person, an unread dot, a site's icon) stands
+   out as before. */
+:root {
+  --full-foreground: var(--foreground);
+  --full-muted-foreground: var(--muted-foreground);
+  --full-faint-foreground: var(--faint-foreground);
+}
+
+[data-window-inactive]
+  :is(
+    .window-controls,
+    nav[aria-label="Tab groups"],
+    aside[aria-label="Side Panel"]
+  ) {
+  --foreground: color-mix(in oklab, var(--full-foreground) 72%, transparent);
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--full-muted-foreground) 72%,
+    transparent
+  );
+  --faint-foreground: color-mix(
+    in oklab,
+    var(--full-faint-foreground) 72%,
+    transparent
+  );
+  color: var(--foreground);
+}
+
+[data-window-inactive]
+  :is(
+    [role="tab"][aria-selected="true"],
+    [data-address-field],
+    nav[aria-label="Tab groups"] [data-up]
+  ) {
+  --foreground: var(--full-foreground);
+  --muted-foreground: var(--full-muted-foreground);
+  --faint-foreground: var(--full-faint-foreground);
+  color: var(--foreground);
+}
+
+/* The group up, its card laid flat and gray. */
+[data-window-inactive] nav[aria-label="Tab groups"] [data-up] {
+  background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+  box-shadow: none;
 }

@@ -1,21 +1,34 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
-import { askedWorkOn } from "../../lib/chat/running-on";
+import {
+  askedWorkOn,
+  chatsWorkedInHere,
+  type WorkForElsewhere,
+  workForElsewhere,
+} from "../../lib/chat/running-on";
+import { recordChanges } from "../../lib/record-changes";
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
 import {
   DEVICE_MODELS_FILE_NAME,
   ListedModelSchema,
 } from "../../lib/records/device-models-file";
+import {
+  DEVICE_NOTICES_FILE_NAME,
+  DeviceNoticeFromSchema,
+  noticesFromOtherDevices,
+} from "../../lib/records/device-notices-file";
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
+import { isPhoneInUse } from "../../lib/records/in-use-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const WorkspaceDeviceSchema = z.object({
   device: z.string(),
@@ -49,7 +62,7 @@ const WorkspaceDeviceSchema = z.object({
  */
 const REREAD_EVERY_MS = 60_000;
 
-/** Fires whenever a device's `device.json`, `status.json` or `models.json` changes, and once a minute, until `signal`. */
+/** Fires whenever a device's `device.json`, `status.json`, `models.json` or `notices.json` changes, and once a minute, until `signal`. */
 async function* deviceChanges(
   devicesDir: string,
   signal: AbortSignal | undefined,
@@ -66,7 +79,8 @@ async function* deviceChanges(
     isOurs: (name) =>
       name === DEVICE_FILE_NAME ||
       name === DEVICE_STATUS_FILE_NAME ||
-      name === DEVICE_MODELS_FILE_NAME,
+      name === DEVICE_MODELS_FILE_NAME ||
+      name === DEVICE_NOTICES_FILE_NAME,
     onChange: fire,
     // A watch that fails leaves the timer to catch up.
     onError: () => undefined,
@@ -103,9 +117,9 @@ async function* deviceChanges(
  */
 const live = base
   .output(eventIterator(WorkspaceDeviceSchema.array()))
-  .handler(async function* ({ context, signal }) {
+  .handler(async function* ({ signal }) {
     const { devicesDir } = runningDevicesFolder();
-    const device = context.workspaceConfig.deviceId;
+    const device = workspacePlaces().deviceId;
     yield* distinct(
       liveRead({
         changes: [deviceChanges(devicesDir, signal)],
@@ -163,27 +177,115 @@ const AskedWorkSchema = z.object({
 const running = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(eventIterator(AskedWorkSchema.array()))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     const { devicesDir } = runningDevicesFolder();
     yield* distinct(
       liveRead({
         changes: [deviceChanges(devicesDir, signal)],
         read: async () =>
-          (await askedWorkOn(input.device)).map(({ at, ...rest }) => ({
-            at: at.getTime(),
-            ...rest,
-          })),
+          (await askedWorkOn(context.services.workspace, input.device)).map(
+            ({ at, ...rest }) => ({
+              at: at.getTime(),
+              ...rest,
+            }),
+          ),
       }),
     );
   });
 
-/** Whether another of the person's computers says they are using it now. */
-const inUseElsewhere = base.output(z.boolean()).handler(async ({ context }) => {
+const WorkForElsewhereSchema = z.object({
+  chatId: ChatIdSchema,
+  from: z.string(),
+  kind: z.enum(["task", "turn"]),
+  sessionId: StoreId.SessionSchema,
+  title: z.string().optional(),
+  waitingFor: z.string().optional(),
+});
+
+/**
+ * What this computer runs for the person's other devices
+ * (`workForElsewhere`), for the card at the sidebar's foot. The chats
+ * worked in lately are read once, and then each chat alone as it changes.
+ */
+const workHere = base
+  .output(eventIterator(WorkForElsewhereSchema.array()))
+  .handler(async function* ({ context, signal }) {
+    const { workspace } = context.services;
+    const work = new Map<ChatId, WorkForElsewhere[]>();
+    const readChat = async (chatId: ChatId) => {
+      const found = await workForElsewhere(workspace, chatId);
+      if (found.length > 0) {
+        work.set(chatId, found);
+      } else {
+        work.delete(chatId);
+      }
+    };
+    // Subscribed before the first read, so nothing that lands during it is missed.
+    const changes = recordChanges(signal, {
+      keep: ({ kind }) => kind !== "messages" && kind !== "state",
+      live: false,
+    });
+    yield* distinct(
+      (async function* () {
+        for (const chatId of await chatsWorkedInHere(workspace)) {
+          await readChat(chatId);
+        }
+        yield [...work.values()].flat();
+        for await (const batch of changes) {
+          for (const chatId of new Set(batch.map(({ id }) => id))) {
+            await readChat(chatId);
+          }
+          yield [...work.values()].flat();
+        }
+      })(),
+    );
+  });
+
+/**
+ * What the chats of the person's other computers tell them, while it is
+ * fresh (`device-notices-file.ts`), for the computer they are using to show.
+ */
+const notices = base
+  .output(eventIterator(DeviceNoticeFromSchema.array()))
+  .handler(async function* ({ signal }) {
+    const { devicesDir } = runningDevicesFolder();
+    const device = workspacePlaces().deviceId;
+    yield* distinct(
+      liveRead({
+        changes: [deviceChanges(devicesDir, signal)],
+        read: () => noticesFromOtherDevices({ device, devicesDir }),
+      }),
+    );
+  });
+
+/**
+ * Whether another of the person's computers says they are using it now and
+ * shows them this one's notices.
+ */
+const inUseElsewhere = base.output(z.boolean()).handler(async () => {
   const { devicesDir } = runningDevicesFolder();
-  const device = context.workspaceConfig.deviceId;
+  const device = workspacePlaces().deviceId;
   return (await listWorkspaceDevices({ device, devicesDir })).some(
-    ({ state, thisDevice }) => !thisDevice && state?.inUse === true,
+    ({ state, thisDevice }) =>
+      !thisDevice && state?.inUse === true && state.showsNotices,
   );
 });
 
-export const devices = { inUseElsewhere, live, running };
+/**
+ * Whether the person has the app open on a phone or an iPad while another of
+ * theirs could be told (`in-use-file.ts`).
+ */
+const phoneInUse = base
+  .output(z.boolean())
+  .handler(() =>
+    isPhoneInUse({ devicesDir: runningDevicesFolder().devicesDir }),
+  );
+
+export const devices = {
+  inUseElsewhere,
+  live,
+  notices,
+  phoneInUse,
+  running,
+  workHere,
+};

@@ -42,7 +42,7 @@ export function AppCapabilities({
   slug: string;
 }) {
   const tools = useQuery({
-    ...rpcClient.apps.inspect.queryOptions({ input: { slug } }),
+    ...rpcClient.workspace.apps.inspect.queryOptions({ input: { slug } }),
     gcTime: KEPT_MS,
     staleTime: KEPT_MS,
   });

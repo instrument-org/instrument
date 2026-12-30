@@ -5,12 +5,12 @@ import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { featuresByModelId } from "../get-model-features";
 import { apiURL } from "../providers/api-url";
 import { getProviderMetadata } from "../providers/metadata";
 import { setProviderAuthHeaders } from "../providers/set-auth-headers";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 const ModelSchema = z.object({
   description: z.string().optional(),
@@ -27,13 +27,7 @@ const ModelSchema = z.object({
   version: z.string(),
 });
 
-// Entries are read one at a time, so one Google lists without a field this
-// needs (a media model with no `supportedGenerationMethods`) is left out
-// instead of failing the whole list.
-const GoogleModelsResponseSchema = z.object({
-  models: z.array(z.unknown()),
-  nextPageToken: z.string().optional(),
-});
+const PageSchema = z.object({ nextPageToken: z.string().optional() });
 
 type MinimalProviderConfig = Pick<
   AIGatewayProviderConfig.Type,
@@ -53,14 +47,19 @@ const GOOGLE_MODELS_MAX_PAGES = 100;
 
 export function fetchAndParseGoogleModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(async function* () {
-    const models = yield* await fetchAllGoogleModels(config);
+    const listed = yield* await fetchAllGoogleModels(config);
     const metadata = getProviderMetadata(config.type);
 
     const author = config.type;
-    return Result.ok(
-      models.map((model) => {
+    return readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ModelSchema,
+      toModel: (model) => {
         const providerId = AIGatewayModel.ProviderIdSchema.parse(model.name);
         let canonicalModelId = AIGatewayModel.CanonicalIdSchema.parse(
           model.name,
@@ -91,8 +90,8 @@ export function fetchAndParseGoogleModels(
           },
           config,
         );
-      }),
-    );
+      },
+    });
   });
 }
 
@@ -123,7 +122,7 @@ export function fetchGoogleModels(
 
 function fetchAllGoogleModels(config: MinimalProviderConfig) {
   return Result.gen(async function* () {
-    const allModels = [];
+    const allModels: unknown[] = [];
     let pageToken: string | undefined;
 
     for (let page = 0; page < GOOGLE_MODELS_MAX_PAGES; page++) {
@@ -132,28 +131,15 @@ function fetchAllGoogleModels(config: MinimalProviderConfig) {
         pageToken,
       });
 
-      const parsed = yield* Result.try(
-        () => GoogleModelsResponseSchema.parse(data),
-        (error) =>
-          new TypedError.Parse(
-            `Failed to validate models from ${config.type}`,
-            { cause: error },
-          ),
-      );
+      allModels.push(...(yield* listedModels(data, "models", config)));
 
-      allModels.push(
-        ...parsed.models.flatMap((entry) => {
-          const model = ModelSchema.safeParse(entry);
-          return model.success ? [model.data] : [];
-        }),
-      );
-
+      const { nextPageToken } = PageSchema.safeParse(data).data ?? {};
       // A token that has not moved is the same page again, so following it
       // asks for the models already collected for the rest of the session.
-      if (!parsed.nextPageToken || parsed.nextPageToken === pageToken) {
+      if (!nextPageToken || nextPageToken === pageToken) {
         break;
       }
-      pageToken = parsed.nextPageToken;
+      pageToken = nextPageToken;
     }
 
     return Result.ok(allModels);

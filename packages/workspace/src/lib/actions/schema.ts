@@ -216,12 +216,18 @@ const LOGGED = [
     kind: z.literal("chat"),
     title: z.string(),
   }),
-  /** A sign-in to a connected app that went through or failed, a disconnect, or the app removed, by the app's name. */
+  /**
+   * A sign-in to a connected app that went through or failed, a disconnect,
+   * or the app removed, by the app's name, and by its slug, which says which
+   * account of the service it was. One from before the slug was recorded has
+   * the name alone.
+   */
   z.object({
     at: At,
     did: z.enum(["disconnected", "removed", "sign-in failed", "signed in"]),
     kind: z.literal("app"),
     name: z.string(),
+    slug: z.string().optional(),
   }),
   /**
    * An account the app runs on, by the provider's name ("ChatGPT", or the
@@ -286,7 +292,7 @@ const LOGGED = [
 /**
  * One line of the action log. Pages and files opened and files downloaded
  * are not among them: the app's history and its download list keep them
- * (`readPersonHistory` on the workspace's config), and the readers put them
+ * (`PersonData.readPersonHistory`), and the readers put them
  * together. The permissions answered before the log kept them are read from
  * the chats' permissions as well.
  */

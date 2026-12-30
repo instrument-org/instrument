@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
@@ -44,6 +45,8 @@ export function TaskEventNote({
           !event.stoppedBy &&
           event.status === "done" &&
           (event.needs?.length ?? 0) > 0;
+        // On an error, or cut off at a limit it can be sent on from.
+        const cutShort = event.status === "error" || event.resumable === true;
         return (
           <ChatLine
             icon={
@@ -53,28 +56,32 @@ export function TaskEventNote({
                 <LaptopIcon />
               ) : waiting || event.status === "unstarted" ? (
                 <HourglassIcon />
+              ) : cutShort ? (
+                <StopCircleIcon />
               ) : (
                 <CheckCircleIcon />
               )
             }
             key={event.sessionId}
           >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span>
                 {event.stoppedBy === "app"
-                  ? "Interrupted when the app closed: "
+                  ? event.restarted
+                    ? `Interrupted when ${APP_NAME} ran into a problem: `
+                    : "Interrupted when the app closed: "
                   : event.stoppedBy === "person"
                     ? "You stopped: "
                     : elsewhere !== undefined
                       ? elsewhere
-                      : event.status === "error"
-                        ? "Stopped: "
-                        : event.status === "overdue"
-                          ? "Still working: "
-                          : event.status === "unstarted"
-                            ? "Not started: "
-                            : waiting
-                              ? "Waiting on you: "
+                      : event.status === "overdue"
+                        ? "Still working: "
+                        : event.status === "unstarted"
+                          ? "Not started: "
+                          : waiting
+                            ? "Waiting on you: "
+                            : cutShort
+                              ? "Stopped: "
                               : "Finished: "}
                 {event.title}
                 {/* Past tense on purpose: the note is written once, and what was

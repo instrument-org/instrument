@@ -1,0 +1,399 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { MessageChannel } from "node:worker_threads";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  attachOf,
+  eventsOf,
+  judgingBy,
+  whenDestroyedOf,
+} from "../../../test/helpers/browser-events";
+import { openTargetSession } from "../../../logic/server/routes/cdp-bridge";
+import { WorkDirSchema } from "../../../schemas/paths";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+} from "../../../types";
+import { type AbsolutePath } from "../../../schemas/paths";
+import { DocumentChangedError } from "../../document-changed-error";
+import { createSnapshot } from "../../snapshot";
+import { buildWorkspaceFsLayout } from "../../workspace-fs-layout";
+import { overPort, serveOnPort } from "../link";
+import { mainStateOf } from "../main-state";
+import { browserStateOf } from "../main-state/browser";
+import { rethrowWireErrors, throwWireErrors } from "../wire-error";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
+import { mainClientOver, mainLinkOver, servicesFromMain } from ".";
+import { serveMain } from "./serve-main";
+import { type HostServices, type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
+
+const channels: MessageChannel[] = [];
+afterEach(() => {
+  for (const { port1, port2 } of channels.splice(0)) {
+    port1.close();
+    port2.close();
+  }
+});
+
+const targetId = BrowserTargetIdSchema.parse("tab_00000000018888888888888888");
+const otherTarget = BrowserTargetIdSchema.parse(
+  "tab_00000000019999999999999999",
+);
+const partitionDir = path.resolve("/profiles/one") as AbsolutePath;
+
+/** The chat's work folder, spelled as an absolute path is on this platform. */
+const TASK = path.resolve("/Users/me/Tasks/t1");
+const own = pathToFileURL(path.join(TASK, "output", "page.html")).href;
+
+/** Main's browser, with one guest, noting what reached it. */
+function makeMain() {
+  const told: unknown[] = [];
+  const guest = { url: own };
+  const listeners = {
+    destroyed: new Set<() => void>(),
+    emit: undefined as
+      | undefined
+      | ((method: string, params: unknown, frameSession?: string) => void),
+    detach: undefined as undefined | (() => void),
+    title: undefined as undefined | (() => void),
+    stopped: 0,
+  };
+  const send = vi.fn(
+    (_target: BrowserTargetId, method: string, params: unknown) =>
+      Promise.resolve({ method, params, result: { value: "page text" } }),
+  );
+  const listen: Parameters<typeof eventsOf>[0] = (
+    _target,
+    onDetach,
+    onEvent,
+    onTitle,
+  ) => {
+    listeners.detach = onDetach;
+    listeners.emit = onEvent;
+    listeners.title = onTitle;
+    return () => {
+      listeners.stopped += 1;
+    };
+  };
+  const browser: BrowserConfig = {
+    contentBlocking: (targets, blocking) =>
+      Promise.resolve({
+        task: blocking ?? targets.length > 0,
+        workspace: true,
+      }),
+    attach: attachOf(listen, () => guest.url),
+    events: eventsOf(listen),
+    getLoadedDocumentUrl: (target) =>
+      Promise.resolve(target === targetId ? guest.url : undefined),
+    getTargetAddress: (target) =>
+      target === targetId ? `${guest.url}#moved` : undefined,
+    getTargetMeta: (target) => (target === targetId ? { partitionDir } : null),
+    hasNoWindow: false,
+    humanCheck: (target) =>
+      Promise.resolve(
+        target === targetId
+          ? { reason: "challenge", url: guest.url }
+          : undefined,
+      ),
+    humanCheckPassed: (target, check) =>
+      Promise.resolve(target === targetId && check.url === guest.url),
+    isGuestAsleep: (target) => target === targetId,
+    listTargets: () =>
+      Promise.resolve([
+        { id: targetId, title: "Page", type: "page", url: guest.url },
+      ]),
+    memoryLevel: () => Promise.resolve("low"),
+    pageLayout: () =>
+      Promise.resolve({
+        width: 1280,
+        zoom: 0.8,
+        zoomedBy: "agent",
+      }),
+    pageSight: (target) => ({ drawn: target === targetId, leftAloneAt: 0 }),
+    personInputAt: (target) => (target === targetId ? 1_700_000 : undefined),
+    sendCommand: judgingBy(() => guest.url, send),
+    setAgentFileRoots: (target, attachment, roots) => {
+      told.push({ setAgentFileRoots: [target, attachment, roots] });
+      return Promise.resolve();
+    },
+    tabSound: (_target, muted) =>
+      Promise.resolve({ state: muted === true ? "muted" : "playing" }),
+    tabsWithSoundNews: () => [targetId],
+    takeTabSoundNews: () => Promise.resolve(["startedMuted"]),
+    whenTargetDestroyed: whenDestroyedOf((_target, listener) => {
+      listeners.destroyed.add(listener);
+      return () => listeners.destroyed.delete(listener);
+    }),
+    zoomOutForAgent: () => Promise.resolve(0.8),
+  };
+  const main = standInMain({
+    browser,
+    telemetry: {
+      captureException: (error) => {
+        told.push({ captured: error });
+      },
+    },
+  });
+  return { browser, main, guest, listeners, send, told };
+}
+
+/** The host's browser, reaching main's over a node MessageChannel, with its copy of main's state. */
+function linked(main: HostServices, { hasWindow = true } = {}) {
+  const channel = new MessageChannel();
+  channels.push(channel);
+  serveOnPort(
+    serveMain(mainServicesOf(main)),
+    channel.port2,
+    {},
+    {
+      interceptors: [throwWireErrors],
+    },
+  );
+  const { client } = overPort(channel.port1, {
+    interceptors: [rethrowWireErrors],
+  });
+  const state = createSnapshot<MainState>("Main's state");
+  state.set({
+    ...mainStateOf(main),
+    ...browserStateOf(main, [targetId, otherTarget]),
+  });
+  const host = servicesFromMain({
+    main: mainClientOver(mainLinkOver(client, () => undefined)),
+    modelCaches: NOOP_MODEL_CACHES,
+    start: {
+      canAnswerTabAsks: hasWindow,
+      hasCamera: hasWindow,
+      hasPersonHistory: hasWindow,
+      hasWindow,
+    },
+    state,
+  });
+  return { host: host.browser, state };
+}
+
+/** Each event of `events` until it ends. */
+async function heard(events: AsyncIterable<BrowserEvent>) {
+  const items: BrowserEvent[] = [];
+  for await (const event of events) {
+    items.push(event);
+  }
+  return items;
+}
+
+describe("the in-app browser across a port", () => {
+  it("answers each call as main does", async () => {
+    const { browser, main, guest, told } = makeMain();
+    const { host } = linked(main);
+
+    for (const [asked, inProcess] of [
+      [
+        host.contentBlocking([targetId], false),
+        browser.contentBlocking([targetId], false),
+      ],
+      [host.contentBlocking([]), browser.contentBlocking([])],
+      [
+        host.getLoadedDocumentUrl(targetId),
+        browser.getLoadedDocumentUrl(targetId),
+      ],
+      [
+        host.getLoadedDocumentUrl(otherTarget),
+        browser.getLoadedDocumentUrl(otherTarget),
+      ],
+      [host.humanCheck?.(targetId), browser.humanCheck?.(targetId)],
+      [host.humanCheck?.(otherTarget), browser.humanCheck?.(otherTarget)],
+      [
+        host.humanCheckPassed?.(targetId, { documentId: 3, url: guest.url }),
+        browser.humanCheckPassed?.(targetId, { documentId: 3, url: guest.url }),
+      ],
+      [host.listTargets(), browser.listTargets()],
+      [host.memoryLevel?.(), browser.memoryLevel?.()],
+      [host.pageLayout?.(targetId), browser.pageLayout?.(targetId)],
+      [host.tabSound(targetId), browser.tabSound(targetId)],
+      [host.tabSound(targetId, true), browser.tabSound(targetId, true)],
+      [host.takeTabSoundNews(targetId), browser.takeTabSoundNews(targetId)],
+      [host.zoomOutForAgent?.(targetId), browser.zoomOutForAgent?.(targetId)],
+      [
+        host.sendCommand(targetId, "Runtime.evaluate", { expression: "1" }),
+        browser.sendCommand(targetId, "Runtime.evaluate", { expression: "1" }),
+      ],
+    ] as const) {
+      expect(await asked).toEqual(await inProcess);
+    }
+
+    await host.setAgentFileRoots(targetId, "agent", [TASK]);
+    expect(told).toEqual([{ setAgentFileRoots: [targetId, "agent", [TASK]] }]);
+  });
+
+  it("streams what a guest tells an attached agent, each event with its document, until the debugger lets go", async () => {
+    const { main, guest, listeners } = makeMain();
+    const { host } = linked(main);
+
+    const events = await host.attach(
+      targetId,
+      "agent",
+      new AbortController().signal,
+    );
+    const items = heard(events);
+    listeners.emit?.("Page.loadEventFired", { timestamp: 1 });
+    guest.url = "https://example.com/next";
+    listeners.emit?.("Runtime.bindingCalled", { name: "b" }, "frame-1");
+    listeners.title?.();
+    listeners.detach?.();
+
+    expect(await items).toEqual([
+      {
+        document: { url: own },
+        method: "Page.loadEventFired",
+        params: { timestamp: 1 },
+        type: "cdp",
+      },
+      {
+        document: { url: "https://example.com/next" },
+        frameSession: "frame-1",
+        method: "Runtime.bindingCalled",
+        params: { name: "b" },
+        type: "cdp",
+      },
+      { type: "title" },
+      { type: "detached" },
+    ]);
+  });
+
+  it("ends a guest's events when their signal aborts, and main stops hearing them", async () => {
+    const { main, listeners } = makeMain();
+    const { host } = linked(main);
+    const stop = new AbortController();
+
+    const events = (await host.events(targetId, stop.signal))[
+      Symbol.asyncIterator
+    ]();
+    const first = events.next();
+    listeners.emit?.("Page.loadEventFired", {});
+    await expect(first).resolves.toEqual({
+      done: false,
+      value: { method: "Page.loadEventFired", params: {}, type: "cdp" },
+    });
+    expect(listeners.stopped).toBe(0);
+    const next = events.next();
+    stop.abort();
+
+    await expect(next).resolves.toEqual({ done: true, value: undefined });
+    await expect.poll(() => listeners.stopped).toBe(1);
+
+    // Asked for with its signal aborted already, they end at once.
+    await expect(
+      heard(await host.events(targetId, stop.signal)),
+    ).resolves.toEqual([]);
+  });
+
+  it("settles once main's guest is destroyed, and never once its signal aborts first", async () => {
+    const { main, listeners } = makeMain();
+    const { host } = linked(main);
+
+    const destroyed = host.whenTargetDestroyed(
+      targetId,
+      new AbortController().signal,
+    );
+    await expect.poll(() => listeners.destroyed.size).toBe(1);
+    for (const listener of listeners.destroyed) {
+      listener();
+    }
+    await expect(destroyed).resolves.toBeUndefined();
+
+    const stop = new AbortController();
+    let settled = false;
+    host.whenTargetDestroyed(targetId, stop.signal).then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await expect.poll(() => listeners.destroyed.size).toBe(2);
+    stop.abort();
+    await expect.poll(() => listeners.destroyed.size).toBe(1);
+    const later = host.whenTargetDestroyed(
+      targetId,
+      new AbortController().signal,
+    );
+    await expect.poll(() => listeners.destroyed.size).toBe(2);
+    for (const listener of listeners.destroyed) {
+      listener();
+    }
+    await expect(later).resolves.toBeUndefined();
+    expect(settled).toBe(false);
+  });
+
+  it("refuses a command judged against another document as main does", async () => {
+    const { main, guest } = makeMain();
+    const { host } = linked(main);
+    guest.url = "https://example.com/next";
+
+    const refused = host
+      .sendCommand(targetId, "Runtime.evaluate", {}, undefined, { url: own })
+      .catch((error: unknown) => error);
+
+    const error = await refused;
+    expect(error).toBeInstanceOf(DocumentChangedError);
+    expect(error).toMatchObject({ documentUrl: "https://example.com/next" });
+  });
+
+  it("has the bridge judge a command again once, where main has moved on to another page the agent can read", async () => {
+    const { main, guest, listeners, send } = makeMain();
+    const { host } = linked(main);
+    const sent: unknown[] = [];
+    const session = openTargetSession({
+      onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
+      readLayout: () =>
+        Promise.resolve(
+          buildWorkspaceFsLayout({ chatHostRoot: WorkDirSchema.parse(TASK) }),
+        ),
+      send: (frame) => sent.push(frame),
+      sessionId: "session-1",
+      targetId,
+      browser: host,
+    });
+    session.run({ id: 1, method: "Page.enable", params: {} });
+    await expect.poll(() => sent).toHaveLength(1);
+    guest.url = pathToFileURL(path.join(TASK, "output", "next.html")).href;
+    send.mockClear();
+
+    session.run({
+      id: 2,
+      method: "Runtime.evaluate",
+      params: { expression: "document.title" },
+    });
+
+    await expect
+      .poll(() => sent.find((frame) => (frame as { id?: number }).id === 2))
+      .toMatchObject({ result: { method: "Runtime.evaluate" } });
+    expect(send).toHaveBeenCalledExactlyOnceWith(targetId, "Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(listeners.stopped).toBe(0);
+    session.end();
+    await expect.poll(() => listeners.stopped).toBe(1);
+  });
+
+  it("leaves out what main's browser has only with a window", () => {
+    const { main } = makeMain();
+    const { host } = linked(main, { hasWindow: false });
+
+    expect(host.hasNoWindow).toBe(true);
+    for (const member of [
+      "capture",
+      "humanCheck",
+      "humanCheckPassed",
+      "memoryLevel",
+      "pageLayout",
+      "zoomOutForAgent",
+    ]) {
+      expect(host).not.toHaveProperty(member);
+    }
+  });
+});

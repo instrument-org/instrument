@@ -1,0 +1,116 @@
+diff --git a/packages/just-bash/src/fs/real-fs-utils.test.ts b/packages/just-bash/src/fs/real-fs-utils.test.ts
+--- a/packages/just-bash/src/fs/real-fs-utils.test.ts
++++ b/packages/just-bash/src/fs/real-fs-utils.test.ts
+@@ -464,6 +464,31 @@ describe.skipIf(process.platform === "win32")(
+       expect(validateRealPath(loopPath, canonicalRoot)).toBe(false);
+     });
+ 
++    it.skipIf(process.platform !== "darwin")(
++      "takes a name's composed and decomposed spellings as one, but not a symlink's",
++      () => {
++        const nfc = "caf\u00e9";
++        const nfd = "cafe\u0301";
++        fs.mkdirSync(path.join(root, nfd));
++        fs.writeFileSync(path.join(root, nfd, "a.txt"), "a");
++        fs.symlinkSync("a.txt", path.join(root, nfd, `${nfd}-link`));
++        const resolve = (...names: string[]) =>
++          resolveCanonicalPathNoSymlinks(
++            path.join(root, ...names),
++            root,
++            canonicalRoot,
++          );
++
++        expect(resolve(nfc, "a.txt")).toBe(
++          path.join(canonicalRoot, nfd, "a.txt"),
++        );
++        expect(resolve(nfc, "new.txt")).toBe(
++          path.join(canonicalRoot, nfd, "new.txt"),
++        );
++        expect(resolve(nfc, `${nfc}-link`)).toBeNull();
++      },
++    );
++
+     it("rejects multi-hop symlink/.. chains for both existing and dangling targets", () => {
+       fs.mkdirSync(path.join(root, "d", "sub"), { recursive: true });
+       fs.symlinkSync("..", path.join(root, "d", "up"));
+diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src/fs/real-fs-utils.ts
+--- a/packages/just-bash/src/fs/real-fs-utils.ts
++++ b/packages/just-bash/src/fs/real-fs-utils.ts
+@@ -267,6 +267,17 @@ export function resolveCanonicalPath(
+   }
+ }
+ 
++/**
++ * A path as a case-insensitive platform compares names. macOS also finds a
++ * file by its name composed (NFC) or decomposed (NFD), and `realpath` answers
++ * the one on disk; Windows takes the two as different files.
++ */
++function foldName(path: string): string {
++  return (
++    process.platform === "darwin" ? path.normalize("NFC") : path
++  ).toLowerCase();
++}
++
+ /**
+  * Resolve a real filesystem path to its canonical form, verify it stays
+  * within the sandbox root, AND reject the path if any symlinks were
+@@ -275,8 +286,9 @@ export function resolveCanonicalPath(
+  * Detection: compare the relative path from `root` (unresolved) with the
+  * relative path from `canonicalRoot` (resolved).  A mismatch means a
+  * symlink was followed somewhere in the path (or case-only difference on
+- * macOS/Windows, which is verified by checking each existing component with
+- * `lstatSync` to ensure none is a symlink).
++ * macOS/Windows, or on macOS a name spelled composed on one side and
++ * decomposed on the other, which is verified by checking each existing
++ * component with `lstatSync` to ensure none is a symlink).
+  */
+ export function resolveCanonicalPathNoSymlinks(
+   realPath: string,
+@@ -299,7 +311,7 @@ export function resolveCanonicalPathNoSymlinks(
+       process.platform === "darwin" || process.platform === "win32";
+     if (
+       !isCaseInsensitivePlatform ||
+-      relFromRoot.toLowerCase() !== relFromCanonical.toLowerCase()
++      foldName(relFromRoot) !== foldName(relFromCanonical)
+     ) {
+       return null; // symlink was traversed
+     }
+diff --git a/packages/just-bash/src/shell/glob-accented-names.test.ts b/packages/just-bash/src/shell/glob-accented-names.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/just-bash/src/shell/glob-accented-names.test.ts
+@@ -0,0 +1,14 @@
++import { expect, it } from "vitest";
++import { Bash } from "../Bash.js";
++
++it.skipIf(process.platform !== "darwin")(
++  "matches a name decomposed on disk to a pattern typed composed",
++  async () => {
++    const env = new Bash({
++      cwd: "/w",
++      files: { "/w/cafe\u0301.txt": "", "/w/cafe.txt": "" },
++    });
++    const result = await env.exec("echo caf\u00e9* caf?.*");
++    expect(result.stdout).toBe("cafe\u0301.txt cafe.txt cafe\u0301.txt\n");
++  },
++);
+diff --git a/packages/just-bash/src/shell/glob.ts b/packages/just-bash/src/shell/glob.ts
+--- a/packages/just-bash/src/shell/glob.ts
++++ b/packages/just-bash/src/shell/glob.ts
+@@ -853,9 +853,15 @@ export class GlobExpander {
+   }
+ 
+   /**
+-   * Match a filename against a glob pattern
++   * Match a filename against a glob pattern. On macOS a name decomposed on
++   * disk (NFD) matches a pattern typed composed (NFC), as in bash there.
+    */
+   matchPattern(name: string, pattern: string): boolean {
++    if (typeof process !== "undefined" && process.platform === "darwin") {
++      return this.patternToRegex(pattern.normalize("NFC")).test(
++        name.normalize("NFC"),
++      );
++    }
+     const regex = this.patternToRegex(pattern);
+     return regex.test(name);
+   }

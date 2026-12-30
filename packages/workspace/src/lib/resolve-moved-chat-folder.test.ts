@@ -11,8 +11,11 @@ import { currentEnvironment } from "./environment";
 import { sessionOfChat } from "./record-folders";
 import { recordChatFolderMoves } from "./chats-folder/folder-moves";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 /**
  * Earlier builds kept each chat's work in `Chats/<title>/`, which a launch
@@ -25,11 +28,10 @@ let rootDir: string;
 
 beforeEach(() => {
   // A workspace the person picked, which is where finished work goes.
-  const config = getWorkspaceConfig();
-  rootDir = config.rootDir;
-  setWorkspaceConfig({
-    ...config,
-    outputDir: AbsolutePathSchema.parse(config.rootDir),
+  const places = workspacePlaces();
+  rootDir = places.rootDir;
+  usePlaces({
+    outputDir: AbsolutePathSchema.parse(places.rootDir),
   });
 });
 
@@ -49,7 +51,10 @@ async function chatTold(told: string): Promise<ChatId> {
         agentName: "instrument",
         createdAt,
         environment: {
-          ...(await currentEnvironment(chatId)),
+          ...(await currentEnvironment({
+            models: NO_MODELS,
+            services: createMockServices(NO_APP),
+          })),
           outputFolder: shellPath(path.join(rootDir, "Chats", told)),
         },
         realRole: "user",
@@ -81,7 +86,7 @@ async function movedToFiles(name: string, chat: ChatId | undefined) {
   await fs.writeFile(path.join(rootDir, "Files", name, "test.md"), "made");
   await recordChatFolderMoves({
     moves: [{ ...(chat !== undefined && { chat }), from: name, to: name }],
-    place: { device: getWorkspaceConfig().deviceId, rootDir },
+    place: { device: workspacePlaces().deviceId, rootDir },
   });
 }
 

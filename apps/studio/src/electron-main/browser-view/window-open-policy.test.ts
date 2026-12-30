@@ -126,10 +126,43 @@ describe("guestWindowOpenHandler", () => {
       overrides: { disposition: "foreground-tab" as const, url: "about:blank" },
     },
   ])("allows $name, which the page sends somewhere next", ({ overrides }) => {
-    expect(guestWindowOpenHandler(details(overrides)).action).toBe("allow");
+    expect(
+      guestWindowOpenHandler(details(overrides), { byScript: true }).action,
+    ).toBe("allow");
+  });
+
+  // What a link's opens in the same shape do is in the cases above, and a
+  // window for one, which has no opener, lets a later page exit the app.
+  it.each([
+    { disposition: "foreground-tab" as const },
+    { disposition: "foreground-tab" as const, frameName: "login" },
+    { disposition: "foreground-tab" as const, url: "blob:https://a.test/1f2e" },
+    { features: "width=800", url: "blob:https://a.test/1f2e" },
+  ])("allows what only a script's window.open asks for: %j", (overrides) => {
+    const asked = details(overrides);
+    expect(guestWindowOpenHandler(asked, { byScript: true }).action).toBe(
+      "allow",
+    );
+    expect(guestWindowOpenHandler(asked).action).toBe("deny");
   });
 
   it.each([
+    { disposition: "foreground-tab" as const, features: "noopener" },
+    { disposition: "background-tab" as const },
+    { disposition: "foreground-tab" as const, url: "file:///etc/passwd" },
+    // Shift held as the script opens it.
+    {},
+  ])("denies a script's window.open with %j", (overrides) => {
+    expect(
+      guestWindowOpenHandler(details(overrides), { byScript: true }).action,
+    ).toBe("deny");
+  });
+
+  it.each([
+    {
+      name: "a link to an empty page",
+      overrides: { disposition: "foreground-tab" as const, url: "about:blank" },
+    },
     {
       name: "a Shift-click to an empty page",
       overrides: { url: "about:blank" },
@@ -250,6 +283,12 @@ describe("newTabOpenOf", () => {
         disposition: "background-tab",
         url: "file:///Users/me/site/b.html",
       },
+    },
+    {
+      expected: { background: false, url: "about:blank" },
+      from: "https://example.org/",
+      name: "a link to an empty page",
+      overrides: { disposition: "foreground-tab", url: "about:blank" },
     },
     {
       expected: null,

@@ -2,32 +2,43 @@ import {
   loadWorkspaceFixture,
   seedWorkspace,
 } from "@instrument-org/workspace/fixture-workspaces";
-import {
-  newDeviceId,
-  projectFoldersAdopted,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import {
-  workspaceInAppData,
-  workspaceMachineDir,
-} from "./get-workspace-folder";
+import { captureServerException } from "./capture-server-exception";
+import { workspaceMachineDir } from "./get-workspace-folder";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
+import { readQuitReasons } from "./quit-reasons";
+import { launchUpgrades } from "./upgrade-workspace";
+import {
+  upgradeWorkspace,
+  projectFoldersAdopted,
+} from "@instrument-org/workspace/upgrade";
+import {
+  againOnNextRun,
+  bindHostRun,
+  expectHostRuns,
+  noteHostStarted,
+  stopHost,
+} from "./workspace-host-client";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
 import { beginWorkspaceRun } from "./workspace-run";
-import { readWorkspaceIdentity, writeWorkspaceIdentity } from "./workspaces";
 
-/**
- * The launch's steps over every chat, once a launch before has finished them
- * for the whole workspace: later launches read no chat's folder for them.
- */
+/** The launch's upgrades as main makes them, on a run of the host. */
 
 const userData = vi.hoisted(() => ({ dir: "" }));
+/** Whether a quit is approved. */
+const boot = vi.hoisted(() => ({
+  quitUnderWay: false,
+}));
 
 vi.mock("electron", () => ({
   app: {
@@ -38,12 +49,21 @@ vi.mock("electron", () => ({
 }));
 vi.mock("./electron-logger", () => {
   const log = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
-  return { logger: { ...log, scope: () => log } };
+  return {
+    createScopedLogger: () => log,
+    logger: { ...log, scope: () => log },
+  };
 });
 vi.mock("@/electron-main/lib/notices", () => ({
-  noteChatsLeftBehind: vi.fn(),
+  noteStartedOver: vi.fn(),
 }));
-
+vi.mock("@/electron-main/lib/quit", () => ({
+  isQuitUnderWay: () => boot.quitUnderWay,
+}));
+vi.mock("./capture-server-exception", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./capture-server-exception")>()),
+  captureServerException: vi.fn(),
+}));
 const base = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "upgrade-workspace-")),
 );
@@ -53,7 +73,6 @@ afterAll(() => {
 
 const DEVICE = newDeviceId();
 let rootDir = "";
-let chatDir = "";
 
 beforeAll(async () => {
   const userDataDir = path.join(base, "userdata");
@@ -70,7 +89,6 @@ beforeAll(async () => {
   });
   const launch = resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     userDataDir,
   });
@@ -85,10 +103,6 @@ beforeAll(async () => {
   });
   beginWorkspaceRun({ kind: "placed", workspace: opened });
   rootDir = opened.path;
-  chatDir = path.join(
-    workspaceLayout(rootDir).chatsDir,
-    "red-and-blue-squares",
-  );
   // A project as a build before 3.0 left it.
   fs.mkdirSync(path.join(rootDir, "Projects", "Kitchen"), { recursive: true });
   fs.writeFileSync(
@@ -97,12 +111,27 @@ beforeAll(async () => {
   );
 });
 
-const upgrade = () =>
-  runLaunchUpgrades({
-    deviceId: DEVICE,
-    inAppData: workspaceInAppData(),
-    rootDir,
+const upgrade = () => runLaunchUpgrades({ deviceId: DEVICE, rootDir });
+
+/** A copier whose look through the workspace folder is over. */
+const looked = { lookedOnce: () => Promise.resolve() };
+
+/** Links a started run of the host, numbered `run`, that answers as `client`. */
+async function startRun(
+  run: number,
+  client: (served: HostClient) => HostClient = (served) => served,
+) {
+  const host = hostRunInThisProcess();
+  await bindHostRun({
+    client: client(host.client),
+    closed: host.closed,
+    run,
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
   });
+  noteHostStarted(run);
+  return host;
+}
 
 /** The projects store's lines as this device wrote them. */
 const projectLines = () => {
@@ -133,31 +162,126 @@ it("makes no project of a folder put in Projects/ after", async () => {
   expect(projectLines()).toBe(before);
 });
 
-it("marks the workspace once every chat is on its records and has no settings.json", async () => {
-  await upgrade();
+/** `client`, its procedure at `procedure` answering with `answer`. */
+function answeringAt(
+  client: HostClient,
+  procedure: string,
+  answer: () => Promise<never>,
+): HostClient {
+  const wrap = <T extends object>(node: T, at: string[]): T =>
+    new Proxy(node, {
+      apply: (target, self, args) =>
+        at.join(".") === procedure
+          ? answer()
+          : // `as`: oRPC's client answers every name along a path with a function.
+            Reflect.apply(
+              target as (...args: unknown[]) => unknown,
+              self,
+              args,
+            ),
+      get: (target, key) => {
+        const child: unknown = Reflect.get(target, key);
+        return typeof child === "function" && typeof key === "string"
+          ? wrap(child, [...at, key])
+          : child;
+      },
+    });
+  return wrap(client, []);
+}
 
-  expect(readWorkspaceIdentity(rootDir)).toMatchObject({
-    chatRecordsConverted: true,
-    chatSettingsConverted: true,
-  });
+/** The step that adopts the projects, by its path on the host. */
+const ADOPT = "internal.control.bootMigrations.adoptProjectFolders";
+
+it("makes the upgrades again on the next run where the host ended under one", async () => {
+  let next: Promise<{ close: () => void }> | undefined;
+  // The host crashes under the step, and the supervisor starts the next run.
+  const first = await startRun(2000, (served) =>
+    answeringAt(served, ADOPT, () => {
+      first.close();
+      next = startRun(2001);
+      return Promise.reject(new LinkClosedError());
+    }),
+  );
+  fs.writeFileSync(
+    path.join(rootDir, "Projects", "Kitchen", ".instrument-project"),
+    "prj_KITCHEN\n",
+  );
+  vi.mocked(captureServerException).mockClear();
+  try {
+    await againOnNextRun(() =>
+      upgradeWorkspace(launchUpgrades(DEVICE, rootDir, looked)),
+    );
+  } finally {
+    first.close();
+    (await next)?.close();
+  }
+
+  expect(next).toBeDefined();
+  expect(captureServerException).not.toHaveBeenCalled();
+  expect(fs.readdirSync(path.join(rootDir, "Projects", "Kitchen"))).toEqual([]);
 });
 
-it("reads no chat's folder for them on a launch after", async () => {
-  const settings = path.join(chatDir, "settings.json");
-  fs.writeFileSync(settings, JSON.stringify({ modelURI: "openai/gpt" }));
+it("names the folder's update to a quit only while the projects are being adopted", async () => {
+  /** Whether a quit asked under the step names the update. */
+  const named: boolean[] = [];
+  const host = await startRun(3000, (served) =>
+    answeringAt(served, ADOPT, async () => {
+      const reasons = await readQuitReasons(
+        { byPerson: true },
+        () => undefined,
+      );
+      named.push(reasons.some((reason) => reason.kind === "updating"));
+      throw new Error("the step failed");
+    }),
+  );
+  const adopted = path.join(workspaceMachineDir(), "project-folders.json");
+  const file = fs.readFileSync(adopted);
+  try {
+    // A launch after the one that adopted them, whose step only looks.
+    await upgradeWorkspace(launchUpgrades(DEVICE, rootDir, looked));
+    fs.rmSync(adopted);
+    await upgradeWorkspace(launchUpgrades(DEVICE, rootDir, looked));
+  } finally {
+    fs.writeFileSync(adopted, file);
+    host.close();
+  }
 
-  await upgrade();
+  expect(named).toEqual([false, true]);
+});
 
-  expect(fs.existsSync(settings)).toBe(true);
+// Last: it stops the host for good, as a quit's exit does.
+it("runs no step after a quit approved during the upgrades, and reports none", async () => {
+  const asked: string[] = [];
+  const note = (at: string, answer: () => Promise<never>) => () => {
+    asked.push(at);
+    return answer();
+  };
+  // Quit Anyway as the projects are looked at: the quit's teardown stops the
+  // host under the step, and its exit stops main reaching one.
+  const host = await startRun(1000, (served) =>
+    answeringAt(
+      answeringAt(
+        served,
+        ADOPT,
+        note("adopt", () => {
+          boot.quitUnderWay = true;
+          host.close();
+          stopHost();
+          return Promise.reject(new LinkClosedError());
+        }),
+      ),
+      "internal.control.bootMigrations.restoreProjectNames",
+      note("restore", () => Promise.reject(new Error("asked after a quit"))),
+    ),
+  );
+  vi.mocked(captureServerException).mockClear();
+  try {
+    await upgradeWorkspace(launchUpgrades(DEVICE, rootDir, looked));
+  } finally {
+    boot.quitUnderWay = false;
+    expectHostRuns();
+  }
 
-  // Without the mark, the launch carries the file and marks the workspace
-  // again.
-  const { chatSettingsConverted: _, ...identity } =
-    readWorkspaceIdentity(rootDir);
-  writeWorkspaceIdentity(rootDir, identity);
-
-  await upgrade();
-
-  expect(fs.existsSync(settings)).toBe(false);
-  expect(readWorkspaceIdentity(rootDir).chatSettingsConverted).toBe(true);
+  expect(asked).toEqual(["adopt"]);
+  expect(captureServerException).not.toHaveBeenCalled();
 });

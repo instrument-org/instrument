@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -39,7 +40,6 @@ import {
   withSubprocessTreeListener,
 } from "../subprocess-tree";
 import { withTurnContext } from "../turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { workspaceLayout } from "../workspace-layout";
 import { getWorkspaceSkillsDir } from "../workspace-skills-dir";
@@ -49,6 +49,11 @@ import {
 } from "../setup-changes";
 import { createRemoteBash, setBashWorkerFactory } from "./client";
 import { fromWireError, type FromWorker, toWireError } from "./protocol";
+import { spyOnReports } from "../../test/helpers/report-spy";
+import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
+
+const apps = createMemoryAppsConfig();
 
 // The worker compiles from source under tsx, which takes seconds the first
 // time; the shared worker is warm for every test after the first.
@@ -57,6 +62,7 @@ const WORKER_TIMEOUT_MS = 60_000;
 const workers: Worker[] = [];
 let root: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-worker-"));
@@ -72,11 +78,10 @@ beforeAll(async () => {
     path.join(chatRoot, logFileName(session, DEVICE_A)),
     recordLine(header(0, { device: DEVICE_A, id: session })),
   );
-  chatId = createMockChatConfigForDir(chatRoot);
+  ({ chatId, services } = createMockChatConfigForDir(chatRoot));
   // Each chat works in a folder of its own in the machine folder, apart from
   // its records, as the app keeps them.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
     rootDir: WorkspaceDirSchema.parse(path.join(root)),
     workFoldersDir: AbsolutePathSchema.parse(
@@ -141,7 +146,7 @@ function nextTreePid() {
 }
 
 function options(): BashEnvOptions {
-  return { sessionId: StoreId.newSessionId(), chatId };
+  return { services, sessionId: StoreId.newSessionId(), chatId };
 }
 
 /** Answers a script's `instrument` with what it was called with, or refuses `no.*`. */
@@ -179,6 +184,15 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(result.metadata?.commands).toEqual(["cd", "echo", "cat", "pwd"]);
   });
 
+  it("writes output too large to send to the spill file and sends its head and tail", async () => {
+    const spillTo = path.join(workDir(chatId), "tool-output", "large.log");
+    const result = await remoteBash().exec("seq 1 300000", { spillTo });
+    const written = await fs.readFile(spillTo, "utf8");
+    expect(written.trimEnd().split("\n").at(-1)).toBe("300000");
+    expect(result.spilled?.totalBytes).toBe(Buffer.byteLength(written));
+    expect(result.stdout.length).toBeLessThan(21 * 1024);
+  });
+
   // The worker has no projects store: main reads the projects for it.
   it("reads documents, asking for nothing only main has", async () => {
     await fs.writeFile(
@@ -200,6 +214,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(
       await remoteBash({
         chatId: made,
+        services,
         sessionId: StoreId.newSessionId(),
       }).exec('echo "$INSTRUMENT_PROJECT"'),
     ).toMatchObject({ exitCode: 0, stdout: `${shellPath(site)}\n` });
@@ -215,6 +230,19 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     ]);
     expect(remote.stdout).toBe(onMain.stdout);
     expect(remote.exitCode).toBe(onMain.exitCode);
+  });
+
+  it("reports the folder a program started in", async () => {
+    const runs = new CommandRuns();
+    const bashOptions = options();
+    const result = await withCommandRuns(runs, () =>
+      remoteBash(bashOptions).exec(
+        "mkdir -p beds && cd beds && node -e 0 && pwd",
+      ),
+    );
+    expect(runs.usedPaths().map((used) => shellPath(used))).toContain(
+      result.stdout.trim(),
+    );
   });
 
   it("records what answered each command, in the worker and on main", async () => {
@@ -265,25 +293,6 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(remote.stdout).toContain("Usage: instrument <command> ...");
   });
 
-  // The flag is a function on main, which the worker's config cannot carry.
-  it.each([false, true])(
-    "lists instrument chats schedule only where chats may be scheduled: %s",
-    async (on) => {
-      const was = getWorkspaceConfig();
-      setWorkspaceConfig({ ...was, mayScheduleChats: () => on });
-      try {
-        const result = await remoteBash({
-          ...options(),
-          role: "chat",
-        }).exec("instrument chats --help");
-        expect(result.exitCode).toBe(0);
-        expect(result.stdout.includes("chats schedule")).toBe(on);
-      } finally {
-        setWorkspaceConfig(was);
-      }
-    },
-  );
-
   it("answers a script's instrument calls on the main thread", async () => {
     const result = await remoteBash().exec(
       `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); console.log(JSON.stringify(await instrument.app("my-app", { wait: false }).list())); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,
@@ -326,7 +335,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       ),
     );
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "tracked" },
     ]);
   });
@@ -403,6 +412,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     await fs.writeFile(path.join(dir, "work", "here.txt"), "inside the chat\n");
 
     const result = await remoteBash({
+      services,
       sessionId: StoreId.newSessionId(),
       chatId: made,
     }).exec("cat work/here.txt");
@@ -423,6 +433,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     }
 
     const result = await remoteBash({
+      services,
       sessionId: StoreId.newSessionId(),
       chatId: made,
     }).exec("cat work/here.txt");
@@ -435,7 +446,11 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     for (const folder of folders) {
       await fs.writeFile(path.join(folder, "said.txt"), "here\n");
     }
-    const bash = remoteBash({ sessionId: StoreId.newSessionId(), chatId });
+    const bash = remoteBash({
+      services,
+      sessionId: StoreId.newSessionId(),
+      chatId,
+    });
     const read = () =>
       Promise.all(
         folders.map(async (folder) => {
@@ -479,6 +494,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       });
       const bashOptions: BashEnvOptions = {
         role: "chat",
+        services,
         sessionId: StoreId.newSessionId(),
         chatId: recordChat,
       };
@@ -580,23 +596,17 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
   });
 
   it("settles a run whose sink throws, and reports the failure", async () => {
-    const captureException = vi.fn();
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, captureException });
-    try {
-      const result = await withShellOutputSink(
-        () => {
-          throw new Error("sink broke");
-        },
-        () => remoteBash().exec(`node -e 'console.log("x")'`),
-      );
-      expect(result.exitCode).toBe(0);
-      expect(captureException).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "sink broke" }),
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const captureException = spyOnReports();
+    const result = await withShellOutputSink(
+      () => {
+        throw new Error("sink broke");
+      },
+      () => remoteBash().exec(`node -e 'console.log("x")'`),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "sink broke" }),
+    );
   });
 
   it("stops a run when its signal aborts", async () => {

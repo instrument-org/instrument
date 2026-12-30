@@ -30,7 +30,7 @@ afterEach(() => {
 
 describe("detectDateChange", () => {
   async function setup({ baselineAt }: { baselineAt?: Date }) {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("mock"));
     const sessionId = StoreId.newSessionId();
 
     await ChatWrites.startSession(chatId, {
@@ -171,7 +171,7 @@ describe("detectDateChange", () => {
   // A task's history holds its chat's baseline and its own, and a note from
   // before its own was written again is one that baseline already says.
   it("reports nothing on the day a task's rollover wrote its own baseline again", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("mock"));
     const chatSessionId = StoreId.newSessionId();
     const taskSessionId = StoreId.newSessionId();
     const writeBaseline = async (at: Date, sessionId: StoreId.Session) => {

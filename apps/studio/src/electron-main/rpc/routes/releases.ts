@@ -41,10 +41,10 @@ const list = base
   .use(cacheMiddleware)
   .errors({
     FETCH_ERROR: {
-      message: "Failed to fetch release notes",
+      message: "Couldn’t load the release notes",
     },
     PARSE_ERROR: {
-      message: "Failed to parse the release notes",
+      message: "Couldn’t read the release notes",
     },
   })
   .output(ReleasesSchema)

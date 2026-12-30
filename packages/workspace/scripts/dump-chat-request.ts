@@ -7,15 +7,14 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import * as z from "zod";
 
-import { buildReportWorkspaceConfig } from "../evals/utils";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { reportPlaces } from "../evals/utils";
+import { installForScript } from "./lib/install-for-script";
 import { instrumentAgent } from "../src/agents/instrument";
 
 // The bash tool builds its description from the running workspace (mount paths,
-// which commands exist), so a config has to be in place before it is read.
-setWorkspaceConfig(
-  buildReportWorkspaceConfig(path.join(os.tmpdir(), "chat-request-dump")),
-);
+// which commands exist), so the places have to be installed before it is read.
+const places = reportPlaces(path.join(os.tmpdir(), "chat-request-dump"));
+installForScript(places);
 
 /**
  * The tool half of what the chat's first turn actually sends.

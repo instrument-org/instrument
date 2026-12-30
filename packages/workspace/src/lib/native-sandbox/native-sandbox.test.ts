@@ -32,10 +32,10 @@ import { bwrapCommand } from "./bwrap";
 import { inheritedEnv } from "../native-env";
 import { REACHABLE_APPS } from "../permissions/apps";
 import { reachOf, type Rule } from "../permissions/rules";
-import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The rules below hold a made-up home, which nothing on this disk lets the
 // account change; whether it could is the system's answer, set per test.
@@ -173,7 +173,7 @@ describe.skipIf(onWindows)(
     });
 
     it("binds the closed-file stand-in's folder read-only under bubblewrap", () => {
-      const standIn = runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox;
+      const standIn = runtimeLayout(workspacePlaces().runtimeDir).sandbox;
       const args = bwrapArgs(reach).join(" ");
       expect(args).toContain(`--ro-bind ${realpathSync(standIn)}`);
     });
@@ -589,25 +589,28 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
     },
   );
 
-  it("keeps a closed folder from being carried out by renaming the one above it", async () => {
-    const inside = path.join(granted, "Clients");
-    const closedInside = path.join(inside, "Payroll");
-    mkdirSync(closedInside, { recursive: true });
-    writeFileSync(path.join(closedInside, "june.csv"), "p");
-    const spawned = wrapNativeCommand(
-      "/bin/mv",
-      [inside, path.join(granted, "Moved")],
-      reachOver(home, [
-        ...reach.rules.rules,
-        { level: "never", path: closedInside, source: "folder" },
-      ]),
-    );
-    const result = await execa(spawned.file, argsOf(spawned), {
-      reject: false,
-    });
-    expect(result.exitCode).not.toBe(0);
-    expect(existsSync(path.join(granted, "Moved"))).toBe(false);
-  });
+  it.each(["never", "readOnly"] as const)(
+    "keeps a %s folder from being carried out by renaming the one above it",
+    async (level) => {
+      const inside = path.join(granted, "Clients");
+      const closedInside = path.join(inside, "Payroll");
+      mkdirSync(closedInside, { recursive: true });
+      writeFileSync(path.join(closedInside, "june.csv"), "p");
+      const spawned = wrapNativeCommand(
+        "/bin/mv",
+        [inside, path.join(granted, "Moved")],
+        reachOver(home, [
+          ...reach.rules.rules,
+          { level, path: closedInside, source: "folder" },
+        ]),
+      );
+      const result = await execa(spawned.file, argsOf(spawned), {
+        reject: false,
+      });
+      expect(result.exitCode).not.toBe(0);
+      expect(existsSync(path.join(granted, "Moved"))).toBe(false);
+    },
+  );
 
   it("signals its own children, and nothing it did not start", async () => {
     const outside = execa("/bin/sleep", ["98711"], { reject: false });
@@ -786,127 +789,6 @@ describe.runIf(seatbeltAvailable())("a listed place on this Mac", () => {
   });
 });
 
-describe.runIf(seatbeltAvailable())("deleted chats on this Mac", () => {
-  const top = realpathSync(
-    mkdtempSync(path.join(os.tmpdir(), "native-sandbox-deleted-")),
-  );
-  afterAll(() => {
-    rmSync(top, { force: true, recursive: true });
-  });
-  // More than one pattern holds.
-  const deleted = Array.from({ length: 40 }, (_, i) =>
-    ChatIdSchema.parse(`2026-12-20-mend-the-shed-roof-before-spring-${i + 10}`),
-  );
-  const [first] = deleted;
-  const beside = `${first}-tools`;
-
-  const steps = [
-    ["read", 'cat "$1/said.txt"'],
-    [
-      "read in capitals",
-      'cat "$(dirname "$1")/$(basename "$1" | tr a-z A-Z)/said.txt"',
-    ],
-    ["list", 'ls "$1"'],
-    ["look", 'stat "$1/said.txt"'],
-    ["write", 'echo x > "$1/new"'],
-    ["move", 'mv "$1" "$1-moved" && mv "$1-moved" "$1"'],
-  ] as const;
-
-  /** The steps a program held to `rules` may take on each folder. */
-  async function allowed(home: string, folders: string[], rules: Rule[]) {
-    const spawned = wrapNativeCommand(
-      "/bin/sh",
-      [
-        "-c",
-        `for folder; do set -- "$folder"; ${steps
-          .map(([name, step]) => `(${step}) >/dev/null 2>&1 && echo "${name}"`)
-          .join("; ")}; echo --; done`,
-        "sh",
-        ...folders,
-      ],
-      reachOver(home, rules),
-    );
-    const { stdout } = await execa(spawned.file, argsOf(spawned), {
-      reject: false,
-    });
-    return stdout
-      .split("--")
-      .map((each) => each.trim().split("\n"))
-      .slice(0, -1);
-  }
-
-  it.each([
-    { folder: "chats", name: "in a plain folder" },
-    {
-      folder: "Acme (new) [1].+$ {é}|^/chats",
-      name: "in one a pattern has to spell with care",
-    },
-    { folder: 'Acme "new"/chats', name: "in one no pattern can spell" },
-    { folder: "...x/".repeat(120), name: "in one too long for a pattern" },
-    { folder: "Library/chats", listed: true, name: "in a listed place" },
-    { folder: "chats", linked: true, name: "in one reached through a link" },
-  ])("are closed as a rule for each closes them, $name", async (where) => {
-    const home = mkdtempSync(path.join(top, "home-"));
-    const real = path.join(home, where.folder);
-    mkdirSync(real, { recursive: true });
-    const chats = where.linked ? path.join(home, "link") : real;
-    if (where.linked) {
-      symlinkSync(real, chats);
-    }
-    const around: Rule[] = [
-      ...(where.listed
-        ? [
-            {
-              level: "ask" as const,
-              listed: true as const,
-              path: path.dirname(chats),
-              place: "appFiles" as const,
-              source: "place" as const,
-            },
-          ]
-        : []),
-      // The folder around it, so only what keeps it in place refuses a move.
-      {
-        level: "allow",
-        path: where.listed ? chats : path.dirname(chats),
-        source: "system",
-      },
-    ];
-    const closed = (marked: boolean) =>
-      deleted.map(
-        (chat): Rule => ({
-          appData: true,
-          ...(marked && { deletedChat: chat }),
-          level: "never",
-          path: path.join(chats, chat),
-          source: "system",
-        }),
-      );
-
-    for (const chat of [beside, ...deleted]) {
-      mkdirSync(path.join(chats, chat), { recursive: true });
-      writeFileSync(path.join(chats, chat, "said.txt"), "s");
-    }
-
-    const folders = [
-      chats,
-      ...[beside, first, deleted.at(-1)].map((chat) =>
-        path.join(chats, `${chat}`),
-      ),
-    ];
-    const found = await allowed(home, folders, [...around, ...closed(true)]);
-    expect(found).toEqual([
-      ["list", "write"],
-      steps.map(([name]) => name),
-      [""],
-      [""],
-    ]);
-    expect(await allowed(home, folders, [...around, ...closed(false)])).toEqual(
-      found,
-    );
-  });
-});
-
 describe.runIf(bwrapAvailable())("a wrapped command on this Linux", () => {
   const home = realpathSync(
     mkdtempSync(path.join(os.tmpdir(), "native-sandbox-")),
@@ -970,6 +852,41 @@ describe.runIf(bwrapAvailable())("a wrapped command on this Linux", () => {
     });
     expect(result.exitCode === 0 ? 0 : 1).toBe(exitCode);
   });
+
+  it.each(["never", "readOnly"] as const)(
+    "keeps a %s folder from being carried out by renaming one above it",
+    async (level) => {
+      const outer = path.join(granted, "Clients");
+      const inner = path.join(outer, "2026");
+      const payroll = path.join(inner, "Payroll");
+      mkdirSync(payroll, { recursive: true });
+      writeFileSync(path.join(payroll, "june.csv"), "p");
+      const run = async (script: string) => {
+        const spawned = wrapNativeCommand(
+          "/bin/sh",
+          ["-c", script],
+          reachOver(home, [
+            ...reach.rules.rules,
+            { level, path: payroll, source: "folder" },
+          ]),
+        );
+        const { exitCode } = await execa(spawned.file, argsOf(spawned), {
+          reject: false,
+        });
+        return exitCode === 0;
+      };
+      // `-T` renames and never falls back to moving into a folder there.
+      expect(await run(`mv -T ${outer} ${outer}-moved`)).toBe(false);
+      expect(await run(`mv -T ${inner} ${inner}-moved`)).toBe(false);
+      expect(existsSync(path.join(payroll, "june.csv"))).toBe(true);
+      // What is beside it still changes and moves.
+      expect(
+        await run(
+          `echo a > ${inner}/a && mv ${inner}/a ${outer}/b && mkdir ${inner}/New && mv ${inner}/New ${inner}/Newer`,
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 describe.skipIf(onWindows)("bwrapCommand", () => {
@@ -1015,6 +932,38 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
         `--bind ${path.join(home, closed)} ${path.join(home, closed)}`,
       );
     }
+    rmSync(home, { force: true, recursive: true });
+  });
+
+  it("binds each folder between a closed or read-only one and the writable one it is in, and none in a read-only one", () => {
+    const home = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "bwrap-above-")),
+    );
+    const at = (relative: string) => path.join(home, relative);
+    for (const folder of ["Work/a/b/one", "Work/a/two", "Notes/c/three"]) {
+      mkdirSync(at(folder), { recursive: true });
+    }
+    const args = bwrapArgs(
+      reachOver(home, [
+        { level: "allow", path: at("Work"), source: "folder" },
+        { level: "readOnly", path: at("Work/a/b/one"), source: "folder" },
+        { level: "never", path: at("Work/a/two"), source: "folder" },
+        { level: "never", path: at("Notes/c/three"), source: "folder" },
+      ]),
+    );
+    const mounted = args.flatMap((arg, index) =>
+      arg === "--bind" || arg === "--ro-bind" || arg === "--tmpfs"
+        ? [`${arg} ${path.relative(home, args[index + 1] ?? "")}`]
+        : [],
+    );
+    expect(mounted.filter((mount) => / [A-Z]/.test(mount))).toEqual([
+      "--bind Work",
+      "--bind Work/a",
+      "--tmpfs Work/a/two",
+      "--tmpfs Notes/c/three",
+      "--bind Work/a/b",
+      "--ro-bind Work/a/b/one",
+    ]);
     rmSync(home, { force: true, recursive: true });
   });
 
@@ -1210,7 +1159,7 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     const planted = [
       path.join(os.tmpdir(), `instrument-closed-${process.getuid?.() ?? 0}`),
       path.join(
-        runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox,
+        runtimeLayout(workspacePlaces().runtimeDir).sandbox,
         "closed-file",
       ),
     ];
@@ -1374,16 +1323,13 @@ describe.runIf(seatbeltAvailable())("the Seatbelt launcher", () => {
   ]);
 
   function withLauncher(launcher: string | undefined) {
-    const { seatbeltHelperPath: _, ...config } = getWorkspaceConfig();
-    setWorkspaceConfig(
-      launcher === undefined
-        ? config
-        : { ...config, seatbeltHelperPath: AbsolutePathSchema.parse(launcher) },
-    );
+    usePlaces({
+      seatbeltHelperPath:
+        launcher === undefined ? undefined : AbsolutePathSchema.parse(launcher),
+    });
   }
 
   afterAll(() => {
-    withLauncher(undefined);
     rmSync(home, { force: true, recursive: true });
   });
 

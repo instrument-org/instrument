@@ -1,7 +1,16 @@
+import { APP_NAME_SLUG } from "@instrument-org/shared";
+
+import { type DeviceId } from "../schemas/device-id";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
-import { type AppSettings } from "./app-settings";
+import { type AppSetting, type AppSettings } from "./app-settings";
+import { thisDevice } from "./chat/asks";
+import { type PreferenceReads } from "./settings/preference-reads";
+import {
+  setSuggestsNextMessage,
+  suggestsNextMessage,
+} from "./settings/suggest-next-message";
+import { WORKSPACE_SETTINGS } from "./settings/workspace-settings";
 import { type TurnKey, TurnTrackers } from "./turn-context";
-import { getWorkspaceConfig } from "./workspace-config";
 
 export type SettingChange = SessionMessageDataPart.SettingChange;
 
@@ -37,13 +46,56 @@ export function consumeSettingChanges(turn: TurnKey): SettingChange[] {
   );
 }
 
-/** The app's settings, or why there are none to reach. */
-export function appSettings(): AppSettings {
-  const settings = getWorkspaceConfig().appSettings;
-  if (!settings) {
-    throw new Error("the app's settings cannot be reached here.");
-  }
-  return settings;
+const ON = { label: "On", value: "on" };
+const OFF = { label: "Off", value: "off" };
+
+/** The workspace's own setting, as `instrument settings` lists it. */
+function nextMessageSetting(): AppSetting {
+  const id = "suggest-next-message";
+  return {
+    ...WORKSPACE_SETTINGS[id],
+    choices: [ON, OFF],
+    id,
+    link: `${APP_NAME_SLUG}://settings/${id}`,
+    value: suggestsNextMessage() ? ON : OFF,
+  };
+}
+
+/** Every setting a chat reads and sets: the app's, where there is one, and the workspace's own. */
+export function appSettings({
+  appSettings: app,
+}: Pick<PreferenceReads, "appSettings">): AppSettings {
+  return {
+    list: async () => [...((await app?.list()) ?? []), nextMessageSetting()],
+    set: async (id, value) => {
+      if (id === nextMessageSetting().id) {
+        const asked = value.toLowerCase();
+        if (asked !== "on" && asked !== "off") {
+          throw new Error(`${id} takes on, off, not "${value}".`);
+        }
+        await setSuggestsNextMessage(asked === "on");
+      } else if (app) {
+        await app.set(id, value);
+      } else {
+        throw new Error(`no setting "${id}" here.`);
+      }
+    },
+  };
+}
+
+/**
+ * Whether the settings `ids`, which a turn on the computer `device` changed,
+ * can be set back from this one: on that computer, and anywhere where every
+ * one of them is the workspace's own, which all its computers share.
+ */
+export function canSetBackHere(
+  ids: readonly string[],
+  device: DeviceId | undefined,
+): boolean {
+  return (
+    device === thisDevice() ||
+    ids.every((id) => Object.hasOwn(WORKSPACE_SETTINGS, id))
+  );
 }
 
 /**
@@ -52,6 +104,7 @@ export function appSettings(): AppSettings {
  * stands. Answers how many went back.
  */
 export async function undoSettingChanges(
+  preferences: Pick<PreferenceReads, "appSettings">,
   changes: readonly SettingChange[],
 ): Promise<{
   skipped: number;
@@ -59,7 +112,7 @@ export async function undoSettingChanges(
   /** The changes taken back, each now at its value from before. */
   undoneChanges: SettingChange[];
 }> {
-  const settings = appSettings();
+  const settings = appSettings(preferences);
   const now = new Map(
     (await settings.list()).map((each) => [each.id, each.value.value]),
   );

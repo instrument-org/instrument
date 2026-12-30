@@ -25,7 +25,7 @@ import { openAddProvider } from "@/client/atoms/website-wait";
 import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { showConnectToast } from "@/client/lib/connect-toast";
 import { toast } from "@/client/lib/toast";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
 import { isForModels, type SignInPurpose } from "@/shared/website-wait";
 import {
   type AfterSignInPage,
@@ -91,7 +91,7 @@ const hasPlan = (status: Status | undefined) =>
  */
 export function useHasOwnAI(): boolean | undefined {
   const { data: keys } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const plans = useConnectedPlans();
   if (keys === undefined || plans === undefined) {
@@ -396,7 +396,7 @@ function SeePlansPage({
         />
       }
       hero={<BrandMark className="size-16" />}
-      subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s models.`}
+      subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s AI models.`}
       title="Choose a plan"
     >
       <div className="mt-8">

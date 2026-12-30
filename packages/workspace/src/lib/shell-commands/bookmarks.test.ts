@@ -1,28 +1,28 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
-import {
-  type WindowTabAction,
-  type WindowTabAnswer,
-} from "../../schemas/window-tab";
 import {
   beginBookmarkChangeTracking,
   consumeBookmarkChanges,
 } from "../bookmark-changes";
 import { beginTurn, withTurnContext } from "../turn-context";
 import {
+  type AgentBookmarks,
+  type BookmarkAsk,
   type BookmarkChange,
   type BookmarkSide,
+  type ListedBookmark,
 } from "../../schemas/bookmark-change";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { BOOKMARKS_NOT_READ } from "../../model-text/commands/bookmarks-command";
 import { createBookmarksCommand } from "./bookmarks";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("bookmarks-command-chat");
 const turn = { id: chatId, sessionId: StoreId.newSessionId() };
@@ -34,28 +34,8 @@ const layout = buildWorkspaceFsLayout({
 });
 const planUrl = pathToFileURL(path.join(chatFolder, "plan.md")).href;
 
-// How long a call waits on the window, short where a test has none answer.
-let windowTimeoutMs = 2000;
-vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  get WINDOW_TAB_TIMEOUT_MS() {
-    return windowTimeoutMs;
-  },
-}));
-// How long a window waits for the app to have read the bookmarks.
-let readWaitMs = 0;
-vi.mock(
-  import("../../model-text/commands/bookmarks-command"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    get BOOKMARKS_READ_WAIT_MS() {
-      return readWaitMs;
-    },
-  }),
-);
-
-/** The bookmarks as the window lists them: the bar's, then All Bookmarks'. */
-const LISTED: NonNullable<WindowTabAnswer["bookmarks"]> = [
+/** The bookmarks as the app lists them: the bar's, then All Bookmarks'. */
+const LISTED: ListedBookmark[] = [
   {
     id: "11111111-a",
     kind: "bookmark",
@@ -110,13 +90,11 @@ const LISTED: NonNullable<WindowTabAnswer["bookmarks"]> = [
   },
 ];
 
-let asked: WindowTabAction[];
-let stopAnswering: () => void;
+/** What the app was asked: a list, or a change by what it is. */
+let asked: ("list" | BookmarkAsk)[];
 
-/** What the window says a remove or a rename did; of the rest, nothing. */
-function madeBy(
-  change: Extract<WindowTabAction, { kind: "changeBookmarks" }>["change"],
-): BookmarkChange[] {
+/** What the app says a remove or a rename did; of the rest, nothing. */
+function madeBy(change: BookmarkAsk): BookmarkChange[] {
   const side = (id: string, title?: string): BookmarkSide => {
     const found = LISTED.find((each) => each.id === id);
     return {
@@ -141,36 +119,34 @@ function madeBy(
       : [];
 }
 
-/** A window that answers each ask as the app's does, keeping a bookmark once by its address. */
-function answeringWindow() {
+/** An app that answers as Studio does, keeping a bookmark once by its address. */
+function answeringApp(): AgentBookmarks {
   const kept = new Set(LISTED.flatMap((each) => each.url ?? []));
-  return publisher.subscribe("window.tab", (ask) => {
-    asked.push(ask.action);
-    const { action } = ask;
-    const answer: Omit<WindowTabAnswer, "requestId"> =
-      action.kind === "bookmarks"
-        ? { bookmarks: LISTED }
-        : action.kind === "addBookmark"
-          ? {
-              bookmark: {
-                id: "66666666-g",
-                isNew: !kept.has(action.url),
-                kind: "bookmark",
-                root: "all",
-                title: action.title,
-                url: action.url,
-              },
-            }
-          : action.kind === "changeBookmarks"
-            ? { bookmarkChanges: madeBy(action.change) }
-            : { error: "not a bookmarks ask." };
-    publisher.publish("window.tabDone", {
-      id: ask.id,
-      requestId: ask.requestId,
-      ...answer,
-    });
-  });
+  return {
+    change: (ask) => {
+      asked.push(ask);
+      return Promise.resolve({
+        changes: madeBy(ask),
+        ...(ask.type === "add" && {
+          bookmark: {
+            id: "66666666-g",
+            isNew: !kept.has(ask.url),
+            kind: "bookmark" as const,
+            root: "all" as const,
+            title: ask.title,
+            url: ask.url,
+          },
+        }),
+      });
+    },
+    list: () => {
+      asked.push("list");
+      return Promise.resolve({ bookmarks: LISTED });
+    },
+  };
 }
+
+let bookmarks: AgentBookmarks;
 
 function run(options: { role?: "chat" | "task" }, ...args: string[]) {
   const fsTree = new InMemoryFs();
@@ -179,6 +155,7 @@ function run(options: { role?: "chat" | "task" }, ...args: string[]) {
     chatId,
     layout,
     role: options.role ?? "chat",
+    services: createMockServices({ personData: { bookmarks } }),
     sessionId: turn.sessionId,
   }).execute(
     args,
@@ -207,13 +184,7 @@ async function inTurn(...commands: string[][]) {
 
 beforeEach(() => {
   asked = [];
-  windowTimeoutMs = 2000;
-  readWaitMs = 0;
-  stopAnswering = answeringWindow();
-});
-
-afterEach(() => {
-  stopAnswering();
+  bookmarks = answeringApp();
 });
 
 describe("bookmarks list", () => {
@@ -221,7 +192,7 @@ describe("bookmarks list", () => {
     const result = await run({});
 
     expect(result.exitCode).toBe(0);
-    expect(asked).toEqual([{ kind: "bookmarks" }]);
+    expect(asked).toEqual(["list"]);
     expect(result.stdout.replaceAll(layout.chat.shellRoot, "<chat>"))
       .toMatchInlineSnapshot(`
         "Bookmarks bar:
@@ -277,55 +248,16 @@ describe("bookmarks list", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Zendesk pricing");
   });
-
-  it("says so when no window answers", async () => {
-    stopAnswering();
-    windowTimeoutMs = 20;
-    const result = await run({}, "list");
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument bookmarks: the window did not answer, so no bookmark was read.
-      "
-    `);
-  });
 });
 
 describe("bookmarks the app has not read yet", () => {
-  it("waits for the window while it waits for them", async () => {
-    stopAnswering();
-    windowTimeoutMs = 20;
-    readWaitMs = 500;
-    const stop = publisher.subscribe("window.tab", (ask) => {
-      setTimeout(() => {
-        publisher.publish("window.tabDone", {
-          bookmarks: LISTED,
-          id: ask.id,
-          requestId: ask.requestId,
-        });
-      }, 100);
-    });
-    const result = await run({}, "list", "zendesk");
-    stop();
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Zendesk pricing");
-  });
-
-  it("changes nothing, and says why, once the window gives up on them", async () => {
-    stopAnswering();
-    const stop = publisher.subscribe("window.tab", (ask) => {
-      publisher.publish("window.tabDone", {
-        error: BOOKMARKS_NOT_READ,
-        id: ask.id,
-        requestId: ask.requestId,
-      });
-    });
+  it("changes nothing, and says why", async () => {
+    const notRead = () => Promise.resolve({ refused: BOOKMARKS_NOT_READ });
+    bookmarks = { change: notRead, list: notRead };
     const { changes, results } = await inTurn(
       ["remove", "11111111"],
       ["add", "https://acme.example/"],
     );
-    stop();
 
     expect(results.map((each) => each.exitCode)).toEqual([1, 1]);
     expect(results[0]?.stderr).toMatchInlineSnapshot(`
@@ -338,7 +270,7 @@ describe("bookmarks the app has not read yet", () => {
 });
 
 describe("bookmarks add", () => {
-  it("asks the window to keep a page, under the title given", async () => {
+  it("asks the app to keep a page, under the title given", async () => {
     const result = await run(
       {},
       "add",
@@ -350,7 +282,7 @@ describe("bookmarks add", () => {
     expect(result.exitCode).toBe(0);
     expect(asked).toEqual([
       {
-        kind: "addBookmark",
+        type: "add",
         title: "Example docs",
         url: "https://example.org/docs",
       },
@@ -369,12 +301,12 @@ describe("bookmarks add", () => {
     expect(folder.exitCode).toBe(0);
     expect(asked).toEqual([
       {
-        kind: "addBookmark",
+        type: "add",
         title: "plan #2.md",
         url: pathToFileURL(path.join(chatFolder, "notes/plan #2.md")).href,
       },
       {
-        kind: "addBookmark",
+        type: "add",
         title: "notes",
         url: `${pathToFileURL(path.join(chatFolder, "notes")).href}/`,
       },
@@ -384,6 +316,24 @@ describe("bookmarks add", () => {
       "Bookmarked "plan #2.md" in All Bookmarks.
       "
     `);
+  });
+
+  it("keeps a file's app address under home as the folder it leads to", async () => {
+    const home = vi.spyOn(os, "homedir").mockReturnValue(chatFolder);
+    try {
+      const result = await run({}, "add", "instrument://file/~/notes");
+
+      expect(result.exitCode).toBe(0);
+      expect(asked).toEqual([
+        {
+          title: "notes",
+          type: "add",
+          url: `${pathToFileURL(path.join(chatFolder, "notes")).href}/`,
+        },
+      ]);
+    } finally {
+      home.mockRestore();
+    }
   });
 
   it("says where an address kept already is", async () => {
@@ -399,7 +349,7 @@ describe("bookmarks add", () => {
   it.each([
     ["missing.md", `"missing.md" does not exist.`],
     ["instrument://tab/tab_abc", "names nothing a bookmark opens."],
-  ])("refuses %s, asking the window nothing", async (arg, said) => {
+  ])("refuses %s, asking the app nothing", async (arg, said) => {
     const result = await run({}, "add", arg);
 
     expect(result.exitCode).toBe(1);
@@ -466,11 +416,11 @@ describe("bookmarks changes", () => {
         type: "newFolder",
       },
     },
-  ])("asks the window: $args", async ({ args, change }) => {
+  ])("asks the app: $args", async ({ args, change }) => {
     const { results } = await inTurn(args);
 
     expect(results[0]?.stderr).toBe("");
-    expect(asked.at(-1)).toEqual({ change, kind: "changeBookmarks" });
+    expect(asked.at(-1)).toEqual(change);
   });
 
   it("says what it did and puts it on the turn's card", async () => {
@@ -509,7 +459,7 @@ describe("bookmarks changes", () => {
     const result = await run({}, "remove", "11111111");
 
     expect(result.exitCode).toBe(1);
-    expect(asked).toEqual([{ kind: "bookmarks" }]);
+    expect(asked).toEqual(["list"]);
     expect(result.stderr).toMatchInlineSnapshot(`
       "instrument bookmarks: bookmarks change only while you are working on a reply, whose card shows the change with Undo. Nothing changed. Run it again in this turn.
       "
@@ -532,7 +482,7 @@ describe("bookmarks changes", () => {
 
     expect(results[0]?.exitCode).toBe(1);
     expect(results[0]?.stderr).toContain(said);
-    expect(asked.some((each) => each.kind === "changeBookmarks")).toBe(false);
+    expect(asked.some((each) => each !== "list")).toBe(false);
   });
 
   it.each([["move"], ["rename"], ["address"], ["new-folder"], ["remove"]])(

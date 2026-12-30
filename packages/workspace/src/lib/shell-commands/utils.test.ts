@@ -6,12 +6,13 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { foundManagedPython } from "../run-uv";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathArgs,
   parseScriptRunnerArgs,
   resolveCommandContext,
 } from "./utils";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 vi.mock(import("../run-uv"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -71,7 +72,7 @@ describe("resolveCommandContext", () => {
     });
     const entries = env.PATH?.split(path.delimiter) ?? [];
     const bin = entries.indexOf(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+      runtimeLayout(workspacePlaces().runtimeDir).bin,
     );
     expect(bin).toBeGreaterThan(-1);
     expect(bin).toBeLessThan(
@@ -108,7 +109,7 @@ const KNOWN_OPTIONS = { v: { type: "boolean" } } as const;
 
 describe("parseScriptRunnerArgs", () => {
   it("does not report unknown options that appear after the script file", () => {
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     parseScriptRunnerArgs(
       "tsx",
@@ -117,11 +118,10 @@ describe("parseScriptRunnerArgs", () => {
     );
 
     expect(captureException).not.toHaveBeenCalled();
-    captureException.mockRestore();
   });
 
   it("reports unknown options that appear before the script file", () => {
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     parseScriptRunnerArgs(
       "tsx",
@@ -145,6 +145,5 @@ describe("parseScriptRunnerArgs", () => {
       ]
     `,
     );
-    captureException.mockRestore();
   });
 });

@@ -24,26 +24,27 @@ import { useEffect } from "react";
  */
 export function useRefreshSkillsOnChange() {
   const queryClient = useQueryClient();
+  // Each event read as its own object, not by its revision, which opens at 0
+  // on every subscription, the one before's included.
   const { data } = useQuery(
-    rpcClient.workspace.skill.events.changed.experimental_liveOptions(),
+    rpcClient.workspace.skill.events.changed.experimental_liveOptions({
+      structuralSharing: false,
+    }),
   );
-  const revision = data?.revision;
 
   useEffect(() => {
-    if (revision === undefined) {
+    if (data === undefined) {
       return;
     }
     void refreshSkills(queryClient);
-  }, [revision, queryClient]);
+  }, [data, queryClient]);
 }
 
 /**
  * Reads every skill read again, and returns once they are read. Under the
  * router's own key, so it covers each one, but for `events.changed` itself:
- * reading that again restarts its stream, which loses a change said while it
- * is down, and its fresh revision 0 matches the last one's, so nothing reads
- * again for it. Its refetch also lasts as long as the stream, so awaiting it
- * never returns.
+ * reading that again restarts its stream, and its refetch lasts as long as
+ * the stream, so awaiting it never returns.
  */
 export function refreshSkills(queryClient: QueryClient) {
   const changes = hashKey(

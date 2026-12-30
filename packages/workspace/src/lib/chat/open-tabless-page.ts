@@ -1,168 +1,207 @@
-import {
-  createMainFrameLoadGate,
-  hasLoaderId,
-  NAVIGATE_HOLD_CAP_MS,
-} from "../../logic/server/routes/cdp-bridge";
-import { type ChatId } from "../../schemas/chat-id";
+import { type Refused } from "../../schemas/refused";
 import { StoreId } from "../../schemas/store-id";
+import { NO_PAGE_OPENED } from "../../schemas/window-tab";
 import {
+  type AgentSession,
+  type BrowserConfig,
   type BrowserTargetId,
   browserTargetOf,
-  type WorkspaceConfig,
+  type PageToOpen,
 } from "../../types";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
-import { getBrowserSessionDir } from "../chat-dir-utils";
-import { noteTabCommand } from "../tab-activity";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
-import { getWorkspaceConfig } from "../workspace-config";
+import { resolveChat } from "../record-folders";
+import { report } from "../reporter";
+import { forgetTab, noteTabCommand } from "../tab-activity";
+import { type TabHost } from "../tab-host";
+import { actOnTabs } from "./act-on-tabs";
 import { noteOpenedTab } from "./chat-tabs";
+import { chatDownloadsFolder } from "./page-downloads";
 import { closeTabsOverCap } from "./tab-cap";
+
+/** What keeps a page as the chat's reads of the in-app browser. */
+type KeepingBrowser = Pick<
+  BrowserConfig,
+  "getTargetAddress" | "listTargets" | "pageSight" | "personInputAt"
+>;
+
+/** A page as the agent and the app name it. */
+interface OpenedPage {
+  tabId: StoreId.Tab;
+  targetId: BrowserTargetId;
+}
 
 /**
  * Opens a page at `url` for a session's own work with no tab in the window
- * (`WorkspaceConfig.tablessPages`), its guest made out of sight in the
- * chat's window (`windowForChat`), and keeps it as a tab the session opened
- * (`keepOpenedPage`). Answers the
- * page, by the id agents name it by, once it has loaded, or why it did not
- * open: a page left blank would answer every later command with an empty
- * page the agent takes for the one it asked for, so it is closed.
+ * (`TabHost.pages`), kept as a tab the session opened. Answers the
+ * page, by the id agents name it by, once it has loaded; that the address is
+ * a file, whose download is the chat's and which keeps no page; or why it
+ * did not open. One taken back by `signal`, or by the Stop of the session's
+ * agent-browser command (`endOpensWith`), leaves no page.
  */
 export async function openTablessPage({
-  chatId,
-  sessionId,
+  browser,
+  signal,
+  tabHost,
   url,
-}: {
-  chatId: ChatId;
-  sessionId: StoreId.Session;
+  ...by
+}: AgentSession & {
+  browser: KeepingBrowser;
+  signal?: AbortSignal | undefined;
+  tabHost: TabHost;
   url: string;
-}): Promise<string | { tabId: StoreId.Tab; targetId: BrowserTargetId }> {
-  const { browser, windowForChat } = getWorkspaceConfig();
+}): Promise<OpenedPage | Refused | { download: true }> {
   const tabId = StoreId.newTabId();
   const targetId = browserTargetOf(tabId);
-  const host = windowForChat?.(chatId);
-  const made = await browser
-    .createTarget(
-      targetId,
-      getBrowserSessionDir(),
-      host === undefined ? undefined : { webContentsId: host },
-    )
-    .then(() => true)
-    .catch(() => false);
-  if (!made) {
-    return "The browser did not open a page. Try again.";
+  // The session's before it loads, as what its page opens or downloads
+  // while it does is.
+  noteTabCommand(browser, { tabId, targetId }, by);
+  const opened = await askForPage(tabHost, { address: url, by, tabId }, signal);
+  if (!("address" in opened)) {
+    forgetTab(tabId);
+    return opened;
   }
-  const refused = await loadInNewTab(browser, targetId, url);
-  if (refused !== undefined) {
-    await browser.closeTarget(targetId).catch(() => undefined);
-    return `${url} did not open: ${refused}`;
-  }
-  await keepOpenedPage({ chatId, sessionId, tabId, targetId });
+  await keepAsOpenedBy({ browser, by, tabHost, tabId });
   return { tabId, targetId };
 }
 
 /**
- * Keeps a page a session opened with no tab as the chat's, the host keeping
- * it as a page tab in no group (`WorkspaceConfig.tablessPages`), and as a
- * tab that session opened (`noteOpenedTab`), its work in it noted, then
- * closes what puts the chat past the tabs it may keep out of sight.
+ * Opens a blank page for a session, the chat's from its first address on
+ * (`whenPageKept`). Until then it is only the asker's, who closes it
+ * (`closeBlankPage`).
  */
-export async function keepOpenedPage({
-  chatId,
-  sessionId,
-  tabId,
-  targetId,
-}: {
-  chatId: ChatId;
-  sessionId: StoreId.Session;
-  tabId: StoreId.Tab;
-  targetId: BrowserTargetId;
-}): Promise<void> {
-  keepTablessPage({
-    chatId,
-    tabId,
-    targetId,
-    url:
-      getWorkspaceConfig().browser.getTargetAddress(targetId) ?? "about:blank",
-  });
-  // Sending it to a page is this session's work in it.
-  noteTabCommand({ tabId, targetId }, { chatId, sessionId });
-  noteBrowserAgentActivity(targetId);
-  await noteOpenedTab(chatId, targetId, sessionId);
-  // One more tab out of sight may put the chat past what it may keep.
-  void closeTabsOverCap(chatId).catch(getWorkspaceConfig().captureException);
+export async function openBlankPage({
+  signal,
+  tabHost,
+  ...by
+}: AgentSession & {
+  signal?: AbortSignal | undefined;
+  tabHost: Pick<TabHost, "pages" | "tabs">;
+}): Promise<OpenedPage | Refused> {
+  const tabId = StoreId.newTabId();
+  const opened = await askForPage(tabHost, { by, tabId }, signal);
+  if ("refused" in opened) {
+    return opened;
+  }
+  return { tabId, targetId: browserTargetOf(tabId) };
 }
 
-/** Has the host keep a page with no tab as the chat's (`WorkspaceConfig.tablessPages`), and starts its page's clock. */
-export function keepTablessPage({
-  chatId,
-  tabId,
-  targetId,
-  url,
-}: {
-  chatId: ChatId;
-  tabId: StoreId.Tab;
-  targetId: BrowserTargetId;
-  url: string;
-}): void {
-  getWorkspaceConfig().tablessPages?.keep({ chatId, tabId, url });
-  // Its page lives by the rules a tab's does (`page-lifetime.ts`): it sleeps
-  // out of sight, and unloads, which closes a page with no tab, once left
-  // alone long enough.
+/** Closes a blank page that has gone nowhere; one that has stays, as the chat's. */
+export async function closeBlankPage(
+  tabHost: Pick<TabHost, "pages">,
+  tabId: StoreId.Tab,
+): Promise<void> {
+  await tabHost.pages?.close(tabId).catch(() => undefined);
+}
+
+/** Has the app open a page, until any of what may take the call back does. */
+async function askForPage(
+  tabHost: Pick<TabHost, "pages" | "tabs">,
+  page: Pick<PageToOpen, "address" | "by" | "tabId">,
+  signal: AbortSignal | undefined,
+): Promise<Refused | { address: string } | { download: true }> {
+  const { pages } = tabHost;
+  if (pages === undefined) {
+    return { refused: NO_PAGE_OPENED };
+  }
+  const { address, by, tabId } = page;
+  const downloadsTo = chatDownloadsFolder(by.chatId);
+  const command = commandSignals.get(by.sessionId);
+  const taken = AbortSignal.any([
+    ...(signal === undefined ? [] : [signal]),
+    ...(command === undefined ? [] : [command]),
+  ]);
   try {
-    getWorkspaceActorRef().send({
-      type: "registerBrowserTarget",
-      value: { targetId },
-    });
+    return await pages.open(
+      { ...page, ...(downloadsTo === undefined ? {} : { downloadsTo }) },
+      taken,
+    );
   } catch {
-    // No workspace running, as in tests: nothing keeps the page's clock.
+    if (taken.aborted) {
+      // The app may have kept it before it heard the call was taken back,
+      // its answer on the way: nobody waits for that page any longer.
+      await (address === undefined
+        ? closeBlankPage(tabHost, tabId)
+        : actOnTabs({
+            action: { kind: "close", tabId },
+            askedBy: by.chatId,
+            group: resolveChat(by.chatId),
+            tabHost,
+          }).catch(() => undefined));
+    }
+    return { refused: NO_PAGE_OPENED };
   }
 }
 
 /**
- * Sends a page that was just made to its first address and waits for the
- * load, capped. Returns the browser's message when it refused the address
- * outright (`Cannot navigate to invalid URL`), which leaves the page blank.
+ * Keeps in the workspace what goes with a page the app keeps as the chat's:
+ * that its session is at work in it, and that the session opened it, which
+ * closes what puts the chat past the tabs it may keep out of sight.
  */
-export async function loadInNewTab(
-  browser: WorkspaceConfig["browser"],
-  targetId: BrowserTargetId,
-  url: string,
-): Promise<string | undefined> {
-  const gate = createMainFrameLoadGate();
-  const stop = browser.subscribeEvents(
-    targetId,
-    noop,
-    (method, params, frame) => {
-      if (frame === undefined) {
-        gate.observe(method, params);
-      }
-    },
-  );
-  try {
-    await browser.sendCommand(targetId, "Page.enable", {});
-    const load = gate.nextMainFrameLoad(NAVIGATE_HOLD_CAP_MS);
-    const result = await browser
-      .sendCommand(targetId, "Page.navigate", { url })
-      .then(
-        (answer: unknown) => ({ answer }),
-        (error: unknown) => ({
-          refused: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    if ("answer" in result && hasLoaderId(result.answer)) {
-      await load.promise;
-    } else {
-      load.cancel();
-    }
-    return "refused" in result ? result.refused : undefined;
-  } catch {
-    // A guest that went away mid-load: the agent hears it as a closed tab.
-    return undefined;
-  } finally {
-    stop();
-  }
+async function keepAsOpenedBy({
+  browser,
+  by,
+  tabHost,
+  tabId,
+}: {
+  browser: KeepingBrowser;
+  by: AgentSession;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+  tabId: StoreId.Tab;
+}): Promise<void> {
+  const targetId = browserTargetOf(tabId);
+  // Sending it to a page is this session's work in it.
+  noteTabCommand(browser, { tabId, targetId }, by);
+  noteBrowserAgentActivity(targetId);
+  await noteOpenedTab(by.chatId, targetId, by.sessionId);
+  // One more tab out of sight may put the chat past what it may keep.
+  void closeTabsOverCap({ browser, chatId: by.chatId, tabHost }).catch(report);
 }
 
-function noop() {
-  // A best-effort command on a guest that may already be gone.
+/** What waits for each blank page to become the chat's (`whenPageKept`). */
+const keptListeners = new Map<StoreId.Tab, (kept: Promise<void>) => void>();
+
+/**
+ * Calls `listener` as the blank page `tabId` goes to its first address and
+ * is the chat's, with what settles once the chat's records say so, unless
+ * the answer is called first.
+ */
+export function whenPageKept(
+  tabId: StoreId.Tab,
+  listener: (kept: Promise<void>) => void,
+): () => void {
+  keptListeners.set(tabId, listener);
+  return () => {
+    keptListeners.delete(tabId);
+  };
+}
+
+/** The app keeps a blank page opened for a session as its chat's: the page has gone to its first address. */
+export function notePageKept(page: Parameters<typeof keepAsOpenedBy>[0]): void {
+  const { tabId } = page;
+  const kept = keepAsOpenedBy(page);
+  kept.catch(report);
+  const listener = keptListeners.get(tabId);
+  keptListeners.delete(tabId);
+  listener?.(kept);
+}
+
+/** The Stop of the agent-browser command each session is running. */
+const commandSignals = new Map<StoreId.Session, AbortSignal>();
+
+/**
+ * Takes back the pages the session's agent-browser opens as its command
+ * runs once `signal` aborts, until the answer is called: agent-browser's
+ * daemon, which asks for them, goes on after the command it ran for is
+ * stopped.
+ */
+export function endOpensWith(
+  sessionId: StoreId.Session,
+  signal: AbortSignal,
+): () => void {
+  commandSignals.set(sessionId, signal);
+  return () => {
+    if (commandSignals.get(sessionId) === signal) {
+      commandSignals.delete(sessionId);
+    }
+  };
 }

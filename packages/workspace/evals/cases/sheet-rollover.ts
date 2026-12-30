@@ -48,6 +48,7 @@ import {
   type StepKind,
 } from "../lib/context-cycles";
 import { HOME } from "./handoff";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 const SHEET_TAB = "tab_01M3AX9RF3C2E9RTATMB60SH01";
 const DOCUMENTS = path.join(HOME, "Documents");
@@ -1125,10 +1126,12 @@ Dana Whitfield runs inventory for Whitfield Hardware and is working in the Q4 in
 async function seedLongChat({
   chatId,
   modelURI,
+  services,
   sessionId,
 }: {
   chatId: ChatId;
   modelURI: string;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }) {
   for (const memory of MEMORIES) {
@@ -1143,6 +1146,7 @@ async function seedLongChat({
     chatId,
     modelURI: AIGatewayModelURI.Schema.parse(modelURI),
     rolloverEvery: 5,
+    services,
     sessionId,
     summary: seededSummary,
     turns: EARLIER_TURNS.map(([ask, reply], turn) => ({

@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { noResultsFor } from "@/client/lib/no-results";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
@@ -9,6 +10,7 @@ import {
 import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
 import { connectionsOf } from "@/client/lib/model-picker-rows";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -16,10 +18,9 @@ import {
   type AIGatewayModel,
   type AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/client";
-import { holdsBackModels } from "@/shared/billing-account";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { holdsBackModels, OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type ReactNode,
@@ -127,15 +128,11 @@ export function useMainModelChoice(
   connection?: LastConnection,
   { startsOnNew = false }: { startsOnNew?: boolean } = {},
 ) {
-  const { data: list, isLoading } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: list, isLoading } = useModelList();
   const { data: defaultURI, isPending: isDefaultPending } = useQuery(
-    rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.storedDefaultModelURI.experimental_liveOptions(),
   );
-  const { isPending, mutate: saveDefault } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
-  );
+  const { isPending, mutate: saveDefault } = useSaveDefaultModel();
   // The default as it stood until the pick is saved: the app may still be
   // moving it to the connection just made, but saving the pick makes it the
   // default, which must not make it Recommended or move it to the top.

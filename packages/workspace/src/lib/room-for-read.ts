@@ -11,7 +11,7 @@ import {
   estimatedTokensOf,
   projectedPromptTokens,
 } from "./tool-result-clearing";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * What a chat no request has been counted for is taken to hold: the system
@@ -69,7 +69,7 @@ export async function roomForRead({
       model: model.canonicalId,
       sessionId,
     }).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error, {
+      report(error, {
         area: "room-for-read",
         chatId,
       });

@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import {
   Popover,
@@ -35,7 +36,6 @@ import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { fileHref } from "@/shared/computer-href";
 import {
   type ChatId,
   VERSIONS_FOLDERS,
@@ -71,18 +71,6 @@ export function isInVersionsFolder(hostPath: string): boolean {
   return segmentsOf(hostPath).some((segment) =>
     VERSIONS_FOLDERS.includes(segment),
   );
-}
-
-/**
- * Where a copy a chat kept of a file opens: the file, with the copy shown
- * over it, so the row names the file and Restore shows it without opening it
- * again. A page's file is drawn by a guest of its own, so its copy opens in
- * its place.
- */
-export function versionHref(file: string, copy: string) {
-  return getFileType({ filename: file }) === "html"
-    ? fileHref(copy)
-    : fileHref(file, { version: copy });
 }
 
 /**
@@ -194,26 +182,25 @@ export function FileVersionsButton({
       >
         {isTooBig ? "Versions" : `${String(versions.length)} versions`}
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-87 overflow-y-auto p-1 scroll-fade-none"
-      >
-        {isTooBig ? (
-          <p className="p-2 text-[13px]">
-            Versions aren’t available for files this large.
-          </p>
-        ) : (
-          history.data && (
-            <VersionsList
-              history={history.data}
-              onPick={(version) => {
-                setOpen(false);
-                openVersion(version);
-              }}
-              path={path}
-            />
-          )
-        )}
+      <PopoverContent align="start" className="flex w-87 flex-col p-0">
+        <MenuScrollArea>
+          {isTooBig ? (
+            <p className="p-2 text-[13px]">
+              Versions aren’t available for files this large.
+            </p>
+          ) : (
+            history.data && (
+              <VersionsList
+                history={history.data}
+                onPick={(version) => {
+                  setOpen(false);
+                  openVersion(version);
+                }}
+                path={path}
+              />
+            )
+          )}
+        </MenuScrollArea>
       </PopoverContent>
     </Popover>
   );
@@ -449,7 +436,7 @@ function VersionModeRow({
       className={cn(
         "@container/versionrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background pr-1.5",
         top?.lead ? "pl-0" : "pl-1.5",
-        top && PANE_TOP_ROW,
+        PANE_TOP_ROW,
         className,
       )}
       // Read by the location row before it, which steps aside for it.
@@ -508,18 +495,17 @@ function VersionModeRow({
             </span>
             <CaretDownIcon className="size-3 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-87 overflow-y-auto p-1 scroll-fade-none"
-          >
-            <VersionsList
-              history={history}
-              onPick={(version) => {
-                setListOpen(false);
-                openVersion(version);
-              }}
-              path={copy}
-            />
+          <PopoverContent align="start" className="flex w-87 flex-col p-0">
+            <MenuScrollArea>
+              <VersionsList
+                history={history}
+                onPick={(version) => {
+                  setListOpen(false);
+                  openVersion(version);
+                }}
+                path={copy}
+              />
+            </MenuScrollArea>
           </PopoverContent>
         </Popover>
       </div>

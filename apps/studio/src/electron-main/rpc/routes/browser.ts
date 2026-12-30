@@ -1,4 +1,11 @@
-import { liveRead } from "@instrument-org/workspace/electron";
+import { getAppWindows } from "@/electron-main/windows/app-window";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+} from "@instrument-org/workspace/schemas";
+import { TargetClosedError } from "@/electron-main/browser-view/entry";
 import {
   getDesiredGuestSurfaces,
   recordEffectiveGuestSurface,
@@ -7,14 +14,14 @@ import {
 import {
   cancelDownload,
   clearDownloads,
-  listDownloads,
+  readDownloads,
   pauseDownload,
   removeDownload,
   resumeDownload,
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
-import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
+import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import { menuAnswerFor } from "@/electron-main/menus/menu-chord";
 import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
 import {
@@ -35,12 +42,17 @@ import {
   stopScreenShare,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
+import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
+import { hearOnReturn } from "@/electron-main/browser-view/tab-sound";
+import { isGuestOnTheWay } from "@/electron-main/stores/workspace/tab-guests";
 import {
-  listPageMedia,
-  pageMediaChanged,
-} from "@/electron-main/browser-view/page-media";
+  closeNowPlaying as closeCard,
+  controlPlayer,
+  readNowPlaying,
+} from "@/electron-main/browser-view/now-playing";
+import { listPageMedia } from "@/electron-main/browser-view/page-media";
 import {
   keepBusyPageRunning,
   listBusyPages,
@@ -64,18 +76,14 @@ import { siteIconDeps } from "@/electron-main/lib/app-protocol";
 import { rememberRecordedPageIcon } from "@/electron-main/lib/page-icons";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { base } from "@/electron-main/rpc/base";
-import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type AdBlockingReport,
   type BrowserGuestTarget,
 } from "@/shared/browser";
-import {
-  type BrowserTargetId,
-  BrowserTargetIdSchema,
-  getBrowserSessionDir,
-} from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
 import { app, Menu, nativeTheme } from "electron";
 import { z } from "zod";
@@ -87,6 +95,52 @@ import { z } from "zod";
 function currentTargets(webContentsId: number): BrowserGuestTarget[] {
   return getBrowserViewManager().getTargets(webContentsId);
 }
+
+/**
+ * Opens the guest of a tab the window draws with none, or sends one to an
+ * address (`openTabGuest`), mounted in the window that asked. The guest may
+ * not exist yet when the click happens, so the address comes with the open
+ * and the window never waits for its `<webview>` itself.
+ */
+const open = base
+  .errors({
+    BROWSER_OPEN_FAILED: {
+      message: "Couldn’t open the browser",
+    },
+  })
+  .input(
+    z.object({
+      /** Where a tab that comes up blank goes: the address the window remembers it at. */
+      restoreUrl: z.string().min(1).optional(),
+      /**
+       * Whether this window takes the page from another that has its guest,
+       * which reloads it here: `parked` unless the other window is showing
+       * it, `always` when the person asked for it here.
+       */
+      take: z.enum(["always", "parked"]).optional(),
+      targetId: BrowserTargetIdSchema,
+      url: z.string().min(1).optional(),
+    }),
+  )
+  .handler(async ({ context, errors, input }) => {
+    const { take, ...opening } = input;
+    await openTabGuest({
+      ...opening,
+      host: {
+        ...(take === undefined ? {} : { take }),
+        webContentsId: context.webContentsId,
+      },
+    }).catch((error: unknown) => {
+      // A quit closes every page while the window is up to ask for it again,
+      // and a tab closed as its page comes up is gone as asked.
+      if (isQuitUnderWay() || error instanceof TargetClosedError) {
+        return;
+      }
+      throw errors.BROWSER_OPEN_FAILED({
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    });
+  });
 
 /** Whether what is asked of a guest is for this window, which mounts it. */
 function isForHost(webContentsId: number, targetId: BrowserTargetId) {
@@ -171,7 +225,7 @@ const events = {
     for await (const event of publisher.subscribe("browser.popup-closed", {
       signal,
     })) {
-      if (isForHost(context.webContentsId, event.openerId)) {
+      if (event.hostId === context.webContentsId) {
         yield event;
       }
     }
@@ -275,6 +329,28 @@ function readAdBlocking(): AdBlockingReport {
 }
 
 const live = {
+  /**
+   * A hold, not a query: a window subscribes for as long as it draws a
+   * tab's page, and ends the subscription as the page leaves the screen,
+   * which starts its clocks (`page-clocks.ts`). What it yields says nothing.
+   */
+  presence: base
+    .input(z.object({ targetId: BrowserTargetIdSchema }))
+    .handler(async function* ({ input, signal }) {
+      const release = holdPageDrawn(input.targetId);
+      try {
+        yield { active: true as const };
+        await new Promise<void>((resolve) => {
+          if (!signal || signal.aborted) {
+            resolve();
+            return;
+          }
+          signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+      } finally {
+        release();
+      }
+    }),
   // What ad blocking did on each tab's page, sent again as that changes.
   adBlocking: base.handler(async function* ({ signal }) {
     yield* liveRead({
@@ -296,6 +372,13 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.media-changed", { signal })],
       read: listPageMedia,
+    });
+  }),
+  // What the sidebar's card shows: the page that plays out of sight.
+  nowPlaying: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.now-playing-changed", { signal })],
+      read: readNowPlaying,
     });
   }),
   // The tabs' pages that keep using a lot of CPU, sent again whenever that
@@ -321,7 +404,7 @@ const live = {
   downloads: base.handler(async function* ({ signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("browser.downloads-changed", { signal })],
-      read: listDownloads,
+      read: readDownloads,
     });
   }),
   // The dialogs tabs' pages are waiting on, oldest first.
@@ -720,11 +803,7 @@ const downloads = {
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
   retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     retryDownload(input.id, (url, from) =>
-      retryDownloadFrom(
-        configureGuestSession(getBrowserSessionDir()),
-        url,
-        from,
-      ),
+      retryDownloadFrom(configureGuestSession(browserSessionDir()), url, from),
     );
   }),
 };
@@ -751,12 +830,6 @@ const page = {
     .handler(({ context, input }) => ({
       shown: sharePage({ callerId: context.webContentsId, url: input.url }),
     })),
-  /** Presses the Command Menu's chord in a page for the page's own use, by its guest's contents id. */
-  passCommandMenuChord: base
-    .input(z.object({ pageId: z.number() }))
-    .handler(({ input }) => {
-      passCommandMenuChordToPage(input.pageId);
-    }),
   /** Opens a web page's source in a tab after it, by its guest's contents id. */
   viewSource: base
     .input(z.object({ webContentsId: z.number() }))
@@ -924,15 +997,6 @@ const reloadPageForCapture = base
   });
 
 /**
- * The whole text of a tab's page as the person sees it, frames it embeds
- * included, for an agent's read; nothing for a page that is not up or did
- * not answer.
- */
-const readPageText = base
-  .input(z.object({ targetId: BrowserTargetIdSchema }))
-  .handler(({ input }) => getBrowserViewManager().readPageText(input.targetId));
-
-/**
  * What is selected in a tab's page and the text field its cursor is in,
  * whichever frame they are in, for a message sent beside it.
  */
@@ -1017,27 +1081,6 @@ const askLocalNetworkAccess = base
   }));
 
 /**
- * What each tab's page is marked with, every window's: using the microphone
- * or camera, or not reached. For an agent's list of the tabs; the sidebar
- * hears of each as it changes.
- */
-const pageMarks = base.handler(() => ({
-  unreached: getBrowserViewManager().unreachedTargets(),
-  using: listCaptures().flatMap(({ paused, targetId, using }) =>
-    using.audio || using.video
-      ? [
-          {
-            camera: using.video,
-            microphone: using.audio,
-            paused,
-            targetId,
-          },
-        ]
-      : [],
-  ),
-}));
-
-/**
  * What the search engine would finish words typed into the address field as.
  * From here rather than the renderer, whose page policy keeps every request
  * at home.
@@ -1050,7 +1093,7 @@ const searchSuggestions = base
     if (!preferences.get("suggestSearches")) {
       return { searches: [], sites: [] };
     }
-    return suggestSearches(configureGuestSession(getBrowserSessionDir()), {
+    return suggestSearches(configureGuestSession(browserSessionDir()), {
       engine: preferences.get("searchEngine"),
       locale: app.getLocale(),
       query: input.query,
@@ -1082,6 +1125,17 @@ const popup = {
     .handler(({ context, input }) => {
       if (isForHost(context.webContentsId, input.targetId)) {
         getBrowserViewManager().placePopup(input.targetId, input.bounds);
+      }
+    }),
+  /** Moves the keyboard into the popup's page, or from it back to the window's. */
+  moveKeyboard: base
+    .input(popupInput.extend({ intoPage: z.boolean() }))
+    .handler(({ context, input }) => {
+      if (isForHost(context.webContentsId, input.targetId)) {
+        getBrowserViewManager().movePopupKeyboard(
+          input.targetId,
+          input.intoPage,
+        );
       }
     }),
   /**
@@ -1144,12 +1198,10 @@ const popup = {
     .input(
       popupInput.extend({
         act: z.enum([
-          "allowSound",
           "back",
           "clearHistory",
           "devTools",
           "forward",
-          "print",
           "reload",
           "reloadIgnoringCache",
           "stop",
@@ -1163,11 +1215,6 @@ const popup = {
       }
       const history = popupContents.navigationHistory;
       switch (input.act) {
-        case "allowSound": {
-          popupContents.setAudioMuted(false);
-          pageMediaChanged();
-          return;
-        }
         case "back": {
           history.goBack();
           return;
@@ -1182,12 +1229,6 @@ const popup = {
         }
         case "forward": {
           history.goForward();
-          return;
-        }
-        case "print": {
-          printPage(popupContents).catch((error: unknown) => {
-            log.warn("Couldn’t print the popup", error);
-          });
           return;
         }
         case "reload": {
@@ -1276,6 +1317,44 @@ const turnOnAdBlocking = base
     adBlockingChanged();
   });
 
+/** Lets a page a person opened from the window play sound, unless they muted it. */
+const allowPageSound = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().allowSound(input.targetId);
+    }
+  });
+
+/**
+ * Lets the page of a tab the person went back to, or that a window came up
+ * with, play sound as it comes up. A page some window already has is moving to
+ * a new one rather than restored, and keeps the sound it had (`carrySound`).
+ * A window drawing a tab just opened asks for its guest too, and that one's
+ * sound is the open's to say (`TabGuestOpen`), so it is left alone.
+ */
+const hearPageOnReturn = base
+  .input(
+    z.object({
+      reason: z.enum(["restore", "return"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ context, input }) => {
+    const isMoving =
+      input.reason === "restore" &&
+      getAppWindows().some(({ webContents }) =>
+        isForHost(webContents.id, input.targetId),
+      );
+    if (
+      !isMoving &&
+      !isForHost(context.webContentsId, input.targetId) &&
+      !isGuestOnTheWay(input.targetId)
+    ) {
+      hearOnReturn(input.targetId);
+    }
+  });
+
 /** Mutes or unmutes pages from a speaker the person clicked: a tab's, the address field's, or a tab group's. */
 const setPageSoundMuted = base
   .input(
@@ -1288,8 +1367,43 @@ const setPageSoundMuted = base
     getBrowserViewManager().setSoundMutedByPerson(input.targetIds, input.muted);
   });
 
+/** A press on the controls of the sidebar's card. */
+const controlNowPlaying = base
+  .input(
+    z.object({
+      action: z.enum(["nexttrack", "pause", "play", "previoustrack"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    controlPlayer(input.targetId, input.action);
+  });
+
+/** The X on the sidebar's card: the card goes, and the page plays on. */
+const closeNowPlaying = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    closeCard(input.targetId);
+  });
+
+/** Brings up the page the sidebar's card is about, in the window that has its tab. */
+const showNowPlaying = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    const { targetId } = input;
+    const host = getAppWindows().find(({ webContents }) =>
+      isForHost(webContents.id, targetId),
+    );
+    if (host && host.webContents.id !== context.webContentsId) {
+      focusAppWindow(host.webContents.id);
+    }
+    publisher.publish("browser.show-page", { targetId });
+  });
+
 export const browser = {
   allowPageCapture,
+  allowPageSound,
+  hearPageOnReturn,
   answerPageCapture,
   answerPageDialog,
   answerCertificateRequest,
@@ -1313,15 +1427,17 @@ export const browser = {
   lastLoad,
   askLocalNetworkAccess,
   live,
+  open,
   page,
-  pageMarks,
   popup,
-  readPageText,
   readPageWords,
   rememberPageIcon,
   searchSuggestions,
   setEmulatedDevice,
   setPageSoundMuted,
+  closeNowPlaying,
+  controlNowPlaying,
+  showNowPlaying,
   syncFailureShown,
   syncFocus,
   syncGuestShown,

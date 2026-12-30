@@ -6,7 +6,7 @@ import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { chatDir } from "../../lib/record-folders";
 import { ChatRecords, chatRecords } from "../../lib/records/chat-records";
 import { DEVICE_B } from "../../lib/records/test-records";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { type ChatId } from "../../schemas/chat-id";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
@@ -32,7 +32,7 @@ export async function studioIs(
   } = {},
 ): Promise<void> {
   const { devicesDir } = localRecordsLayout(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
   );
   const dir = path.join(devicesDir, DEVICE_B);
   await fs.mkdir(dir, { recursive: true });

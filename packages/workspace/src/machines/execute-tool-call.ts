@@ -14,6 +14,7 @@ import {
 import { isToolPart } from "../lib/is-tool-part";
 import { isArriving } from "../lib/records/arriving";
 import { runToolCall } from "../lib/run-tool-call";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -97,15 +98,17 @@ const executeToolLogic = fromPromise<
   {
     model: AIGatewayModel.Type;
     part: SessionMessagePart.ToolPartInputAvailable;
+    services: WorkspaceServices;
     sessionId: StoreId.Session;
     chatId: ChatId;
   }
->(async ({ input: { model, part, sessionId, chatId }, signal }) => {
+>(async ({ input: { model, part, services, sessionId, chatId }, signal }) => {
   await heldAfterWake(signal);
   signal.throwIfAborted();
   return runToolCall({
     model,
     part,
+    services,
     sessionId,
     signal,
     chatId,
@@ -143,6 +146,7 @@ export const executeToolCallMachine = setup({
       cancellationReason: CancellationReason;
       model: AIGatewayModel.Type;
       part: SessionMessagePart.ToolPartInputAvailable;
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -150,6 +154,7 @@ export const executeToolCallMachine = setup({
     input: {} as {
       model: AIGatewayModel.Type;
       part: SessionMessagePart.ToolPartInputAvailable;
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -159,6 +164,7 @@ export const executeToolCallMachine = setup({
     cancellationReason: "unknown",
     model: input.model,
     part: input.part,
+    services: input.services,
     sessionId: input.sessionId,
     chatId: input.chatId,
   }),
@@ -191,6 +197,7 @@ export const executeToolCallMachine = setup({
         input: ({ context }) => ({
           model: context.model,
           part: context.part,
+          services: context.services,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),

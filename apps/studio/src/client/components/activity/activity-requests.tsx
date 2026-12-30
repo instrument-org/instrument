@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { CHATS_HREF } from "@/client/atoms/window";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
@@ -45,6 +46,8 @@ const PURPOSE_LABELS: Record<ActivityRequest["purpose"], string> = {
   "ambient-ideas": "Tab ideas",
   image: "Image",
   other: "Other",
+  "page-check": "Page check",
+  "reply-check": "Reply check",
   "run-check": "Run check",
   "settings-search": "Settings search",
   task: "Task",
@@ -105,9 +108,7 @@ function shortModel(id: null | string) {
  * router resolved to, or one no longer offered).
  */
 export function useModelName() {
-  const { data } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data } = useModelList();
   const names = new Map<string, string>();
   for (const model of data?.models ?? []) {
     names.set(model.canonicalId, model.name);

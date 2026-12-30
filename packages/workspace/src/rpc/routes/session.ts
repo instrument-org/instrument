@@ -3,7 +3,6 @@ import {
   AIGatewayModelURI,
   type AIGatewayTypedError,
   ModelChoiceSchema,
-  fetchModel,
   modelDisplayName,
   withClaudeAutoCompactLimit,
 } from "@instrument-org/ai-gateway";
@@ -18,12 +17,17 @@ import { stopChat } from "../../lib/chat/stop-chat";
 import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
 import { takeBackAskedTurn } from "../../lib/chat/turns-elsewhere";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
-import { chatPageTabs } from "../../lib/chat/chat-page-tabs";
+import {
+  chatPageTabs,
+  type ChatTabsOptions,
+} from "../../lib/chat/chat-page-tabs";
 import {
   editWhenDone,
+  stopAndSendQueued,
   stopAndSendWhenDone,
   takeWhenDone,
 } from "../../lib/chat/when-done-sends";
+import { forgetDraft, letGoOfDraft } from "../../lib/drafts/under-way";
 import { sessionOfChat } from "../../lib/record-folders";
 import { ChatReads } from "../../lib/chat-reads";
 import {
@@ -41,8 +45,10 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { setChatModel, setChatModelChoice } from "../../lib/chat-settings";
 import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
-import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
+import { findModel } from "../../lib/model-access/find-model";
+import { type Workspace } from "../../lib/workspace";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 // Run the agent over the session as it stands, with nothing added to it. What
 // the agent answers is the request already in the transcript, so a turn that
@@ -72,13 +78,7 @@ const run = base
       return;
     }
 
-    const modelResult = await fetchModel({
-      captureException: context.workspaceConfig.captureException,
-      configs: context.workspaceConfig.getAIProviderConfigs(),
-      modelCache: context.workspaceConfig.modelCache,
-      modelRoutes: context.workspaceConfig.modelRoutes,
-      modelURI,
-    });
+    const modelResult = await findModel(context.services.models, modelURI);
 
     if (!modelResult.ok) {
       throw toORPCError(modelResult.error, errors);
@@ -101,14 +101,11 @@ const run = base
       }
     }
 
-    context.workspaceRef.send({
-      type: "runTurn",
-      value: {
-        id,
-        ifIdle,
-        model: modelResult.value,
-        sessionId,
-      },
+    context.services.workspace.runTurn({
+      id,
+      ifIdle,
+      model: modelResult.value,
+      sessionId,
     });
   });
 
@@ -143,8 +140,7 @@ const stop = base
   .output(type<{ takenBack?: TakenBack }>())
   .handler(async ({ context, input }) => {
     const { takenBack } = await stopChat(input.id, {
-      captureException: context.workspaceConfig.captureException,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       ...(input.takeBack ? { takeBack: true } : {}),
     });
@@ -165,7 +161,7 @@ const undoSend = base
       (await takeBackQueued({
         chatId: input.id,
         messageId: input.messageId,
-        workspaceRef: context.workspaceRef,
+        workspace: context.services.workspace,
       })) ?? (await takeBackAskedTurn(input.id, input.messageId));
     return taken === "sent"
       ? { sent: true }
@@ -194,7 +190,7 @@ const editWhenDoneMessage = base
       chatId: input.id,
       id: input.whenDone,
       prompt: input.prompt,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (edited === undefined) {
       return { sent: true };
@@ -214,12 +210,16 @@ const removeWhenDone = base
     const [taken] = takeWhenDone({
       chatId: input.id,
       ids: [input.whenDone],
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (taken === undefined) {
       return { sent: true };
     }
-    return taken.fromDraft === undefined ? {} : { draftId: taken.fromDraft };
+    if (taken.fromDraft === undefined) {
+      return {};
+    }
+    forgetDraft(taken.fromDraft);
+    return { draftId: taken.fromDraft };
   });
 
 /**
@@ -232,9 +232,7 @@ const sendWhenDoneNow = base
   .output(type<{ sent?: true }>())
   .handler(async ({ context, input }) => {
     const sessions =
-      context.workspaceRef
-        .getSnapshot()
-        .context.sessionRefsByChatId.get(input.id) ?? [];
+      context.services.workspace.sessionRefsByChatId.get(input.id) ?? [];
     const holder = sessions.find((ref) =>
       ref
         .getSnapshot()
@@ -243,21 +241,27 @@ const sendWhenDoneNow = base
     const [taken] = takeWhenDone({
       chatId: input.id,
       ids: [input.whenDone],
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (taken === undefined || holder === undefined) {
       return { sent: true };
     }
-    const message = await taken.write({ prompt: taken.prompt });
-    context.workspaceRef.send({
-      type: "addMessage",
-      value: {
-        id: input.id,
-        message,
-        model: taken.model,
-        saved: true,
-        sessionId: holder.getSnapshot().context.sessionId,
-      },
+    let message: SessionMessage.UserWithParts;
+    try {
+      message = await taken.write({ prompt: taken.prompt });
+    } catch (error) {
+      // The send that asked for it was answered as it began to wait.
+      if (taken.fromDraft !== undefined) {
+        letGoOfDraft(taken.fromDraft, input.id);
+      }
+      throw error;
+    }
+    context.services.workspace.addMessage({
+      id: input.id,
+      message,
+      model: taken.model,
+      saved: true,
+      sessionId: holder.getSnapshot().context.sessionId,
     });
     return {};
   });
@@ -271,16 +275,33 @@ const stopAndSend = base
   .handler(({ context, input }) => {
     stopAndSendWhenDone({
       chatId: input.id,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
   });
+
+/**
+ * Stop and send on a queued message (`stopAndSendQueued`). `sent` once the
+ * agent has it, which leaves its turn alone.
+ */
+const sendQueuedNow = base
+  .input(z.object({ id: ChatIdSchema, messageId: StoreId.MessageSchema }))
+  .output(type<{ sent?: true }>())
+  .handler(({ context, input }) =>
+    stopAndSendQueued({
+      chatId: input.id,
+      messageId: input.messageId,
+      workspace: context.services.workspace,
+    })
+      ? {}
+      : { sent: true },
+  );
 
 /** How long Take over waits for the stopped turn to wind down before it writes its note. */
 const STOP_SETTLE_MS = 3000;
 
 /** A chat's tab as the window has it now, or nothing when it is not one of the chat's pages. */
-async function chatPage(id: ChatId, tab: string) {
-  const listed = await chatPageTabs(id).catch(() => undefined);
+async function chatPage(options: ChatTabsOptions, tab: string) {
+  const listed = await chatPageTabs(options).catch(() => undefined);
   const found = listed?.find((each) => each.id === tab);
   return found && { title: found.title, url: found.url };
 }
@@ -289,9 +310,13 @@ async function chatPage(id: ChatId, tab: string) {
  * Waits for the stopped turn's last message, which the stop writes as its
  * turn winds down, so a note saved next reads after the work it stopped.
  */
-async function stoppedTurnWritten(id: ChatId, sessionId: StoreId.Session) {
+async function stoppedTurnWritten(
+  workspace: Workspace,
+  id: ChatId,
+  sessionId: StoreId.Session,
+) {
   const until = Date.now() + STOP_SETTLE_MS;
-  while (isWorking(id, sessionId) && Date.now() < until) {
+  while (isWorking(workspace, id, sessionId) && Date.now() < until) {
     await sleep(50);
   }
 }
@@ -304,7 +329,11 @@ const giveBack = base
   .input(z.object({ id: ChatIdSchema, tab: z.string() }))
   .handler(async ({ context, input }) => {
     const sessionId = sessionOfChat(input.id);
-    const page = await chatPage(input.id, input.tab);
+    const { browser, tabHost } = context.services;
+    const page = await chatPage(
+      { browser, chatId: input.id, tabHost },
+      input.tab,
+    );
     if (sessionId === undefined || page === undefined) {
       return;
     }
@@ -315,7 +344,7 @@ const giveBack = base
         type: "data-pageTakeover",
       },
       sessionId,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
     });
   });
 
@@ -342,7 +371,7 @@ const stopOnClose = base
     if (sessionId === undefined) {
       return;
     }
-    await stoppedTurnWritten(id, sessionId);
+    await stoppedTurnWritten(context.services.workspace, id, sessionId);
     await saveNote(id, sessionId, {
       data: { page, stage: "closed", tab },
       type: "data-pageTakeover",
@@ -365,7 +394,7 @@ const continueAfterClose = base
         type: "data-pageTakeover",
       },
       sessionId,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
     });
   });
 
@@ -399,7 +428,12 @@ const contextTokens = base
     if (counted.value.inputTokens === 0) {
       return counted.value;
     }
-    const models = await measuredModels(context, chatId, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      chatId,
+      sessionId,
+      modelURI,
+    );
     const limit = "model" in models ? contextLimit(models.model) : undefined;
     return {
       ...counted.value,
@@ -413,12 +447,12 @@ const contextTokens = base
  * model that answered last, since its tokenizer made the count and its
  * request is the one the history builds; and, where the next message goes
  * to another, that one with its own limit. The model that answered last is
- * resolved as the agent resolves a model (`fetchModel`); where its provider
+ * resolved as the agent resolves a model (`findModel`); where its provider
  * isn't set up here, its stored copy stands in, with the working limit
  * resolving would have given it. With no reply yet, the asked model.
  */
 async function measuredModels(
-  context: { workspaceConfig: WorkspaceConfig },
+  models: ModelAccess,
   chatId: ChatId,
   sessionId: StoreId.Session,
   modelURI: AIGatewayModelURI.Type | undefined,
@@ -430,7 +464,7 @@ async function measuredModels(
   | { error: AIGatewayTypedError.Type | undefined }
 > {
   const asked =
-    modelURI === undefined ? undefined : await modelOf(context, modelURI);
+    modelURI === undefined ? undefined : await findModel(models, modelURI);
   const last = await lastReplyModel(chatId, sessionId);
   if (last === undefined) {
     return asked?.ok ? { model: asked.value } : { error: asked?.error };
@@ -438,7 +472,7 @@ async function measuredModels(
   if (asked?.ok && asked.value.uri === last.uri) {
     return { model: asked.value };
   }
-  const resolved = await modelOf(context, last.uri);
+  const resolved = await findModel(models, last.uri);
   const model = resolved.ok ? resolved.value : withClaudeAutoCompactLimit(last);
   if (!asked?.ok) {
     return { model };
@@ -451,19 +485,6 @@ async function measuredModels(
       name: modelDisplayName(asked.value.canonicalId, asked.value.name),
     },
   };
-}
-
-function modelOf(
-  context: { workspaceConfig: WorkspaceConfig },
-  modelURI: AIGatewayModelURI.Type,
-) {
-  return fetchModel({
-    captureException: context.workspaceConfig.captureException,
-    configs: context.workspaceConfig.getAIProviderConfigs(),
-    modelCache: context.workspaceConfig.modelCache,
-    modelRoutes: context.workspaceConfig.modelRoutes,
-    modelURI,
-  });
 }
 
 /** The model that served the session's last reply, for a request a switch would hold back. */
@@ -498,7 +519,12 @@ const contextBreakdown = base
   .output(ContextBreakdownSchema)
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId } = input;
-    const models = await measuredModels(context, id, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      id,
+      sessionId,
+      modelURI,
+    );
     if (!("model" in models)) {
       throw models.error
         ? toORPCError(models.error, errors)
@@ -510,6 +536,7 @@ const contextBreakdown = base
       chatId: id,
       ...(fallbackModel && { fallbackModel }),
       model: models.model,
+      services: context.services,
       sessionId,
       signal: signal ?? AbortSignal.timeout(30_000),
     });
@@ -528,7 +555,12 @@ const contextText = base
   .output(z.object({ text: z.string(), truncated: z.boolean() }).nullable())
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId, target } = input;
-    const models = await measuredModels(context, id, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      id,
+      sessionId,
+      modelURI,
+    );
     if (!("model" in models)) {
       throw models.error
         ? toORPCError(models.error, errors)
@@ -541,6 +573,7 @@ const contextText = base
         chatId: id,
         ...(fallbackModel && { fallbackModel }),
         model: models.model,
+        services: context.services,
         sessionId,
         signal: signal ?? AbortSignal.timeout(30_000),
         target,
@@ -602,6 +635,7 @@ export const session = {
   live,
   removeWhenDone,
   run,
+  sendQueuedNow,
   sendWhenDoneNow,
   stop,
   stopAndSend,

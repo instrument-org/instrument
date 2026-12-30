@@ -1,4 +1,6 @@
-import { isEqual } from "radashi";
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
+import { isEqual, unique as uniqueBy } from "radashi";
+import { getDomain } from "tldts";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -10,7 +12,9 @@ import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import {
   isAppClosedNote,
+  isFoundAtLaunchNote,
   isQuietTaskNote,
+  isTaskNoteShown,
   lastBeforeClosing,
 } from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
@@ -77,6 +81,12 @@ export type TurnRow =
       isOpen: boolean;
       kind: "ask";
       part: SessionMessagePart.ToolPart;
+    }
+  | {
+      /** A message the agent sent to another of the person's chats. */
+      id: string;
+      kind: "chat-message";
+      message: ChatMessageSent;
     }
   | {
       /** What it draws: see `ErrorOutcome`. */
@@ -188,7 +198,7 @@ type BranchedFromPart = Extract<
  * `summarizing` is a summary of the conversation being written ahead of the
  * next request, which the line names in place of Thinking.
  */
-export type TurnLive =
+type TurnLive =
   | {
       activityId: StoreId.Part;
       kind: "activity";
@@ -327,7 +337,9 @@ export function turnsOf(
   // A task's finish that waits for the rest of its box, or its turn's end on a
   // folder card, draws nothing, and must neither open a turn nor sit between a
   // reply and what follows it.
-  const messages = all.filter((message) => !isQuietTaskNote(message));
+  const messages = all.filter(
+    (message) => !isQuietTaskNote(message) || isFoundAtLaunchNote(message),
+  );
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
@@ -438,7 +450,32 @@ export function placesReached(
   for (const step of steps) {
     addStep(row, step, facts.get(step.metadata.id), fileOf);
   }
-  return { apps: row.apps, files: row.files, sites: row.sites };
+  return { apps: row.apps, files: row.files, sites: sitesWorkedOn([row]) };
+}
+
+/** The sites the work's browser was on, or those its searches read when it opened none. */
+function sitesWorkedOn(rows: readonly ActivityRow[]): string[] {
+  const opened = unique(
+    rows.flatMap((row) => row.steps.flatMap((step) => step.facts?.hosts ?? [])),
+  );
+  return opened.length > 0
+    ? opened
+    : firstSearched(rows.flatMap((row) => row.sites));
+}
+
+/** How many of the sites a search came back from or a read reached a line shows. */
+const SEARCHED_SHOWN = 3;
+
+/**
+ * The hosts of the first few sites among `hosts`, which searches and reads
+ * fill by the dozen. A site is what the window's row of icons takes for one:
+ * its registrable domain, where `someone.github.io` is a site of its own.
+ */
+export function firstSearched(hosts: readonly string[]): string[] {
+  return uniqueBy(
+    hosts,
+    (host) => getDomain(host, { allowPrivateDomains: true }) ?? host,
+  ).slice(0, SEARCHED_SHOWN);
 }
 
 /** The person's files the messages' calls named or changed. */
@@ -641,9 +678,10 @@ export function videoCardOf(turns: readonly Turn[]): undefined | VideoCard {
  * wait for it. A message sent during a step opens a turn of its own before
  * the agent has read it, so the messages the person sent since the agent last
  * wrote are each a turn of nothing but that message. The agent is on the turn
- * before them while a step there is still going (`isStillGoing`), and reads
- * them all when it ends; otherwise it is on the first of them, and the rest
- * wait behind it. With none, it is on the last turn.
+ * before them while its reply is unfinished (`isReplyOpen`) or a step there is
+ * still going (`isStillGoing`), and reads them all when that ends; otherwise
+ * it is on the first of them, and the rest wait behind it. With none, it is on
+ * the last turn.
  */
 function liveTurnAt(slices: readonly (readonly TranscriptMessage[])[]): number {
   let unread = slices.length;
@@ -653,15 +691,25 @@ function liveTurnAt(slices: readonly (readonly TranscriptMessage[])[]): number {
   if (unread === slices.length) {
     return slices.length - 1;
   }
-  return slices[unread - 1]?.some(isStillGoing) ? unread - 1 : unread;
+  const before = slices[unread - 1] ?? [];
+  return isReplyOpen(before) || before.some(isStillGoing) ? unread - 1 : unread;
 }
 
-/** A turn of one message the person sent that the agent has not read. */
+/**
+ * Whether the newest reply's request is still out, which has no part to show
+ * for it before its first words and between one part and the next.
+ */
+function isReplyOpen(slice: readonly TranscriptMessage[]): boolean {
+  const reply = slice.findLast((message) => message.role === "assistant");
+  return reply !== undefined && reply.metadata.finishedAt === undefined;
+}
+
+/** A turn of one message the person sent that the agent has not read, and any wakes since. */
 function isUnreadMessage(slice: readonly TranscriptMessage[] | undefined) {
   const [message] = slice ?? [];
   return (
-    slice?.length === 1 &&
-    message?.role === "user" &&
+    message !== undefined &&
+    slice?.every((each) => each.role === "user") === true &&
     opensTurn(message) &&
     !joinedMidTurn(message)
   );
@@ -831,7 +879,12 @@ function startsScheduledRun(message: TranscriptMessage): boolean {
 /** Whether the newest of a turn's messages ended with words the agent finished saying. */
 function endedInWords(slice: readonly TranscriptMessage[]): boolean {
   const last = slice.findLast((message) => message.role === "assistant");
-  if (!last || last !== slice.at(-1) || isStillGoing(last)) {
+  if (
+    !last ||
+    last !== slice.at(-1) ||
+    isReplyOpen(slice) ||
+    isStillGoing(last)
+  ) {
     return false;
   }
   const said = last.parts.findLast(
@@ -966,7 +1019,7 @@ function buildTurn(
     ...(ratingCard && { ratingCard }),
     replies,
     rows,
-    sites: unique(activities.flatMap((row) => row.sites)),
+    sites: sitesWorkedOn(activities),
     sources,
     startedAt,
     ...(summary !== undefined && { summary }),
@@ -1069,7 +1122,8 @@ function openerOf(message: TranscriptMessage): TurnOpener {
 /**
  * A turn's rows and what its fold covers. Words said between calls stay where
  * they were said while the turn is open; once its work folds, they move into
- * the run they were said in, out of sight behind the fold.
+ * the run they were said in, out of sight behind the fold. Words sent to be
+ * read whole stay where they are.
  */
 function foldedTurnRows(
   plainRows: TurnRow[],
@@ -1131,6 +1185,7 @@ function rowsOf(
       tucksWords &&
       saidAfter &&
       !isRunEnd &&
+      !words.some(isSentRow) &&
       words.every((row) => row.kind === "text")
     ) {
       rows.splice(at + 1);
@@ -1273,6 +1328,20 @@ function rowsOf(
           continue;
         }
         placeVideos();
+        // A message to another chat is a line of its own, in the place of the
+        // call that sent it.
+        const messages: TurnRow[] = (part.chatMessagesSent ?? []).map(
+          (sentMessage, at) => ({
+            id: `message-${part.metadata.id}-${at.toString()}`,
+            kind: "chat-message",
+            message: sentMessage,
+          }),
+        );
+        if (messages.length > 0) {
+          open = undefined;
+          saidAfter = undefined;
+          rows.push(...messages);
+        }
         const started = part.startedTasks ?? [];
         const sent = part.sentTasks ?? [];
         // A call that starts a task or sends one work is its card from the
@@ -1287,6 +1356,9 @@ function rowsOf(
             part.status === "running" ||
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
+          if (messages.length > 0) {
+            continue;
+          }
           stepInto(part, {
             isRunEnd: endsRun(part, message, next),
           });
@@ -1350,7 +1422,14 @@ function rowsOf(
         part.type !== "data-modelChange" &&
         drawsNote(part)
       ) {
-        rows.push({ id: part.metadata.id, kind: "note", part });
+        // What a turn did is recorded once it is over, after the card it
+        // ended on, and happened before that card asked anything.
+        const before = rows.findLastIndex((row) => !isCardOf(row, message));
+        rows.splice(before + 1, 0, {
+          id: part.metadata.id,
+          kind: "note",
+          part,
+        });
       }
     }
     if (outcome && outcome.draws !== "none") {
@@ -1401,6 +1480,11 @@ function rowsOf(
   return rows;
 }
 
+/** Whether a row is a card this message put up. */
+function isCardOf(row: TurnRow, message: TranscriptMessage): boolean {
+  return row.kind === "ask" && row.part.metadata.messageId === message.id;
+}
+
 /** A row beside the turn's work and words: what happened, or a video it asked for. */
 export function isAside(row: TurnRow): boolean {
   return (
@@ -1408,15 +1492,27 @@ export function isAside(row: TurnRow): boolean {
   );
 }
 
-/** A video's space, or a clip that came: always in view, whatever its turn folds. */
-function isVideoRow(row: TurnRow): boolean {
-  return row.kind === "video-spaces" || row.kind === "videos";
+/** Words the agent sent to be read whole (`send_to_user`), which its reply does not say again. */
+function isSentRow(row: TurnRow): boolean {
+  return row.kind === "text" && row.part.metadata.sentBy !== undefined;
+}
+
+/**
+ * A video's space, a clip that came, or a message to another chat: always in
+ * view, whatever its turn folds.
+ */
+function staysInView(row: TurnRow): boolean {
+  return (
+    row.kind === "chat-message" ||
+    row.kind === "video-spaces" ||
+    row.kind === "videos"
+  );
 }
 
 /**
  * The note at the end of a session that offers to go on: the app closed on
- * the chat's tasks alone, its last reply being finished or its last message
- * one nothing had answered. A reply that was cut off too, or that failed,
+ * the chat's tasks alone, or before the chat heard of one, its last reply
+ * being finished or its last message one nothing had answered. A reply that was cut off too, or that failed,
  * offers it on its own row.
  */
 function noteToContinueAt(
@@ -1426,7 +1522,7 @@ function noteToContinueAt(
   const last = lastBeforeClosing(messages);
   return note &&
     last &&
-    isAppClosedNote(note) &&
+    (isAppClosedNote(note) || isFoundAtLaunchNote(note)) &&
     !hasError(last) &&
     !endedOnClosedCall(last)
     ? note
@@ -1507,7 +1603,11 @@ function addStep(
     row.files = onlyPersonFiles([...row.files, ...files], fileOf);
   }
   if (step.sites) {
-    row.sites = unique([...row.sites, ...step.sites]);
+    // Added after what is there and never taken out, so a row at work only grows.
+    const searched = firstSearched(
+      row.steps.flatMap((each) => each.sites ?? []),
+    );
+    row.sites = unique([...row.sites, ...searched]);
   }
   if (step.imageModels) {
     row.imageModels = addImageModels(row.imageModels, step.imageModels);
@@ -1679,9 +1779,7 @@ function drawsNote(part: SessionMessagePart.DataPart): boolean {
       return isModelSwitch(part.data);
     }
     case "data-taskEvent": {
-      return part.data.events.some(
-        (event) => event.stoppedBy === "app" || event.stoppedBy === "person",
-      );
+      return isTaskNoteShown(part.data);
     }
     default: {
       return true;
@@ -1776,7 +1874,8 @@ function isRunningRow(row: ActivityRow): boolean {
  * anything answers the message at once, so it stays above the fold. Notes
  * under the reply (what the turn did to the person's setup or chats) are
  * outside the work and stay in view, so they keep nothing open. A video's
- * space or a clip that came stays in view wherever it is.
+ * space, a clip that came, a message to another chat, or words sent to be read
+ * whole stay in view wherever they are.
  */
 function foldedRows(
   all: readonly TurnRow[],
@@ -1810,7 +1909,7 @@ function foldedRows(
   const drawsNothing = (row: TurnRow) =>
     row.kind === "error" && row.draws === "nothing";
   const readsAsWords = (row: TurnRow) =>
-    row.kind === "text" || isVideoRow(row) || drawsNothing(row);
+    row.kind === "text" || staysInView(row) || drawsNothing(row);
   const isSettled = (row: TurnRow) =>
     readsAsWords(row) ||
     isFoldableNote(row) ||
@@ -1831,7 +1930,11 @@ function foldedRows(
     return none;
   }
   return {
-    ids: new Set(work.filter((row) => !isVideoRow(row)).map((row) => row.id)),
+    ids: new Set(
+      work
+        .filter((row) => !staysInView(row) && !isSentRow(row))
+        .map((row) => row.id),
+    ),
     lineAt: work[0]?.id,
   };
 }
@@ -1887,7 +1990,7 @@ function correctedFoldedRows(
   const settled = after.every(
     (row) =>
       row.kind === "text" ||
-      isVideoRow(row) ||
+      staysInView(row) ||
       (row.kind === "activity" &&
         !isRunningRow(row) &&
         !row.steps.some((step) => step.blocked)),
@@ -1895,7 +1998,7 @@ function correctedFoldedRows(
   if (
     before.ids.size === 0 ||
     !settled ||
-    after.findLast((row) => !isVideoRow(row))?.kind !== "text"
+    after.findLast((row) => !staysInView(row))?.kind !== "text"
   ) {
     return { ids: new Set(), lineAt: undefined };
   }
@@ -1996,11 +2099,16 @@ function liveOf(
   };
 }
 
-/** The thought the last message ends on, when no words or call have followed it. */
+/**
+ * The thought the last message ends on, when no words or call have followed
+ * it. A wake that lands while the reply is unfinished does not end it.
+ */
 function thoughtGoingOn(
   body: readonly TranscriptMessage[],
 ): StepPart | undefined {
-  const last = body.at(-1);
+  const last = isReplyOpen(body)
+    ? body.findLast((message) => message.role === "assistant")
+    : body.at(-1);
   if (last?.role !== "assistant") {
     return undefined;
   }

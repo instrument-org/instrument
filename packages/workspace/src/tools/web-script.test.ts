@@ -7,6 +7,7 @@ import { chatDir } from "../lib/record-folders";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { knowChat } from "../test/helpers/mock-chat-config";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("web-script");
 let server: http.Server;
@@ -46,6 +47,7 @@ afterAll(() => {
 async function node(code: string) {
   const bash = await createLocalBashEnv({
     chatId,
+    services: createMockServices(NO_APP),
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(`node --input-type=module <<'EOF'

@@ -10,15 +10,20 @@ type ChildTask = RPCOutput["workspace"]["chats"]["tasks"][number];
  * `from`, the message a send put there, or the task's first without one. Only
  * the task's last stretch is live: an earlier one ended at the next message
  * the chat sent, and reads as it ended there whatever the task has done since.
+ * One the chat sent more work mid-step did not end there, so its card goes by
+ * the stretch that work went on in.
  */
 export function taskCardFacts(
   task: ChildTask,
   from?: StoreId.Message,
 ): TaskCardFacts {
-  const index =
+  let index =
     from === undefined
       ? 0
       : task.slices.findIndex((slice) => slice.from === from);
+  while (task.slices[index]?.handedOn && index < task.slices.length - 1) {
+    index += 1;
+  }
   const slice = task.slices[index];
   const span = slice && {
     ranMs: slice.endedAt.getTime() - slice.startedAt.getTime(),
@@ -27,7 +32,6 @@ export function taskCardFacts(
   const reached = {
     ...(slice?.apps && { apps: slice.apps }),
     ...(slice?.files && { files: slice.files }),
-    ...(slice?.moreSites && { moreSites: slice.moreSites }),
     ...(slice?.sites && { sites: slice.sites }),
   };
   if (span && index < task.slices.length - 1) {
@@ -35,7 +39,6 @@ export function taskCardFacts(
       ...reached,
       ...(slice.line !== undefined && { ended: slice.line }),
       failed: slice.failed === true,
-      ...(slice.handedOn && { handedOn: true }),
       ...span,
       stoppable: false,
       title: task.title,

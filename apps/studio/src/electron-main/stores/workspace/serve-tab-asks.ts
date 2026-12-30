@@ -1,5 +1,7 @@
 import { publisher } from "@/electron-main/rpc/publisher";
 import { appWindowIdOf } from "@/electron-main/windows/app-window-ids";
+import { joinTabGroups } from "@/shared/window/tab-members";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import { type TabCommand } from "@/shared/window/tab-ops";
 import {
   KEPT_STATE_CHANNEL,
@@ -11,6 +13,7 @@ import { BrowserWindow, ipcMain, type WebContents } from "electron";
 
 import { logger } from "../../lib/electron-logger";
 import { changeWindowKept, keepTabChanges, keptTabsOf } from "./kept-state";
+import { notePersonPick } from "./person-picks";
 import { keptTabIds, makeTabGuest } from "./tab-guests";
 import { outcomeOfAsk, tabMembersIn, TabsAskSchema } from "./tab-service";
 
@@ -140,6 +143,16 @@ export function askTabsInMain(
   );
 }
 
+/** The tab up on each side of a tab group, as main keeps them. */
+function tabsUpIn(group: string): string[] {
+  const { groups } = keptTabsOf(undefined);
+  const layout = groupLayoutOf(
+    joinTabGroups(new Map(tabMembersIn("groups", groups))),
+    group,
+  );
+  return layout.sides.flatMap(({ up }) => up ?? []);
+}
+
 /**
  * Answers each change a window asks of the tabs (`tab-service.ts`): applied
  * to them as they are kept now, each ask after the one before it, a page it
@@ -152,6 +165,10 @@ export function serveTabAsks() {
     if (ask === undefined) {
       return;
     }
-    applyTabAsk(ask, { asker: event.sender, host: event.sender.id });
+    const value = applyTabAsk(ask, {
+      asker: event.sender,
+      host: event.sender.id,
+    });
+    notePersonPick(ask.command, value, tabsUpIn);
   });
 }

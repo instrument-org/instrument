@@ -12,9 +12,11 @@ import {
   type MediaModelUnavailable,
   type VideoProviderConfig,
 } from "@instrument-org/ai-gateway";
+import { type CaptureExceptionFunction } from "@instrument-org/shared";
 import { err, ok, type Result } from "neverthrow";
 
-import { type WorkspaceConfig } from "../types";
+import { type ModelAccess } from "./model-access/model-access";
+import { report } from "./reporter";
 
 /** Nothing connected makes this kind of media, so no model is set. */
 export class NoMediaProvider extends Error {
@@ -102,58 +104,57 @@ export function selectedModelWords({
  * can't be reached.
  */
 export function selectImageModel(
-  workspaceConfig: WorkspaceConfig,
+  models: ModelAccess,
   { lastRead }: SelectOptions = {},
 ): Promise<
   Result<SelectedImageModel, MediaModelUnreachable | NoMediaProvider>
 > {
-  return selected(workspaceConfig, {
+  return selected(models, {
     find: (options) =>
       findImageModel({
         ...options,
-        cache: workspaceConfig.imageModelCache,
+        cache: models.imageModelCache,
         lastRead,
       }),
     firstURI: firstImageModelURI,
     makes: "images",
-    settingURI: workspaceConfig.imageModelURI,
+    settingURI: models.imageModelURI,
   });
 }
 
 /** The video model every clip is made with, held to as an image's is. */
 export function selectVideoModel(
-  workspaceConfig: WorkspaceConfig,
+  models: ModelAccess,
   { lastRead }: SelectOptions = {},
 ): Promise<
   Result<SelectedVideoModel, MediaModelUnreachable | NoMediaProvider>
 > {
-  return selected(workspaceConfig, {
+  return selected(models, {
     find: (options) =>
       findVideoModel({
         ...options,
-        cache: workspaceConfig.videoModelCache,
+        cache: models.videoModelCache,
         lastRead,
       }),
     firstURI: firstVideoModelURI,
     makes: "videos",
-    settingURI: workspaceConfig.videoModelURI,
+    settingURI: models.videoModelURI,
   });
 }
 
 async function selected<Selected>(
-  workspaceConfig: WorkspaceConfig,
+  models: ModelAccess,
   {
     find,
     firstURI,
     makes,
     settingURI,
   }: {
-    find: (
-      options: Pick<WorkspaceConfig, "captureException"> & {
-        configs: AIGatewayProviderConfig.Type[];
-        uri: AIGatewayModelURI.Type;
-      },
-    ) => Promise<
+    find: (options: {
+      captureException: CaptureExceptionFunction;
+      configs: AIGatewayProviderConfig.Type[];
+      uri: AIGatewayModelURI.Type;
+    }) => Promise<
       | { error: MediaModelUnavailable; ok: false }
       | { ok: true; value: Selected }
     >;
@@ -164,7 +165,7 @@ async function selected<Selected>(
     settingURI: (() => Promise<AIGatewayModelURI.Type | undefined>) | undefined;
   },
 ): Promise<Result<Selected, MediaModelUnreachable | NoMediaProvider>> {
-  const configs = workspaceConfig.getAIProviderConfigs();
+  const configs = models.getAIProviderConfigs();
   const uri = settingURI ? await settingURI() : firstURI(configs);
   if (uri === undefined) {
     return err(
@@ -172,7 +173,7 @@ async function selected<Selected>(
     );
   }
   const found = await find({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs,
     uri,
   });
@@ -185,7 +186,7 @@ async function selected<Selected>(
       makes,
       signedOut:
         parsed.ok &&
-        (workspaceConfig.modelRoutes
+        (models.modelRoutes
           ?.unavailable()
           .has(parsed.value.params.providerConfigId) ??
           false),

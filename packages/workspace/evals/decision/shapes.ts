@@ -2,11 +2,11 @@ import { decisionBar } from "@instrument-org/shared/decision-bars";
 import { createRequire } from "node:module";
 import path from "node:path";
 
+import { getAppCatalog } from "../../src/lib/apps/catalog";
 import {
   appMeaningRequest,
-  getAppCatalog,
   pickMeant,
-} from "../../src/lib/apps/catalog";
+} from "../../src/lib/apps/catalog-by-meaning";
 import { type Answer, type Asked, ask, type Question } from "./client";
 import appCases from "./corpus/apps.json";
 import emojiCases from "./corpus/emoji.json";
@@ -144,7 +144,7 @@ function settingsSearch(): Shape {
 }
 
 // ---------------------------------------------------------------------------
-// App search: searchAppCatalogByMeaning in src/lib/apps/catalog.ts
+// App search: searchAppCatalogByMeaning in src/lib/apps/catalog-by-meaning.ts
 // ---------------------------------------------------------------------------
 
 function appSearch(): Shape {

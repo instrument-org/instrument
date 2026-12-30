@@ -160,9 +160,13 @@ export function QuoteSelection({
   ) : null;
   return (
     <>
-      <style>
-        {`::highlight(${highlight}) { background-color: color-mix(in oklab, var(--color-brand-500) 15%, transparent); }`}
-      </style>
+      {/* Each rule slows every restyle in the window, by how much is drawn
+          in it, quotes or none. */}
+      {quoted !== "[]" && (
+        <style>
+          {`::highlight(${highlight}) { background-color: color-mix(in oklab, var(--color-brand-500) 15%, transparent); }`}
+        </style>
+      )}
       {button}
     </>
   );

@@ -7,7 +7,7 @@ import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { ChatReads } from "./chat-reads";
 import { readModelWindow } from "./model-window";
 import { clearForTasks } from "./tool-result-clearing";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * Whether a chat near its limit had old tool results cleared, so the task
@@ -64,7 +64,7 @@ export async function madeRoomForTasks({
       sessionId,
     });
   } catch (error) {
-    getWorkspaceConfig().captureException(error, {
+    report(error, {
       area: "make-room-for-tasks",
       chatId,
     });

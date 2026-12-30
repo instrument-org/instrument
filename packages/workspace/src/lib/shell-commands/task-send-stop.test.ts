@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { encodeUtf8ToBytes } from "just-bash";
 import fs from "node:fs/promises";
@@ -11,10 +12,13 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
-import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import {
+  createMockChatConfigForDir,
+  createStubBrowserConfig,
+} from "../../test/helpers/mock-chat-config";
 import { ChatReads } from "../chat-reads";
 import { noteTabCommand } from "../tab-activity";
-import { browserTargetOf } from "../../types";
+import { type BrowserConfig, browserTargetOf } from "../../types";
 import { setChatModel } from "../chat-settings";
 import { addChildTask, askTask, listChildTasks } from "../chat/children";
 import { ChatWrites } from "../chat-writes";
@@ -23,7 +27,6 @@ import { DEVICE_A } from "../records/test-records";
 import { changeAsk, recordAsk, recordQuestion } from "../chat/asks";
 import { sessionOfChat } from "../record-folders";
 import { openAsks } from "../chat/open-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
 import { type HandOff, withHandOffs } from "./task-hand-off";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -33,6 +36,12 @@ import { writeMessage } from "../../test/helpers/told-history";
 import { publisher } from "../../rpc/publisher";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
 import { type WakePart } from "../chat/wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const apps = createMemoryAppsConfig();
 
 const runSend = capabilityRunner("task", "send");
 const runStop = capabilityRunner("task", "stop");
@@ -65,15 +74,11 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value(),
 }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
-        sent.events.push(event);
-      },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+  },
+});
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -84,16 +89,25 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 let context: CapabilityScope;
+let browser: BrowserConfig;
 
 let rootDir: string;
 
 beforeEach(async () => {
   counter += 1;
   CHAT_ID = ChatIdSchema.parse(`2026-09-29-conversation-${counter}`);
+  browser = createStubBrowserConfig();
   context = {
     chatId: CHAT_ID,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
+    services: createMockServices({
+      models: NO_MODELS,
+      apps,
+      browser,
+      tabHost: {},
+      workspace,
+    }),
     sessionId: StoreId.newSessionId(),
   };
   working.value = () => true;
@@ -103,8 +117,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),
@@ -412,22 +425,14 @@ describe("task stop", () => {
     ]);
     const cart = browserTargetOf(StoreId.newTabId());
     noteTabCommand(
+      browser,
       { tabId: cart, targetId: cart },
       { chatId: CHAT_ID, sessionId: CHILD_ID },
     );
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getTargetAddress: (id) =>
-          id === cart ? "https://www.amazon.com/cart" : undefined,
-        getTargetMeta: (id) =>
-          id === cart
-            ? { partitionDir: AbsolutePathSchema.parse(rootDir) }
-            : null,
-      },
-    });
+    browser.getTargetAddress = (id) =>
+      id === cart ? "https://www.amazon.com/cart" : undefined;
+    browser.getTargetMeta = (id) =>
+      id === cart ? { partitionDir: AbsolutePathSchema.parse(rootDir) } : null;
     let checks = 0;
     working.value = () => {
       checks += 1;

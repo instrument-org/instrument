@@ -9,6 +9,7 @@
  */
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway";
 
+import { carriedReplyCharacters } from "../../src/lib/apply-context-rollover";
 import { ChatReads } from "../../src/lib/chat-reads";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { newMessage } from "../../src/lib/new-message";
@@ -17,10 +18,11 @@ import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 export interface SeededTurn {
-  /** What the person typed. */
-  ask: string;
+  /** What the person typed, or the run of the chat's schedule that started the turn. */
+  ask: SessionMessageDataPart.ScheduledRunDataPart | string;
   /** The commands the reply ran first, and what each printed. */
   calls?: readonly { command: string; output: string }[];
   /** The reply the chat gave. */
@@ -28,6 +30,9 @@ export interface SeededTurn {
   /** What the window showed as the message was sent. */
   viewing?: SessionMessageDataPart.ViewContextDataPart;
 }
+
+/** The window a seeded rollover is drawn under: Haiku 5.5's. */
+const SEEDED_WINDOW_TOKENS = 200_000;
 
 /** Spacing between seeded messages, so their ids and times keep their order. */
 const MESSAGE_SPACING_MS = 10;
@@ -63,10 +68,37 @@ export function bashCall(
   };
 }
 
+/** The message a run of the chat's schedule starts on. */
+function runMessage(
+  sessionId: StoreId.Session,
+  run: SessionMessageDataPart.ScheduledRunDataPart,
+): SessionMessage.WithParts {
+  const createdAt = new Date();
+  const id = StoreId.newMessageId();
+  return {
+    id,
+    metadata: { createdAt, sessionId },
+    parts: [
+      {
+        data: run,
+        metadata: {
+          createdAt,
+          id: StoreId.newPartId(),
+          messageId: id,
+          sessionId,
+        },
+        type: "data-scheduledRun",
+      },
+    ],
+    role: "user",
+  };
+}
+
 export async function seedChatHistory({
   chatId,
   modelURI,
   rolloverEvery,
+  services,
   sessionId,
   summary,
   turns,
@@ -75,23 +107,37 @@ export async function seedChatHistory({
   modelURI: AIGatewayModelURI.Type;
   /** A rollover after every this many turns; none when absent. */
   rolloverEvery?: number;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   /** The summary each rollover is drawn with, by the turn it follows. */
   summary: (turn: number) => string;
   turns: readonly SeededTurn[];
 }): Promise<void> {
   for (const [index, turn] of turns.entries()) {
-    const sent = await newMessage({
-      chatId,
-      modelURI,
-      prompt: turn.ask,
-      sessionId,
-      ...(turn.viewing ? { viewing: turn.viewing } : {}),
-    });
-    if (sent.isErr()) {
-      throw sent.error;
+    const { ask } = turn;
+    if (typeof ask === "string") {
+      const sent = await newMessage({
+        chatId,
+        modelURI,
+        prompt: ask,
+        services,
+        sessionId,
+        ...(turn.viewing ? { viewing: turn.viewing } : {}),
+      });
+      if (sent.isErr()) {
+        throw sent.error;
+      }
+      (
+        await ChatWrites.saveMessageWithParts(sent.value, chatId)
+      )._unsafeUnwrap();
+    } else {
+      (
+        await ChatWrites.saveMessageWithParts(
+          runMessage(sessionId, ask),
+          chatId,
+        )
+      )._unsafeUnwrap();
     }
-    (await ChatWrites.saveMessageWithParts(sent.value, chatId))._unsafeUnwrap();
     await pause();
 
     const replyId = StoreId.newMessageId();
@@ -161,6 +207,7 @@ export async function drawRollover({
     await ChatWrites.savePart(
       {
         data: {
+          carriedReplyCharacters: carriedReplyCharacters(SEEDED_WINDOW_TOKENS),
           droppedMessages: history.length - users,
           retainedUserMessages: users,
           summary,

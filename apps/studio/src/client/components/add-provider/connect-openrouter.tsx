@@ -84,10 +84,7 @@ export function ConnectOpenRouter({
       {declined && (
         <div className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2.5 text-xs text-muted-foreground">
           <InfoIcon className="mt-px size-3.5 shrink-0" />
-          <p>
-            OpenRouter didn&apos;t create a key, so nothing was added. You can
-            connect again whenever you&apos;re ready.
-          </p>
+          <p>OpenRouter didn’t create a key. Try connecting again.</p>
         </div>
       )}
       <BrowserHandoffButton

@@ -1,4 +1,3 @@
-import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import {
   fileJournal,
   type Identity,
@@ -10,7 +9,10 @@ import {
   undoneActions,
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
+import { logger } from "@/electron-main/lib/electron-logger";
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { followMove } from "@/electron-main/lib/follow-move";
+import { followInPermissions } from "@/electron-main/lib/permission-moves";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
 import {
@@ -18,7 +20,7 @@ import {
   trashJournaled,
 } from "@/electron-main/lib/trash-journaled";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
-import { pathKey } from "@/electron-main/lib/path-identity";
+import { pathKey, type PathMove } from "@instrument-org/workspace/launch";
 import { judgeProjectFolder } from "@/electron-main/lib/project-folder-trash";
 import {
   executePlacing,
@@ -33,6 +35,10 @@ import {
   createLeftovers,
   finishLeftovers,
 } from "@/electron-main/lib/finder-placing/leftovers";
+import {
+  copyFilesToClipboard,
+  isCutOnClipboard,
+} from "@/electron-main/lib/copy-files";
 import {
   dragFiles,
   pasteboardFiles,
@@ -54,6 +60,7 @@ import {
   decodeFileText,
   encodeFileText,
   isSaveableEncoding,
+  textToShow,
 } from "@/shared/text-encoding";
 import {
   videoStoryboard,
@@ -80,41 +87,50 @@ import {
   cloudDownloads,
   downloadFromCloud,
   downloadOpened,
+  downloadToRead,
   onCloudDownloadsChange,
 } from "@/electron-main/lib/cloud-download";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
-import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
+import { isDatalessAsync, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage, findLinked } from "@/electron-main/lib/vault-images";
+import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
+import {
+  fileIdAt,
+  rememberReplaced,
+  whereFileMoved,
+} from "@/electron-main/lib/open-file-moves";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
+  getMimeType,
+  resolveThroughAliases,
+} from "@instrument-org/workspace/files";
+import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
-  getMimeType,
   isOurProgram,
-} from "@instrument-org/workspace/electron";
-import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
+} from "@instrument-org/workspace/permissions";
 import { getMachineState } from "@/electron-main/stores/machine/state";
+import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 import { copyName, newFolderName, osOf } from "@/shared/os-conventions";
 import {
   instrumentFolderOf,
   keptInPlaceReason,
   SYSTEM_FOLDER_REASON,
 } from "@/shared/instrument-folders";
-import { moveFavorites } from "@/shared/favorite-places";
 import { StoryboardSchema } from "@/shared/video-storyboard";
 import {
-  listProjects,
-  resolveThroughAliases,
-} from "@instrument-org/workspace/electron";
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
-import { clipboard, ClipboardItem, shell, webContents } from "electron";
+import { app, clipboard, shell, webContents } from "electron";
+import { isBinaryFile } from "isbinaryfile";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
 /**
@@ -129,6 +145,9 @@ import { z } from "zod";
 
 /** The system this runs on, whose file manager names new folders and copies. */
 const OS = osOf(process.platform);
+
+/** How long a copy made for the clipboard is there to be pasted or read. */
+const COPIED_VERSION_KEPT_MS = 24 * 60 * 60 * 1000;
 
 /** Whether anything is at a path, without caring why not. */
 function exists(at: string) {
@@ -227,7 +246,7 @@ function takenAwayByUndo(entry: JournalEntry): string[] {
 
 const NAME_ERRORS = {
   NAME_IN_USE: { message: "Something with that name is already there" },
-  NAME_INVALID: { message: "That name cannot be used" },
+  NAME_INVALID: { message: "That name can’t be used" },
 } as const;
 
 /**
@@ -260,7 +279,9 @@ async function writeOrBlock<T>(
   try {
     return { ok: true, value: await write() };
   } catch (error) {
-    const blocked = await confirmedBlock(target, since).catch(() => undefined);
+    const blocked = await confirmedBlock(target, since, {
+      runtimeDir: getRuntimeDir(),
+    }).catch(() => undefined);
     return blocked ? { blocked, ok: false } : { error, ok: false };
   }
 }
@@ -272,6 +293,8 @@ function isUsableName(name: string) {
     name.length <= 255 &&
     !name.startsWith(".") &&
     !name.includes("/") &&
+    // A separator on Windows, where a name with one would move the item.
+    !(process.platform === "win32" && name.includes("\\")) &&
     !name.includes("\0")
   );
 }
@@ -339,13 +362,17 @@ const rename = base
       }
       throw renamed.error;
     }
-    followMove(input.path, moved);
-    await record(moved, (identity) => ({
-      from: input.path,
-      identity,
-      kind: "rename",
-      to: moved,
-    }));
+    // In the journal while the permissions are waited for, so an undo then
+    // takes this back rather than the action before it.
+    await Promise.all([
+      followMoves([{ from: input.path, to: moved }]),
+      record(moved, (identity) => ({
+        from: input.path,
+        identity,
+        kind: "rename",
+        to: moved,
+      })),
+    ]);
     return { path: moved };
   });
 
@@ -520,19 +547,22 @@ function placeRoute(op: "copy" | "move") {
         fileSystemOps({ leftovers: placingLeftovers, trash: trashAndLocate }),
       );
       const protection = outcome.failure
-        ? ((await confirmedBlock(input.folder, since).catch(() => undefined)) ??
-          null)
+        ? ((await confirmedBlock(input.folder, since, {
+            runtimeDir: getRuntimeDir(),
+          }).catch(() => undefined)) ?? null)
         : null;
-      for (const each of outcome.placed) {
-        if (each.how === "moved") {
-          followMove(each.from, each.path);
-        }
-      }
+      // Ahead of the wait for the permissions, as a rename's is.
+      const journalId = outcome.journal
+        ? fileJournal.record(outcome.journal).id
+        : null;
+      await followMoves(
+        outcome.placed.flatMap((each) =>
+          each.how === "moved" ? [{ from: each.from, to: each.path }] : [],
+        ),
+      );
       return {
         failure: outcome.failure,
-        journalId: outcome.journal
-          ? fileJournal.record(outcome.journal).id
-          : null,
+        journalId,
         placed: outcome.placed,
         protection,
         skipped: outcome.skipped,
@@ -579,54 +609,92 @@ const clashes = base
   }));
 
 /**
- * A clipboard format by the name the system itself gives it, which Electron
- * reaches through a type of its own.
+ * Files and folders to the clipboard as themselves, for Copy and Cut wherever
+ * the app offers them (`copy-files.ts`).
  */
-const osClipboardFormat = (name: string) =>
-  `electron application/osclipboard;format="${name}"`;
+const copyToClipboard = base
+  .errors({ NOT_FOUND: { message: "File not found" } })
+  .input(
+    z.object({
+      /** Files' Cut: a paste there moves them while they are what was last copied. */
+      isCut: z.boolean().optional(),
+      /**
+       * What to call a single file the app keeps under a name of its own, such
+       * as an older version. It may be a dotfile's: it is the file's own name,
+       * not one a person is giving it.
+       */
+      name: z
+        .string()
+        .refine((name) => isUsableName(name.replace(/^\./, "")))
+        .optional(),
+      paths: z.array(HostPathSchema).min(1).max(1000),
+    }),
+  )
+  .handler(async ({ errors, input }) => {
+    let { paths } = input;
+    const [first] = paths;
+    try {
+      await Promise.all(paths.map((at) => fs.lstat(at)));
+      if (input.name !== undefined && first !== undefined) {
+        paths = [await copyUnderName(first, input.name)];
+      }
+    } catch (error) {
+      throw errors.NOT_FOUND({ cause: error });
+    }
+    await copyFilesToClipboard(paths, { isCut: input.isCut === true });
+  });
 
-/** The Mac's list of paths: every file manager pastes one file for each. */
-const MAC_FILENAMES = osClipboardFormat("NSFilenamesPboardType");
-
-/** What GNOME's Files and the file managers following it paste from. */
-const GNOME_COPIED_FILES = osClipboardFormat("x-special/gnome-copied-files");
-
-function escapeXml(text: string) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+/**
+ * A copy of a file under `name`, for the clipboard, which pastes a file by the
+ * name it has on disk. Each is in a temporary folder of its own, since what an
+ * earlier one was pasted into may still be reading it.
+ */
+async function copyUnderName(file: string, name: string) {
+  const temp = app.getPath("temp");
+  await removeOldCopies(temp);
+  const folder = await fs.mkdtemp(path.join(temp, COPIED_VERSION_PREFIX));
+  const named = path.join(folder, name);
+  await fs.copyFile(file, named, fs.constants.COPYFILE_FICLONE);
+  return named;
 }
 
 /**
- * Things on this computer, to the clipboard as the files themselves, the way
- * the file manager's Copy puts them there: its Paste copies them, and so
- * does the Finder's here, which reads them back in the window's own paste.
+ * Deletes the copies `copyUnderName` made more than a day ago. One that can't
+ * be deleted, as one open in another app on Windows, waits for a later copy.
  */
-const copyToClipboard = base
-  .input(z.object({ paths: z.array(HostPathSchema).min(1).max(1000) }))
-  .handler(async ({ input }) => {
-    const uris = input.paths.map((at) => pathToFileURL(at).href);
-    // On the Mac the list of paths alone: the system turns it into a file
-    // URL apiece, which is what the Finder and every other app read, and a
-    // URI list beside it would be turned into a second set.
-    const formats: Record<string, string> =
-      process.platform === "darwin"
-        ? {
-            [MAC_FILENAMES]: `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><array>${input.paths
-              .map((at) => `<string>${escapeXml(at)}</string>`)
-              .join("")}</array></plist>`,
-          }
-        : { "text/uri-list": uris.join("\r\n") };
-    if (process.platform === "linux") {
-      formats[GNOME_COPIED_FILES] = ["copy", ...uris].join("\n");
+async function removeOldCopies(temp: string) {
+  // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup: old copies it can't list stay
+  const names = await fs.readdir(temp).catch(() => []);
+  await Promise.allSettled(
+    names
+      .filter((name) => name.startsWith(COPIED_VERSION_PREFIX))
+      .map(async (name) => {
+        const folder = path.join(temp, name);
+        const { mtimeMs } = await fs.lstat(folder);
+        if (Date.now() - mtimeMs > COPIED_VERSION_KEPT_MS) {
+          await fs.rm(folder, { force: true, recursive: true });
+        }
+      }),
+  );
+}
+
+/** A text file's text to the clipboard, for Copy Text. */
+const copyText = base
+  .errors({
+    NOT_TEXT: { message: "Not a text file" },
+    TOO_LARGE: { message: "The file is too large to copy as text" },
+  })
+  .input(z.object({ path: HostPathSchema }))
+  .handler(async ({ errors, input }) => {
+    if (await isTooLargeToReadWhole(input.path)) {
+      throw errors.TOO_LARGE();
     }
-    // Their names as text too, one to a line, as the Finder's Copy leaves
-    // them for a text field to paste. A paste in the Finder reads the files.
-    formats["text/plain"] = input.paths
-      .map((at) => path.basename(at))
-      .join("\n");
-    await clipboard.write([new ClipboardItem(formats)]);
+    await downloadToRead(input.path);
+    const bytes = await fs.readFile(input.path);
+    if (await isBinaryFile(bytes)) {
+      throw errors.NOT_TEXT();
+    }
+    await clipboard.writeText(textToShow(bytes));
   });
 
 /**
@@ -634,11 +702,13 @@ const copyToClipboard = base
  * read through the bridge, since the Finder's Copy puts each on an item of
  * its own and Electron reads only the first; elsewhere this has none to give,
  * and the page reads the paste's own files instead. A file's size and type
- * go with it for the message box, which attaches it by its path.
+ * go with it for the message box, which attaches it by its path. `isCut`
+ * says they are what Files' Cut put there.
  */
 const clipboardFiles = base
   .output(
     z.object({
+      isCut: z.boolean(),
       files: z.array(
         z.object({
           isFolder: z.boolean(),
@@ -662,7 +732,9 @@ const clipboardFiles = base
         };
       }),
     );
-    return { files };
+    // The Mac has no Cut of files to look for.
+    const isCut = process.platform !== "darwin" && (await isCutOnClipboard());
+    return { files, isCut };
   });
 
 /**
@@ -872,7 +944,9 @@ async function judgedProjectFolder(projectId: string) {
         ? undefined
         : "Instrument suggests new projects’ folders here, so it stays where it is."),
     key: pathKey,
-    projects: await listProjects(),
+    projects: await againOnNextRun(() =>
+      hostClient().internal.chats.listProjects(),
+    ),
   });
 }
 
@@ -902,6 +976,11 @@ const trashProjectFolder = base
     if ("refused" in judged) {
       throw errors.PROTECTED({ message: judged.refused });
     }
+    // The project's chats may have been deleted just before, with a turn or a
+    // server of theirs still at work in the folder.
+    await againOnNextRun(() =>
+      hostClient().internal.chats.deletedChatsStopped(),
+    );
     try {
       return {
         journalId: await trashJournaled(judged.folder, { onlyById: true }),
@@ -914,16 +993,17 @@ const trashProjectFolder = base
   });
 
 /**
- * What the app keeps by path, carried along with a rename or its undo: the
- * recents, and the sidebar's Favorites.
+ * Carries along everything kept by the path of what a route here just
+ * renamed or moved, or put back: what main keeps (`followMove`), and the
+ * permissions, which are waited for (`followInPermissions`), so no chat finds
+ * a folder its rule closed open once the route has answered.
  */
-function followMove(from: string, to: string) {
-  getHistoryStore().moveFiles(from, to);
-  const preferences = getMachinePreferences();
-  preferences.set(
-    "favoriteChanges",
-    moveFavorites(preferences.get("favoriteChanges"), from, to, path.sep),
-  );
+async function followMoves(moves: readonly PathMove[]) {
+  const permissions = followInPermissions(moves);
+  for (const { from, to } of moves) {
+    followMove(from, to);
+  }
+  await permissions;
 }
 
 /** Writes an action to the journal, by the identity of what it left at `at`. */
@@ -1016,11 +1096,11 @@ const undo = base
           recordPersonAction(action);
         }
         if (entry.kind === "rename") {
-          followMove(entry.to, entry.from);
+          await followMoves([{ from: entry.to, to: entry.from }]);
         } else if (entry.kind === "move") {
-          for (const moved of entry.moved) {
-            followMove(moved.to, moved.from);
-          }
+          await followMoves(
+            entry.moved.map(({ from, to }) => ({ from: to, to: from })),
+          );
         }
         const isFolder =
           undone.path !== null &&
@@ -1042,6 +1122,8 @@ const undo = base
           captureServerException(error);
         } else if (error.permanent) {
           fileJournal.remove(entry.id);
+        } else if (error.cause !== undefined) {
+          logger.warn("Undo stopped partway", error.cause);
         }
         throw errors.CANNOT_UNDO({
           data,
@@ -1059,6 +1141,12 @@ const undo = base
 /** A short fingerprint of a file's text, so a writer can say which version it edited. */
 function versionOf(text: string) {
   return createHash("sha1").update(text).digest("hex").slice(0, 16);
+}
+
+/** A file's bytes, read once it is here: one kept in the cloud waits its turn to download (`downloadToRead`). */
+async function readWhole(filePath: string) {
+  await downloadToRead(filePath);
+  return fs.readFile(filePath);
 }
 
 /**
@@ -1081,6 +1169,10 @@ async function writeWhole(filePath: string, content: Uint8Array) {
     await fs.writeFile(staging, content);
     if (mode !== null) {
       await fs.chmod(staging, mode);
+    }
+    const [replaced, by] = await Promise.all([target, staging].map(fileIdAt));
+    if (replaced && by) {
+      rememberReplaced(replaced, by);
     }
     await fs.rename(staging, target);
   } catch (error) {
@@ -1117,8 +1209,9 @@ async function oneWriterAt<T>(filePath: string, work: () => Promise<T>) {
  * The person's own edit to a text file they have open, written only when the
  * file on disk is still the version the editor started from. When the agent
  * (or anything else) wrote in between, nothing is written and the current text
- * comes back, so the editor can merge it and try again. The app's own data is
- * not written (`isClosed`).
+ * comes back, so the editor can merge it and try again. A file moved since is
+ * written where it is now (`pathToWrite`). The app's own data is not written
+ * (`isClosed`).
  */
 const write = base
   .errors({
@@ -1146,12 +1239,16 @@ const write = base
     ]),
   )
   .handler(async ({ errors, input }) => {
-    const filePath = await followAliases(input.path);
+    const filePath =
+      input.baseVersion === undefined
+        ? await followAliases(input.path)
+        : await pathToWrite(input.path);
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
     try {
       return await oneWriterAt(filePath, async () => {
+        await downloadToRead(filePath);
         // A write with no version to check creates the file when it is not
         // there; one with a version needs the file it edited.
         const bytes =
@@ -1189,6 +1286,29 @@ const write = base
   });
 
 /**
+ * Where an edit to a file someone has open is written: the file at its path,
+ * or where it is now when it has moved since it was opened, so what was typed
+ * as it moved goes with it.
+ */
+async function pathToWrite(asked: string): Promise<string> {
+  const filePath = await followAliases(asked);
+  return (await whereFileMoved(filePath)) ?? filePath;
+}
+
+/**
+ * Where a file a viewer has open went, once nothing is at its path, for its
+ * tab to follow it (`whereFileMoved`), or null when it can't be found. The
+ * app's own data is never named (`isClosed`).
+ */
+const movedTo = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.string().nullable())
+  .handler(async ({ input }) => {
+    const moved = await whereFileMoved(await followAliases(input.path));
+    return moved === undefined || (await isClosed(moved, moved)) ? null : moved;
+  });
+
+/**
  * A short fingerprint of a file's bytes, for an editor of a binary file to say
  * which version it read. The window takes the same digest of the bytes it
  * fetched (`bytesVersion` in `xlsx-edit-session.ts`).
@@ -1214,7 +1334,7 @@ const bytesVersion = base
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
-    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+    const bytes = await readWhole(filePath).catch((error: unknown) => {
       if (
         error instanceof Error &&
         "code" in error &&
@@ -1231,7 +1351,8 @@ const bytesVersion = base
  * The person's edit to a binary file they have open, written whole, and only
  * when the file on disk is still the version the editor read: when anything
  * wrote in between, nothing is written and the version on disk comes back.
- * The app's own data is not written (`isClosed`).
+ * A file moved since is written where it is now (`pathToWrite`). The app's
+ * own data is not written (`isClosed`).
  */
 const writeBytes = base
   .errors({
@@ -1252,14 +1373,14 @@ const writeBytes = base
     ]),
   )
   .handler(async ({ errors, input }) => {
-    const filePath = await followAliases(input.path);
+    const filePath = await pathToWrite(input.path);
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
     const bytes = new Uint8Array(await input.data.arrayBuffer());
     try {
       return await oneWriterAt(filePath, async () => {
-        const disk = bytesVersionOf(await fs.readFile(filePath));
+        const disk = bytesVersionOf(await readWhole(filePath));
         if (disk !== input.baseVersion) {
           return { ok: false as const, version: disk };
         }
@@ -1302,7 +1423,7 @@ const read = base
     if (await isTooLargeToReadWhole(filePath)) {
       throw errors.TOO_LARGE();
     }
-    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+    const bytes = await readWhole(filePath).catch((error: unknown) => {
       if (
         error instanceof Error &&
         "code" in error &&
@@ -1329,7 +1450,10 @@ const storyboard = base
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
     // A video kept by name only would be downloaded whole to draw it.
-    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
+    if (
+      (await isClosed(input.path, filePath)) ||
+      (await isDatalessAsync(filePath))
+    ) {
       return null;
     }
     return videoStoryboard(filePath, videoStoryboardDeps(), signal);
@@ -1389,7 +1513,10 @@ const probeMediaRoute = base
     const filePath = await followAliases(input.path);
     // A file kept by name only would be downloaded, the whole of a video,
     // to read its length and shape.
-    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
+    if (
+      (await isClosed(input.path, filePath)) ||
+      (await isDatalessAsync(filePath))
+    ) {
       return null;
     }
     return probeMedia(filePath, signal).catch(() => null);
@@ -1881,7 +2008,9 @@ const allowThroughProtection = base
       process.platform === "win32"
         ? await allowProgramsThroughProtection([
             ...new Set([
-              ...input.programs.filter((program) => isOurProgram(program)),
+              ...input.programs.filter((program) =>
+                isOurProgram(program, { runtimeDir: getRuntimeDir() }),
+              ),
               process.execPath,
             ]),
           ])
@@ -1896,6 +2025,7 @@ export const files = {
   clipboardFiles,
   clipboardHasFiles,
   copyInto,
+  copyText,
   copyToClipboard,
   downloadMark,
   dragged,
@@ -1929,6 +2059,7 @@ export const files = {
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
   bytesVersion,
+  movedTo,
   write,
   writeBytes,
 };

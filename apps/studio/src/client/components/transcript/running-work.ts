@@ -64,8 +64,7 @@ export function runningWorkOf(
   commands: readonly CommandFacts[],
   videos: readonly VideoInTheMaking[],
 ): RunningItem[] {
-  // A task's clock is its last stretch's, from the message that sent it the
-  // work it is doing now.
+  // A task's clock is its last stretch's, as its card's is.
   const working = tasks.flatMap((task): RunningItem[] =>
     task.working
       ? [

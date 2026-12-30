@@ -1,10 +1,11 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { newDeviceId } from "../records/device-id";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AppConnection,
   forgetAppsAsRemoved,
@@ -21,7 +22,7 @@ import {
   writeApp,
 } from "./store";
 
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const SETUP = {
   auth: { kind: "bearer" },
   test: { path: "/me" },
@@ -46,12 +47,12 @@ const connected = (connectedAt?: number): AppConnection => ({
 beforeEach(async () => {
   await forgetApps();
   // The removals the tests before this one made are dealt with.
-  await forgetRemovedApps();
+  await forgetRemovedApps(apps);
 });
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+  apps = createMemoryAppsConfig();
   await forgetApps();
 });
 
@@ -63,15 +64,13 @@ async function storing({
   connections?: Record<string, AppConnection>;
   credentials?: Record<string, StoredAppKey | StoredAppKey[]>;
 }) {
-  const config = createMemoryAppsConfig({ credentials });
+  apps = createMemoryAppsConfig({ credentials });
   for (const [slug, connection] of Object.entries(connections)) {
-    await config.connections.set(slug, connection);
+    await apps.connections.change(slug, () => connection);
   }
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: config });
 }
 
-const storedFor = async () =>
-  (await getWorkspaceConfig().apps.storedFor()).toSorted();
+const storedFor = async () => (await apps.storedFor()).toSorted();
 
 const add = (slug: string) => seedApp(slug, { name: slug, setup: SETUP });
 
@@ -101,11 +100,13 @@ describe("what a computer stores for an app another one removed", () => {
         "notes-2": key(BEFORE),
       },
     });
-    const { deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await publishSignIn(deviceId, "notes", connected());
     await remove("notes");
 
-    expect(await forgetRemovedApps()).toEqual([{ count: 1, slug: "notes" }]);
+    expect(await forgetRemovedApps(apps)).toEqual([
+      { count: 1, slug: "notes" },
+    ]);
 
     expect(await storedFor()).toEqual(["notes-2"]);
     expect(
@@ -119,7 +120,7 @@ describe("what a computer stores for an app another one removed", () => {
     await remove("notes");
     await neverLooked();
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual([]);
   });
@@ -133,7 +134,7 @@ describe("what a computer stores for an app another one removed", () => {
     await remove("notes");
     await add("notes");
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual([]);
   });
@@ -163,7 +164,9 @@ describe("what a computer stores for an app's further ways", () => {
     });
     await remove("notes");
 
-    expect(await forgetRemovedApps()).toEqual([{ count: 2, slug: "notes" }]);
+    expect(await forgetRemovedApps(apps)).toEqual([
+      { count: 2, slug: "notes" },
+    ]);
 
     expect(await storedFor()).toEqual(["notes-2.api"]);
     expect((await appsStore()).get("way/notes.api")).toBeUndefined();
@@ -179,7 +182,7 @@ describe("what a computer stores for an app's further ways", () => {
     });
     await remove("notes.api");
 
-    expect(await forgetRemovedApps()).toEqual([
+    expect(await forgetRemovedApps(apps)).toEqual([
       { count: 1, slug: "notes.api" },
     ]);
 
@@ -199,8 +202,8 @@ describe("what a computer stores for an app's further ways", () => {
       slug: AppSlugSchema.parse("notes.api"),
     });
 
-    await forgetRemovedApps();
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual(["notes.api"]);
   });
@@ -232,7 +235,7 @@ describe("what a computer keeps", () => {
     await remove("notes");
     await add("notes");
 
-    expect(await forgetRemovedApps()).toEqual([]);
+    expect(await forgetRemovedApps(apps)).toEqual([]);
 
     expect(await storedFor()).toEqual(["notes"]);
   });
@@ -248,7 +251,7 @@ describe("what a computer keeps", () => {
     });
     await storing({ credentials: { notes: key(AFTER) } });
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual(["notes"]);
   });
@@ -260,20 +263,20 @@ describe("what a computer keeps", () => {
     await add("notes");
     await neverLooked();
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
     expect(await storedFor()).toEqual(["notes"]);
 
     // Dealt with then, so the next look leaves it too.
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
     expect(await storedFor()).toEqual(["notes"]);
   });
 
   it("is a key for an app that is not there, with no removal read", async () => {
     await storing({ credentials: { elsewhere: key(BEFORE) } });
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
     await neverLooked();
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual(["elsewhere"]);
   });
@@ -286,11 +289,11 @@ describe("what a computer keeps", () => {
       .spyOn(await appsStore(), "caughtUp")
       .mockRejectedValue(new SyncedStoreBehindError());
 
-    expect(await forgetRemovedApps()).toEqual([]);
+    expect(await forgetRemovedApps(apps)).toEqual([]);
     expect(await storedFor()).toEqual(["notes"]);
 
     behind.mockRestore();
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
     expect(await storedFor()).toEqual([]);
   });
 
@@ -304,11 +307,11 @@ describe("what a computer keeps", () => {
         t: "del",
       },
     ]);
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
     await add("notes");
     await storing({ credentials: { notes: key(Date.now()) } });
 
-    await forgetRemovedApps();
+    await forgetRemovedApps(apps);
 
     expect(await storedFor()).toEqual(["notes"]);
   });
@@ -319,19 +322,18 @@ describe("what a computer keeps", () => {
     await storing({
       credentials: { notes: key(BEFORE), plans: key(BEFORE) },
     });
-    const config = getWorkspaceConfig().apps;
-    const { forget } = config;
-    vi.spyOn(config, "forget").mockImplementationOnce(() =>
+    const { forget } = apps;
+    vi.spyOn(apps, "forget").mockImplementationOnce(() =>
       Promise.reject(new Error("locked")),
     );
     await remove("notes");
     await remove("plans");
 
-    await expect(forgetRemovedApps()).rejects.toThrow("locked");
+    await expect(forgetRemovedApps(apps)).rejects.toThrow("locked");
     expect(await storedFor()).toEqual(["notes"]);
 
-    config.forget = forget;
-    await forgetRemovedApps();
+    apps.forget = forget;
+    await forgetRemovedApps(apps);
     expect(await storedFor()).toEqual([]);
   });
 });
@@ -340,13 +342,13 @@ it("looks again when another computer's removal arrives", async () => {
   await add("notes");
   await storing({ credentials: { notes: key(BEFORE) } });
   const forgotten = new Promise<unknown>((resolve, reject) => {
-    void forgetAppsAsRemoved({ onError: reject, onForgot: resolve });
+    void forgetAppsAsRemoved({ apps, onError: reject, onForgot: resolve });
   });
   // The other computer reads only what this one sent to the workspace folder.
   await settleRecordsCopies();
   const other = await appsStore({
     device: newDeviceId(),
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
   await other.apply([{ key: appKey(AppSlugSchema.parse("notes")), t: "del" }]);
   await (await appsStore()).look();

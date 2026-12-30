@@ -4,7 +4,7 @@ import {
   markIconlessThisSession,
 } from "@/client/lib/favicon-url";
 import { isWebPage } from "@/shared/open-target";
-import { markdownLinkText, splitLinks } from "@/shared/link-text";
+import { markdownLinkText, splitLinks } from "@instrument-org/shared/link-text";
 import { type Node as ProseMirrorNode } from "prosemirror-model";
 import {
   type EditorState,
@@ -168,10 +168,10 @@ export function linkSelectionToPasted(
  * links there written as Markdown links, so they paste as linked words.
  *
  * The plain text stays what the clipboard's own plain copy says, character
- * for character: each link's words are found in it in the order the
- * formatted copy has them, and only words found are linked. Only links to
- * web pages count, and words that are their own address stay as they are.
- * A reply's own copy has its links written that way already. Parsing the
+ * for character: each link's words are found in it by how many times the
+ * formatted copy has said them before, and only words found are linked. Only
+ * links to web pages count, and words that are their own address stay as they
+ * are. A reply's own copy has its links written that way already. Parsing the
  * copy runs nothing in it: a parsed document has no scripts running and
  * loads nothing.
  */
@@ -180,7 +180,12 @@ export function withCopiedLinks(text: string, html: string): string {
   if (page.querySelector(`[${MARKDOWN_COPY_MARK}]`)) {
     return text;
   }
+  for (const unread of page.querySelectorAll("script, style")) {
+    unread.remove();
+  }
   const anchors = page.querySelectorAll("a[href]");
+  const before = page.createRange();
+  before.setStart(page.body, 0);
   let out = "";
   let at = 0;
   for (const anchor of anchors) {
@@ -189,8 +194,14 @@ export function withCopiedLinks(text: string, html: string): string {
     if (!URL_ONLY.test(href) || !label || label === href) {
       continue;
     }
-    const found = text.indexOf(label, at);
-    if (found === -1) {
+    before.setEndBefore(anchor);
+    const said =
+      before.toString().replace(/\s+/gu, " ").split(label).length - 1;
+    let found = text.indexOf(label);
+    for (let each = 0; each < said && found !== -1; each++) {
+      found = text.indexOf(label, found + label.length);
+    }
+    if (found < at) {
       continue;
     }
     out += text.slice(at, found) + markdownLinkText(label, href);

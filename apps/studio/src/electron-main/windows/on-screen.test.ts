@@ -1,3 +1,4 @@
+import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const toolkit = vi.hoisted(() => ({ is: { dev: false } }));
@@ -171,6 +172,44 @@ describe("putting a window on screen", () => {
     putOnScreen(window);
     expect(isDrivenInstance()).toBe(false);
     expect(calls).toEqual(["show"]);
+  });
+});
+
+describe("whether a window has the keyboard", () => {
+  const windowThat = ({
+    childFocused = false,
+    focused = false,
+  }: {
+    childFocused?: boolean;
+    focused?: boolean;
+  }) => {
+    const child: Pick<BrowserWindow, "isFocused"> = {
+      isFocused: () => childFocused,
+    };
+    return {
+      // Only its focus is asked for.
+      getChildWindows: () => [child as BrowserWindow],
+      isFocused: () => focused,
+    };
+  };
+
+  it("counts a window of its own over it, and nothing else", async () => {
+    const { hasKeyboard } = await load({ dev: false });
+    expect(
+      [
+        windowThat({ focused: true }),
+        windowThat({ childFocused: true }),
+        windowThat({}),
+      ].map(hasKeyboard),
+    ).toEqual([true, true, false]);
+  });
+
+  it("shows a window held off screen as one that has it", async () => {
+    const { hasKeyboard } = await load({
+      dev: true,
+      env: { STUDIO_DRIVE_PURPOSE: "hotkeys" },
+    });
+    expect(hasKeyboard(windowThat({}))).toBe(true);
   });
 });
 

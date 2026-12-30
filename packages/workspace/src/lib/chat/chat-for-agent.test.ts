@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
-import {
-  chatDeveloperDetailsText,
-  chatForAgentText,
-  type ChatPlaces,
-} from "./chat-for-agent";
+import { chatDeveloperDetailsText, chatForAgentText } from "./chat-for-agent";
+import { type ChatPlaces } from "./chat-places";
 
 const id = ChatIdSchema.parse("2026-11-08-help-desk-pricing");
 

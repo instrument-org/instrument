@@ -4,7 +4,10 @@ import {
   splitSkillMention,
 } from "@instrument-org/shared/skill-mention";
 
-import { type LinkTextSegment, splitLinks } from "@/shared/link-text";
+import {
+  type LinkTextSegment,
+  splitLinks,
+} from "@instrument-org/shared/link-text";
 
 import { type PathTextSegment, splitPaths } from "./path-text";
 
@@ -22,8 +25,9 @@ export type SkillTextSegment =
 // Anchored to the start of the line or to whitespace so a path segment
 // (`src/lib`) and the tail of a URL never read as one, and bounded by the
 // characters a skill name may hold so trailing punctuation ("use /release.")
-// stays text.
-const SLASH_COMMAND_PATTERN = /(^|\s)\/([\w:-]+)/g;
+// stays text. A name with more of a path or an extension after it
+// (`/docs/setup`, `/review.md`) is a file's or a folder's.
+const SLASH_COMMAND_PATTERN = /(^|\s)\/([\w:-]+)(?![\w:/-]|\.\w)/g;
 
 /**
  * The same split, plus the links and the paths on this computer (`platform`'s)

@@ -22,6 +22,15 @@ export function commandWaitsOnApp(
     : `${service} is connected, but not through \`${command}\`. \`${APP_COMMAND.name} tools ${connectedAs}\` lists what it can do. If the work needs \`${command}\` itself, ask with ${TOOL_NAMES.connectApp} for "${slug}".`;
 }
 
+/** Said in place of asking for a Mac app (`REACHABLE_APPS`) the person already connected, for a program its tools stand in for. */
+export function toolsInstead(
+  program: string,
+  app: string,
+  connectedAs: string,
+): string {
+  return `${app} is connected, so use its tools and don't ask again: \`${APP_COMMAND.name} tools ${connectedAs}\` lists them. Only work they can't do, like handing over a file, needs \`${program}\` itself: ask for ${app} with ${TOOL_NAMES.askPermission} then.`;
+}
+
 /** Said beside what the command printed, where it ran with no sign-in. */
 export function ranWithoutSignIn(
   { command, signIn }: CommandSignIn,

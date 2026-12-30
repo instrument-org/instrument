@@ -395,7 +395,7 @@ describe("PromptEditor in a browser", () => {
     const rows = () =>
       [
         ...document.querySelectorAll(
-          '[data-slot="popover-content"] button, [data-slot="popover-content"] > div',
+          '[data-slot="popover-content"] button, [data-slot="popover-content"] > div > div',
         ),
       ].map((row) => row.textContent);
 
@@ -607,6 +607,23 @@ describe("PromptEditor in a browser", () => {
     await vi.waitFor(() => {
       expect(ref.current?.getValue()).toBe(`before ${long}`);
     });
+  });
+
+  it("keeps an address, a path and a skill's name as text on Cmd+Shift+V", async () => {
+    const text =
+      '/ffmpeg https://example.com/reports/2026/quarterly/summary "/tmp/my docs"';
+    vi.spyOn(navigator.clipboard, "readText").mockResolvedValue(text);
+    const { ref } = renderEditor("", [ffmpegSkill]);
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("{Meta>}{Shift>}v{/Shift}{/Meta}");
+
+    await vi.waitFor(() => {
+      expect(ref.current?.getValue()).toBe(text);
+    });
+    expect(
+      document.querySelector("[data-skill], [data-address-token]"),
+    ).toBeNull();
   });
 
   describe("a long paste", () => {

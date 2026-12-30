@@ -1,17 +1,14 @@
 import { type AgentAnswer } from "@/client/components/window/agent-answers";
-import {
-  type AGENT_SETTINGS,
-  type AgentSettingId,
-} from "@/shared/agent-settings";
 
+import { type SETTINGS_FOR_CHATS } from "./settings-for-chats";
 import { type SettingId } from "./settings-index";
 
 /** A setting `instrument settings` can change. */
 type ChangeableSettingId = {
-  [Id in AgentSettingId]: (typeof AGENT_SETTINGS)[Id]["changeable"] extends true
+  [Id in keyof typeof SETTINGS_FOR_CHATS]: (typeof SETTINGS_FOR_CHATS)[Id]["changeable"] extends true
     ? Id
     : never;
-}[AgentSettingId];
+}[keyof typeof SETTINGS_FOR_CHATS];
 
 const READ_ONLY = {
   not: "the person’s to change: `instrument settings` says what it is and links its row",

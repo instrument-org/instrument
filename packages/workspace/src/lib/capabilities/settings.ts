@@ -4,7 +4,11 @@ import {
   SETTINGS_ARE_THE_CHATS,
   SETTINGS_COMMAND,
 } from "../../model-text/commands/settings-command";
-import { type AppSetting, AppSettingSchema } from "../app-settings";
+import {
+  type AppSetting,
+  AppSettingSchema,
+  type AppSettings,
+} from "../app-settings";
 import { appSettings, recordSettingChange } from "../setting-changes";
 import { defineCapability } from "./define";
 
@@ -39,8 +43,11 @@ function settingText(setting: AppSetting): string {
   ].join("\n");
 }
 
-async function settingById(id: string): Promise<AppSetting> {
-  const all = await appSettings().list();
+async function settingById(
+  settings: AppSettings,
+  id: string,
+): Promise<AppSetting> {
+  const all = await settings.list();
   const found = all.find((each) => each.id === id.toLowerCase());
   if (!found) {
     throw new Error(
@@ -54,7 +61,7 @@ export const settingsList = defineCapability({
   input: z.object({}),
   name: "settings.list",
   output: z.array(AppSettingSchema),
-  run: () => appSettings().list(),
+  run: (_input, { services }) => appSettings(services.preferences).list(),
   summary:
     "Every setting here: what it is, its value now, what it takes, and which the user changes themselves.",
   surfaces: { cli: { help: "", words: ["settings", "list"] } },
@@ -67,7 +74,8 @@ export const settingsGet = defineCapability({
   }),
   name: "settings.get",
   output: AppSettingSchema,
-  run: ({ id }) => settingById(id),
+  run: ({ id }, { services }) =>
+    settingById(appSettings(services.preferences), id),
   summary: "One setting: what it is, its value now and what it takes.",
   surfaces: {
     cli: { help: "", positional: ["id"], words: ["settings", "get"] },
@@ -85,16 +93,17 @@ export const settingsSet = defineCapability({
   }),
   name: "settings.set",
   output: z.object({ after: AppSettingSchema, before: AppSettingSchema }),
-  async run({ id, value }) {
-    const before = await settingById(id);
+  async run({ id, value }, { services }) {
+    const settings = appSettings(services.preferences);
+    const before = await settingById(settings, id);
     if (!before.changeable) {
       const link = linkOf(before);
       throw new Error(
         `${before.title} is the user's to change.${link ? ` Link it for them: ${link}.` : ""}`,
       );
     }
-    await appSettings().set(before.id, value);
-    const after = await settingById(before.id);
+    await settings.set(before.id, value);
+    const after = await settingById(settings, before.id);
     recordSettingChange({
       after: after.value,
       before: before.value,

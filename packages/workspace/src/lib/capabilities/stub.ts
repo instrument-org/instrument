@@ -3,7 +3,7 @@ import path from "node:path";
 import { runtimeLayout } from "../runtime-dir";
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
 import { AGENT_BROWSER_GUIDE_NAME } from "../../model-text/guides/agent-browser-guide";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { writeRuntimeFile } from "./runtime-file";
 import { scriptSurfaceOpen } from "./script-surface";
 
@@ -58,7 +58,7 @@ export async function ensureAgentBrowserStub(): Promise<void> {
 
 /** Writes a program by `name` that prints `message` on stderr and exits 127. */
 async function writeStub(name: string, message: string): Promise<void> {
-  const bin = runtimeLayout(getWorkspaceConfig().runtimeDir).bin;
+  const bin = runtimeLayout(workspacePlaces().runtimeDir).bin;
   if (process.platform === "win32") {
     await writeRuntimeFile(
       path.join(bin, `${name}.cmd`),

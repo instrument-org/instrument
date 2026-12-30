@@ -3,11 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  type AbsolutePath,
-  AbsolutePathSchema,
-  WorkspaceDirSchema,
-} from "../schemas/paths";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
@@ -17,7 +13,11 @@ import {
   trashInvalidChatFolder,
 } from "./invalid-chat-folders";
 import { chatDir, forgetChatFolders } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { usePlaces } from "../test/helpers/use-places";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
+
+const workspace = recordingWorkspace();
 
 let root: string;
 let trashed: string[];
@@ -25,16 +25,10 @@ let trashed: string[];
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "invalid-chat-folders-"));
   trashed = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
-    trashItem: (target: AbsolutePath) => {
-      trashed.push(target);
-      fs.rmSync(target, { force: true, recursive: true });
-      return Promise.resolve();
-    },
   });
   forgetChatFolders();
 });
@@ -74,7 +68,7 @@ describe("listInvalidChatFolders", () => {
     leftoverTask(id, "2026-09-30-no-settings");
     leftoverTask(id, "2026-09-30-truncated", '{"name": "Half');
 
-    expect(await listInvalidChatFolders()).toEqual([]);
+    expect(await listInvalidChatFolders(workspace)).toEqual([]);
   });
 });
 
@@ -84,8 +78,17 @@ describe("trashInvalidChatFolder", () => {
     const dir = leftoverTask(id, "2026-09-30-truncated", '{"name": "Half');
 
     const result = await trashInvalidChatFolder(
+      workspace,
       path.join(id, "tasks", "2026-09-30-truncated"),
-      getWorkspaceConfig(),
+      {
+        personData: {},
+        trash: {
+          move: (target) => {
+            trashed.push(target);
+            return STUB_TRASH.move(target);
+          },
+        },
+      },
     );
 
     expect(result.isErr()).toBe(true);

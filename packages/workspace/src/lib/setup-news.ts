@@ -7,8 +7,8 @@ import { listProjects } from "./chat/projects";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { type SetupChange } from "./setup-changes";
 import { type SetupSnapshot, snapshotSetup } from "./setup-snapshot";
+import { report } from "./reporter";
 import { instructionsDigest } from "./transcript/instructions-changes";
-import { getWorkspaceConfig } from "./workspace-config";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 
 /**
@@ -106,7 +106,7 @@ export async function createSetupNewsPart({
       type: "data-setupNews",
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

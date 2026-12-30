@@ -39,7 +39,7 @@ function searchAnswer<T extends Record<string, unknown>>(
     after:
       failed.length > 0
         ? [
-            `These ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`,
+            `These ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. They can be searched again on their own.`,
           ]
         : [],
     structured: {
@@ -66,6 +66,8 @@ const Mailbox = z.string().min(1).optional().meta({
   description:
     "One mailbox of that account, as list_mailboxes prints it; it goes with account.",
 });
+
+const Phrase = z.string().trim().min(1);
 
 const MessageSchema = z.object({
   account: z.string(),
@@ -122,43 +124,75 @@ const MessageId = z
       "The message's id, as list_messages or search_messages printed it.",
   });
 
+/** The records of a script's answer that are messages, newest first, each once. */
+function newestFirst<T extends { message: Message }>(found: T[]): T[] {
+  return unique(found, ({ message }) => message.id).toSorted((a, b) =>
+    (b.message.date ?? "").localeCompare(a.message.date ?? ""),
+  );
+}
+
 /**
- * Messages newest first, each once, and whether there were more than fit:
- * Gmail shows one message in every mailbox it has a label for, and a copy in
- * another mailbox or account has its Message-ID. `take` is one more than are
- * answered, and only those answered have their Message-ID read, since Mail
- * may download each one.
+ * Messages with their links, each once: Gmail shows one message in every
+ * mailbox it has a label for, and a copy in another mailbox or account has
+ * its Message-ID. Only for messages about to be answered, since Mail may
+ * download the Message-ID of each.
  */
-async function messagesOf(
-  output: string,
-  take: number,
+async function withLinks<T extends Message>(
+  messages: T[],
   context: ToolContext,
-): Promise<{ messages: Message[]; more: boolean }> {
-  const found = unique(
-    parseRecords(output).map(messageOf),
-    ({ id }) => id,
-  ).toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-  const newest = found.slice(0, take - 1);
-  if (newest.length === 0) {
-    return { messages: [], more: false };
+): Promise<T[]> {
+  if (messages.length === 0) {
+    return [];
   }
   const rfcIds = (
     await runScript(
       context,
       MAIL_SCRIPTS.messageIds,
-      newest.map(({ id }) => id),
+      messages.map(({ id }) => id),
     )
   ).split("\u001f");
-  return {
-    messages: unique(
-      newest.map((message, i) => ({
-        ...message,
-        link: messageLink(rfcIds[i] ?? ""),
-      })),
-      ({ id, link }) => link ?? id,
-    ),
-    more: found.length > newest.length,
-  };
+  return unique(
+    messages.map((message, i) => ({
+      ...message,
+      link: messageLink(rfcIds[i] ?? ""),
+    })),
+    ({ id, link }) => link ?? id,
+  );
+}
+
+/**
+ * The newest `limit` messages for each phrase of a search, each with the
+ * phrases it has, and the phrases that had more.
+ */
+function newestForEach(
+  records: string[][],
+  phrases: string[],
+  limit: number,
+): { cut: string[]; messages: (Message & { matched: string[] })[] } {
+  const counts = new Map<string, number>();
+  const cut = new Set<string>();
+  const messages: (Message & { matched: string[] })[] = [];
+  const found = newestFirst(
+    records.map((fields) => ({
+      matched: (fields[MESSAGE_FIELDS - 1] ?? "")
+        .split(",")
+        .flatMap((number) => phrases[Number(number) - 1] ?? []),
+      message: messageOf(fields.slice(0, MESSAGE_FIELDS - 1)),
+    })),
+  );
+  for (const { matched, message } of found) {
+    if (matched.every((phrase) => (counts.get(phrase) ?? 0) >= limit)) {
+      for (const phrase of matched) {
+        cut.add(phrase);
+      }
+      continue;
+    }
+    for (const phrase of matched) {
+      counts.set(phrase, (counts.get(phrase) ?? 0) + 1);
+    }
+    messages.push({ ...message, matched });
+  }
+  return { cut: [...cut], messages };
 }
 
 /** The account and mailbox given, refused where a mailbox is named without its account. */
@@ -377,35 +411,76 @@ export const MAIL_APP: MacAppDefinition = {
           [place.account, place.mailbox, input.unread ? "1" : "", String(take)],
           mailPlaceErrors(place),
         );
-        const { messages, more } = await messagesOf(output, take, context);
-        return { more, structured: { messages } };
+        // One more than are answered was asked for, to know there are more.
+        const found = newestFirst(
+          parseRecords(output).map((fields) => ({
+            message: messageOf(fields),
+          })),
+        ).map(({ message }) => message);
+        const newest = found.slice(0, take - 1);
+        return {
+          more: found.length > newest.length,
+          structured: { messages: await withLinks(newest, context) },
+        };
       },
     }),
     defineTool({
       description:
-        "Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes.",
+        "Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes. To look for several people or subjects, pass them all as a list in one call: Mail reads the whole mailbox for each call, however many phrases it has.",
       input: {
         account: MailAccount,
-        limit: Limit,
+        limit: Limit.meta({
+          description: `At most this many for each phrase, ${DEFAULT_LIMIT} by default.`,
+        }),
         mailbox: Mailbox,
-        query: z.string().trim().min(1),
+        query: z
+          .union([Phrase, z.array(Phrase).min(1)])
+          .meta({ description: "A phrase, or a list to find any of them." }),
       },
-      limited: { default: DEFAULT_LIMIT, list: "messages" },
+      limited: { default: DEFAULT_LIMIT, each: "query", list: "messages" },
       name: "search_messages",
-      output: { messages: z.array(MessageSchema), unsearched: Unsearched },
+      output: {
+        messages: z.array(
+          MessageSchema.extend({
+            matched: z.array(z.string()).optional().meta({
+              description: "Which phrases it has, where a list was given.",
+            }),
+          }),
+        ),
+        unsearched: Unsearched,
+      },
       readOnly: true,
       run: async (input, context, take) => {
         const place = placeOf(input);
+        const phrases = unique([input.query].flat());
         const { failed, records } = withFailed(
           await runScript(
             context,
             MAIL_SCRIPTS.search,
-            [input.query, place.account, place.mailbox, String(take)],
+            [place.account, place.mailbox, String(take), ...listArgs(phrases)],
             mailPlaceErrors(place),
           ),
         );
-        const { messages, more } = await messagesOf(records, take, context);
-        return { ...searchAnswer({ messages }, failed, "mailboxes"), more };
+        const { cut, messages: newest } = newestForEach(
+          parseRecords(records),
+          phrases,
+          take - 1,
+        );
+        const linked = await withLinks(newest, context);
+        if (!Array.isArray(input.query)) {
+          const messages = linked.map(({ matched: _, ...message }) => message);
+          return {
+            ...searchAnswer({ messages }, failed, "mailboxes"),
+            more: cut.length > 0,
+          };
+        }
+        return {
+          ...searchAnswer({ messages: linked }, failed, "mailboxes"),
+          ...(cut.length > 0 && {
+            missed: `There are more for ${cut.map((phrase) => `"${phrase}"`).join(", ")}. Pass a larger limit, or narrow the call, for the rest.`,
+          }),
+          more: false,
+        };
       },
     }),
     defineTool({
@@ -1138,13 +1213,13 @@ function sendOutcome(
   }
   if (status === "missing") {
     return {
-      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`,
+      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. The person can see in Messages whether it did; don't send it again before they have looked.`,
       status: "missing",
     };
   }
   if (status.error !== 0) {
     throw new ToolRefusal(
-      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. Tell the person; they can retry it from Messages.`,
+      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. They can retry it from Messages.`,
     );
   }
   if (status.delivered) {
@@ -1200,7 +1275,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, letting Instrument in or a fallback (a screenshot, an export, the file picker) is the person's choice, so ask before using one. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",

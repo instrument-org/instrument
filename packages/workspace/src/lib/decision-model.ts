@@ -1,17 +1,17 @@
 import {
-  type AIGatewayProviderConfig,
   decisionModelFor,
   DecisionRequestError,
   requestDecision,
   selectDecisionConfigs,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 import { OUR_MODELS } from "@instrument-org/shared";
 import ms from "ms";
 import { z } from "zod";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ActivityCall, recordActivity } from "./activity/record";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { type HostedFeatures } from "./hosted-features";
 
 const AnswerSchema = z.object({
   choice: z.string().optional(),
@@ -70,10 +70,12 @@ function isRefusedByPlan(error: unknown) {
  * sign-in drops out while its plan says decisions would be refused (the free
  * allowance spent, say), so nothing is sent only to be turned away.
  */
-function decisionConfigs(configs: AIGatewayProviderConfig.Type[]) {
+function decisionConfigs(
+  configs: AIGatewayProviderConfig.Type[],
+  hosted: Pick<HostedFeatures, "isHostedFeatureAvailable">,
+) {
   const refusedByPlan =
-    hasWorkspaceConfig() &&
-    getWorkspaceConfig().isHostedFeatureAvailable?.("decisions") === false;
+    hosted.isHostedFeatureAvailable?.("decisions") === false;
   return selectDecisionConfigs(configs).filter(
     (config) => !refusedByPlan || config.type !== OUR_MODELS.providerType,
   );
@@ -87,8 +89,12 @@ function decisionConfigs(configs: AIGatewayProviderConfig.Type[]) {
  */
 export function decisionModelAvailable(
   configs: AIGatewayProviderConfig.Type[],
+  hosted: Pick<HostedFeatures, "isHostedFeatureAvailable">,
 ) {
-  return decisionConfigs(configs).length > 0 && Date.now() >= unreachableUntil;
+  return (
+    decisionConfigs(configs, hosted).length > 0 &&
+    Date.now() >= unreachableUntil
+  );
 }
 
 /**
@@ -107,6 +113,7 @@ export function decisionModelAvailable(
 export async function askDecisionModel({
   body,
   configs,
+  hosted,
   signal,
   activity,
 }: {
@@ -115,6 +122,7 @@ export async function askDecisionModel({
     state: unknown;
   };
   configs: AIGatewayProviderConfig.Type[];
+  hosted: Pick<HostedFeatures, "isHostedFeatureAvailable">;
   signal?: AbortSignal;
   /** Why the app is asking and for what, which the record of model requests files each attempt under. */
   activity: Omit<ActivityCall, "connection" | "kind">;
@@ -126,10 +134,10 @@ export async function askDecisionModel({
       response: z.output<typeof DecisionResponseSchema>;
     }
 > {
-  if (!decisionModelAvailable(configs)) {
+  if (!decisionModelAvailable(configs, hosted)) {
     return undefined;
   }
-  const reachable = decisionConfigs(configs);
+  const reachable = decisionConfigs(configs, hosted);
   const failures: string[] = [];
   let requestAtFault = false;
   let refusedByPlan = 0;
@@ -150,7 +158,7 @@ export async function askDecisionModel({
           body,
           config,
           signal,
-          workspaceServerURL: getWorkspaceServerURL(),
+          gatewayFetch: aiGatewayFetch,
         }),
       );
       unreachableUntil = 0;

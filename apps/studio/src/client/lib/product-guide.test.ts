@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
 import { instrumentLinkOf } from "@instrument-org/shared";
+import workspacePackage from "@instrument-org/workspace/package.json";
 import { isScreenName } from "@/shared/instrument-screens";
 
 import { productGuideReference } from "./product-guide";
@@ -34,12 +35,18 @@ vi.mock("@/electron-main/rpc/publisher", () => ({ publisher: {} }));
 vi.mock("@/electron-main/stores/workspace/window-state", () => ({}));
 vi.mock("@/electron-main/lib/setup-state", () => ({ isSetupUp: () => false }));
 // Loading the agent takes longer than this test may, and picks programs by the
-// platform it loads on, so the menus reach it only for its types.
-vi.mock("@instrument-org/workspace/electron", () => {
-  throw new Error(
-    "The menu bar's modules load @instrument-org/workspace/electron. Import what they need from a module that does not.",
-  );
-});
+// platform it loads on, so the menus reach the workspace's entries for main
+// only for their types.
+for (const [entry, file] of Object.entries(workspacePackage.exports)) {
+  if (file.startsWith("./src/entries/")) {
+    const name = entry.replace("./", "@instrument-org/workspace/");
+    vi.doMock(name, () => {
+      throw new Error(
+        `The menu bar's modules load ${name}. Import what they need from a module that does not.`,
+      );
+    });
+  }
+}
 
 async function macMenuBar() {
   const platform = process.platform;
@@ -50,7 +57,6 @@ async function macMenuBar() {
     return createAppWindowMenu({
       canMerge: true,
       canReopenClosed: true,
-      hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),

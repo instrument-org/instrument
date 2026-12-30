@@ -13,14 +13,9 @@ import { ensureManagedPython, runUvCommand } from "./run-uv";
 import { runtimeLayout } from "./runtime-dir";
 import { SKILL_COPY_IGNORE } from "./skill-artifact-ignore";
 import { getSkillPackageFingerprint } from "./skill-package-fingerprint";
-import {
-  MANAGED_PYTHON_VERSION,
-  nearestVenv,
-  venvPython,
-  venvSitePackages,
-} from "./uv";
+import { MANAGED_PYTHON_VERSION, nearestVenv, venvPython } from "./uv";
 import { hasUsableVenv, type VenvError } from "./venv";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 
 /**
@@ -117,7 +112,7 @@ del _layer
 
 function environmentsDir(): AbsolutePath {
   return AbsolutePathSchema.parse(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).environments,
+    runtimeLayout(workspacePlaces().runtimeDir).environments,
   );
 }
 
@@ -171,7 +166,7 @@ export async function pythonEnvironmentOf(
  * declared installs unasked.
  */
 export function trustedSkillFolder(hostPath: string): AbsolutePath | undefined {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   for (const root of [
     runtime.skills,
     runtime.environments,
@@ -193,7 +188,7 @@ export function trustedSkillFolder(hostPath: string): AbsolutePath | undefined {
  * are, into environments of their own.
  */
 function shippedSkill(skillDir: string): boolean {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   if (folderWithin(runtime.skills, skillDir)) {
     return true;
   }
@@ -329,17 +324,17 @@ function siteLayerDir(): AbsolutePath {
 }
 
 /**
- * The variables that put `layer`'s site-packages after the interpreter's
+ * The variables that put the packages in `sitePackages` after the interpreter's
  * own, in the Python started with them and every Python that one starts:
  * the folder holding the layer's `sitecustomize` ahead of what `PYTHONPATH`
  * was, and the folder it adds.
  */
 export function pythonLayerEnv(
-  layer: AbsolutePath,
+  sitePackages: string,
   pythonPath: string | undefined,
 ): Record<string, string> {
   return {
-    [EXTRA_SITE_PACKAGES]: venvSitePackages(layer),
+    [EXTRA_SITE_PACKAGES]: sitePackages,
     PYTHONPATH: [siteLayerDir(), pythonPath]
       .filter(Boolean)
       .join(path.delimiter),
@@ -408,7 +403,11 @@ export async function removeUnusedSkillEnvironments(): Promise<void> {
   const dir = environmentsDir();
   await removeAbandoned(dir);
   const old: AbsolutePath[] = [];
-  for (const name of await fs.readdir(dir).catch(() => [])) {
+  const names = await fs
+    .readdir(dir)
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup, which then removes nothing
+    .catch(() => []);
+  for (const name of names) {
     const environment = AbsolutePathSchema.parse(path.join(dir, name));
     if (ENVIRONMENT_NAME.test(name) && (await isLongUnused(environment))) {
       old.push(environment);
@@ -439,7 +438,7 @@ async function isLongUnused(environment: AbsolutePath) {
 async function installedSkillEnvironments(): Promise<Set<AbsolutePath>> {
   const environments = new Set([siteLayerDir()]);
   for (const root of [
-    runtimeLayout(getWorkspaceConfig().runtimeDir).skills,
+    runtimeLayout(workspacePlaces().runtimeDir).skills,
     getWorkspaceSkillsDir(),
   ]) {
     // A folder that is there and can't be read fails the whole cleanup,
@@ -622,7 +621,10 @@ async function removeEnvironment(environment: AbsolutePath) {
 
 /** What a build or a removal left behind when its process ended mid-way. */
 async function removeAbandoned(dir: string) {
-  const entries = await fs.readdir(dir).catch(() => []);
+  const entries = await fs
+    .readdir(dir)
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup, which then removes nothing
+    .catch(() => []);
   for (const entry of entries) {
     const pid = /^\..+\.(?:building|stale)-(\d+)-/.exec(entry)?.[1];
     if (pid !== undefined && !processAlive(Number(pid))) {

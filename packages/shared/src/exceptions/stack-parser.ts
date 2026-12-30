@@ -175,7 +175,7 @@ function filenameIsInApp(filename: string, isNative = false): boolean {
     isNative ||
     (filename &&
       !filename.startsWith("/") &&
-      !/^[A-Z]:/.test(filename) &&
+      !/^[A-Z]:/i.test(filename) &&
       !filename.startsWith(".") &&
       !/^[a-zA-Z]([a-zA-Z0-9.\-+])*:\/\//.test(filename));
 
@@ -190,7 +190,7 @@ function filenameIsInApp(filename: string, isNative = false): boolean {
 /** A path without `file://`, and a Windows one without the slash before its drive. */
 function normalizeStackTracePath(path: string | undefined): string | undefined {
   let filename = path?.startsWith("file://") ? path.slice(7) : path;
-  if (filename && /\/[A-Z]:/.test(filename)) {
+  if (filename && /^\/[A-Z]:/i.test(filename)) {
     filename = filename.slice(1);
   }
   return filename;

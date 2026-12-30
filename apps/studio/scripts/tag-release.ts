@@ -6,6 +6,7 @@ import semver from "semver";
 import { updatePackage } from "write-package";
 
 import { UPDATE_FEED_PUBLIC_KEYS } from "../../../packages/shared/src/constants.ts";
+import { releaseOptions } from "./release-options.ts";
 import { requireFeedPublicKeys } from "./sign-linux-feeds.ts";
 
 const REGISTRY_DIR_PATH = path.join(process.cwd(), "..", "..", "registry");
@@ -106,23 +107,15 @@ function getNextPrereleaseVersion(
 
 async function main() {
   try {
-    const versionType = process.argv[2] as "minor" | "patch" | undefined;
-    const channel = prereleaseChannel(process.argv[3]);
-    const releaseType = versionType || "patch";
-
-    if (versionType && !["minor", "patch"].includes(versionType)) {
-      throw new Error(
-        `Invalid version type: ${versionType}. Must be "patch" or "minor"`,
-      );
-    }
-
-    const notesPath = releaseNotesPath();
+    const { channel, noPush, notes, onto, releaseType, version } =
+      releaseOptions(process.argv.slice(2));
+    const notesPath = releaseNotesPath(notes);
 
     // The publish job refuses the same thing, after every leg has built.
     requireFeedPublicKeys(UPDATE_FEED_PUBLIC_KEYS);
     checkRegistrySubmodule();
     syncReleaseTags();
-    const branch = currentBranch();
+    const branch = onto ?? currentBranch();
     syncBranch(branch);
 
     const packageJsonPath = path.join(process.cwd(), "package.json");
@@ -131,7 +124,7 @@ async function main() {
 
     const currentVersion = packageJson.version;
     const newVersion =
-      chosenVersion() ??
+      version ??
       (channel
         ? getNextPrereleaseVersion(currentVersion, releaseType, channel)
         : semver.inc(currentVersion, releaseType));
@@ -160,7 +153,7 @@ async function main() {
     git(["commit", "-m", commitMessage, "--", "package.json"]);
     createTag(tagName, notesPath);
 
-    if (process.argv.includes("--no-push")) {
+    if (noPush) {
       console.log(
         `Not pushed. Push both at once: git push --atomic origin HEAD:refs/heads/${branch} refs/tags/${tagName}`,
       );
@@ -178,49 +171,11 @@ async function main() {
 }
 
 /**
- * The prerelease channel named after the version type, if any. An alpha
- * sorts below a beta of the same version and the alpha channel takes betas
- * too, so an alpha is cut as a minor, ahead of every beta of the current line.
- */
-function prereleaseChannel(
-  arg: string | undefined,
-): "alpha" | "beta" | undefined {
-  if (arg === undefined || arg.startsWith("--")) {
-    return undefined;
-  }
-  if (arg === "alpha" || arg === "beta") {
-    return arg;
-  }
-  throw new Error(`Invalid channel: ${arg}. Must be "beta" or "alpha"`);
-}
-
-/**
- * The exact version named by `--version`, for a release that skips ahead of
- * the next number (a milestone beta). It must still be greater than the
- * package's version, which the caller checks.
- */
-function chosenVersion(): string | undefined {
-  const index = process.argv.indexOf("--version");
-  if (index === -1) {
-    return undefined;
-  }
-  const version = semver.valid(process.argv[index + 1] ?? "");
-  if (!version) {
-    throw new Error(
-      `--version needs a valid version, got ${String(process.argv[index + 1])}`,
-    );
-  }
-  return version;
-}
-
-/**
  * The release notes file named by `--notes`. A release cut without one still
  * tags, and says what it gives up.
  */
-function releaseNotesPath(): string | undefined {
-  const index = process.argv.indexOf("--notes");
-  const file = index === -1 ? undefined : process.argv[index + 1];
-  if (!file) {
+function releaseNotesPath(file: string | undefined): string | undefined {
+  if (file === undefined) {
     console.warn(
       "⚠️  No --notes: Slack and the release page will list commits grouped by scope instead of release notes.",
     );
@@ -242,20 +197,8 @@ function gitOutput(args: string[]) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
 
-/**
- * The branch on origin the release goes to: `--onto <branch>` when given, so
- * a detached verify worktree can release exactly what it checked, otherwise
- * the branch checked out here.
- */
+/** The branch checked out here, which the release goes to on origin without `--onto`. */
 function currentBranch() {
-  const index = process.argv.indexOf("--onto");
-  if (index !== -1) {
-    const onto = process.argv[index + 1];
-    if (!onto || onto.startsWith("--")) {
-      throw new Error("--onto needs the branch on origin to release to.");
-    }
-    return onto;
-  }
   const branch = gitOutput(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (branch === "HEAD") {
     throw new Error(

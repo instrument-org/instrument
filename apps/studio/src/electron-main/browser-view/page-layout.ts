@@ -1,4 +1,4 @@
-import { type PageLayout } from "@instrument-org/workspace/electron";
+import { type PageLayout } from "@instrument-org/workspace/workspace-host-protocol";
 import { type WebContents } from "electron";
 import { noop } from "radashi";
 

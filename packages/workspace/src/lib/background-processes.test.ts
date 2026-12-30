@@ -6,13 +6,14 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHAT_FOLDER_NAMES } from "../constants";
+import { RelativePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { absolutePathJoin } from "./absolute-path-join";
 import { noteTick, resetAwakeClock, startAwakeClock } from "./awake-clock";
+import { BACKGROUND_PROCESS_TEARDOWN_MS } from "./background-process-teardown";
 import {
-  BACKGROUND_PROCESS_TEARDOWN_MS,
   handOverBackgroundProcesses,
   killBackgroundProcess,
   killSessionBackgroundProcesses,
@@ -26,6 +27,7 @@ import {
 } from "./background-processes";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
 import { currentShellOutputSink } from "./shell-commands/output-sink";
+import { spillLargeOutput } from "./shell-output-spill";
 import { workDir } from "./work-dir";
 
 const usedSessionIds: StoreId.Session[] = [];
@@ -130,6 +132,69 @@ function promote(
   }
   return { controllable, handle, info: promoted.info };
 }
+
+/**
+ * A promoted run that streams `streamed` live, then has its shell spill
+ * `stdout` to the chat's spill file as bash does, too large to send whole.
+ * With `streamsBeforePromotion`, `streamed` arrives before the run is
+ * promoted, as a command that prints first and then outlives its window does.
+ */
+function promoteSpilling(
+  owner: ReturnType<typeof makeOwner>,
+  {
+    streamed,
+    streamsBeforePromotion = false,
+    stdout,
+  }: { streamed: string; streamsBeforePromotion?: boolean; stdout: string },
+) {
+  const spillPath = RelativePathSchema.parse(
+    path.posix.join(CHAT_FOLDER_NAMES.toolOutput, "part-1.log"),
+  );
+  const spillTo = absolutePathJoin(workDir(owner.chatId), spillPath);
+  let markPromoted: () => void = () => undefined;
+  const promotedNow = new Promise<void>((resolve) => {
+    markPromoted = resolve;
+  });
+  const handle = startBackgroundRun({
+    callerSignal: new AbortController().signal,
+    command: "node work/report.js",
+    run: async () => {
+      if (streamed && streamsBeforePromotion) {
+        await currentShellOutputSink()?.(streamed);
+      }
+      // Promoted before it writes the rest, as one that outlives its window
+      // is, so what streams after reaches the log.
+      await promotedNow;
+      if (streamed && !streamsBeforePromotion) {
+        await currentShellOutputSink()?.(streamed);
+      }
+      const sent = await spillLargeOutput(
+        { env: {}, exitCode: 0, stderr: "", stdout },
+        async (output) => {
+          await fs.mkdir(path.dirname(spillTo), { recursive: true });
+          await fs.writeFile(spillTo, output);
+        },
+      );
+      return {
+        exitCode: 0,
+        output: sent.stdout,
+        ...(sent.spilled && {
+          spilled: sent.spilled,
+          spillFile: { absolute: spillTo, path: spillPath },
+        }),
+      };
+    },
+  });
+  const promoted = promoteBackgroundProcess({ handle, ...owner });
+  if ("error" in promoted) {
+    throw new Error(promoted.error);
+  }
+  markPromoted();
+  return { handle, info: promoted.info };
+}
+
+/** Output over the shell's spill size, with `MARKER` only in its middle. */
+const spilledOutput = `${"a".repeat(600_000)}MARKER${"b".repeat(600_000)}\n`;
 
 /**
  * Runs a stop of a process that never settles past the termination grace on a
@@ -674,6 +739,99 @@ describe("background processes", () => {
     });
 
     expect(finalRead?.output).toBe("");
+  });
+
+  it("names the spill file in the log of a promoted command whose large output never streamed", async () => {
+    const owner = makeOwner("spillednostream");
+    const { handle, info } = promoteSpilling(owner, {
+      streamed: "",
+      stdout: spilledOutput,
+    });
+    await handle.completion;
+    const read = await readBackgroundProcess({
+      id: info.id,
+      sessionId: owner.sessionId,
+      waitMs: 1000,
+    });
+
+    const spillFilePath = read?.info.spillFilePath;
+    if (spillFilePath === undefined) {
+      throw new Error("expected the finished job to name its spill file");
+    }
+    const log = await fs.readFile(
+      absolutePathJoin(workDir(owner.chatId), info.logFilePath),
+      "utf8",
+    );
+    expect(log).not.toContain("MARKER");
+    expect(log).toContain(
+      `[Output truncated; the whole output is in ${spillFilePath}]`,
+    );
+    expect(read?.output).toContain(spillFilePath);
+    expect(
+      await fs.readFile(
+        absolutePathJoin(workDir(owner.chatId), spillFilePath),
+        "utf8",
+      ),
+    ).toContain("MARKER");
+  });
+
+  it("does not append a spilled final output that matches what streamed", async () => {
+    const owner = makeOwner("spilledstreamed");
+    const { handle, info } = promoteSpilling(owner, {
+      streamed: spilledOutput,
+      stdout: spilledOutput,
+    });
+    await handle.completion;
+    const read = await readBackgroundProcess({
+      id: info.id,
+      sessionId: owner.sessionId,
+      waitMs: 1000,
+    });
+
+    const log = await fs.readFile(
+      absolutePathJoin(workDir(owner.chatId), info.logFilePath),
+      "utf8",
+    );
+    expect(log).toContain("MARKER");
+    expect(log).not.toContain("[final shell output]");
+    expect(read?.info.spillFilePath).toBe(undefined);
+  });
+
+  it("names the spill file of a matching output that streamed before promotion", async () => {
+    const owner = makeOwner("spilledearly");
+    const { handle, info } = promoteSpilling(owner, {
+      streamed: spilledOutput,
+      streamsBeforePromotion: true,
+      stdout: spilledOutput,
+    });
+    await handle.completion;
+    const read = await readBackgroundProcess({
+      id: info.id,
+      sessionId: owner.sessionId,
+      waitMs: 1000,
+    });
+
+    const spillFilePath = read?.info.spillFilePath;
+    if (spillFilePath === undefined) {
+      throw new Error("expected the finished job to name its spill file");
+    }
+    const log = await fs.readFile(
+      absolutePathJoin(workDir(owner.chatId), info.logFilePath),
+      "utf8",
+    );
+    // Promotion kept only the buffer's tail of what streamed.
+    expect(log).not.toContain("MARKER");
+    expect(log).not.toContain("[final shell output]");
+    expect(log).toContain(
+      `[Output truncated; the whole output is in ${spillFilePath}]`,
+    );
+    expect(read?.output).toContain(spillFilePath);
+    expect(
+      await fs.readFile(
+        absolutePathJoin(workDir(owner.chatId), spillFilePath),
+        "utf8",
+      ),
+    ).toContain("MARKER");
   });
 
   it("cancels a run whose caller had already aborted", () => {

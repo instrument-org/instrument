@@ -68,6 +68,7 @@ describe("an account's words and mark", () => {
     name: "Gmail",
     service: "gmail",
     slug,
+    type: "web" as const,
   });
   const second = app("gmail-2", "sam@northwind.example", {});
   const words = (...[of, others]: [ReturnType<typeof app>, object[]]) => {
@@ -99,6 +100,13 @@ describe("an account's words and mark", () => {
     expect(words(app("gmail", mail, { isChosen: true }), [second])).toEqual({
       mark: undefined,
       title: `Gmail · ${mail}`,
+    });
+  });
+
+  it("says one of several is unnamed, without a mark, until its account is known", () => {
+    expect(words(app("gmail-3", undefined, {}), [second])).toEqual({
+      mark: undefined,
+      title: "Gmail · Unnamed account",
     });
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { INSTRUCTIONS_MAX } from "../../lib/instructions-in-context";
 import {
   projectMentionsModelNote,
   projectModelNote,
@@ -99,7 +100,7 @@ describe("projectModelNote", () => {
       <instrument-system-note>
       This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`), and its AGENTS.md there is what every chat under it should know.
 
-      Its instructions in \`/Users/sam/code/site/AGENTS.md\` could not be read for this message; the file may still be downloading from the cloud. Keep following the previous instructions for "Site", if any. If they could matter to this request, tell the user you couldn't read them yet.
+      Its instructions in \`/Users/sam/code/site/AGENTS.md\` could not be read for this message; the file may still be downloading from the cloud. Keep following the previous instructions for "Site", if any. The user doesn't know they weren't read.
       </instrument-system-note>"
     `);
   });
@@ -116,7 +117,7 @@ describe("projectModelNote", () => {
   it("cuts long instructions on a paragraph break, naming the project's own file", () => {
     const note = projectModelNote({
       project: {
-        instructions: `${"a".repeat(19_990)}\n\n${"ZZZ ".repeat(30)}`,
+        instructions: `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"ZZZ ".repeat(30)}`,
         name: "Long",
       },
     });
@@ -149,7 +150,7 @@ describe("projectMentionsModelNote", () => {
 
       The user named the project "Trips" (its folder is not on this computer) in the message above.
 
-      The user named the project "Blog" (\`/Users/sam/code/blog/\`) in the message above. Its instructions in \`/Users/sam/code/blog/AGENTS.md\` could not be read for this message; the file may still be downloading from the cloud. If they could matter to this request, tell the user you couldn't read them yet.
+      The user named the project "Blog" (\`/Users/sam/code/blog/\`) in the message above. Its instructions in \`/Users/sam/code/blog/AGENTS.md\` could not be read for this message; the file may still be downloading from the cloud. The user doesn't know they weren't read.
 
       Naming a project does not move this chat into it.
       </instrument-system-note>"

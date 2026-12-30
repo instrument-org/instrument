@@ -46,10 +46,12 @@ vi.mock("@/client/rpc/client", async () => {
         cancel: { call: vi.fn() },
         connect: { call: mocks.connect },
       },
-      chatgptAccount: {
-        ...status("chatgpt"),
-        cancelSignIn: { call: mocks.cancelSignIn },
-        signIn: { call: mocks.signIn },
+      workspace: {
+        chatgptAccount: {
+          ...status("chatgpt"),
+          cancelSignIn: { call: mocks.cancelSignIn },
+          signIn: { call: mocks.signIn },
+        },
       },
       claudeAccount: status("claude"),
       grokAccount: status("grok"),

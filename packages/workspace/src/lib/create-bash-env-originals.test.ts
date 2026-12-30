@@ -19,8 +19,9 @@ import { keptReader } from "./chat/version-records";
 import { createBashEnv } from "./create-bash-env";
 import { withTurnContext } from "./turn-context";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What the shell's own commands replace, kept for the turn's Undo by the
@@ -31,6 +32,7 @@ let tmpDir: string;
 let docs: string;
 let restoreTemp: () => void;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let notes: string;
 let sessionId: StoreId.Session;
 
@@ -45,6 +47,7 @@ async function run(command: string) {
         path: AbsolutePathSchema.parse(docs),
       },
     },
+    services,
     sessionId,
   });
   return withTurnContext(turn, () =>
@@ -70,9 +73,10 @@ beforeAll(async () => {
   docs = path.join(tmpDir, "docs");
   await fs.mkdir(chatRoot, { recursive: true });
   await fs.mkdir(docs);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });
   // Where `sed -i` edits copies of its files.
@@ -105,6 +109,17 @@ describe("originals the shell's commands keep", () => {
       fs.readFile(path.join(docs, "notes.md"), "utf8"),
     ).resolves.toBe("second\nthird\n");
   });
+
+  it.runIf(process.platform === "darwin")(
+    "keeps one original for a file written by each spelling of its accents",
+    async () => {
+      beginTurnFileVersions(sessionId, keptReader(chatId));
+      await fs.writeFile(path.join(docs, "cafe\u0301.md"), "first\n");
+      await run(`echo second > '${shellPath(docs)}/caf\u00E9.md'`);
+      await run(`echo third > '${shellPath(docs)}/cafe\u0301.md'`);
+      expect(await kept()).toEqual([["cafe\u0301.md", "first\n"]]);
+    },
+  );
 
   it("says nothing of a file the chat recorded making", async () => {
     beginTurnFileVersions(sessionId, async (file, folder) => ({

@@ -7,7 +7,6 @@ import { parse as parseYaml, YAMLParseError } from "yaml";
 
 import { REGISTRY_FOLDER_NAMES, SKILLS_FOLDER_NAME } from "../constants";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
-import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { getIgnore } from "./get-ignore";
 import { hostPathWithin, withoutDataVolume } from "./host-path";
@@ -30,6 +29,7 @@ import {
   filePresence,
   readTextPromptly,
 } from "./workspace-files";
+import { type WorkspacePlaces } from "./workspace-places";
 
 export const FILE_LIST_LIMIT = 50;
 
@@ -254,13 +254,10 @@ const FIXED_SOURCE_IDS = [
 type DiscoveredSkill = Omit<SkillInfo, "qualifiedName">;
 
 export async function findSkill(
-  workspaceConfig: Pick<
-    WorkspaceConfig,
-    "registryDir" | "rootDir" | "systemSkillsDir"
-  >,
+  places: Pick<WorkspacePlaces, "registryDir" | "rootDir" | "systemSkillsDir">,
   name: string,
 ): Promise<{ all: SkillInfo[]; skill: SkillInfo | undefined }> {
-  const sources = getSkillSources(workspaceConfig);
+  const sources = getSkillSources(places);
   const all = await findSkills(sources);
   return {
     all,
@@ -364,7 +361,7 @@ export function getSkillSources(
     registryDir,
     rootDir,
     systemSkillsDir,
-  }: Pick<WorkspaceConfig, "registryDir" | "rootDir" | "systemSkillsDir">,
+  }: Pick<WorkspacePlaces, "registryDir" | "rootDir" | "systemSkillsDir">,
   userHomeDir = AbsolutePathSchema.parse(os.homedir()),
 ): SkillSource[] {
   const fromHome = (
@@ -465,15 +462,15 @@ export function folderSkillSources(
  * already reading.
  */
 export function skillSourceRoots(
-  config: Pick<
-    WorkspaceConfig,
+  places: Pick<
+    WorkspacePlaces,
     "registryDir" | "rootDir" | "runtimeDir" | "systemSkillsDir"
   >,
 ): { dir: AbsolutePath; readOnly: boolean }[] {
   const roots = new Map<string, { dir: AbsolutePath; readOnly: boolean }>();
-  for (const { dir, id } of getSkillSources(config)) {
+  for (const { dir, id } of getSkillSources(places)) {
     const root = BUNDLED_SOURCE_IDS.has(id)
-      ? AbsolutePathSchema.parse(runtimeLayout(config.runtimeDir).skills)
+      ? AbsolutePathSchema.parse(runtimeLayout(places.runtimeDir).skills)
       : dir;
     if (roots.has(root)) {
       continue;
@@ -481,7 +478,7 @@ export function skillSourceRoots(
     roots.set(root, { dir: root, readOnly: id !== "workspace" });
   }
   const sites = AbsolutePathSchema.parse(
-    runtimeLayout(config.runtimeDir).sites,
+    runtimeLayout(places.runtimeDir).sites,
   );
   roots.set(sites, { dir: sites, readOnly: true });
   return [...roots.values()];
@@ -873,7 +870,7 @@ export interface BrokenSkill {
  * folder is not a skill anyone meant.
  */
 export async function findBrokenSkills(
-  rootDir: WorkspaceConfig["rootDir"],
+  rootDir: WorkspacePlaces["rootDir"],
 ): Promise<BrokenSkill[]> {
   const dir = absolutePathJoin(rootDir, SKILLS_FOLDER_NAME);
   const entries = await fs

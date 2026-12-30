@@ -262,8 +262,10 @@ function plotwise({
         });
       }
       if (apiStands === "declined") {
-        await addWay("plotwise", "api");
-        await recordConnection("plotwise.api", { status: "declined" });
+        await addWay(stores.apps, "plotwise", "api");
+        await recordConnection(stores.apps, "plotwise.api", {
+          status: "declined",
+        });
       }
       return {
         close: async () => {
@@ -439,7 +441,12 @@ function shelfmark({
         url: api.url,
       });
       if (declined) {
-        await recordHostsAnswered("shelfmark", [UPLOADS], "declined");
+        await recordHostsAnswered(
+          stores.apps,
+          "shelfmark",
+          [UPLOADS],
+          "declined",
+        );
       }
       return {
         close: async () => {

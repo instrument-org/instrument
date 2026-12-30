@@ -10,9 +10,9 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { changedSchedule, keepScheduleStop } from "./change-schedule";
 import { nextRunTimes } from "./run-times";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const schedule: Schedule = {
   name: "Every day at 8:00 AM",
@@ -62,8 +62,7 @@ describe("changedSchedule", () => {
 describe("keepScheduleStop", () => {
   beforeAll(() => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "schedule-stop-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
       rootDir: WorkspaceDirSchema.parse(root),
       workspaceMachineDir: AbsolutePathSchema.parse(root),

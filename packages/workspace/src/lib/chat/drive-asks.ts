@@ -1,12 +1,14 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { isFreshAsk } from "@instrument-org/shared";
 import nodePath from "node:path";
 import { ORPCError } from "@orpc/server";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { publisher } from "../../rpc/publisher";
 import {
   type AnswerRef,
   type AskRecord,
+  type AskRecordAsker,
   isAdminDecisionHereOnly,
   isAdminOnlyDecision,
   type Outcome,
@@ -24,19 +26,20 @@ import { recordAction } from "../actions/log";
 import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
+import { withSuggestion } from "../apps/suggestion";
 import { isSameRow, rowAsk } from "../apps/card-row";
-import {
-  readConnection,
-  recordConnection,
-  recordHostsAnswered,
-} from "../apps/connection";
+import { recordConnection, recordHostsAnswered } from "../apps/connection";
 import { signInProgress } from "../apps/sign-in-group";
 import { signInsSettled } from "../../model-text/notes/sign-in-progress-model-text";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
-import { canonicalizeThroughMissing, hostPathWithin } from "../host-path";
+import {
+  canonicalizeThroughMissing,
+  composedPath,
+  hostPathWithin,
+} from "../host-path";
 import { appBundleId, grantApp } from "../permissions/apps";
 import { setDenied } from "../permissions/denials";
 import {
@@ -49,14 +52,18 @@ import {
   macosRefusalStatus,
   watchMacosPrompt,
 } from "../permissions/macos";
-import { type Level, placePaths } from "../permissions/places";
+import {
+  isInPasswordsPlace,
+  type Level,
+  placePaths,
+} from "../permissions/places";
 import { type AdminRun, runAsAdmin } from "../permissions/run-as-admin";
 import {
   type PermissionSettings,
   updatePermissionSettings,
 } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   cancelPrint,
   changedOnCard,
@@ -78,13 +85,15 @@ import {
 } from "./asks";
 import { askLine } from "../choose-call";
 import { isWorking } from "./activity";
+import { chatRecords } from "../records/chat-records";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
 import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
-import { chatTabs } from "./chat-page-tabs";
+import { chatTabs, type ChatTabsOptions } from "./chat-page-tabs";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The driver: on the computer an ask belongs to, and only there, moves
@@ -103,12 +112,21 @@ import { chatTabs } from "./chat-page-tabs";
  *
  * Only a fresh answer (`isFreshAsk`) is taken, so a computer coming back
  * from sleep or a quit never acts on answers given while it was away; and
- * an answer from before this process started that is no longer fresh,
- * found part-way, finishes with a note that starts no turn.
+ * an answer from before the app launched that is no longer fresh, found
+ * part-way, finishes with a note that starts no turn.
  */
 
-/** When this process started, which tells an answer a launch found from one it heard. */
-const launchedAt = Date.now();
+const startedAt = Date.now();
+
+/**
+ * When the app launched, which tells an answer a launch found from one the
+ * person gave with the app open. A later run of the workspace's host
+ * process goes on with those, since the person is still waiting on them.
+ * Where no host process runs the workspace, when this process started.
+ */
+function launchedAt(): number {
+  return chatRecords().launchedAt?.getTime() ?? startedAt;
+}
 
 /** One pass per chat at a time. */
 const passes = createWriteQueue();
@@ -128,17 +146,17 @@ const looks = new Map<string, Promise<void>>();
  */
 export async function driveAsks(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const started: Promise<void>[] = [];
-  await pass(chatId, workspaceRef, started);
+  await pass(chatId, services, started);
   await Promise.all(started);
 }
 
 /** One pass over the chat's asks, after any other pass of the chat's. */
 function pass(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
   started: Promise<void>[],
 ): Promise<void> {
   return passes(chatId, async () => {
@@ -150,9 +168,9 @@ function pass(
       let moved = false;
       for (const state of own) {
         try {
-          moved = (await step(chatId, state, workspaceRef, started)) || moved;
+          moved = (await step(chatId, state, services, started)) || moved;
         } catch (error) {
-          getWorkspaceConfig().captureException(error);
+          report(error);
         }
       }
       if (!moved) {
@@ -166,9 +184,11 @@ function pass(
 async function step(
   chatId: ChatId,
   state: AskState,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
   started: Promise<void>[],
 ): Promise<boolean> {
+  const { apps } = services;
+
   const { ask, askers, live, pending } = state;
   const { stage } = ask;
   if (stage.is === "closed") {
@@ -181,11 +201,11 @@ async function step(
           ? { ...now.ask, stage: { ...now.ask.stage, woken: true } }
           : undefined,
       );
-    const { delivering } = await wake(chatId, state, workspaceRef);
+    const { delivering } = await wake(chatId, state, services);
     if (delivering) {
       // Written woken once it has been delivered or dropped; one that
       // failed is woken by a later pass.
-      delivering.then(markWoken).catch(getWorkspaceConfig().captureException);
+      delivering.then(markWoken).catch(report);
       return false;
     }
     return markWoken();
@@ -265,18 +285,21 @@ async function step(
     // a Grok plan, or for an app's key to go to further addresses, leaves the
     // app connected: the addresses are kept as turned down beside its
     // connection, and the plan on the card alone (`refreshSignIn`).
-    for (const app of (await signInProgress(ask.apps)) ?? []) {
+    for (const app of (await signInProgress(ask.apps, {
+      apps,
+      models: services.models,
+    })) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
         if (app.hosts !== undefined) {
-          await recordHostsAnswered(app.slug, app.hosts, "declined");
+          await recordHostsAnswered(apps, app.slug, app.hosts, "declined");
         } else if (app.plan === undefined) {
-          await recordConnection(app.slug, { status: "declined" });
+          await recordConnection(apps, app.slug, { status: "declined" });
         }
         const { slug, ...asked } = rowAsk(app);
-        await appChanged(slug, { event: "declined", ...asked });
+        await appChanged(apps, slug, { event: "declined", ...asked });
       }
     }
-    return refreshSignIn(chatId, ask.id, undefined, workspaceRef);
+    return refreshSignIn(chatId, ask.id, undefined, services);
   }
   if (
     stage.is === "waiting" &&
@@ -318,7 +341,7 @@ async function step(
         answer,
       );
     }
-    started.push(startPrint(chatId, ask, answer, workspaceRef));
+    started.push(startPrint(chatId, ask, answer, services));
     return false;
   }
   if (stage.is === "taken" && ask.kind === "permission") {
@@ -330,7 +353,7 @@ async function step(
     ) {
       return false;
     }
-    const carried = await carryOut(chatId, ask, answer, workspaceRef);
+    const carried = await carryOut(chatId, ask, answer, services);
     if (carried) {
       started.push(carried.look);
     }
@@ -365,7 +388,7 @@ function close(
 
 /**
  * An ask's closed stage, by this computer's clock. One that closes on a
- * stale answer from before this process started, which an earlier run
+ * stale answer from before the app launched, which an earlier launch
  * took and never carried out, is told with a note that starts no turn.
  */
 function closedStage(
@@ -379,7 +402,7 @@ function closedStage(
     is: "closed" as const,
     outcome,
     ...(answer &&
-      answer.at.getTime() < launchedAt &&
+      answer.at.getTime() < launchedAt() &&
       !isFreshAsk(answer.at) && { quiet: true as const }),
     woken,
   };
@@ -399,8 +422,13 @@ async function carryOut(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef & { decision: PermissionDecision },
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<{ look: Promise<void> } | undefined> {
+  const pageStands = () =>
+    pageNow(
+      { browser: services.browser, chatId, tabHost: services.tabHost },
+      ask,
+    );
   const data = {
     kind: ask.on,
     ...(ask.page && { page: ask.page }),
@@ -424,20 +452,16 @@ async function carryOut(
     // Kept before the close, so an asker that asks again meets it; one
     // that cannot be kept is reported, and the askers still hear the no.
     if (ask.on === "location") {
-      await answerLocationInChat(chatId, "declined").catch(
-        getWorkspaceConfig().captureException,
-      );
+      await answerLocationInChat(chatId, "declined").catch(report);
       if ("never" in answer && answer.never === true) {
-        await setLocationLevel("never").catch(
-          getWorkspaceConfig().captureException,
-        );
+        await setLocationLevel("never").catch(report);
       }
     }
     if (ask.on === "app" || ask.on === "folder") {
       const denied = await setDenied(chatId, ask.on, ask.target, true).then(
         () => true,
         (error: unknown) => {
-          getWorkspaceConfig().captureException(error);
+          report(error);
           return false;
         },
       );
@@ -448,9 +472,7 @@ async function carryOut(
         });
       }
       if ("never" in answer && answer.never === true) {
-        await setEveryChatLevel(ask, "never").catch(
-          getWorkspaceConfig().captureException,
-        );
+        await setEveryChatLevel(ask, "never").catch(report);
       }
     }
     await close(
@@ -458,7 +480,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        ...(ask.on === "page" && (await pageNow(chatId, ask))),
+        ...(ask.on === "page" && (await pageStands())),
         answer: "declined",
       }),
       answer,
@@ -497,7 +519,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        ...(await pageNow(chatId, ask)),
+        ...(await pageStands()),
         answer: "allowed",
       }),
       answer,
@@ -505,19 +527,27 @@ async function carryOut(
     return undefined;
   }
   if (ask.on === "admin") {
-    return { look: startAdminRun(chatId, ask, answer, workspaceRef) };
+    return { look: startAdminRun(chatId, ask, answer, services) };
   }
   const home = "home" in answer && answer.home === true;
+  // Another device can answer always, not knowing this computer's sign-in
+  // folders, and its yes is taken for this chat.
+  const decision = isSignInFolder(ask) ? "allowed" : answer.decision;
   try {
-    await grant(chatId, ask, answer.decision, home);
+    await grant(chatId, ask, decision, home);
   } catch (error) {
     await failTaken(chatId, ask.id, answer, error);
     throw error;
   }
   // Wrapped, so awaiting the carrying out does not wait for the look.
   return {
-    look: startLook(chatId, ask, answer.decision, workspaceRef, home),
+    look: startLook(chatId, ask, decision, services, home),
   };
+}
+
+/** Whether an ask of this computer's is for a folder or file of sign-ins, which no answer opens to every chat. */
+function isSignInFolder({ on, target }: PermissionAskRecord): boolean {
+  return on === "folder" && isInPasswordsPlace(target);
 }
 
 /**
@@ -627,7 +657,7 @@ function startLook(
   chatId: ChatId,
   ask: PermissionAskRecord,
   decision: "allowed" | "always",
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
   /** The yes was to the whole home folder, given on a card for one file in it. */
   home = false,
 ): Promise<void> {
@@ -716,7 +746,7 @@ function startLook(
   });
   looks.set(ask.id, look);
   // The look's outcome is woken by the pass after it.
-  return look.then(() => driveAsks(chatId, workspaceRef));
+  return look.then(() => driveAsks(chatId, services));
 }
 
 /**
@@ -729,7 +759,7 @@ function startAdminRun(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -766,7 +796,7 @@ function startAdminRun(
     looks.delete(ask.id);
   });
   looks.set(ask.id, run);
-  return run.then(() => driveAsks(chatId, workspaceRef));
+  return run.then(() => driveAsks(chatId, services));
 }
 
 /** What a print card closes with. */
@@ -791,7 +821,7 @@ function startPrint(
   chatId: ChatId,
   ask: PrintAskRecord,
   answer: Extract<Taken, { kind: "print" }>,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -827,6 +857,7 @@ function startPrint(
           ask.id,
           await reachedPrintFile(chatId, ask),
           settings,
+          services.printing,
         );
       } catch (error) {
         await failTaken(chatId, ask.id, answer, error);
@@ -867,7 +898,7 @@ function startPrint(
     looks.delete(ask.id);
   });
   looks.set(ask.id, run);
-  return run.then(() => driveAsks(chatId, workspaceRef));
+  return run.then(() => driveAsks(chatId, services));
 }
 
 /** What a run as administrator closes its ask with: a canceled prompt is a no. */
@@ -897,12 +928,13 @@ const setWakes = new Map<string, Promise<void>>();
  * A question of a set wakes once for the set: each of its questions but
  * the last to be told leaves its note without starting a turn, and the
  * last wakes the session once it is at rest, which the returned promise
- * settles on. The ask is written woken only after that.
+ * settles on. The ask is written woken only after that. The page cards one
+ * step put up wake their session once too, on the last of them closed.
  */
 async function wake(
   chatId: ChatId,
   { ask, askers }: AskState,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<{ delivering?: Promise<void> }> {
   const { stage } = ask;
   if (stage.is !== "closed" || stage.outcome.kind === "left") {
@@ -914,13 +946,13 @@ async function wake(
       stage.outcome.data.answer === "always") &&
     ask.kind === "permission" &&
     (ask.on === "app" || ask.on === "folder");
-  // Loud only for an ask that closed while this process ran, on an answer
-  // it heard: one owed since before (the app quit between closing and
-  // waking) is read with the person's next message.
+  // Loud only for an ask that closed since the app launched: one owed since
+  // before (the app quit between closing and waking) is read with the
+  // person's next message.
   const quiet =
     stage.quiet === true ||
     stage.closedAt === undefined ||
-    stage.closedAt.getTime() < launchedAt;
+    stage.closedAt.getTime() < launchedAt();
   const ofSet =
     ask.kind === "question" && ask.set !== undefined && !quiet
       ? { last: await lastOfSet(chatId, ask), set: ask.set }
@@ -941,7 +973,7 @@ async function wake(
     }
     if (stage.outcome.kind === "sign-in") {
       const { events, notOnCard, signIns } = stage.outcome;
-      await wakeChatForApp(events, workspaceRef, chatId, {
+      await wakeChatForApp(events, services, chatId, {
         ask: ask.id,
         ...(notOnCard && { notOnCard }),
         // A task another computer asked for starts no turn in the chat
@@ -956,12 +988,21 @@ async function wake(
     const part = wakePartOf(
       stage.outcome,
       ask,
-      ask.kind === "question" ? await openSignInsOf(chatId) : undefined,
+      ask.kind === "question"
+        ? await openSignInsOf(chatId, {
+            apps: services.apps,
+            models: services.models,
+          })
+        : undefined,
     );
     if (part === undefined) {
       continue;
     }
-    if (quiet || ofSet?.last === false) {
+    if (
+      quiet ||
+      ofSet?.last === false ||
+      (await waitsOnOtherPages(chatId, ask, asker))
+    ) {
       await saveNote(chatId, asker.sessionId, part);
     } else if (ofSet) {
       delivering = enqueueWake({
@@ -973,7 +1014,7 @@ async function wake(
         part,
         restingOnly: true,
         sessionId: asker.sessionId,
-        workspaceRef,
+        services,
       });
       if (setKey !== undefined) {
         const key = setKey;
@@ -989,7 +1030,7 @@ async function wake(
         chatId,
         part,
         sessionId: asker.sessionId,
-        workspaceRef,
+        services,
       });
     }
   }
@@ -1016,6 +1057,55 @@ async function lastOfSet(
       other.set !== ask.set ||
       other.device !== ask.device ||
       (other.stage.is === "closed" && (other.stage.woken || !after(other))),
+  );
+}
+
+/**
+ * Whether the person still has another page to finish of those the asker's
+ * step handed them with this one: its card is up, or closed and about to wake
+ * the session after this one. Five sites to sign in to, a card each, wake the
+ * chat once.
+ */
+async function waitsOnOtherPages(
+  chatId: ChatId,
+  ask: AskRecord,
+  { partId, sessionId }: AskRecordAsker,
+): Promise<boolean> {
+  const isPage = (each: AskRecord) =>
+    each.kind === "permission" && each.on === "page";
+  if (!isPage(ask) || partId === undefined) {
+    return false;
+  }
+  const states = await chatAskStates(chatId);
+  const position = states.findIndex((state) => state.ask.id === ask.id);
+  const otherParts = states.flatMap(({ ask: other, askers, live }, index) => {
+    const isWaiting =
+      other.stage.is === "closed"
+        ? !other.stage.woken &&
+          other.stage.outcome.kind !== "left" &&
+          index > position
+        : live;
+    const asked = askers.find((each) => each.sessionId === sessionId)?.partId;
+    return other.id !== ask.id &&
+      other.device === ask.device &&
+      isPage(other) &&
+      isWaiting &&
+      asked !== undefined
+      ? [asked]
+      : [];
+  });
+  if (otherParts.length === 0 || otherParts.includes(partId)) {
+    return otherParts.length > 0;
+  }
+  // Calls made side by side in one step are parts of one message.
+  const history = await ChatReads.history({ chatId, sessionId });
+  return (
+    history.isOk() &&
+    history.value.messages.some(
+      ({ parts }) =>
+        parts.some((part) => part.metadata.id === partId) &&
+        parts.some((part) => otherParts.includes(part.metadata.id)),
+    )
   );
 }
 
@@ -1062,6 +1152,13 @@ function wakePartOf(
  */
 export async function openSignInsOf(
   chatId: ChatId,
+  {
+    apps,
+    models,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+  },
 ): Promise<SessionMessageDataPart.SignInProgress | undefined> {
   const open: SessionMessageDataPart.SignInProgress = [];
   for (const { ask, live } of await chatAskStates(chatId)) {
@@ -1069,7 +1166,9 @@ export async function openSignInsOf(
       continue;
     }
     const progress =
-      ask.device === thisDevice() ? await signInProgress(ask.apps) : ask.apps;
+      ask.device === thisDevice()
+        ? await signInProgress(ask.apps, { apps, models })
+        : ask.apps;
     if (progress !== undefined && !signInsSettled(progress)) {
       open.push(...progress);
     }
@@ -1085,15 +1184,19 @@ export async function openSignInsOf(
  * card as it stands, and the ask stays up to try again; and once no app on
  * it waits, it closes with what happened to each, which wakes the chat
  * once. A card of one app its call asked for alone is told as that app's
- * event alone.
+ * event alone. The launch's pass (`isLaunchPass`), which comes with no event,
+ * closes one quietly unless an app on it was connected since the launch: read
+ * after the rows, since the person may connect one as the pass goes.
  */
 export async function refreshSignIn(
   chatId: ChatId,
   askId: string,
   event: AppEventLine | undefined,
-  workspaceRef: WorkspaceActorRef,
-  { quiet = false }: { quiet?: boolean } = {},
+  services: WorkspaceServices,
+  { isLaunchPass = false }: { isLaunchPass?: boolean } = {},
 ): Promise<boolean> {
+  const { apps, preferences } = services;
+
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId && ask.device === thisDevice(),
   );
@@ -1113,7 +1216,10 @@ export async function refreshSignIn(
       ? { ...app, standing: "declined" as const }
       : app,
   );
-  const progress = await signInProgress(asked);
+  const progress = await signInProgress(asked, {
+    apps,
+    models: services.models,
+  });
   // Every app on it is gone since it asked: nothing left to answer.
   if (progress === undefined) {
     return close(
@@ -1141,27 +1247,28 @@ export async function refreshSignIn(
     if (answer?.event === "failed") {
       await wakeChatForApp(
         [answer],
-        workspaceRef,
+        services,
         chatId,
         card ? { signIns: progress } : {},
       );
     }
     return wrote;
   }
+  const quiet = isLaunchPass && !(await connectedSinceLaunch(apps, progress));
   const others = progress.filter(
     (app) => answer === undefined || !isSameRow(app, answer),
   );
-  const events = [
-    ...(answer ? [answer] : []),
-    ...(await Promise.all(
-      others.map((app) => {
+  const events = await Promise.all(
+    [
+      ...(answer ? [answer] : []),
+      ...others.map((app) => {
         const { slug, ...told } = rowAsk(app);
         return app.standing === "connected"
-          ? connectedEvent(slug, ask.askedAt, told)
-          : appEventOf(slug, { event: "declined", ...told });
+          ? connectedEvent(apps, slug, ask.askedAt, told)
+          : appEventOf(apps, slug, { event: "declined", ...told });
       }),
-    )),
-  ];
+    ].map(async (told) => withSuggestion(preferences, await told)),
+  );
   return write(chatId, ask.id, ({ ask: now }) =>
     now.kind === "sign-in" && now.stage.is !== "closed"
       ? {
@@ -1196,15 +1303,16 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * were told with that one.
  */
 async function connectedEvent(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   since: Date,
   asked: Omit<ReturnType<typeof rowAsk>, "slug">,
 ): Promise<AppEventLine> {
   if (asked.plan !== undefined || asked.hosts !== undefined) {
-    return appEventOf(slug, { event: "connected", ...asked });
+    return appEventOf(apps, slug, { event: "connected", ...asked });
   }
-  const connection = await readConnection(slug);
-  const { signInCookieSites, ...told } = await appEventOf(slug, {
+  const connection = await apps.connections.get(slug);
+  const { signInCookieSites, ...told } = await appEventOf(apps, slug, {
     ...(connection?.toolCount === undefined
       ? {}
       : { detail: `${connection.toolCount} tools` }),
@@ -1225,7 +1333,7 @@ async function connectedEvent(
 export async function declineSignInAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1237,7 +1345,7 @@ export async function declineSignInAsk(
   }
   await appendAnswer(chatId, askId, { decision: "declined", kind: "sign-in" });
   if (state.ask.device === thisDevice()) {
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
 }
 
@@ -1285,7 +1393,7 @@ export async function answerQuestionAsk(
   chatId: ChatId,
   askId: string,
   answer: SessionMessageDataPart.QuestionCardAnswer,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1303,7 +1411,7 @@ export async function answerQuestionAsk(
   }
   await appendAnswer(chatId, askId, { answer, kind: "question" });
   if (state.ask.device === thisDevice()) {
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
 }
 
@@ -1320,7 +1428,7 @@ export async function answerPrintAsk(
     decision: "declined" | "in-dialog" | "print";
     settings?: PrintSettings;
   },
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1341,7 +1449,7 @@ export async function answerPrintAsk(
     });
   }
   await appendAnswer(chatId, askId, { kind: "print", ...given });
-  driveAsks(chatId, workspaceRef).catch(getWorkspaceConfig().captureException);
+  driveAsks(chatId, services).catch(report);
 }
 
 /**
@@ -1351,13 +1459,16 @@ export async function answerPrintAsk(
  */
 export async function answerPrintedFile(
   file: AbsolutePath,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   // As a card's file is kept: with every link on its way followed.
   const printed = canonicalizeThroughMissing(file) ?? file;
   for (const chatId of listChatIds()) {
     try {
-      for (const { ask, live, pending } of await chatAskStatesOf(chatId)) {
+      for (const { ask, live, pending } of await chatAskStatesOf(
+        services.workspace,
+        chatId,
+      )) {
         if (
           live &&
           pending === undefined &&
@@ -1370,12 +1481,12 @@ export async function answerPrintedFile(
             chatId,
             ask.id,
             { decision: "in-dialog" },
-            workspaceRef,
+            services,
           );
         }
       }
     } catch (error) {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     }
   }
 }
@@ -1437,7 +1548,7 @@ export async function answerAsk(
   chatId: ChatId,
   askId: string,
   decision: PermissionDecision,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
   /** A yes to the whole home folder, on a card asking for one file in it. */
   home = false,
   /** A no for every chat on this computer, from the card's remember box. */
@@ -1467,6 +1578,16 @@ export async function answerAsk(
   if (ask.on === "folder" && ask.file && decision === "always") {
     throw new ORPCError("BAD_REQUEST", {
       message: "A file can only be allowed in this chat.",
+    });
+  }
+  // Sign-ins are opened to one chat at a time.
+  if (
+    decision === "always" &&
+    ask.device === thisDevice() &&
+    isSignInFolder(ask)
+  ) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "A folder with your sign-ins can only be allowed in this chat.",
     });
   }
   if (home && !(ask.on === "folder" && ask.file && decision === "allowed")) {
@@ -1536,12 +1657,12 @@ export async function answerAsk(
         kind: "permission",
         ...(never && { never: true }),
       });
-  await driveAsks(chatId, workspaceRef);
+  await driveAsks(chatId, services);
   // A yes joining one already under way waits for its look, and its wake.
   const running = yes ? looks.get(askId) : undefined;
   if (running) {
     await running;
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
   const failed = (await chatAskStates(chatId)).find(
     (now) => now.ask.id === askId,
@@ -1565,13 +1686,13 @@ export async function answerAsk(
 export async function retryAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   const ask = await ownWaitingAsk(chatId, askId);
   if (ask.stage.is !== "waiting") {
     return;
   }
-  await startLook(chatId, ask, ask.stage.allowed, workspaceRef);
+  await startLook(chatId, ask, ask.stage.allowed, services);
 }
 
 /** One of this computer's permission asks waiting on the system, which only it can act on. */
@@ -1605,11 +1726,9 @@ export async function ownWaitingAsk(
  * and once per chat at launch for what was left part-way or answered
  * while it was off (which, no longer fresh, is not taken).
  */
-export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
+export function startAskDriver(services: WorkspaceServices): void {
   const drive = (chatId: ChatId) => {
-    driveAsks(chatId, workspaceRef).catch(
-      getWorkspaceConfig().captureException,
-    );
+    driveAsks(chatId, services).catch(report);
   };
   publisher.subscribe("record.changed", ({ id, kind }) => {
     if (kind === "session") {
@@ -1618,11 +1737,22 @@ export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
   });
   // The questions a turn asked go up once it is over.
   publisher.subscribe("session.done", ({ id, sessionId }) => {
-    releaseQuestions(id, sessionId).catch(
-      getWorkspaceConfig().captureException,
-    );
+    releaseQuestions(id, sessionId).catch(report);
   });
-  driveOwedAsks(workspaceRef).catch(getWorkspaceConfig().captureException);
+  driveOwedAsks(services).catch(report);
+}
+
+/** Whether the person connected any of these apps since the app launched. */
+async function connectedSinceLaunch(
+  { connections }: Pick<WorkspaceAppsConfig, "connections">,
+  apps: readonly { slug: string }[],
+): Promise<boolean> {
+  const found = await Promise.all(
+    apps.map(({ slug }) => connections.get(slug)),
+  );
+  return found.some(
+    (connection) => (connection?.connectedAt ?? 0) >= launchedAt(),
+  );
 }
 
 /**
@@ -1631,15 +1761,17 @@ export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
  * not changed costs no read. An answer given while the computer was away
  * is no longer fresh and is not taken, and one found part-way finishes
  * with a note that starts no turn (`wake`). A sign-in still waiting is read
- * against its apps' connections first, since one the app quit while
- * finishing is connected with no event left to settle its card.
+ * against its apps' connections first, since one the app quit or the host
+ * process ended while finishing is connected with no event left to settle
+ * its card. Connected since the app launched, it starts the chat's turn as
+ * its event would have.
  */
 export async function driveOwedAsks(
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
 ): Promise<void> {
   for (const chatId of listChatIds()) {
     try {
-      const states = (await chatAskStatesOf(chatId)).filter(
+      const states = (await chatAskStatesOf(services.workspace, chatId)).filter(
         ({ ask }) => ask.device === thisDevice(),
       );
       // Held by a turn that ended while the app was not running to hear it.
@@ -1649,7 +1781,7 @@ export async function driveOwedAsks(
         states.some(
           ({ ask, live }) => live && ask.kind === "question" && ask.held,
         ) &&
-        !workingNow(chatId, sessionId)
+        !isWorking(services.workspace, chatId, sessionId)
       ) {
         await releaseQuestions(chatId, sessionId);
       }
@@ -1663,8 +1795,8 @@ export async function driveOwedAsks(
           ask.stage.is !== "taken"
         ) {
           refreshed =
-            (await refreshSignIn(chatId, ask.id, undefined, workspaceRef, {
-              quiet: true,
+            (await refreshSignIn(chatId, ask.id, undefined, services, {
+              isLaunchPass: true,
             })) || refreshed;
         }
       }
@@ -1680,28 +1812,31 @@ export async function driveOwedAsks(
             ask.stage.is === "waiting"),
       );
       if (owed || refreshed) {
-        await driveAsks(chatId, workspaceRef);
+        await driveAsks(chatId, services);
       }
     } catch (error) {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     }
   }
 }
 
 /**
- * Closes a page's card because the human check the page was has been passed
- * (`watch-human-check.ts`), unless an answer to it is already on its way.
+ * Closes a page's card because of what the page shows, unless an answer to it
+ * is already on its way: the human check it was has been passed
+ * (`watch-human-check.ts`), or the person has done what the card asks
+ * (`watch-handed-page.ts`).
  */
-export async function closePassedCheck(
-  chatId: ChatId,
+export async function closePageCard(
+  { browser, chatId, tabHost }: ChatTabsOptions,
   ask: PermissionAskRecord,
+  seen: { checkPassed: true } | { pageFinished: true },
 ): Promise<void> {
   const outcome = permissionOutcome({
     answer: "allowed",
-    checkPassed: true,
+    ...seen,
     kind: ask.on,
     target: ask.target,
-    ...(await pageNow(chatId, ask)),
+    ...(await pageNow({ browser, chatId, tabHost }, ask)),
   });
   await write(chatId, ask.id, ({ ask: now, pending }) =>
     now.stage.is === "open" && !pending
@@ -1717,13 +1852,13 @@ export async function closePassedCheck(
  * in a tab of its own.
  */
 async function pageNow(
-  chatId: ChatId,
+  options: ChatTabsOptions,
   ask: PermissionAskRecord,
 ): Promise<{
   closed?: true;
   page?: { title: string; url: string };
 }> {
-  const listed = await chatTabs(chatId).catch(() => undefined);
+  const listed = await chatTabs(options).catch(() => undefined);
   const tab = listed?.pages.find((each) => each.id === ask.target);
   if (tab) {
     return { page: { title: tab.title, url: tab.url } };
@@ -1746,6 +1881,8 @@ export function withFolderLevel(
   folder: AbsolutePath,
   level: Level,
 ): PermissionSettings {
+  const isFolder = (held: { path: string }) =>
+    composedPath(held.path) === composedPath(folder);
   for (const place of placePaths()) {
     const [only, ...others] = place.paths;
     if (
@@ -1757,16 +1894,16 @@ export function withFolderLevel(
     ) {
       return {
         ...settings,
-        folders: settings.folders.filter((f) => f.path !== folder),
+        folders: settings.folders.filter((f) => !isFolder(f)),
         places: { ...settings.places, [place.id]: level },
       };
     }
   }
-  const known = settings.folders.find((f) => f.path === folder);
+  const known = settings.folders.find(isFolder);
   return {
     ...settings,
     folders: known
-      ? settings.folders.map((f) => (f.path === folder ? { ...f, level } : f))
+      ? settings.folders.map((f) => (isFolder(f) ? { ...f, level } : f))
       : [
           ...settings.folders,
           { addedAt: getCurrentDate(), level, path: folder },
@@ -1893,13 +2030,4 @@ async function macosKeepsOut(
   const answer = await status;
   await watched;
   return answer === "denied" ? "macos-refused" : undefined;
-}
-
-/** Whether the session has a turn running, or false where no workspace is running to ask. */
-function workingNow(chatId: ChatId, sessionId: StoreId.Session): boolean {
-  try {
-    return isWorking(chatId, sessionId);
-  } catch {
-    return false;
-  }
 }

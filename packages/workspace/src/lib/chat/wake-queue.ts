@@ -1,27 +1,32 @@
-import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
+import { changesSinceTold } from "../changes-since-told";
 import { readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
+import { ownHistory } from "../records/fold";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
-import { getWorkspaceConfig } from "../workspace-config";
+import { findModel } from "../model-access/find-model";
+import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
 import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
+import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -79,11 +84,12 @@ export interface Wake {
    * over holds the wake until that turn's end, and it waits again from there.
    */
   restingOnly?: boolean;
+  /** What the turn is started on, and what its note reads the tabs, the apps and the computer from. */
+  services: WorkspaceServices;
   /** The session to wake: a task's, else the chat's own. */
   sessionId?: StoreId.Session;
   /** Whether it still has news to start a turn with while it waits; counted as on its way only then. */
   stillNews?: () => boolean;
-  workspaceRef: WorkspaceActorRef;
 }
 
 /** A wake waiting under its key: out its debounce, or for its session's turn to end. */
@@ -209,6 +215,11 @@ export function hasWakeOnItsWay(chatId: ChatId): boolean {
   return false;
 }
 
+/** The chats with a wake on its way (`hasWakeOnItsWay`). */
+export function chatsWithWakeOnItsWay(): ChatId[] {
+  return [...onItsWay.keys()].filter((chatId) => hasWakeOnItsWay(chatId));
+}
+
 /**
  * Counts something toward the chat's wake being on its way until the
  * returned release is called, which is safe to call twice. The chat's row
@@ -225,14 +236,15 @@ function countOnItsWay(chatId: ChatId, entry: OnItsWay = {}): () => void {
     recordChanged(chatId, "agent");
   }
   return () => {
-    const was = hasWakeOnItsWay(chatId);
     if (!entries.delete(entry)) {
       return;
     }
     if (entries.size === 0 && onItsWay.get(chatId) === entries) {
       onItsWay.delete(chatId);
     }
-    if (was && !hasWakeOnItsWay(chatId)) {
+    // Its news can go stale before this with nothing said, so the row may
+    // still read as at work.
+    if (!hasWakeOnItsWay(chatId)) {
       recordChanged(chatId, "agent");
     }
   };
@@ -293,7 +305,11 @@ function fire(key: string) {
   entry.timer = undefined;
   const chatId = resolveChat(wake.chatId);
   const sessionId = chatId && (wake.sessionId ?? sessionOfChat(chatId));
-  if (sessionId && wake.restingOnly && isWorkingNow(wake.chatId, sessionId)) {
+  if (
+    sessionId &&
+    wake.restingOnly &&
+    isWorking(wake.services.workspace, wake.chatId, sessionId)
+  ) {
     hold(key, sessionKey(wake.chatId, sessionId));
     entry.release();
     return;
@@ -308,7 +324,7 @@ function fire(key: string) {
   entry.release();
   delivered
     .catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     })
     .finally(entry.settle);
 }
@@ -357,30 +373,37 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     return;
   }
   const release = countOnItsWay(chatId);
+  const { models } = wake.services;
   try {
-    const modelRead = await readChatModelURI(chatId);
+    const modelRead = await readChatModelURI(models, chatId);
     const message = await saveNote(chatId, sessionId, part, {
-      withLayout: true,
+      services: wake.services,
     });
     // Looked up after the note is written, so a model the chat cannot resolve
     // still leaves the news in the conversation, where the user's next
     // message, or Try again on the failure written after it, carries it to
     // the agent.
     const model = await wakeModel(
-      await wakeModelURI(chatId, sessionId, modelRead),
+      models,
+      await wakeModelURI(models, chatId, sessionId, modelRead),
     ).catch(async (error: unknown) => {
-      await saveFailedTurn(chatId, sessionId, error, { after: message.id });
+      await saveFailedTurn(wake.services.workspace, chatId, sessionId, error, {
+        after: message.id,
+      });
       throw error;
     });
     // The note is in the chat for a computer already on its turn to read,
     // which this one's turn follows rather than runs beside.
-    await turnsElsewhereOver(chatId, sessionId);
+    await turnsElsewhereOver(wake.services.workspace, chatId, sessionId);
     if (await stoppedSince(message, chatId, sessionId)) {
       return;
     }
-    wake.workspaceRef.send({
-      type: "addMessage",
-      value: { id: chatId, message, model, saved: true, sessionId },
+    wake.services.workspace.addMessage({
+      id: chatId,
+      message,
+      model,
+      saved: true,
+      sessionId,
     });
   } finally {
     release();
@@ -406,41 +429,54 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
 /**
  * Writes a wake's part as a text-less user message in a session, which shows
  * in the conversation at once and reaches the agent with the session's next
- * turn, whatever starts it. `withLayout` adds the tab group the chat works in
- * when it changed since the log last had it (`layoutParts`), for a wake that
- * starts a turn: asked of the chat's window then, and left out when there
- * is none or it does not answer within `layoutTimeoutMs`
- * (`WAKE_LAYOUT_TIMEOUT_MS` unless given), so the log keeps the last layout it
- * had and the next send carries the group as it stands.
+ * turn, whatever starts it. A wake that starts a turn gives `services`, which
+ * adds the tab group the chat works in when it changed since the log last had
+ * it (`layoutParts`): asked of the chat's window then, and left out when there
+ * is none or it does not answer within `WAKE_LAYOUT_TIMEOUT_MS`, so the log
+ * keeps the last layout it had and the next send carries the group as it
+ * stands. With them, a run of the chat's schedule that starts a turn also
+ * carries what changed since the session was last told, as a message the
+ * person sends does.
  */
 export async function saveNote(
   chatId: ChatId,
   sessionId: StoreId.Session,
   part: WakePart,
   {
-    layoutTimeoutMs = WAKE_LAYOUT_TIMEOUT_MS,
-    withLayout = false,
-  }: { layoutTimeoutMs?: number; withLayout?: boolean } = {},
+    services,
+  }: {
+    /** Given by a wake, whose note also carries the chat's tabs and a run's changes. */
+    services?: WorkspaceServices;
+  } = {},
 ): Promise<SessionMessage.UserWithParts> {
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
+  const history = services
+    ? await ChatReads.history({ chatId, sessionId }).match(
+        (stored) => stored,
+        (error) => {
+          report(error);
+          return ownHistory([]);
+        },
+      )
+    : undefined;
+  const startsRun =
+    part.type === "data-scheduledRun" && part.data.nudge === undefined;
   const message: SessionMessage.UserWithParts = {
     id: messageId,
     metadata: { createdAt, sessionId },
     parts: [
-      ...(withLayout
+      ...(services && history
         ? layoutParts({
             chatId,
             createdAt,
-            history: await ChatReads.history({ chatId, sessionId }).match(
-              ({ messages }) => messages,
-              (error) => {
-                getWorkspaceConfig().captureException(error);
-                return [];
-              },
-            ),
+            history: history.messages,
             messageId,
-            read: await layoutNow(chatId, layoutTimeoutMs),
+            read: await layoutNow(
+              services.tabHost,
+              chatId,
+              WAKE_LAYOUT_TIMEOUT_MS,
+            ),
             sessionId,
           })
         : []),
@@ -455,6 +491,22 @@ export async function saveNote(
           },
         }),
       ),
+      // Best-effort: a run starts whether or not these can be read.
+      ...(services && history && startsRun
+        ? await changesSinceTold({
+            apps: services.apps,
+            chatId,
+            createdAt,
+            history,
+            messageId,
+            models: services.models,
+            services,
+            sessionId,
+          }).catch((error: unknown) => {
+            report(error);
+            return [];
+          })
+        : []),
     ],
     role: "user",
   };
@@ -509,12 +561,13 @@ async function openQuestionsPart(
  * the session is under way here, whose end is its own to write.
  */
 export async function saveFailedTurn(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
   error: unknown,
   opened: Parameters<typeof ChatWrites.turnBegan>[2],
 ): Promise<void> {
-  const began = isWorking(chatId, sessionId)
+  const began = isWorking(workspace, chatId, sessionId)
     ? undefined
     : await ChatWrites.turnBegan(chatId, sessionId, opened);
   const now = new Date();
@@ -546,7 +599,7 @@ export async function saveFailedTurn(
     began && (await ChatWrites.turnEnded(chatId, sessionId, "failed"));
   for (const each of [began, written, ended]) {
     if (each?.isErr()) {
-      getWorkspaceConfig().captureException(each.error);
+      report(each.error);
     }
   }
 }
@@ -559,6 +612,7 @@ export async function saveFailedTurn(
  * so, rather than both reading as no model chosen.
  */
 async function wakeModelURI(
+  models: ModelAccess,
   chatId: ChatId,
   sessionId: StoreId.Session,
   first: Awaited<ReturnType<typeof readChatModelURI>>,
@@ -571,7 +625,7 @@ async function wakeModelURI(
       break;
     }
     await sleep(delayMs);
-    read = await readChatModelURI(chatId);
+    read = await readChatModelURI(models, chatId);
   }
   if (read.isErr()) {
     return {
@@ -589,7 +643,7 @@ async function wakeModelURI(
   if (!ranOn) {
     return { error: new Error("The chat has no model chosen"), ok: false };
   }
-  getWorkspaceConfig().captureException(
+  report(
     new Error(
       `Chat ${chatId} read no model setting at a wake, though its session ran on one; woke it on that model`,
     ),
@@ -620,20 +674,15 @@ async function lastModelOf(
  * catalog can leave a model out for a moment and list it again. Throws at
  * once for a chat whose model `wakeModelURI` could not settle.
  */
-async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
+async function wakeModel(
+  models: ModelAccess,
+  settled: Awaited<ReturnType<typeof wakeModelURI>>,
+) {
   if (!settled.ok) {
     throw settled.error;
   }
   const { modelURI } = settled;
-  const workspaceConfig = getWorkspaceConfig();
-  const lookUp = () =>
-    fetchModel({
-      captureException: workspaceConfig.captureException,
-      configs: workspaceConfig.getAIProviderConfigs(),
-      modelCache: workspaceConfig.modelCache,
-      modelRoutes: workspaceConfig.modelRoutes,
-      modelURI,
-    });
+  const lookUp = () => findModel(models, modelURI);
   let result = await lookUp();
   for (const delayMs of WAKE_MODEL_RETRY_DELAYS_MS) {
     if (result.ok) {
@@ -646,13 +695,4 @@ async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
     throw result.error;
   }
   return result.value;
-}
-
-/** Whether the session has a turn running, or false where no workspace is running to ask. */
-function isWorkingNow(chatId: ChatId, sessionId: StoreId.Session): boolean {
-  try {
-    return isWorking(chatId, sessionId);
-  } catch {
-    return false;
-  }
 }

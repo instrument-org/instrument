@@ -1,7 +1,7 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { SEVEN_ZIP_PATH } from "../seven-zip";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
@@ -70,7 +70,7 @@ export function createSevenZipCommand(chatId: ChatId, name: string) {
       {
         cwd: hostCwd,
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
           // A Linux with no locale set would have it read and write names in
           // ASCII; a Mac's 7-Zip always uses UTF-8.

@@ -1,5 +1,5 @@
 import ms from "ms";
-import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { afterFolderAppears, isFolder } from "./folder-appears";
@@ -7,6 +7,7 @@ import { folderFingerprint } from "./folder-fingerprint";
 import { lookWhileInFront } from "./in-front";
 import { SKILL_ARTIFACT_IGNORE } from "./skill-artifact-ignore";
 import { watchedFolderGone } from "./watched-folder-gone";
+import { type Watcher, watch } from "./watcher-worker/client";
 
 /** Long enough that a save and the editor's rename around it are one change. */
 const SETTLE_MS = ms("150 milliseconds");
@@ -122,7 +123,7 @@ function startWatching(
   let stopped = false;
   // Each folder's watcher, with the folder's identity when it was set, so a
   // folder removed and made again under the same name is watched afresh.
-  let watchers = new Map<string, { identity: string; watcher: FSWatcher }>();
+  let watchers = new Map<string, { identity: string; watcher: Watcher }>();
   let stopWaiting: (() => void) | undefined;
   let settle: NodeJS.Timeout | undefined;
   // What the folder held when last read; undefined until the first read.
@@ -132,6 +133,8 @@ function startWatching(
   // A watcher was dropped, so the next read sets it up again even when
   // nothing it reads has changed.
   let rearm = false;
+  // The folders `arm` last set out to watch, each with its identity.
+  let armedFor = "";
 
   const unwatch = () => {
     for (const { watcher } of watchers.values()) {
@@ -141,7 +144,7 @@ function startWatching(
   };
 
   /** Closes one folder's watcher, so the next `arm` sets it up again. */
-  const drop = (folder: string, watcher: FSWatcher) => {
+  const drop = (folder: string, watcher: Watcher) => {
     if (watchers.get(folder)?.watcher === watcher) {
       watchers.delete(folder);
     }
@@ -160,18 +163,15 @@ function startWatching(
 
   /**
    * Watches the folder and the folders in it, to `depth`, leaving a watcher
-   * that still has its folder as it is. Closing one holds the thread: on
-   * macOS it waits on the system's file events service, seconds at a time
-   * when that is busy, and this runs after every change read.
+   * that still has its folder as it is. Closing one holds the thread that
+   * closes it: on macOS it waits on the system's file events service,
+   * seconds at a time when that is busy, and this runs after every change
+   * read. So each opens in the process's watcher worker where it has one
+   * (`watcher-worker/client.ts`), whose thread a slow close holds instead.
    */
   const arm = () => {
-    const wanted = new Map<string, string>();
-    for (const folder of [dir, ...foldersIn(dir, depth)]) {
-      const identity = identityOf(folder);
-      if (identity !== undefined) {
-        wanted.set(folder, identity);
-      }
-    }
+    const wanted = foldersToWatch(dir, depth);
+    armedFor = keyOf(wanted);
     for (const [folder, { identity, watcher }] of watchers) {
       if (wanted.get(folder) !== identity) {
         drop(folder, watcher);
@@ -198,6 +198,8 @@ function startWatching(
           soon();
         });
         watchers.set(folder, { identity, watcher });
+        // What landed in it before it was watched is not reported.
+        readAgain = true;
       } catch {
         // Gone between the listing and the watch: the read after this
         // finds out which.
@@ -224,7 +226,12 @@ function startWatching(
         }
         const first = last === undefined;
         if (now === last) {
-          if (rearm && now !== GONE) {
+          // A new folder with no file in it yet leaves the fingerprint as it
+          // was: a cloud drive makes one before it brings what goes in it.
+          if (
+            now !== GONE &&
+            (rearm || keyOf(foldersToWatch(dir, depth)) !== armedFor)
+          ) {
             rearm = false;
             arm();
           }
@@ -274,6 +281,27 @@ function startWatching(
     stopWaiting?.();
     unwatch();
   };
+}
+
+/** The folder and the folders in it, to `depth`, each with its identity. */
+function foldersToWatch(dir: string, depth: number): Map<string, string> {
+  const folders = new Map<string, string>();
+  for (const folder of [dir, ...foldersIn(dir, depth)]) {
+    const identity = identityOf(folder);
+    if (identity !== undefined) {
+      folders.set(folder, identity);
+    }
+  }
+  return folders;
+}
+
+/** One string for a set of folders, the same whatever order they are in. */
+function keyOf(folders: ReadonlyMap<string, string>): string {
+  return JSON.stringify(
+    [...folders]
+      .map(([folder, identity]) => `${identity} ${folder}`)
+      .toSorted(),
+  );
 }
 
 /** Which folder is at `folder` now, or nothing where none is. */

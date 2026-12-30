@@ -15,7 +15,6 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
   MEMORY_FOLDER_NAME,
 } from "../constants";
-import { type ChatId } from "../schemas/chat-id";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { walkMeetsMacosGuarded } from "./permissions/macos";
 import { type Listings, ruleRefusal, rulesFs } from "./permissions/rules-fs";
@@ -25,7 +24,12 @@ import {
   appUpdateCaches,
   windowsProgramFolders,
 } from "./permissions/places";
-import { reachOf, type Rule, type Rules } from "./permissions/rules";
+import {
+  levelAllowingEveryFolder,
+  reachOf,
+  type Rule,
+  type Rules,
+} from "./permissions/rules";
 import {
   type AbsolutePath,
   AbsolutePathSchema,
@@ -36,13 +40,17 @@ import { absolutePathJoin } from "./absolute-path-join";
 import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import {
   canonicalizeThroughMissing,
+  hasTwoSpellings,
   hostPathWithin,
+  insideAnyOf,
   realHostPath,
   realRoot,
+  shellPathWithin,
+  storedAccents,
+  throughDriveOf,
 } from "./host-path";
 import { nativeCommandsSandboxed } from "./native-sandbox";
 import { normalizePath } from "./normalize-path";
-import { relativeWithin } from "./path-containment";
 import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
 import { ReadOnlyBaseFs } from "./read-only-base-fs";
@@ -57,7 +65,7 @@ import {
 import { type KeepOriginal, originalKeepingFs } from "./original-keeping-fs";
 import { type WalkBudget } from "./walk-budget";
 import { skillSourceRoots } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { workspaceMachineDir } from "./workspace-machine-dir";
 export { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -122,7 +130,7 @@ export interface WorkspaceFsLayout {
   chats?: WorkspaceFsMount & { readOnly: false };
   /**
    * The system's temp folders, writable, where any program keeps scratch
-   * files (the config's, or {@link tempFolders}). Listed whether or not each exists;
+   * files (the places', or {@link tempFolders}). Listed whether or not each exists;
    * `buildBashFs` skips the ones that are not there.
    */
   temp: WorkspaceFsMount[];
@@ -261,6 +269,7 @@ export async function buildBashFs(
   // is refused, the skills it ships are read-only, and the chat's folder is
   // open.
   const { links, roots } = await mountRoots(layout);
+  const mountedAt: string[] = [];
   for (const mount of roots) {
     const readOnly = mount.readOnly && !holdsWritable(layout, mount);
     // Where the folder really is, which a filesystem over the disk compares
@@ -295,7 +304,7 @@ export async function buildBashFs(
         name,
       })),
       {
-        folder: getWorkspaceConfig().rootDir,
+        folder: workspacePlaces().rootDir,
         kind: "instructions" as const,
         name: WORKSPACE_INSTRUCTIONS,
       },
@@ -328,10 +337,14 @@ export async function buildBashFs(
       rules,
       spell: (hostPath) => shellPath(hostPath),
     });
+    // Named as the disk stores it, so a listing of the folder above names it
+    // once.
+    const shellRoot = storedAccents(mount.shellRoot);
+    mountedAt.push(shellRoot);
     fs.mount(
-      mount.shellRoot,
+      shellRoot,
       homeWalkBudget && folderHoldsAppData(mount.hostRoot)
-        ? homeWalkBudget.wrap(mounted, mount.shellRoot, (path) => {
+        ? homeWalkBudget.wrap(mounted, shellRoot, (path) => {
             // The chat's own folder walks at the sandbox's budget wherever
             // it sits, the home folder included.
             const inChat = hostPathWithin(
@@ -344,7 +357,12 @@ export async function buildBashFs(
     );
   }
 
-  return links.length > 0 ? linkedFs(fs, links) : fs;
+  // The shell finds the folder holding a path by its spelling alone, and a
+  // Mac finds a folder by its accented name composed or decomposed.
+  const accented = mountedAt.filter(hasTwoSpellings);
+  return links.length > 0 || accented.length > 0
+    ? linkedFs(fs, links, accented)
+    : fs;
 }
 
 /** A folder's name in the shell that leads through a link to another. */
@@ -357,16 +375,37 @@ interface FolderLink {
  * The shell's filesystem with each linked folder's name leading where the
  * link does, as the kernel follows it for a native program. Only the folder
  * named is followed, and what is there is the rules' to say at that path.
+ * A path into a folder of `accented`, mounts with an accented name, leads
+ * there whichever way its accents are composed (`shellPathWithin`).
  */
-function linkedFs(fs: IFileSystem, links: FolderLink[]): IFileSystem {
+function linkedFs(
+  fs: IFileSystem,
+  links: FolderLink[],
+  accented: readonly string[],
+): IFileSystem {
   const follow = (path: unknown): unknown => {
     if (typeof path !== "string") {
       return path;
     }
-    const link = links.find(
-      ({ from }) => path === from || path.startsWith(`${from}/`),
-    );
-    return link ? `${link.to}${path.slice(link.from.length)}` : path;
+    const through = (at: string, from: string, to: string) => {
+      const within = shellPathWithin(from, at);
+      return within === null ? null : within === "/" ? to : `${to}${within}`;
+    };
+    let followed = path;
+    for (const { from, to } of links) {
+      const led = through(path, from, to);
+      if (led !== null) {
+        followed = led;
+        break;
+      }
+    }
+    for (const root of accented) {
+      const led = through(followed, root, root);
+      if (led !== null) {
+        return led;
+      }
+    }
+    return followed;
   };
   return new Proxy(fs, {
     get(target, key, receiver) {
@@ -401,9 +440,8 @@ function linkedFs(fs: IFileSystem, links: FolderLink[]): IFileSystem {
  * it inline; bash's buildBashFs skips any folder that is missing on disk at
  * mount time.
  *
- * Not pure: a read-write folder is checked against the workspace root, which
- * reads the workspace config and canonicalizes both paths. A caller with no
- * config set can only build a layout whose folders are all read-only.
+ * Not pure: its folders and rules come from the workspace's places, so it
+ * throws before those are installed.
  */
 export function buildWorkspaceFsLayout({
   keepsMemory = false,
@@ -420,7 +458,7 @@ export function buildWorkspaceFsLayout({
   /** The chat's record folder; none for the window. */
   recordHostRoot?: ChatDir;
 }): WorkspaceFsLayout {
-  const chatsHostRoot = getWorkspaceConfig().chatsDir;
+  const chatsHostRoot = workspacePlaces().chatsDir;
   const mounts: WorkspaceFsMount[] = Object.values(folders ?? {}).map(
     (folder) => ({
       hostRoot: folder.path,
@@ -457,16 +495,14 @@ export function buildWorkspaceFsLayout({
       },
     }),
     temp: [
-      ...(getWorkspaceConfig().tempFolders ?? tempFolders()).map(
-        (hostRoot) => ({
-          hostRoot,
-          shellRoot: shellPath(hostRoot),
-          readOnly: false,
-        }),
-      ),
+      ...(workspacePlaces().tempFolders ?? tempFolders()).map((hostRoot) => ({
+        hostRoot,
+        shellRoot: shellPath(hostRoot),
+        readOnly: false,
+      })),
       // Git Bash's `/tmp` on Windows, where no drive holds a `/tmp`.
       ...(process.platform === "win32" &&
-      getWorkspaceConfig().tempFolders === undefined
+      workspacePlaces().tempFolders === undefined
         ? [
             {
               hostRoot: AbsolutePathSchema.parse(HOST_TMPDIR),
@@ -505,9 +541,9 @@ export function buildWorkspaceFsLayout({
  *
  * The paths are canonicalized before they are compared, because the overlap
  * is a fact about the directory rather than about how it was spelled: `..`
- * segments and a symlink pointing at the app's data both name it without
- * matching it as a prefix. Only a read-write grant pays for that, so the usual
- * read-only folder costs nothing.
+ * segments, a symlink pointing at the app's data and a Windows drive mapped
+ * to a folder holding it all name it without matching it as a prefix. Only a
+ * read-write grant pays for that, so the usual read-only folder costs nothing.
  */
 export function effectiveFolderAccess(folder: {
   access: MountedFolder.Access;
@@ -516,11 +552,11 @@ export function effectiveFolderAccess(folder: {
   if (folder.access !== "read-write") {
     return "read-only";
   }
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const folderPath = canonicalizeThroughMissing(folder.path);
-  const userData = canonicalizeThroughMissing(config.userDataDir);
+  const userData = canonicalizeThroughMissing(places.userDataDir);
   const workspaceData = canonicalizeThroughMissing(
-    workspaceLayout(config.rootDir).dataDir,
+    workspaceLayout(places.rootDir).dataDir,
   );
   const home = homeDataLayout(os.homedir());
   const homeData = canonicalizeThroughMissing(home.dataDir);
@@ -536,12 +572,18 @@ export function effectiveFolderAccess(folder: {
   ) {
     return "read-only";
   }
+  // The app's data by its own path and through the drive the folder is on.
+  const throughDrive = throughDriveOf(folderPath);
+  const spellingsOf = (data: string) => [data, throughDrive(data) ?? data];
+  const isIn = (data: string) =>
+    spellingsOf(data).some((spelled) => pathIsWithin(folderPath, spelled));
   const overlapsAppData =
-    pathIsWithin(folderPath, userData) ||
-    pathIsWithin(userData, folderPath) ||
-    pathIsWithin(folderPath, workspaceData) ||
-    (pathIsWithin(folderPath, homeData) &&
-      !pathIsWithin(folderPath, workFolders));
+    isIn(userData) ||
+    spellingsOf(userData).some((spelled) =>
+      pathIsWithin(spelled, folderPath),
+    ) ||
+    isIn(workspaceData) ||
+    (isIn(homeData) && !pathIsWithin(folderPath, workFolders));
   return overlapsAppData ? "read-only" : "read-write";
 }
 
@@ -553,12 +595,14 @@ export function effectiveFolderAccess(folder: {
  */
 export function folderHoldsAppData(folderPath: string): boolean {
   const resolved = canonicalizeThroughMissing(folderPath);
-  const userData = canonicalizeThroughMissing(getWorkspaceConfig().userDataDir);
+  const userData = canonicalizeThroughMissing(workspacePlaces().userDataDir);
   return (
     resolved !== null &&
     userData !== null &&
-    resolved !== userData &&
-    pathIsWithin(userData, resolved)
+    [userData, throughDriveOf(resolved)(userData)].some(
+      (data) =>
+        data !== undefined && data !== resolved && pathIsWithin(data, resolved),
+    )
   );
 }
 
@@ -586,7 +630,7 @@ export function resolveHostPath(
 
   let best: null | { mount: WorkspaceFsMount; relative: string } = null;
   for (const mount of allMounts(layout)) {
-    const relative = relativeWithin(mount.shellRoot, normalized);
+    const relative = shellPathWithin(mount.shellRoot, normalized);
     if (relative === null) {
       continue;
     }
@@ -767,7 +811,7 @@ function tempFolders(): AbsolutePath[] {
  * wholesale by the updater, so they are materialized once per machine instead.
  */
 function buildSkillMounts(): WorkspaceFsMount[] {
-  return skillSourceRoots(getWorkspaceConfig()).map(({ dir, readOnly }) => ({
+  return skillSourceRoots(workspacePlaces()).map(({ dir, readOnly }) => ({
     hostRoot: dir,
     shellRoot: shellPath(dir),
     readOnly,
@@ -901,6 +945,14 @@ export function shellPathOfHostSpelling(
 }
 
 /**
+ * How many deleted chats a command is kept out of, the last deleted first. A
+ * chat is deleted and still there for seconds, or until the computer it was
+ * deleted on has said it is removed, so more than a few are there only after
+ * a great many were deleted at once; each adds to every command's start.
+ */
+const DELETED_CHATS_CLOSED = 100;
+
+/**
  * The rules the layout is held to: the chat's, or where none were given an
  * allow for each folder it reaches, plus the app's own over its folders.
  * The app's own data is closed to every command, and refused plainly: this
@@ -940,16 +992,16 @@ function layoutRules(
     path,
     source: "system",
   });
-  const config = getWorkspaceConfig();
-  const memoryDir = nodePath.join(config.rootDir, MEMORY_FOLDER_NAME);
-  const runtime = runtimeLayout(config.runtimeDir);
+  const places = workspacePlaces();
+  const memoryDir = nodePath.join(places.rootDir, MEMORY_FOLDER_NAME);
+  const runtime = runtimeLayout(places.runtimeDir);
   const programs =
     process.platform === "win32" ? windowsProgramFolders(given.home) : [];
-  const workspaceData = workspaceLayout(config.rootDir).dataDir;
+  const workspaceData = workspaceLayout(places.rootDir).dataDir;
   const appData: Rule[] = [
-    config.userDataDir,
+    places.userDataDir,
     workspaceMachineDir(),
-    config.runtimeDir,
+    places.runtimeDir,
     workspaceData,
     homeDataLayout(given.home).dataDir,
     ...appUpdateCaches(given.home),
@@ -986,21 +1038,23 @@ function layoutRules(
           ),
         ]
       : []),
-    // A deleted chat's two folders, inside the ones above that open every
-    // chat's. They are the app's own data again, so a search of every chat's
-    // records leaves them out (`appDataBounds`) rather than failing at each.
-    ...deletedChats().flatMap((chat) =>
-      [config.chatsDir, config.workFoldersDir].map(
-        (dir): Rule => ({
-          appData: true,
-          deletedChat: chat,
-          ...(hostPathWithin(workspaceData, dir) !== null && {
-            workspaceData: true,
+    // The two folders of a chat deleted and still to be removed, inside the
+    // ones above that open every chat's. They are the app's own data again,
+    // so a search of every chat's records leaves them out (`appDataBounds`)
+    // rather than failing at each.
+    ...deletedChats()
+      .slice(0, DELETED_CHATS_CLOSED)
+      .flatMap((chat) =>
+        [places.chatsDir, places.workFoldersDir].map(
+          (dir): Rule => ({
+            appData: true,
+            ...(hostPathWithin(workspaceData, dir) !== null && {
+              workspaceData: true,
+            }),
+            ...system("never", nodePath.join(dir, chat)),
           }),
-          ...system("never", nodePath.join(dir, chat)),
-        }),
+        ),
       ),
-    ),
     ...layout.skills.map((mount) =>
       system(mount.readOnly ? "readOnly" : "allow", mount.hostRoot),
     ),
@@ -1010,7 +1064,7 @@ function layoutRules(
     // The person's drafts, readable and never changed: a draft can ask a
     // computer to send it (its `send`), so one the agent wrote would start a
     // turn nobody asked for.
-    system("readOnly", workspaceLayout(config.rootDir).draftsDir),
+    system("readOnly", workspaceLayout(places.rootDir).draftsDir),
     system("allow", runtime.caches),
     system("allow", runtime.config),
     ...[
@@ -1025,21 +1079,46 @@ function layoutRules(
     ...layout.temp.map((mount) => system("allow", mount.hostRoot)),
     ...programs.map((folder) => system("readOnly", folder)),
   ];
+  // The same folders through each Windows drive or share a rule opens
+  // something on, where they go by a path of its own that `T:\` or
+  // `\\localhost\Users` does not lead back from. A drive no rule opens
+  // is not looked at: it is closed already, and may not answer.
+  const throughDrives = given.rules
+    .filter((rule) => {
+      const level = levelAllowingEveryFolder(
+        rule.level,
+        rule,
+        given.dangerouslyAllowEveryFolder,
+      );
+      return level === "allow" || level === "readOnly";
+    })
+    .flatMap((rule) => {
+      const throughDrive = throughDriveOf(realHostPath(rule.path));
+      return [
+        ...appData,
+        ...appInstallFolders(given.home).map((path) =>
+          system("readOnly", path),
+        ),
+      ].flatMap((closed) => {
+        const path = throughDrive(closed.path);
+        return path === undefined || path === closed.path
+          ? []
+          : [{ ...closed, path }];
+      });
+    });
   // Inside it by name or by where the rule's path really leads: a folder
   // named anywhere that is a link into the app's data opens nothing there.
   // The same for the app's install on Windows, which every chat only reads.
-  const closedRoots = [
-    ...appData.map((closed) => closed.path),
-    ...appInstallFolders(given.home),
-  ].flatMap((closed) => [closed, realHostPath(closed)]);
-  const outsideAppData = given.rules.filter((rule) => {
-    const real = realHostPath(rule.path);
-    return !closedRoots.some(
-      (closed) =>
-        hostPathWithin(closed, rule.path) !== null ||
-        hostPathWithin(closed, real) !== null,
-    );
-  });
+  const isInAppData = insideAnyOf(
+    [
+      ...appData.map((closed) => closed.path),
+      ...appInstallFolders(given.home),
+      ...throughDrives.map((closed) => closed.path),
+    ].flatMap((closed) => [closed, realHostPath(closed)]),
+  );
+  const outsideAppData = given.rules.filter(
+    (rule) => !isInAppData(rule.path) && !isInAppData(realHostPath(rule.path)),
+  );
   // Each rule names its folder by a path the rules can compare on their own:
   // absolute, and on Windows carrying the drive it is on. The rules resolve
   // every path they compare and do it the first time they are asked, which is
@@ -1064,7 +1143,7 @@ function layoutRules(
       );
   return {
     ...given,
-    rules: [...held, ...own].map((rule) => ({
+    rules: [...held, ...own, ...throughDrives].map((rule) => ({
       ...rule,
       path: nodePath.resolve(rule.path),
     })),
@@ -1072,33 +1151,22 @@ function layoutRules(
 }
 
 /**
- * The app's own data as a walk meets it, each folder where it really is:
+ * The app's own data as a walk meets it, each folder where it really is and
+ * spelled as the disk stores it:
  * the folders closed to the agent (`closed`), and the folders and files in
  * them its rules open again (`open`: the chat's work folder, what it was
- * sent, its handoff notes, the skills, the runtime's own folders). The
- * deleted chats, closed too and with nothing open in them, are by the folder
- * their own are in (`deleted`), since there can be thousands.
+ * sent, its handoff notes, the skills, the runtime's own folders).
  * A walk the app runs for the agent with nothing else to hold it (`du`'s,
  * and `rg`'s on Windows) leaves out a path whose deepest holder is closed,
  * and goes on through it to what is open.
  */
 export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
   closed: string[];
-  deleted: Map<string, ChatId[]>;
   open: string[];
 } {
   const closed = layout.rules.rules
-    .filter((rule) => rule.appData && rule.deletedChat === undefined)
-    .map((rule) => realHostPath(rule.path));
-  const deletedIn = new Map<string, ChatId[]>();
-  for (const { deletedChat, path } of layout.rules.rules) {
-    if (deletedChat !== undefined) {
-      const folder = nodePath.dirname(path);
-      const chats = deletedIn.get(folder) ?? [];
-      chats.push(deletedChat);
-      deletedIn.set(folder, chats);
-    }
-  }
+    .filter((rule) => rule.appData)
+    .map((rule) => storedAccents(realHostPath(rule.path)));
   const open = layout.rules.rules
     .filter(
       (rule) =>
@@ -1106,7 +1174,7 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
         !rule.dotEntries &&
         (rule.level === "allow" || rule.level === "readOnly"),
     )
-    .map((rule) => realHostPath(rule.path))
+    .map((rule) => storedAccents(realHostPath(rule.path)))
     .filter((opened) =>
       closed.some(
         (folder) =>
@@ -1114,13 +1182,7 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
           hostPathWithin(opened, folder) === null,
       ),
     );
-  return {
-    closed: [...new Set(closed)],
-    deleted: new Map(
-      [...deletedIn].map(([folder, chats]) => [realHostPath(folder), chats]),
-    ),
-    open: [...new Set(open)],
-  };
+  return { closed: [...new Set(closed)], open: [...new Set(open)] };
 }
 
 /** The layout's mounts with every one inside another left to the outer. */
@@ -1384,8 +1446,10 @@ export function outsideFolderRefusal(
     !(unsandboxed && op === "write") &&
     (SHELL_PATH_DIRS.has(nodePath.posix.dirname(path)) ||
       (op === "read" && foundPrograms.has(path)) ||
-      allMounts(layout).some((mount) =>
-        mount.shellRoot.startsWith(`${path === "/" ? "" : path}/`),
+      allMounts(layout).some(
+        (mount) =>
+          (shellPathWithin(path === "/" ? "" : path, mount.shellRoot) ??
+            "/") !== "/",
       ))
   ) {
     return undefined;

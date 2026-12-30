@@ -1,6 +1,7 @@
 import { type DatabaseSync } from "node:sqlite";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import * as reporter from "../reporter";
 import {
   openWorkspaceDb,
   versionMatches,
@@ -246,15 +247,15 @@ const TAKEN_IN = {
  * scripts).
  */
 function servedTable(which: "sent" | "takenIn") {
-  const dbFile = getWorkspaceConfig().workspaceDbFile;
+  const dbFile = workspacePlaces().workspaceDbFile;
   return () =>
-    getWorkspaceConfig().workspaceDbFile === dbFile
+    workspacePlaces().workspaceDbFile === dbFile
       ? tables()?.[which]
       : undefined;
 }
 
 const reportToWorkspace = (error: Error) => {
-  getWorkspaceConfig().captureException(error);
+  reporter.report(error);
 };
 
 /** The served workspace's sent positions. */

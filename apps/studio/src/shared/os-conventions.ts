@@ -144,6 +144,11 @@ export interface OsConventions {
   thisComputer: string;
   /** The app that holds the system's own settings. */
   systemSettings: string;
+  /**
+   * The button that opens the page of the system's settings that frees up
+   * disk space, or null where the system has no one page for it.
+   */
+  storageSettings: { label: string; url: string } | null;
   /** Where a deleted file waits, in running text: "Moved it to the Trash". */
   trash: string;
   /** Where the app's own icon waits while it runs with no window, in running text: "Keep running in the menu bar". */
@@ -202,6 +207,7 @@ export const OS_CONVENTIONS = {
     showInFileManager: "Show in File Manager",
     thisComputer: "this computer",
     systemSettings: "Settings",
+    storageSettings: null,
     trash: "Trash",
     trayPlace: "the system tray",
     trayQuit: "Quit from its icon in the system tray.",
@@ -249,6 +255,10 @@ export const OS_CONVENTIONS = {
     showInFileManager: "Show in Finder",
     thisComputer: "this Mac",
     systemSettings: "System Settings",
+    storageSettings: {
+      label: "Manage Storage",
+      url: "x-apple.systempreferences:com.apple.settings.Storage",
+    },
     trash: "Trash",
     trayPlace: "the menu bar",
     trayQuit: "Quit from its icon in the menu bar.",
@@ -300,6 +310,10 @@ export const OS_CONVENTIONS = {
     showInFileManager: "Show in File Explorer",
     thisComputer: "this PC",
     systemSettings: "Settings",
+    storageSettings: {
+      label: "Manage Storage",
+      url: "ms-settings:storagesense",
+    },
     trash: "Recycle Bin",
     trayPlace: "the system tray",
     trayQuit:

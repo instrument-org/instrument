@@ -1,4 +1,4 @@
-import { ModelChoiceSchema } from "@instrument-org/ai-gateway";
+import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
 import { z } from "zod";
 
 import { ScheduleSchema } from "../../schemas/schedule";
@@ -130,7 +130,7 @@ const PartMetadataSchema = z.object({
  * schema the store reads parts with, so a data part this build cannot read
  * comes back as `data-unknown` while its line stays as written.
  */
-const PartSchema = z
+export const PartSchema = z
   .preprocess(
     withMetadataDates(["createdAt", "endedAt", "startedAt"]),
     SessionMessagePart.FromStorageSchema,

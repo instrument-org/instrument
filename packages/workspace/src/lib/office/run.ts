@@ -4,7 +4,7 @@ import { writeRuntimeFile } from "../capabilities/runtime-file";
 import { runtimeLayout } from "../runtime-dir";
 // oxlint-disable-next-line studio/native-command-helper -- soffice opens files by path and is never piped anything
 import { execShim } from "../shell-commands/exec-shim";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { downloadedOffice, type OfficeInstall, ownOffice } from "./install";
 import { freshProfile } from "./profile";
 
@@ -133,7 +133,7 @@ export function sofficeWrapper(
 export async function linkSoffice(install: OfficeInstall): Promise<void> {
   const { content, name } = sofficeWrapper(install);
   await writeRuntimeFile(
-    path.join(runtimeLayout(getWorkspaceConfig().runtimeDir).bin, name),
+    path.join(runtimeLayout(workspacePlaces().runtimeDir).bin, name),
     content,
     0o755,
   );

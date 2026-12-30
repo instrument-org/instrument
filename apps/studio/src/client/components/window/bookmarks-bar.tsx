@@ -5,8 +5,6 @@ import { FolderEditor } from "./bookmark-editor";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
 import {
   ContextMenu,
-  ContextMenuContent,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import {
@@ -45,10 +43,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AddressMark } from "./app-chip";
 import {
   BookmarkContextMenu,
-  ManageBookmarksItem,
-  NewFolderItem,
+  BookmarksBarMenuContent,
   type OpenAddress,
-  ShowBookmarksBarItem,
   bookmarkClicks,
   useAddressOutside,
   useShowsBookmarksBar,
@@ -249,7 +245,7 @@ function Bar({
               // The `bookmarks` container: Apps, Chats and Files are their
               // marks alone in a narrow bar, so the bookmarks and the
               // chevron for the rest keep some room.
-              "@container/bookmarks flex h-8 shrink-0 items-center gap-1 px-1.5",
+              "@container/bookmarks window-controls flex h-8 shrink-0 items-center gap-1 px-1.5",
               !bleeds && "border-b border-border bg-background",
             )}
             ref={bar}
@@ -375,16 +371,11 @@ function Bar({
             )}
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-52">
-          <NewFolderItem
-            onSelect={() => {
-              setNaming({ kind: "folder" });
-            }}
-          />
-          <ManageBookmarksItem />
-          <ContextMenuSeparator />
-          <ShowBookmarksBarItem />
-        </ContextMenuContent>
+        <BookmarksBarMenuContent
+          onNewFolder={() => {
+            setNaming({ kind: "folder" });
+          }}
+        />
       </ContextMenu>
       {naming?.kind === "folder" && (
         <FolderEditor

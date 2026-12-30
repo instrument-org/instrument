@@ -1,8 +1,12 @@
-import { OUR_MODELS, type WorkspaceServerURL } from "@instrument-org/shared";
+import { OUR_MODELS } from "@instrument-org/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { requestDecision } from "./decision-model";
+
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,7 +26,7 @@ describe("requestDecision", () => {
       body: { questions: {}, state: {} },
       // Only the id and type are read here.
       config: { id: "cfg-1", type } as AIGatewayProviderConfig.Type,
-      workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+      gatewayFetch,
     });
 
     expect(String(fetch.mock.calls[0]?.[0])).toMatch(new RegExp(`${path}$`));
@@ -51,7 +55,7 @@ describe("requestDecision", () => {
           body: { questions: {}, state: {} },
           // Only the id and type are read here.
           config: { id: "cfg-1", type } as AIGatewayProviderConfig.Type,
-          workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+          gatewayFetch,
         }),
       ).rejects.toMatchObject({ status: 404 });
       expect(asked).toEqual(models);
@@ -77,7 +81,7 @@ describe("requestDecision", () => {
           id: "cfg-1",
           type: OUR_MODELS.providerType,
         } as AIGatewayProviderConfig.Type,
-        workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+        gatewayFetch,
       }),
     ).rejects.toMatchObject({
       refusal: { code: "usage-limit-exceeded" },

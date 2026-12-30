@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { listedApp } from "@/tests/listed-app";
 import { featuresAtom } from "@/client/atoms/features";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -10,8 +11,6 @@ import {
   computerRowLine,
   type WorkspaceDevice,
 } from "./computers-section";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 const NOW = new Date(2026, 11, 20, 14, 0).getTime();
 const DAY = 24 * 60 * 60 * 1000;
@@ -140,9 +139,8 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
+      chat_files: false,
       chat_times: false,
-      scheduled_chats: false,
-      workspace_process: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {
       version: "3.1.8",
@@ -154,7 +152,8 @@ function showPage({
       running,
     );
     queryClient.setQueryData(
-      rpcClient.apps.live.signInsOn.experimental_liveOptions(input).queryKey,
+      rpcClient.workspace.apps.live.signInsOn.experimental_liveOptions(input)
+        .queryKey,
       [
         {
           account: "sam@example.com",
@@ -168,7 +167,7 @@ function showPage({
       ],
     );
     queryClient.setQueryData(
-      rpcClient.apps.live.list.experimental_liveOptions().queryKey,
+      rpcClient.workspace.apps.live.list.experimental_liveOptions().queryKey,
       {
         apps: [
           app("notion", "Notion", "needs-sign-in"),
@@ -178,6 +177,7 @@ function showPage({
         ],
         commandLines: [],
         invalid: [],
+        removed: {},
         toSetUp: [],
         use: {},
       },

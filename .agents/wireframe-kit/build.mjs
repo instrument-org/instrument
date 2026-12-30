@@ -85,7 +85,7 @@ const missingColors = (/** @type {string} */ body) => {
 const RETIRED = [
   [
     /ph-bell\b[\s\S]{0,600}?ph-clock-counter-clockwise/,
-    "a bell beside History at the sidebar's foot, which the app no longer has: the foot is the person, History and Help (sidebar's `help: { dot }` for Help's dot)",
+    "a bell beside History at the sidebar's foot, which the app no longer has: the foot is the person, Feedback, History and Help (sidebar's `help: { dot }` for Help's dot)",
   ],
   [
     /border-dashed[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*?<i class="ph ph-plus[^"]*"><\/i>\s*(?:<\/span>\s*)?(?:Add|New)\b/,
@@ -110,6 +110,10 @@ const RETIRED = [
   [
     /h-12 shrink-0"><\/div>\s*<div class="relative shrink-0 pr-1 pb-1\.5 pl-2">/,
     "Search on its own row under the window's top band; it sits in the band beside the lights (sidebar)",
+  ],
+  [
+    />\s*Feedback\s*<\/(?:button|div|span)>(?:\s|<[^>]*>){0,8}?<i class="ph ph-plus\b/,
+    "Feedback at the end of a chat's head, where Browser is (chatHead); Feedback is at the sidebar's foot (sidebar)",
   ],
 ];
 /** What a frame's body draws that the app has dropped. */

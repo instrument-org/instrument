@@ -13,7 +13,11 @@ import {
 
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { type DraftFile } from "./draft-file";
-import { makeDraftFolder, writeDraftFile } from "./draft-folder";
+import {
+  makeDraftFolder,
+  unfinishedPath,
+  writeDraftFile,
+} from "./draft-folder";
 import {
   removeSentFromDraft,
   type SentFromDraft,
@@ -182,6 +186,46 @@ describe("a message sent from a draft", () => {
         size: 18,
       },
     ]);
+  });
+
+  it("sends a file the window shows whatever its name, but never the draft, a file partway written or another draft's", async () => {
+    const { dir, draft, file } = made();
+    const names = [
+      ".env",
+      "talk.mov.part",
+      "theirs.pdf",
+      "DRAFT.md",
+      path.basename(unfinishedPath(path.join(dir, "clip.mov"))),
+      "gone.tmp",
+    ];
+    for (const name of names) {
+      if (name !== "DRAFT.md" && name !== "gone.tmp") {
+        fs.writeFileSync(path.join(dir, name), "x");
+      }
+    }
+    writeDraftFile(file, draft);
+    writeDraftFile(path.join(dir, "DRAFT 2.md"), {
+      ...draft,
+      context: ["theirs.pdf"],
+      id: "d2",
+    });
+
+    const sending = await withDraftFolder({
+      files: names.map((name) => ({
+        filename: name,
+        mimeType: "text/plain",
+        path: AbsolutePathSchema.parse(path.join(dir, name)),
+        size: 1,
+      })),
+      fromDraft: "d1",
+      rootDir,
+    });
+
+    expect(
+      sending.files.map((each) => ("path" in each ? each.filename : "")),
+    ).toEqual([".env", "talk.mov.part"]);
+    // Taken out once the draft finishes, as the rest of what went is.
+    expect(named(dir, sending.sent).files).toEqual([".env", "talk.mov.part"]);
   });
 
   it("is what the window handed over where there is no draft", async () => {

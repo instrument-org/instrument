@@ -1,6 +1,8 @@
 import { imageSizeFromFile } from "image-size/fromFile";
 import fs from "node:fs/promises";
 
+import { downloadToRead } from "./cloud-download";
+
 /** A picture's size in pixels, turned the way its own data says to show it. */
 export interface PictureSize {
   height: number;
@@ -41,6 +43,12 @@ export async function pictureSize(
     sizes.delete(key);
     sizes.set(key, kept);
     return kept;
+  }
+  try {
+    await downloadToRead(filePath);
+  } catch {
+    // Still in the cloud, so not kept: its size is there to read once it is here.
+    return null;
   }
   const size = await imageSizeFromFile(filePath).then(
     ({ height, orientation, width }): null | PictureSize =>

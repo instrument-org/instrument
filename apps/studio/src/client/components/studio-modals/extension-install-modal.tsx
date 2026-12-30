@@ -1,6 +1,7 @@
+import { CancelButton } from "@/client/components/ui/answer-buttons";
+import { Button } from "@/client/components/ui/button";
 import { toast } from "@/client/lib/toast";
 import { extensionInstallModalAtom } from "@/client/atoms/extension-install-modal";
-import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -24,7 +25,9 @@ import { useEffect } from "react";
  * words, a line when its main job is known not to work here, and Add,
  * Remove or Allow beside
  * Cancel. Main asks every window; this one opens
- * on the ask, answers it, and closes when any window has.
+ * on the ask, answers it, and closes when any window has. An extension can ask
+ * at any moment, so Return presses the filled button only with the
+ * keyboard on it.
  */
 export function ExtensionInstallModal() {
   const [state, setState] = useAtom(extensionInstallModalAtom);
@@ -104,13 +107,13 @@ export function ExtensionInstallModal() {
                       ? `Remove “${content.name}”?`
                       : `Allow “${content.name}” to do more?`}
                 </DialogTitle>
-                {content.kind !== "remove" && (
-                  <DialogDescription>
-                    {content.lines.length > 0
+                <DialogDescription>
+                  {content.kind === "remove"
+                    ? "Its settings and saved data will be deleted."
+                    : content.lines.length > 0
                       ? "It will be able to:"
                       : "It doesn’t require any special permissions."}
-                  </DialogDescription>
-                )}
+                </DialogDescription>
                 {content.lines.length > 0 && (
                   <ul className="list-disc space-y-1 pl-5 text-sm">
                     {content.lines.map((line) => (
@@ -127,14 +130,13 @@ export function ExtensionInstallModal() {
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button
+            <CancelButton
               onClick={() => {
                 answer(false);
               }}
-              variant="outline"
             >
               Cancel
-            </Button>
+            </CancelButton>
             <Button
               onClick={() => {
                 answer(true);

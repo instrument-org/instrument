@@ -38,6 +38,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which of the app's own state files it writes the most](app-state-disk-writes.md): open · Check after: 2027-01-18, once a build that logs its writes has been in daily use for two weeks · Last checked: never
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
+- [Whether page cards close themselves at the right moment](cards-that-close-themselves.md): open · Check after: 2027-01-25, once a release that closes page cards by itself has been out for about three weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24
@@ -48,14 +49,16 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
 - [Whether Electron has fixed the container recalc CHECK that kills renderers](electron-container-recalc-crash.md): open · Check after: 2027-01-05, when Electron 46 stable is due · Last checked: 2026-12-26
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-19
+- [What the everyday case costs the packaged smoke test](everyday-smoke-test-time.md): open · Check after: 2027-01-18, after about five releases with it · Last checked: never
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [What the sidebar's question tells us](feedback-question-answers.md): open · Check after: 2027-01-25, once a release with the question has been out for a few weeks · Last checked: never
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): closed 2026-12-22: agents choose from the folded line and rarely look for more · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked...
 - [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
+- [What the workspace process's calls cost main](host-calls-on-main.md): open · Check after: 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · Last checked: never
 - [Whether the bundled jq and sqlite3 need newer releases](jq-sqlite-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-23
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two more weeks of landings · Last checked: 2026-12-19
-- [Whether main stays green enough when CI runs after a landing](landing-ci.md): open · Check after: 2026-12-30, after a week of landings that don't wait for CI · Last checked: 2026-12-23
+- [Whether main stays green enough when CI runs after a landing](landing-ci.md): closed 2026-12-29: main was red 4% of hours, no break over 1.4 hours · Check after: 2026-12-30, after a week of landings that don't wait for CI · Last checke...
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
@@ -71,14 +74,18 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: 2026-12-15
 - [Whether showing every page of a PDF costs a chat too much](pdf-pages-context.md): open · Check after: 2027-01-25, after about four weeks on a release where `read_file` shows a PDF's pages · Last checked: never
 - [Whether iCloud's key-value store tells a Mac of a phone's request sooner than the folder does](phone-request-signal.md): open · Check after: 2027-01-14, or once a release with the log lines has taken 20 requests from a phone · Last checked: never
+- [Presses that do nothing](presses-that-do-nothing.md): open · Check after: 2027-01-26, or the next report of a part of the window that stops taking clicks · Last checked: never
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
 - [How long a provider's prompt cache outlives a reply](prompt-cache-lifetimes.md): open · Check after: 2027-03-22, or when a provider changes how long it keeps a cache · Last checked: 2026-12-22
+- [Whether a question asked in a reply marks the right chats](questions-asked-in-a-reply.md): open · Check after: 2027-01-25, once a release that marks them has been out for about three weeks · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
 - [What the records copier writes so much of](records-copier-disk-writes.md): open · Check after: 2027-01-11, once a build that logs its writes has been out for two weeks · Last checked: 2026-12-24, on another Mac
 - [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): closed 2026-12-10 · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last ch...
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · Last checked: 2026-12-20
+- [Whether scheduled runs notify only when they have news](scheduled-run-news.md): open · Check after: 2027-01-26 · Last checked: never
+- [Whether the agent keeps `send_to_user` for what has to be read whole](send-to-user-overuse.md): open · Check after: 2027-01-18, once a build with the tool has been in daily use for two weeks · Last checked: never
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): resolved 2026-12-27: Slack granted a refresh through our API · Last checked: 2026-12-27
@@ -93,6 +100,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: a week of daily use on a build that suggests for every chat once a phone uses the workspace · Last checked: 2026-12-23
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
+- [Whether two agents work in one page at once](two-agents-at-one-page.md): open · Check after: 2027-01-26, once a build that logs the line has been out for two weeks · Last checked: never
 - [Whether the in-app browser can ship with Widevine](widevine-in-the-app-browser.md): open · Check after: 2027-01-19, or when castLabs publishes a stable Electron 46 build, once the app itself is on stable Electron 46 · Last checked: 2026-12-26
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open: one window passed a gigabyte on 10 of 16 days and gave the memory back · Check after: when a heap snapshot has been taken on a disposable instance with...
@@ -101,6 +109,8 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a release can be withdrawn](withdrawing-a-release.md): closed 2026-12-24: every release since 3.1.8-beta.0 kept its feeds, and the workflow lists them going back · Last checked: 2026-12-24
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
+- [How the workspace's host process does in real use](workspace-host-in-real-use.md): open · Check after: 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · Last checked: 2026-12-24
+- [Where the workspace process's restart spends its wait for hello](workspace-process-restart-hello.md): closed 2026-12-24 · Check after: 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line ·...
 - [Whether two seconds is the right wait for an evicted workspace record](workspace-record-launch-wait.md): open · Check after: 2027-01-18, once a build with the wait has been out for a few weeks · Last checked: never
 
 <!-- index:end -->

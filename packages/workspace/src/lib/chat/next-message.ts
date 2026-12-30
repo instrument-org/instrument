@@ -15,7 +15,7 @@ import {
 import { mapValues } from "radashi";
 
 import { instrumentAgent } from "../../agents/instrument";
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -28,10 +28,13 @@ import { isAnthropic } from "../is-anthropic";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { hasUnsentPrompt } from "../prompt-card";
 import { workspaceHasPhone } from "../records/device-file";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { type Chat, chatIsWorking } from "./chats";
+import { suggestsNextMessage } from "../settings/suggest-next-message";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
+import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
 
 /**
  * The instruction the suggestions are asked with, after the chat's own
@@ -137,11 +140,6 @@ async function maySeeSuggestions(chatId: ChatId): Promise<boolean> {
   );
 }
 
-/** Whether the person lets chats suggest a next message, read fresh each time. */
-function maySuggest(): boolean {
-  return getWorkspaceConfig().maySuggestNextMessage?.() ?? true;
-}
-
 /** What the chat's last ask for a next message answered, and its usage; none before one finished. */
 export function lastNextMessageAsk(chatId: ChatId) {
   return asked.get(chatId);
@@ -152,13 +150,14 @@ export function lastNextMessageAsk(chatId: ChatId) {
  * a message sent, or anything of its started, ends the moment they were for.
  */
 export async function chatNextMessages(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<readonly string[]> {
   const standing = suggestions.get(chatId);
-  if (!standing || !maySuggest()) {
+  if (!standing || !suggestsNextMessage()) {
     return [];
   }
-  if (await chatIsWorking(chatId)) {
+  if (await chatIsWorking(workspace, chatId)) {
     suggestions.delete(chatId);
     return [];
   }
@@ -182,21 +181,11 @@ export function nextMessagesOfRow({
     !standing ||
     working ||
     lastUserMessageAt > standing.newestAt ||
-    !maySuggest()
+    !suggestsNextMessage()
   ) {
     return undefined;
   }
   return { after: standing.after, messages: standing.messages };
-}
-
-/**
- * Has every reader of the standing suggestions read them again, once the
- * person turns the setting (`maySuggestNextMessage`) on or off.
- */
-export function nextMessageSettingChanged(): void {
-  for (const id of suggestions.keys()) {
-    publisher.publish("chat.nextMessage", { id });
-  }
 }
 
 /**
@@ -229,7 +218,15 @@ function noteNoSuggestions(chatId: ChatId, why: string) {
  * plain. Kept in memory on this computer, as what it shows at the moment, and
  * written into its `chat-list.json` for a phone (`nextMessagesOfRow`).
  */
-export function startNextMessageSuggestions(): void {
+export function startNextMessageSuggestions(services: WorkspaceServices): void {
+  // Turned off, the standing suggestions go; on again, they are back.
+  void (async () => {
+    for await (const _ of publisher.subscribe("setting.changed")) {
+      for (const id of suggestions.keys()) {
+        publisher.publish("chat.nextMessage", { id });
+      }
+    }
+  })();
   void (async () => {
     for await (const settle of publisher.subscribe("chat.settled")) {
       const token = Symbol(settle.id);
@@ -238,7 +235,7 @@ export function startNextMessageSuggestions(): void {
       if (suggestions.delete(settle.id)) {
         publisher.publish("chat.nextMessage", { id: settle.id });
       }
-      if (!maySuggest()) {
+      if (!suggestsNextMessage()) {
         continue;
       }
       if (settle.by !== undefined) {
@@ -246,8 +243,8 @@ export function startNextMessageSuggestions(): void {
         continue;
       }
       // Not awaited: one chat's call never holds another's.
-      void suggestOnSettle(settle, token).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, { area: "next-message" });
+      void suggestOnSettle(settle, token, services).catch((error: unknown) => {
+        report(error, { area: "next-message" });
       });
     }
   })();
@@ -262,6 +259,7 @@ async function suggestOnSettle(
     sessionId: StoreId.Session;
   },
   token: symbol,
+  services: WorkspaceServices,
 ): Promise<void> {
   if (!(await maySeeSuggestions(chatId))) {
     noteNoSuggestions(chatId, "no window shows the chat, and no phone does");
@@ -300,6 +298,7 @@ async function suggestOnSettle(
     // A request about to roll over or clear is one the cache no longer
     // serves, and recording either is the next turn's to do.
     readOnly: true,
+    services,
     sessionId,
     signal,
   });
@@ -307,14 +306,14 @@ async function suggestOnSettle(
     noteNoSuggestions(chatId, "its messages could not be prepared");
     return;
   }
-  const workspaceConfig = getWorkspaceConfig();
+  const { models } = services;
   const aiSDKModel = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    captureException: report,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI: model.uri,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!aiSDKModel.ok) {
     noteNoSuggestions(chatId, "its model is not available");
@@ -357,7 +356,7 @@ async function suggestOnSettle(
     telemetry: activityTelemetry({
       chatId,
       connection: connectionFor(
-        workspaceConfig.getAIProviderConfigs(),
+        models.getAIProviderConfigs(),
         model.params.providerConfigId,
       ),
       purpose: "next-message",
@@ -385,7 +384,10 @@ async function suggestOnSettle(
     );
     return;
   }
-  if ((await chatIsWorking(chatId)) || latestSettle.get(chatId) !== token) {
+  if (
+    (await chatIsWorking(services.workspace, chatId)) ||
+    latestSettle.get(chatId) !== token
+  ) {
     noteNoSuggestions(chatId, "a later turn overtook them");
     return;
   }

@@ -1,4 +1,4 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { publisher } from "../../rpc/publisher";
 import { type StoreId } from "../../schemas/store-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -42,7 +42,7 @@ const stopped = new Set<StoreId.Session>();
  * told before it is sent, so the turn it starts cannot start another.
  */
 export function startJobWake(
-  workspaceRef: WorkspaceActorRef,
+  services: WorkspaceServices,
   { debounceMs = JOB_WAKE_DEBOUNCE_MS }: { debounceMs?: number } = {},
 ): void {
   // Heard in the tick they are published, so a stop is recorded before
@@ -61,7 +61,7 @@ export function startJobWake(
       stillNews: () =>
         !stopped.has(sessionId) &&
         unreportedBackgroundProcesses(sessionId).length > 0,
-      workspaceRef,
+      services,
     });
   });
   publisher.subscribe("session.done", ({ notice, sessionId }) => {

@@ -1,13 +1,19 @@
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { makeNewChatDraftAtom } from "@/client/drafts/new-chat-box";
-import { applyDraftOpsAtom, updateDraftAtom } from "@/client/drafts/store";
+import {
+  applyDraftOpsAtom,
+  draftsAtom,
+  updateDraftAtom,
+} from "@/client/drafts/store";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { useDrafts } from "./use-drafts";
+import { type DraftSend, useDrafts } from "./use-drafts";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 const calls = vi.hoisted(() => ({
@@ -16,7 +22,8 @@ const calls = vi.hoisted(() => ({
   ensure: vi.fn((): Promise<void> => Promise.resolve()),
   listed: vi.fn((_input: unknown) => Promise.resolve([] as unknown[])),
   router: true,
-  trash: vi.fn((_input: unknown) => Promise.resolve({})),
+  discard: vi.fn((_input: unknown) => Promise.resolve({})),
+  dismiss: vi.fn((_input: unknown) => Promise.resolve({})),
   turn: vi.fn<(href: string) => void>(),
   warn: vi.fn(),
 }));
@@ -32,7 +39,10 @@ vi.mock("@/client/rpc/client", async () => ({
           },
         },
         session: { queryKey: () => ["session"] },
-        trash: { call: calls.trash },
+        discard: { call: calls.discard },
+      },
+      dismissals: {
+        set: { mutationOptions: () => ({ mutationFn: calls.dismiss }) },
       },
       message: {
         create: { mutationOptions: () => ({ mutationFn: calls.create }) },
@@ -41,6 +51,20 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   }),
 }));
+
+vi.mock("./window-tabs", async (original) => {
+  const { atom } = await import("jotai");
+  // The new chat's tab, in a group in Garden's well.
+  const tabs: WindowTabs = {
+    activeByGroup: {},
+    groups: { "group:1": { project: "garden" } },
+    tabs: [{ group: "group:1", href: "/chats", id: "new", kind: "screen" }],
+  };
+  return {
+    ...(await original<typeof import("./window-tabs")>()),
+    windowTabsAtom: atom(tabs),
+  };
+});
 
 vi.mock("@/client/lib/group-tab-router-registry", () => ({
   getGroupTabRouter: () =>
@@ -112,6 +136,86 @@ describe("starting a chat from a new chat's tab", () => {
     expect(calls.turn).toHaveBeenCalledWith(
       chatHref(ChatIdSchema.parse(calls.chat)),
     );
+  });
+});
+
+describe("a chat whose send waits on a file taken off", () => {
+  it.each([
+    ["writes its message once the file has gone", true],
+    ["writes none, and is the draft again, where the file could not go", false],
+  ])("%s", async (_case, goes) => {
+    calls.create.mockClear();
+    calls.turn.mockClear();
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, { tabId: TAB.id, words: "Hi" });
+    let resolve = () => {};
+    let reject = (_error: Error) => {};
+    const ready = new Promise<void>((went, stayed) => {
+      resolve = went;
+      reject = stayed;
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Hi" }, TAB.id, { ready });
+    await waitFor(() => {
+      expect(calls.turn).toHaveBeenCalledWith(
+        chatHref(ChatIdSchema.parse(calls.chat)),
+      );
+    });
+    expect(calls.create).not.toHaveBeenCalled();
+
+    if (goes) {
+      resolve();
+    } else {
+      reject(new Error("In use"));
+    }
+    await waitFor(() => {
+      expect(calls.create).toHaveBeenCalledTimes(goes ? 1 : 0);
+      expect(calls.turn).toHaveBeenLastCalledWith(
+        goes ? chatHref(ChatIdSchema.parse(calls.chat)) : newChatHref(id),
+      );
+    });
+  });
+});
+
+describe("a new chat sent from a tab in a project's well", () => {
+  async function sendUnder(projectId: string | undefined) {
+    calls.create.mockClear();
+    calls.dismiss.mockClear();
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, { tabId: TAB.id, words: "Go" });
+    store.set(updateDraftAtom, {
+      id,
+      update: (draft) => ({ ...draft, ...(projectId ? { projectId } : {}) }),
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Go" }, TAB.id);
+    await waitFor(() => {
+      expect(calls.create).toHaveBeenCalled();
+    });
+  }
+
+  it("turns down the well's offer with another project picked", async () => {
+    await sendUnder("travel");
+    expect(calls.dismiss.mock.calls[0]?.[0]).toMatchObject({
+      dismissals: { [`project-offer/${calls.chat}`]: { about: "garden" } },
+    });
+  });
+
+  it("leaves the well's offer to be made with no project picked", async () => {
+    await sendUnder(undefined);
+    expect(calls.dismiss).not.toHaveBeenCalled();
   });
 });
 
@@ -278,7 +382,7 @@ describe("the words a chat was started with", () => {
 });
 
 describe("a first send that fails", () => {
-  function send() {
+  function send(files?: DraftSend["files"]) {
     let drafts: ReturnType<typeof useDrafts> | undefined;
     const { store } = renderWithProviders(
       <Drafts
@@ -291,32 +395,115 @@ describe("a first send that fails", () => {
       tabId: TAB.id,
       words: "Plan the trip",
     });
-    drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, TAB.id);
+    drafts?.startChat(
+      id,
+      { files, modelURI: MODEL, prompt: "Plan the trip" },
+      TAB.id,
+    );
+    return { drafts: () => drafts, id, store };
   }
+
+  it("sends nothing where a file it was given could not be copied", async () => {
+    calls.listed.mockResolvedValueOnce([]);
+    calls.create.mockClear();
+    calls.discard.mockClear();
+    const { id, store } = send(Promise.reject(new Error("no copy")));
+    await waitFor(() => {
+      expect(calls.discard).toHaveBeenCalledWith({
+        id: calls.chat,
+        unsent: true,
+      });
+    });
+    expect(calls.create).not.toHaveBeenCalled();
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toBeUndefined();
+  });
 
   it("takes away the chat it made when nothing was stored in it", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));
     calls.listed.mockResolvedValueOnce([]);
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     send();
     await waitFor(() => {
-      expect(calls.trash).toHaveBeenCalledWith({
+      expect(calls.discard).toHaveBeenCalledWith({
         id: calls.chat,
         unsent: true,
       });
     });
   });
 
+  it("goes on as sent when the host's run ended under it after it stored the message", async () => {
+    calls.create.mockRejectedValueOnce(new LinkClosedError());
+    calls.listed.mockResolvedValueOnce([{ id: "message" }]);
+    calls.discard.mockClear();
+    calls.turn.mockClear();
+    const { drafts, id, store } = send();
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toMatchObject({
+      chatId: calls.chat,
+    });
+    expect(calls.turn).toHaveBeenLastCalledWith(
+      chatHref(ChatIdSchema.parse(calls.chat)),
+    );
+    expect(calls.discard).not.toHaveBeenCalled();
+  });
+
+  it("goes again, its draft claimed for the chat again, when the host's run ended before it stored the message", async () => {
+    calls.create.mockClear();
+    calls.create.mockRejectedValueOnce(new LinkClosedError());
+    const { drafts, id, store } = send();
+    // Main gives back what was claimed in the run that ended.
+    calls.listed.mockImplementationOnce(() => {
+      void store.set(applyDraftOpsAtom, [{ id, type: "release" }]);
+      return Promise.resolve([]);
+    });
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(calls.create).toHaveBeenCalledTimes(2);
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toMatchObject({ chatId: calls.chat, stage: "sending" });
+  });
+
+  it("asks the next run for its chat when the host's run ended first, its box saying it waits", async () => {
+    let end: (error: Error) => void = () => undefined;
+    calls.ensure.mockClear();
+    calls.ensure.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          end = reject;
+        }),
+    );
+    const { drafts } = send();
+    await waitFor(() => {
+      expect(drafts()?.waitingTabIds.has(TAB.id)).toBe(true);
+    });
+    act(() => {
+      end(new LinkClosedError());
+    });
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(calls.ensure).toHaveBeenCalledTimes(2);
+    expect(drafts()?.waitingTabIds.has(TAB.id)).toBe(false);
+  });
+
   it("keeps the chat when the send stored its message before failing", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));
     calls.listed.mockResolvedValueOnce([{ id: "message" }]);
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     send();
     await waitFor(() => {
       expect(calls.listed).toHaveBeenCalled();
     });
     await act(() => Promise.resolve());
-    expect(calls.trash).not.toHaveBeenCalled();
+    expect(calls.discard).not.toHaveBeenCalled();
   });
 });
 
@@ -395,7 +582,7 @@ describe("a draft sent from another device", () => {
   it("writes nothing when claimed while its chat was made, and takes that chat away", async () => {
     const { drafts, id, store } = render();
     calls.create.mockClear();
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     calls.listed.mockResolvedValueOnce([]);
     calls.ensure.mockImplementationOnce(() =>
       store.set(applyDraftOpsAtom, [claimedElsewhere(id)]),
@@ -408,7 +595,7 @@ describe("a draft sent from another device", () => {
     );
 
     await waitFor(() => {
-      expect(calls.trash).toHaveBeenCalledWith({
+      expect(calls.discard).toHaveBeenCalledWith({
         id: calls.chat,
         unsent: true,
       });

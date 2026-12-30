@@ -1,14 +1,25 @@
-import type { WebContents, WebContentsView } from "electron";
+import {
+  type BrowserWindow,
+  type WebContents,
+  type WebContentsView,
+  webContents,
+} from "electron";
+
+import { noop } from "radashi";
 
 import { publisher } from "@/electron-main/rpc/publisher";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
+
+/** The icons each popup's page has named, for a window that comes to it after they were announced. */
+const iconsNamed = new WeakMap<WebContents, string[]>();
 
 /** What the window shows of a popup's page: its address, title, history and load. */
 export function popupState(page: WebContents): PopupState {
   return {
     canGoBack: page.navigationHistory.canGoBack(),
     canGoForward: page.navigationHistory.canGoForward(),
+    favicons: iconsNamed.get(page) ?? [],
     loading: page.isLoading(),
     title: page.getTitle(),
     url: page.getURL(),
@@ -65,6 +76,7 @@ export function forwardPopupEvents(
     });
   });
   page.on("did-navigate", (_event, url, httpResponseCode) => {
+    iconsNamed.delete(page);
     send({ detail: { httpResponseCode, url }, name: "did-navigate" });
   });
   page.on("did-navigate-in-page", (_event, url, isMainFrame) => {
@@ -83,11 +95,81 @@ export function forwardPopupEvents(
     send({ detail: { title }, name: "page-title-updated" });
   });
   page.on("page-favicon-updated", (_event, favicons) => {
+    iconsNamed.set(page, favicons);
     send({ detail: { favicons }, name: "page-favicon-updated" });
   });
   page.on("found-in-page", (_event, result) => {
     send({ detail: { result }, name: "found-in-page" });
   });
+  page.on("focus", () => {
+    send({ detail: { asked: isAskedFor }, name: "focus" });
+  });
+  page.on("blur", () => {
+    send({ detail: {}, name: "blur" });
+  });
+}
+
+/** Whether the keyboard a popup's page is taking is one given to it here. */
+let isAskedFor = false;
+
+/** Puts the keyboard in a popup's page. Its `focus` event fires within. */
+function focusPopup(page: WebContents) {
+  isAskedFor = true;
+  try {
+    page.focus();
+  } finally {
+    isAskedFor = false;
+  }
+}
+
+/**
+ * Moves the keyboard into a popup's page, or from it back to its window's
+ * own page. Only while the window is the one in front: focusing either
+ * brings the window to the front.
+ */
+export function movePopupKeyboard(
+  page: WebContents,
+  window: BrowserWindow,
+  intoPage: boolean,
+): void {
+  if (!window.isFocused()) {
+    return;
+  }
+  if (intoPage) {
+    focusPopup(page);
+  } else if (page.isFocused()) {
+    window.webContents.focus();
+  }
+}
+
+/**
+ * The keyboard a hidden or closed view had is on nothing, and no key reaches
+ * the window: its own page takes it, unless something else has.
+ */
+export function takeKeyboardFromNothing(window: BrowserWindow): void {
+  if (
+    !window.isDestroyed() &&
+    window.isFocused() &&
+    webContents.getFocusedWebContents() === null
+  ) {
+    window.webContents.focus();
+  }
+}
+
+/**
+ * The isolated world a popup's page is taken out of full screen from, so the
+ * page cannot refuse.
+ */
+const FULL_SCREEN_WORLD = 1083;
+
+/** Takes a popup's page no slot shows out of HTML full screen. */
+export function leavePopupFullScreen(page: WebContents): void {
+  // Fails only for a page going away, or one that has left it already.
+  page
+    .executeJavaScriptInIsolatedWorld(FULL_SCREEN_WORLD, [
+      { code: "document.exitFullscreen()" },
+    ])
+    .catch(noop);
 }
 
 /**

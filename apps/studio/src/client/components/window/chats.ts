@@ -3,7 +3,7 @@ import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
-import { shownName, placeholderTitle } from "@instrument-org/shared";
+import { shownName, APP_NAME, placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
@@ -276,11 +276,16 @@ const PAYMENT_FAILED = "Stopped: payment didn’t go through";
 /** Said once the app closed on the chat's work, which is not an error. */
 const INTERRUPTED = "Interrupted when the app closed";
 
+/** Said once a run of the workspace host ended on the chat's work, with the window open throughout. */
+const RESTARTED = `Interrupted when ${APP_NAME} ran into a problem`;
+
 /** What a chat says whose turn stopped short without an error, by what stopped it. */
 export function stoppedForText(chat: Pick<Chat, "stoppedFor">) {
   switch (chat.stoppedFor) {
     case "closing":
       return INTERRUPTED;
+    case "restarted":
+      return RESTARTED;
     case "payment":
       return PAYMENT_FAILED;
     case "plan":
@@ -356,6 +361,10 @@ export function draftName(draft: Draft): string | undefined {
     ...(draft.context ?? []),
     ...(draft.attached ?? []),
     ...(draft.inFolder ?? []),
+    ...(draft.copying ?? []).map(({ from }) => ({
+      kind: "file" as const,
+      path: from,
+    })),
   ];
   const pathsOf = (kind: "file" | "folder") =>
     items.flatMap((item) => (item.kind === kind ? [item.path] : []));
@@ -423,14 +432,13 @@ export function railMarkOf(
     archived: boolean;
     status: Filterable["status"];
     unread: boolean;
-    working: boolean;
   }[],
 ): RailChatMark | undefined {
   const inbox = chats.filter((chat) => !chat.archived);
   if (inbox.some((chat) => chat.status === "waiting")) {
     return "waiting";
   }
-  if (inbox.some((chat) => chat.working)) {
+  if (inbox.some((chat) => chat.status === "working")) {
     return "working";
   }
   return inbox.some((chat) => chat.unread) ? "unread" : undefined;

@@ -4,8 +4,8 @@ interface CallInFlight {
 }
 
 /**
- * The requests this page has made of the main process and not yet heard back
- * on, for a driving script to tell an app that has settled from one still
+ * The requests this page has made of the main process, or of the workspace
+ * in its host process, and not yet heard back on, for a driving script to tell an app that has settled from one still
  * waiting (`studio-drive.ts`). A live route is in flight only until its stream
  * opens.
  */

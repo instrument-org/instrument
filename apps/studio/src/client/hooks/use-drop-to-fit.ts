@@ -12,17 +12,22 @@ import { type RefObject, useLayoutEffect } from "react";
  * flow, so one reading gives the width every outcome needs, and a resize
  * settles on one without trying each in turn. It is set against its nearest
  * positioned ancestor, which should be `slot`, or `row` for a group outside it.
+ *
+ * `squeeze` names the one truncating element that is the last group: it is cut
+ * short to fit while at least `min` px of it would show, and dropped below that.
  */
 export function useDropToFit({
   content,
   dropOrder,
   row,
   slot,
+  squeeze,
 }: {
   content: RefObject<HTMLElement | null>;
   dropOrder: readonly string[];
   row: RefObject<HTMLElement | null>;
   slot: RefObject<HTMLElement | null>;
+  squeeze?: { min: number; selector: string };
 }) {
   useLayoutEffect(() => {
     const rowElement = row.current;
@@ -38,8 +43,19 @@ export function useDropToFit({
       const groups = dropOrder.map((selector) => [
         ...rowElement.querySelectorAll<HTMLElement>(selector),
       ]);
+      const squeezed = squeeze
+        ? rowElement.querySelector<HTMLElement>(squeeze.selector)
+        : null;
+      // What an earlier fit cut off it, which its box leaves out.
+      const cut = squeezed?.style.maxWidth
+        ? squeezed.scrollWidth - squeezed.clientWidth
+        : 0;
       const widths = groups.map((group) =>
-        group.reduce((sum, element) => sum + widthInFlow(element), 0),
+        group.reduce(
+          (sum, element) =>
+            sum + widthInFlow(element) + (element === squeezed ? cut : 0),
+          0,
+        ),
       );
       // The room left with nothing dropped. The slot's own width can't say,
       // since it stops at nought and lets the row overflow past it.
@@ -55,6 +71,7 @@ export function useDropToFit({
               : outerWidth(child)),
           0,
         ) -
+        cut -
         groups.reduce(
           (sum, group, index) =>
             group.some((element) => element.hasAttribute(DROPPED))
@@ -63,8 +80,20 @@ export function useDropToFit({
           0,
         );
       let dropping = 0;
+      let squeezedWidth: number | undefined;
       // Half a pixel for widths that round apart.
       while (dropping < groups.length && room < -0.5) {
+        if (squeeze && squeezed && dropping === groups.length - 1) {
+          const left =
+            squeezed.getBoundingClientRect().width +
+            cut -
+            droppedInside(squeezed, groups.slice(0, dropping)) +
+            room;
+          if (left >= squeeze.min) {
+            squeezedWidth = left;
+            break;
+          }
+        }
         room += widths[dropping] ?? 0;
         dropping += 1;
       }
@@ -73,6 +102,10 @@ export function useDropToFit({
           setDropped(element, index < dropping);
         }
       });
+      if (squeezed) {
+        squeezed.style.maxWidth =
+          squeezedWidth === undefined ? "" : `${String(squeezedWidth)}px`;
+      }
     };
 
     fit();
@@ -101,10 +134,18 @@ export function useDropToFit({
       mutations.disconnect();
       fonts?.removeEventListener("loadingdone", fit);
     };
-  }, [content, dropOrder, row, slot]);
+  }, [content, dropOrder, row, slot, squeeze]);
 }
 
 const DROPPED = "data-dropped";
+
+/** The room inside `element` that this fit takes away by dropping what is still shown in it. */
+function droppedInside(element: HTMLElement, groups: HTMLElement[][]) {
+  return groups
+    .flat()
+    .filter((inner) => element.contains(inner) && !inner.hasAttribute(DROPPED))
+    .reduce((sum, inner) => sum + widthInFlow(inner), 0);
+}
 
 function setDropped(element: HTMLElement, dropped: boolean) {
   if (element.hasAttribute(DROPPED) === dropped) {

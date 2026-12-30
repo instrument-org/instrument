@@ -1,3 +1,4 @@
+import { LegibleIcon } from "@/client/components/legible-icon";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -17,7 +18,7 @@ import {
   webUrl,
 } from "@/client/lib/link-target";
 import { type TidyLink, tidyLink, titleLabel } from "@/client/lib/tidy-link";
-import { cn } from "@/client/lib/utils";
+import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import {
@@ -28,12 +29,11 @@ import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-ic
 import { ScreenMark } from "@/client/components/window/app-chip";
 import { isScreenName } from "@/shared/instrument-screens";
 import { settingsLinkPlatform } from "@/shared/settings-links";
-import { isOtherAppLink } from "@/shared/app-links";
+import { isMapsLink, isOtherAppLink } from "@/shared/app-links";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
@@ -61,12 +61,14 @@ import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 import { appTabsAtom } from "./window/app-tabs";
+import { ChatGlyph } from "./window/chat-glyph";
 import { ProjectMark } from "./window/project-mark";
 import { useProjectsById } from "./window/projects-by-id";
 import { namesService, useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { tabNamed } from "@/shared/window/tab-model";
+import { chatOfHref } from "@/shared/window/window-href";
 import { windowTabsAtom } from "./window/window-tabs";
 import { InstrumentGlyph } from "./wordmark";
 import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
@@ -96,10 +98,13 @@ const DRAGGABLE_SELECTS = "select-auto";
  * ({@link ChipButton}) rather than a button: a button is always one box and
  * never breaks.
  *
- * Its padding and border are drawn around the text without adding to the
- * line, which is what keeps a paragraph that mentions a file as tight as the
- * one under it; a table cell, whose line box is exactly twenty pixels, is
- * where that binds hardest. The right side is a little wider than the left,
+ * Its border is drawn around the text without adding to the line, which is
+ * what keeps a paragraph that mentions a file as tight as the one under it.
+ * It has no padding above or below: the box is as tall as the font's own
+ * ascent and descent plus the border, 20px on a reply's 22.5px line, so chips
+ * on neighboring lines stand apart. Any padding there makes them touch, and
+ * a table cell, whose line is exactly twenty pixels, is where that binds
+ * hardest. The right side is a little wider than the left,
  * where the label ends rather than an icon, and no wider, so a comma or a
  * closing parenthesis after the chip sits against it.
  *
@@ -109,7 +114,7 @@ const DRAGGABLE_SELECTS = "select-auto";
  */
 export const INLINE_CHIP_CLASS_NAME = [
   DRAGGABLE_SELECTS,
-  "inline rounded-md border border-border bg-muted/50 py-px pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
+  "inline rounded-md border border-border bg-muted/50 pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
   // On a sent message's tinted bubble a gray fill muddies the tint, so the
   // chip lifts off it in white instead.
   "in-data-[slot=user-message-content]:border-black/8 in-data-[slot=user-message-content]:bg-white/60 in-data-[slot=user-message-content]:hover:bg-white/80 dark:in-data-[slot=user-message-content]:border-white/10 dark:in-data-[slot=user-message-content]:bg-white/10 dark:in-data-[slot=user-message-content]:hover:bg-white/15",
@@ -377,7 +382,7 @@ export function InlineLink({
     );
   }
 
-  if (isOtherAppLink(href)) {
+  if (isOtherAppLink(href) || (isMacOS() && isMapsLink(href))) {
     return (
       <OtherAppLink className={className} href={href}>
         {children}
@@ -400,6 +405,9 @@ export function InlineLink({
  * the label is plain text, as a link to nothing. A click asks before opening
  * unless the person chose to always open the link's scheme, which the main
  * process decides.
+ *
+ * A Maps link is a web address as well, so it has a web link's menu, which
+ * opens Maps' website, and stays a web link where Maps is missing.
  */
 function OtherAppLink({
   children,
@@ -417,7 +425,18 @@ function OtherAppLink({
   const { data: target, isPending } = useQuery(appQuery);
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
+  const gesturesFor = useGesturesFor();
+  const isMaps = isMapsLink(href);
+  const label = textOf(children);
+  const tidy = label === undefined ? undefined : tidyLink(href, label);
   if (!isPending && !target) {
+    if (isMaps) {
+      return (
+        <WebLink className={className} href={href}>
+          {children}
+        </WebLink>
+      );
+    }
     return <span className={className}>{children}</span>;
   }
   const open = async (answer?: "always" | "once") => {
@@ -454,6 +473,14 @@ function OtherAppLink({
           void open();
         }
       }}
+      onContextMenu={
+        isMaps
+          ? gesturesFor(
+              { kind: "page", url: href },
+              { addReferral: false, isLink: true },
+            ).onContextMenu
+          : undefined
+      }
       onMouseDown={keepMiddleButtonFromScrolling}
     >
       <ChipBody
@@ -466,7 +493,7 @@ function OtherAppLink({
         }
         leavesApp
       >
-        {children}
+        {tidy ? <TidyLabel tidy={tidy} /> : children}
       </ChipBody>
     </ChipButton>
   );
@@ -706,7 +733,12 @@ export function AppLinkIcon({
       );
     }
     case "chat": {
-      return <ChatCircleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+      return (
+        <ChatGlyph
+          chat={chatOfHref(link.href)}
+          className={INLINE_CHIP_ICON_CLASS_NAME}
+        />
+      );
     }
     case "memory": {
       return <FingerprintIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
@@ -924,6 +956,7 @@ function MailLink({
   return (
     <EmailLink
       className={cn(INLINE_CHIP_CLASS_NAME, className)}
+      draggable
       email={address}
       title={address}
     >
@@ -969,7 +1002,7 @@ export function SiteIcon({
   }
 
   return (
-    <img
+    <LegibleIcon
       alt=""
       // A reply is rendered as prose, and prose gives every image a margin of
       // over an em on each side. On a picture between two paragraphs that is
@@ -1063,7 +1096,6 @@ function WebLink({
   const anchor = (
     <ExternalLink
       {...props}
-      draggable={false}
       {...dragProps}
       className={cn(INLINE_LINK_CLASS_NAME, className)}
       href={href}

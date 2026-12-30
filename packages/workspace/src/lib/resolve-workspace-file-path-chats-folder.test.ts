@@ -12,7 +12,8 @@ import {
   closeRecordsCopies,
   localDevicesDir,
 } from "./local-records/held-copies";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 
 // A chat an earlier build kept a folder for under `Chats/`, whose messages
@@ -25,12 +26,11 @@ describe("a path in a chat's folder under Chats/", () => {
   let rootDir: string;
 
   beforeEach(async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      outputDir: AbsolutePathSchema.parse(config.rootDir),
+    const places = workspacePlaces();
+    usePlaces({
+      outputDir: AbsolutePathSchema.parse(places.rootDir),
     });
-    rootDir = config.rootDir;
+    rootDir = places.rootDir;
     chatId = await ensureChat(StoreId.newSessionId(), "Quiet dishwashers");
     const files = {
       [path.join(
@@ -52,7 +52,7 @@ describe("a path in a chat's folder under Chats/", () => {
       moves: [
         { chat: chatId, from: "Quiet dishwashers", to: "Quiet dishwashers 2" },
       ],
-      place: { device: config.deviceId, rootDir },
+      place: { device: places.deviceId, rootDir },
     });
   });
 
@@ -62,7 +62,7 @@ describe("a path in a chat's folder under Chats/", () => {
     await fs.rm(path.join(rootDir, "Files"), { force: true, recursive: true });
     for (const devicesDir of [
       workspaceLayout(rootDir).devicesDir,
-      localDevicesDir(getWorkspaceConfig().workspaceMachineDir),
+      localDevicesDir(workspacePlaces().workspaceMachineDir),
     ]) {
       for (const device of await fs.readdir(devicesDir).catch(() => [])) {
         await fs.rm(path.join(devicesDir, device, "chatfoldermoves.jsonl"), {

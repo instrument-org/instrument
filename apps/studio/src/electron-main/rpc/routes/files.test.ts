@@ -1,3 +1,4 @@
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { call, os, ORPCError } from "@orpc/server";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,14 +6,19 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
+import { watchFileId } from "@/electron-main/lib/open-file-moves";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
+import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
 
-// The workspace's projects, which a test sets.
+// The workspace's projects, which a test sets, what the next read of them
+// fails with where set, and its wait for the deleted chats' work.
 const listed = vi.hoisted(() => ({
+  deletedChatsStopped: vi.fn(() => Promise.resolve()),
+  endsUnder: undefined as Error | undefined,
   projects: [] as {
     created: Date;
     folder?: string;
@@ -28,6 +34,8 @@ const listed = vi.hoisted(() => ({
 const clipboardState = vi.hoisted(() => ({
   holds: {} as Record<string, string>,
   pasteboard: undefined as string[] | undefined,
+  temp: "",
+  text: "",
   written: [] as Record<string, string>[],
 }));
 vi.mock("electron", () => ({
@@ -46,13 +54,33 @@ vi.mock("electron", () => ({
         },
       ]),
     write: () => Promise.resolve(),
+    writeText: async (text: string) => {
+      clipboardState.text = text;
+    },
   },
+  app: { getPath: () => clipboardState.temp },
   shell: {},
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 // What the app keeps by path and carries along with a move: here nothing.
-vi.mock("@/electron-main/browser-view/history-store", () => ({
-  getHistoryStore: () => ({ moveFiles: () => undefined }),
+vi.mock("@/electron-main/lib/follow-move", () => ({
+  followMove: () => undefined,
+}));
+// The permissions' own following, noting each move once the host has answered,
+// a turn after it was asked.
+const permissions = vi.hoisted(() => ({
+  followed: [] as { from: string; to: string }[],
+  // Whether the host is stuck, so that it never answers.
+  isHeld: false,
+}));
+vi.mock("@/electron-main/lib/permission-moves", () => ({
+  followInPermissions: async (moves: { from: string; to: string }[]) => {
+    if (permissions.isHeld) {
+      await new Promise(() => undefined);
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    permissions.followed.push(...moves);
+  },
 }));
 // The record of what placing leaves under its own names, kept in memory.
 vi.mock("@/electron-main/stores/machine/state", () => {
@@ -64,17 +92,12 @@ vi.mock("@/electron-main/stores/machine/state", () => {
     }),
   };
 });
-vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({
-    get: () => ({ added: [], removed: [], order: [] }),
-    set: () => undefined,
-  }),
-}));
 // A Finder alias resolves through the Mac module; here every alias leads to
 // whatever `aliasTargets` names for it.
 const aliasTargets = new Map<string, string>();
 // Whether the Mac's own Trash call refuses, as it does in iCloud Drive, and
 // what NSWorkspace and Finder do after it, which a test sets.
+const movedFile = vi.hoisted(() => ({ now: undefined as string | undefined }));
 const mac = vi.hoisted(() => ({
   finder: vi.fn<(at: string) => Promise<string>>(),
   recycle: vi.fn<(at: string) => Promise<null>>(),
@@ -91,6 +114,7 @@ vi.mock("@/electron-main/lib/mac-native", () => {
     finderEntries: () => Promise.resolve([]),
     renameExclusive: () => Promise.resolve(false),
     pasteboardFiles: () => Promise.resolve(clipboardState.pasteboard),
+    pathOfFileId: () => Promise.resolve(movedFile.now),
     TrashNoPermissionError,
     recycleItem: mac.recycle,
     trashItem: () =>
@@ -119,27 +143,57 @@ const protection = vi.hoisted(() => ({
   // Each list of programs Windows was asked to let through.
   letThrough: [] as string[][],
 }));
+vi.mock("@instrument-org/workspace/permissions", async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import("@instrument-org/workspace/permissions")
+    >();
+  return {
+    ...real,
+    allowThroughProtection: (programs: readonly string[]) => {
+      protection.letThrough.push([...programs]);
+      return Promise.resolve("allowed" as const);
+    },
+    confirmedBlock: () => Promise.resolve(protection.block),
+    // The app's install folder, as a Windows install has it.
+    isOurProgram: (
+      program: string,
+      where: Parameters<typeof real.isOurProgram>[1],
+    ) =>
+      real.isOurProgram(program, {
+        ...where,
+        installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
+      }),
+  };
+});
 vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      allowThroughProtection: (programs: readonly string[]) => {
-        protection.letThrough.push([...programs]);
-        return Promise.resolve("allowed" as const);
-      },
-      confirmedBlock: () => Promise.resolve(protection.block),
-      // The app's install and runtime folders, as a Windows install has them.
-      isOurProgram: (program: string) =>
-        real.isOurProgram(program, {
-          installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
-          runtimeDir: String.raw`C:\Users\windows-user\.instrument\runtime`,
-        }),
-      listProjects: () => Promise.resolve(listed.projects),
-    };
-  },
+  import("@/electron-main/lib/workspace-host-client"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    hostClient: () =>
+      ({
+        internal: {
+          activity: { recordAction: () => Promise.resolve() },
+          chats: {
+            deletedChatsStopped: listed.deletedChatsStopped,
+            listProjects: () => {
+              const { endsUnder } = listed;
+              listed.endsUnder = undefined;
+              return endsUnder
+                ? Promise.reject(endsUnder)
+                : Promise.resolve(listed.projects);
+            },
+          },
+        },
+        // A test double: these routes ask the host for nothing else.
+      }) as never,
+  }),
 );
+
+// The app's runtime folder, as a Windows install has it.
+vi.mock("@/electron-main/lib/runtime-dir", () => ({
+  getRuntimeDir: () => String.raw`C:\Users\windows-user\.instrument\runtime`,
+}));
 
 // The home folder, a folder of the test's own, so a refusal that failed
 // would change that one and never the developer's.
@@ -167,6 +221,15 @@ vi.mock(import("@/electron-main/lib/dataless"), async (importOriginal) => {
   };
 });
 
+// The wait for a file kept by name only, which a test stands in for once.
+const downloadToRead = vi.hoisted(() =>
+  vi.fn<(file: string) => Promise<boolean>>(() => Promise.resolve(false)),
+);
+vi.mock(import("@/electron-main/lib/cloud-download"), async (load) => ({
+  ...(await load()),
+  downloadToRead,
+}));
+
 // The folder the workspace is kept in, which a test sets.
 const workspace = vi.hoisted(() => ({ folder: "/nowhere/workspace" }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -180,6 +243,7 @@ const options = { context: {} as InitialRPCContext };
 let dir: string;
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(tmpdir(), "files-route-"));
+  clipboardState.temp = path.join(dir, "temp");
 });
 afterEach(async () => {
   closedFolders.length = 0;
@@ -192,6 +256,8 @@ afterEach(async () => {
   protection.block = undefined;
   protection.letThrough.length = 0;
   listed.projects = [];
+  permissions.followed.length = 0;
+  permissions.isHeld = false;
   await fs.rm(dir, { force: true, recursive: true });
 });
 
@@ -213,6 +279,60 @@ it("calls a linked file missing only where no cloud service may still bring it, 
     missing: [path.join(dir, "gone.md"), path.join(synced.folder, "coming.md")],
   });
 });
+
+it("answers a rename, a move and the undo of each once the permissions have followed", async () => {
+  const real = await fs.realpath(dir);
+  const taxes = path.join(real, "Taxes");
+  const renamed = path.join(real, "Old taxes");
+  const into = path.join(real, "Papers");
+  const moved = path.join(into, "Old taxes");
+  await fs.mkdir(taxes);
+  await fs.mkdir(into);
+
+  await call(files.rename, { name: "Old taxes", path: taxes }, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: taxes, to: renamed });
+  await call(files.moveInto, { folder: into, paths: [renamed] }, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: moved });
+  await call(files.undo, undefined, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: moved, to: renamed });
+  await call(files.undo, undefined, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
+});
+
+it.each([
+  {
+    act: (from: string) =>
+      call(files.rename, { name: "Old taxes", path: from }, options),
+    does: "rename",
+  },
+  {
+    act: (from: string, into: string) =>
+      call(files.moveInto, { folder: into, paths: [from] }, options),
+    does: "move",
+  },
+])(
+  "undoes a $does while the permissions are still being followed",
+  async ({ act }) => {
+    const real = await fs.realpath(dir);
+    const taxes = path.join(real, "Taxes");
+    const into = path.join(real, "Papers");
+    await fs.mkdir(taxes);
+    await fs.mkdir(into);
+    const latest = () => fileJournal.latest()?.id;
+    const before = latest();
+
+    permissions.isHeld = true;
+    void act(taxes, into);
+    await vi.waitFor(() => {
+      expect(latest()).not.toBe(before);
+    });
+    permissions.isHeld = false;
+    await call(files.undo, undefined, options);
+
+    expect((await fs.readdir(real)).toSorted()).toEqual(["Papers", "Taxes"]);
+    expect(await fs.readdir(into)).toEqual([]);
+  },
+);
 
 it("neither reads nor writes the app's own data", async () => {
   const keys = path.join(dir, "keys");
@@ -446,6 +566,32 @@ it("lets only one of two writers holding the same version write", async () => {
   expect(await fs.readFile(file, "utf8")).toBe(winner);
 });
 
+it("writes an edit to a file moved since it was opened where the file is now, unless that is the app's own data", async () => {
+  const opened = path.join(dir, "opened.md");
+  const moved = path.join(dir, "moved.md");
+  await fs.writeFile(opened, "text");
+  const { version } = await call(files.read, { path: opened }, options);
+  await watchFileId(opened);
+  await fs.rename(opened, moved);
+  movedFile.now = moved;
+  const save = () =>
+    call(
+      files.write,
+      { baseVersion: version, content: "typed", path: opened },
+      options,
+    );
+  closedFolders.push(moved);
+  await expect(save()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(await call(files.movedTo, { path: opened }, options)).toBeNull();
+  closedFolders.length = 0;
+  expect(await call(files.movedTo, { path: opened }, options)).toBe(moved);
+  expect(await save()).toMatchObject({ ok: true });
+  expect(await fs.readFile(moved, "utf8")).toBe("typed");
+  // The save put a new file there, which the tab still on the old path follows.
+  expect(await call(files.movedTo, { path: opened }, options)).toBe(moved);
+  await expect(fs.stat(opened)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
 it("writes a binary edit only over the version it read", async () => {
   const file = path.join(dir, "budget.xlsx");
   await fs.writeFile(file, Buffer.from([1, 2, 3]));
@@ -474,6 +620,32 @@ it("writes a binary edit only over the version it read", async () => {
   );
   expect(written.ok).toBe(true);
   expect([...(await fs.readFile(file))]).toEqual([9]);
+});
+
+it("reads, versions and writes over a file only in iCloud once it has downloaded", async () => {
+  const file = path.join(dir, "plan.md");
+  const evict = async () => {
+    await fs.writeFile(file, "");
+    downloadToRead.mockImplementationOnce(async () => {
+      await fs.writeFile(file, "the plan");
+      return true;
+    });
+  };
+  await evict();
+  const read = await call(files.read, { path: file }, options);
+  expect(read.content).toBe("the plan");
+
+  const version = await call(files.bytesVersion, { path: file }, options);
+  await evict();
+  expect(await call(files.bytesVersion, { path: file }, options)).toBe(version);
+
+  await evict();
+  const written = await call(
+    files.write,
+    { baseVersion: read.version, content: "the new plan", path: file },
+    options,
+  );
+  expect(written.ok).toBe(true);
 });
 
 // "café" in Windows-1252: the é is one byte, 0xE9, which is not UTF-8.
@@ -607,9 +779,7 @@ it("drops a move to the Trash it can never put back once it has said why", async
 
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     data: { paths: [trashed] },
-    message: expect.stringContaining(
-      "Instrument couldn't find “notes.txt” in the",
-    ),
+    message: expect.stringContaining("Instrument couldn’t find “notes.txt”."),
   });
   expect(await call(files.undo, undefined, options)).toMatchObject({
     kind: "new-folder",
@@ -682,21 +852,96 @@ it("links a picture below the folder in place and copies one from elsewhere besi
 
 it("copies files to the clipboard with their names as text beside them", async () => {
   clipboardState.written.length = 0;
-  await call(
-    files.copyToClipboard,
-    { paths: ["/Users/sam/notes.txt", "/Users/sam/pics"] },
-    options,
-  );
+  const notes = path.join(dir, "notes.txt");
+  const pics = path.join(dir, "pics");
+  await fs.writeFile(notes, "");
+  await fs.mkdir(pics);
+  await call(files.copyToClipboard, { paths: [notes, pics] }, options);
 
   const [formats] = clipboardState.written;
   expect(formats?.["text/plain"]).toBe("notes.txt\npics");
   expect(
     Object.keys(formats ?? {}).filter((type) => type !== "text/plain"),
   ).toEqual(
-    process.platform === "darwin"
-      ? ['electron application/osclipboard;format="NSFilenamesPboardType"']
-      : expect.arrayContaining(["text/uri-list"]),
+    expect.arrayContaining([
+      process.platform === "darwin"
+        ? 'electron application/osclipboard;format="NSFilenamesPboardType"'
+        : "text/uri-list",
+    ]),
   );
+});
+
+it("copies a file kept under another name by its own, leaving the last one copied", async () => {
+  clipboardState.written.length = 0;
+  const temp = path.join(dir, "temp");
+  const abandoned = path.join(temp, `${COPIED_VERSION_PREFIX}abandoned`);
+  await fs.mkdir(abandoned, { recursive: true });
+  const daysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  await fs.utimes(abandoned, daysAgo, daysAgo);
+  for (const version of ["v2.txt", "v3.txt"]) {
+    const kept = path.join(dir, version);
+    await fs.writeFile(kept, version);
+    await call(
+      files.copyToClipboard,
+      { name: "plan.txt", paths: [kept] },
+      options,
+    );
+  }
+  expect(
+    clipboardState.written.map((formats) => formats["text/plain"]),
+  ).toEqual(["plan.txt", "plan.txt"]);
+  const contents = await Promise.all(
+    (await fs.readdir(temp)).map((folder) =>
+      fs.readFile(path.join(temp, folder, "plan.txt"), "utf8"),
+    ),
+  );
+  expect(contents.toSorted()).toEqual(["v2.txt", "v3.txt"]);
+  await expect(fs.stat(abandoned)).rejects.toThrow("ENOENT");
+});
+
+it("copies an older version of a file whose name starts with a dot", async () => {
+  await fs.mkdir(clipboardState.temp);
+  clipboardState.written.length = 0;
+  const kept = path.join(dir, "v1");
+  await fs.writeFile(kept, "dist");
+  const copyAs = (name: string) =>
+    call(files.copyToClipboard, { name, paths: [kept] }, options);
+  await copyAs(".gitignore");
+  expect(clipboardState.written[0]?.["text/plain"]).toBe(".gitignore");
+  for (const name of [".", "..", "../v2", "./v2"]) {
+    await expect(copyAs(name)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+});
+
+it("leaves the clipboard as it was for a file that has gone", async () => {
+  clipboardState.written.length = 0;
+  await expect(
+    call(
+      files.copyToClipboard,
+      { paths: [path.join(dir, "gone.txt")] },
+      options,
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(clipboardState.written).toEqual([]);
+});
+
+it("copies the text of a file in the encoding it is in, once it has downloaded", async () => {
+  const file = path.join(dir, "plan.md");
+  await fs.writeFile(file, "");
+  downloadToRead.mockImplementationOnce(async () => {
+    await fs.writeFile(file, Buffer.from("\uFEFFthe plan: café", "utf16le"));
+    return true;
+  });
+  await call(files.copyText, { path: file }, options);
+  expect(clipboardState.text).toBe("the plan: café");
+});
+
+it("refuses the text of a file that has none", async () => {
+  const file = path.join(dir, "odd.txt");
+  await fs.writeFile(file, Buffer.from([0, 1, 2, 3, 0, 255]));
+  await expect(
+    call(files.copyText, { path: file }, options),
+  ).rejects.toMatchObject({ code: "NOT_TEXT" });
 });
 
 it.each([
@@ -943,6 +1188,9 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
     call(files.projectFolderToTrash, { projectId }, options);
 
   expect(await toTrash("garden")).toEqual({ folder: garden });
+  // The host's run ending under the read has it made again in the next.
+  listed.endsUnder = new LinkClosedError();
+  expect(await toTrash("garden")).toEqual({ folder: garden });
   for (const refused of ["shared", "home", "workspace", "gone", "elsewhere"]) {
     expect(await toTrash(refused)).toBeNull();
     await expect(
@@ -951,7 +1199,29 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   }
   expect(trashed).toEqual([]);
 
-  await call(files.trashProjectFolder, { projectId: "garden" }, options);
+  // Not while a chat just deleted with the project may be at work in it, asked
+  // again of the next run where the host's ends under the wait.
+  let stopped = () => {};
+  listed.deletedChatsStopped
+    .mockClear()
+    .mockRejectedValueOnce(new LinkClosedError())
+    .mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        stopped = resolve;
+      }),
+    );
+  const trashing = call(
+    files.trashProjectFolder,
+    { projectId: "garden" },
+    options,
+  );
+  await vi.waitFor(() => {
+    expect(listed.deletedChatsStopped).toHaveBeenCalledTimes(2);
+  });
+  await new Promise(setImmediate);
+  expect(trashed).toEqual([]);
+  stopped();
+  await trashing;
   expect(trashed).toEqual([garden]);
   expect(await fs.stat(garden).catch(() => null)).toBeNull();
   expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);

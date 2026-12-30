@@ -41,6 +41,31 @@ describe("PermissionsSection", () => {
     },
   );
 
+  it("offers only a reset while the permissions can't be read", async () => {
+    showView({ ...NO_PLACES, unread: true, untouched: false });
+    expect(
+      await screen.findByRole("button", { name: "Reset permissions…" }),
+    ).toBeDefined();
+    // The rules it would list are not the person's.
+    expect(screen.queryByText("Folders")).toBeNull();
+  });
+
+  it("shows Reset permissions for a link that opens without asking alone", async () => {
+    const { queryClient } = renderWithProviders(<PermissionsSection />);
+    queryClient.setQueryData(
+      rpcClient.workspace.permissions.get.queryKey(),
+      NO_PLACES,
+    );
+    queryClient.setQueryData(
+      // Spread out of the type that asks for every preference.
+      [...rpcClient.preferences.live.get.experimental_liveKey()],
+      { alwaysOpenAppLinkSchemes: ["slack:"] },
+    );
+    expect(
+      await screen.findByRole("button", { name: "Reset permissions…" }),
+    ).toBeTruthy();
+  });
+
   it.each([
     // A backslash is a character a name can hold on a Mac or Linux.
     [
@@ -217,5 +242,27 @@ describe("PermissionsSection", () => {
     expect(
       screen.getAllByText("Turned off in Privacy & Security."),
     ).toHaveLength(2);
+  });
+
+  it("says which folders are no longer there, whatever their rule", async () => {
+    const missing = "/Users/sam/Documents/Taxes";
+    const { queryClient } = renderWithProviders(<PermissionsSection />);
+    queryClient.setQueryData(rpcClient.workspace.permissions.get.queryKey(), {
+      ...NO_PLACES,
+      folders: [
+        { addedAt: new Date(0), level: "never", path: missing },
+        { addedAt: new Date(0), level: "allow", path: "/Users/sam/Projects" },
+      ],
+    } satisfies View);
+    queryClient.setQueryData(
+      rpcClient.workspace.permissions.missingFolders.queryKey(),
+      [missing],
+    );
+
+    const row = (await screen.findByText("Folder not found")).closest(
+      ".group\\/folder-row",
+    );
+    expect(row?.textContent).toContain("Taxes");
+    expect(screen.getAllByText("Folder not found")).toHaveLength(1);
   });
 });

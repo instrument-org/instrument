@@ -93,13 +93,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### N. `agentMachine` wipes newly arrived steering messages in `SavingSteeringMessages.onDone`, and stale active `agentRef` drops queued messages on `interrupt` or model switch
 
-- Status: open
+- Status: fixed
 - Impact: high (duplicate turns, API prefill errors, or silently ignored user messages)
 - Fix size: small
 - Where: [agent.ts:1010-1035](/packages/workspace/src/machines/agent.ts#L1010-L1035), [session.ts:361-397](/packages/workspace/src/machines/session.ts#L361-L397), [session.ts:450-466](/packages/workspace/src/machines/session.ts#L450-L466)
 - What: two linked steering/lifecycle races. First, if message `M2` arrives while `saveSteeringMessages` is writing `M1`, `onDone` notifies `sessionMachine` only of `[M1.id]` and resets `steeringMessages: []`, erasing `M2` from `agentMachine` while leaving it in `sessionMachine.queuedMessages` (so Turn 1 reads `M2` from disk and answers it, then `sessionMachine` spawns a duplicate Turn 2). Second, `agentMachine`'s `Done` is non-final (`status === "active"`) and `Agent.on["agent.done"]` leaves `context.agentRef` set; an `interrupt` or model-switch message arriving during `SavingMessageAndSpawningAgent` raises `superseded` stop into root `stop`, which runs `holdQueued` and silently drops all queued messages unanswered.
 - Fix: filter only `event.output` ids out of `steeringMessages`/`savedSteerIds` and route `SavingSteeringMessages.onDone` back to `MaybeSteering`; stop and clear `agentRef` on `agent.done` and do not hold queued messages on `reason === "superseded"` in root `stop`.
 - Verification: traced statically.
+- Note: both halves reproduced by a test. The agent writes what arrived while it wrote the others before its next request, and the session stops the agent when its turn ends, so a message sent before the next turn starts is queued for that turn.
 
 ### O. `AIGatewayModelURI.parseURIParts` truncates `canonicalId` at the first `/`, breaking `org/model` providers
 
@@ -135,7 +136,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### R. Adopted popup `WebContentsView` tabs leak processes on close/handoff, orphan overlays, crash on Electron 41+ destroy, and break permissions and agent keyboard input
 
-- Status: open
+- Status: fixed. The agent keyboard focus half is gone: `guestHoldsKeyboardFocus` went with `typeWithoutFocus` (41247ec074). Full screen in a popup tab is checked in a window held off screen, where the page fills the window and goes back to its slot, and not yet with macOS taking the window full screen around it.
 - Impact: high (leaked native views/processes, cross-window overlay corruption, RPC crash, broken OAuth/meeting app handoffs and agent typing in popup tabs)
 - Fix size: small-medium
 - Where: [manager.ts:1447-1471](/apps/studio/src/electron-main/browser-view/manager.ts#L1447-L1471), [manager.ts:1557-1567](/apps/studio/src/electron-main/browser-view/manager.ts#L1557-L1567), [manager.ts:1830-1846](/apps/studio/src/electron-main/browser-view/manager.ts#L1830-L1846), [manager.ts:2549-2586](/apps/studio/src/electron-main/browser-view/manager.ts#L2549-L2586), [dispatch-command.ts:1211-1235](/apps/studio/src/electron-main/browser-view/dispatch-command.ts#L1211-L1235), [guest-session.ts:100-103](/apps/studio/src/electron-main/browser-view/guest-session.ts#L100-L103)
@@ -168,7 +169,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### U. Multi-window packaged launch stalls `restoreAppWindows` on `ready-to-show`, breaking front-window restoration and stranding `comingToFront`
 
-- Status: open
+- Status: fixed, with no test of `restoreAppWindows`. The stall was narrower than described: Electron 46 sends `ready-to-show` for each page a window loads, so the early window sends it again for the app's own page. A launch of three windows held off screen, early window included, put the right one first with the old count and the new. The old count still stalled where a window closed before it came up, and on Linux, where the event may never come. Which window has the focus on screen is not yet checked.
 - Impact: high (background windows steal focus on every multi-window packaged launch; `comingToFront` remains stuck until `front` closes)
 - Fix size: small
 - Where: [app-window.ts:739-788](/apps/studio/src/electron-main/windows/app-window.ts#L739-L788), [early-window.ts:58-86](/apps/studio/src/electron-main/windows/early-window.ts#L58-L86)
@@ -178,13 +179,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### V. Clicking "Restart to Update" while `idle-restart` has an automatic check or superseding download in flight silently cancels the user's update
 
-- Status: open
+- Status: fixed
 - Impact: high (user's explicit update click silently resets with no install and no feedback)
 - Fix size: small
 - Where: [create-app-updater.ts:584-650](/apps/studio/src/electron-main/lib/create-app-updater.ts#L584-L650), [create-app-updater.ts:796-822](/apps/studio/src/electron-main/lib/create-app-updater.ts#L796-L822), [idle-restart.ts:157-206](/apps/studio/src/electron-main/lib/idle-restart.ts#L157-L206)
 - What: `quitAndInstall()` deduplicates into an in-flight automatic `installRequest` without promoting `mode` to manual. When the feed check or superseding download finishes, `quiet` is still `true`, so `idle-restart`'s `confirm()` sees the app is now focused, cancels the restart, and the UI resets the button with no toast.
 - Fix: set a mutable `promotedToManual` flag when a manual caller joins `installRequest`, using `confirmQuit()` and `notifyUser: true` at lines 637 and 644.
-- Verification: traced statically.
+- Verification: reproduced by a test.
+- Note: a click that joins an automatic install makes it the person's from its next step; a click that lands while the automatic last look is out gets the quit prompt when that look declines.
 
 ### W. `ChatRecords.setting()` does not clamp `at` above the replaced setting's timestamp, freezing chat settings under multi-device clock skew
 
@@ -198,33 +200,35 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### X. `mergeFile` appends lower-`seq` JSONL lines onto chat logs and settings files (losing merged records), and `putBackChat` mutates files under a live `ChatRecords`
 
-- Status: open
+- Status: fixed for `mergeFile`; `putBackChat` still moves a chat's files under a `ChatRecords` that has it open
 - Impact: high (permanent silent loss of chat settings/log records on Put Back and remote-removal conflict merges, plus stale in-memory fold)
 - Fix size: medium
-- Where: [records-copy.ts:2833-2852](/packages/workspace/src/lib/local-records/records-copy.ts#L2833-L2852), [trash-chat.ts:215-267](/packages/workspace/src/lib/trash-chat.ts#L215-L267)
+- Where: [records-copy.ts:2833-2852](/packages/workspace/src/lib/local-records/records-copy.ts#L2833-L2852), trash-chat.ts:215-267
 - What: `mergeFile` appends missing lines from diverged files directly onto `to` instead of creating a `-aside-<time>.jsonl` conflict copy for `diverged: "set-aside"` kinds. Appended lower-`seq` lines are permanently skipped by `readLines` (`record.seq <= lastSeq`). In addition, `putBackChat` renames and merges files on disk without calling `writingChatRecords()?.refuse(id)` first.
 - Fix: place non-prefix diverged `set-aside` files as sibling conflict copies in `mergeFile` (matching `#diverged`), and wrap `putBackChat` in `writingChatRecords()?.refuse(id)`.
-- Verification: traced statically.
+- Verification: the `mergeFile` half reproduced by a test, through a chat another device trashed and put back.
+- Note: a merge still appends lines whose `seq` is above every one in the file, as a writer that had not heard of a trash writes them; only lines a read would skip go beside it as a copy, for kinds that set aside, and that copy is sent to the workspace folder with the rest.
 
 ### Y. `RecordsCopy.#takeInOwnWhole` stamps a concurrent local write's hash as already sent after `placeNew` loses an `EEXIST` race
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (permanent split-brain for `tab-groups.json`, `chat-list.json`, `status.json`, `state.<device>.json`, or handoff notes until rewritten)
 - Fix size: tiny
 - Where: [records-copy.ts:1745-1778](/packages/workspace/src/lib/local-records/records-copy.ts#L1745-L1778), [records-copy.ts:2781-2801](/packages/workspace/src/lib/local-records/records-copy.ts#L2781-L2801)
 - What: `placeNew` swallows `EEXIST` when main wrote `B_new` concurrently with seeding `B_old` from the workspace folder, but `#takeInOwnWhole` unconditionally reads `localPath(file)` (`B_new`) and records `wholeHash(B_new)` in `#positions` plus `B_old`'s mtime in `#takenIn`. `#sendWhole` then sees `B_new` as already sent and skips syncing it.
 - Fix: return `boolean` from `placeNew` (`false` on `EEXIST`) and call `this.wrote(file)` instead of updating `#positions`/`#takenIn`.
-- Verification: traced statically.
+- Verification: reproduced by a test.
 
 ### Z. `ChatRecords.catchUp()` refold overwrites `chat.fold` without coordinating with in-flight own writes
 
-- Status: open
+- Status: fixed `2c75e68484`
 - Impact: medium-high (just-committed messages/parts vanish from UI and model history; new task sessions throw `Chat <id> has no session <id>`)
 - Fix size: small
 - Where: [chat-records.ts:469-511](/packages/workspace/src/lib/records/chat-records.ts#L469-L511)
 - What: when another device's file shrinks, `catchUp` reads all files asynchronously and assigns `chat.fold = fold` without serializing against `chat.writes` or catching up open `chat.logs`/`chat.settings`. Own writes or new sessions committed during the `fs.readFile` loop are reverted in memory once `unhold()` runs.
 - Fix: before/after swapping `chat.fold = fold`, catch up every open `FileState` in `chat.logs` and `chat.settings` against `fold`.
-- Verification: traced statically.
+- Verification: reproduced by a test.
+- Note: a fold made again takes in what the one it replaces was handed meanwhile before it takes its place.
 
 ### AA. `RecordsCopy` multi-process race in `rewriteOwnFile` vs `#send` resurrects cleared activity, and `grownInto` misses equal/larger remote file replacements
 
@@ -239,20 +243,21 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AB. Windows path and port bugs: `fileLinkOf` leading `/`, `files.rename` allowing `\`, `listenWithPortFallback` failing on `EACCES`, and lowercase drive letters breaking crash fingerprinting
 
-- Status: open
+- Status: fixed
 - Impact: high on Windows (broken `instrument://file/` links/bookmarks and `~` expansion in `onlyFileOfFilesLink`; directory escape on rename; startup failure on Hyper-V/WSL2 excluded ports; broken stack `inApp` classification)
 - Fix size: tiny-small
 - Where: [instrument-link.ts:127-177](/packages/shared/src/instrument-link.ts#L127-L177), [files.ts:249-315](/apps/studio/src/electron-main/rpc/routes/files.ts#L249-L315), [listen-with-port-fallback.ts:61-77](/packages/shared/src/listen-with-port-fallback.ts#L61-L77), [stack-parser.ts:173-197](/packages/shared/src/exceptions/stack-parser.ts#L173-L197), [folder-paths.ts:237-241](/packages/shared/src/folder-paths.ts#L237-L241)
 - What: (1) `fileLinkOf` returns `"/C:/..."` and `"/~/..."`, breaking Windows file links, bookmarks, broken-link checks, and `onlyFileOfFilesLink` `~` expansion on all OSes. (2) `isUsableName` in `files.rename` rejects `/` and `\0` but not `\`, letting Windows renames move files into subdirectories or traverse via `..\`. (3) `listenWithPortFallback` only retries `EADDRINUSE`, failing immediately on Windows WinNAT/Hyper-V excluded ports (`EACCES`). (4) `stack-parser.ts` tests case-sensitive `/^[A-Z]:/` and unanchored `/\/[A-Z]:/`, dropping lowercase `c:` frames from `inApp` fingerprinting, and `folder-paths.ts` `normalizeForCompare` does not fold drive-letter casing.
 - Fix: strip leading `/` before Windows drive letters and `~` in `fileLinkOf`; reject `\` in `isUsableName` and assert `path.dirname(moved) === path.dirname(input.path)`; treat non-privileged `EACCES` as taken in `isPortTaken`; anchor and case-fold drive regexes in `stack-parser.ts` and `folder-paths.ts`.
-- Verification: traced statically.
+- Verification: (1), (3) and (4) reproduced by tests; (2) is Windows-only and untested.
+- Note: `fileLinkOf` keeps the link form's leading slash, which its tests pin and `outside-links.ts` and `window-open-policy.ts` already take off. The fix is in the readers that did not: a `files` link's tab from a file address, a bookmark's path, `broken-links.ts`, and the `window` and `bookmarks` capabilities. The last three read the link form (`/~/a.md`, `/C:/a.md`) through `pathOfFileLink` in `instrument-link.ts`, which `window-open-policy.ts` reads it through too, beside the `fromHome` that `outside-links.ts` uses. (2) refuses a backslash in a new name on Windows, in `files.rename` and `newFolder` both.
 
 ### AC. ChatGPT and Grok `grantMachine` never resets `signOutAsked` on `signedIn`, spontaneously revoking the new session ~1 hour later
 
 - Status: fixed `6f2c5a97f`
 - Impact: medium-high (re-signed-in ChatGPT/Grok account silently signs out and revokes its fresh refresh token on the next refresh)
 - Fix size: tiny
-- Where: [chatgpt-grant.ts:106-159](/apps/studio/src/electron-main/lib/chatgpt-grant.ts#L106-L159), [chatgpt-account.ts:570-581](/apps/studio/src/electron-main/lib/chatgpt-account.ts#L570-L581)
+- Where: [chatgpt-grant.ts:106-159](/packages/workspace/src/lib/model-access/chatgpt-grant.ts#L106-L159), [chatgpt-account.ts:570-581](/packages/workspace/src/lib/model-access/chatgpt-account.ts#L570-L581)
 - What: signing out during `active.refreshing` sets `signOutAsked: true` (and `postToken` has no fetch timeout). Signing back into the same account before that refresh settles re-enters `active` with `assign({ failures: 0 })` without resetting `signOutAsked: false`. On the next scheduled refresh, `onDone`/`onError` checks `signOutAsked` first and transitions to `revoking`, deleting the account and revoking the new token.
 - Fix: set `signOutAsked: false` in `active.on.signedIn` and add `AbortSignal.timeout(...)` to `postToken`.
 - Verification: traced statically.
@@ -271,13 +276,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AE. `fetchModelsForVercel` caches mapped `AIGatewayModel` objects keyed only by `apiKey`, breaking all Vercel models for 1 hour after re-adding the provider
 
-- Status: open
+- Status: fixed
 - Impact: high for Vercel AI Gateway users (all Vercel models fail with missing provider config for up to 1 hour)
 - Fix size: tiny
 - Where: [vercel.ts:23-100](/packages/ai-gateway/src/lib/fetch-models/vercel.ts#L23-L100)
 - What: `modelsCache` (1h TTL, never cleared in production) keys on `vercel-models-${config.apiKey}` while storing mapped models containing `providerConfigId: config.id` and `displayName`. Removing and re-adding a Vercel provider with the same key returns models referencing the deleted `config.id`, breaking routing and execution until restart. Additionally, any single model ID lacking `/` fails the entire catalog instead of skipping that entry.
 - Fix: cache the raw gateway response (or include `config.id` and `config.displayName` in the cache key), and `continue` on an unsplit model ID.
-- Verification: traced statically.
+- Verification: both halves reproduced by a test.
+- Note: the cache keeps the gateway's list as it came, by key, and the models are made from it for the connection asking each time.
 
 ### AF. `dropRetriedFailedMessages` keeps chunk-timeout aborted retries, permanently corrupting subsequent conversation history
 
@@ -291,13 +297,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AG. `workspaceMachine` omits `chatsBeingTrashed` guard on live `addMessage`/`runTurn`, and `runTurn` drops the new `model` on still-stopping sessions
 
-- Status: open
+- Status: fixed, but for a session still winding down in a chat being trashed, which is still sent `addMessage` and `runTurn`
 - Impact: medium-high (wakes restart turns on chats being deleted, stalling trash for 8s; retrying on a newly selected model during `Stopping` runs the old model)
 - Fix size: tiny
-- Where: [workspace/index.ts:375-406](/packages/workspace/src/machines/workspace/index.ts#L375-L406), [workspace/index.ts:500-524](/packages/workspace/src/machines/workspace/index.ts#L500-L524), [session.ts:634-665](/packages/workspace/src/machines/session.ts#L634-L665)
+- Where: [workspace/index.ts:375-406](https://github.com/instrument-org/instrument/blob/19646849e4bb3cb9c5c2053c0a7c1bf8fca30fc8/packages/workspace/src/machines/workspace/index.ts#L375-L406), [workspace/index.ts:500-524](https://github.com/instrument-org/instrument/blob/19646849e4bb3cb9c5c2053c0a7c1bf8fca30fc8/packages/workspace/src/machines/workspace/index.ts#L500-L524), [session.ts:634-665](/packages/workspace/src/machines/session.ts#L634-L665)
 - What: `chatsBeingTrashed` is checked only on `internal.spawnSession`, not when routing `addMessage` or `runTurn` to a still-stopping session; `runTurn` sends `{ type: "runTurn" }` without `event.value.model`; and `SpawningAgentOverStoredMessages` falls back directly to `"Done"` instead of `"ProcessingQueuedMessages"`, dropping queued messages if `runRequested` was cleared while `getLastMessageId` was in flight.
 - Fix: guard live-session `addMessage`/`runTurn` on `!context.chatsBeingTrashed.includes(event.value.id)`, forward `model` in `runTurn`, and change the fallback target in `SpawningAgentOverStoredMessages` to `"ProcessingQueuedMessages"`.
 - Verification: traced statically.
+- Note: the model and the fallback each reproduced by a test. A turn asked for of a live session (`Workspace.runTurn`) takes the model it was asked for on. The fallback goes to `ProcessingQueuedMessages` with `runRequested` cleared, so an empty session cannot loop back into another run.
 
 ### AH. `claude-account` `replayFrames` compares hashed `claudeToolId` against raw `unanswered` IDs
 
@@ -311,13 +318,13 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AI. `mergeGenerators` never closes underlying generators on early return or error, leaking `liveRead` subscriptions and risking unhandled rejections
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (leaked subscriptions/timers across ~40 live RPC endpoints and potential unhandled rejection crashes on dual failure)
 - Fix size: small
 - Where: [merge-generators.ts:16-37](/packages/shared/src/merge-generators.ts#L16-L37)
 - What: `mergeGenerators` starts `.next()` on all child generators with no `try / finally`, never calling `.return(undefined)` on remaining generators when the consumer exits early or one generator rejects, and leaving losing `.next()` promises without `.catch()` handlers.
 - Fix: wrap the loop in `try / finally`, attach rejection handlers to abandoned promises during teardown, and settle `gen.return(undefined)` on all active child generators.
-- Verification: traced statically.
+- Verification: reproduced by a test, through `liveRead` whose read throws.
 
 ### AJ. Draft attachment races: async `stageIntoDraft` overwrites swapped-away drafts, and unarchiving a chat drops all reply draft attachments
 
@@ -332,24 +339,28 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AK. Duplicate submits on `NewChatView`/`HelpPage` and `ChatConversation`, plus unconditional capture-phase `Cmd+E` swallow and `useInlineRename` bugs
 
-- Status: open
+- Status: (2) and (3) fixed; (1)'s re-sent file comments and (4) open
 - Impact: medium (duplicate chats and duplicate file-comment sends; broken Milkdown inline-code `Cmd+E` and modal bypass; double rename RPCs and stuck-open blank rename input)
 - Fix size: tiny-small
 - Where: [help-page.tsx:167-190](/apps/studio/src/client/components/help/help-page.tsx#L167-L190), [new-chat-view.tsx:997-1075](/apps/studio/src/client/components/window/new-chat-view.tsx#L997-L1075), [chat.tsx:1402-1523](/apps/studio/src/client/components/task/chat.tsx#L1402-L1523), [use-window-commands.ts:267-275](/apps/studio/src/client/components/window/use-window-commands.ts#L267-L275), [use-inline-rename.ts:46-84](/apps/studio/src/client/hooks/use-inline-rename.ts#L46-L84), [use-dictation.ts:469-521](/apps/studio/src/client/hooks/use-dictation.ts#L469-L521)
 - What: (1) `HelpPage` and `NewChatView` pass `isLoading={false}`, `startingIds` is async `useState`, and `HelpPage` mints a fresh `ulid()` on every submit, so rapid double-Enter spawns two chats and two runs; in `ChatConversation`, `asks` pills stay live and `isLoading={false}` during async `sendContext()`, letting a second Enter re-send the same file comments. (2) `useWindowCommands` calls capture-phase `event.preventDefault()` on `CmdOrCtrl+E` unconditionally without checking whether `editPage` exists or `!isWindowHeld()`, breaking Milkdown `Mod-e` inline code everywhere and toggling `editPage` behind modals. (3) `useInlineRename` lacks a synchronous save guard (Enter disables the focused input, firing `onBlur` -> second `save()`) and leaves a cleared non-blank rename input stuck open on blur. (4) `useDictation` retains `onLanded` across retries (auto-sending retried transcriptions without review) and leaves `sendWhenLanded` armed across draft switches.
 - Fix: guard `startChat` with a synchronous ref keyed by draft/tab and hide taken asks during `sendContext()`; gate `Cmd+E` on `!isWindowHeld()` and an existing `editPage` handler; add a `savingRef` guard and `cancel()` on blank blur in `useInlineRename`; drop `onLanded` in `kept.current` and clear `sendWhenLanded` on draft change.
 - Verification: traced statically.
-- Note: (1)'s double Enter on a new tab or Help is fixed in `73d5eb1fa`; (1)'s re-sent file comments and (2) to (4) are still open.
+- Note: (1)'s double Enter on a new tab or Help is fixed in `73d5eb1fa`; (1)'s re-sent file comments and (4) are still open.
+- Note: (2) went with the page editor (`9e58d65f0`): no window chord takes Cmd+E. (3) is fixed and reproduced by browser tests: one save for Return, and a blank name put back as the field is left.
+- Decision (2026-12-23): (4)'s retried take sending on its own once it lands stays as it is.
 
 ### AL. Smaller verified reliability bugs in Electron main and browser views
 
-- Status: open
+- Status: fixed (1) to (6); (7) left as it is
 - Impact: medium (broken extension OAuth redirects, phantom dialogs / destroyed-window crashes, lost settings retries on Windows, stuck workspace deletion, multi-profile bookmark collisions)
 - Fix size: tiny-small each
 - Where: [extension-identity.ts:87-128](/apps/studio/src/electron-main/browser-view/extension-identity.ts#L87-L128), [page-dialogs.ts:620-673](/apps/studio/src/electron-main/browser-view/page-dialogs.ts#L620-L673), [extension-open-tabs.ts:209-243](/apps/studio/src/electron-main/browser-view/extension-open-tabs.ts#L209-L243), [extensions.ts:697-715](/apps/studio/src/electron-main/browser-view/extensions.ts#L697-L715), [store.ts:78-129](/apps/studio/src/electron-main/stores/store.ts#L78-L129), [workspaces.ts:313-322](/apps/studio/src/electron-main/rpc/routes/workspaces.ts#L313-L322), [tab-carry.ts:1004-1024](/apps/studio/src/electron-main/windows/tab-carry.ts#L1004-L1024), [bookmark-ops.ts:29-53](/apps/studio/src/electron-main/browser-import/bookmark-ops.ts#L29-L53)
 - What: (1) `launchWebAuthFlow` aborts on `did-fail-load` `ERR_ABORTED` (`-3`) during JS/form-post OAuth redirects and leaks hidden windows when `abortOnLoadForNonInteractive: false` has no timeout. (2) `page-dialogs.ts` `ask()` awaits `isDrivenByWorkingAgent` before registering the dialog, leaking a phantom dialog and throwing unhandled `Object has been destroyed` on `guest.getURL()` if the tab closes or `-cancel-dialogs` fires during that await. (3) `reloadOpenTabsFor` and `extensions.ts` `isIdle` dereference `contents.mainFrame.framesInSubtree` without null-checking `mainFrame` or re-checking `isDestroyed()` after async awaits. (4) `stores/store.ts` `flushLater()` never reschedules a retry after a transient write failure (`EBUSY`/`EPERM` on Windows) while reads serve from `waiting`. (5) `workspaces.remove` throws `ENOENT` in `shell.trashItem(dataDir)` before `unregisterWorkspace` if `.instrument/` is already missing while the outer folder exists, leaving the workspace permanently unremovable. (6) `tab-carry.ts` calls `spare.window`/`from`/`target` methods after multi-second `spareUp`/`drawnHolding` awaits without checking `isDestroyed()`. (7) `importBookmarkOps` omits `profileDir` from `idOf(item.id)`, dropping colliding bookmarks and cross-filing subfolders across profiles of the same browser.
 - Fix: ignore `code === -3` and cap non-interactive timeout in `extension-identity.ts`; check `isDestroyed()` / cancellation in `page-dialogs.ts` (or make the working-agent check synchronous); guard `mainFrame?.framesInSubtree` and `isDestroyed()`; schedule bounded backoff retries in `store.ts`; check `existsSync` before `trashItem` in `workspaces.ts`; guard `isDestroyed()` after awaits in `tab-carry.ts`; include `profileDir` in `idOf` in `bookmark-ops.ts`.
-- Verification: traced statically.
+- Verification: (1), (4), (5) and (6) each reproduced by a test.
+- Note: (2) and (3) had a page go while the app asked whether an agent was at work in its tab, which is answered at once (`isAgentAtWorkIn`), so there is no wait for it to go in. `isIdle` in `extensions.ts` checks `isDestroyed()` with no await between, so it is left as it is. (6) is fixed in `takeStrip`, where the window a tab moves to closing while the others are left behind leaves the tab standing alone. A flow that is not interactive and names no timeout ends after a minute.
+- Decision (2026-12-23): (7) stays as it is: the import id is not changed.
 
 ## Not covered
 

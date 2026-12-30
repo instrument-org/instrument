@@ -10,33 +10,33 @@ import { devOnly } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { simulateChromiumSandboxOff } from "@/electron-main/lib/chromium-sandbox";
 import {
-  noteChatsLeftBehind,
   noteInstallFailed,
   noteStartedOver,
   noteUpdate,
 } from "@/electron-main/lib/notices";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
-import {
-  ChatIdSchema,
-  leftOutNotice,
-  simulateSandboxOff,
-} from "@instrument-org/workspace/electron";
+import { leftOutNotice } from "@instrument-org/workspace/chats";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   DEV_INSTANCE_COLORS,
   isDevInstanceColor,
 } from "@/shared/dev-instance-colors";
 import { worktreeName } from "@/electron-main/lib/worktree-name";
+import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
+import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app, shell } from "electron";
 import path from "node:path";
 import { z } from "zod";
 
 import { browserImportProbe } from "./browser-import-probe";
 import { drive } from "./drive";
+import { host } from "./host-seams";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
-const systemInfo = devOnly.handler(async ({ context }) => {
+const systemInfo = devOnly.handler(async () => {
   const pnpmVersionValue = await pnpmVersion();
   return [
     {
@@ -49,7 +49,7 @@ const systemInfo = devOnly.handler(async ({ context }) => {
     },
     {
       title: "Workspace Root",
-      value: context.workspaceConfig.rootDir,
+      value: getWorkspaceFolder(),
     },
   ];
 });
@@ -182,7 +182,7 @@ const trigger = {
   // started over. What only the service or a signed-in account can make is a
   // sample: the default model's account signed out, what's new and an
   // announcement. The sandbox stays reported off until the app restarts.
-  fillBell: devOnly.handler(() => {
+  fillBell: devOnly.handler(async () => {
     const now = Date.now();
     const at = (minutesAgo: number) =>
       new Date(now - minutesAgo * 60_000).toISOString();
@@ -225,9 +225,10 @@ const trigger = {
       to: app.getVersion(),
     });
     noteInstallFailed({ from: app.getVersion(), to: "99.0.0" });
-    noteChatsLeftBehind(3);
     noteStartedOver(getWorkspaceFolder());
-    simulateSandboxOff("no-seatbelt");
+    await hostClient().internal.settings.simulateSandboxOff({
+      off: "no-seatbelt",
+    });
     simulateChromiumSandboxOff(true);
     getNoticesStore().set("notices", [
       {
@@ -290,8 +291,8 @@ const trigger = {
           .optional(),
       }),
     )
-    .handler(({ input }) => {
-      simulateSandboxOff(input.off);
+    .handler(async ({ input }) => {
+      await hostClient().internal.settings.simulateSandboxOff(input);
       publisher.publish("notices.updated", null);
     }),
 };
@@ -355,6 +356,30 @@ const getAppEnvironment = devOnly
     worktree: worktreeName(),
   }));
 
+/**
+ * How much main's thread was held since launch: the freezes the watchdog saw
+ * it come back from, and the stalls the stall monitor logged.
+ */
+const mainStalls = devOnly.handler(() => ({
+  freezes: freezesSinceLaunch(),
+  stalls: stallsSinceLaunch(),
+}));
+
+/**
+ * Each of the app's processes and its working set in kilobytes, as
+ * `app.getAppMetrics()` has them: main is the `Browser` one, and a utility
+ * process is named by the `serviceName` it was forked with (the workspace's
+ * host is `Instrument Workspace <id> <run>`).
+ */
+const processMemory = devOnly.handler(() =>
+  app.getAppMetrics().map((metric) => ({
+    name: metric.name,
+    pid: metric.pid,
+    type: metric.type,
+    workingSetKb: metric.memory.workingSetSize,
+  })),
+);
+
 async function openFolder(folderPath: string) {
   const errorMessage = await openPathOnComputer(folderPath);
   if (errorMessage) {
@@ -391,8 +416,11 @@ export const debug = {
   drive,
   getAppEnvironment,
   getQuitGuardForced,
+  host,
+  mainStalls,
   openUserDataFolder,
   openWorkspaceFolder,
+  processMemory,
   setQuitGuardForced,
   systemInfo,
   toggleDevTools,

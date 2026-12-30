@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { hostPathWithin } from "../host-path";
 import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type Disk,
   type DiskProof,
@@ -16,7 +16,8 @@ import {
 import { appEnv, spellings } from "./host";
 import { type MxcLaunch, mxcVerdict, sandboxStateDir } from "./mxc-canary";
 import { type ProbeResult } from "./probe";
-import { closingAtMost, type NativeReach } from "./reach";
+import { type NativeReach } from "./reach";
+import { appExecPath } from "../app-exec-path";
 
 /**
  * Whether MXC holds the native commands this process starts: Windows, the
@@ -25,7 +26,7 @@ import { closingAtMost, type NativeReach } from "./reach";
  * gave no answer is "failed" and runs again for the next command.
  */
 export function mxcState(): ProbeResult {
-  const exec = getWorkspaceConfig().mxcExecPath;
+  const exec = workspacePlaces().mxcExecPath;
   if (
     process.platform !== "win32" ||
     appEnv.INSTRUMENT_MXC === "0" ||
@@ -59,12 +60,6 @@ export function mxcCanaryLaunch(exec: string): MxcLaunch {
     );
   };
 }
-
-/**
- * How many deleted chats a policy closes, two folders each, since every entry
- * adds a third of a millisecond to each program's start.
- */
-const DELETED_CHATS_CLOSED = 100;
 
 /** A drive's root, as a rule names one. */
 const DRIVE_ROOT = /^[A-Za-z]:[\\/]?$/;
@@ -116,8 +111,7 @@ export function mxcPolicyFor(
   } = {},
 ): MxcFilesystemPolicy {
   const inputs = policyInputs(given);
-  const { home, dangerouslyAllowEveryFolder } = reach.rules;
-  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
+  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
   const key = JSON.stringify([
     reach.readOnly,
     reach.readWrite,
@@ -177,8 +171,7 @@ export function mxcFilesystemPolicy(
   { disk = liveDisk, ...given }: Partial<PolicyInputs> & { disk?: Disk } = {},
 ): MxcFilesystemPolicy {
   const { appFolders, closed, root } = policyInputs(given);
-  const { home, dangerouslyAllowEveryFolder } = reach.rules;
-  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
+  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
   // The app's own folders are made before they are granted, as bubblewrap
   // makes them, so a first run can write one the app makes later; and
   // before anything is read, so the policy is built from the disk as it is
@@ -463,7 +456,7 @@ export function mxcFilesystemPolicy(
 function mxcAppFolders(): string[] {
   // `resourcesPath` is Electron's; Node has none.
   const resources = (process as { resourcesPath?: string }).resourcesPath;
-  return [path.dirname(process.execPath), ...(resources ? [resources] : [])];
+  return [path.dirname(appExecPath()), ...(resources ? [resources] : [])];
 }
 
 /**
@@ -579,7 +572,7 @@ function withTempRestored(
   env: Record<string, string | undefined>,
   verbatim = false,
 ): readonly string[] {
-  const uutilsDir = getWorkspaceConfig().uutilsDir;
+  const uutilsDir = workspacePlaces().uutilsDir;
   const uutils = uutilsDir && path.join(uutilsDir, "coreutils.exe");
   const restored = (["TEMP", "TMP"] as const).flatMap((name) =>
     env[name] === undefined ? [] : [`${name}=${env[name]}`],

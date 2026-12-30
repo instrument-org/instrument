@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { absolutePathJoin } from "../../lib/absolute-path-join";
 import { chatTitle } from "../../lib/chat-info";
-import { type CopierClient } from "../../lib/local-records/copier-client";
+import { type RecordsCopier } from "../../lib/local-records/copier-client";
 import { installedRecordsCopier } from "../../lib/local-records/held-copies";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { outputFolderPath } from "../../lib/chat/output-folder";
@@ -11,6 +11,7 @@ import {
   listInvalidChatFolders,
   trashInvalidChatFolder,
 } from "../../lib/invalid-chat-folders";
+import { TypedError } from "../../lib/errors";
 import { officeStorage, removeOffice } from "../../lib/office/install";
 import { chatsDir } from "../../lib/record-folders";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../../lib/working-files";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const InvalidFolderSchema = z.object({
   name: z.string(),
@@ -34,9 +36,9 @@ const InvalidFolderSchema = z.object({
  */
 const location = base
   .output(z.object({ outputFolder: z.string(), rootDir: z.string() }))
-  .handler(({ context }) => ({
+  .handler(() => ({
     outputFolder: outputFolderPath(),
-    rootDir: context.workspaceConfig.rootDir,
+    rootDir: workspacePlaces().rootDir,
   }));
 
 // Folders under chats/ that the app can't open as a chat (bad name, missing or
@@ -44,18 +46,24 @@ const location = base
 // and trash them, rather than reported as an exception on every scan.
 const listInvalidFolders = base
   .output(InvalidFolderSchema.array())
-  .handler(async () =>
-    (await listInvalidChatFolders()).map((folder) => ({
-      ...folder,
-      path: absolutePathJoin(chatsDir(), folder.name),
-    })),
+  .handler(async ({ context }) =>
+    (await listInvalidChatFolders(context.services.workspace)).map(
+      (folder) => ({
+        ...folder,
+        path: absolutePathJoin(chatsDir(), folder.name),
+      }),
+    ),
   );
 
 const trashInvalidFolder = base
   .input(z.object({ name: z.string() }))
   .output(z.void())
   .handler(async ({ context, errors, input: { name } }) => {
-    const result = await trashInvalidChatFolder(name, context.workspaceConfig);
+    const result = await trashInvalidChatFolder(
+      context.services.workspace,
+      name,
+      context.services,
+    );
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
@@ -92,22 +100,31 @@ const WorkingFilesSchema = z.object({
 /** Every chat's work folder on this computer with files in it, biggest first. */
 const listWorkingFilesRoute = base
   .output(WorkingFilesSchema.array())
-  .handler(({ context }) => listWorkingFiles(context.workspaceConfig));
+  .handler(({ context }) =>
+    listWorkingFiles(context.services.workspace, context.services.trash),
+  );
 
 /**
  * Moves a chat's work folder to the Trash, leaving the chat. Answers what
  * `putBack` takes, or null when it can't come back from there.
  */
 const trashWorkingFilesRoute = base
+  .errors({ CHAT_WORKING: {} })
   .input(z.object({ chatId: ChatIdSchema }))
   .output(z.object({ putBack: z.string().nullable() }))
   .handler(async ({ context, errors, input }) => {
     const result = await trashWorkingFiles({
       chatId: input.chatId,
-      workspaceConfig: context.workspaceConfig,
-      workspaceRef: context.workspaceRef,
+      trash: context.services.trash,
+      workspace: context.services.workspace,
     });
     if (result.isErr()) {
+      if (result.error instanceof TypedError.Conflict) {
+        throw errors.CHAT_WORKING({
+          cause: result.error,
+          message: result.error.message,
+        });
+      }
       throw toORPCError(result.error, errors);
     }
     return result.value;
@@ -120,8 +137,8 @@ const putBackWorkingFilesRoute = base
     putBackWorkingFiles({
       chatId: input.chatId,
       putBack: input.putBack,
-      workspaceConfig: context.workspaceConfig,
-      workspaceRef: context.workspaceRef,
+      trash: context.services.trash,
+      workspace: context.services.workspace,
     }),
   );
 
@@ -156,7 +173,7 @@ const RecordsSyncSchema = z
 
 /** Fires on each status the copier says, until `signal`. */
 async function* statusChanges(
-  copier: CopierClient,
+  copier: RecordsCopier,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<void> {
   // In an object, so the loop reads what the listener set since.
@@ -187,7 +204,7 @@ async function* statusChanges(
 }
 
 async function recordsSync(
-  copier: CopierClient,
+  copier: RecordsCopier,
 ): Promise<z.output<typeof RecordsSyncSchema>> {
   const status = copier.status ?? {
     arriving: [],

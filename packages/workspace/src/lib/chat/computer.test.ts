@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { installFileChecks } from "../workspace-files";
 import { shellPath } from "../workspace-fs-layout";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import {
@@ -14,6 +14,7 @@ import {
   type FolderRoot,
   listComputerFolder,
 } from "./computer";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Host paths in the running platform's own separators, which is what the
 // listing and the grants both carry: a Windows grant is `C:\Users\casey\Documents`
@@ -79,7 +80,9 @@ describe("accessIn", () => {
 });
 
 describe("listComputerFolder", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-listing"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-listing"),
+  );
   let folder: string | undefined;
 
   afterEach(async () => {
@@ -110,6 +113,7 @@ describe("listComputerFolder", () => {
     );
 
     const listing = await listComputerFolder({
+      files: {},
       path: folder,
       chatId,
       maxEntries: 10,
@@ -145,7 +149,11 @@ describe("listComputerFolder", () => {
       await fs.mkdir(shut, { mode: 0o000 });
 
       try {
-        const refusal = await listComputerFolder({ path: shut, chatId });
+        const refusal = await listComputerFolder({
+          files: {},
+          path: shut,
+          chatId,
+        });
         expect(refusal).toMatchObject({
           kind: "refused",
           path: shut,
@@ -177,7 +185,7 @@ describe("listComputerFolder", () => {
           path.join(shut, "nothing", "here"),
         ]) {
           expect(
-            await listComputerFolder({ path: asked, chatId }),
+            await listComputerFolder({ files: {}, path: asked, chatId }),
           ).toMatchObject({
             kind: "refused",
             path: asked,
@@ -232,7 +240,11 @@ describe("listComputerFolder", () => {
           : opendir(...args)) as typeof opendir);
 
       try {
-        const refusal = await listComputerFolder({ path: chatFolder, chatId });
+        const refusal = await listComputerFolder({
+          files: {},
+          path: chatFolder,
+          chatId,
+        });
         expect(refusal).toMatchObject({
           kind: "refused",
           path: chatFolder,
@@ -267,14 +279,18 @@ describe("listComputerFolder", () => {
         `#!/bin/sh\necho '${JSON.stringify({ access: "granted", folders: [{ name: "Obsidian", path: vault }] })}'\n`,
         { mode: 0o755 },
       );
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         macHelperBinPath: AbsolutePathSchema.parse(helper),
       });
 
       try {
-        const top = await listComputerFolder({ path: drive, chatId });
+        const top = await listComputerFolder({
+          files: {},
+          path: drive,
+          chatId,
+        });
         const inside = await listComputerFolder({
+          files: {},
           path: path.join(drive, "Obsidian"),
           chatId,
         });
@@ -318,19 +334,18 @@ describe("listComputerFolder", () => {
         `#!/bin/sh\necho '${JSON.stringify({ access: "refused", folders: [] })}'\n`,
         { mode: 0o755 },
       );
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         macHelperBinPath: AbsolutePathSchema.parse(helper),
       });
 
       try {
-        expect(await listComputerFolder({ path: drive, chatId })).toMatchObject(
-          {
-            appFoldersLocked: true,
-            entries: [{ name: "Books" }],
-            kind: "listing",
-          },
-        );
+        expect(
+          await listComputerFolder({ files: {}, path: drive, chatId }),
+        ).toMatchObject({
+          appFoldersLocked: true,
+          entries: [{ name: "Books" }],
+          kind: "listing",
+        });
       } finally {
         vi.unstubAllEnvs();
       }
@@ -341,8 +356,11 @@ describe("listComputerFolder", () => {
 // The app's own data, which Studio rules on (`refused-files.ts`), stood in
 // for by one folder and one file beside it.
 describe("the app's own data", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-closed"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-closed"),
+  );
   let folder = "";
+  let restoreChecks = () => {};
   const at = (...names: string[]) => path.join(folder, ...names);
 
   beforeEach(async () => {
@@ -353,8 +371,7 @@ describe("the app's own data", () => {
     await fs.writeFile(at("machine", "state.json"), "{}");
     await fs.writeFile(at("machine", "work", "notes.md"), "notes");
     const closed = [at("machine", "keys"), at("machine", "state.json")];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    restoreChecks = installFileChecks({
       isRefusedFile: (hostPath) =>
         Promise.resolve(
           closed.some(
@@ -366,8 +383,7 @@ describe("the app's own data", () => {
   });
 
   afterEach(async () => {
-    const { isRefusedFile: _, ...config } = getWorkspaceConfig();
-    setWorkspaceConfig(config);
+    restoreChecks();
     await fs.rm(folder, { force: true, recursive: true });
   });
 
@@ -392,7 +408,11 @@ describe("the app's own data", () => {
       listed: () => at("machine", "work"),
     },
   ])("$label", async ({ expected, listed }) => {
-    const listing = await listComputerFolder({ path: listed(), chatId });
+    const listing = await listComputerFolder({
+      files: {},
+      path: listed(),
+      chatId,
+    });
     expect(
       listing.kind === "listing"
         ? {
@@ -416,7 +436,9 @@ describe("the app's own data", () => {
 });
 
 describe("describeComputerFiles", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-describe"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-describe"),
+  );
   let folder: string | undefined;
 
   afterEach(async () => {
@@ -455,8 +477,9 @@ describe("describeComputerFiles", () => {
     const here = path.join(folder, "here.pdf");
     await fs.writeFile(kept, "a");
     await fs.writeFile(here, "b");
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, isDataless: (file) => file === kept });
+    const restoreChecks = installFileChecks({
+      isDataless: (file) => file === kept,
+    });
     try {
       const files = await describeComputerFiles({
         chatId,
@@ -467,7 +490,7 @@ describe("describeComputerFiles", () => {
         ["here.pdf", undefined],
       ]);
     } finally {
-      setWorkspaceConfig(config);
+      restoreChecks();
     }
   });
 });

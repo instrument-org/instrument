@@ -1,16 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ReadFile } from "../../tools/read-file";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { MISSING_FILE_BYTES_TEXT } from "./tool";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-
-const config = getWorkspaceConfig();
-afterEach(() => {
-  setWorkspaceConfig(config);
-});
 
 const input = { activity: "Looking", explanation: "", filePath: "/a.png" };
 const image = {
@@ -21,8 +16,7 @@ const image = {
 };
 
 async function sent(output: object) {
-  const captured = vi.fn();
-  setWorkspaceConfig({ ...config, captureException: captured });
+  const captured = spyOnReports();
   const result = await ReadFile.staticAISDKTool().toModelOutput?.({
     input,
     // A recorded part's output is cast on the way out of the store, as

@@ -7,17 +7,15 @@ import { z } from "zod";
 import { type MountedFolder } from "../../schemas/mounted-folder";
 import { type ChatId } from "../../schemas/chat-id";
 import { getMimeType } from "../get-mime-type";
+import { canonicalizeThroughMissing } from "../host-path";
 import { pathIsWithin } from "../path-is-within";
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
 import { compareEntries } from "./computer-entry-order";
-import { getWorkspaceConfig } from "../workspace-config";
-import { cloudFileChecksHere } from "../workspace-files";
+import { type HostFiles } from "../host-files";
+import { cloudFileChecksHere, fileChecks } from "../workspace-files";
 import { effectiveFolderAccess, shellPath } from "../workspace-fs-layout";
-import {
-  type FinderEntry,
-  finderEntriesOf,
-  resolveThroughAliases,
-} from "./finder-entries";
+import { finderEntriesOf, resolveThroughAliases } from "./finder-entries";
+import { type FinderEntry } from "../../schemas/finder-entry";
 import { macosGuardedRoot } from "../permissions/macos";
 import { folderReach } from "./folder-reach";
 import { hiddenEntryNames } from "./hidden-entries";
@@ -30,8 +28,9 @@ import {
 
 /**
  * How many entries one listing carries. A folder past this keeps the ones
- * modified last (`newestOf`). The listing runs in the main process, when a
- * folder opens and again when something is added to it or taken out of it
+ * modified last (`newestOf`). The listing runs on the thread every chat runs
+ * on (the workspace's host process in the app), when a folder opens and
+ * again when something is added to it or taken out of it
  * (`liveComputerFolder`), so this bounds how long each of those reads holds
  * the event loop: about 30 ms at 10,000 entries, 400 ms at 50,000.
  */
@@ -143,7 +142,7 @@ const ComputerRefusalSchema = z.object({
   /** The host path asked for, `~` expanded. */
   path: z.string(),
   /**
-   * `app` is the app's own data (`WorkspaceConfig.isRefusedFile`), which it
+   * `app` is the app's own data (`isRefusedFile` of `fileChecks`), which it
    * keeps closed whatever the system allows; the rest are the system's.
    */
   reason: z.enum(["account", "app", "system"]) satisfies z.ZodType<
@@ -208,25 +207,42 @@ export function accessIn(
   roots: FolderRoot[],
   hostPath: string,
 ): ComputerAccess | undefined {
-  let best: FolderRoot | undefined;
-  for (const candidate of roots) {
-    const { root } = candidate;
-    if (
-      pathIsWithin(hostPath, root) &&
-      (best === undefined || root.length > best.root.length)
-    ) {
-      best = candidate;
+  let best: undefined | { at: string; folder: FolderRoot; root: string };
+  const spellings = withLongSpelling(hostPath);
+  for (const folder of roots) {
+    for (const root of withLongSpelling(folder.root)) {
+      const at = spellings.find((spelled) => pathIsWithin(spelled, root));
+      if (
+        at !== undefined &&
+        (best === undefined || root.length > best.root.length)
+      ) {
+        best = { at, folder, root };
+      }
     }
   }
   if (!best) {
     return undefined;
   }
-  const rest = path.relative(best.root, hostPath).split(path.sep).join("/");
+  const { at, folder, root } = best;
+  const rest = path.relative(root, at).split(path.sep).join("/");
   return {
-    access: effectiveFolderAccess({ access: best.grant, path: hostPath }),
-    shellPath: rest === "" ? best.shellRoot : `${best.shellRoot}/${rest}`,
-    root: best.root,
+    access: effectiveFolderAccess({ access: folder.grant, path: hostPath }),
+    shellPath: rest === "" ? folder.shellRoot : `${folder.shellRoot}/${rest}`,
+    root: folder.root,
   };
+}
+
+/**
+ * A path as given and, where it may hold a Windows short name (`SAMANT~1`),
+ * where it really is, with its long names. Any other is not looked up, since
+ * a folder on a drive that does not answer would hold up the whole list.
+ */
+function withLongSpelling(hostPath: string): string[] {
+  const real =
+    process.platform === "win32" && hostPath.includes("~")
+      ? canonicalizeThroughMissing(hostPath)
+      : null;
+  return real === null || real === hostPath ? [hostPath] : [hostPath, real];
 }
 
 /**
@@ -242,6 +258,7 @@ export function accessIn(
  * come back half-loaded under the new answer.
  */
 export async function listComputerFolder(options: {
+  files: FinderReads;
   path: string;
   chatId: ChatId;
   maxEntries?: number;
@@ -261,21 +278,23 @@ export interface FolderNotes {
 
 const NO_NOTES: FolderNotes = { finder: new Map(), hiddenNames: new Set() };
 
+/** What the Finder is asked of a folder: its entries, and where an alias among them leads. */
+export type FinderReads = Pick<HostFiles, "finderEntries" | "resolveAlias">;
+
 /** A folder as `listComputerFolder` answers it, with the notes its read took. */
 export async function readComputerFolder({
+  files,
   path: input,
   chatId,
   maxEntries = MAX_ENTRIES,
 }: {
+  files: FinderReads;
   path: string;
   chatId: ChatId;
   maxEntries?: number;
 }): Promise<{ folder: ComputerFolder; notes: FolderNotes }> {
   const asked = await resolveICloudPath(expandHomePath(input), exists);
-  const hostPath = await resolveThroughAliases(
-    asked,
-    getWorkspaceConfig().resolveAlias,
-  );
+  const hostPath = await resolveThroughAliases(asked, files.resolveAlias);
   if ((await isAppData(asked)) || (await isAppData(hostPath))) {
     return {
       folder: {
@@ -294,16 +313,16 @@ export async function readComputerFolder({
     [dirents, hiddenNames, finder] = await Promise.all([
       fs.readdir(hostPath, { withFileTypes: true }),
       hiddenEntryNames(hostPath),
-      finderEntriesOf(hostPath),
+      finderEntriesOf(files, hostPath),
     ]);
   } catch (error) {
     const reason = readRefusalOf(error);
     if (reason === undefined) {
       throw error;
     }
-    const isPackage = (await finderEntriesOf(path.dirname(hostPath))).get(
-      path.basename(hostPath).normalize("NFC"),
-    )?.package;
+    const isPackage = (
+      await finderEntriesOf(files, path.dirname(hostPath))
+    ).get(path.basename(hostPath).normalize("NFC"))?.package;
     const refusedBy =
       reason === "account"
         ? await shutFolderAbove(hostPath)
@@ -326,12 +345,7 @@ export async function readComputerFolder({
     : dirents;
   const entries = await Promise.all(
     kept.map((entry) =>
-      describeEntry(
-        hostPath,
-        entry.name,
-        hiddenNames.has(entry.name),
-        finder.get(entry.name.normalize("NFC")),
-      ),
+      describeEntry(files, hostPath, entry.name, { finder, hiddenNames }),
     ),
   );
   const appFolders =
@@ -341,6 +355,7 @@ export async function readComputerFolder({
   if (appFolders) {
     entries.push(
       ...(await iCloudAppEntries(
+        files,
         appFolders,
         new Set(dirents.map((d) => d.name)),
       )),
@@ -373,9 +388,10 @@ export async function readComputerFolder({
  * to the folder has no notes yet and is read with its folder instead.
  */
 export async function describeNamedEntries(
+  files: FinderReads,
   hostPath: string,
   names: readonly string[],
-  { finder, hiddenNames }: FolderNotes,
+  notes: FolderNotes,
 ): Promise<(ComputerEntry | undefined)[]> {
   return Promise.all(
     names.map(async (name) => {
@@ -384,12 +400,7 @@ export async function describeNamedEntries(
       } catch {
         return undefined;
       }
-      return describeEntry(
-        hostPath,
-        name,
-        hiddenNames.has(name),
-        finder.get(name.normalize("NFC")),
-      );
+      return describeEntry(files, hostPath, name, notes);
     }),
   );
 }
@@ -400,7 +411,7 @@ export async function describeNamedEntries(
  * in a folder that large (screenshots, downloads) is what came in lately, and
  * one rule keeps every reader of the folder agreeing on what is in it. Read
  * a batch at a time, so a large folder does not settle tens of thousands of
- * reads on the main process in one turn of the event loop.
+ * reads on the workspace's thread in one turn of the event loop.
  */
 async function newestOf(
   folder: string,
@@ -433,6 +444,7 @@ async function newestOf(
  * where it lives. A name iCloud Drive itself holds keeps that name.
  */
 async function iCloudAppEntries(
+  files: FinderReads,
   { folders }: ICloudAppFolders,
   taken: ReadonlySet<string>,
 ): Promise<ComputerEntry[]> {
@@ -441,10 +453,10 @@ async function iCloudAppEntries(
       .filter((folder) => !taken.has(folder.name))
       .map(async (folder) => ({
         ...(await describeEntry(
+          files,
           path.dirname(folder.path),
           path.basename(folder.path),
-          false,
-          undefined,
+          NO_NOTES,
         )),
         name: folder.name,
       })),
@@ -497,12 +509,14 @@ async function computerAccess(
  * is a file, by the Finder's name and kind for it.
  */
 async function describeEntry(
+  files: FinderReads,
   folder: string,
   name: string,
-  hidden: boolean,
-  finder: FinderEntry | undefined,
+  notes: FolderNotes,
 ): Promise<ComputerEntry> {
   const entryPath = path.join(folder, name);
+  const hidden = notes.hiddenNames.has(name);
+  const finder = notes.finder.get(name.normalize("NFC"));
   const isHidden =
     hidden || (finder?.hidden && !name.startsWith(".")) ? { hidden: true } : {};
   const extensionAt = name.lastIndexOf(".");
@@ -513,7 +527,7 @@ async function describeEntry(
   // An alias is what it leads to, as a symbolic link is, while the entry
   // stays the alias: renaming or throwing it away is of the alias.
   const target = finder?.alias
-    ? await resolveThroughAliases(entryPath, getWorkspaceConfig().resolveAlias)
+    ? await resolveThroughAliases(entryPath, files.resolveAlias)
     : entryPath;
   let stats;
   try {
@@ -624,7 +638,7 @@ function expandHomePath(input: string): string {
 
 /** Whether a path is the app's own data, which the person's views keep closed. */
 async function isAppData(hostPath: string): Promise<boolean> {
-  return (await getWorkspaceConfig().isRefusedFile?.(hostPath)) ?? false;
+  return (await fileChecks().isRefusedFile?.(hostPath)) ?? false;
 }
 
 async function exists(hostPath: string) {

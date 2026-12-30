@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { shownName } from "@instrument-org/shared";
 import { FolderRow } from "@/client/components/folder-row";
 import { FolderTrail } from "@/client/components/folder-trail";
@@ -135,7 +139,7 @@ export function ProjectDialog(
             icon: starterIcon(taken),
             name,
           }}
-          onCommit={onCreate}
+          onCommit={(chosen) => onCreate(chosen)}
           onOpenChange={onOpenChange}
           open={open}
           otherNames={otherNames}
@@ -165,20 +169,16 @@ export function ProjectDialog(
           name: project.name,
         }}
         key={project.id}
-        onCommit={(chosen) =>
+        onCommit={(chosen, opened) =>
           onChange({
-            ...(chosen.color === color ? {} : { color: chosen.color }),
-            ...(chosen.emoji === (project.emoji ?? "")
-              ? {}
-              : { emoji: chosen.emoji }),
+            ...(chosen.color === opened.color ? {} : { color: chosen.color }),
+            ...(chosen.emoji === opened.emoji ? {} : { emoji: chosen.emoji }),
             ...(chosen.folder === undefined ? {} : { folder: chosen.folder }),
-            ...(samePaths(chosen.folders, project.folders ?? [])
+            ...(samePaths(chosen.folders, opened.folders)
               ? {}
               : { folders: chosen.folders }),
-            ...(chosen.icon === (project.icon ?? "")
-              ? {}
-              : { icon: chosen.icon }),
-            ...(chosen.name === project.name ? {} : { name: chosen.name }),
+            ...(chosen.icon === opened.icon ? {} : { icon: chosen.icon }),
+            ...(chosen.name === opened.name ? {} : { name: chosen.name }),
           })
         }
         onOpenChange={onOpenChange}
@@ -552,10 +552,16 @@ type ProjectFormState = ProjectChoice & {
   isPicking: boolean;
   /** A commit is in flight, or has gone through and the sheet is closing. */
   isSaving: boolean;
+  /**
+   * What the fields opened with, which says what the person changed. The
+   * project itself can change under an open sheet, from another window, a
+   * chat or another computer.
+   */
+  opened: ProjectChoice;
 };
 
 function startForm(initial: ProjectChoice): ProjectFormState {
-  return { ...initial, isPicking: false, isSaving: false };
+  return { ...initial, isPicking: false, isSaving: false, opened: initial };
 }
 
 /**
@@ -586,7 +592,7 @@ function ProjectForm({
   /** What the sheet says when a commit fails for a reason it has no words for. */
   failure: string;
   initial: ProjectChoice;
-  onCommit: (project: ProjectChoice) => Promise<unknown>;
+  onCommit: (project: ProjectChoice, opened: ProjectChoice) => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   otherNames: readonly string[];
@@ -595,7 +601,7 @@ function ProjectForm({
   const [form, setForm] = useState(() => startForm(initial));
   const { color, emoji, failed, folder, folders, icon, isPicking, isSaving } =
     form;
-  const { name } = form;
+  const { name, opened } = form;
   const edit = (change: Partial<ProjectFormState>) => {
     setForm((current) => ({ ...current, failed: undefined, ...change }));
   };
@@ -623,14 +629,17 @@ function ProjectForm({
       return;
     }
     edit({ isSaving: true });
-    onCommit({
-      color,
-      emoji,
-      ...(folder === undefined ? {} : { folder }),
-      folders,
-      icon,
-      name: trimmed,
-    }).then(
+    onCommit(
+      {
+        color,
+        emoji,
+        ...(folder === undefined ? {} : { folder }),
+        folders,
+        icon,
+        name: trimmed,
+      },
+      opened,
+    ).then(
       () => {
         onOpenChange(false);
       },
@@ -645,12 +654,12 @@ function ProjectForm({
   };
 
   const isEdited =
-    color !== initial.color ||
-    emoji !== initial.emoji ||
-    folder !== initial.folder ||
-    icon !== initial.icon ||
-    name !== initial.name ||
-    !samePaths(folders, initial.folders);
+    color !== opened.color ||
+    emoji !== opened.emoji ||
+    folder !== opened.folder ||
+    icon !== opened.icon ||
+    name !== opened.name ||
+    !samePaths(folders, opened.folders);
   const project = editing?.project;
   const instructionsFile =
     project?.instructionsPath === undefined
@@ -807,21 +816,20 @@ function ProjectForm({
           )}
         </div>
         <div className="flex gap-2">
-          <Button
+          <CancelButton
             onClick={() => {
               onOpenChange(false);
             }}
             variant="ghost-muted"
           >
             Cancel
-          </Button>
-          <Button
+          </CancelButton>
+          <DefaultButton
             disabled={!name.trim() || problem !== undefined || isSaving}
             onClick={commit}
-            variant="brand"
           >
             {action}
-          </Button>
+          </DefaultButton>
         </div>
       </DialogFooter>
     </DialogContent>

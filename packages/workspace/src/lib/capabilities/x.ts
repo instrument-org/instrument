@@ -9,12 +9,12 @@ import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { activityTelemetry } from "../activity/record";
 import { NO_ALLOWANCE_PATTERN } from "../classify-provider-error";
 import { getCurrentDate } from "../get-current-date";
-import { getWorkspaceConfig } from "../workspace-config";
 import { type Capability, defineCapability } from "./define";
+import { type ModelAccess } from "../model-access/model-access";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
@@ -78,9 +78,12 @@ const AccountOutput = z.object({
 });
 type Account = z.output<typeof AccountOutput>;
 
-/** The chat and session a search is made for, which its record of model requests files it under. */
+/** The models a search runs on, and the chat and session it is made for, which its record of model requests files it under. */
 interface SearchContext {
   chatId: ChatId;
+  services: {
+    models: Pick<ModelAccess, "getAIProviderConfigs" | "modelCache">;
+  };
   sessionId: StoreId.Session;
 }
 
@@ -400,7 +403,7 @@ async function searchAccounts({
 
 /** One request to Grok with `x_search`: its structured answer and the addresses it cited. */
 async function searchX<Shape>({
-  context: { chatId, sessionId },
+  context: { chatId, services, sessionId },
   instructions,
   options,
   output,
@@ -414,12 +417,12 @@ async function searchX<Shape>({
   prompt: (false | string | undefined)[];
   signal: AbortSignal | undefined;
 }): Promise<{ output: Shape; sources: string[] }> {
-  const workspaceConfig = getWorkspaceConfig();
+  const { models } = services;
   const resolved = await getXSearchModel({
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
     options,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!resolved.ok) {
     throw new NoGrokPlan();

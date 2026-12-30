@@ -21,13 +21,13 @@ import {
 } from "../../chat/wake";
 import { closeAsksOf } from "../../chat/asks";
 import { openAsksOf } from "../../chat/open-asks";
-import { getWorkspaceActorRef } from "../../workspace-actor-ref";
 import { listComputers } from "../../computers";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
 import { requireChild, requireHere } from "./children";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 import { awakeMs } from "../../awake-clock";
+import { type Workspace } from "../../workspace";
 
 const TASK_REQUIRED = "a task id (t1) is required. See `instrument task list`.";
 
@@ -92,7 +92,7 @@ async function runStop(
   // Another computer's task can be asked to end its turn; what it runs
   // in the background there is that computer's alone to stop.
   if (processId !== undefined || all) {
-    await requireHere(task, "stop");
+    await requireHere(context.services.workspace, task, "stop");
   }
   if (processId !== undefined) {
     return await stopBackground(task, processId);
@@ -102,7 +102,7 @@ async function runStop(
   );
   if (all) {
     for (const each of others) {
-      await requireHere(each, "stop");
+      await requireHere(context.services.workspace, each, "stop");
     }
   }
   const said: string[] = [];
@@ -150,13 +150,19 @@ async function stopOne(
   task: ChatTask,
   { all, context }: { all: boolean; context: CapabilityContext },
 ) {
-  if (await taskComputerElsewhere(task.chatId, task.id)) {
-    return await stopElsewhere(task);
+  if (
+    await taskComputerElsewhere(
+      context.services.workspace,
+      task.chatId,
+      task.id,
+    )
+  ) {
+    return await stopElsewhere(context.services.workspace, task);
   }
-  const turn = isWorking(task.chatId, task.id)
+  const turn = isWorking(context.services.workspace, task.chatId, task.id)
     ? await stopTurn(task, context)
     : (await openAsksOf(task.chatId, task.id)).length > 0
-      ? await stopWaiting(task)
+      ? await stopWaiting(task, context)
       : `${task.handle} is not running.\n`;
   if (all) {
     return `${turn}${await stopBackground(task)}`;
@@ -173,8 +179,13 @@ async function stopOne(
  * it has not started there, never to start it. Its log or its answer says
  * when it has, and the chat is told as of any task that computer runs.
  */
-async function stopElsewhere(task: ChatTask) {
-  const asked = await askStopElsewhere(task.chatId, task.id, "agent");
+async function stopElsewhere(workspace: Workspace, task: ChatTask) {
+  const asked = await askStopElsewhere(
+    workspace,
+    task.chatId,
+    task.id,
+    "agent",
+  );
   if (asked.kind === "none") {
     return `${task.handle} is not running.\n`;
   }
@@ -242,28 +253,20 @@ async function stopBackground(task: ChatTask, wanted?: string) {
  * it off its cards, so an answer cannot wake it, and marks it stopped by the
  * chat, as the person's Stop of such a task does for them.
  */
-async function stopWaiting(task: ChatTask) {
+async function stopWaiting(task: ChatTask, { services }: CapabilityContext) {
   await closeAsksOf(task.chatId, task.id);
-  await noteTaskStoppedOnCard(
-    task.chatId,
-    task.id,
-    getWorkspaceActorRef(),
-    "agent",
-  );
+  await noteTaskStoppedOnCard(task.chatId, task.id, services, "agent");
   return `Stopped ${task.handle}, which was waiting on the person's answer to a card; an answer no longer wakes it. \`instrument task send\` gives it the next thing to do.\n`;
 }
 
 /** Ends a working task's turn, and says whether it went idle in time. */
 async function stopTurn(task: ChatTask, context: CapabilityContext) {
   // The wake would report the turn this ends as a finish; it is not news.
-  getWorkspaceActorRef().send({
-    type: "stopSessions",
-    value: {
-      id: task.chatId,
-      notice: { by: "agent", wakesChat: false },
-      reason: "chat",
-      sessionId: task.id,
-    },
+  context.services.workspace.stopSessions({
+    id: task.chatId,
+    notice: { by: "agent", wakesChat: false },
+    reason: "chat",
+    sessionId: task.id,
   });
   // A card it raised on the way would otherwise wake it once answered.
   await closeAsksOf(task.chatId, task.id);
@@ -271,14 +274,18 @@ async function stopTurn(task: ChatTask, context: CapabilityContext) {
     0,
     Math.min(STOP_CONFIRM_MS, context.remainingYieldMs() - WAIT_MARGIN_MS),
   );
-  const stopped = await waitForIdle(task, timeoutMs);
+  const stopped = await waitForIdle(
+    context.services.workspace,
+    task,
+    timeoutMs,
+  );
   if (!stopped) {
-    wakeChatOnceStopped(task, getWorkspaceActorRef());
+    wakeChatOnceStopped(task, context.services);
   }
   const head = stopped
     ? `Stopped ${task.handle}. Its turn ended where it was; \`instrument task send\` gives it the next thing to do.\n`
     : `Told ${task.handle} to stop; it is still ending, and you will be told when it has.\n`;
-  return `${head}${await leftBehind(task)}`;
+  return `${head}${await leftBehind(task, context)}`;
 }
 
 /** The most a stopped task's last words take in the result. */
@@ -289,11 +296,14 @@ const LAST_WORDS_MAX_LENGTH = 1500;
  * finish follows: what it last said, which may already hold what it found,
  * and the pages it left open, which a result or a sign-in may be on.
  */
-async function leftBehind(task: ChatTask): Promise<string> {
+async function leftBehind(
+  task: ChatTask,
+  { services: { browser, tabHost } }: CapabilityContext,
+): Promise<string> {
   const ref = { chatId: task.chatId, sessionId: task.id };
   const [said, tabs] = await Promise.all([
     lastAssistantText(ref),
-    openTabsOf(ref),
+    openTabsOf({ ...ref, browser, tabHost }),
   ]);
   const words = said?.trim()
     ? `It last said:\n${cutText(
@@ -318,9 +328,13 @@ async function leftBehind(task: ChatTask): Promise<string> {
  * that does not answer is torn down a second later, so a few seconds is
  * enough for anything but a store write that hangs.
  */
-async function waitForIdle(task: ChatTask, timeoutMs: number) {
+async function waitForIdle(
+  workspace: Workspace,
+  task: ChatTask,
+  timeoutMs: number,
+) {
   const deadline = Date.now() + timeoutMs;
-  while (isWorking(task.chatId, task.id)) {
+  while (isWorking(workspace, task.chatId, task.id)) {
     if (Date.now() >= deadline) {
       return false;
     }

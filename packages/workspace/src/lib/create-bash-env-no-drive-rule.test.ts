@@ -11,13 +11,14 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceLayout } from "./workspace-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 /**
  * A chat whose rules hold a folder spelled without a drive (`/tmp`), which
- * the path schema takes on every platform and a workspace config or a
+ * the path schema takes on every platform and the workspace's places or a
  * hand-edited settings file can carry. The rules resolve every path they
  * compare, and Windows resolves one that names no drive against the working
  * directory, which just-bash blocks while a command runs: with the rules
@@ -34,6 +35,7 @@ let devicesDir: string;
 
 async function run(command: string) {
   const bash = await createBashEnv({
+    services: createMockServices(NO_APP),
     sessionId: StoreId.newSessionId(),
     chatId,
   });
@@ -47,8 +49,7 @@ beforeEach(async () => {
   const rootDir = path.join(tmpDir, "workspace");
   const machineDir = path.join(tmpDir, "machine");
   createMockChatConfig(ChatIdSchema.parse("seed"), { model, unplaced: true });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     tempFolders: [AbsolutePathSchema.parse("/tmp")],

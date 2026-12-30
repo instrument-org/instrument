@@ -14,14 +14,14 @@ import {
   type TranscriptFeed,
   type TranscriptFeedEvent,
 } from "../../lib/transcript/feed";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { llmRequestLogic } from "../../logic/llm-request";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { message } from "./message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 let dir = "";
 
@@ -89,10 +89,13 @@ async function replyFollowedByAReader() {
     provider: OUR_PROVIDER_CONFIG.type,
   });
   const sessionId = StoreId.newSessionId();
-  const chatId = createMockChatConfigForDir(path.join(dir, "chat"), {
-    aiSDKModel,
-    model,
-  });
+  const { chatId, services } = createMockChatConfigForDir(
+    path.join(dir, "chat"),
+    {
+      aiSDKModel,
+      model,
+    },
+  );
   await ChatWrites.startSession(chatId, {
     createdAt: new Date(),
     id: sessionId,
@@ -104,8 +107,11 @@ async function replyFollowedByAReader() {
     { id: chatId, sessionId },
     {
       context: {
-        workspaceConfig: getWorkspaceConfig(),
-        workspaceRef: { send: () => undefined } as unknown as WorkspaceActorRef,
+        hasStarted: true,
+        services: createMockServices({
+          ...services,
+          workspace: recordingWorkspace(),
+        }),
       },
       signal: reading.signal,
     },
@@ -143,6 +149,7 @@ async function replyFollowedByAReader() {
               chatId,
               model,
               self: { send: vi.fn() } as unknown as AnyActorRef,
+              services,
               sessionId,
               stepCount: 1,
             }),
@@ -231,7 +238,9 @@ it("hands a reader a reply's words as they arrive, and settles them in the same 
 
 it("says which message brought changed instructions as it is sent", async () => {
   const sessionId = StoreId.newSessionId();
-  const chatId = createMockChatConfigForDir(path.join(dir, "chat"));
+  const { chatId, services } = createMockChatConfigForDir(
+    path.join(dir, "chat"),
+  );
   await ChatWrites.startSession(chatId, {
     createdAt: new Date(),
     id: sessionId,
@@ -270,8 +279,11 @@ it("says which message brought changed instructions as it is sent", async () => 
     { id: chatId, sessionId },
     {
       context: {
-        workspaceConfig: getWorkspaceConfig(),
-        workspaceRef: { send: () => undefined } as unknown as WorkspaceActorRef,
+        hasStarted: true,
+        services: createMockServices({
+          ...services,
+          workspace: recordingWorkspace(),
+        }),
       },
       signal: reading.signal,
     },

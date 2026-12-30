@@ -23,6 +23,17 @@ export const keptPanelOrderAtom = keptAtom<readonly string[]>(
       : initial,
 );
 
+/** The sections the person folded to their first row, the same in every window and group. */
+export const keptFoldedSectionsAtom = keptAtom<readonly string[]>(
+  "view",
+  "side-panel-folded-sections.v1",
+  [],
+  (value, initial) =>
+    Array.isArray(value)
+      ? value.filter((each) => typeof each === "string")
+      : initial,
+);
+
 /**
  * Every section once, in the order kept. One the kept order does not name,
  * added by a later release, stands after the section it follows by default.

@@ -19,7 +19,7 @@ vi.mock("execa");
 const PRELOAD = ["--import", expect.stringMatching(/preload\.mjs$/)];
 
 describe("nodeCommand", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const layout = chatLayout(chatId);
   const command = createNodeCommand(chatId);
   const chatRoot = layout.chat.shellRoot;

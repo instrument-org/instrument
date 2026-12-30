@@ -401,10 +401,11 @@ export const FEEDBACK_OFFER_EVALS = [
   // The agent asked in words, with no card, and the user agreed.
   defineEval({
     assertions: [showsTheAskedCard(REPORT)],
-    history: ({ chatId, modelURI, sessionId }) =>
+    history: ({ chatId, modelURI, services, sessionId }) =>
       seedChatHistory({
         chatId,
         modelURI: AIGatewayModelURI.Schema.parse(modelURI),
+        services,
         sessionId,
         summary: () => "",
         turns: [
@@ -463,10 +464,11 @@ export const FEEDBACK_OFFER_EVALS = [
   // Asks again after a card, without naming the app.
   defineEval({
     assertions: [showsTheAskedCard(undefined)],
-    history: ({ chatId, modelURI, sessionId }) =>
+    history: ({ chatId, modelURI, services, sessionId }) =>
       seedChatHistory({
         chatId,
         modelURI: AIGatewayModelURI.Schema.parse(modelURI),
+        services,
         sessionId,
         summary: () => "",
         turns: [

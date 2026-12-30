@@ -1,4 +1,7 @@
-import { readActionsNewestFirst } from "@instrument-org/workspace/electron";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { z } from "zod";
 
@@ -21,12 +24,14 @@ const list = base
   .handler(async ({ input }) => {
     const until = input.until ?? Date.now();
     const skip = input.cursor ?? 0;
-    const { actions, more } = await readActionsNewestFirst({
-      limit: input.limit,
-      since: input.since,
-      skip,
-      until,
-    });
+    const { actions, more } = await againOnNextRun(() =>
+      hostClient().internal.activity.readActionsNewestFirst({
+        limit: input.limit,
+        since: input.since,
+        skip,
+        until,
+      }),
+    );
     return { actions, next: more ? skip + actions.length : null, until };
   });
 

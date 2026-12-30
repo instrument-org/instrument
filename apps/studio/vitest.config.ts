@@ -36,7 +36,7 @@ const changedByLanding = new Set(
 // Match the build-time globals declared by the workspace package
 // (see packages/workspace/src/lib/agent-browser.ts and friends). Without
 // these defines, importing anything that transitively touches those modules
-// (e.g. `@instrument-org/workspace/electron`) blows up at module init in
+// (e.g. `@instrument-org/workspace/programs`) blows up at module init in
 // the test runner.
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
@@ -54,6 +54,9 @@ const GLOBAL_DEFINES = {
   __DARKLINE_DIR__: path.resolve(__dirname, "resources/darkline"),
   __DATA_TOOLS_DIR__: path.resolve(__dirname, "resources/data-tools"),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
+  __PDFIUM_WASM_PATH__: workspacePkgRequire.resolve(
+    "@embedpdf/pdfium/pdfium.wasm",
+  ),
   __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
 } as const;
 

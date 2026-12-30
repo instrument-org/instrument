@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { type Tab, type TabId } from "@/shared/tabs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -862,6 +862,77 @@ describe("a tab group's tab", () => {
   });
 });
 
+describe("what the window under it lands itself", () => {
+  const OVER_PAGE = { x: 1600, y: 600 };
+  const link = {
+    bookmark: "b1",
+    id: "tab_link",
+    kind: "link" as const,
+    title: "Menu",
+    url: "https://example.com/menu",
+  };
+  const groupTab = () => ({ ...moving([], []), isGroupTab: true });
+  const bookmark = () => ({
+    ...moving([], []),
+    isGroupTab: true,
+    link,
+    tab: asTab("tab_link"),
+  });
+
+  it("is told to land a tab it keeps as a bookmark, and the tab goes nowhere", async () => {
+    press(groupTab());
+    moveTo(OVER_PAGE);
+    placeGroupTabCarry(3, { kind: "here" });
+    const end = await letGo();
+
+    expect(end).toEqual({ kind: "none" });
+    expect(viewKindsOf(3).slice(-2)).toEqual(["letGo", "row"]);
+    expect(state.sent).toEqual([]);
+    expect(other.focused).toBe(0);
+  });
+
+  it("puts back a window that came along with its only tab", async () => {
+    press(groupTab(), true);
+    moveTo(OVER_PAGE);
+    placeGroupTabCarry(3, { kind: "here" });
+    await letGo();
+
+    expect(from.bounds).toEqual(BOUNDS);
+    expect(from.opacity).toBe(1);
+    expect(closeEmptiedWindow).not.toHaveBeenCalled();
+  });
+
+  it("is told of a link whole, which takes no spare and no picture, and comes forward for it", async () => {
+    state.spare = null;
+    press(bookmark());
+    expect(noteTabCarry({ ...IN_THE_OPEN, isOffRow: true })).toEqual({
+      isOverAnother: false,
+    });
+    moveTo(OVER_PAGE);
+    expect(noteTabCarry({ ...OVER_PAGE, isOffRow: true })).toEqual({
+      isOverAnother: true,
+    });
+    expect(lastViewOf(3)).toMatchObject({ kind: "incoming", link });
+    placeGroupTabCarry(3, { kind: "here" });
+    const end = await letGo();
+
+    expect(end).toEqual({ kind: "landed" });
+    expect(viewKindsOf(3).slice(-2)).toEqual(["letGo", "row"]);
+    expect(other.focused).toBe(1);
+    expect(openTabPicture).not.toHaveBeenCalled();
+    expect(state.taken).toBe(0);
+  });
+
+  it("is never told of a link let go in the open, which opens no window", async () => {
+    press(bookmark());
+    moveTo(IN_THE_OPEN);
+    expect(await letGo()).toEqual({ kind: "none" });
+    expect(viewKindsOf(3)).toEqual([]);
+    expect(adoptSpareWindow).not.toHaveBeenCalled();
+    expect(state.taken).toBe(0);
+  });
+});
+
 describe("a tab whose page another window shows", () => {
   it("opens fresh and leaves that page where it is, however used", async () => {
     state.usedPages = new Set(["own-page"]);
@@ -1112,7 +1183,7 @@ describe("the picture", () => {
       pointInTab: 30,
       webContentsId: 1,
     });
-    expect(openTabPicture).toHaveBeenCalledWith(from, pageArea);
+    expect(openTabPicture).toHaveBeenCalledWith(from, pageArea, undefined);
   });
 
   it("grows into the pressed window when that is what leaves", async () => {
@@ -1370,6 +1441,25 @@ describe("a tab moved from a menu", () => {
     ).resolves.toEqual({ kind: "takesStrip" });
     expect(tabsOf("from")).toEqual(["x", "a"]);
     expect(closeEmptiedWindow).toHaveBeenCalledWith(other);
+  });
+
+  it("leaves its strip settled when that window closes before the spare is up", async () => {
+    const spare = openedOnlyNow();
+    const moved = moveTabNow({
+      isOnlyTab: false,
+      moving: withUsedPage(),
+      to: { id: "other", kind: "window" },
+      webContentsId: 1,
+    }).catch(() => undefined);
+    other.destroyed = true;
+    other.isFullScreen = () => {
+      throw new Error("Object has been destroyed");
+    };
+    spare.comeUp();
+    await settle();
+    await moved;
+
+    expect(lastViewOf(1)?.kind).toBe("row");
   });
 
   it("does nothing where that window has gone", async () => {

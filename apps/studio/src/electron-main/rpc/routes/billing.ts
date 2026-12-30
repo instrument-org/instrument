@@ -1,9 +1,6 @@
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import { waitOnPlans } from "@/electron-main/auth/website-wait";
-import {
-  onBillingStatus,
-  readBillingStatus,
-} from "@/electron-main/lib/billing-status";
+import { readBillingStatus } from "@/electron-main/lib/billing-status";
 import {
   heldBackBillingPageUrl,
   openBillingWebsite,
@@ -12,10 +9,7 @@ import {
   lastPlatformRefusal,
   recordPlatformRefusal,
 } from "@/electron-main/lib/platform-refusals";
-import {
-  endDefaultModelStandIn,
-  setDefaultModel,
-} from "@/electron-main/lib/set-default-model";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import {
   platformApiBaseUrl,
   platformApiOrigin,
@@ -24,10 +18,8 @@ import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { authenticated, base, devOnly } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
-import { holdsBackModels } from "@/shared/billing-account";
-import { readPlatformRefusal } from "@instrument-org/ai-gateway";
+import { readPlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
 import { z } from "zod";
 
@@ -40,18 +32,7 @@ const live = {
   }),
 };
 
-onBillingStatus(({ account }) => {
-  endDefaultModelStandIn(account);
-});
-
-const status = authenticated.handler(async () => {
-  const read = await readBillingStatus();
-  // A plan or trial that landed since the sign-in, which stored no default.
-  if (!holdsBackModels(read.account) && getDefaultModelURI() === undefined) {
-    void setDefaultModel({ replacing: "nothing" });
-  }
-  return read;
-});
+const status = authenticated.handler(() => readBillingStatus());
 
 /**
  * Opens a page of the website in the system browser, signed in as this
@@ -130,7 +111,7 @@ const setDevToken = localDev
   .input(z.object({ token: z.string().min(1) }))
   .handler(async ({ input }) => {
     setSessionToken(platformApiOrigin(), input.token.trim());
-    await setDefaultModel({ replacing: "anything" });
+    await hostClient().internal.debug.replaceDefaultModel();
   });
 
 /**

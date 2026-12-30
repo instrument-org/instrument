@@ -3,6 +3,7 @@ import type { Protocol } from "devtools-protocol";
 import path from "node:path";
 
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
+import { watchBrowserEvents } from "../browser-events";
 import { makeFoldersFor, statReached } from "../reached-fs";
 import { type ReachedPath } from "../workspace-fs-layout";
 
@@ -44,7 +45,7 @@ export async function downloadInTab({
     finishMs: DOWNLOAD_FINISH_TIMEOUT_MS,
   },
 }: {
-  browser: Pick<BrowserConfig, "sendCommand" | "subscribeEvents">;
+  browser: Pick<BrowserConfig, "events" | "sendCommand">;
   /** Presses the element that starts the download. */
   click: () => Promise<CommandOutput>;
   /** Whether the agent asked for the CLI's `--json` output. */
@@ -165,7 +166,7 @@ type DownloadEnd =
  * it.
  */
 function watchDownload(
-  browser: Pick<BrowserConfig, "subscribeEvents">,
+  browser: Pick<BrowserConfig, "events">,
   targetId: BrowserTargetId,
 ) {
   let guid: string | undefined;
@@ -182,12 +183,11 @@ function watchDownload(
       wake();
     }
   };
-  const stop = browser.subscribeEvents(
-    targetId,
-    () => {
+  const stop = watchBrowserEvents(browser, targetId, {
+    onDetach: () => {
       settle({ kind: "closed" });
     },
-    (method, params, frameSession) => {
+    onEvent: (method, params, frameSession) => {
       if (frameSession !== undefined) {
         return;
       }
@@ -210,7 +210,7 @@ function watchDownload(
         settle({ kind: "canceled" });
       }
     },
-  );
+  });
 
   // Resolves when the download ends, or `kind` when `ms` pass first or the
   // wait is stopped. Wakes early when the download begins, for the caller to

@@ -87,6 +87,8 @@ export type FolderMenuActions = {
    * off, and the reason is said at the menu's foot.
    */
   kept?: string | undefined;
+  /** Puts it in the reply box of the chat beside the folder; left out where there is none, and for several. */
+  onAddToChat?: (() => void) | undefined;
   onCopy: () => void;
   onCopyPath: () => void;
   onCut: () => void;
@@ -114,6 +116,8 @@ export type FolderMenuActions = {
   /** Left out where there is no field to type a name in. */
   onRename?: () => void;
   onReveal: () => void;
+  /** Saves a copy of a file wherever the person picks; left out for a folder, a package and several. */
+  onSaveCopy?: (() => void) | undefined;
   /** A package (an app) gone into as the folder it is; left out for anything else. */
   onShowPackageContents?: (() => void) | undefined;
   onTrash: () => void;
@@ -325,6 +329,7 @@ export function FolderMenuItems({
   menuComponents,
   newFolderFirst = false,
   bookmark,
+  onAddToChat,
   onCopy,
   onCopyPath,
   onCut,
@@ -339,6 +344,7 @@ export function FolderMenuItems({
   onQuickLook,
   onRename,
   onReveal,
+  onSaveCopy,
   onShowPackageContents,
   onTrash,
   opensOutside,
@@ -395,6 +401,7 @@ export function FolderMenuItems({
   const one = !several;
   const surface: LinkSurface = {
     ...FILE_SURFACES.listing,
+    addsToChat: onAddToChat !== undefined,
     bookmarks:
       one && bookmark !== undefined && (bookmark.isKept ? "remove" : true),
     ...(one && favorite
@@ -406,6 +413,7 @@ export function FolderMenuItems({
       (file !== undefined && showOpen && !opensUnnamed && !opensOutside),
     packages: one && onShowPackageContents !== undefined,
     previews: one && onQuickLook !== undefined,
+    savesAs: onSaveCopy !== undefined,
     shares: isMacOS() && sharedPaths.length > 0,
     showsInFiles: one,
   };
@@ -415,6 +423,7 @@ export function FolderMenuItems({
       words: fileRowWords({ inFiles: true }),
     }),
     {
+      ...(onAddToChat ? { addToChat: { run: onAddToChat } } : {}),
       ...(one ? { copy: { run: onCopyPath } } : {}),
       copyItem: { run: onCopy },
       ...(keys.cut ? { cut: { run: onCut } } : {}),
@@ -431,6 +440,7 @@ export function FolderMenuItems({
       openWith: { run: () => {} },
       ...(onQuickLook ? { preview: { run: onQuickLook } } : {}),
       ...(onRename ? { rename: { run: onRename } } : {}),
+      ...(onSaveCopy ? { saveAs: { run: onSaveCopy } } : {}),
       share: {
         run: () => {
           void shareFiles(sharedPaths);

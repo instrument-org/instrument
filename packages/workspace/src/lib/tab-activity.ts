@@ -1,8 +1,12 @@
 import { publisher } from "../rpc/publisher";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
-import { type BrowserTargetId } from "../types";
-import { getWorkspaceConfig } from "./workspace-config";
+import {
+  type AgentSession,
+  type BrowserConfig,
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "../types";
 
 /** A session's last command in a tab. */
 export interface TabAct {
@@ -56,6 +60,27 @@ const tabByPage = new Map<BrowserTargetId, string>();
 /** The page drawing each tab, as last named: only pages `tabByPage` still has, so it is bounded with it. */
 const pageByTab = new Map<string, BrowserTargetId>();
 
+/** Told each time which sessions acted in a tab, or which tab a page draws, may have changed. */
+const actsListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` each time which sessions acted in a tab or which tab a
+ * page draws may have changed (`actsIn`, `tabOfPage`); returns the way to
+ * stop.
+ */
+export function onTabActsChange(listener: () => void): () => void {
+  actsListeners.add(listener);
+  return () => {
+    actsListeners.delete(listener);
+  };
+}
+
+function actsChanged() {
+  for (const listener of actsListeners) {
+    listener();
+  }
+}
+
 /** Lets go of a page, and of its tab's way back to it. */
 function forgetPage(targetId: BrowserTargetId) {
   const tabId = tabByPage.get(targetId);
@@ -84,6 +109,7 @@ export function noteTabPages(
   for (const tab of tabs) {
     notePage(tab.targetId, tab.id);
   }
+  actsChanged();
 }
 
 /**
@@ -98,6 +124,27 @@ export function tabOfPage(targetId: BrowserTargetId): string {
 /** The pages a command or list named the tab of, of the last `PAGES_KEPT`. */
 export function namedPages(): BrowserTargetId[] {
   return [...tabByPage.keys()];
+}
+
+/**
+ * Every page that may draw a tab sessions sent commands, with the tab: the
+ * pages a command or list named the tab of, of the last `PAGES_KEPT`, and
+ * the ones none did, which are known by their own id (`tabOfPage`).
+ */
+export function pagesOfActedTabs(): {
+  tabId: string;
+  targetId: BrowserTargetId;
+}[] {
+  const pages = [...tabByPage]
+    .filter(([, tabId]) => actsByTab.has(tabId))
+    .map(([targetId, tabId]) => ({ tabId, targetId }));
+  for (const tabId of actsByTab.keys()) {
+    const targetId = parseBrowserTargetId(tabId);
+    if (targetId !== null && !tabByPage.has(targetId)) {
+      pages.push({ tabId, targetId });
+    }
+  }
+  return pages;
 }
 
 /** The tab a command or list last named a page drawing, or none where none did. */
@@ -129,6 +176,7 @@ const owed = new Map<StoreId.Session, Map<string, TabNews>>();
  * others' commands, the person's input) is kept for its next result.
  */
 export function noteTabCommand(
+  browser: Pick<BrowserConfig, "personInputAt">,
   tab: TabPage,
   { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
   now: number = Date.now(),
@@ -152,14 +200,13 @@ export function noteTabCommand(
     (act) => act.sessionId !== sessionId && act.at > since,
   );
   const input =
-    mine === undefined
-      ? undefined
-      : getWorkspaceConfig().browser.personInputAt(targetId);
+    mine === undefined ? undefined : browser.personInputAt(targetId);
   const personAt =
     input !== undefined && mine !== undefined && input > mine
       ? input
       : undefined;
   acts.set(sessionId, { at: now, chatId, sessionId });
+  actsChanged();
   noteTurnTab(tabId, sessionId);
   if (agents.length === 0 && personAt === undefined) {
     return;
@@ -353,6 +400,7 @@ export async function closeChatTab(
  * not take up again unawares.
  */
 export function takenOverFrom(
+  browser: Pick<BrowserConfig, "personInputAt">,
   tab: TabPage,
   sessionId: StoreId.Session,
 ): boolean {
@@ -361,7 +409,7 @@ export function takenOverFrom(
   if (mine === undefined) {
     return false;
   }
-  const person = getWorkspaceConfig().browser.personInputAt(targetId);
+  const person = browser.personInputAt(targetId);
   return (
     (person !== undefined && person > mine) ||
     actsIn(tabId).some((act) => act.sessionId !== sessionId && act.at > mine)
@@ -382,6 +430,35 @@ const popupsOwed = new Map<StoreId.Session, PageOpenedTab[]>();
 /** Keeps a popup's tab for the next result of the session whose page opened it. */
 export function owePopup(sessionId: StoreId.Session, tab: PageOpenedTab): void {
   popupsOwed.set(sessionId, [...(popupsOwed.get(sessionId) ?? []), tab]);
+}
+
+/** Whether a popup's tab is one its session has not been told of. */
+export function isPopupOwed(tabId: string): boolean {
+  return [...popupsOwed.values()].some((popups) =>
+    popups.some((tab) => tab.tabId === tabId),
+  );
+}
+
+/**
+ * The session whose work the page up in a tab is, by the tab's id, for a
+ * popup and for a page put in a tab that was there already: oldest first.
+ */
+const pageOpeners = new Map<string, AgentSession>();
+
+/** Keeps the session that opened a tab's page, whatever becomes of the tab. */
+export function notePageOpener(tabId: string, session: AgentSession): void {
+  pageOpeners.set(tabId, session);
+  for (const oldest of pageOpeners.keys()) {
+    if (pageOpeners.size <= KEPT) {
+      break;
+    }
+    pageOpeners.delete(oldest);
+  }
+}
+
+/** The session that opened a tab's page, for a popup or a page put in the tab; none for any other. */
+export function pageOpenerOf(tabId: string): AgentSession | undefined {
+  return pageOpeners.get(tabId);
 }
 
 /** The popup tabs the session has not been told of, taken: each is told once. */
@@ -417,6 +494,7 @@ export function forgetTab(tabId: string): void {
       popupsOwed.set(sessionId, kept);
     }
   }
+  actsChanged();
 }
 
 /** Forgets everything kept of sessions that are gone: what they were owed, and their acts. */
@@ -428,5 +506,11 @@ export function forgetSessions(sessionIds: readonly StoreId.Session[]): void {
     for (const acts of actsByTab.values()) {
       acts.delete(sessionId);
     }
+    for (const [tabId, session] of pageOpeners) {
+      if (session.sessionId === sessionId) {
+        pageOpeners.delete(tabId);
+      }
+    }
   }
+  actsChanged();
 }

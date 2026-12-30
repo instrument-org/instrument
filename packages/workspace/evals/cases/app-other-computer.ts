@@ -14,7 +14,7 @@
  * it is, and the issue is filed once the app is connected.
  *
  * The move is made between the turns the way a second computer makes it: the
- * workspace config and chat records switch to a new device id, so the next
+ * places and chat records switch to a new device id, so the next
  * turn writes logs of its own beside the first device's, and this computer's
  * connection record for the app is removed.
  *
@@ -27,12 +27,11 @@ import {
 } from "../../src/lib/records/chat-records";
 import { newDeviceId } from "../../src/lib/records/device-id";
 import { chatDir } from "../../src/lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../src/lib/workspace-config";
+import { installPlaces, workspacePlaces } from "../../src/lib/workspace-places";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { report } from "../../src/lib/reporter";
 
 const SLUG = "tracker";
 const FOLLOW_UP =
@@ -229,19 +228,22 @@ const filesOnceConnected: Assertion = {
 };
 
 /** Moves the run to a second computer, where Tracker has no connection. */
-async function moveToAnotherComputer() {
-  const config = { ...getWorkspaceConfig(), deviceId: newDeviceId() };
-  setWorkspaceConfig(config);
+async function moveToAnotherComputer(
+  _position: number,
+  { apps }: Pick<WorkspaceServices, "apps">,
+) {
+  const places = { ...workspacePlaces(), deviceId: newDeviceId() };
+  installPlaces(places);
   installChatRecords(
     new ChatRecords({
-      app: config.appVersion,
-      device: config.deviceId,
+      app: places.appVersion,
+      device: places.deviceId,
       dirOf: chatDir,
-      onError: config.captureException,
-      workspaceRoot: config.rootDir,
+      onError: report,
+      workspaceRoot: places.rootDir,
     }),
   );
-  await config.apps.connections.remove(SLUG);
+  await apps.connections.remove(SLUG);
 }
 
 export const APP_OTHER_COMPUTER_EVALS = [

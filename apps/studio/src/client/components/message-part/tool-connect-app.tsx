@@ -7,6 +7,7 @@ import {
   ChatBoxLine,
 } from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   findApp,
@@ -23,6 +24,8 @@ import {
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
 import {
+  askedAppNames,
+  askedAppRow,
   askedOnCard,
   type CardRow,
   type ConnectAppResult,
@@ -31,13 +34,16 @@ import {
   isSameRow,
   type SessionMessagePart,
   type SignInAsk,
+  splitWay,
 } from "@instrument-org/workspace/client";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { unique } from "radashi";
 import { useContext } from "react";
 
 import { ToolCardSection } from "./tool-card";
-import { appNamesOf, furtherWords } from "./further-connection";
+import { useAskedApps } from "./asked-apps";
+import { furtherWords } from "./further-connection";
 import { keyToSend } from "./key-address-row";
 import { ConnectAppCard, ConnectedLine } from "./tool-connect-app-card";
 
@@ -54,6 +60,7 @@ type ConnectAppPart = Extract<
  * the credential.
  */
 export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
+  const names = useAskedApps();
   const chatId = useContext(WindowContext)?.chatId;
   // The sign-in this call put up, still up or not, which says the computer
   // that asked: signing in happens there alone, where its sign-ins and keys
@@ -132,7 +139,7 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
           >
             {result.state === "failure"
               ? result.message
-              : `${result.name} is already connected.`}
+              : `${names.said(result)} is already connected.`}
           </p>
         ))}
       </ToolCardSection>
@@ -147,7 +154,7 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
  * answered, only a line for each connected one is left.
  */
 function RemoteSignInCard({
-  ask,
+  ask: written,
   chatId,
   reason,
   rows,
@@ -159,23 +166,29 @@ function RemoteSignInCard({
   rows: CardRow[];
 }) {
   const drawn = useAppsBySlug();
+  const names = useAskedApps();
+  const ask = {
+    ...written,
+    apps: written.apps.map((app) => ({ ...app, name: names.nameOf(app) })),
+  };
   const [only] = ask.apps;
   const row = rows.find((each) => only !== undefined && isSameRow(each, only));
   // An app moved to the web signs in there, as the asking computer reads it
   // from the app's folder, which syncs.
   const listed = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   ).data;
   const onWeb =
     listed?.apps.find((entry) => entry.slug === only?.slug)?.type === "web";
   const kind = onWeb ? "web" : (row?.kind ?? "sign-in");
-  const appNames = appNamesOf(
-    ask.apps.filter((app) => app.hosts === undefined),
-  );
+  const askedApps = ask.apps
+    .filter((app) => app.hosts === undefined)
+    .map(names.asked);
+  const appNames = askedAppNames(askedApps);
   const wordsOf = (app: (typeof ask.apps)[number]) => {
     const asked = rows.find((each) => isSameRow(each, app));
     return app.hosts === undefined && asked !== undefined
-      ? furtherWords(asked, findApp(listed, app.slug))
+      ? furtherWords({ ...asked, name: app.name }, findApp(listed, app.slug))
       : undefined;
   };
   const keyOf = (app: (typeof ask.apps)[number]) =>
@@ -194,15 +207,17 @@ function RemoteSignInCard({
   const alone =
     ask.apps.length === 1 && only?.plan === undefined ? only : undefined;
   const markOf = (slug: string) => (
-    <AppIcon
-      className="size-4.5"
-      icon={drawn.get(slug)?.icon}
-      name={ask.apps.find((app) => app.slug === slug)?.name}
-      site={
-        drawn.get(slug)?.site ?? rows.find((each) => each.slug === slug)?.site
-      }
-      size="sm"
-    />
+    <AccountIcon face={drawn.get(slug)?.face}>
+      <AppIcon
+        className="size-4.5"
+        icon={drawn.get(slug)?.icon}
+        name={ask.apps.find((app) => app.slug === slug)?.name}
+        site={
+          drawn.get(slug)?.site ?? rows.find((each) => each.slug === slug)?.site
+        }
+        size="sm"
+      />
+    </AccountIcon>
   );
   if (
     !ask.live &&
@@ -217,22 +232,24 @@ function RemoteSignInCard({
         return (
           <ConnectedLine
             icon={
-              <AppIcon
-                icon={drawn.get(app.slug)?.icon}
-                name={app.name}
-                site={
-                  drawn.get(app.slug)?.site ??
-                  rows.find((each) => each.slug === app.slug)?.site
-                }
-                size="sm"
-              />
+              <AccountIcon face={drawn.get(app.slug)?.face}>
+                <AppIcon
+                  icon={drawn.get(app.slug)?.icon}
+                  name={app.name}
+                  site={
+                    drawn.get(app.slug)?.site ??
+                    rows.find((each) => each.slug === app.slug)?.site
+                  }
+                  size="sm"
+                />
+              </AccountIcon>
             }
             key={[app.slug, ...(app.hosts ?? [])].join(" ")}
             line={
               key
                 ? keyMayGoLine(key)
                 : (wordsOf(app)?.added ??
-                  `Connected ${app.plan === undefined ? app.name : "your Grok subscription"}`)
+                  `Connected ${app.plan === undefined ? names.said(app) : "your Grok subscription"}`)
             }
           />
         );
@@ -248,10 +265,10 @@ function RemoteSignInCard({
           ) : appNames.length === 0 ? (
             SEND_KEYS_TITLE
           ) : ask.apps.length > 1 ? (
-            `Connect ${appNames.length === 1 ? (appNames[0] ?? "the app") : `${appNames.length} apps`}`
+            `Connect ${appNames.length === 1 ? (appNames[0] ?? "the app") : `${unique(askedApps.map(({ slug }) => splitWay(slug).app)).length} apps`}`
           ) : only?.plan === undefined ? (
             ((only && wordsOf(only)?.ask) ??
-            connectTitle(kind, only?.name ?? "the app", ask.computer))
+            connectTitle(kind, appNames[0] ?? "the app", ask.computer))
           ) : (
             "Connect your Grok subscription"
           )
@@ -278,7 +295,10 @@ function RemoteSignInCard({
                     key ? "wrap-anywhere" : "truncate",
                   )}
                 >
-                  {key ? sendKeyRow(key) : (wordsOf(app)?.row ?? app.name)}
+                  {key
+                    ? sendKeyRow(key)
+                    : (wordsOf(app)?.row ??
+                      askedAppRow(names.asked(app), askedApps))}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {remoteRowLine(app)}
@@ -317,6 +337,11 @@ function RemoteSignInCard({
   );
 }
 
+/** A phrase to open a title with: "Another Mercury account". An app's own name stays as it is. */
+function capitalized(name: string): string {
+  return name.replace(/^another /, "Another ");
+}
+
 /** A one-app card's title, the same on every computer: what the app needs. */
 function connectTitle(
   kind: Extract<ConnectAppResult, { state: "asked" }>["kind"],
@@ -331,10 +356,10 @@ function connectTitle(
       return `Sign in to ${name} on the web`;
     }
     case "key": {
-      return `${name} needs a key`;
+      return `${capitalized(name)} needs a key`;
     }
     case "run": {
-      return `${name} runs on ${computer}`;
+      return `${capitalized(name)} runs on ${computer}`;
     }
     default: {
       return `Connect ${name}`;

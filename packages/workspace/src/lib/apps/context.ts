@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { APP_NAME } from "@instrument-org/shared";
 
 import {
@@ -10,7 +11,6 @@ import {
   WEB_APPS_UNCHECKED,
 } from "../../model-text/commands/app-command";
 import { cloudFolders } from "../permissions/cloud-folders";
-import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { accountHere, accountLabel } from "./account";
 import { accountLooks } from "./account-look";
@@ -29,8 +29,8 @@ import {
   webSignInUnchecked,
 } from "./connection";
 import { connectedElsewhere } from "./elsewhere";
+import { hasOwnAccount } from "./manifest";
 import { connectionsAsMacosSays } from "./mac-app";
-import { serviceNamesAccount } from "./service-siblings";
 import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
@@ -47,6 +47,7 @@ import {
   waysByApp,
   withWays,
 } from "./store";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -57,20 +58,25 @@ import {
  * otherwise send every guide on every request. What changes after this arrives
  * as app events on later turns; `instrument app list` is the ground truth.
  */
-export async function buildAppsContextText(): Promise<string> {
-  const { apps: config } = getWorkspaceConfig();
-  const { apps, invalid } = await listApps();
-  const everyWay = await withWays(apps);
+export async function buildAppsContextText({
+  apps,
+  models,
+}: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
+  models: Pick<ModelAccess, "getAIProviderConfigs">;
+}): Promise<string> {
+  const { apps: present, invalid } = await listApps();
+  const everyWay = await withWays(present);
   const connections = await connectionsAsMacosSays(
     everyWay,
-    await config.connections.list(),
+    await apps.connections.list(),
   );
-  const elsewhere = await connectedElsewhere(apps);
+  const elsewhere = await connectedElsewhere(present);
   const googleAccounts = googleAccountsHere(everyWay, connections);
   const waysOf = waysByApp(everyWay);
-  const looks = await accountLooks(apps);
+  const looks = await accountLooks(apps, present);
 
-  const rows = apps.map((app) => {
+  const rows = present.map((app) => {
     const ways = waysOf.get(app.slug) ?? [];
     // With further ways, each connection says what it is on and as whom.
     const account =
@@ -80,22 +86,22 @@ export async function buildAppsContextText(): Promise<string> {
         ? ""
         : `, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? commandHere(app.manifest.command) : app.manifest.type}`;
     const called = looks.get(app.slug)?.name;
-    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, nextSteps: false, ways })}`;
+    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, models, nextSteps: false, ways })}`;
   });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
   }
   // Said once under the list, however many web apps it marks.
-  const webUnnamed = apps.some(
+  const webUnnamed = present.some(
     (app) =>
       app.manifest.type === "web" && accountUnnamed(app, connections[app.slug]),
   );
-  const googleListed = apps.some(
+  const googleListed = present.some(
     (app) => googleAccountsClause(app, googleAccounts) !== "",
   );
   // What a web app not checked here may mean, said once for every row
   // marked so.
-  const webUnchecked = apps.some(
+  const webUnchecked = present.some(
     (app) =>
       app.manifest.type === "web" && webSignInUnchecked(connections[app.slug]),
   );
@@ -112,7 +118,7 @@ export async function buildAppsContextText(): Promise<string> {
   const websites = catalog.filter(isWebsiteEntry).length;
 
   const services = new Map(
-    apps.map((app) => [
+    present.map((app) => [
       catalogEntryForApp(app.slug, app.manifest)?.slug,
       app.slug,
     ]),
@@ -124,14 +130,14 @@ export async function buildAppsContextText(): Promise<string> {
       : [];
   });
 
-  const installed = await installedNotConnected(apps);
+  const installed = await installedNotConnected(present);
   const toSetUp = toSetUpText(await listServicesToSetUp());
 
   const lines = [
     rows.length > 0
       ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnchecked ? `\n${WEB_APPS_UNCHECKED}` : ""}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${googleAccountsLine(googleAccounts)}` : ""}${folders.length > 0 ? `\n${cloudFoldersHere(folders)}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
-    `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows ${directServices} services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
+    `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows ${directServices} services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(present)}`,
     ...(installed.length > 0
       ? [
           `Installed on this computer and not connected: ${installed.map((entry) => `${entry.name} (${entry.slug})`).join(", ")}. The directory reaches each through the app itself. For work in one, look it up (\`${APP_COMMAND.name} catalog <id>\`) and connect it before looking for its files on disk.`,
@@ -240,7 +246,7 @@ export function accountUnnamed(
   connection: AppConnection | undefined,
 ): boolean {
   return (
-    (app.manifest.type === "web" || serviceNamesAccount(app.manifest)) &&
+    hasOwnAccount(app.manifest) &&
     accountHere(app, connection) === undefined &&
     isConnected(connection, app.manifestHash)
   );
@@ -315,9 +321,14 @@ function appStanding(
   app: AppInfo,
   connection: AppConnection | undefined,
   {
+    models,
     nextSteps = true,
     noSignInAt,
-  }: { nextSteps?: boolean; noSignInAt?: string } = {},
+  }: {
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+    nextSteps?: boolean;
+    noSignInAt?: string;
+  },
 ): string {
   const { manifest } = app;
   const standing = describeConnection(connection, app.manifestHash, {
@@ -332,7 +343,7 @@ function appStanding(
   if (!isXApp(manifest) || manifest.type !== "web") {
     return standing;
   }
-  const plan = grokPlanSignedIn()
+  const plan = grokPlanSignedIn(models)
     ? "signed in"
     : "not signed in on this computer";
   return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
@@ -349,18 +360,21 @@ export function standingWithWays(
   {
     connections,
     elsewhere,
+    models,
     nextSteps = true,
     noSignInAt,
     ways,
   }: {
     connections: Record<string, AppConnection>;
     elsewhere: Map<string, string>;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
     nextSteps?: boolean;
     noSignInAt?: string;
     ways: readonly AppInfo[];
   },
 ): string {
   const standing = appStanding(app, connections[app.slug], {
+    models,
     nextSteps,
     noSignInAt,
   });
@@ -374,7 +388,7 @@ export function standingWithWays(
       said: [
         each === app
           ? standing
-          : appStanding(each, connections[each.slug], { nextSteps }),
+          : appStanding(each, connections[each.slug], { models, nextSteps }),
         accountNote(each, connections[each.slug]),
         connectedOnAnother(each, connections, elsewhere),
       ].filter((words) => words !== undefined),

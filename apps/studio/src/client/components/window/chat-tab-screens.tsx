@@ -1,4 +1,5 @@
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
+import { wakeOnly } from "@/client/lib/wake-only-areas";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { BrowserBesideButton } from "./browser-beside-button";
@@ -28,7 +29,7 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
   return (
     <div className="absolute inset-0 flex flex-col">
       <ChatTabHead chatId={chatId} key={chatId} />
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1" ref={wakeOnly}>
         <ChatOpening key={chatId}>
           <ChatScreen
             chatId={chatId}
@@ -73,9 +74,6 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onArchived={() => {
         groupTab?.close();
       }}
-      onDeleted={() => {
-        groupTab?.close();
-      }}
       onNewProject={(name) => {
         shell.onNewProject(chatId, name);
       }}
@@ -108,7 +106,7 @@ export function GroupNewChatScreen({
   const group = groupTab?.group;
   const hasKeyboard = groupTab?.hasKeyboard ?? true;
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div className="absolute inset-0 flex flex-col" ref={wakeOnly}>
       <NewChatView
         draftId={draftId}
         ensureGroup={() => group ?? ""}

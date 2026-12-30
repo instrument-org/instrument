@@ -1,35 +1,17 @@
 import { forgetClosedPictures } from "@/electron-main/windows/closed-pictures";
-import {
-  allowProgramsWithoutSandbox,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { showAgentCompletionTestNotification } from "@/electron-main/lib/agent-completion-notifications";
 import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import {
-  effectiveDefaultModelURI,
-  saveDefaultModelAsPerson,
-  storedDefaultModelURI,
-} from "@/electron-main/lib/set-default-model";
-import {
-  effectiveImageModelURI,
-  saveImageModelAsPerson,
-} from "@/electron-main/lib/image-model";
-import {
-  effectiveVideoModelURI,
-  saveVideoModelAsPerson,
-} from "@/electron-main/lib/video-model";
-import { getImageModelURI } from "@/electron-main/stores/workspace/image-model";
-import { getVideoModelURI } from "@/electron-main/stores/workspace/video-model";
-import { MediaModelResetSchema } from "@/shared/media-model";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { isNewerVersion } from "@/electron-main/lib/update-status";
-import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
+import { chooseOpenAtLogin } from "@/electron-main/tray/keeps-running";
+import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   buildDefaultPlatformApiBaseUrl,
@@ -62,19 +44,25 @@ import {
   platformApiServerLabel,
   resolvePlatformApiBaseUrl,
 } from "@/shared/platform-api-server";
-import {
-  AIGatewayModelURI,
-  ModelChoiceSchema,
-} from "@instrument-org/ai-gateway";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import { call, eventIterator } from "@orpc/server";
+import { call } from "@orpc/server";
 import { app } from "electron";
 import { z } from "zod";
 
-/** Both halves, as one settings screen reads them. */
-const PreferencesSchema = WorkspacePreferencesSchema.extend(
-  MachinePreferencesSchema.shape,
-).extend({ lastUpdateCheck: z.number().optional() });
+/**
+ * Both halves, as one settings screen reads them, but for the ones the
+ * workspace has, whose values here are what a build from before that reads:
+ * the default model (`workspace.models.live`) and whether chats suggest the
+ * next message (`workspace.settings.live.suggestNextMessage`).
+ */
+const PreferencesSchema = WorkspacePreferencesSchema.omit({
+  defaultModelChoice: true,
+  defaultModelStandsInFor: true,
+  defaultModelURI: true,
+  suggestNextMessage: true,
+})
+  .extend(MachinePreferencesSchema.shape)
+  .extend({ lastUpdateCheck: z.number().optional() });
 
 function getPreferencesData(): z.output<typeof PreferencesSchema> {
   return {
@@ -172,7 +160,6 @@ const setRunProgramsWithoutSandbox = base
   .input(z.object({ enabled: z.boolean() }))
   .handler(({ input }) => {
     getMachinePreferences().set("runProgramsWithoutSandbox", input.enabled);
-    allowProgramsWithoutSandbox(input.enabled);
     publisher.publish("notices.updated", null);
   });
 
@@ -231,7 +218,7 @@ const setOpenAtLogin = base
   .input(z.object({ enabled: z.boolean() }))
   .output(z.boolean())
   .handler(async ({ input }) => {
-    await setOpensAtLogin(input.enabled);
+    await chooseOpenAtLogin(input.enabled);
     return opensAtLogin();
   });
 
@@ -239,12 +226,6 @@ const setOpenAtLogin = base
 const setOpenAtLoginOffered = base.handler(() => {
   getMachinePreferences().set("openAtLoginOffered", true);
 });
-
-const setSuggestNextMessage = base
-  .input(z.object({ enabled: z.boolean() }))
-  .handler(({ input }) => {
-    getWorkspacePreferences().set("suggestNextMessage", input.enabled);
-  });
 
 /** Whether a banner over a service's web app offers to connect it. */
 const setSuggestApps = base
@@ -361,7 +342,7 @@ const setPlatformApiServer = devOnly
       offersAnyPlatformApiServer(APP_FLAVOR);
     if (!offered) {
       throw errors.UNAUTHORIZED({
-        message: "This build talks to production or staging only",
+        message: "This build connects to production or staging only",
       });
     }
     const choose = () => {
@@ -422,151 +403,11 @@ const getAppVersion = base.handler(() => {
   return { version: app.getVersion() };
 });
 
-const setDefaultModelURI = base
-  .input(
-    z.object({
-      /** What was chosen for it, for the next new chat to open with. */
-      choice: ModelChoiceSchema.optional(),
-      modelURI: AIGatewayModelURI.Schema,
-      /** The Instrument model this one stands in for until a plan starts. */
-      standsInFor: AIGatewayModelURI.Schema.optional(),
-    }),
-  )
-  .handler(async ({ input }) => {
-    const changed = await saveDefaultModelAsPerson(input.modelURI, {
-      standsInFor: input.standsInFor,
-    });
-    const preferencesStore = getWorkspacePreferences();
-    if (input.choice) {
-      preferencesStore.set("defaultModelChoice", input.choice);
-    } else {
-      preferencesStore.delete("defaultModelChoice");
-    }
-    // Every message sent from a new chat, and every pick in a chat's model
-    // picker, saves its model here; the action log keeps only a save that
-    // changed it.
-    return { changed };
-  });
-
-/**
- * Saves the image model the person picked in Settings, the one every chat
- * makes images with, and answers whether that changed it.
- */
-const setImageModelURI = base
-  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
-  .handler(({ input }) => ({
-    changed: saveImageModelAsPerson(input.modelURI),
-  }));
-
-/** The same for the video model. */
-const setVideoModelURI = base
-  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
-  .handler(({ input }) => ({
-    changed: saveVideoModelAsPerson(input.modelURI),
-  }));
-
-/** The streams of one media model setting, the image model's or the video model's. */
-function mediaModelLive({
-  effectiveURI,
-  storedURI,
-  topic,
-}: {
-  effectiveURI: () => AIGatewayModelURI.Type | undefined;
-  storedURI: () => AIGatewayModelURI.Type | undefined;
-  topic: "image-model" | "video-model";
-}) {
-  return {
-    /**
-     * The model used: the stored one, or with none stored, the one the next
-     * use would store.
-     */
-    effective: base
-      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-      .handler(async function* ({ signal }) {
-        yield* liveRead({
-          changes: [
-            publisher.subscribe(`${topic}.updated`, { signal }),
-            publisher.subscribe("provider-config.updated", { signal }),
-            publisher.subscribe("session.apiBearerToken.updated", { signal }),
-          ],
-          read: () => Promise.resolve(effectiveURI()),
-        });
-      }),
-    /** Each time it is cleared with the connection it was on. */
-    reset: base
-      .output(eventIterator(MediaModelResetSchema))
-      .handler(async function* ({ signal }) {
-        yield* publisher.subscribe(`${topic}.reset`, { signal });
-      }),
-    /** The model with nothing standing in for one not stored. */
-    stored: base
-      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-      .handler(async function* ({ signal }) {
-        yield* liveRead({
-          changes: [publisher.subscribe(`${topic}.updated`, { signal })],
-          read: () => Promise.resolve(storedURI()),
-        });
-      }),
-  };
-}
-
-const imageModelLive = mediaModelLive({
-  effectiveURI: effectiveImageModelURI,
-  storedURI: getImageModelURI,
-  topic: "image-model",
-});
-const videoModelLive = mediaModelLive({
-  effectiveURI: effectiveVideoModelURI,
-  storedURI: getVideoModelURI,
-  topic: "video-model",
-});
-
 const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
 });
 
-/** What moves the default model: the choice itself, and the connections and the sign-in it runs on. */
-function defaultModelChanges(signal: AbortSignal | undefined) {
-  return [
-    publisher.subscribe("preferences.updated", { signal }),
-    publisher.subscribe("provider-config.updated", { signal }),
-    publisher.subscribe("session.apiBearerToken.updated", { signal }),
-  ];
-}
-
 const live = {
-  defaultModelChoice: base
-    .output(eventIterator(ModelChoiceSchema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: [publisher.subscribe("preferences.updated", { signal })],
-        read: () =>
-          Promise.resolve(getWorkspacePreferences().get("defaultModelChoice")),
-      });
-    }),
-  defaultModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: defaultModelChanges(signal),
-        read: effectiveDefaultModelURI,
-      });
-    }),
-  /** The same with nothing standing in for a default not stored. */
-  storedDefaultModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: defaultModelChanges(signal),
-        read: storedDefaultModelURI,
-      });
-    }),
-  imageModelReset: imageModelLive.reset,
-  imageModelURI: imageModelLive.effective,
-  storedImageModelURI: imageModelLive.stored,
-  storedVideoModelURI: videoModelLive.stored,
-  videoModelReset: videoModelLive.reset,
-  videoModelURI: videoModelLive.effective,
   get: base.handler(async function* ({ context, signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("preferences.updated", { signal })],
@@ -595,10 +436,7 @@ export const preferences = {
   setBlockAdsOnSite,
   setCountActiveUsers,
   setRunProgramsWithoutSandbox,
-  setDefaultModelURI,
   setDeveloperMode,
-  setImageModelURI,
-  setVideoModelURI,
   setDownloadUpdatesAutomatically,
   setKeepRunning,
   setOpenAtLogin,
@@ -611,7 +449,6 @@ export const preferences = {
   setShowBookmarksBar,
   setSearchEngine,
   setSuggestApps,
-  setSuggestNextMessage,
   setSuggestSearches,
   setTheme,
   removeFavoritePlace,

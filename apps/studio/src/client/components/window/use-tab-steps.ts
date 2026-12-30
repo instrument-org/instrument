@@ -16,7 +16,7 @@ import {
 import { useAtomValue } from "jotai";
 
 import { appTabsAtom, groupOfHref } from "./app-tabs";
-import { groupReturnAtom, groupToStepBackTo } from "./group-return";
+import { groupToStepBackTo, openedGroupsAtom } from "./group-return";
 import { windowTabGroupsAtom } from "./open-groups";
 import {
   NOWHERE,
@@ -25,7 +25,7 @@ import {
   type StepStack,
   stepStackOf,
 } from "./tab-steps";
-import { useWindowTabs } from "./window-tabs";
+import { useTabsAtom, useWindowTabs } from "./window-tabs";
 
 type CloseTab = (id: string, options?: { up?: string }) => void;
 
@@ -51,9 +51,10 @@ export function useTabSteps(
     up?.kind === "page" ? up : up && hostedPageOf(allTabs, up.id),
   );
   const opener = up && backToOpenerOf(up.id);
-  const groupBack = groupToStepBackTo(useAtomValue(groupReturnAtom), up, {
+  const groupBack = groupToStepBackTo(up, {
     listed: useAtomValue(windowTabGroupsAtom) ?? [],
-    tabs: allTabs,
+    opened: useAtomValue(openedGroupsAtom),
+    state: useAtomValue(useTabsAtom()),
   });
   const stack = stepStackOf(up, {
     guest,

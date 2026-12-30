@@ -11,6 +11,7 @@ import { reopenClosed } from "@/shared/tabs-model";
 import { folderHref } from "@/shared/computer-href";
 import {
   APP_TABS_KEY,
+  KEPT_STATE_CHANNEL,
   SIDEBAR_OPEN_KEY,
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
@@ -153,6 +154,20 @@ it.each([
     fs.readFileSync(path.join(dir, "layout.json.corrupt-1000"), "utf8"),
   ).toBe(contents);
   expect(read("layout.json")).toEqual({ "sidebar.v1": 240 });
+});
+
+it("keeps five of a file set aside at every launch, the first among them", () => {
+  vi.useFakeTimers();
+  for (const now of [1, 2, 3, 4, 5, 6, 7]) {
+    vi.setSystemTime(now);
+    fs.writeFileSync(path.join(dir, "layout.json"), "");
+    createKeptStateStore(() => dir).snapshot();
+  }
+  vi.useRealTimers();
+
+  expect(fs.readdirSync(dir).toSorted()).toEqual(
+    [1, 4, 5, 6, 7].map((time) => `layout.json.corrupt-${time.toString()}`),
+  );
 });
 
 it("writes nothing over a corrupt file it could not set aside", () => {
@@ -299,6 +314,96 @@ async function launch() {
 afterEach(() => {
   vi.doUnmock("@/electron-main/lib/get-workspace-folder");
   vi.doUnmock("electron");
+});
+
+it("keeps an address a move at launch rewrote, once a window that was open writes again", async () => {
+  const from = path.join(dir, "Garden");
+  const to = path.join(dir, "Yard");
+  const tabsAt = (folder: string) => ({ tabs: [{ href: folderHref(folder) }] });
+  fs.mkdirSync(path.join(dir, "windows"));
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify({ [APP_TABS_KEY]: tabsAt(from) }),
+  );
+  const store = await launch();
+  const group = `${WINDOW_TABS_KEY}/group:a`;
+  store.getWindowKeptState("open", APP_TABS_KEY);
+  store.setKeptState("groups", group, tabsAt(from));
+  store.flushKeptState();
+
+  store.rewriteFolderAddresses(dir, (hostPath) => hostPath.replace(from, to));
+  store.setWindowKeptState("open", SIDEBAR_OPEN_KEY, false);
+  store.setKeptState("groups", "other", 1);
+  store.flushKeptState();
+
+  expect(read("windows/open.json")).toMatchObject({
+    [APP_TABS_KEY]: tabsAt(to),
+  });
+  expect(read("groups.json")).toMatchObject({ [group]: tabsAt(to) });
+});
+
+it("moves the paths the windows keep while they are open, and tells each what is its own", async () => {
+  const from = path.join(dir, "Garden");
+  const to = path.join(dir, "Yard");
+  const tabsAt = (folder: string) => ({ tabs: [{ href: folderHref(folder) }] });
+  fs.mkdirSync(path.join(dir, "windows"));
+  for (const id of ["open", "closed"]) {
+    fs.writeFileSync(
+      path.join(dir, `windows/${id}.json`),
+      JSON.stringify({ [APP_TABS_KEY]: tabsAt(from) }),
+    );
+  }
+  const { getWindowKeptState, moveKeptPaths, setKeptState } = await launch();
+  setKeptState("groups", `${WINDOW_TABS_KEY}/group:a`, tabsAt(from));
+  setKeptState("view", "folders", { [from]: "list" });
+  const { BrowserWindow } = await import("electron");
+  const { nameAppWindow } = await import("../../windows/app-window-ids");
+  const pageOf = (id: number) => ({
+    id,
+    isDestroyed: () => false,
+    send: vi.fn(),
+  });
+  const [open, spare] = [pageOf(1), pageOf(2)];
+  nameAppWindow(open.id, "open");
+  vi.spyOn(BrowserWindow, "getAllWindows").mockReturnValue(
+    // Only the page of each is read.
+    [{ webContents: open }, { webContents: spare }] as never,
+  );
+
+  moveKeptPaths((hostPath) => hostPath.replace(from, to));
+
+  const shared = [
+    ["groups", `${WINDOW_TABS_KEY}/group:a`, tabsAt(to)],
+    ["view", "folders", { [to]: "list" }],
+  ];
+  expect(open.send.mock.calls).toEqual([
+    [
+      KEPT_STATE_CHANNEL.tabsChanged,
+      { changes: [...shared, ["window", APP_TABS_KEY, tabsAt(to)]] },
+    ],
+  ]);
+  // A window that names none of its own hears what every window shares.
+  expect(spare.send.mock.calls).toEqual([
+    [KEPT_STATE_CHANNEL.tabsChanged, { changes: shared }],
+  ]);
+  // And one closed to come back comes back where the folder is.
+  expect(getWindowKeptState("closed", APP_TABS_KEY)).toEqual(tabsAt(to));
+});
+
+it("writes what a window kept a moment before the process exits, however it ends", async () => {
+  const before = process.listeners("exit");
+  const { setKeptState, setWindowKeptState } = await launch();
+  setKeptState("view", "zoom.v1", 1.25);
+  setWindowKeptState("open", "sidebar.v1", 240);
+
+  for (const listener of process.listeners("exit")) {
+    if (!before.includes(listener)) {
+      listener(0);
+    }
+  }
+
+  expect(read("view.json")).toMatchObject({ "zoom.v1": 1.25 });
+  expect(read("windows/open.json")).toMatchObject({ "sidebar.v1": 240 });
 });
 
 it("moves no kept file's tabs when working out another's move fails", async () => {
@@ -550,6 +655,28 @@ describe("a tab group's lifetime", () => {
       expect(getKeptState("groups", `tab-groups.v4/${kept}`)).toBeDefined();
     }
   });
+
+  // The launch looks at its front window's file before the windows' state is read.
+  it.each(["open", "closed"])(
+    "outlives a damaged file of its window %s, listed in the window a launch brings back in front",
+    async (damaged) => {
+      fs.writeFileSync(path.join(dir, `windows/${damaged}.json`), "");
+      const kept = await launch();
+      kept.peekWindowKeptState("open", "card-insets.v1");
+      kept.listStrandedTabGroups("open");
+      expect(kept.getWindowKeptState("open", "tab-group-list.v3")).toEqual(
+        damaged === "open"
+          ? ["group:a", "group:gone", "site:s"]
+          : ["group:a", "group:empty", "group:b", "group:gone", "site:s"],
+      );
+      kept.forgetWindowKeptState("closed");
+      for (const group of ["group:a", "group:gone"]) {
+        expect(
+          kept.getKeptState("groups", `tab-groups.v4/${group}`),
+        ).toBeDefined();
+      }
+    },
+  );
 
   it("starts a launch with no page an agent opened with no tab, the person's kept", async () => {
     const groups = JSON.parse(

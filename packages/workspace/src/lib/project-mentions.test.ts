@@ -11,6 +11,12 @@ describe("projectMentionIds", () => {
     ).toEqual(["prj_read", "prj_day"]);
   });
 
+  it("reads a project with brackets in its name", () => {
+    expect(
+      projectMentionIds("file [Taxes [2026]](instrument://project/prj_tax)"),
+    ).toEqual(["prj_tax"]);
+  });
+
   it("passes over links to anything but a project", () => {
     expect(
       projectMentionIds(

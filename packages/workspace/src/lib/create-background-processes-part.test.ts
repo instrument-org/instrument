@@ -70,7 +70,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "bg-part-test-"));
   chatId = createMockChatConfigForDir(
     path.join(root, TASKS_DIR_NAME, `background-processes-part-${++chats}`),
-  );
+  ).chatId;
   sessionId = StoreId.newSessionId();
   // What a session was last told is read from its own history, so the chat
   // holds the session before any of it is written.

@@ -57,12 +57,14 @@ import { getSkillRuntime } from "../src/lib/skill-runtime";
 import { loadChatIndex, placeChat } from "../src/lib/record-folders";
 import { venvPython } from "../src/lib/uv";
 import { workDir } from "../src/lib/work-dir";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installForScript } from "./lib/install-for-script";
+import { createStubServices } from "./lib/stub-services";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { CLT_SHIM_NAMES, SAFE_SHIM_INVOCATIONS } from "./lib/clt-shims";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { createStubPlaces } from "./lib/stub-places";
+import { type WorkspaceServices } from "../src/lib/workspace-services";
 
 const MODES = ["shadow", "sandboxed"] as const;
 type Mode = (typeof MODES)[number];
@@ -161,10 +163,17 @@ async function installerReachableOutside() {
  * shell starts cannot ask for the installer, whatever its environment.
  * Returns the failures.
  */
-async function probeBoundary(installerReachable: boolean) {
+async function probeBoundary({
+  installerReachable,
+  services,
+}: {
+  installerReachable: boolean;
+  services: WorkspaceServices;
+}) {
   const { chatId, sessionId } = await placeAuditChat();
   const bash = await createBashEnv({
     chatId,
+    services,
     sessionId,
   });
   let failed = 0;
@@ -487,11 +496,12 @@ for (const mode of args.modes) {
   });
   process.env.PATH = `${binDir}${path.delimiter}${originalPath}`;
 
-  setWorkspaceConfig({
-    ...createStubWorkspaceConfig({ tasksDir: path.join(root, "tasks") }),
+  const places = {
+    ...createStubPlaces({ tasksDir: path.join(root, "tasks") }),
     pnpmBinPath,
     uvBinPath,
-  });
+  };
+  installForScript(places);
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
 
@@ -554,7 +564,10 @@ for (const mode of args.modes) {
     }
     // Read after the install's report, so the stubs this probe reaches on
     // purpose are not counted against EXPECTED_SHIMS.
-    failures += await probeBoundary(outside.reachable);
+    failures += await probeBoundary({
+      installerReachable: outside.reachable,
+      services: createStubServices(),
+    });
 
     const reached = (await readShimLog(logPath)).filter(
       ({ installer }) => installer === "0",

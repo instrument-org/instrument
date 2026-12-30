@@ -1,9 +1,9 @@
-import { type SignInCookieSite } from "@instrument-org/workspace/electron";
+import { type SignInCookieSite } from "@instrument-org/workspace/browser";
 import { type Cookie } from "electron";
 import { createHmac, randomBytes } from "node:crypto";
 
 import { browserSession } from "./browsing-data";
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { log } from "./log";
 
 /**

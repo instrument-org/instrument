@@ -1,16 +1,16 @@
 import path from "node:path";
 
-import { kindOfDomain } from "../local-records/device-files";
 import {
   closeRecordsCopies,
   recordsCopyOf,
 } from "../local-records/held-copies";
 import { type DeviceId } from "../records/device-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type SyncedDomain } from "./domains";
 import {
   openSyncedStore,
+  storeFoldersInCopy,
   type SyncedStore,
   type SyncedStoreOptions,
 } from "./synced-store";
@@ -29,7 +29,7 @@ const stores = new Map<string, Promise<SyncedStore>>();
  * workspace is up names its own.
  */
 export function runningPlace(): WorkspacePlace {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   return { device: deviceId, rootDir };
 }
 
@@ -45,10 +45,7 @@ export function storeFolders(
 ): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
   const records = recordsCopyOf({ device, rootDir });
   return records
-    ? {
-        copy: { kind: kindOfDomain(domain), records },
-        devicesDir: records.localDir,
-      }
+    ? storeFoldersInCopy(domain, records)
     : { devicesDir: workspaceLayout(rootDir).devicesDir };
 }
 
@@ -58,8 +55,9 @@ export function storeFolders(
  */
 export function heldStore(
   domain: SyncedDomain,
-  { device, rootDir }: WorkspacePlace = runningPlace(),
+  place?: WorkspacePlace,
 ): Promise<SyncedStore> {
+  const { device, rootDir } = place ?? runningPlace();
   const key = `${path.resolve(workspaceLayout(rootDir).devicesDir)}\0${device}\0${domain}`;
   let store = stores.get(key);
   if (!store) {

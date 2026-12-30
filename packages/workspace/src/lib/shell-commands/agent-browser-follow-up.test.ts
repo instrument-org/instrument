@@ -502,6 +502,20 @@ describe("BrowserFollowUp failures", () => {
   });
 });
 
+describe("BrowserFollowUp news", () => {
+  it("tells a line said again and again once, so it leaves room for the others", () => {
+    const followUp = new BrowserFollowUp();
+    for (let click = 0; click < 12; click++) {
+      followUp.noteNews("A menu stayed closed.\n");
+    }
+    followUp.noteNews("A tab was closed.\n");
+    expect(followUp.takeNews("")).toEqual([
+      "A menu stayed closed.",
+      "A tab was closed.",
+    ]);
+  });
+});
+
 describe("BrowserFollowUp own snapshots", () => {
   const PRINTED = [
     '- combobox "Size" [expanded=false, ref=e1]: Medium',
@@ -1022,7 +1036,7 @@ describe("pageAfterText", () => {
 
   it("renders a full snapshot", () => {
     expect(rendered(FULL, "open")).toMatchInlineSnapshot(`
-      "Page after \`open\` (\`agent-browser snapshot -i --delta\`, run for you). Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses).
+      "Page after \`open\` (\`agent-browser snapshot -i --delta\`, run for you). Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses). It lists headings and controls, never the page's text, so missing text is no sign the page is still filling in: \`agent-browser get text body\` reads it with no wait first, and the result names anything still loading.
       - heading "Form" [level=1, ref=e1]
       - button "Add" [ref=e2]
       - button "Remove me" [ref=e3]

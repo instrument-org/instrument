@@ -12,6 +12,11 @@ import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-mod
 import { writeMessage } from "../../test/helpers/told-history";
 import { type ChatId } from "../../schemas/chat-id";
 import { publisher } from "../publisher";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const workspace = recordingWorkspace();
 
 vi.mock(import("../../lib/chat/chats"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -36,7 +41,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 beforeAll(() => {
-  startChatRetitle();
+  startChatRetitle(createMockServices({ models: NO_MODELS, workspace }));
 });
 
 beforeEach(() => {

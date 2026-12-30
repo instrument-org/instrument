@@ -1,10 +1,10 @@
 import { type AbsolutePath } from "../schemas/paths";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * This computer's own folder for the workspace
- * (`WorkspaceConfig.workspaceMachineDir`).
+ * (`WorkspacePlaces.workspaceMachineDir`).
  */
 export function workspaceMachineDir(): AbsolutePath {
-  return getWorkspaceConfig().workspaceMachineDir;
+  return workspacePlaces().workspaceMachineDir;
 }

@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { get } from "radashi";
@@ -9,11 +10,10 @@ import {
 import { webSignInStanding } from "./browser-site-data";
 import { type AppStep, catalogApiAt, catalogEntryForApp } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
-import { getWorkspaceConfig } from "../workspace-config";
-import { bundledMacApp } from "./mac-app";
+import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
-  readConnection,
+  type ConnectionPatch,
   recordConnection,
 } from "./connection";
 import {
@@ -21,6 +21,7 @@ import {
   hasNoKeyStored,
   lookupAppKeys,
   redactorFor,
+  type TriedKeys,
 } from "./credential-origin";
 import {
   type ApiAppManifest,
@@ -31,9 +32,10 @@ import {
 import { clientRefused, listMcpTools } from "./mcp/client";
 import { withAppMcpClient } from "./mcp/run";
 import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
-import { bearerKey, type GivenKey, type PlacedKey } from "./keys";
+import { bearerKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
-import { performSignedInRequest, SignInNeededError } from "./api-oauth";
+import { performSignedInRequest } from "./api-oauth";
+import { SignInNeededError } from "./sign-in-needed-error";
 import { webInsteadUrl } from "./site";
 import { guideToWrite } from "./way-reference";
 import {
@@ -45,12 +47,14 @@ import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
 import { commandCannotConnect } from "../../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "./app-way";
+import { type PersonData } from "../person-data";
 import {
   canGiveSignIn,
   type CommandSignIn,
   commandSignInFor,
   commandStanding,
 } from "./command-sign-ins";
+import { watchSignIn } from "./sign-in-watch";
 import { isTakenOnTrust, stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import { type AppInfo, loadApp, readAppGuide, readAppSetup } from "./store";
@@ -63,6 +67,8 @@ export interface AppTestReport {
   keyRefused?: boolean;
   passed: boolean;
   slug: string;
+  /** How many tools an MCP app's server listed. */
+  toolCount?: number;
 }
 
 interface AppTestCheck {
@@ -98,7 +104,8 @@ export function formatAppTestReport(report: AppTestReport): string {
  * setup and guide for leaked secrets, and reach the service for real (an MCP app
  * connects and lists its tools; an API app hits its canary path). A pass
  * records the connection, pinned to this manifest; a failure records why, so
- * the card and the page can say.
+ * the card and the page can say. A result about a key or sign-in the app no
+ * longer has is not recorded, and the report says so.
  *
  * The only way an app becomes connected apart from finishing a sign-in (for
  * a web app, the user saying on the card that they are signed in), and it
@@ -106,18 +113,27 @@ export function formatAppTestReport(report: AppTestReport): string {
  * decides.
  */
 export async function runAppTest({
+  apps,
+  personData,
   signal,
   slug,
   trying,
 }: {
+  apps: WorkspaceAppsConfig;
+  /**
+   * What says whether the browser keeps anything for a web app's site, which
+   * decides the report's words alone: a caller whose report nobody reads
+   * gives none of it.
+   */
+  personData: Pick<PersonData, "browserHasSiteData">;
   signal: AbortSignal;
   slug: string;
   /**
-   * Keys to test in place of the stored ones, on a connected app: one that
-   * fails leaves the connection as it stands, since the stored keys are the
-   * ones it still has.
+   * Keys to test in place of the stored ones. How they do leaves the
+   * connection as it stands, since the stored keys are the ones the app still
+   * has: a caller that keeps one that passed records it.
    */
-  trying?: GivenKey[];
+  trying?: TriedKeys;
 }): Promise<AppTestReport> {
   const checks: AppTestCheck[] = [];
   const report = () => ({
@@ -132,6 +148,7 @@ export async function runAppTest({
     return report();
   };
 
+  const isStill = watchSignIn(slug);
   const loaded = await loadApp(slug);
   if (loaded.isErr()) {
     checks.push({
@@ -154,7 +171,12 @@ export async function runAppTest({
 
   if (app.manifest.type === "web") {
     return finishWeb(
-      await testWebApp({ app: { ...app, manifest: app.manifest }, checks }),
+      await testWebApp({
+        apps,
+        app: { ...app, manifest: app.manifest },
+        checks,
+        personData,
+      }),
     );
   }
   const signIn = commandSignInFor(app.manifest);
@@ -220,10 +242,9 @@ export async function runAppTest({
         },
   );
 
-  const { apps } = getWorkspaceConfig();
   // A key goes only to the origin it was saved for; a manifest pointed
   // elsewhere since gets none, and the user is asked again.
-  const lookup = await lookupAppKeys(slug, app.manifest, { trying });
+  const lookup = await lookupAppKeys(apps, slug, app.manifest, { trying });
   const keys = lookup.kind === "ok" ? lookup.keys : [];
   let missing: "approval" | "key" | "sign-in" | undefined;
   let keyRefused = false;
@@ -321,7 +342,7 @@ export async function runAppTest({
 
   // A failure's text reaches the agent, and a local server's stderr or a
   // service's answer can repeat the key it was handed.
-  const redact = await redactorFor(slug, app.manifest, keys);
+  const redact = await redactorFor(apps, slug, app.manifest, keys);
 
   const findings = scanAppRecord({
     guide: guide ?? "",
@@ -356,7 +377,7 @@ export async function runAppTest({
     if (
       manifest.type === "mcp" &&
       manifest.auth.kind === "oauth" &&
-      mcpAuthProviderForCommand(slug, manifest) === undefined
+      mcpAuthProviderForCommand(apps, slug, manifest) === undefined
     ) {
       checks.push({
         name: "canary",
@@ -365,6 +386,7 @@ export async function runAppTest({
       return finish(report());
     }
     const mcpResult = await withAppMcpClient({
+      apps,
       keys,
       manifest,
       manifestHash: app.manifestHash,
@@ -405,11 +427,7 @@ export async function runAppTest({
           ),
         });
         const texts = new Set(doubted.map((step) => step.text));
-        return finishSteps(report(), {
-          stepsTaken: (await readConnection(slug))?.stepsTaken?.filter(
-            (text) => !texts.has(text),
-          ),
-        });
+        return finishSteps(report(), texts);
       }
       checks.push({
         name: "canary",
@@ -451,7 +469,11 @@ export async function runAppTest({
   let canary: Awaited<ReturnType<typeof performAppRequest>>;
   if (signedIn) {
     try {
-      const signed = await performSignedInRequest({ ...canaryRequest, slug });
+      const signed = await performSignedInRequest({
+        apps,
+        ...canaryRequest,
+        slug,
+      });
       canary = signed.result;
       sent = [bearerKey(signed.token)];
     } catch (error) {
@@ -496,8 +518,8 @@ export async function runAppTest({
                   // thing the agent chose and can change. Naming only the key sends
                   // it back to the card for a key that was right all along.
                   keys.length > 1
-                  ? `The keys were refused, and the service does not say which. Check each one's placement against the service's documentation first, and change one with \`${APP_COMMAND.name} setup ${slug}\`, keeping its label: \`${APP_COMMAND.name} test ${slug}\` then reuses the stored keys and does not ask the user. Only once the placements are right are the keys in question: ask for them again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
-                  : `The key was refused. That is as often the wrong placement as the wrong key: a service that documents Basic credentials, an \`X-Api-Key\`, or an \`api_key\` query parameter refuses a bearer token just like this. Try the placements the manifest can take (bearer, basic, basic:<user>, header:<Name>, query:<param>) with \`${APP_COMMAND.name} new ${slug} ... --force\`, then \`${APP_COMMAND.name} test ${slug}\`, which reuses the stored key and does not ask the user. Only once every one is refused is the key itself in question: ask for it again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
+                  ? `The keys were refused, and the service does not say which. Check each one's placement against the service's documentation first, and change one with \`${APP_COMMAND.name} setup ${slug}\`, keeping its label: \`${APP_COMMAND.name} test ${slug}\` then reuses the stored keys and does not ask the user. Only once the placements are right are the keys in question: ask for them again with ${TOOL_NAMES.connectApp}, whose reason can say what was wrong.`
+                  : `The key was refused. That is as often the wrong placement as the wrong key: a service that documents Basic credentials, an \`X-Api-Key\`, or an \`api_key\` query parameter refuses a bearer token just like this. Try the placements the manifest can take (bearer, basic, basic:<user>, header:<Name>, query:<param>) with \`${APP_COMMAND.name} new ${slug} ... --force\`, then \`${APP_COMMAND.name} test ${slug}\`, which reuses the stored key and does not ask the user. Only once every one is refused is the key itself in question: ask for it again with ${TOOL_NAMES.connectApp}, whose reason can say what was wrong.`
                 : `Expected a 2xx response; fix the test path or the manifest. Some APIs require static headers on every request (an API-version header, say): set them in the manifest's "headers".`
         }${keyRefused ? ` ${narrowerKey(slug)}` : ""}`,
       ),
@@ -522,7 +544,7 @@ export async function runAppTest({
       ...(await stepProbesHere(way)),
       taken: stepsTakenAmong(
         way,
-        (await readConnection(tested.slug))?.stepsTaken,
+        (await apps.connections.get(tested.slug))?.stepsTaken,
       ),
     });
     return states.find(
@@ -536,13 +558,40 @@ export async function runAppTest({
     return way?.steps.slice(0, way.before).filter(isTakenOnTrust) ?? [];
   }
 
-  /** A command is connected by its steps alone; any app waits on the ones not done. */
+  /** Records what the test found, and answers `result`, or that it was dropped. */
+  async function recorded(
+    result: AppTestReport,
+    patch: (current?: AppConnection) => ConnectionPatch,
+  ): Promise<AppTestReport> {
+    const connection = await recordConnection(apps, slug, (current) =>
+      isStill() ? patch(current) : undefined,
+    );
+    return connection === undefined ? dropped(result) : result;
+  }
+
+  /** `result` as a failure, since it is about a key or sign-in the app no longer has. */
+  function dropped(result: AppTestReport): AppTestReport {
+    return {
+      checks: [
+        ...result.checks,
+        {
+          name: "credential",
+          ...failure(
+            "This app’s key or sign-in changed during the test. Test it again.",
+          ),
+        },
+      ],
+      passed: false,
+      slug,
+    };
+  }
+
+  /** A command is connected by its steps alone; any app waits on the ones not done, `doubted` among them. */
   async function finishSteps(
     result: AppTestReport,
-    patch: { stepsTaken?: string[] | undefined } = {},
+    doubted: ReadonlySet<string> = new Set(),
   ) {
-    await recordConnection(
-      slug,
+    return recorded(result, (current) =>
       result.passed
         ? {
             connectedAt: Date.now(),
@@ -550,9 +599,13 @@ export async function runAppTest({
             manifestHash: app.manifestHash,
             status: "connected",
           }
-        : { ...patch, status: "needs-steps" },
+        : {
+            stepsTaken: current?.stepsTaken?.filter(
+              (text) => !doubted.has(text),
+            ),
+            status: "needs-steps",
+          },
     );
-    return result;
   }
 
   /**
@@ -565,7 +618,8 @@ export async function runAppTest({
       : { kind: "unsupported" as const };
     const cannot = commandCannotConnect(entry, standing);
     const isApproved =
-      (await readConnection(slug))?.approvedManifestHash === app.manifestHash;
+      (await apps.connections.get(slug))?.approvedManifestHash ===
+      app.manifestHash;
     checks.push(
       cannot !== undefined
         ? { name: "command", ...failure(cannot) }
@@ -583,7 +637,7 @@ export async function runAppTest({
             },
     );
     const result = report();
-    await recordConnection(slug, {
+    return recorded(result, () => ({
       ...(standing.kind === "signed-in" && { account: standing.account }),
       ...(result.passed
         ? { connectedAt: Date.now(), manifestHash: app.manifestHash }
@@ -593,22 +647,18 @@ export async function runAppTest({
         : cannot === undefined
           ? "needs-approval"
           : "failed",
-    });
-    return result;
+    }));
   }
 
   async function finishWeb(result: AppTestReport) {
-    if (!result.passed) {
-      const firstFailure = result.checks.find(
-        (check) => check.status === "fail",
-      );
-      await recordConnection(slug, {
-        error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
-        status:
-          firstFailure?.name === "credential" ? "needs-sign-in" : "failed",
-      });
+    if (result.passed) {
+      return result;
     }
-    return result;
+    const firstFailure = result.checks.find((check) => check.status === "fail");
+    return recorded(result, () => ({
+      error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
+      status: firstFailure?.name === "credential" ? "needs-sign-in" : "failed",
+    }));
   }
 
   async function finish(tested: AppTestReport, toolCount?: number) {
@@ -616,26 +666,25 @@ export async function runAppTest({
       ...tested,
       ...(account !== undefined && { account }),
       ...(keyRefused && { keyRefused }),
+      ...(toolCount !== undefined && { toolCount }),
     };
-    if (trying && !result.passed) {
-      return result;
+    if (trying) {
+      return result.passed && !isStill() ? dropped(result) : result;
     }
     if (result.passed) {
-      // A name the person or a chat gave stays; a key tried in another's place
-      // is not the app's until its caller keeps it.
-      const named = trying ?? (await readConnection(slug))?.account;
-      await recordConnection(slug, {
-        ...(named === undefined && account !== undefined && { account }),
+      return recorded(result, (current) => ({
+        // A name the person or a chat gave stays.
+        ...(current?.account === undefined &&
+          account !== undefined && { account }),
         connectedAt: Date.now(),
         error: undefined,
         manifestHash: app.manifestHash,
         status: "connected",
         ...(toolCount === undefined ? {} : { toolCount }),
-      });
-      return result;
+      }));
     }
     const firstFailure = result.checks.find((check) => check.status === "fail");
-    await recordConnection(slug, {
+    return recorded(result, () => ({
       error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
       ...(keyRefused && { keyRefused }),
       status:
@@ -646,8 +695,7 @@ export async function runAppTest({
             : missing === "approval"
               ? "needs-approval"
               : "failed",
-    });
-    return result;
+    }));
   }
 }
 
@@ -688,11 +736,15 @@ function accountNamed(
  * Whether that session still holds shows only when a page loads.
  */
 async function testWebApp({
+  apps,
   app,
   checks,
+  personData,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   app: AppInfo & { manifest: WebAppManifest };
   checks: AppTestCheck[];
+  personData: Pick<PersonData, "browserHasSiteData">;
 }): Promise<AppTestReport> {
   const { manifest, slug } = app;
   const guide = await readAppGuide(app.slug);
@@ -704,8 +756,8 @@ async function testWebApp({
     name: "guide",
     status: "pass",
   });
-  const connection = await readConnection(slug);
-  checks.push(await webCredentialCheck({ app, connection }));
+  const connection = await apps.connections.get(slug);
+  checks.push(await webCredentialCheck({ app, connection, personData }));
   const findings = scanAppRecord({
     keys: [],
     guide: guide ?? "",
@@ -748,11 +800,18 @@ async function testWebApp({
 async function webCredentialCheck({
   app: { manifest, name, slug },
   connection,
+  personData,
 }: {
   app: AppInfo & { manifest: WebAppManifest };
   connection: AppConnection | undefined;
+  personData: Pick<PersonData, "browserHasSiteData">;
 }): Promise<AppTestCheck> {
-  const standing = await webSignInStanding(slug, manifest, connection);
+  const standing = await webSignInStanding(
+    personData,
+    slug,
+    manifest,
+    connection,
+  );
   if (standing === "connected") {
     return {
       detail: connection?.seenSignedIn

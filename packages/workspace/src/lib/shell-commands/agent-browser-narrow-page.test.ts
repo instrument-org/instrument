@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -9,19 +9,14 @@ import {
 } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { zoomOutNarrowPage } from "./agent-browser-narrow-page";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-12-02-narrow");
 
 /** The pages on screen. */
 let drawn = new Set<BrowserTargetId>();
-
-vi.mock("../../machines/window-browser", () => ({
-  tabLifetime: (targetId: BrowserTargetId) => ({
-    drawn: drawn.has(targetId),
-    hiddenForMs: null,
-    unloadsInMs: null,
-  }),
-}));
 
 afterEach(() => {
   drawn = new Set();
@@ -34,7 +29,11 @@ function driven({ onScreen = true } = {}) {
   if (onScreen) {
     drawn.add(tab);
   }
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   const page: { layout: PageLayout | undefined; zoomedTo: number[] } = {
     layout: undefined,
     zoomedTo: [],
@@ -44,6 +43,10 @@ function driven({ onScreen = true } = {}) {
       await zoomOutNarrowPage({
         browser: {
           pageLayout: () => Promise.resolve(page.layout),
+          pageSight: (targetId) =>
+            drawn.has(targetId)
+              ? { drawn: true }
+              : { drawn: false, leftAloneAt: 0 },
           zoomOutForAgent: () => {
             page.zoomedTo.push(0.8);
             return Promise.resolve(0.8);

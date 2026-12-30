@@ -10,6 +10,7 @@ import { errAsync, ResultAsync } from "neverthrow";
 import { sift } from "radashi";
 import {
   afterEach,
+  assert,
   beforeEach,
   describe,
   expect,
@@ -28,16 +29,21 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { asStudio } from "../test/helpers/other-computer";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { noteTick, resetAwakeClock } from "./awake-clock";
 import { appendAnswer } from "./chat/asks";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { latestStepIn } from "./chat/step-label";
-import { retractKeepingRollover, unansweredMessages } from "./chat/take-back";
+import { retractKeepingRollover } from "./chat/take-back";
+import { unansweredMessages } from "./chat/unanswered-messages";
 import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { createMemoryPart } from "./create-memory-part";
+import { chatRecords } from "./records/chat-records";
+import { DEVICE_B } from "./records/test-records";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
@@ -45,8 +51,10 @@ import { mediaDigest } from "./refused-media";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 // Half of an emoji: the code unit left behind when text is cut mid-character.
 // A provider handed one rejects the whole request, so nothing may carry it out.
@@ -105,6 +113,7 @@ const HOSTILE_TOOL_CALL_ID = StoreId.ToolCallSchema.parse("call/01:abc.def");
 describe("prepareModelMessages", () => {
   let sessionId: StoreId.Session;
   let chatId: ReturnType<typeof ChatIdSchema.parse>;
+  let services: WorkspaceServices;
   let contextMessages: SessionMessage.ContextWithParts[];
   let getMessages: Mock<AnyAgent["getMessages"]>;
   let agent: AnyAgent;
@@ -300,8 +309,12 @@ describe("prepareModelMessages", () => {
    * Stores the reply to `request` with the notes it added, as a turn's
    * request does (`llm-request.ts`).
    */
-  async function answer(request: ModelMessage[], text: string, tokens = 0) {
-    const reply = assistantMessageWithUsage(text, tokens);
+  async function answer(
+    request: ModelMessage[],
+    text: string,
+    tokens = 0,
+    reply = assistantMessageWithUsage(text, tokens),
+  ) {
     await save({
       ...reply,
       parts: [
@@ -319,6 +332,7 @@ describe("prepareModelMessages", () => {
     const result = await prepareModelMessages({
       agent,
       model,
+      services,
       sessionId,
       signal: AbortSignal.timeout(30_000),
       chatId,
@@ -328,9 +342,10 @@ describe("prepareModelMessages", () => {
 
   beforeEach(async () => {
     sessionId = StoreId.newSessionId();
-    chatId = createMockChatConfig(ChatIdSchema.parse("mock"), {
+    ({ chatId, services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
       model: anthropicModel,
-    });
+    }));
+    await writeWorkspaceRecord(workspacePlaces().rootDir);
     contextMessages = [contextMessage(new Date(), "You are a helpful agent.")];
     getMessages = vi.fn<AnyAgent["getMessages"]>(() =>
       Promise.resolve(contextMessages),
@@ -580,7 +595,7 @@ describe("prepareModelMessages", () => {
         - \`first.png\` (68B), shown below at 1x1
         You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with \`region\`.
         </uploaded_files>
-        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]"
+        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that.]"
       `);
     });
 
@@ -719,6 +734,58 @@ describe("prepareModelMessages", () => {
       expect(
         userTexts.filter((text) => !text.startsWith("<system_note>")),
       ).toEqual(["first", "second"]);
+    });
+
+    it("sends what a computer wrote late for a message above the replies of the one asked after it", async () => {
+      const question = userMessage("Is the greenhouse order in?");
+      await save(question);
+      const [studio, here] = [DEVICE_B, chatRecords().device].map(
+        (device, index) => ({
+          at: new Date(Date.now() + index),
+          device,
+          from: chatRecords().device,
+          id: StoreId.newSessionId(),
+          kind: "turn" as const,
+          turn: { message: question.id },
+        }),
+      );
+      assert(studio && here);
+      for (const ask of [studio, here]) {
+        const asked = await ChatWrites.deviceAsk(chatId, sessionId, ask);
+        asked._unsafeUnwrap();
+      }
+      const notesFor = (ask: { id: string }) => {
+        const notes = userMessage(`notes for ${ask.id}`);
+        return {
+          ...notes,
+          metadata: { ...notes.metadata, turnAsk: ask.id },
+          parts: [],
+        };
+      };
+      const said = (text: string) => {
+        const reply = assistantMessage(text);
+        return {
+          ...reply,
+          metadata: { ...reply.metadata, finishedAt: new Date() },
+        };
+      };
+      await asStudio(chatId, async (records) => {
+        await records.appendMessageWithParts(chatId, notesFor(studio));
+        await records.appendMessageWithParts(chatId, said("Studio, first."));
+      });
+      await save(notesFor(here));
+      await save(said("Here, last."));
+      await asStudio(chatId, (records) =>
+        records.appendMessageWithParts(chatId, said("Studio, late.")),
+      );
+
+      const request = JSON.stringify(await prepare());
+      expect(
+        ["Studio, first.", "Studio, late.", "Here, last."].toSorted(
+          (a, b) => request.indexOf(a) - request.indexOf(b),
+        ),
+      ).toEqual(["Studio, first.", "Studio, late.", "Here, last."]);
+      expect(request).toContain("Studio, late.");
     });
 
     it("hoists the system prompt over a context message minted before it", async () => {
@@ -939,6 +1006,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model: anthropicModel,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
         });
@@ -1441,6 +1509,127 @@ describe("prepareModelMessages", () => {
         "It is 6:45 PM on Sunday, December 22. This scheduled run started 45 minutes ago.",
       ]);
     });
+
+    describe("of a scheduled run whose request waited", () => {
+      const TOMORROW = new Date(2126, 11, 23, 7);
+
+      /** A run due at 6 PM, its note written at `startedAt`. */
+      function run(startedAt: Date, nudge?: number) {
+        vi.setSystemTime(startedAt);
+        return wake({
+          data: {
+            by: "schedule",
+            due: at(18).getTime(),
+            name: "Heater",
+            ...(nudge && { nudge }),
+            timeZone: "UTC",
+          },
+          type: "data-scheduledRun",
+        });
+      }
+
+      const starts = (startedAt = at(18), nudge?: number) =>
+        save(run(startedAt, nudge));
+
+      /** The request at `now`, and what it adds of the run being late. */
+      async function requestAt(now: Date) {
+        vi.setSystemTime(now);
+        const request = await prepare();
+        return {
+          late: requestNotesIn(request).filter(
+            ({ kind }) => kind === "late-run",
+          ),
+          request,
+        };
+      }
+
+      it("tells it how late it is, once, in the same place on every later request", async () => {
+        await starts();
+        const first = await requestAt(TOMORROW);
+        expect(first.late.map(({ text }) => text)).toEqual([
+          expect.stringContaining("so this run is 13 hours late"),
+        ]);
+        await answer(first.request, "Working on it.");
+
+        const second = await requestAt(new Date(2126, 11, 23, 7, 10));
+        expect(second.late).toEqual([]);
+        expect(
+          withoutProviderOptions(second.request.slice(0, first.request.length)),
+        ).toEqual(withoutProviderOptions(first.request));
+      });
+
+      it("tells it through a nudge where the reply it told failed, again only once it is far later", async () => {
+        await starts();
+        await save(failedMessage());
+        await starts(at(18, 6), 1);
+        const first = await requestAt(at(18, 6));
+        expect(first.late.map(({ text }) => text)).toEqual([
+          expect.stringContaining("so this run is 6 minutes late"),
+        ]);
+        await answer(first.request, "", 0, failedMessage());
+        await starts(at(18, 7), 2);
+
+        expect((await requestAt(at(18, 7))).late).toEqual([]);
+        expect(
+          (await requestAt(TOMORROW)).late.map(({ text }) => text),
+        ).toEqual([expect.stringContaining("so this run is 13 hours late")]);
+      });
+
+      it("tells it where only another computer has replied since, which finished a turn of its own", async () => {
+        await starts();
+        await asStudio(chatId, (records) =>
+          records.appendMessageWithParts(
+            chatId,
+            assistantMessage("The shelves are ordered."),
+          ),
+        );
+        expect((await requestAt(TOMORROW)).late).toHaveLength(1);
+      });
+
+      it.each([
+        ["one within five minutes of its time", () => starts(), at(18, 5)],
+        [
+          "one another computer ran",
+          async () => {
+            await asStudio(chatId, async (records) => {
+              for (const message of [
+                run(at(18)),
+                assistantMessage("The heater is on."),
+              ]) {
+                await records.appendMessageWithParts(chatId, message);
+              }
+            });
+          },
+          TOMORROW,
+        ],
+        [
+          "one whose own note says so",
+          () => starts(TOMORROW),
+          new Date(2126, 11, 23, 7, 1),
+        ],
+        [
+          "one that has replied since",
+          async () => {
+            await starts();
+            await save(assistantMessage("The heater is on."));
+          },
+          TOMORROW,
+        ],
+        [
+          "one the person wrote after",
+          async () => {
+            await starts();
+            await save(failedMessage());
+            vi.setSystemTime(TOMORROW);
+            await save(userMessage("Turn it on anyway."));
+          },
+          TOMORROW,
+        ],
+      ])("says nothing to %s", async (_, started, now) => {
+        await started();
+        expect((await requestAt(now)).late).toEqual([]);
+      });
+    });
   });
 
   describe("context budget", () => {
@@ -1461,7 +1650,7 @@ describe("prepareModelMessages", () => {
       return handoffNotesPath(
         chatDir(chatId),
         sessionId,
-        getWorkspaceConfig().deviceId,
+        workspacePlaces().deviceId,
       );
     }
 
@@ -1663,6 +1852,7 @@ describe("prepareModelMessages", () => {
           chatId,
           model: smallWindowModel,
           readOnly: true,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
         });
@@ -1955,8 +2145,8 @@ describe("prepareModelMessages", () => {
           ).toBe(true);
         } finally {
           // Memory is the workspace's, which every other test here shares.
-          await forgetMemory(memoryDir(), "units");
-          await forgetMemory(memoryDir(), "city");
+          await forgetMemory(memoryDir(), "units", { trash: STUB_TRASH });
+          await forgetMemory(memoryDir(), "city", { trash: STUB_TRASH });
         }
       });
 
@@ -2011,7 +2201,7 @@ describe("prepareModelMessages", () => {
         } finally {
           rollover.mockRestore();
           // Memory is the workspace's, which every other test here shares.
-          await forgetMemory(memoryDir(), "units");
+          await forgetMemory(memoryDir(), "units", { trash: STUB_TRASH });
         }
       });
 
@@ -2314,6 +2504,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
           summarize,
@@ -2701,6 +2892,109 @@ describe("prepareModelMessages", () => {
         expect(sentImages(later)).toEqual(["image/png"]);
       });
 
+      // "Go with that one" means nothing without the replies it answers.
+      it("still has what it told the person after the cut, and not its steps", async () => {
+        await save(userMessage("Compare the two"));
+        for (let index = 0; index < 3; index++) {
+          await save(readStep(400, 900));
+        }
+        const sending = readStep(400, 900);
+        const sentCall = StoreId.newPartId();
+        await save({
+          ...sending,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { message: "The first is cheaper." },
+              metadata: { ...partMetadata(sending.id), id: sentCall },
+              output: { sent: true },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_sent"),
+              type: "tool-send_to_user",
+            }),
+            {
+              metadata: { ...partMetadata(sending.id), sentBy: sentCall },
+              state: "done",
+              text: "The first is cheaper.",
+              type: "text",
+            },
+          ],
+        });
+        await save(assistantMessageWithUsage("The second lasts longer.", 900));
+        await save(userMessage("Go with that one"));
+
+        const messages = await prepareWith(() =>
+          Promise.resolve({ summary: "Compared two.", usage: {} }),
+        );
+
+        expect(await storedBoundary()).toBeDefined();
+        expect(
+          messages
+            .filter(({ role }) => role !== "system")
+            .map((message) => [
+              message.role,
+              modelTexts([message]).join(" ").slice(0, 40),
+            ]),
+        ).toMatchInlineSnapshot(`
+          [
+            [
+              "user",
+              "Compare the two <system_note>
+          Audio file",
+            ],
+            [
+              "assistant",
+              "The first is cheaper.",
+            ],
+            [
+              "assistant",
+              "The second lasts longer.",
+            ],
+            [
+              "user",
+              "Go with that one <system_note>
+          Audio fil",
+            ],
+            [
+              "user",
+              "<instrument-system-note>
+          This conversati",
+            ],
+          ]
+        `);
+        const [mark] = await storedRolloverParts();
+        expect(mark?.data).toMatchObject({
+          droppedMessages: 3,
+          retainedUserMessages: 2,
+        });
+        // The same window on the next request, read back from the mark.
+        expect(
+          (await prepareWith(undefined)).slice(0, messages.length),
+        ).toEqual(messages);
+      });
+
+      // The replies a cut carried are no turns built up since it.
+      it("waits for new turns before it summarizes again, whatever replies it carried", async () => {
+        const turn = async () => {
+          await save(userMessage("And the next one?"));
+          await save(readStep(400, 900));
+          await save(assistantMessageWithUsage("An answer.", 900));
+        };
+        for (let index = 0; index < 5; index++) {
+          await turn();
+        }
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered five.", usage: {} }),
+        );
+        await prepareWith(summarize);
+        await turn();
+        await prepareWith(summarize);
+        expect(summarize).toHaveBeenCalledTimes(1);
+
+        await turn();
+        await prepareWith(summarize);
+        expect(summarize).toHaveBeenCalledTimes(2);
+      });
+
       it("draws no boundary when the summary cannot be written", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 4; index++) {
@@ -2804,6 +3098,7 @@ describe("prepareModelMessages", () => {
             agent,
             chatId,
             model: steppedModel,
+            services,
             sessionId,
             signal: AbortSignal.timeout(30_000),
           });
@@ -2948,6 +3243,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model: steppedModel,
+          services,
           sessionId,
           signal: stop.signal,
           summarize,

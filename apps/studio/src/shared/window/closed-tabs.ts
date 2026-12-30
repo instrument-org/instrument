@@ -8,6 +8,7 @@ import { type TabId, type TabsModel } from "@/shared/tabs";
 
 import {
   type GroupLayout,
+  type GroupOwn,
   isBlankNewTab,
   restoreGroup,
   sideIndexOf,
@@ -18,6 +19,7 @@ import {
   closedSideOf,
   closedTabGroupOf,
 } from "./closed-entry";
+import { type SideWidth } from "./side-widths";
 import { type TabOpArgs } from "./tab-ops";
 
 /**
@@ -107,6 +109,22 @@ export function withSideClosed(
       });
 }
 
+/**
+ * What a group keeps of its own that its closed entry carries, so a reopen
+ * brings it back: every close of a whole group reads it here.
+ */
+export function closedOwnOf(own: GroupOwn | undefined) {
+  return {
+    name: own?.name,
+    namedByLink: own?.namedByLink,
+    namedForDraft: own?.namedForDraft,
+    ...(own?.pinned === true ? { pinned: true } : {}),
+    ...(own?.share === undefined ? {} : { share: own.share }),
+    sidePanel: own?.sidePanel === true,
+    ...(own?.sideWidth === undefined ? {} : { sideWidth: own.sideWidth }),
+  };
+}
+
 /** A whole group's close, `kept` being its tabs as they are kept. */
 export function withGroupClosed(
   closed: TabsModel,
@@ -118,7 +136,9 @@ export function withGroupClosed(
     namedForDraft?: string | undefined;
     pinned?: boolean;
     project?: string | undefined;
+    share?: number;
     sidePanel?: boolean;
+    sideWidth?: SideWidth;
   },
 ): TabsModel {
   const { name, namedByLink, namedForDraft, project, ...rest } = place;
@@ -136,6 +156,42 @@ export function withGroupClosed(
 }
 
 type ClosedEntry = TabsModel["recentlyClosed"][number];
+
+/** A closed entry without some of its tabs, the rest as they stood; none for one left with nothing. */
+export function withoutTabs(
+  entry: ClosedEntry,
+  isLeftOut: (tab: WindowTab) => boolean,
+): ClosedEntry | undefined {
+  const tabs = closedTabGroupOf(entry);
+  if (!tabs) {
+    const tab = closedGroupTabOf(entry);
+    return tab && isLeftOut(tab) ? undefined : entry;
+  }
+  const left = tabs.filter((tab) => !isLeftOut(tab));
+  if (left.length === tabs.length) {
+    return entry;
+  }
+  const placeOf = (at: number) => {
+    const up = tabs[at];
+    return up ? left.indexOf(up) : -1;
+  };
+  const beside = placeOf(entry.ups?.beside ?? -1);
+  return left.length === 0
+    ? undefined
+    : {
+        ...entry,
+        groupTabs: left,
+        ...(entry.index !== undefined && {
+          index: Math.max(0, placeOf(entry.index)),
+        }),
+        ...(entry.ups && {
+          ups: {
+            active: Math.max(0, placeOf(entry.ups.active)),
+            ...(beside !== -1 && { beside }),
+          },
+        }),
+      };
+}
 
 /**
  * The groups listed just above and below a group in a window's sidebar

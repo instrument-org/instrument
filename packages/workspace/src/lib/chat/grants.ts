@@ -1,21 +1,23 @@
 import {
   type ChatGrant,
-  readChatPermissions,
+  readablePermissionSettings,
   updateChatPermissions,
 } from "../permissions/rules";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { getCurrentDate } from "../get-current-date";
+import { composedPath } from "../host-path";
 
 /**
  * The folders granted in a chat, oldest first.
  *
  * Kept on this computer rather than in the chat, since every one of them
- * names a folder here; see `chats` in the permission settings.
+ * names a folder here; see `chats` in the permission settings. None while
+ * those can't be read, when they open nothing.
  */
 export async function chatGrants(chatId: ChatId): Promise<ChatGrant[]> {
-  const held = await readChatPermissions(chatId);
-  return held.grants;
+  const settings = await readablePermissionSettings();
+  return settings?.chats[chatId]?.grants ?? [];
 }
 
 /**
@@ -52,7 +54,7 @@ export async function grantFile({
   return addGrant(chatId, { kind: "file", path, source });
 }
 
-/** Where a shell on another thread sends the grant of a folder it made, to be written on main. */
+/** Where a shell on another thread sends the grant of a folder it made, to be written on the host. */
 let forwardMadeFolder: ((made: MadeFolder) => Promise<void>) | undefined;
 
 export type MadeFolder = { chatId: ChatId; path: string };
@@ -110,5 +112,5 @@ async function addGrant(
 
 /** Whether a stored grant is of a folder, by the path it has. */
 function isGrantOf(grant: ChatGrant, folder: string): boolean {
-  return grant.path === folder;
+  return composedPath(grant.path) === composedPath(folder);
 }

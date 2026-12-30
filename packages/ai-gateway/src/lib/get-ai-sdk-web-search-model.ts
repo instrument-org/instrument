@@ -2,7 +2,7 @@ import {
   type LanguageModelV4,
   type SharedV4ProviderOptions,
 } from "@ai-sdk/provider";
-import { OUR_MODELS, type WorkspaceServerURL } from "@instrument-org/shared";
+import { OUR_MODELS } from "@instrument-org/shared";
 import { type ToolSet } from "ai";
 import { Result } from "typescript-result";
 
@@ -54,13 +54,13 @@ export async function getAISDKWebSearchModel({
   callingModel,
   config,
   modelCache,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
   config: AIGatewayProviderConfig.Type & { type: WebSearchProviderType };
   /** Where a provider's listed models are read from, for picking one by tier. */
   modelCache?: ModelCache;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }) {
   const testOverride = (
     config as {
@@ -77,7 +77,7 @@ export async function getAISDKWebSearchModel({
 
   switch (config.type) {
     case "anthropic": {
-      const sdk = await createAnthropicSDK(config, workspaceServerURL);
+      const sdk = await createAnthropicSDK(config, gatewayFetch);
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
@@ -89,7 +89,7 @@ export async function getAISDKWebSearchModel({
       break;
     }
     case "chatgpt-account": {
-      const sdk = await createOpenAISDK(config, workspaceServerURL);
+      const sdk = await createOpenAISDK(config, gatewayFetch);
       // Always the plan's lightest model, not thinking and reading little: a
       // search is a lookup, and on the plan every search model's own
       // searching counts against the user's limits and takes minutes at the
@@ -142,7 +142,7 @@ export async function getAISDKWebSearchModel({
       break;
     }
     case "google": {
-      const sdk = await createGoogleSDK(config, workspaceServerURL);
+      const sdk = await createGoogleSDK(config, gatewayFetch);
       result = {
         model: sdk("gemini-3.8-flash"),
         tools: {
@@ -154,7 +154,7 @@ export async function getAISDKWebSearchModel({
     case "grok-account": {
       // The subscription's token reaches xAI's hosted search over X as well
       // as the web, so a search on the account can read posts too.
-      const sdk = await createXAISDK(config, workspaceServerURL);
+      const sdk = await createXAISDK(config, gatewayFetch);
       result = {
         model: sdk.responses(
           isCallingModelSameProvider
@@ -169,7 +169,7 @@ export async function getAISDKWebSearchModel({
       break;
     }
     case "openai": {
-      const sdk = await createOpenAISDK(config, workspaceServerURL);
+      const sdk = await createOpenAISDK(config, gatewayFetch);
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
@@ -182,7 +182,7 @@ export async function getAISDKWebSearchModel({
     }
     case "openrouter":
     case OUR_MODELS.providerType: {
-      const sdk = await createOpenRouterSDK(config, workspaceServerURL);
+      const sdk = await createOpenRouterSDK(config, gatewayFetch);
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
@@ -198,7 +198,7 @@ export async function getAISDKWebSearchModel({
       break;
     }
     case "vercel": {
-      const sdk = createVercelSDK(config, workspaceServerURL);
+      const sdk = createVercelSDK(config, gatewayFetch);
       result = {
         model: isCallingModelSameProvider
           ? sdk(callingModel.providerId)
@@ -210,7 +210,7 @@ export async function getAISDKWebSearchModel({
       break;
     }
     case "x-ai": {
-      const sdk = await createXAISDK(config, workspaceServerURL);
+      const sdk = await createXAISDK(config, gatewayFetch);
       result = {
         model: isCallingModelSameProvider
           ? sdk.responses(callingModel.providerId)
@@ -274,7 +274,7 @@ export async function getXSearchModel({
   configs,
   modelCache,
   options,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   configs: AIGatewayProviderConfig.Type[];
   modelCache?: ModelCache;
@@ -284,7 +284,7 @@ export async function getXSearchModel({
    * Grok looks at the images and video in posts.
    */
   options: XSearchOptions;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }) {
   const config = configs.find((candidate) => candidate.type === "grok-account");
   if (!config) {
@@ -292,7 +292,7 @@ export async function getXSearchModel({
       new TypedError.NotFound("No Grok account is signed in."),
     );
   }
-  const sdk = await createXAISDK(config, workspaceServerURL);
+  const sdk = await createXAISDK(config, gatewayFetch);
   return Result.ok({
     config,
     model: sdk.responses(lookupGrokModel(config, modelCache)),
@@ -326,12 +326,12 @@ export async function getWebSearchModel({
   callingModel,
   configs,
   modelCache,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
   configs: AIGatewayProviderConfig.Type[];
   modelCache?: ModelCache;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }) {
   const preferredProviderConfig = configs.find(
     (c) => c.id === callingModel.params.providerConfigId,
@@ -362,7 +362,7 @@ export async function getWebSearchModel({
       callingModel,
       config,
       modelCache,
-      workspaceServerURL,
+      gatewayFetch,
     });
     if (result.ok) {
       return Result.ok({ ...result.value, config });

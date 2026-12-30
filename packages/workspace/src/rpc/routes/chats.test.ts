@@ -14,11 +14,7 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { TypedError } from "../../lib/errors";
 import { sessionOfChat } from "../../lib/record-folders";
-import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { WINDOW_ID } from "../../schemas/window-id";
@@ -32,13 +28,27 @@ import { chatTitle } from "../../lib/chat-info";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const workspace = recordingWorkspace();
+const services = createMockServices({
+  models: NO_MODELS,
+  browser,
+  tabHost: {},
+  workspace,
+});
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
 let chatId = ChatIdSchema.parse("2026-09-26-conversation");
 beforeAll(async () => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(
         fs.mkdtempSync(path.join(os.tmpdir(), "chat-routes-")),
@@ -55,10 +65,8 @@ const otherChatId = ChatIdSchema.parse("chat-other");
 
 describe("chats.tasks", () => {
   const context: WorkspaceRPCContext = {
-    workspaceConfig: getWorkspaceConfig(),
-    // Listing never reaches the actor ref for a task it leaves out, so the
-    // cast spares the test booting a workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services,
   };
 
   it("refuses the window and a record that is no chat, since nothing lists every chat's tasks", async () => {
@@ -72,9 +80,6 @@ describe("chats.tasks", () => {
   // Its turn ended with the card it ran into still up: no agent is at work,
   // but it waits on the person, and a Stop takes it off the card.
   it("lists a task waiting on a card as waiting, with a stop, though no agent is at work", async () => {
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
     const pantry = await chatFor(StoreId.newSessionId());
     const task = await chatTaskFor(pantry, { title: "Count the jars" });
     await recordAsk(
@@ -97,9 +102,6 @@ describe("chats.tasks", () => {
 
   // Its log has not reached this computer, so it has no session here.
   it("lists a task another computer took and has not started as starting there", async () => {
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
     const sessionId = StoreId.newSessionId();
     const shed = await chatFor(sessionId);
     await writtenIn(shed);
@@ -115,7 +117,7 @@ describe("chats.tasks", () => {
         brief: "Sort the seed packets.",
         device: chatRecords().device,
         forkedAt: forkedAt!,
-        from: getWorkspaceConfig().deviceId,
+        from: workspacePlaces().deviceId,
         handle: "t1",
         id: StoreId.newSessionId(),
         status: "pending",
@@ -144,12 +146,9 @@ describe("chats.tasks", () => {
 describe("chats.live.tasks", () => {
   it("answers again when the chat starts a task", async () => {
     // No agent is alive in a test; the list asks the machine whether one is.
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const controller = new AbortController();
     const live = await call(
@@ -173,8 +172,8 @@ describe("chats.live.tasks", () => {
 describe("chats.live.taskTitles", () => {
   it("answers again when a task starts or is renamed", async () => {
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const pantry = await chatFor(StoreId.newSessionId());
     const controller = new AbortController();
@@ -211,11 +210,13 @@ describe("chats.live.activity", () => {
       }),
     });
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      // Only the snapshot's session refs are read.
-      workspaceRef: {
-        getSnapshot: () => ({
-          context: {
+      hasStarted: true,
+      services: createMockServices({
+        models: NO_MODELS,
+        browser,
+        tabHost: {},
+        workspace: recordingWorkspace({
+          state: {
             sessionRefsByChatId: new Map([
               [
                 chatId,
@@ -231,7 +232,7 @@ describe("chats.live.activity", () => {
             ]),
           },
         }),
-      } as never,
+      }),
     };
     const controller = new AbortController();
     const live = await call(
@@ -251,8 +252,8 @@ describe("chats.live.activity", () => {
 describe("chats.live.info", () => {
   it("answers again when the chat is renamed", async () => {
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) {
@@ -281,12 +282,9 @@ describe("chats.live.info", () => {
 describe("chats.rename", () => {
   it("keeps the rename in History, under the new title with the old one beside it, and only once", async () => {
     forgetRecordedActions();
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const start = Date.now();
     await renameChat(chatId, "Pantry restock");
@@ -304,9 +302,9 @@ describe("chats.rename", () => {
     await call(chats.unarchive, { id: chatId }, { context });
     const cut = await chatTitle(chatId);
     expect(cut?.length).toBeLessThan(long.length);
-    const changes = (await readActions({ since: start - 1000 })).filter(
-      (action) => action.kind === "change",
-    );
+    const changes = (
+      await readActions({ personData: {}, since: start - 1000 })
+    ).filter((action) => action.kind === "change");
     expect(changes[0]).toMatchObject({
       from: "Pantry restock",
       id: chatId,
@@ -325,8 +323,8 @@ describe("chats.rename", () => {
 // only where the route fails.
 describe("a change to a chat that is not saved", () => {
   const context: WorkspaceRPCContext = {
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: undefined as never,
+    hasStarted: true,
+    services,
   };
   it.each([
     [
@@ -345,8 +343,8 @@ describe("a change to a chat that is not saved", () => {
 describe("chats.setModel", () => {
   it("picks the chat's model and keeps its choice until one is sent", async () => {
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const chat = await chatFor(StoreId.newSessionId());
     const sonnet = AIGatewayModelURI.Schema.parse(
@@ -366,11 +364,11 @@ describe("chats.setModel", () => {
       { id: chat, modelChoice: high, modelURI: sonnet },
       { context },
     );
-    expect(await chatModelURI(chat)).toBe(sonnet);
+    expect(await chatModelURI(NO_MODELS, chat)).toBe(sonnet);
     expect(await chatModelChoice(chat)).toEqual(high);
 
     await call(chats.setModel, { id: chat, modelURI: sol }, { context });
-    expect(await chatModelURI(chat)).toBe(sol);
+    expect(await chatModelURI(NO_MODELS, chat)).toBe(sol);
     expect(await chatModelChoice(chat)).toEqual(high);
 
     await call(
@@ -385,8 +383,8 @@ describe("chats.setModel", () => {
 describe("chats.live.folders", () => {
   it("answers again when the chat is granted a folder", async () => {
     const context: WorkspaceRPCContext = {
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: undefined as never,
+      hasStarted: true,
+      services,
     };
     const granted = fs.mkdtempSync(path.join(os.tmpdir(), "granted-"));
     const controller = new AbortController();
@@ -409,9 +407,8 @@ describe("chats.live.folders", () => {
 
 describe("chats.sendPrompt", () => {
   const context: WorkspaceRPCContext = {
-    workspaceConfig: getWorkspaceConfig(),
-    // Neither case reaches a send, which is the one thing that needs it.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services,
   };
   const REPLY =
     "Start it as its own chat:\n\n```message\n---\nmessage: prompt\n---\nFind the prices\n```\n\n```message\n---\nmessage: prompt\nto: Claude Code\n---\nAdd a table\n```";
@@ -490,9 +487,8 @@ describe("chats.sendPrompt", () => {
 
 describe("chats.feedbackPicture", () => {
   const context: WorkspaceRPCContext = {
-    workspaceConfig: getWorkspaceConfig(),
-    // Reading a picture never reaches the actor ref.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services,
   };
   const PNG =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";

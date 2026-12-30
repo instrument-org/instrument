@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -11,6 +12,7 @@ import {
 import {
   type ChatId,
   describeMessageError,
+  isRestartedOn,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -33,6 +35,7 @@ import {
   type OnlineRetry,
   useRetryWhenOnline,
 } from "../hooks/use-retry-when-online";
+import { useOpenExternalLink } from "../hooks/use-open-external-link";
 import { type PlanProvider } from "../hooks/use-connected-plans";
 import { SignInButton, SignInWaitingLine } from "./window/sign-in-button";
 import { usePlanConnect } from "./window/use-plan-connect";
@@ -44,7 +47,7 @@ import {
 import { readModelStatus } from "../lib/model-status";
 import { feedbackReport } from "../lib/problem-reports";
 import { planAccountStop, planAccountStopLine } from "../lib/plan-account-stop";
-import { cn } from "../lib/utils";
+import { cn, osConventions } from "../lib/utils";
 import { rpcClient } from "../rpc/client";
 import {
   ChatBox,
@@ -59,7 +62,6 @@ import { chatListOptions } from "./window/chat-list-query";
 import { Button } from "./ui/button";
 import { WarningMark } from "./warning-mark";
 import { Spinner } from "./ui/spinner";
-import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 
 interface ErrorAction {
   label: string;
@@ -127,13 +129,12 @@ export function MessageError({
   onRunAgain,
 }: MessageErrorProps) {
   const error = message.metadata.error;
-  const { data: modelsData } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: modelsData } = useModelList();
   const [showDetails, setShowDetails] = useState(false);
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);
   const openSettings = useOpenSettings();
+  const openExternalLink = useOpenExternalLink();
   const planConnect = usePlanConnect();
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
@@ -145,7 +146,7 @@ export function MessageError({
   const failedConnectionId =
     message.metadata.aiGatewayModel?.params.providerConfigId;
   const { data: failedConnection } = useQuery({
-    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    ...rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
     select: (configs) =>
       configs.find((config) => config.id === failedConnectionId),
   });
@@ -175,6 +176,9 @@ export function MessageError({
   if (draws === "cut-off") {
     return (
       <AppClosedLine
+        // A transcript's reply carries its parts, which this prop's type
+        // leaves out; a call a restart cut off is read from them.
+        isRestart={isRestartedOn({ parts: [], ...message })}
         onContinue={
           isAgentRunning || chatStatus === "stopped" || !onRunAgain
             ? undefined
@@ -192,14 +196,9 @@ export function MessageError({
   const platformError = parsePlatformApiError(message);
   // A turn our platform turned away for the plan ends on one plain line: the
   // way forward is the notice over the reply box, not a card in the
-  // transcript. Too many tasks at once is a wait while the turn waits it out.
+  // transcript.
   const stopLine = platformError ? stopLineText(platformError) : undefined;
   if (stopLine) {
-    if (platformError?.code === "concurrency-limit") {
-      if (isLastMessage && isAgentRunning) {
-        return <WaitingForCapacityLine />;
-      }
-    }
     return <BillingStopLine text={stopLine} />;
   }
   // The same for a turn the person's ChatGPT, Claude or Grok plan stopped: the note
@@ -212,10 +211,12 @@ export function MessageError({
     return (
       <OnlineRetryNotice
         onTryNow={
-          onRunAgain &&
-          (() => {
-            onRunAgain({ ifIdle: true });
-          })
+          // A turn still running tries by itself.
+          onRunAgain && !isAgentRunning
+            ? () => {
+                onRunAgain({ ifIdle: true });
+              }
+            : undefined
         }
         retry={onlineRetry}
       />
@@ -287,6 +288,7 @@ export function MessageError({
     kind: error.kind,
     onModelChange,
     onRunAgain,
+    openExternalLink,
     openSettings,
     provider,
     replaceKey: failedConnection?.maskedApiKey
@@ -335,12 +337,13 @@ export function MessageError({
       ? actions.filter((action) => action !== SIGN_IN)
       : [];
 
-  // A sign-in or a limit of their own account has its fix on the card already;
-  // anything else may be ours to fix.
+  // A sign-in, a limit of their own account or a full disk is theirs to fix;
+  // anything else may be ours.
   const reportable =
     classification !== "auth" &&
     classification !== "usage-limit" &&
-    error.kind !== "api-key";
+    error.kind !== "api-key" &&
+    error.kind !== "disk-full";
   const sendReport = () => {
     openReportDialog(
       feedbackReport({
@@ -352,7 +355,7 @@ export function MessageError({
         tag: "bug",
         writeup: {
           text: detailsText(detailFacts(error, message), detailBody(error)),
-          title: `${title}: ${error.message}`.slice(0, 300),
+          title: `${title}: ${error.message}`,
         },
       }),
     );
@@ -614,6 +617,7 @@ function errorActions({
   logIn,
   onModelChange,
   onRunAgain,
+  openExternalLink,
   openSettings,
   provider,
   replaceKey,
@@ -630,6 +634,7 @@ function errorActions({
   kind: MessageErrorData["kind"];
   onModelChange: ((modelURI: AIGatewayModelURI.Type) => void) | undefined;
   onRunAgain: (() => void) | undefined;
+  openExternalLink: ReturnType<typeof useOpenExternalLink>;
   openSettings: ReturnType<typeof useOpenSettings>;
   provider: string | undefined;
   /** Opens the saved key the turn ran on, with the field for a new one ready. */
@@ -666,6 +671,22 @@ function errorActions({
   const changeModel = chooseModel
     ? [{ label: "Change model", onClick: chooseModel }]
     : [];
+  if (kind === "disk-full") {
+    const storage = osConventions().storageSettings;
+    return [
+      ...(storage
+        ? [
+            {
+              label: storage.label,
+              onClick: () => {
+                openExternalLink(storage.url);
+              },
+            },
+          ]
+        : []),
+      ...tryAgain,
+    ];
+  }
   if (classification === "usage-limit") {
     return [...changeModel, ...tryAgain, providerSettings];
   }
@@ -801,17 +822,22 @@ function providerSentence(error: MessageErrorData): string {
 }
 
 /**
- * A reply the app closed on, by a quit or a crash, with the way on: the turn
- * runs again from where its records end, only when the person asks.
+ * A reply the app closed on, by a quit or a crash, or that chats restarting
+ * ended while the window stayed open (`isRestart`), with the way on: the
+ * turn runs again from where its records end, only when the person asks.
  */
 function AppClosedLine({
+  isRestart,
   onContinue,
 }: {
+  isRestart: boolean;
   onContinue: (() => void) | undefined;
 }) {
   return (
     <StopRow mark={<PauseCircleIcon />}>
-      {APP_NAME} closed before this reply finished.
+      {isRestart
+        ? `${APP_NAME} ran into a problem before this reply finished.`
+        : `${APP_NAME} closed before this reply finished.`}
       {onContinue && (
         <Button
           className="-my-1 font-medium text-foreground"
@@ -891,27 +917,6 @@ function OnlineRetryNotice({
         </ChatBoxActions>
       )}
     </ChatBox>
-  );
-}
-
-/**
- * The turn waiting its place behind the person's other tasks on our models,
- * drawn as work in flight: it starts on its own when one of them finishes.
- */
-function WaitingForCapacityLine() {
-  return (
-    <div
-      className="flex min-h-7 items-center gap-2 text-sm"
-      data-billing-waiting-line
-    >
-      <ChatLineIcon>
-        <Spinner className="size-3.5" delay={0} />
-      </ChatLineIcon>
-      <span className="brand-shiny-text">
-        Waiting for one of your other tasks to finish
-        <ShimmerSweep text="Waiting for one of your other tasks to finish" />
-      </span>
-    </div>
   );
 }
 

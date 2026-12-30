@@ -9,7 +9,7 @@ import { type BrowserConfig } from "../types";
 import { runtimeLayout } from "./runtime-dir";
 import { shellPath } from "./shell-path";
 import { pageOfTab, tabsActedInBy } from "./tab-activity";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * Browser commands and fetches a session runs after being told of a host's
@@ -154,7 +154,7 @@ export async function siteGuideNoteFor({
     return undefined;
   }
   guidesByHost ??= readGuides(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).sites,
+    runtimeLayout(workspacePlaces().runtimeDir).sites,
   );
   const byHost = await guidesByHost;
   // Read again next time while there are none, as on a first command racing

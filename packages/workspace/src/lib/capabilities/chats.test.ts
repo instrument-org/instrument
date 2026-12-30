@@ -1,3 +1,5 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
@@ -5,13 +7,22 @@ import { errAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { actionLog } from "../actions/log";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { beginChatChangeTracking, consumeChatChanges } from "../chat-changes";
@@ -25,8 +36,9 @@ import {
   markChatUnread,
 } from "../chat/chats";
 import { startsTurn } from "../chat/starts-turn";
-import { takeNewChatSlot } from "../chat/message-cap";
-import { setChatModel } from "../chat-settings";
+import { takeMessageSlot, takeNewChatSlot } from "../chat/message-cap";
+import { UNATTENDED_MESSAGE_CAP } from "../chat/unattended-messages";
+import { chatModelURI, setChatModel } from "../chat-settings";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { recordAsk } from "../chat/asks";
 import { openAsks } from "../chat/open-asks";
@@ -54,26 +66,61 @@ import {
   beginSetupChangeTracking,
   consumeSetupChanges,
 } from "../setup-changes";
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
+import { withChatMessagesSent } from "../shell-commands/chat-messages-sent";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { readDismissals } from "../dismissals";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { type TabHost } from "../tab-host";
+import { workspacePlaces } from "../workspace-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { type ModelAccess } from "../model-access/model-access";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const apps = createMemoryAppsConfig();
+const browser = createStubBrowserConfig();
+let tabHost: TabHost;
+let models: ModelAccess;
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
   return { value };
 });
-/** What reached the workspace machine; a stop ends the work it names. */
+/** What the workspace was asked; a stop ends the work it names. */
 const sent = vi.hoisted(() => ({ value: [] as unknown[] }));
-const closedTabs = vi.hoisted(() => ({ value: [] as string[] }));
+/** Each chat whose tabs were closed, and the app's tabs they were closed in. */
+const closedTabs = vi.hoisted(() => ({
+  value: [] as { chatId: ChatId; tabHost: Pick<TabHost, "tabs"> }[],
+}));
 /** How many tabs each chat's close closes. */
 const tabsOf = vi.hoisted(() => ({ value: new Map<string, number>() }));
 
-// Which tasks are at work is the machine's to say, so it is a dial here.
+/** The computer whose turn of a chat is under way, where a test says one is. */
+const turnElsewhere = vi.hoisted(() => ({
+  value: undefined as string | undefined,
+}));
+vi.mock(import("../chat/open-elsewhere"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    openTurnsElsewhere: (...args) =>
+      turnElsewhere.value === undefined
+        ? actual.openTurnsElsewhere(...args)
+        : Promise.resolve([
+            { computer: { name: turnElsewhere.value } } as never,
+          ]),
+  };
+});
+
+// Which tasks are at work is the workspace's to say, so it is a dial here.
 vi.mock(import("../chat/activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: (chatId: ChatId) =>
+  isWorking: (_workspace: unknown, chatId: ChatId) =>
     running.value.some((task) => task.chat === sessionOfChat(chatId)),
-  chatActivity: (chatId: ChatId) =>
+  chatActivity: (_workspace: unknown, chatId: ChatId) =>
     Promise.resolve({
       running: running.value.filter(
         (task) => task.chat === sessionOfChat(chatId),
@@ -81,31 +128,36 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
     }),
 }));
 // No session has a live agent here.
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-      send: (event: { value: { id: ChatId } }) => {
-        sent.value.push(event);
-        running.value = running.value.filter(
-          (task) => task.chat !== sessionOfChat(event.value.id),
-        );
-      },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+  onCall: (event) => {
+    sent.value.push(event);
+    if (event.type === "stopSessions") {
+      running.value = running.value.filter(
+        (task) => task.chat !== sessionOfChat(event.value.id),
+      );
+    }
+  },
+});
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () =>
     Promise.resolve({ ok: true, value: createMockAIGatewayModel() }) as never,
 }));
+/** The runs asked for now, and whether one starts. */
+const runNow = vi.hoisted(() => ({ asked: [] as string[], starts: true }));
+vi.mock(import("../schedule/run-schedules"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  runScheduledChatNow: (chatId) => {
+    runNow.asked.push(chatId);
+    return Promise.resolve(runNow.starts);
+  },
+}));
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
-  closeChatTabs: (chatId: ChatId) => {
-    closedTabs.value.push(chatId);
+  closeChatTabs: ({ chatId, tabHost: closedIn }) => {
+    closedTabs.value.push({ chatId, tabHost: closedIn });
     return {
       closed: Promise.resolve(tabsOf.value.get(chatId) ?? 0),
       done: Promise.resolve(),
@@ -117,13 +169,13 @@ vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
 // clock: the app's keeps the folder and clock it first started with.
 vi.mock(import("../actions/log"), async (importOriginal) => {
   const actual = await importOriginal();
-  const config = await import("../workspace-config");
+  const places = await import("../workspace-places");
   const logs = new Map<string, InstanceType<typeof actual.ActionLog>>();
   return {
     ...actual,
     actionLog: () => {
       const dir = actual.actionsDir(
-        config.getWorkspaceConfig().workspaceMachineDir,
+        places.workspacePlaces().workspaceMachineDir,
       );
       const log =
         logs.get(dir) ?? new actual.ActionLog(dir, { now: () => Date.now() });
@@ -222,14 +274,16 @@ beforeEach(async () => {
   running.value = [];
   closedTabs.value = [];
   tabsOf.value = new Map();
+  tabHost = {};
+  models = NO_MODELS;
   sent.value = [];
+  turnElsewhere.value = undefined;
   createMockChatConfig(
     ChatIdSchema.parse(`chats-command-${Date.now()}-${(counter += 1)}`),
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "chats-command-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
@@ -253,13 +307,25 @@ async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
   beginChatChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices({
+      models,
+      ...NO_APP,
+      preferences: PERSON_ALLOWS,
+      apps,
+      browser,
+      tabHost,
+      workspace,
+    }),
+  });
   const results = [];
   for (const command of commands) {
     results.push(await withTurnContext(key, () => bash.exec(command)));
   }
   const changes = consumeChatChanges(key);
-  await consumeSetupChanges(key);
+  await consumeSetupChanges(apps, key);
   return { changes, results };
 }
 
@@ -286,6 +352,7 @@ describe("instrument chats list", () => {
         groceries  2026-09-16  2026-09-16  Groceries for the week
         porto  2026-09-16  2026-09-16  about porto  (unnamed)
         lisbon  2026-09-16  2026-09-16  [Travel]  Trip to Lisbon
+      No window is open on this computer, so none of them is open in a tab.
       "
     `,
     );
@@ -302,24 +369,28 @@ describe("instrument chats list", () => {
         "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
           lisbon  2026-09-16  2026-09-16  [Travel]  Trip to Lisbon
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --archived")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --unnamed")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --project none")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
   });
@@ -362,12 +433,14 @@ describe("instrument chats list", () => {
         lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
         organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+      No window is open on this computer, so none of them is open in a tab.
       "
     `);
     expect((await one("instrument chats list --unread")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --working --waiting")).stdout)
@@ -375,6 +448,7 @@ describe("instrument chats list", () => {
         "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week  (working)  latest: Comparing prices
           porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     const listed = z
@@ -430,34 +504,31 @@ describe("instrument chats list", () => {
       kind: "chat" as const,
       title: name,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      answerTabAsk: ({ action }) =>
-        action.kind === "list"
-          ? {
-              windows: [
-                {
-                  groups: [
-                    {
-                      focused: 0,
-                      group: { id: "grp_shown" },
-                      sides: [{ tabs: [tab("attic", true)] }],
-                      title: "Clear out the attic",
-                    },
-                    {
-                      focused: 0,
-                      group: { id: "grp_behind" },
-                      isShown: false,
-                      sides: [{ tabs: [tab("porto", true)] }],
-                      title: "about porto",
-                    },
-                  ],
-                },
-              ],
-            }
-          : undefined,
-      windowForChat: () => 1,
-    });
+    tabHost.tabs = tabsAnswering(({ action }) =>
+      action.kind === "list"
+        ? {
+            windows: [
+              {
+                groups: [
+                  {
+                    focused: 0,
+                    group: { id: "grp_shown" },
+                    sides: [{ tabs: [tab("attic", true)] }],
+                    title: "Clear out the attic",
+                  },
+                  {
+                    focused: 0,
+                    group: { id: "grp_behind" },
+                    isShown: false,
+                    sides: [{ tabs: [tab("porto", true)] }],
+                    title: "about porto",
+                  },
+                ],
+              },
+            ],
+          }
+        : undefined,
+    );
     // Looked at after groceries last moved, though it moved before it.
     vi.setSystemTime(at(20));
     actionLog().record({ id: "lisbon", kind: "chat", title: "Trip to Lisbon" });
@@ -469,6 +540,7 @@ describe("instrument chats list", () => {
         lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (seen 20m ago)
         organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         groceries  2026-09-16  2026-09-16  Groceries for the week
+      One that says neither on screen nor open in a tab group is closed.
       "
     `);
   });
@@ -479,13 +551,14 @@ describe("instrument chats list", () => {
     }
     const listed = (await one("instrument chats list")).stdout ?? "";
     const lines = listed.trimEnd().split("\n");
-    expect([lines[0], lines.at(-1)]).toMatchInlineSnapshot(`
+    expect([lines[0], ...lines.slice(26)]).toMatchInlineSnapshot(`
       [
         "25 of 29 chats, liveliest first (id, began, last active, title, where it stands, latest line):",
         "4 more; \`instrument chats list --all\` lists them.",
+        "No window is open on this computer, so none of them is open in a tab.",
       ]
     `);
-    expect(lines).toHaveLength(27);
+    expect(lines).toHaveLength(28);
     expect((await one("instrument chats list --all")).stdout).toContain(
       "29 chats, liveliest first",
     );
@@ -751,10 +824,29 @@ describe("instrument chats history", () => {
       `);
   });
 
+  it("reads again only the chat that changed", async () => {
+    await one("instrument chats history");
+    const read = vi.spyOn(ChatReads, "transcript");
+    onTestFinished(() => read.mockRestore());
+    await worked("lisbon", "Booked castle tickets");
+    read.mockClear();
+    const { stdout } = await one("instrument chats history castle");
+    expect(stdout).toContain("did: Booked castle tickets");
+    expect(read.mock.calls.map(([input]) => input.chatId)).toEqual(["lisbon"]);
+  });
+
   it("runs in a task's shell too", async () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
+      services: createMockServices({
+        models: NO_MODELS,
+        ...NO_APP,
+        browser,
+        tabHost,
+        apps,
+        workspace,
+      }),
       sessionId: StoreId.newSessionId(),
     });
     const listed = await bash.exec("instrument chats history lisbon");
@@ -786,9 +878,9 @@ describe("instrument chats rename", () => {
       "Renamed porto: A week in Porto
       "
     `);
-    expect((await chatById(ChatIdSchema.parse("porto")))?.title).toBe(
-      "A week in Porto",
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.title,
+    ).toBe("A week in Porto");
     expect(renamed.changes).toMatchInlineSnapshot(`
       [
         {
@@ -814,6 +906,7 @@ describe("instrument chats rename", () => {
 
 describe("instrument chats archive and unarchive", () => {
   it("puts chats away, closing their tabs, and brings them back", async () => {
+    tabHost.tabs = tabsAnswering(() => undefined);
     const archived = await one("instrument chats archive lisbon porto nowhere");
     expect(archived.exitCode).toBe(1);
     expect(archived.stdout).toMatchInlineSnapshot(`
@@ -825,7 +918,10 @@ describe("instrument chats archive and unarchive", () => {
       "instrument chats: no chat with the id nowhere. instrument chats list names them.
       "
     `);
-    expect(closedTabs.value).toEqual(["lisbon", "porto"]);
+    expect(closedTabs.value).toEqual([
+      { chatId: "lisbon", tabHost },
+      { chatId: "porto", tabHost },
+    ]);
     expect(archived.changes).toMatchInlineSnapshot(`
       [
         {
@@ -849,9 +945,9 @@ describe("instrument chats archive and unarchive", () => {
       groceries was not archived: Groceries for the week
       "
     `);
-    expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
-      false,
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
+    ).toBe(false);
     expect(back.changes).toHaveLength(1);
   });
 
@@ -891,9 +987,9 @@ describe("instrument chats archive and unarchive", () => {
         },
       ]
     `);
-    expect((await chatById(ChatIdSchema.parse("organizer")))?.archived).toBe(
-      false,
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("organizer")))?.archived,
+    ).toBe(false);
   });
 
   it("says what archiving stopped and closed", async () => {
@@ -961,7 +1057,8 @@ describe("instrument chats archive and unarchive", () => {
     `);
     const marks = await Promise.all(
       ["lisbon", "porto", "groceries"].map(
-        async (id) => (await chatById(ChatIdSchema.parse(id)))?.archived,
+        async (id) =>
+          (await chatById(workspace, ChatIdSchema.parse(id)))?.archived,
       ),
     );
     expect(marks).toEqual([true, false, true]);
@@ -1019,18 +1116,32 @@ describe("instrument chats mark-read and mark-unread", () => {
         },
       ]
     `);
-    expect((await chatById(lisbon))?.unread).toBe(false);
-    const groceries = await chatById(ChatIdSchema.parse("groceries"));
+    expect((await chatById(workspace, lisbon))?.unread).toBe(false);
+    const groceries = await chatById(
+      workspace,
+      ChatIdSchema.parse("groceries"),
+    );
     expect(groceries?.unread).toBe(true);
     expect(groceries?.unreadByUser).toBe(true);
     expect((await one("instrument chats mark-read --all")).stdout).toContain(
       "groceries",
     );
-    expect(await undoChatChanges(changes)).toMatchObject({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost,
+          apps,
+          workspace,
+        }),
+      ),
+    ).toMatchObject({
       skipped: 1,
       undone: 2,
     });
-    expect((await chatById(lisbon))?.unread).toBe(true);
+    expect((await chatById(workspace, lisbon))?.unread).toBe(true);
   });
 
   it("asks which chats, and takes no ids with --all", async () => {
@@ -1090,7 +1201,9 @@ describe("instrument chats stop", () => {
         },
       ]
     `);
-    expect((await chatById(ChatIdSchema.parse("porto")))?.working).toBe(true);
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.working,
+    ).toBe(true);
     expect(stop.changes).toEqual([]);
   });
 });
@@ -1132,9 +1245,9 @@ describe("instrument chats project", () => {
       Filed porto under Travel: about porto
       "
     `);
-    expect((await chatById(ChatIdSchema.parse("porto")))?.project).toBe(
-      travel.id,
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.project,
+    ).toBe(travel.id);
     expect(filed.changes).toEqual([
       { after: travel.id, before: null, chat: "lisbon", field: "project" },
       { after: travel.id, before: null, chat: "porto", field: "project" },
@@ -1159,7 +1272,7 @@ describe("instrument chats project", () => {
     const travel = await one("instrument chats project travel organizer");
     expect(
       travel.stdout?.replaceAll(
-        shellPath(getWorkspaceConfig().rootDir),
+        shellPath(workspacePlaces().rootDir),
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
@@ -1176,7 +1289,7 @@ describe("instrument chats project", () => {
     const work = await one("instrument chats project work organizer lisbon");
     expect(
       work.stdout?.replaceAll(
-        shellPath(getWorkspaceConfig().rootDir),
+        shellPath(workspacePlaces().rootDir),
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
@@ -1196,7 +1309,7 @@ describe("instrument chats project", () => {
     const filed = await one("instrument chats project taxes organizer");
     expect(
       filed.stdout
-        ?.replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>")
+        ?.replaceAll(shellPath(workspacePlaces().rootDir), "<workspace>")
         .replaceAll(shellPath(taxDocs), "<tax-docs>"),
     ).toMatchInlineSnapshot(`
       "Filed organizer under Taxes: Tidy up my chats
@@ -1205,6 +1318,46 @@ describe("instrument chats project", () => {
       "
     `);
     fs.rmSync(taxDocs, { force: true, recursive: true });
+  });
+
+  it("turns down the offer to move a chat to its tab group's well as it files it elsewhere", async () => {
+    const travel = await createProject({ name: "Travel" });
+    await createProject({ name: "Work" });
+    await one("instrument chats project travel lisbon porto");
+    const group = (id: string, of: string, project?: string) => ({
+      focused: 0,
+      group: { id },
+      ...(project === undefined ? {} : { project }),
+      sides: [
+        {
+          tabs: [
+            {
+              address: chatAddressOf(of),
+              id: `tab_${of}`,
+              isUp: true,
+              kind: "chat" as const,
+              title: of,
+            },
+          ],
+        },
+      ],
+      title: of,
+    });
+    tabHost.tabs = tabsAnswering(() => ({
+      windows: [
+        {
+          groups: [
+            group("grp_well", "lisbon", travel.id),
+            group("grp_loose", "porto"),
+          ],
+        },
+      ],
+    }));
+    await one("instrument chats project work lisbon porto");
+    expect(await readDismissals()).toMatchObject({
+      "project-offer/lisbon": { about: travel.id },
+    });
+    expect((await readDismissals())["project-offer/porto"]).toBeUndefined();
   });
 
   it("refuses a project the workspace does not have, with the list", async () => {
@@ -1216,7 +1369,7 @@ describe("instrument chats project", () => {
       "
     `);
     expect(
-      (await chatById(ChatIdSchema.parse("lisbon")))?.project,
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.project,
     ).toBeUndefined();
   });
 });
@@ -1226,17 +1379,25 @@ describe("a task's instrument chats", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
+      services: createMockServices({
+        models: NO_MODELS,
+        ...NO_APP,
+        browser,
+        tabHost,
+        apps,
+        workspace,
+      }),
       sessionId: StoreId.newSessionId(),
     });
     const refused = await bash.exec("instrument chats archive lisbon");
     expect(refused.exitCode).toBe(1);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.
+      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.
       "
     `);
-    expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
-      false,
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
+    ).toBe(false);
   });
 });
 
@@ -1248,17 +1409,28 @@ describe("undoChatChanges", () => {
       "instrument chats archive groceries",
       "instrument chats project Travel lisbon",
     );
-    expect(await undoChatChanges(changes)).toMatchObject({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost,
+          apps,
+          workspace,
+        }),
+      ),
+    ).toMatchObject({
       skipped: 0,
       undone: 3,
     });
 
     const porto = ChatIdSchema.parse("porto");
     expect(await chatRecordTitle(porto)).toBe("Untitled chat 2");
-    expect((await chatById(ChatIdSchema.parse("groceries")))?.archived).toBe(
-      false,
-    );
-    const lisbon = await chatById(ChatIdSchema.parse("lisbon"));
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("groceries")))?.archived,
+    ).toBe(false);
+    const lisbon = await chatById(workspace, ChatIdSchema.parse("lisbon"));
     expect(lisbon?.project).toBeUndefined();
   });
 
@@ -1272,7 +1444,18 @@ describe("undoChatChanges", () => {
       "instrument chats rename porto Porto, in the end",
       "instrument chats unarchive groceries",
     );
-    expect(await undoChatChanges(changes)).toEqual({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost,
+          apps,
+          workspace,
+        }),
+      ),
+    ).toEqual({
       skipped: 2,
       undone: 1,
       undoneChanges: [
@@ -1282,12 +1465,12 @@ describe("undoChatChanges", () => {
     expect(await chatRecordTitle(ChatIdSchema.parse("porto"))).toBe(
       "Porto, in the end",
     );
-    expect((await chatById(ChatIdSchema.parse("groceries")))?.archived).toBe(
-      false,
-    );
-    expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
-      false,
-    );
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("groceries")))?.archived,
+    ).toBe(false);
+    expect(
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
+    ).toBe(false);
   });
 });
 
@@ -1301,6 +1484,14 @@ describe("a chat filed under a project on a folder of the user's", () => {
           "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
         ),
         prompt: "Hello",
+        services: createMockServices({
+          models: NO_MODELS,
+          ...NO_APP,
+          browser,
+          tabHost,
+          apps,
+          workspace,
+        }),
       })
     )._unsafeUnwrap();
     if (!message || !("role" in message)) throw new Error("expected a message");
@@ -1318,7 +1509,19 @@ describe("a chat filed under a project on a folder of the user's", () => {
    */
   async function shell() {
     const { folders } = await chatReach(own.chatId);
-    return createLocalBashEnv({ ...own, folders, role: "chat" });
+    return createLocalBashEnv({
+      ...own,
+      folders,
+      role: "chat",
+      services: createMockServices({
+        models: NO_MODELS,
+        ...NO_APP,
+        browser,
+        tabHost,
+        apps,
+        workspace,
+      }),
+    });
   }
 
   it("reaches the folder outside the workspace, and keeps working once it is gone, mid-run included", async () => {
@@ -1387,12 +1590,16 @@ const MONDAYS = JSON.stringify({
   timeZone: "America/New_York",
 });
 
-function scheduling(on: boolean) {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    mayScheduleChats: () => on,
+const services = () =>
+  createMockServices({
+    models: NO_MODELS,
+    ...NO_APP,
+    preferences: PERSON_ALLOWS,
+    apps,
+    browser,
+    tabHost,
+    workspace,
   });
-}
 
 /** A command with words on its stdin. */
 const withStdin = (command: string, words: string) =>
@@ -1400,20 +1607,9 @@ const withStdin = (command: string, words: string) =>
 
 describe("instrument chats schedule", () => {
   const scheduleIn = async (chatId: ChatId) =>
-    (await chatById(chatId))?.schedule;
-
-  it("is refused on a computer that doesn't run scheduled chats", async () => {
-    scheduling(false);
-    const refused = await one(
-      `instrument chats schedule "$INSTRUMENT_CHAT" '${DAILY}'`,
-    );
-    expect(refused.exitCode).not.toBe(0);
-    expect(refused.stderr).toContain("not available on this computer");
-    expect(await scheduleIn(own.chatId)).toBeUndefined();
-  });
+    (await chatById(workspace, chatId))?.schedule;
 
   it("sets this chat's schedule with what each run does, as a change Undo takes back", async () => {
-    scheduling(true);
     const set = await withStdin(
       `instrument chats schedule "$INSTRUMENT_CHAT" '${DAILY}' --name "Morning check"`,
       "Check the pages.",
@@ -1427,7 +1623,7 @@ describe("instrument chats schedule", () => {
       instructions: "Check the pages.",
       name: "Morning check",
       paused: false,
-      runsOn: getWorkspaceConfig().deviceId,
+      runsOn: workspacePlaces().deviceId,
     });
     const change = {
       after: schedule,
@@ -1436,7 +1632,7 @@ describe("instrument chats schedule", () => {
       field: "schedule",
     };
     expect(set.changes).toEqual([change]);
-    expect(await undoChatChanges(set.changes)).toEqual({
+    expect(await undoChatChanges(set.changes, services())).toEqual({
       skipped: 0,
       undone: 1,
       undoneChanges: [change],
@@ -1445,7 +1641,6 @@ describe("instrument chats schedule", () => {
   });
 
   it("schedules another chat, naming it for its times, and says what a new rule replaced", async () => {
-    scheduling(true);
     const lisbon = ChatIdSchema.parse("lisbon");
     await withStdin(
       `instrument chats schedule lisbon '${DAILY}'`,
@@ -1471,13 +1666,11 @@ describe("instrument chats schedule", () => {
   });
 
   it("takes a rule alone as this chat's", async () => {
-    scheduling(true);
     await one(`instrument chats schedule '${DAILY}'`);
     expect((await scheduleIn(own.chatId))?.name).toBe("Every day at 8:00 AM");
   });
 
   it("refuses a chat there is none of, naming where ids are", async () => {
-    scheduling(true);
     const refused = await one(
       `instrument chats schedule "Morning check" '${DAILY}'`,
     );
@@ -1490,7 +1683,6 @@ describe("instrument chats schedule", () => {
     ["a flag", "--pause", "--resume", "--stop"],
     ["a bare word", "pause", "resume", "stop"],
   ])("pauses, resumes and stops it by %s", async (_, pause, resume, stop) => {
-    scheduling(true);
     await one(`instrument chats schedule '${DAILY}'`);
     await one(`instrument chats schedule ${pause}`);
     expect((await scheduleIn(own.chatId))?.paused).toBe(true);
@@ -1501,7 +1693,6 @@ describe("instrument chats schedule", () => {
   });
 
   it("skips one coming run, and lists the times when there is none then", async () => {
-    scheduling(true);
     await one(`instrument chats schedule lisbon '${DAILY}'`);
     const missed = await one(
       "instrument chats schedule lisbon --skip 2026-09-18T09:00:00",
@@ -1518,32 +1709,23 @@ describe("instrument chats schedule", () => {
   });
 
   it("starts a run of another chat now, and none in this one", async () => {
-    scheduling(true);
-    const ran: ChatId[] = [];
-    let starts = true;
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      runScheduledChat: (chatId) => {
-        ran.push(chatId);
-        return Promise.resolve(starts);
-      },
-    });
+    runNow.asked = [];
+    runNow.starts = true;
     await one(`instrument chats schedule lisbon '${DAILY}'`);
     await one(`instrument chats schedule '${DAILY}'`);
     const here = await one("instrument chats schedule --run-now");
     expect(here.exitCode).not.toBe(0);
-    expect(ran).toEqual([]);
+    expect(runNow.asked).toEqual([]);
 
     const there = await one("instrument chats schedule lisbon --run-now");
     expect(there.stdout).toContain("Started a run of lisbon");
-    expect(ran).toEqual(["lisbon"]);
-    starts = false;
+    expect(runNow.asked).toEqual(["lisbon"]);
+    runNow.starts = false;
     const busy = await one("instrument chats schedule lisbon --run-now");
     expect(busy.exitCode).not.toBe(0);
   });
 
   it("lists every scheduled chat with its next run", async () => {
-    scheduling(true);
     await one(`instrument chats schedule lisbon '${DAILY}'`);
     await one(`instrument chats schedule porto '${MONDAYS}'`);
     await one("instrument chats schedule porto --pause");
@@ -1556,7 +1738,6 @@ describe("instrument chats schedule", () => {
   });
 
   it("shows the schedule for a bare list, set or not", async () => {
-    scheduling(true);
     const none = await one("instrument chats schedule list");
     expect(none.exitCode).toBe(0);
     expect(none.stdout).toContain("This chat has no schedule.");
@@ -1567,7 +1748,6 @@ describe("instrument chats schedule", () => {
   });
 
   it("says why a rule is refused", async () => {
-    scheduling(true);
     const often = await one(
       `instrument chats schedule '${JSON.stringify({
         recurrenceRules: [{ frequency: "minutely", interval: 10 }],
@@ -1589,7 +1769,8 @@ describe("instrument chats new", () => {
     await setChatModel(own.chatId, MODEL);
   });
 
-  const idsNow = async () => (await listChats()).map((each) => each.id);
+  const idsNow = async () =>
+    (await listChats(workspace)).map((each) => each.id);
 
   it("starts a chat in this chat's project, saying which chat it came from, and Undo archives it", async () => {
     const travel = await createProject({ name: "Travel" });
@@ -1603,7 +1784,7 @@ describe("instrument chats new", () => {
     const [id] = (await idsNow()).filter((each) => !before.includes(each));
     if (!id) throw new Error("no chat was made");
     expect(made.stdout).toContain(`Started ${id}: Fare watch.`);
-    expect(await chatById(id)).toMatchObject({
+    expect(await chatById(workspace, id)).toMatchObject({
       project: travel.id,
       title: "Fare watch",
     });
@@ -1633,12 +1814,11 @@ describe("instrument chats new", () => {
         title: "Fare watch",
       },
     ]);
-    await undoChatChanges(made.changes);
-    expect((await chatById(id))?.archived).toBe(true);
+    await undoChatChanges(made.changes, services());
+    expect((await chatById(workspace, id))?.archived).toBe(true);
   });
 
   it("makes several scheduled chats in one turn, each waiting for its first run", async () => {
-    scheduling(true);
     const before = await idsNow();
     const { changes, results } = await turn(
       `instrument chats new --name 'Fares' --schedule '${DAILY}' <<'EOF'\nCheck fares.\nEOF`,
@@ -1646,7 +1826,7 @@ describe("instrument chats new", () => {
     );
     expect(results.map((result) => result.stderr)).toEqual(["", ""]);
     expect(changes).toHaveLength(2);
-    const made = (await listChats()).filter(
+    const made = (await listChats(workspace)).filter(
       (each) => !before.includes(each.id),
     );
     expect(
@@ -1673,7 +1853,6 @@ describe("instrument chats new", () => {
     ["a rule that is refused", "--name Fares --schedule '{}'"],
     ["a project there is none of", "--name Fares --project Nowhere"],
   ])("makes no chat for %s", async (_, flags) => {
-    scheduling(true);
     const before = await idsNow();
     const refused = await withStdin(
       `instrument chats new ${flags}`,
@@ -1700,6 +1879,7 @@ describe("instrument chats new", () => {
         modelChoice: null,
         modelURI: MODEL,
         prompt: "Find fares.",
+        services: services(),
         sessionId,
         ...(startedFrom && { startedFrom }),
       });
@@ -1738,5 +1918,248 @@ describe("instrument chats new", () => {
     expect(refused.exitCode).not.toBe(0);
     expect(refused.stderr).toContain("in the last 5 minutes");
     expect(await idsNow()).toEqual(before);
+  });
+});
+
+describe("instrument chats send", () => {
+  const MODEL = AIGatewayModelURI.Schema.parse(
+    "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+  );
+  const lisbon = ChatIdSchema.parse("lisbon");
+
+  /** The windows' answer: these chats each a tab behind another, in a group no window shows. */
+  const openBehind = (...names: string[]) => {
+    tabHost.tabs = tabsAnswering(() => ({
+      windows: [
+        {
+          groups: [
+            {
+              focused: 0,
+              group: { id: "grp_behind" },
+              isShown: false,
+              sides: [
+                {
+                  tabs: names.map((name) => ({
+                    address: chatAddressOf(name),
+                    id: `tab_${name}`,
+                    isUp: false,
+                    kind: "chat" as const,
+                    title: name,
+                  })),
+                },
+              ],
+              title: "Travel",
+            },
+          ],
+        },
+      ],
+    }));
+  };
+
+  const send = (flags = "") =>
+    withStdin(`instrument chats send lisbon ${flags}`, "Fares went up.");
+
+  const worksIn = (chatId: ChatId) => {
+    const session = sessionOfChat(chatId);
+    if (!session) throw new Error("no session");
+    running.value = [
+      {
+        chat: session,
+        sessionId: session,
+        title: chatId,
+        updatedAt: at(59).getTime(),
+      },
+    ];
+  };
+
+  beforeEach(async () => {
+    await setChatModel(lisbon, MODEL);
+  });
+
+  it("reaches a chat open behind other tabs, as words from this chat", async () => {
+    openBehind("porto", "lisbon");
+    const messages: ChatMessageSent[] = [];
+    const said = await withChatMessagesSent(messages, () => send());
+    expect(said.stderr).toBe("");
+    expect(said.stdout).toMatchInlineSnapshot(`
+      "Sent to lisbon: Trip to Lisbon. It was idle and is working on this now. Nothing comes back here when it finishes unless it writes to this chat.
+      "
+    `);
+    expect(sent.value).toMatchObject([
+      {
+        type: "addMessage",
+        value: {
+          id: lisbon,
+          interrupt: false,
+          message: {
+            parts: expect.arrayContaining([
+              expect.objectContaining({
+                data: {
+                  from: { chat: own.chatId, title: "Tidy up my chats" },
+                  kind: "message",
+                  text: "Fares went up.",
+                },
+                type: "data-fromChat",
+              }),
+            ]),
+          },
+          sessionId: sessionOfChat(lisbon),
+        },
+      },
+    ]);
+    expect(messages).toEqual([
+      { chat: lisbon, text: "Fares went up.", title: "Trip to Lisbon" },
+    ]);
+  });
+
+  // A chat brought in from an older version has none until the user writes there.
+  it("runs a chat that never had a model chosen on the default one", async () => {
+    const porto = ChatIdSchema.parse("porto");
+    openBehind("porto");
+    models = { ...NO_MODELS, defaultModelURI: () => Promise.resolve(MODEL) };
+    const said = await withStdin("instrument chats send porto", "Hi.");
+    expect(said.stderr).toBe("");
+    expect(sent.value).toMatchObject([{ value: { id: porto } }]);
+    expect(await chatModelURI(NO_MODELS, porto)).toBe(MODEL);
+  });
+
+  it("reaches a closed chat that is working, stopping its step when asked", async () => {
+    openBehind("porto");
+    worksIn(lisbon);
+    expect((await send()).stdout).toContain("reads this at its next step");
+    worksIn(lisbon);
+    expect((await send("--now")).stdout).toContain("was stopped");
+    expect(sent.value).toMatchObject([
+      { value: { interrupt: false } },
+      { value: { interrupt: true } },
+    ]);
+  });
+
+  // Each says what is so, since the agent tells the person what it reads here.
+  it.each([
+    ["closed", () => openBehind("porto")],
+    [
+      "with no window open",
+      () => {
+        tabHost.tabs = tabsAnswering(() => ({ windows: [] }));
+      },
+    ],
+    [
+      "when the window does not answer",
+      () => {
+        tabHost.tabs = tabsAnswering(() => undefined);
+      },
+    ],
+    [
+      "at work on another computer",
+      () => {
+        openBehind("lisbon");
+        turnElsewhere.value = "Studio Mac";
+      },
+    ],
+  ])("starts nothing in a chat %s, and says why", async (_, set) => {
+    set();
+    const refused = await send();
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toMatchSnapshot();
+    expect(sent.value).toEqual([]);
+  });
+
+  it("refuses its own chat, and one there is none of", async () => {
+    openBehind("organizer");
+    const itself = await withStdin("instrument chats send organizer", "Hi.");
+    expect(itself.stderr).toContain("that is this chat");
+    const nobody = await withStdin("instrument chats send nowhere", "Hi.");
+    expect(nobody.stderr).toContain("no chat with the id nowhere");
+    expect(sent.value).toEqual([]);
+  });
+
+  it("stops a chat that others keep messaging, however slowly, until the person writes", async () => {
+    openBehind("lisbon", "organizer");
+    /** Puts a message from the Lisbon chat in this one, as its own send does. */
+    const answered = async (minute: number) => {
+      const messageId = StoreId.newMessageId();
+      const saved = await ChatWrites.saveMessageWithParts(
+        {
+          id: messageId,
+          metadata: { createdAt: at(minute), sessionId: own.sessionId },
+          parts: [
+            {
+              data: {
+                from: { chat: lisbon, title: "Trip to Lisbon" },
+                kind: "message",
+                text: "And now?",
+              },
+              metadata: {
+                createdAt: at(minute),
+                id: StoreId.newPartId(),
+                messageId,
+                sessionId: own.sessionId,
+              },
+              type: "data-fromChat",
+            },
+          ],
+          role: "user",
+        },
+        own.chatId,
+      );
+      expect(saved.isOk()).toBe(true);
+    };
+    // Six minutes apart, so the 5-minute window never fills.
+    for (let round = 1; round < UNATTENDED_MESSAGE_CAP; round += 1) {
+      await answered(9 + round * 6);
+    }
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6));
+    expect((await send()).stderr).toBe("");
+    await answered(9 + UNATTENDED_MESSAGE_CAP * 6);
+    expect((await send()).stderr).toContain("since the user last wrote");
+    expect(sent.value).toHaveLength(1);
+
+    // A day on, those no longer count.
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6 + 24 * 60));
+    expect((await send()).stderr).toBe("");
+
+    // Nor do the ones from before the person wrote, in either chat.
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6 + 1));
+    expect((await send()).stderr).toContain("since the user last wrote");
+    const session = sessionOfChat(lisbon);
+    if (!session) throw new Error("no session");
+    const personWrote = await ChatWrites.saveMessageWithParts(
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: at(9 + UNATTENDED_MESSAGE_CAP * 6 + 1),
+          sessionId: session,
+        },
+        parts: [],
+        role: "user",
+      },
+      lisbon,
+    );
+    expect(personWrote.isOk()).toBe(true);
+    expect((await send()).stderr).toBe("");
+  });
+
+  it("stops two chats trading messages at the cap", async () => {
+    openBehind("lisbon");
+    vi.setSystemTime(at(59));
+    const session = sessionOfChat(lisbon);
+    while (session && takeMessageSlot(session)) {
+      // Fills the window.
+    }
+    const refused = await send();
+    expect(refused.stderr).toContain("messages in the last 5 minutes");
+    expect(sent.value).toEqual([]);
+  });
+
+  it("doesn't call a chat closed in the list when the window did not answer", async () => {
+    openBehind("lisbon");
+    expect((await one("instrument chats list")).stdout).toContain(
+      "nor open in a tab group is closed.",
+    );
+    tabHost.tabs = tabsAnswering(() => undefined);
+    const { stdout } = await one("instrument chats list");
+    expect(stdout).toContain("is not known.");
+    expect(stdout).not.toContain("closed");
   });
 });

@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { ok, safeTry } from "neverthrow";
 
 import { type SessionHistory } from "./records/fold";
@@ -20,24 +21,26 @@ import {
 } from "./apps/store";
 import { ChatReads } from "./chat-reads";
 import { baselineRecorded, partsAfter } from "./last-told";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 type ToldApp = ToldApps[string];
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
 /** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer, its further ways with it. */
-export async function currentChatApps(): Promise<ToldApps> {
-  const { apps: config, deviceId } = getWorkspaceConfig();
-  const { apps } = await listApps();
-  const everyWay = await withWays(apps);
+export async function currentChatApps(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<ToldApps> {
+  const { deviceId } = workspacePlaces();
+  const { apps: present } = await listApps();
+  const everyWay = await withWays(present);
   const waysOf = waysByApp(everyWay);
   const connections = await connectionsAsMacosSays(
     everyWay,
-    await config.connections.list(),
+    await apps.connections.list(),
   );
   return Object.fromEntries(
     await Promise.all(
-      apps.map(
+      present.map(
         async (app): Promise<[string, ToldApps[string]]> => [
           app.slug,
           {
@@ -124,21 +127,24 @@ export function lastToldApps(history: SessionHistory): ToldApps | undefined {
 
 /**
  * Diffs the workspace's apps against what the chat's agent last heard
- * (`lastToldApps`). Returns a `data-appEvent` part, marked as carried on the
- * user's message, for the apps connected, disconnected, or removed since,
+ * (`lastToldApps`). Returns a `data-appEvent` part, marked as carried on a
+ * message about something else, for the apps connected, disconnected, or removed since,
  * holding the apps as they now stand; undefined where there is no baseline
  * yet or nothing changed.
  *
  * The standing list is in the session context, written once. A change the
  * user makes outside the conversation (a disconnect or a removal on the
  * app's page) must not wake the chat and start work nobody asked for, so it
- * waits here for the next thing the user writes.
+ * waits here for the next thing the user writes, or the chat's next
+ * scheduled run.
  */
 export async function detectChatAppChanges({
+  apps,
   history,
   messageId,
   sessionId,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
   messageId: StoreId.Message;
@@ -150,7 +156,7 @@ export async function detectChatAppChanges({
   if (told === undefined) {
     return undefined;
   }
-  const current = await currentChatApps();
+  const current = await currentChatApps(apps);
   const events = appEventsBetween(told, current);
   const otherComputer = toldOnOtherComputer(told, current);
   if (events.length === 0 && !otherComputer) {
@@ -179,12 +185,14 @@ export async function detectChatAppChanges({
  * of its apps, so the apps the note saves as told are the apps it told.
  */
 export function appWakeNote({
+  apps,
   chatId,
   events,
   notOnCard,
   sessionId,
   signIns,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   chatId: ChatId;
   events: SessionMessageDataPart.AppEventDataPart["events"];
   sessionId: StoreId.Session;
@@ -196,7 +204,7 @@ export function appWakeNote({
       const told = lastToldApps(
         yield* ChatReads.history({ chatId, sessionId }),
       );
-      const current = await currentChatApps();
+      const current = await currentChatApps(apps);
       // An answer about an app's key at a further address says nothing of
       // the app itself.
       const answered = new Set(
@@ -360,34 +368,34 @@ function isAnotherAccount(was: ToldWay, now: ToldWay): boolean {
 }
 
 /**
- * What the conversation's own turn did to apps (by their folders' names), as
+ * What the conversation's own turn did to apps (by their slugs), as
  * the agent now knows them, for the turn's `data-setupChanges` part to carry
  * so the next message does not tell the agent what it did itself: each such
  * app as it stands, and `null` for one told before that is gone. Only those
  * apps: a change made elsewhere meanwhile is still news.
  */
 export async function appsToldByTurn({
-  names,
+  apps,
+  slugs,
   told,
 }: {
-  names: readonly string[];
+  apps: Pick<WorkspaceAppsConfig, "connections">;
+  slugs: readonly string[];
   /** What the session was told before the turn (`lastToldApps`). */
   told: ToldApps | undefined;
 }): Promise<Record<string, ToldApps[string] | null> | undefined> {
-  if (names.length === 0 || told === undefined) {
+  if (slugs.length === 0 || told === undefined) {
     return undefined;
   }
-  const current = await currentChatApps();
-  const own = new Set(names);
+  const current = await currentChatApps(apps);
   const changed: Record<string, ToldApps[string] | null> = {};
-  for (const [slug, app] of Object.entries(told)) {
-    if (own.has(app.name)) {
-      changed[slug] = null;
-    }
-  }
-  for (const [slug, app] of Object.entries(current)) {
-    if (own.has(app.name)) {
+  // A further way of an app is told with it.
+  for (const slug of new Set(slugs.map((each) => splitWay(each).app))) {
+    const app = current[slug];
+    if (app !== undefined) {
       changed[slug] = app;
+    } else if (told[slug] !== undefined) {
+      changed[slug] = null;
     }
   }
   return changed;

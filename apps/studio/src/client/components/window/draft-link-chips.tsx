@@ -2,7 +2,7 @@ import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { AppLinkIcon } from "@/client/components/inline-link";
 import { updateDraftAtom } from "@/client/drafts/store";
 import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
+import { ChatGlyph } from "./chat-glyph";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { useSetAtom } from "jotai";
 import { useContext } from "react";
@@ -30,7 +30,7 @@ export function DraftLinkChips({
       <AttachedItemPreview
         icon={
           item.kind === "chat" ? (
-            <ChatCircleIcon />
+            <ChatGlyph chat={item.chat} />
           ) : link === undefined ? (
             <GlobeIcon />
           ) : (

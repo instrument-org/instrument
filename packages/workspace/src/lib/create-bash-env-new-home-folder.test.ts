@@ -17,7 +17,8 @@ import { outputFolderPath } from "./chat/output-folder";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { shellPath } from "./shell-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A new folder directly in the home folder is made with no card and opened
@@ -28,11 +29,13 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let home: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
     chatId,
     folders: await folderReach(chatId),
+    services,
     sessionId,
   });
   const result = await bash.exec(command, {
@@ -69,11 +72,12 @@ beforeEach(async () => {
   vi.stubEnv("USERPROFILE", home);
   const chatRoot = path.join(tmpDir, "chats", "test");
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // The grants are kept in the workspace's machine folder, which the mock
   // chats share across test files.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });

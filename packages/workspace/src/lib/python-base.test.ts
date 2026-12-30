@@ -27,7 +27,7 @@ import {
 } from "./python-base";
 import { workVenvDir } from "./uv";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./program-runner"), () => ({ runProgram: vi.fn() }));
 vi.mock(import("./run-uv"), () => ({
@@ -40,7 +40,7 @@ vi.mock(import("./run-uv"), () => ({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const root = () => runtimeLayout(getWorkspaceConfig().runtimeDir).pythonBase;
+const root = () => runtimeLayout(workspacePlaces().runtimeDir).pythonBase;
 const stateFile = () => path.join(root(), "state.json");
 
 type State = {
@@ -178,7 +178,7 @@ describe("ensurePythonBase", () => {
     const { foundManagedPython, managedPythonInterpreter } =
       await import("./run-uv");
     const install = path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      runtimeLayout(workspacePlaces().runtimeDir).python,
       "cpython-3.12-test",
     );
     const [python, sitePackages] =
@@ -265,7 +265,7 @@ describe("refreshPythonBaseIfDue", () => {
   });
 
   it("switches to a changed set, keeps the one it replaced, and removes any older", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("python-base-switch"),
     );
     const pth = path.join(
@@ -360,7 +360,7 @@ describe("refreshPythonBaseIfDue", () => {
 
 describe("linkPythonBase", () => {
   it("names the base in the chat's virtualenv once it is installed", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("python-base"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("python-base"));
     const sitePackages =
       process.platform === "win32"
         ? path.join(workVenvDir(chatId), "Lib", "site-packages")
@@ -369,6 +369,7 @@ describe("linkPythonBase", () => {
     const pth = path.join(sitePackages, "_instrument_python_base.pth");
 
     rmSync(pth, { force: true });
+    rmSync(root(), { force: true, recursive: true });
     await linkPythonBase(workVenvDir(chatId), chatId);
     expect(existsSync(pth)).toBe(false);
     expect(pythonBaseText()).toBeUndefined();
@@ -384,7 +385,7 @@ describe("linkPythonBase", () => {
   it("names the base in the managed Python's own site-packages, found from its interpreter", async () => {
     createMockChatConfig(ChatIdSchema.parse("python-base-managed"));
     const install = path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      runtimeLayout(workspacePlaces().runtimeDir).python,
       "cpython-3.12-test",
     );
     const [python, sitePackages] =
@@ -413,7 +414,7 @@ describe("linkPythonBase", () => {
   it.skipIf(process.platform === "win32")(
     "replaces a link at its .pth rather than writing through it",
     async () => {
-      const chatId = createMockChatConfig(
+      const { chatId } = createMockChatConfig(
         ChatIdSchema.parse("python-base-link"),
       );
       const sitePackages = path.join(

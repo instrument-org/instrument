@@ -14,7 +14,8 @@ import { createBashEnv } from "./create-bash-env";
 import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
 import { SEVEN_ZIP_PATH } from "./seven-zip";
 import { withShellOutputSink } from "./shell-commands/output-sink";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * Adjacent native stages joined by OS pipes (`shell-commands/pipe-stage.ts`).
@@ -38,9 +39,10 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string, signal = AbortSignal.timeout(30_000)) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal });
 }
 
@@ -62,18 +64,15 @@ beforeAll(async () => {
     (_, i) => `w${(i * 7919) % 997} ${i}`,
   );
   await fs.writeFile(path.join(chatRoot, "words.txt"), `${lines.join("\n")}\n`);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(
-    vendored
-      ? { ...config, uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) }
-      : config,
-  );
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  if (vendored) {
+    usePlaces({ uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) });
+  }
 });
 
 afterAll(async () => {
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await removeChatsDir(tmpDir);
 });
 

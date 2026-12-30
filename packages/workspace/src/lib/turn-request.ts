@@ -20,7 +20,7 @@ import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
 import { chatModelChoice } from "./chat-settings";
 import { cacheSessionFor } from "./fork-cache-session";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * What a session's request goes out with besides its messages: its tools as
@@ -64,7 +64,7 @@ export async function turnRequest({
   const cacheSession = cacheSessionFor({ chatId, sessionId });
   const taken = takenChoice(model, await chatModelChoice(chatId));
   // An effort of its own, or a run's, stands over the person's.
-  const pinned = effort ?? getWorkspaceConfig().reasoningEffort;
+  const pinned = effort ?? workspacePlaces().reasoningEffort;
   const providerOptions = providerOptionsForModel(aiSDKModel, {
     choice: pinned ? omit(taken, ["effort"]) : taken,
     effort: pinned ?? catalogEffort(model),

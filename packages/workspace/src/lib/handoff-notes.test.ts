@@ -17,7 +17,7 @@ import {
 } from "./handoff-notes";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { type DeviceId, DeviceIdSchema } from "./records/device-id";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { sanitizeSurrogates } from "./sanitize-model-text";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -82,7 +82,7 @@ describe("readHandoffNotes", () => {
   async function aChat() {
     const dir = path.join(tasksParentDir, "task-1");
     await fs.mkdir(dir, { recursive: true });
-    const chatId = createMockChatConfigForDir(dir);
+    const { chatId } = createMockChatConfigForDir(dir);
     const session = sessionOfChat(chatId);
     if (session === undefined) {
       throw new Error("the chat has no session");
@@ -94,7 +94,7 @@ describe("readHandoffNotes", () => {
   function notesOf(
     dir: string,
     session: StoreId.Session,
-    device: DeviceId = getWorkspaceConfig().deviceId,
+    device: DeviceId = workspacePlaces().deviceId,
   ) {
     return handoffNotesPath(ChatDirSchema.parse(dir), session, device);
   }
@@ -119,7 +119,7 @@ describe("readHandoffNotes", () => {
         path.join(
           chatDir(chatId),
           "notes",
-          `${session}.${getWorkspaceConfig().deviceId}.md`,
+          `${session}.${workspacePlaces().deviceId}.md`,
         ),
       ),
     );

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** Where a set of packages is installed for `pnpm dlx` outside the sandbox (`dlx-outside.ts`), a folder of the app's. */
 export function dlxFolder(packages: readonly string[]): string {
@@ -11,7 +11,7 @@ export function dlxFolder(packages: readonly string[]): string {
     .digest("hex")
     .slice(0, 16);
   return path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).caches,
+    runtimeLayout(workspacePlaces().runtimeDir).caches,
     "dlx",
     key,
   );

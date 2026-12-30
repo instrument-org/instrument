@@ -6,8 +6,9 @@ import { TASKS_DIR_NAME } from "../src/constants";
 import { getChatInfos } from "../src/lib/chat-info";
 import { ChatReads } from "../src/lib/chat-reads";
 import { loadChatIndex } from "../src/lib/record-folders";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installForScript } from "./lib/install-for-script";
+import { NO_MODELS } from "../src/test/helpers/no-models";
+import { createStubPlaces } from "./lib/stub-places";
 
 const workspaceDir = process.argv[2];
 
@@ -17,15 +18,14 @@ if (!workspaceDir) {
 
 const absoluteWorkspaceDir = path.resolve(workspaceDir);
 
-setWorkspaceConfig(
-  createStubWorkspaceConfig({
-    rootDir: absoluteWorkspaceDir,
-    tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
-  }),
-);
+const places = createStubPlaces({
+  rootDir: absoluteWorkspaceDir,
+  tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
+});
+installForScript(places);
 await loadChatIndex();
 
-const tasks = await getChatInfos({
+const tasks = await getChatInfos(NO_MODELS, {
   direction: "desc",
   sortBy: "updatedAt",
 });

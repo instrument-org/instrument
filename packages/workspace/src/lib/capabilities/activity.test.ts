@@ -9,6 +9,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   type RecordedAction,
   recordActions,
 } from "../../test/helpers/recorded-actions";
@@ -19,14 +20,18 @@ import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
 import { DeviceIdSchema } from "../records/device-id";
 import { createActivityCommand } from "../shell-commands/activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { type PreferenceReads } from "../settings/preference-reads";
 import {
   closeRecordsCopies,
   settleRecordsCopies,
 } from "../local-records/held-copies";
 import { closeWorkspaceDb } from "../workspace-db";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("activity-test");
+let preferences: PreferenceReads;
 const HOME = "/Users/mac-user";
 /** 2:30 PM on Thursday, November 5, on this computer's clock. */
 const NOW = new Date(2026, 10, 5, 14, 30);
@@ -45,6 +50,7 @@ async function activity(...args: string[]) {
   const command = createActivityCommand({
     chatId,
     role: "task",
+    services: createMockServices({ personData: RECORDED_HISTORY, preferences }),
     sessionId: StoreId.newSessionId(),
   });
   return command.execute(
@@ -60,6 +66,7 @@ async function activity(...args: string[]) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  preferences = PERSON_ALLOWS;
 });
 
 afterEach(() => {
@@ -202,7 +209,6 @@ describe("instrument activity", () => {
         },
       ],
     ]);
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -253,7 +259,6 @@ describe("instrument activity", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 
@@ -262,12 +267,10 @@ describe("instrument activity", () => {
       [ago(25), { kind: "folder", path: `${HOME}/Taxes` }],
       [ago(5), { kind: "screen", name: "Settings › Models" }],
     ]);
-    const original = getWorkspaceConfig();
     const roof = ChatIdSchema.parse("roof-quotes");
     createMockChatConfig(roof);
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "activity-requests-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       deviceId: DeviceIdSchema.parse("dev_A1B2C3D4"),
       rootDir: WorkspaceDirSchema.parse(dir),
       workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),
@@ -323,7 +326,6 @@ describe("instrument activity", () => {
       await settleRecordsCopies();
       closeRecordsCopies();
       closeWorkspaceDb();
-      setWorkspaceConfig(original);
       await fs.rm(dir, { force: true, recursive: true });
     }
   });
@@ -388,19 +390,27 @@ describe("instrument activity", () => {
 
   it("refuses while the user keeps what they do to themselves", async () => {
     logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const result = await activity();
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
+    const result = await activity();
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).toMatchInlineSnapshot(`
-        "instrument activity: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument activity: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
+      "
+    `);
+  });
+
+  it("refuses while whether the user shares it was not read, without saying they turned it off", async () => {
+    logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => "not read" };
+    const result = await activity();
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it.
+      "
+    `);
   });
 });

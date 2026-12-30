@@ -9,10 +9,8 @@ import {
   parseWorkersAiOpenAiCompatBaseUrl,
   workersAiModelsSearchUrl,
 } from "./parse-workers-ai-base-url";
-import {
-  parseWorkersAiModelsList,
-  parseWorkersAiModelsSearchPage,
-} from "./parse-workers-ai-models";
+import { parseWorkersAiModelsList } from "./parse-workers-ai-models";
+import { listedModels, type OnDropped } from "./read-models";
 
 /** Task name for chat models in the Workers AI models/search API. */
 export const workersAiTextGenerationTask = "Text Generation";
@@ -33,10 +31,15 @@ interface WorkersAiModelsSearchQuery {
 
 export function fetchAndParseWorkersAiModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(async function* () {
-    const models = yield* await fetchAllWorkersAiModelsSearch(config);
-    const parsed = yield* parseWorkersAiModelsList({ config, models });
+    const listed = yield* await fetchAllWorkersAiModelsSearch(config);
+    const parsed = yield* parseWorkersAiModelsList({
+      config,
+      listed,
+      onDropped,
+    });
 
     return Result.ok(parsed.toSorted((a, b) => a.name.localeCompare(b.name)));
   });
@@ -59,7 +62,7 @@ function fetchAllWorkersAiModelsSearch(
   { cache = true }: { cache?: boolean } = {},
 ) {
   return Result.gen(async function* () {
-    const allModels = [];
+    const allModels: unknown[] = [];
     let page = 1;
 
     while (true) {
@@ -100,7 +103,9 @@ function workersAiModelsSearch(
       url: workersAiModelsSearchUrl(ctx.accountId, query),
     });
 
-    return yield* parseWorkersAiModelsSearchPage(result);
+    // When format=openrouter is set, Cloudflare returns the OpenRouter marketplace
+    // shape { data: [...] } directly, not the standard v4 { result, success } wrapper.
+    return yield* listedModels(result, "data", config);
   });
 }
 

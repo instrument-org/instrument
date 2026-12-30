@@ -6,7 +6,7 @@ import {
   IMAGE_PANZOOM_VIEWPORT_CLASS,
   useImagePanzoom,
 } from "@/client/hooks/use-image-panzoom";
-import { copyFileToClipboard } from "@/client/lib/file-actions";
+import { copyFile } from "@/client/lib/file-actions";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   formatOfBytes,
@@ -133,6 +133,7 @@ function heldPictureFor(
  */
 export function ImageViewer({
   file,
+  fullSizeUrl,
   onError,
   previewUrl,
 }: {
@@ -140,12 +141,14 @@ export function ImageViewer({
   // embed pointed at by URL, which name no file anyone could be handed.
   file: Partial<Pick<ViewerFile, "hostPath">> &
     Pick<ViewerFile, "filename" | "url">;
+  /** The picture in a format the window draws, where the file's own is not one. */
+  fullSizeUrl?: string;
   onError: () => void;
   /** A rendered preview when the original file is not browser-decodable. */
   previewUrl?: string;
 }) {
   const { filename, hostPath, url } = file;
-  const src = previewUrl ?? url;
+  const src = fullSizeUrl ?? previewUrl ?? url;
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -287,9 +290,7 @@ export function ImageViewer({
             }
             event.preventDefault();
             // A failure is told in a toast by the copy itself.
-            void copyFileToClipboard({ hostPath, isImage: true }).catch(
-              () => undefined,
-            );
+            void copyFile({ filename, hostPath, url }).catch(() => undefined);
           }}
           ref={viewportRef}
           tabIndex={0}

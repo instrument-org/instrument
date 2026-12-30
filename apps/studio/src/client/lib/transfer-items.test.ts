@@ -76,6 +76,8 @@ describe("isBorrowedPath", () => {
       true,
     ],
     ["/Users/mac-user/Desktop/Screenshot.png", false],
+    ["/tmp/instrument-copied-version-a1b2c3/report.pdf", true],
+    ["/tmp/report.pdf", false],
     ["/private/var/folders/ab/cd/T/Screenshot.png", true],
     [
       "/Users/mac-user/Library/Group Containers/group.com.apple.coreservices.useractivityd/shared-pasteboard/items/36B34172/IMG_0151.jpeg",

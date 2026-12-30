@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import { answersFor, onlyTimedOut, turnEndTests } from "./turn-end.ts";
+import {
+  answersFor,
+  docsProblems,
+  onlyTimedOut,
+  turnEndTests,
+} from "./turn-end.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const tests = turnEndTests(root);
@@ -18,55 +23,86 @@ it.each([
     "apps/studio/src/client/components/settings/pane.tsx",
     "",
     [
-      "product-guide-places.test.tsx",
       "product-guide.test.ts",
       "settings-index.test.ts",
+      "window-ask-imports.test.ts",
     ],
   ],
   [
     "apps/studio/src/client/components/toolbar.tsx",
     "<div />",
-    ["product-guide-places.test.tsx"],
+    ["window-ask-imports.test.ts"],
   ],
   [
     "apps/studio/src/client/components/toolbar.tsx",
     "<TooltipTrigger>",
-    ["icon-button-accessible-name.test.ts", "product-guide-places.test.tsx"],
+    ["icon-button-accessible-name.test.ts", "window-ask-imports.test.ts"],
   ],
   [
     "apps/studio/src/electron-main/rpc/routes/a.ts",
     "throw errors.GONE()",
-    ["report-policy.test.ts", "workspace-boundary.test.ts"],
+    [
+      "host-loops.test.ts",
+      "host-only-modules.test.ts",
+      "report-policy.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "apps/studio/src/electron-main/menus/app-window.ts",
     "",
-    ["product-guide.test.ts", "workspace-boundary.test.ts"],
+    [
+      "host-loops.test.ts",
+      "host-only-modules.test.ts",
+      "product-guide.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/workspace/src/lib/titles.ts",
     "await generateText({",
-    ["every-model-call-names-a-purpose.test.ts"],
+    [
+      "every-model-call-names-a-purpose.test.ts",
+      "host-only-modules.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/workspace/src/lib/a.ts",
     "[x](instrument://settings/x)",
-    ["product-guide.test.ts"],
+    [
+      "host-only-modules.test.ts",
+      "product-guide.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/workspace/src/model-text/notes/a-model-text.ts",
     "",
-    ["model-text-bytes.test.ts", "model-text-home.test.ts"],
+    [
+      "host-only-modules.test.ts",
+      "model-text-bytes.test.ts",
+      "model-text-home.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/workspace/src/lib/records/record.ts",
     "",
-    ["records-guide.test.ts"],
+    [
+      "host-only-modules.test.ts",
+      "records-guide.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/workspace/src/lib/shell-commands/native-text.ts",
     "",
-    ["native-text-doc.test.ts"],
+    [
+      "host-only-modules.test.ts",
+      "native-text-doc.test.ts",
+      "startup-imports.test.ts",
+    ],
   ],
   [
     "packages/directory/services/slack/service.json",
@@ -103,4 +139,17 @@ it("passes over a failure only when all of it is time limits", () => {
     false,
   );
   expect(onlyTimedOut([])).toBe(false);
+});
+
+it("leaves out a doc another session is still writing", () => {
+  const mine = "docs/a.md: link to b.md goes nowhere";
+  const committed = "docs/c.md: link to a-renamed.md goes nowhere";
+  const theirs = "docs/d.md: link to e.md goes nowhere";
+  expect(
+    docsProblems(
+      `${mine}\n${committed}\n${theirs}\n\n3 problem(s) in docs/.\n`,
+      ["docs/a.md"],
+      ["docs/a.md", "docs/d.md", ""],
+    ),
+  ).toEqual([mine, committed]);
 });

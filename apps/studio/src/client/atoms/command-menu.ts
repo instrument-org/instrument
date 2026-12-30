@@ -2,12 +2,6 @@ import { atom, getDefaultStore } from "jotai";
 
 const openAtom = atom(false);
 
-/**
- * The page the open command menu was called up from, when its chord was
- * pressed in one: the menu says the chord again passes it on to the page.
- */
-const pageAtom = atom<null | CommandMenuPage>(null);
-
 /** The tab the open command menu is picking a tab group for (`commandMenuMovingTabAtom`). */
 const movingTabAtom = atom<string | undefined>(undefined);
 
@@ -23,25 +17,18 @@ const tabActionsAtom = atom(false);
 /** Whether the arrow keys are among that list's pictures (`commandMenuInPicturesAtom`). */
 const inPicturesAtom = atom(false);
 
-export interface CommandMenuPage {
-  host: string;
-  /** The page's guest contents id. */
-  pageId: number;
-}
-
 /**
  * Whether the command menu (Cmd+K) is open. Renderer-owned view state, so the
  * native menu's chord reaches it through the window's command stream. Opening
- * or closing it forgets the page it was called up from, the tab it was
- * picking a group for, and that it listed every tab group or a tab's actions.
+ * it forgets the tab the last one was picking a group for, and that it listed
+ * every tab group or a tab's actions.
  */
 export const commandMenuOpenAtom = atom(
   (get) => get(openAtom),
   (_get, set, open: boolean) => {
-    set(pageAtom, null);
-    set(movingTabAtom, undefined);
     // Left as it is on closing, so the menu goes away in the state it was in.
     if (open) {
+      set(movingTabAtom, undefined);
       set(allTabsAtom, false);
       set(openedOnAllTabsAtom, false);
       set(tabActionsAtom, false);
@@ -51,17 +38,13 @@ export const commandMenuOpenAtom = atom(
   },
 );
 
-/** The page the open command menu was called up from, if any. */
-export const commandMenuPageAtom = atom((get) =>
-  get(openAtom) ? get(pageAtom) : null,
-);
-
 /**
- * The tab, by its id, that the open command menu lists tab groups to move
- * to, in place of its own rows (Move Tab to Tab Group…).
+ * The tab, by its id, that the command menu lists tab groups to move to, in
+ * place of its own rows (Move Tab to Tab Group…): of the menu open, or of the
+ * one that last closed until the next opens.
  */
 export const commandMenuMovingTabAtom = atom(
-  (get) => (get(openAtom) ? get(movingTabAtom) : undefined),
+  (get) => get(movingTabAtom),
   (_get, set, tab: string | undefined) => {
     set(movingTabAtom, tab);
   },
@@ -146,13 +129,6 @@ export function openCommandMenuOnAllTabs() {
   store.set(commandMenuOpenAtom, true);
   store.set(commandMenuAllTabsAtom, true);
   store.set(openedOnAllTabsAtom, true);
-}
-
-/** Opens the command menu over the page its chord was pressed in. */
-export function openCommandMenuOverPage(page: CommandMenuPage) {
-  const store = getDefaultStore();
-  store.set(commandMenuOpenAtom, true);
-  store.set(pageAtom, page);
 }
 
 export function toggleCommandMenu() {

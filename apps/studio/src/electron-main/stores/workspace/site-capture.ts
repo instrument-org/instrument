@@ -1,7 +1,5 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 const SettingSchema = z.enum(["allow", "block"]).optional().catch(undefined);
@@ -24,27 +22,10 @@ const SiteCaptureStoreSchema = z.object({
 });
 
 export type SiteCapture = z.output<typeof SiteCaptureSchema>;
-type SiteCaptureStore = z.output<typeof SiteCaptureStoreSchema>;
-
-let STORE: null | Store<SiteCaptureStore> = null;
 
 /** Each site's answers about the microphone and camera, by its origin. */
-export const getSiteCaptureStore = (): Store<SiteCaptureStore> => {
-  if (STORE === null) {
-    const defaults = SiteCaptureStoreSchema.parse({});
-    STORE = new Store<SiteCaptureStore>({
-      cwd: workspaceBrowserDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = SiteCaptureStoreSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse site capture settings", parsed.error);
-        return defaults;
-      },
-      name: "site-capture",
-    });
-  }
-  return STORE;
-};
+export const getSiteCaptureStore = defineStore(() => ({
+  cwd: workspaceBrowserDir(),
+  name: "site-capture",
+  schema: SiteCaptureStoreSchema,
+}));

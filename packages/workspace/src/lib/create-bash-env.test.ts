@@ -5,10 +5,12 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 
 describe("createBashDescription", () => {
   // Pinned to a Mac, whose platform adds the most commands of its own, none
@@ -102,12 +104,13 @@ describe("osascript", () => {
   });
 
   it("refuses AppleScript the agent writes, and names the apps that reach the Mac's own", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse("osascript-refused"),
     );
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
+      services,
       sessionId: StoreId.newSessionId(),
     });
     const result = await bash.exec(
@@ -123,6 +126,23 @@ describe("osascript", () => {
   });
 });
 
+describe("crontab", () => {
+  it("refuses, and names what does run work later", async () => {
+    const { chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("crontab-refused"),
+    );
+    await mkdir(chatDir(chatId), { recursive: true });
+    const bash = await createLocalBashEnv({
+      chatId,
+      services,
+      sessionId: StoreId.newSessionId(),
+    });
+    const result = await bash.exec("crontab -l");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("instrument chats schedule");
+  });
+});
+
 describe("instrument", () => {
   // Off macOS, so the listings hold only Instrument's own commands.
   beforeEach(() => {
@@ -134,11 +154,12 @@ describe("instrument", () => {
   });
 
   async function shell(name: string, role: "chat" | "task") {
-    const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+    const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
     await mkdir(chatDir(chatId), { recursive: true });
     return createLocalBashEnv({
       chatId,
       role,
+      services,
       sessionId: StoreId.newSessionId(),
     });
   }
@@ -153,9 +174,9 @@ describe("instrument", () => {
         activity   What the user did in this app lately, with names and paths.
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
-        chats      The user's chats: their history turn by turn, which need them, and start, rename, archive, star, file, mark read or stop them.
+        chats      The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
         memory     What you keep about the user for every chat.
-        message    Mark a message card sent once you sent it for the user.
+        message    Mark a message card done once you did what its pressed button says.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         question   Take down a question of yours that no longer needs an answer.
         settings   Instrument's own settings: read them, and change them.
@@ -183,41 +204,37 @@ describe("instrument", () => {
   });
 
   // The Mac's own apps are apps in Apps, so `instrument` has no words of
-  // its own for them, on a Mac with the helper as anywhere.
-  it("lists no Mac app commands on macOS", async () => {
+  // its own for them. Maps is nobody's data, so it is a command.
+  it("lists maps and no Mac app commands on macOS", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse("instrument-mac-apps"),
     );
     await mkdir(chatDir(chatId), { recursive: true });
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
     });
-    try {
-      const bash = await createLocalBashEnv({
-        chatId,
-        role: "task",
-        sessionId: StoreId.newSessionId(),
-      });
-      const listed = (await bash.exec("instrument")).stdout
-        .split("\n")
-        .flatMap((line) => /^ {2}(\S+) /.exec(line)?.[1] ?? []);
-      expect(listed).toEqual([
-        "activity",
-        "app",
-        "bookmarks",
-        "chats",
-        "memory",
-        "projects",
-        "settings",
-        "task",
-        "window",
-      ]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const bash = await createLocalBashEnv({
+      chatId,
+      role: "task",
+      services,
+      sessionId: StoreId.newSessionId(),
+    });
+    const listed = (await bash.exec("instrument")).stdout
+      .split("\n")
+      .flatMap((line) => /^ {2}(\S+) /.exec(line)?.[1] ?? []);
+    expect(listed).toEqual([
+      "activity",
+      "app",
+      "bookmarks",
+      "chats",
+      "maps",
+      "memory",
+      "projects",
+      "settings",
+      "task",
+      "window",
+    ]);
   });
 
   it("gives a task reading forms of `memory`, `window` and `task`, and says the rest is the chat's", async () => {
@@ -228,7 +245,7 @@ describe("instrument", () => {
         activity   What the user did in this app lately, with names and paths.
         app        Connect services and call their tools.
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
-        chats      The user's chats: their history turn by turn, which need them, and start, rename, archive, star, file, mark read or stop them.
+        chats      The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
         memory     What you keep about the user for every chat.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         settings   Instrument's own settings: read them, and change them.
@@ -244,6 +261,7 @@ describe("instrument", () => {
       "instrument memory: only the chat saves and forgets memories. Say in your report what the chat should remember or forget.
       "
     `);
+    await writeWorkspaceRecord(workspacePlaces().rootDir);
     expect((await bash.exec("instrument memory list")).exitCode).toBe(0);
     const started = await bash.exec("instrument task new --name x <<< 'y'");
     expect(started.exitCode).toBe(1);

@@ -11,46 +11,38 @@ import {
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { logFileName } from "../../lib/records/file-names";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { workspaceLayout } from "../../lib/workspace-layout";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { storage } from "./storage";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 // The chat list asks the machine what is running; none runs in a test.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
-vi.mock(import("../../lib/workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 let root: string;
 
 beforeEach(() => {
   createMockChatConfig(ChatIdSchema.parse(`storage-${Date.now()}`));
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storage-route-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+  usePlaces({
+    chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
     rootDir: WorkspaceDirSchema.parse(root),
-    trashItem: (target) => {
-      fs.rmSync(target, { force: true, recursive: true });
-      return Promise.resolve();
-    },
     workFoldersDir: AbsolutePathSchema.parse(
       path.join(root, "machine", "work"),
     ),
@@ -65,10 +57,12 @@ afterEach(async () => {
 
 function createContext(): WorkspaceRPCContext {
   return {
-    workspaceConfig: getWorkspaceConfig(),
-    // The storage routes never read the actor ref, so the cast spares the
-    // test booting a workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services: createMockServices({
+      personData: {},
+      trash: STUB_TRASH,
+      workspace,
+    }),
   };
 }
 
@@ -107,7 +101,7 @@ async function readableChat(named: string): Promise<ChatId> {
 }
 
 function recordFile(chatId: string, file: string) {
-  return path.join(root, "chats", chatId, file);
+  return path.join(workspaceLayout(root).chatsDir, chatId, file);
 }
 
 async function seedBrokenChats() {
@@ -116,18 +110,30 @@ async function seedBrokenChats() {
   await readableChat("2026-10-01-bad-settings");
   fs.writeFileSync(recordFile("2026-10-01-bad-settings", "settings.json"), "{");
   // A folder whose records name no conversation of its own.
-  fs.mkdirSync(path.join(root, "chats", "2026-10-01-no-session"));
-  fs.writeFileSync(recordFile("2026-10-01-no-session", "settings.json"), "{");
-  // A chat whose settings name a session no record of its folder holds.
-  const lost = ChatIdSchema.parse("2026-10-01-no-record");
-  fs.mkdirSync(path.join(root, "chats", lost), { recursive: true });
-  fs.writeFileSync(
-    recordFile(lost, "settings.json"),
-    JSON.stringify({ chatSessionId: StoreId.newSessionId() }),
-  );
-  fs.mkdirSync(path.join(root, "chats", "Not A Chat"));
   fs.mkdirSync(
-    path.join(root, "chats", "2026-10-01-fine", "tasks", "Bad Task"),
+    path.join(workspaceLayout(root).chatsDir, "2026-10-01-no-session"),
+  );
+  fs.writeFileSync(recordFile("2026-10-01-no-session", "settings.json"), "{");
+  // A chat whose log opens as its own and says nothing else of the session.
+  const lost = ChatIdSchema.parse("2026-10-01-no-record");
+  fs.mkdirSync(path.join(workspaceLayout(root).chatsDir, lost), {
+    recursive: true,
+  });
+  fs.writeFileSync(
+    recordFile(
+      lost,
+      logFileName(StoreId.newSessionId(), DeviceIdSchema.parse("dev_0123ABCD")),
+    ),
+    `${JSON.stringify({ t: "session" })}\n`,
+  );
+  fs.mkdirSync(path.join(workspaceLayout(root).chatsDir, "Not A Chat"));
+  fs.mkdirSync(
+    path.join(
+      workspaceLayout(root).chatsDir,
+      "2026-10-01-fine",
+      "tasks",
+      "Bad Task",
+    ),
     {
       recursive: true,
     },
@@ -139,7 +145,7 @@ describe("storage.invalidFolders", () => {
   it("lists the chats the chat list leaves out, with why", async () => {
     await seedBrokenChats();
 
-    const chats = await listChats();
+    const chats = await listChats(workspace);
     const invalid = await call(storage.invalidFolders.list, undefined, {
       context: createContext(),
     });
@@ -159,17 +165,17 @@ describe("storage.invalidFolders", () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "at": "chats/2026-10-01-no-record",
+          "at": ".instrument/chats/2026-10-01-no-record",
           "name": "2026-10-01-no-record",
           "reason": "Its conversation can’t be read.",
         },
         {
-          "at": "chats/2026-10-01-no-session",
+          "at": ".instrument/chats/2026-10-01-no-session",
           "name": "2026-10-01-no-session",
           "reason": "It doesn’t have a conversation of its own.",
         },
         {
-          "at": "chats/Not A Chat",
+          "at": ".instrument/chats/Not A Chat",
           "name": "Not A Chat",
           "reason": "Its folder name isn’t one a chat can use.",
         },
@@ -193,7 +199,9 @@ describe("storage.invalidFolders", () => {
       context: createContext(),
     });
 
-    expect(fs.existsSync(path.join(root, "chats", badDb))).toBe(false);
+    expect(
+      fs.existsSync(path.join(workspaceLayout(root).chatsDir, badDb)),
+    ).toBe(false);
     expect(fs.existsSync(work)).toBe(false);
     expect(invalid.map((folder) => folder.name)).not.toContain(badDb);
     expect(resolveChat(badDb) !== undefined).toBe(false);
@@ -212,16 +220,18 @@ describe("storage.invalidFolders", () => {
         ),
       ).rejects.toThrow();
     }
-    expect(fs.existsSync(path.join(root, "chats", "2026-10-01-fine"))).toBe(
-      true,
-    );
+    expect(
+      fs.existsSync(
+        path.join(workspaceLayout(root).chatsDir, "2026-10-01-fine"),
+      ),
+    ).toBe(true);
   });
 });
 
 describe("storage.office", () => {
   it("shows the downloaded LibreOffice with its size, and removes it", async () => {
     const runtimeDir = AbsolutePathSchema.parse(path.join(root, "runtime"));
-    setWorkspaceConfig({ ...getWorkspaceConfig(), runtimeDir });
+    usePlaces({ runtimeDir });
     const context = createContext();
     expect(await call(storage.office.get, undefined, { context })).toBeNull();
 

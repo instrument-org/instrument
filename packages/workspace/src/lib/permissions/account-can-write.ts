@@ -70,11 +70,6 @@ export function macosKeepsOut(hostPath: string): boolean {
 const APPLE_STORAGE =
   /\/Library\/(?:(?:Containers\/com\.apple\.|Group Containers\/(?:group\.)?com\.apple\.)[^/]+|Mail|Messages)(?:\/|$)/;
 
-/** Whether `hostPath` is in Apple's own storage and macOS keeps the app out of it. */
-export function isMacosPrivate(hostPath: string): boolean {
-  return APPLE_STORAGE.test(hostPath) && macosKeepsOut(hostPath);
-}
-
 /**
  * Whether `hostPath` is in another developer's app's container, which the
  * person can open to the app from its folder panel or System Settings, as
@@ -101,15 +96,18 @@ function nearestOnDisk(hostPath: string): string {
  * folder the app can read: nothing the person allows in the app opens it.
  */
 export function lockedNote(shown: string): string {
-  return `${shown} is locked, or owned by another account, so this account can't open or change it that way. Nothing the person allows in ${APP_NAME} changes that: work around it, or tell them what you needed it for.`;
+  return `${shown} is locked, or owned by another account, so this account can't open or change it that way. Nothing the person allows in ${APP_NAME} changes that.`;
 }
 
 /** What the agent reads about a path this account cannot change. */
 export function systemOwnedNote(shown: string): string {
-  return `${shown} belongs to the system, and only an administrator can change it. Write what you need somewhere you can, or tell the person what you needed it for.`;
+  return `${shown} belongs to the system, and only an administrator can change it. Write what you need somewhere you can.`;
 }
 
 /** What the agent reads about a path macOS opens to no app but its own. */
-export function macosPrivateNote(shown: string): string {
-  return `macOS keeps ${shown} to the app it belongs to. Nothing the person allows in ${APP_NAME} opens it, so don't look for another way in: if the work needs a file from there, ask them to attach it.`;
+export function macosPrivateNote(hostPath: string, shown: string): string {
+  const closed = `macOS keeps ${shown} to the app it belongs to, and nothing the person allows in ${APP_NAME} opens it, so no card can ask for it.`;
+  return /\/\.Trash(?:\/|$)/.test(hostPath)
+    ? `${closed} ${APP_NAME} moves things to the Trash itself.`
+    : `${closed} A file in it can be read only once they attach it.`;
 }

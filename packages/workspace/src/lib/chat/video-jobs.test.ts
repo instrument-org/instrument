@@ -13,7 +13,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, SimulatedClock, waitFor } from "xstate";
 
 import { executeToolCallMachine } from "../../machines/execute-tool-call";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { withStoppedToolCallModelText } from "../../model-text/notes/stopped-tool-call-model-text";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -28,24 +27,32 @@ import { GenerateVideo } from "../../tools/generate-video";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
-import { sessionOfChat } from "../record-folders";
-import { scheduledRunVerdict } from "../schedule/run-verdict";
-import { setWorkspaceActorRef } from "../workspace-actor-ref";
-import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
+  forgetChatFolders,
+  loadChatIndex,
+  sessionOfChat,
+} from "../record-folders";
+import { scheduledRunEnd } from "../schedule/run-verdict";
+import { workDir } from "../work-dir";
+import { usePlaces } from "../../test/helpers/use-places";
+import {
+  forgetVideosOf,
   startVideoJobs,
   videoRequestsAnswered,
   videosInTheMaking,
 } from "./video-jobs";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { type WorkspaceServices } from "../workspace-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
 
 // The turn a wake starts is the machine's, which records what it was sent.
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
-}));
-vi.mock(import("../../logic/server/url"), () => ({
-  getWorkspaceServerURL: () => "http://localhost:1" as never,
 }));
 
 const root = withTempDir("video-jobs");
@@ -72,6 +79,7 @@ let configs: AIGatewayProviderConfig.Type[] = [];
 let chatId: ChatId;
 let jobsFile: string;
 let sent = 0;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   start.mockReset().mockResolvedValue({ requestId: "job-1" });
@@ -79,21 +87,25 @@ beforeEach(async () => {
   configs = [GROK];
   sent = 0;
   jobsFile = path.join(root.path, "machine", "video-jobs.json");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root.path, "chats")),
-    getAIProviderConfigs: () => configs,
     rootDir: WorkspaceDirSchema.parse(root.path),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root.path, "work")),
     workspaceMachineDir: AbsolutePathSchema.parse(
       path.join(root.path, "machine"),
     ),
   });
-  setWorkspaceActorRef({
-    send: () => {
+  const workspace = recordingWorkspace({
+    onCall: () => {
       sent += 1;
     },
-  } as unknown as WorkspaceActorRef);
+  });
+  services = createMockServices({
+    models: { ...NO_MODELS, getAIProviderConfigs: () => configs },
+    browser,
+    tabHost: {},
+    workspace,
+  });
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(
@@ -108,7 +120,7 @@ beforeEach(async () => {
 
 /** Goes on with what the file holds, as a launch does, without its waits and with fewer tries. */
 function launch(checkMs = () => 0, wakeMs = 5) {
-  return startVideoJobs({ checkMs, tries: 3, wakeMs });
+  return startVideoJobs(services, { checkMs, tries: 3, wakeMs });
 }
 
 async function kept(): Promise<Record<string, unknown>> {
@@ -117,14 +129,18 @@ async function kept(): Promise<Record<string, unknown>> {
 
 async function ask(filePath = "clip") {
   const partId = StoreId.newPartId();
-  const result = await runTool(GenerateVideo, {
-    chatId,
-    input: { explanation: "Film the harbor", filePath, prompt: "A harbor" },
-    model,
-    partId,
-    sessionId: sessionOfChat(chatId)!,
-    signal: AbortSignal.timeout(30_000),
-  });
+  const result = await runTool(
+    GenerateVideo,
+    {
+      chatId,
+      input: { explanation: "Film the harbor", filePath, prompt: "A harbor" },
+      model,
+      partId,
+      sessionId: sessionOfChat(chatId)!,
+      signal: AbortSignal.timeout(30_000),
+    },
+    services,
+  );
   return { output: result._unsafeUnwrap(), partId };
 }
 
@@ -232,14 +248,38 @@ describe("a video asked for", () => {
     expect(videosInTheMaking(chatId)).toEqual([]);
   });
 
+  it("is forgotten with a chat removed while the provider was being asked", async () => {
+    let answer = (_check: VideoCheck) => {};
+    check.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await ask();
+    await vi.waitFor(() => expect(check).toHaveBeenCalled());
+
+    await fs.rm(path.join(root.path, "chats", chatId), { recursive: true });
+    forgetChatFolders();
+    await loadChatIndex();
+    await forgetVideosOf(chatId);
+    answer({ reason: "The prompt was refused.", status: "failed" });
+    check.mockResolvedValue({ status: "pending" });
+    // One asked for after the answer is written after anything the answer writes.
+    chatId = await chatFor(StoreId.newSessionId());
+    const later = await ask();
+
+    expect(Object.keys(await kept())).toEqual([later.partId]);
+  });
+
   it("keeps a scheduled run from being nudged until it is made", async () => {
     await ask();
-    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+    expect(await scheduledRunEnd(services.models, chatId)).toMatchObject({
       verdict: "working",
     });
     check.mockResolvedValue(made);
     await over();
-    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+    expect(await scheduledRunEnd(services.models, chatId)).toMatchObject({
       verdict: "stalled",
     });
   });
@@ -321,7 +361,7 @@ describe("a video whose call ran out of time", () => {
     const clock = new SimulatedClock();
     const actor = createActor(executeToolCallMachine, {
       clock,
-      input: { chatId, model, part, sessionId },
+      input: { chatId, model, part, services, sessionId },
     });
     actor.start();
     return { actor, clock, part };

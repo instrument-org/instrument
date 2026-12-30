@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { FileUpload } from "../schemas/file-upload";
@@ -12,13 +12,16 @@ import {
   WorkspaceDirSchema,
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { cloneOrCopyFile } from "./clone-or-copy-file";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceHostPath } from "./workspace-relative-path";
 import {
   copyDraftFolders,
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
+import { usePlaces } from "../test/helpers/use-places";
+
+vi.mock("./clone-or-copy-file", { spy: true });
 
 const CONTENT = "a photo, as far as the record is concerned";
 
@@ -33,11 +36,6 @@ let recordDir: ChatDir;
 /** The message each case attaches its files to. */
 let messageId: StoreId.Message;
 let outsideDir: string;
-const held = getWorkspaceConfig();
-
-afterEach(() => {
-  setWorkspaceConfig(held);
-});
 
 beforeEach(async () => {
   root = await fs.mkdtemp(
@@ -147,6 +145,20 @@ describe("writeUploadedAttachments", () => {
     ).resolves.toBe(CONTENT);
   });
 
+  // The app's temporary folder is emptied at the next launch.
+  it("copies a file from the app's temporary folder", async () => {
+    const file = await writeSourceFile(path.join(outsideDir, "photo.jpg"));
+
+    const [attached] = await attach([{ ...file, temporary: true }]);
+
+    expect(attached?.filePath).toBe(
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
+    );
+    await expect(attachmentsIn(recordDir)).resolves.toEqual([
+      path.join(messageId, "photo.jpg"),
+    ]);
+  });
+
   // The user's way of saying "this one": reveal a file the chat has already
   // made and drag it back into the composer.
   it("records a file the chat's own work folder holds where it lies", async () => {
@@ -182,8 +194,7 @@ describe("writeUploadedAttachments", () => {
   // there and found again on a computer where the workspace is elsewhere.
   it("records a file in the workspace by its place there", async () => {
     const workspaceRoot = path.join(root, "workspace");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
     const file = await writeSourceFile(
@@ -210,8 +221,7 @@ describe("writeUploadedAttachments", () => {
   // draft's folder, and sending the draft takes that folder away. The
   // message has to carry its own copy or it carries nothing.
   it("copies a file pasted into a draft rather than pointing at the draft", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
     });
     const pasted = path.join(
@@ -242,11 +252,15 @@ describe("writeUploadedAttachments", () => {
     ).resolves.toBe(CONTENT);
     // The draft's own copy is left for the draft to take away.
     await expect(fs.readFile(pasted, "utf8")).resolves.toBe(CONTENT);
+    // Cloned where the disk can, since the message box is shut meanwhile.
+    expect(cloneOrCopyFile).toHaveBeenCalledWith(
+      pasted,
+      expect.stringContaining("photo.jpg"),
+    );
   });
 
   it("copies a folder in a draft into the chat's attachments and leaves one elsewhere where it lies", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
     });
     const inDraft = path.join(
@@ -304,8 +318,7 @@ describe("writeUploadedAttachments", () => {
   it("keeps pasted bytes' path as the workspace folder spells it where chats are kept apart", async () => {
     const workspaceRoot = path.join(root, "folder");
     const local = path.join(root, "workspace", "chats");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(local),
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
@@ -374,8 +387,7 @@ describe("writeUploadedAttachments", () => {
     const whole = { height: 1, width: 1 };
 
     beforeEach(() => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       });
     });

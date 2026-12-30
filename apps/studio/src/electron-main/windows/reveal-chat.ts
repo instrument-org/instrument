@@ -6,7 +6,7 @@ import {
   windowOnSpace,
 } from "@/electron-main/windows/app-window";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 /**
  * Bring a chat into view from outside the app: today, a completion

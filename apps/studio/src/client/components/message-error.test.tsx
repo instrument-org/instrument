@@ -2,6 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import { OUR_MODELS } from "@instrument-org/shared";
 import {
   ChatIdSchema,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
@@ -11,6 +12,8 @@ vi.mock("../atoms/settings-modal", () => ({ openSettings: vi.fn() }));
 
 const openReportDialog = vi.hoisted(() => vi.fn());
 vi.mock("../atoms/report-dialog", () => ({ openReportDialog }));
+
+const openExternalLink = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
 const signInAgain = vi.hoisted(() => vi.fn());
 const waitingIn = vi.hoisted(() => ({
@@ -66,7 +69,17 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    gateway: {
+    workspace: {
+      providerConfig: {
+        live: {
+          list: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve([SAVED_KEY]),
+              queryKey: ["providerConfig"],
+            }),
+          },
+        },
+      },
       models: {
         live: {
           list: {
@@ -87,16 +100,6 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    providerConfig: {
-      live: {
-        list: {
-          experimental_liveOptions: () => ({
-            queryFn: () => Promise.resolve([SAVED_KEY]),
-            queryKey: ["providerConfig"],
-          }),
-        },
-      },
-    },
     utils: {
       browserOpenTarget: {
         queryOptions: () => ({
@@ -106,7 +109,7 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       openExternalLink: {
         mutationOptions: (options: object) => ({
-          mutationFn: () => Promise.resolve(),
+          mutationFn: openExternalLink,
           ...options,
         }),
       },
@@ -162,7 +165,7 @@ function renderError({
 }: {
   canChooseModel?: boolean;
   canRunAgain?: boolean;
-  draws?: "card" | "nothing" | "online-retry";
+  draws?: "card" | "cut-off" | "nothing" | "online-retry";
   error?: MessageErrorData;
   isAgentRunning?: boolean;
   isLastMessage?: boolean;
@@ -214,6 +217,68 @@ describe("MessageError", () => {
 
     expect(screen.getByText("Couldn’t continue")).not.toBeNull();
     expect(screen.getByText("The chat has no model chosen.")).not.toBeNull();
+  });
+
+  it.each([
+    {
+      expected: "Instrument closed before this reply finished.",
+      restarted: false,
+    },
+    {
+      expected: "Instrument ran into a problem before this reply finished.",
+      restarted: true,
+    },
+  ])(
+    "says $expected on a reply cut off with restarted $restarted",
+    ({ expected, restarted }) => {
+      renderError({
+        draws: "cut-off",
+        error: {
+          appClosed: true,
+          kind: "aborted",
+          message: "Aborted",
+          reason: "unknown",
+          ...(restarted && { restarted: true }),
+        },
+      });
+
+      expect(screen.getByText(expected)).not.toBeNull();
+    },
+  );
+
+  it("says chats restarted on a reply whose call a restart cut off", () => {
+    const message = {
+      id: "msg_test",
+      metadata: { createdAt: new Date(), sessionId: "ses_test" },
+      parts: [
+        {
+          errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
+          input: { command: "sleep 90" },
+          state: "output-error",
+          toolCallId: "call_1",
+          type: "tool-bash",
+        },
+      ],
+      role: "assistant",
+    } as unknown as SessionMessage.Assistant;
+    renderWithProviders(
+      <TooltipProvider>
+        <MessageError
+          chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+          draws="cut-off"
+          isAgentRunning={false}
+          isLastMessage
+          message={message}
+          onRunAgain={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(
+      screen.getByText(
+        "Instrument ran into a problem before this reply finished.",
+      ),
+    ).not.toBeNull();
   });
 
   it("keeps the provider's own text out of the transcript", () => {
@@ -439,6 +504,19 @@ describe("MessageError", () => {
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 
+  it("opens the system's storage settings for a full disk, and takes no report", async () => {
+    renderError({ error: { kind: "disk-full", message: "ENOSPC" } });
+
+    expect(screen.queryByRole("button", { name: "Send a report" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage Storage" }));
+    await vi.waitFor(() => {
+      expect(openExternalLink).toHaveBeenCalledWith(
+        { url: "x-apple.systempreferences:com.apple.settings.Storage" },
+        expect.anything(),
+      );
+    });
+  });
+
   it("sends a report with the chat and what the provider said", () => {
     renderError({
       error: {
@@ -633,7 +711,7 @@ describe("MessageError", () => {
           "auth": "Change model, Try again, Edit AI providers",
           "content policy": "Try again, Change model",
           "context overflow": "Change model, Try again",
-          "disk full": "Try again",
+          "disk full": "Try again, Manage Storage",
           "rate limit": "Change model, Try again",
           "repetition": "Change model, Try again",
           "stopped": "Try again",
@@ -715,7 +793,6 @@ describe("MessageError", () => {
           "You’re offline. Instrument will try again when you’re back online.",
         ),
       ).toBeTruthy();
-      expect(screen.queryByText("Couldn't connect")).toBeNull();
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(
         screen.queryByRole("button", { name: "Send a report" }),
@@ -732,6 +809,8 @@ describe("MessageError", () => {
         provider: "openrouter",
       });
       expect(screen.getByText(/You’re offline/)).toBeTruthy();
+      // The running turn tries by itself, and wouldn't hear a press.
+      expect(screen.queryByRole("button", { name: "Try now" })).toBeNull();
     });
 
     it("gives way once a later attempt has said something", () => {
@@ -765,12 +844,12 @@ describe("MessageError", () => {
         provider: "openrouter",
       });
       expect(screen.queryByText(/You’re offline/)).toBeNull();
-      expect(screen.getByText("Couldn't connect")).toBeTruthy();
+      expect(screen.getByText("Couldn’t connect")).toBeTruthy();
     });
 
     it("offers to try again while online, naming the connection", () => {
       renderError({ error: NEVER_CONNECTED, provider: "openrouter" });
-      expect(screen.getByText("Couldn't connect")).toBeTruthy();
+      expect(screen.getByText("Couldn’t connect")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
       expect(screen.queryByText(/Provider problem/)).toBeNull();
     });
@@ -839,18 +918,6 @@ describe("MessageError", () => {
       expect(
         screen.getByText("Stopped: Instrument needs a plan."),
       ).not.toBeNull();
-    });
-
-    it("waits rather than erring while too many tasks are running", () => {
-      renderError({
-        error: refusal({ code: "concurrency-limit" }, 429),
-        isAgentRunning: true,
-      });
-
-      expect(
-        screen.getByText("Waiting for one of your other tasks to finish"),
-      ).not.toBeNull();
-      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("says nothing about a wait the turn got past", () => {

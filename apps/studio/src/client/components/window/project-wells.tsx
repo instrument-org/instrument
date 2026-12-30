@@ -192,13 +192,13 @@ export interface WellRows {
   groups: TabGroup[];
   project: Project;
   /**
-   * Its groups that have rows: all of them while it is open; folded, the
-   * group up alone, when it is one of them.
+   * Its groups that have rows: all of them while it is open; folded, those
+   * with something for the person (`TabGroup.need`) and the group up.
    */
   shown: TabGroup[];
   /**
-   * The group its head stands for while it is folded with none of its
-   * groups up, which the group chords bring up from it: the one shown last.
+   * The group its head stands for while it is folded with no row under it,
+   * which the group chords bring up from it: the one shown last.
    */
   standsFor: string | undefined;
 }
@@ -217,12 +217,14 @@ export type LooseItem =
  * groups under them; and under New the loose groups, whose project is
  * none, not in use, or not pinned here, the groups of a project this window
  * keeps an unpinned well for (`unpinnedWells`) together in that well, which
- * stands where its first group is listed. A folded well shows the group up,
- * when it is one of its own, unless it was up as the well was folded
- * (`foldedAway`). `order` is the groups by the rows that
- * stand for them, as the group chords count them: a folded well counts once,
- * for the group up in it or the one its head stands for, and not at all
- * when it has none. The group the Projects row stands for
+ * stands where its first group is listed. A folded well still shows its
+ * groups with a chat that waits on the person, stopped short or has a reply
+ * unseen, and the group up, when it is one of its own, unless it was up as the
+ * well was folded (`foldedAway`): so a group read or answered keeps its row
+ * until another group is up. `order` is the groups by the rows that
+ * stand for them, as the group chords count them: a folded well counts for
+ * the groups it shows, or once for the one its head stands for, and not at
+ * all when it has none. The group the Projects row stands for
  * (`projectsGroup`) has no row among them.
  */
 export function sidebarRows({
@@ -286,9 +288,13 @@ export function sidebarRows({
     from: readonly TabGroup[],
   ): WellRows => {
     const groups = from.filter((entry) => wellOf(entry) === project.id);
-    const up = groups.find(
-      (entry) => entry.group === groupUp && entry.group !== foldedAway,
-    );
+    const shown = folded
+      ? groups.filter(
+          (entry) =>
+            entry.need !== undefined ||
+            (entry.group === groupUp && entry.group !== foldedAway),
+        )
+      : groups;
     const lastShown = groups.reduce<TabGroup | undefined>(
       (best, entry) =>
         best === undefined ||
@@ -301,8 +307,8 @@ export function sidebarRows({
       folded,
       groups,
       project,
-      shown: folded ? (up ? [up] : []) : groups,
-      standsFor: folded && !up ? lastShown?.group : undefined,
+      shown,
+      standsFor: folded && shown.length === 0 ? lastShown?.group : undefined,
     };
   };
   const wellRows = shownWells.map((well) => rowsOf(well, unpinned));
@@ -341,6 +347,62 @@ export function sidebarRows({
     ),
   ];
   return { loose, order, pinned, wells: wellRows };
+}
+
+/** A project's tab groups in other open windows, by key, and how many windows they are in. */
+export interface GroupsElsewhere {
+  groups: ReadonlySet<string>;
+  windows: number;
+}
+
+/**
+ * The tab groups the other open windows have in each well of this window's
+ * sidebar that has any there, by project: those its head would count if
+ * they were in this window (`sidebarRows`).
+ */
+export function groupsElsewhereByProject({
+  elsewhere,
+  projects,
+  unpinnedWells,
+  wells,
+  windows,
+}: {
+  /** The groups the other open windows have open. */
+  elsewhere: readonly TabGroup[];
+  projects: readonly Project[];
+  unpinnedWells: readonly ProjectWell[];
+  wells: null | readonly ProjectWell[];
+  /** Each other open window's groups, by key. */
+  windows: readonly (readonly string[])[];
+}): ReadonlyMap<string, GroupsElsewhere> {
+  const rows = sidebarRows({
+    groupUp: undefined,
+    open: elsewhere,
+    projects,
+    shownAt: () => undefined,
+    unpinnedWells,
+    wells,
+  });
+  const unpinned = rows.loose.flatMap((item) =>
+    item.kind === "well" ? [item.well] : [],
+  );
+  return new Map(
+    [...rows.wells, ...unpinned]
+      .filter((well) => well.groups.length > 0)
+      .map((well) => {
+        // A group moving between two windows is listed by both for a moment.
+        const groups = new Set(well.groups.map((entry) => entry.group));
+        return [
+          well.project.id,
+          {
+            groups,
+            windows: windows.filter((listed) =>
+              listed.some((group) => groups.has(group)),
+            ).length,
+          },
+        ];
+      }),
+  );
 }
 
 /**

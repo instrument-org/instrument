@@ -1,3 +1,5 @@
+import { fieldSurface } from "@/client/components/ui/field-surface";
+import { SendKeys } from "@/client/components/send-keys";
 import {
   DictationControls,
   DictationReadout,
@@ -231,25 +233,33 @@ function NoteBox({
       className={cn("group/note relative", startsAsRow ? "mt-1.5" : "mt-2.5")}
       data-open={!startsAsRow || note !== "" || isTaking || undefined}
     >
-      <Textarea
-        aria-label={label}
+      <div
         className={cn(
-          "max-h-40 min-h-18.5 rounded-lg px-2.5 pt-1.5 pb-10 text-[13px] leading-[18px] md:text-[13px]",
-          startsAsRow &&
-            "not-group-focus-within/note:not-group-data-open/note:h-8 not-group-focus-within/note:not-group-data-open/note:min-h-0 not-group-focus-within/note:not-group-data-open/note:pb-1.5",
+          fieldSurface,
+          "rounded-lg focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid] dark:focus-within:border-ring dark:focus-within:outline-ring/25",
         )}
-        maxLength={NOTE_MAX_LENGTH}
-        onChange={(event) => {
-          onNote(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (takeSendKey(event) && canSend) {
-            onSend();
-          }
-        }}
-        placeholder={startsAsRow ? "Something else…" : undefined}
-        value={note}
-      />
+      >
+        <Textarea
+          aria-label={label}
+          className={cn(
+            "max-h-40 min-h-18.5 scroll-py-[min(1.5rem,25%)] rounded-lg scroll-fade-y px-2.5 pt-1.5 pb-10 text-[13px] leading-[18px] md:text-[13px]",
+            "bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent",
+            startsAsRow &&
+              "not-group-focus-within/note:not-group-data-open/note:h-8 not-group-focus-within/note:not-group-data-open/note:min-h-0 not-group-focus-within/note:not-group-data-open/note:pb-1.5",
+          )}
+          maxLength={NOTE_MAX_LENGTH}
+          onChange={(event) => {
+            onNote(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (takeSendKey(event) && canSend) {
+              onSend();
+            }
+          }}
+          placeholder={startsAsRow ? "Something else…" : undefined}
+          value={note}
+        />
+      </div>
       <div
         className={cn(
           "pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-center gap-1 [&>*]:pointer-events-auto",
@@ -275,6 +285,7 @@ function NoteBox({
               variant="brand"
             >
               Send
+              <SendKeys />
             </Button>
           )}
         </div>

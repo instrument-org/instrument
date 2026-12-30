@@ -1,3 +1,4 @@
+import { ActionLabel } from "@/client/components/action-label";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
@@ -49,7 +50,7 @@ export function ModelNoticeRow({
                     onAction(action);
                   }}
                 >
-                  {action.label}
+                  <ActionLabel action={action} />
                 </ReplyNoteButton>
               ),
           )}

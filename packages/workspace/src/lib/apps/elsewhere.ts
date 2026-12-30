@@ -1,12 +1,14 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { computerName } from "../chat/asks";
-import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
+import { mayDeviceBeInUse } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AppInfo,
   type PublishedSignIn,
   listApps,
+  removedApps,
   signInsElsewhere,
   withWays,
 } from "./store";
@@ -31,18 +33,15 @@ export async function computersConnectedOn(
   apps: AppInfo[],
   now = Date.now(),
 ): Promise<Map<string, ConnectedOn[]>> {
-  const config = getWorkspaceConfig();
-  const elsewhere = await signInsElsewhere(config.deviceId);
+  const places = workspacePlaces();
+  const elsewhere = await signInsElsewhere(places.deviceId);
   // The local copy, which the copier takes each device's file into.
-  const { devicesDir } = localRecordsLayout(config.workspaceMachineDir);
+  const { devicesDir } = localRecordsLayout(places.workspaceMachineDir);
   const inUse = new Map<DeviceId, Promise<boolean>>();
   const isInUse = (device: DeviceId) => {
     let answer = inUse.get(device);
     if (answer === undefined) {
-      answer = readDeviceFile({ device, devicesDir }).then((file) => {
-        const seenAt = Date.parse(file?.seenAt ?? "");
-        return Number.isNaN(seenAt) || now - seenAt <= DEVICE_IN_USE_MS;
-      });
+      answer = mayDeviceBeInUse({ device, devicesDir }, now);
       inUse.set(device, answer);
     }
     return answer;
@@ -100,17 +99,20 @@ export function connectedElsewhereClauses(
  * Every account an app of the workspace is named with, in its setup or by any
  * computer's sign-in: all a chat's records can say of them.
  */
-export async function namedAppAccounts(): Promise<string[]> {
-  const config = getWorkspaceConfig();
-  const [{ apps }, connections, elsewhere] = await Promise.all([
+export async function namedAppAccounts(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<string[]> {
+  const places = workspacePlaces();
+  const [{ apps: present }, connections, elsewhere] = await Promise.all([
     listApps(),
-    config.apps.connections.list(),
-    signInsElsewhere(config.deviceId),
+    apps.connections.list(),
+    signInsElsewhere(places.deviceId),
   ]);
   const accounts = [
-    ...(await withWays(apps)).map(({ manifest }) => manifest.account),
+    ...(await withWays(present)).map(({ manifest }) => manifest.account),
     ...Object.values(connections).map(({ account }) => account),
     ...[...elsewhere.values()].flat().map(({ account }) => account),
+    ...[...(await removedApps()).values()].map(({ account }) => account),
   ];
   return [...new Set(accounts.filter((account) => account !== undefined))];
 }
@@ -133,7 +135,7 @@ export async function signInsOn(
 ): Promise<Map<string, PublishedSignIn>> {
   const on = new Map<string, PublishedSignIn>();
   for (const [slug, standings] of await signInsElsewhere(
-    getWorkspaceConfig().deviceId,
+    workspacePlaces().deviceId,
   )) {
     const standing = standings.find((each) => each.device === device);
     if (standing) {

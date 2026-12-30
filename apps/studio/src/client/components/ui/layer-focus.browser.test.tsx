@@ -34,11 +34,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
-import { installKeyboardHome } from "@/client/lib/keyboard-home";
+import {
+  RightClickMenu,
+  useShowRightClickMenu,
+} from "@/client/components/window/right-click-menu";
+import { installKeyboardHome, setHomeFocus } from "@/client/lib/keyboard-home";
 import { PAGE_ON_SCREEN } from "@/client/lib/keyboard-place";
 import { renderInBrowser } from "@/tests/render-browser";
 import { useState } from "react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 let uninstall: () => void;
@@ -181,8 +185,26 @@ it("gives the keyboard back to where it was before a menu, popover, select or di
 
 function PageScreen() {
   const [isEditing, setEditing] = useState(false);
+  const showMenu = useShowRightClickMenu();
   return (
     <>
+      <button
+        onContextMenu={(event) => {
+          event.preventDefault();
+          showMenu(event, [
+            {
+              label: "Edit…",
+              run: () => {
+                setEditing(true);
+              },
+            },
+          ]);
+        }}
+        type="button"
+      >
+        Heading
+      </button>
+      <RightClickMenu />
       <webview aria-label="Page" tabIndex={0} {...{ [PAGE_ON_SCREEN]: "" }} />
       <ContextMenu>
         <ContextMenuTrigger asChild>
@@ -208,33 +230,83 @@ function PageScreen() {
   );
 }
 
-it("leaves the keyboard in a dialog chosen from a right-click menu opened over a page", async () => {
-  // The window hears no event as a page takes the keyboard, so a dialog's
-  // focus trap can't take it back.
-  const isPage = (target: EventTarget | null) =>
-    target instanceof Element && target.tagName === "WEBVIEW";
-  const muffle = (event: FocusEvent) => {
-    if (isPage(event.target) || isPage(event.relatedTarget)) {
-      event.stopImmediatePropagation();
+it.each([
+  { menu: "a menu of its own", trigger: "Project" },
+  { menu: "the window's menu of rows", trigger: "Heading" },
+])(
+  "leaves the keyboard in a dialog chosen from $menu, opened over a page",
+  async ({ trigger }) => {
+    // The window hears no event as a page takes the keyboard, so a dialog's
+    // focus trap can't take it back.
+    const isPage = (target: EventTarget | null) =>
+      target instanceof Element && target.tagName === "WEBVIEW";
+    const muffle = (event: FocusEvent) => {
+      if (isPage(event.target) || isPage(event.relatedTarget)) {
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("focusin", muffle, true);
+    window.addEventListener("focusout", muffle, true);
+    try {
+      await renderInBrowser(<PageScreen />);
+      document.querySelector<HTMLElement>("webview")?.focus();
+      expect(focusedName()).toBe("Page");
+      await userEvent.click(page.getByRole("button", { name: trigger }), {
+        button: "right",
+      });
+      await userEvent.click(page.getByRole("menuitem", { name: "Edit…" }));
+      await settled();
+      expect(focusedName()).toBe("Name");
+      await userEvent.keyboard("{Escape}");
+      await settled();
+      expect(focusedName()).toBe("Page");
+    } finally {
+      window.removeEventListener("focusin", muffle, true);
+      window.removeEventListener("focusout", muffle, true);
     }
-  };
-  window.addEventListener("focusin", muffle, true);
-  window.addEventListener("focusout", muffle, true);
+  },
+);
+
+it("keeps a press in a dialog from sending the keyboard to the page behind it", async () => {
+  await renderInBrowser(
+    <>
+      <div data-app-tab-active="">
+        <div data-keyboard-home="">
+          <button type="button">Behind</button>
+        </div>
+      </div>
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Edit</DialogTitle>
+          <input aria-label="Name" />
+          <button type="button">Save</button>
+        </DialogContent>
+      </Dialog>
+    </>,
+  );
+  const home = document.querySelector("[data-keyboard-home]");
+  const field = document.querySelector<HTMLInputElement>('[aria-label="Name"]');
+  if (!home || !field) {
+    throw new Error("fixture missing");
+  }
+  const focusHome = vi.fn();
+  const forget = setHomeFocus(home, { focus: focusHome, holds: () => false });
   try {
-    await renderInBrowser(<PageScreen />);
-    document.querySelector<HTMLElement>("webview")?.focus();
-    expect(focusedName()).toBe("Page");
-    await userEvent.click(page.getByRole("button", { name: "Project" }), {
-      button: "right",
+    field.focus();
+    // Leaves the keyboard on nothing, as a field turned off while saving does.
+    field.disabled = true;
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(document.body);
     });
-    await userEvent.click(page.getByRole("menuitem", { name: "Edit…" }));
+    await userEvent.click(page.getByRole("button", { name: "Save" }));
     await settled();
-    expect(focusedName()).toBe("Name");
-    await userEvent.keyboard("{Escape}");
-    await settled();
-    expect(focusedName()).toBe("Page");
+    expect(focusHome).not.toHaveBeenCalled();
+    expect(
+      document
+        .querySelector('[data-slot="dialog-content"]')
+        ?.contains(document.activeElement),
+    ).toBe(true);
   } finally {
-    window.removeEventListener("focusin", muffle, true);
-    window.removeEventListener("focusout", muffle, true);
+    forget();
   }
 });

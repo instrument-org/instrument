@@ -15,12 +15,12 @@ export interface PdfWorkerData {
 
 export type PdfWorkerMessage =
   | { answer: PdfAnswer; kind: "answer" }
-  | { error: string; kind: "error" }
+  | { error: Error; kind: "error" }
   | { kind: "progress"; progress: PdfProgress };
 
 // Does one job with one PDF, saying each page as it is done. A page can take
-// seconds to draw, or never finish, which would freeze every window if it ran
-// on main. Outside a worker (a module importing it plainly) it does nothing.
+// seconds to draw, or never finish, which would hold every chat if it ran on
+// the host's own thread. Outside a worker (a module importing it plainly) it does nothing.
 if (parentPort) {
   const port = parentPort;
   const post = (message: PdfWorkerMessage) => {
@@ -35,7 +35,7 @@ if (parentPort) {
     },
     (error: unknown) => {
       post({
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error : new Error(String(error)),
         kind: "error",
       });
     },

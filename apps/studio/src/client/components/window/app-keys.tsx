@@ -123,7 +123,7 @@ export function ReplaceKey({
 }) {
   const [value, setValue] = useState("");
   const replace = useMutation(
-    rpcClient.apps.replaceCredential.mutationOptions({
+    rpcClient.workspace.apps.replaceCredential.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t save the key", { cause: error });
       },

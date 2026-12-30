@@ -24,8 +24,8 @@ Two repo skills are the current cost, already paid: `chat-database-query` exists
 **There is no relational schema to migrate.** The task database is a key-value store, not a modeled one:
 
 - `session-store-storage.ts` builds an [unstorage](https://unstorage.unjs.io) instance over a `db0` connector over `node:sqlite`, writing to a single table named `sessions`.
-- `store.ts` accesses it purely through hierarchical string keys and prefix scans: `storage.getKeys(StorageKey.MESSAGES_KEY)`, `getItemRaw`, `setItemRaw`. Keys are built in [storage-key.ts](../../packages/workspace/src/lib/storage-key.ts) by joining segments (`messages:<sessionId>:<messageId>`, `sessions:<sessionId>`, and so on).
-- Values are Zod-validated on the way in and out ([set-parsed-storage-item.ts](../../packages/workspace/src/lib/set-parsed-storage-item.ts), [get-parsed-storage-item.ts](../../packages/workspace/src/lib/get-parsed-storage-item.ts)), so the schema lives in TypeScript, not in the database.
+- `store.ts` accesses it purely through hierarchical string keys and prefix scans: `storage.getKeys(StorageKey.MESSAGES_KEY)`, `getItemRaw`, `setItemRaw`. Keys are built in `storage-key.ts` by joining segments (`messages:<sessionId>:<messageId>`, `sessions:<sessionId>`, and so on).
+- Values are Zod-validated on the way in and out (`set-parsed-storage-item.ts`, `get-parsed-storage-item.ts`), so the schema lives in TypeScript, not in the database.
 - Everything funnels through one function, `getSessionsStoreStorage(taskId)`, with a per-task cache and disposal bookkeeping.
 
 So SQLite here is an implementation detail of a KV store whose interface is prefix scans over string keys, behind a single chokepoint. Changing the backing store is a driver swap plus key namespacing, not a schema rewrite.
@@ -225,7 +225,7 @@ The corollary is that we should not build compatibility scaffolding we would onl
 - **Atomicity.** SQLite gives crash-safe writes for free. Appends need a reader that tolerates a torn trailing line rather than treating it as corruption.
 - **Concurrent writers.** Multiple app instances (and multiple dev worktrees) can target one store. Reference A uses lockfiles per thread. Our single-instance lock covers packaged builds but is explicitly skipped in dev.
 - **Windows path length.** Few, shallow files rather than a deep tree. See [windows-long-paths.md](../findings/windows-long-paths.md).
-- **Migration.** One-time, forward-only, from N task databases to N conversation files plus one index. Follow the pattern in [migrate-workspace-layout.ts](../../packages/workspace/src/lib/migrate-workspace-layout.ts): idempotent, sentinel-guarded, never clobbering, non-fatal on failure. Safe at boot, because it is a read-and-rewrite within application data. **Deliberately best-effort:** a conversation that fails to convert should be logged and skipped, not repaired. Given the user count, the effort of making conversion bulletproof exceeds the value of what it protects, and the converter is deleted after one release either way.
+- **Migration.** One-time, forward-only, from N task databases to N conversation files plus one index. Follow the pattern in `migrate-workspace-layout.ts`: idempotent, sentinel-guarded, never clobbering, non-fatal on failure. Safe at boot, because it is a read-and-rewrite within application data. **Deliberately best-effort:** a conversation that fails to convert should be logged and skipped, not repaired. Given the user count, the effort of making conversion bulletproof exceeds the value of what it protects, and the converter is deleted after one release either way.
 
 ## Phases
 

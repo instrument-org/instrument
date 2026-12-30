@@ -13,13 +13,12 @@ import { workspaceHasOtherDevice } from "../records/device-file";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { parseRecordFileName } from "../records/file-names";
 import {
-  moveUpgradeLeftovers,
   removeOldTaskRecords,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
 import { isPurgedFile } from "../purged-chats";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
-import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
+import { syncedFileName } from "../synced-store/synced-record";
 import { chatKinds, chatsLayout, finishPutBackAsides } from "./chat-files";
 import {
   type CopierCall,
@@ -27,12 +26,14 @@ import {
   type CopierStart,
   type CopyStatus,
   type FromCopier,
+  type Removed,
   type ToCopier,
 } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
-import { DEVICES_KINDS } from "./device-files";
+import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
+import { isArrivingWords } from "../records/arriving-words";
 import {
   type CopiedKind,
   type CopyWrite,
@@ -72,10 +73,8 @@ import {
  * the copier looks for it every 15 seconds, and what waits goes out once it
  * is back.
  *
- * Once its first look is done, it removes the task records splitting a
- * chat's records set aside once they are four weeks old, there and in the
- * machine folder, and moves the rest of what an earlier build set aside in
- * the workspace's `.instrument/.pre-chats/` into the machine folder
+ * Once its first look is done, it removes the task records a 1.x upgrade set
+ * aside in the machine folder, once they are four weeks old
  * (`upgrade-leftovers.ts`).
  */
 
@@ -131,8 +130,6 @@ const TRASHED_KEPT_MS = ms("30 days");
 const TRASHING_MS = ms("1 hour");
 /** How many times in a row taking a trashed chat out of the folder fails before Storage lists it. */
 const REMOVALS_FAILED = 3;
-/** How long one operation of moving the 1.x upgrade's leftovers may take on the workspace folder. */
-const LEFTOVERS_FOLDER_MS = ms("5 seconds");
 
 export interface Copier {
   readonly chats: RecordsCopy;
@@ -167,14 +164,14 @@ export function runCopier(
   const isKept =
     options.isKeptByNameOnly ??
     ((_file: string, stats: fs.Stats) => keptByNameOnly(stats));
+  const { downloader } = start;
   const download =
     options.download ??
-    (start.downloader
-      ? requestDownload(start.downloader, isKept)
+    (downloader
+      ? requestDownload((file) => run(downloader, ["download", file]), isKept)
       : async (file: string) => {
           await fs.promises.readFile(file);
         });
-  const { downloader } = start;
   const downloadListing =
     options.downloadListing ??
     (downloader
@@ -215,6 +212,11 @@ export function runCopier(
   const chatLayout = chatsLayout({
     arrivingDir: local.arrivingDir,
     chatsDir: local.chatsDir,
+    // A computer that removes a chat sends its purge first.
+    goneFromFolder: async () => {
+      await devices.takeIn([kindOfDomain("purged")]);
+      await heldChats.read();
+    },
     isHeld: (chat) => heldChats.isHeld(chat),
     staysHere: (chat) => heldChats.staysHere(chat),
     onLookedAt: (chat, behind) => {
@@ -225,6 +227,7 @@ export function runCopier(
     onPlaced: (chat) => {
       arrivingSeen.add(chat);
     },
+    removingDir: local.removingDir,
     trashedDir: local.trashedDir,
   });
   const chats = new RecordsCopy({
@@ -268,7 +271,7 @@ export function runCopier(
   };
 
   /**
-   * Names to main the chats some computer purged that are held here
+   * Names to the workspace the chats some computer purged that are held here
    * (`held-chats.ts`), by the purges as they are now.
    */
   const sayHeld = async ({ every = false } = {}) => {
@@ -415,6 +418,41 @@ export function runCopier(
     return waiting;
   };
 
+  /** This device's own purges in the devices folder. */
+  const ownPurges = path.posix.join(device, syncedFileName("purged"));
+
+  /**
+   * Takes a chat the host is removing for good out of the workspace folder, then
+   * everything else the copier has of it but the local copy, which the
+   * host removes. What this computer purged is sent before anything goes, so no
+   * other computer finds the chat gone with nothing saying why.
+   */
+  const removeForGood = async (chat: string): Promise<Removed> => {
+    await devices.sendChanged({ atOnce: true });
+    if (!(await devices.isSent(ownPurges))) {
+      return "later";
+    }
+    await chats.finishInterruptedMoves();
+    const removed = await chats.removeForGood(chat);
+    if (removed === "gone") {
+      for (const dir of [
+        local.arrivingDir,
+        local.removedDir,
+        local.trashedFromFolderDir,
+        path.join(local.asidesDir, path.basename(local.chatsDir)),
+        local.trashedDir,
+      ]) {
+        await fs.promises.rm(path.join(dir, chat), {
+          force: true,
+          recursive: true,
+        });
+      }
+      failed.delete(chat);
+      removalsFailed.delete(chat);
+    }
+    return removed;
+  };
+
   const answer = async (call: CopierCall): Promise<unknown> => {
     switch (call.op) {
       case "ownReady":
@@ -436,6 +474,12 @@ export function runCopier(
           call.waitMs,
         );
         return undefined;
+      case "lookAt":
+        await heldChats.read();
+        await chats.takeInGroup(call.chat);
+        return undefined;
+      case "removeForGood":
+        return removeForGood(call.chat);
       case "settled":
         await started;
         // A chat whose removal waited on a download is taken out once it is here.
@@ -560,11 +604,15 @@ export function runCopier(
         },
         { makes },
       ),
-      watchGroups(local.chatsDir, (groups) => {
-        for (const chat of rowsRead ? groups : []) {
-          void chats.sendGroup(chat).catch(() => undefined);
-        }
-      }),
+      watchGroups(
+        local.chatsDir,
+        (groups) => {
+          for (const chat of rowsRead ? groups : []) {
+            void chats.sendGroup(chat).catch(() => undefined);
+          }
+        },
+        { passesOver: isArrivingWords },
+      ),
       // Every write of this device's files in the local copy, a synced
       // store's, the activity log's or a whole file's, is sent from here:
       // no writer has to say it wrote.
@@ -635,6 +683,7 @@ export function runCopier(
     }
     const unlisted: string[] = await fs.promises
       .readdir(local.unlistedDir)
+      // oxlint-disable-next-line studio/no-read-error-as-missing -- only counted, for the status Settings shows
       .catch(() => []);
     const downloads = devicesWaiting.downloads + chatsWaiting.downloads;
     const toSend = devicesWaiting.toSend + chatsWaiting.toSend;
@@ -714,41 +763,7 @@ export function runCopier(
       await lookForOtherDevice();
       lookedOnce = true;
       await sayStatus();
-      const setAside = path.join(
-        start.folderDataDir,
-        WORKSPACE_DATA_ENTRIES.setAside,
-      );
-      const leftovers = upgradeLeftoversDir(start.machineDir);
-      const inFolder = <T>(file: string, operation: () => Promise<T>) =>
-        gate.run(file, operation, LEFTOVERS_FOLDER_MS);
-      await removeOldTaskRecords({
-        dir: leftovers,
-        inFolder: (_file, operation) => operation(),
-      }).catch(onError);
-      // Held up: the next launch carries on, and nothing is moved meanwhile,
-      // which would copy what is being removed into the machine folder.
-      const removed = await removeOldTaskRecords({ dir: setAside, inFolder })
-        .then(() => true)
-        .catch((error: unknown) => {
-          if (error instanceof FolderHeldUpError) {
-            return false;
-          }
-          onError(error);
-          return true;
-        });
-      if (!removed) {
-        return;
-      }
-      await moveUpgradeLeftovers({
-        from: setAside,
-        inFolder,
-        isKeptByNameOnly: isKept,
-        to: leftovers,
-      }).catch((error: unknown) => {
-        if (!(error instanceof FolderHeldUpError)) {
-          throw error;
-        }
-      });
+      await removeOldTaskRecords(upgradeLeftoversDir(start.machineDir));
     })
     .catch(onError);
 
@@ -781,17 +796,20 @@ const run = promisify(execFile);
 
 /**
  * Downloads a file kept by name only without reading it: asks the sync
- * service for it through the launcher, then waits for it to be here, a
- * stat at a time. One not here in time is held up, and asked for again by
- * a later look.
+ * service for it with `request`, then waits for it to be here, a stat at a
+ * time. One that came and changed again between two stats is by name only
+ * at another size or time, and is requested again, since nothing else asks
+ * for what it changed to. One not here in time is held up, and asked for
+ * again by a later look.
  */
-function requestDownload(
-  downloader: string,
+export function requestDownload(
+  request: (file: string) => Promise<unknown>,
   isKept: (file: string, stats: fs.Stats) => boolean,
 ): (file: string) => Promise<void> {
   return async (file) => {
-    await run(downloader, ["download", file]);
+    await request(file);
     const until = Date.now() + DOWNLOAD_WAIT_MS;
+    let requestedAt: fs.Stats | undefined;
     for (;;) {
       const stats = await fs.promises.stat(file).catch(() => undefined);
       const here = stats
@@ -803,6 +821,15 @@ function requestDownload(
       if (Date.now() >= until) {
         throw new FolderHeldUpError(file);
       }
+      if (
+        stats &&
+        requestedAt &&
+        (stats.size !== requestedAt.size ||
+          stats.mtimeMs !== requestedAt.mtimeMs)
+      ) {
+        await request(file);
+      }
+      requestedAt = stats ?? requestedAt;
       await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_POLL_MS));
     }
   };

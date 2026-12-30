@@ -11,7 +11,7 @@ import {
 } from "../../tools/types";
 import { sessionRole } from "../chat/children";
 import { executeError } from "../execute-error";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -105,11 +105,11 @@ export function modelTool<
         toolInputSchemaForLLM(inputSchema),
       ),
     description: spec.description,
-    execute: (call) => {
+    execute: (call, services) => {
       const role = sessionRole(call.chatId, call.sessionId) ?? "task";
-      const refused = unavailableReason(capability, role);
+      const refused = unavailableReason(capability, role, services);
       if (refused === undefined) {
-        return spec.execute(call);
+        return spec.execute(call, services);
       }
       if (refusedForRole(capability, role)) {
         noteRoleRefusal(call.sessionId, spec.name);
@@ -150,7 +150,7 @@ function withFileBytes(
   if (output.type !== "content" || !output.value.some(hasNoBytes)) {
     return output;
   }
-  getWorkspaceConfig().captureException(
+  report(
     new Error(`A ${toolName} result sent a file with no bytes to the model`),
     { area: "tool-output" },
   );

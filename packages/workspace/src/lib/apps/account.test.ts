@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -16,25 +17,33 @@ import {
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { type WorkspaceConfig } from "../../types";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces, type WorkspacePlaces } from "../workspace-places";
+import { useOnlyPlaces } from "../../test/helpers/use-places";
 import { appEventOf } from "./changed";
 import { forgetAccount, nameAppAccount, recordSiteSeen } from "./connection";
 import { buildAppsContextText } from "./context";
 import { namedAppAccounts } from "./elsewhere";
 import { AppSlugSchema } from "./manifest";
-import { beginMcpOAuth, completeMcpOAuth } from "./mcp/oauth-flow";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { createMemoryAppsConfig } from "./memory-config";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
 import { appsStore, loadApp } from "./store";
+import {
+  memoryOAuth,
+  memorySignInPages,
+  startedSignIn,
+} from "../../test/helpers/memory-sign-in-pages";
 import { newDeviceId } from "../records/device-id";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
 let origin = "";
-const previous = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+const places = workspacePlaces();
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -120,40 +129,16 @@ afterAll(() => {
   server.close();
 });
 
-function memoryStore(): McpOAuthStore {
-  const kept: Record<string, unknown> = {};
-  const get = (key: string) => () => Promise.resolve(kept[key] as never);
-  const save = (key: string) => (_: string, value: unknown) => {
-    kept[key] = value;
-    return Promise.resolve();
-  };
-  const drop =
-    (...keys: string[]) =>
-    () => {
-      for (const key of keys) {
-        delete kept[key];
-      }
-      return Promise.resolve();
-    };
-  return {
-    clearClientInformation: drop("client"),
-    clearTokens: drop("tokens"),
-    clearTransient: drop("state", "verifier"),
-    getClientInformation: get("client"),
-    getCodeVerifier: get("verifier"),
-    getState: get("state"),
-    getTokens: get("tokens"),
-    saveClientInformation: save("client"),
-    saveCodeVerifier: save("verifier"),
-    saveState: save("state"),
-    saveTokens: save("tokens"),
-  };
-}
+const browser = memorySignInPages();
 
-/** Goes on as the computer `config` is of, once it has what the last one wrote. */
-async function goOnAs(config: WorkspaceConfig) {
+/** Goes on as the computer `on.places` is of, with the apps it has, once it has what the last one wrote. */
+async function goOnAs(on: {
+  apps: WorkspaceAppsConfig;
+  places: WorkspacePlaces;
+}) {
   await settleRecordsCopies();
-  setWorkspaceConfig(config);
+  apps = on.apps;
+  useOnlyPlaces(on.places);
   await (await appsStore()).caughtUp();
 }
 
@@ -164,55 +149,39 @@ async function goOnAs(config: WorkspaceConfig) {
  */
 async function onComputer() {
   const deviceId = newDeviceId();
-  const machineDir = join(previous.workspaceMachineDir, "computers", deviceId);
+  const machineDir = join(places.workspaceMachineDir, "computers", deviceId);
   await fs.mkdir(machineDir, { recursive: true });
-  const store = memoryStore();
-  const relay = (service: string) => `https://api.example/${service}`;
+  const store = createMemoryOAuthStore();
   await goOnAs({
-    ...previous,
-    deviceId,
-    workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     apps: {
       ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/cb",
-        relayRedirectUrl: relay,
-        relayTokenUrl: relay,
-        store,
-      },
+      oauth: memoryOAuth(browser.pages, store),
+    },
+    places: {
+      ...places,
+      deviceId,
+      workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
   });
   return store;
 }
 
-async function signIn(store: McpOAuthStore, account: string) {
-  const relay = (service: string) => `https://api.example/${service}`;
-  const begun = (
-    await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/cb",
-      relayRedirectUrl: relay,
-      relayTokenUrl: relay,
-      slug,
-      store,
-    })
-  )._unsafeUnwrap();
-  if (begun.alreadyConnected) {
-    throw new Error("already connected");
-  }
-  (
-    await completeMcpOAuth({ code: account, state: begun.state })
-  )._unsafeUnwrap();
+async function signIn(account: string) {
+  const { state } = await startedSignIn({ apps, slug });
+  expect(await browser.comeBack({ code: account, state })).toMatchObject({
+    kind: "connected",
+  });
 }
 
 /** The app's row in what a chat starts with, as the agent reads it. */
 async function row() {
-  return (await buildAppsContextText())
+  return (await buildAppsContextText({ apps, models: NO_MODELS }))
     .split("\n")
     .find((line) => line.startsWith("- "));
 }
 
 async function toldOnConnect() {
-  return (await appEventOf(slug, { event: "connected" })).account;
+  return (await appEventOf(apps, slug, { event: "connected" })).account;
 }
 
 beforeEach(async () => {
@@ -225,15 +194,15 @@ beforeEach(async () => {
 afterEach(async () => {
   await settleRecordsCopies();
   await closeHeldStores();
-  await goOnAs(previous);
+  await goOnAs({ apps: createMemoryAppsConfig(), places });
   await forgetApps();
 });
 
 describe("the account an app is signed in as", () => {
   it("is not the last one's after signing in again, until it is named", async () => {
     const store = await onComputer();
-    await signIn(store, "work");
-    await nameAppAccount(slug, "Acme workspace");
+    await signIn("work");
+    await nameAppAccount(apps, slug, "Acme workspace");
     expect(await toldOnConnect()).toBe("Acme workspace");
     expect(await row()).toMatchInlineSnapshot(
       `"- teamchat (Teamchat, mcp): connected as Acme workspace, signed in from Instrument's browser, 1 tools"`,
@@ -241,7 +210,7 @@ describe("the account an app is signed in as", () => {
 
     // The sign-in is refused one day, and the person signs in as someone else.
     await store.clearTokens(slug);
-    await signIn(store, "club");
+    await signIn("club");
 
     expect(await toldOnConnect()).toBeUndefined();
     expect(await row()).toMatchInlineSnapshot(
@@ -250,17 +219,18 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is each computer's own", async () => {
-    await signIn(await onComputer(), "work");
-    const first = getWorkspaceConfig();
-    await nameAppAccount(slug, "Acme workspace");
+    await onComputer();
+    await signIn("work");
+    const first = { apps, places: workspacePlaces() };
+    await nameAppAccount(apps, slug, "Acme workspace");
 
-    const second = await onComputer();
-    await signIn(second, "club");
+    await onComputer();
+    await signIn("club");
     expect(await toldOnConnect()).toBeUndefined();
-    await nameAppAccount(slug, "Book club");
+    await nameAppAccount(apps, slug, "Book club");
     expect(await toldOnConnect()).toBe("Book club");
     // Reports take out the names on every computer.
-    expect((await namedAppAccounts()).toSorted()).toEqual([
+    expect((await namedAppAccounts(apps)).toSorted()).toEqual([
       "Acme workspace",
       "Book club",
     ]);
@@ -270,9 +240,10 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is not known after a new key", async () => {
-    await signIn(await onComputer(), "work");
-    await nameAppAccount(slug, "Acme workspace");
-    await forgetAccount(slug);
+    await onComputer();
+    await signIn("work");
+    await nameAppAccount(apps, slug, "Acme workspace");
+    await forgetAccount(apps, slug);
     expect(await toldOnConnect()).toBeUndefined();
   });
 
@@ -285,12 +256,12 @@ describe("the account an app is signed in as", () => {
     });
     const { manifest, manifestHash } = (await loadApp(etsy))._unsafeUnwrap();
     const see = (state: "signed-in" | "signed-out") =>
-      recordSiteSeen(etsy, { by: "chat", manifest, manifestHash, state });
+      recordSiteSeen(apps, etsy, { by: "chat", manifest, manifestHash, state });
     const account = async () =>
-      (await appEventOf(etsy, { event: "connected" })).account;
+      (await appEventOf(apps, etsy, { event: "connected" })).account;
 
     await see("signed-in");
-    await nameAppAccount(etsy, "sam@example.com");
+    await nameAppAccount(apps, etsy, "sam@example.com");
     await see("signed-in");
     expect(await account()).toBe("sam@example.com");
 
@@ -306,18 +277,18 @@ describe("the account an app is signed in as", () => {
       name: "Gmail",
       setup: { type: "web", url: "https://mail.google.com/mail/u/0/" },
     });
-    await nameAppAccount(gmail, "sam@example.com");
+    await nameAppAccount(apps, gmail, "sam@example.com");
 
     await onComputer();
     const { manifest, manifestHash } = (await loadApp(gmail))._unsafeUnwrap();
-    await recordSiteSeen(gmail, {
+    await recordSiteSeen(apps, gmail, {
       by: "chat",
       manifest,
       manifestHash,
       state: "signed-in",
     });
-    expect((await appEventOf(gmail, { event: "connected" })).account).toBe(
-      "sam@example.com",
-    );
+    expect(
+      (await appEventOf(apps, gmail, { event: "connected" })).account,
+    ).toBe("sam@example.com");
   });
 });

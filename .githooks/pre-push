@@ -3,13 +3,18 @@
 # remote does not have, which every checkout of it (CI's first) then fails to
 # fetch. Push the skills commit first.
 #
+# Refuses a push, to any branch, of commits with no signature where git is set
+# to sign them: main takes signed commits only, and says so just once they
+# reach it. `git commit-tree` is how one gets made, since it signs only with
+# `-S`.
+#
 # Then, for a push to main of the commit checked out here, runs the type check
 # over the packages it changes and lint over the files it changes, the
 # failures CI's Check job would otherwise find minutes after the push. A
 # commit made in the primary checkout reaches main with no landing's checks,
 # and the working tree there holds other sessions' uncommitted edits, so only
 # errors in files the push changes and that match the pushed commit on disk
-# refuse it. `git push --no-verify` skips both.
+# refuse it. `git push --no-verify` skips all three.
 set -euo pipefail
 
 # Git sets GIT_DIR for a hook, absolute in a linked worktree, where it would
@@ -18,12 +23,32 @@ unset GIT_DIR GIT_WORK_TREE
 
 registry=registry
 
+signs=$(git config --type=bool --default=false commit.gpgsign)
+
 zero=0000000000000000000000000000000000000000
 fetched=false
 main_push=()
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ "$remote_ref" == refs/heads/main && "$local_sha" != "$zero" && "$remote_sha" != "$zero" ]]; then
     main_push=("$remote_sha" "$local_sha")
+  fi
+  if [[ "$signs" == true && "$local_sha" != "$zero" ]]; then
+    # Another branch on origin may already have an unsigned commit that main lacks.
+    known=--remotes=origin
+    [[ "$remote_ref" == refs/heads/main ]] && known=refs/remotes/origin/main
+    unsigned=$(git rev-list "$local_sha" --not "$known" | git cat-file --batch | awk '
+      function report() { if (commit != "" && !signed) print "  " substr(commit, 1, 10) " " subject }
+      /^[0-9a-f]+ commit [0-9]+$/ { report(); commit = $1; signed = 0; subject = ""; body = 0; next }
+      !body && /^gpgsig/ { signed = 1 }
+      body && subject == "" { subject = $0 }
+      /^$/ { body = 1 }
+      END { report() }')
+    if [[ -n "$unsigned" ]]; then
+      echo "pre-push: these commits are not signed, and main refuses them:" >&2
+      echo "$unsigned" >&2
+      echo "pre-push: make them again signed (\`git commit-tree -S\`, or \`git rebase --rebase-merges --force-rebase\` for your own unpushed ones), then push again." >&2
+      exit 1
+    fi
   fi
   [[ "$local_sha" == "$zero" || "$fetched" == unreachable ]] && continue
   pin=$(git ls-tree "$local_sha" "$registry" | awk '$2 == "commit" { print $3 }')

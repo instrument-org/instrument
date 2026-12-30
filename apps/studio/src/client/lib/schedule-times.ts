@@ -1,5 +1,6 @@
 import { displayLocale } from "./display-locale";
 import {
+  LATE_RUN_MS,
   nextRunTimes,
   type Schedule,
   type SessionMessageDataPart,
@@ -12,9 +13,6 @@ import {
   midnight,
   runTimeWords,
 } from "@/shared/run-time-words";
-
-/** How late a run may start before its bubble says when it was due. */
-const LATE_MS = 5 * 60 * 1000;
 
 /** How many skipped run times a run names before it counts them instead. */
 const SKIPPED_NAMED = 3;
@@ -97,7 +95,7 @@ export function runCaption(
     return "Started by you";
   }
   const said: string[] = [];
-  if (data.due !== undefined && ranAt - data.due > LATE_MS) {
+  if (data.due !== undefined && ranAt - data.due > LATE_RUN_MS) {
     said.push(
       midnight(data.due) === midnight(ranAt)
         ? `Due at ${clockTime(data.due, displayLocale)}.`

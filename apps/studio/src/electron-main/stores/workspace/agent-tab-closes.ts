@@ -1,6 +1,7 @@
 import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
 import {
   keptOf,
+  closedOwnOf,
   withGroupClosed,
   withTabClosed,
 } from "@/shared/window/closed-tabs";
@@ -18,10 +19,8 @@ import { groupHref } from "@/shared/window/window-href";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type TabCommand } from "@/shared/window/tab-ops";
 import { type AgentClosed } from "@/shared/kept-state";
-import {
-  type VisitId,
-  type WindowTabRequest,
-} from "@instrument-org/workspace/electron";
+import { type Refused, type VisitId } from "@instrument-org/workspace/schemas";
+import { type TabAct, type TabAsk } from "@instrument-org/workspace/tabs";
 
 /**
  * An agent's close of a tab or a whole tab group, read from the tabs main
@@ -40,7 +39,7 @@ import {
  */
 export function agentTabClose(
   state: WindowTabs,
-  { action, chatId: chat }: Pick<WindowTabRequest, "action" | "chatId">,
+  { action, chatId: chat }: Pick<TabAsk<TabAct>, "action" | "chatId">,
   {
     hostedPageOwner,
     hostedPagesOf,
@@ -61,7 +60,7 @@ export function agentTabClose(
   },
 ):
   | undefined
-  | { error: string }
+  | Refused
   | { workedIn: string }
   | {
       answer: { isListed?: boolean; tabId?: string };
@@ -90,7 +89,7 @@ export function agentTabClose(
     const { group } = action;
     const tabs = tabsIn(state, group);
     if (tabs.length === 0) {
-      return { error: `no tab group ${group} is open.` };
+      return { refused: `no tab group ${group} is open.` };
     }
     const working = workedIn(tabs);
     if (working !== undefined) {
@@ -111,7 +110,7 @@ export function agentTabClose(
   const tab =
     named(action.tabId) ?? (owner === undefined ? undefined : named(owner));
   if (tab === undefined) {
-    return { error: `no tab ${action.tabId} is open.` };
+    return { refused: `no tab ${action.tabId} is open.` };
   }
   const working = workedIn([tab]);
   if (working !== undefined) {
@@ -183,8 +182,7 @@ export function agentCloseOnList(
   return (closed) =>
     withGroupClosed(closed, layout, kept, {
       ...place,
-      ...(own?.pinned === true ? { pinned: true } : {}),
+      ...closedOwnOf(own),
       project: own?.project,
-      sidePanel: own?.sidePanel === true,
     });
 }

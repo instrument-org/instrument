@@ -2,7 +2,9 @@ import { FileDropRegion } from "@/client/components/file-drop-region";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   currentDrag,
+  followNative,
   pressToDrag,
+  releaseNative,
   useDropTarget,
 } from "@/client/components/window/drag/session";
 import { type WindowHeld } from "@/client/components/window/drag/types";
@@ -246,44 +248,40 @@ test("leaves a web page's link to the field, which takes its words", async () =>
 const stripTab = (id: string) =>
   ({ group: "g", id, key: id, kind: "tab", side: 0 }) as const;
 
-test("attaches a file's, a folder's and a web page's tab let go on the box, under the ring, and the tabs stay where they were", async () => {
-  const {
-    field,
-    isRingUp,
-    onFilePathDropped,
-    onFoldersDropped,
-    onLinkDropped,
-  } = await drawBox();
-  const tabs = getDefaultStore().get(windowTabsAtom).tabs;
+/** Lets go of a tab held by its address field, in the system's drag, over the middle of `over`. */
+function dropByAddressField(id: string, over: Element) {
+  const { height, left, top, width } = over.getBoundingClientRect();
+  const at = { x: left + width / 2, y: top + height / 2 };
+  followNative(stripTab(id), at, false);
+  const released = releaseNative(at, false);
+  if (released && released !== "refused") {
+    released.land(stripTab(id), released.landing);
+  }
+}
 
-  const letGoOfFile = carryInto(stripTab("tab_file"), field.element());
-  expect(currentDrag()?.landing).toEqual({
-    box: expect.any(String),
-    kind: "attach",
-    tab: "tab_file",
-  });
-  await vi.waitFor(() => {
-    expect(isRingUp()).toBe(true);
-  });
-  letGoOfFile();
+test("attaches a file or a folder dragged by its tab's address field, and the tabs stay where they were", async () => {
+  const { field, onFilePathDropped, onFoldersDropped } = await drawBox();
+  const { tabs } = getDefaultStore().get(windowTabsAtom);
+
+  dropByAddressField("tab_file", field.element());
   expect(onFilePathDropped).toHaveBeenCalledWith(PLAN);
 
-  carryInto(stripTab("tab_folder"), field.element())();
+  dropByAddressField("tab_folder", field.element());
   expect(onFoldersDropped).toHaveBeenCalledWith([
     { path: NOTES, type: "folder" },
   ]);
 
-  carryInto(stripTab("tab_page"), field.element())();
-  expect(onLinkDropped).toHaveBeenCalledWith(MENU);
-
   expect(getDefaultStore().get(windowTabsAtom).tabs).toEqual(tabs);
 });
 
-test("leaves a tab the box has no meaning for to the page around it", async () => {
-  const { field, isRingUp } = await drawBox();
-  carryInto(stripTab("tab_apps"), field.element());
+test("leaves a tab held by the pointer to the page around it, whatever it shows", async () => {
+  const { field, isRingUp, onLinkDropped } = await drawBox();
+  const letGo = carryInto(stripTab("tab_page"), field.element());
   expect(currentDrag()?.landing).toBeUndefined();
   expect(isRingUp()).toBe(false);
+  letGo();
+
+  expect(onLinkDropped).not.toHaveBeenCalled();
 });
 
 test("puts a web page's link on the message when its tab is dragged by its address field, and none of its words in the field", async () => {

@@ -1,32 +1,41 @@
 import { describe, expect, it } from "vitest";
 
-import { type GroupReturn, groupToStepBackTo } from "./group-return";
+import { groupToStepBackTo } from "./group-return";
 
-const SETTINGS = { group: "settings", id: "s" };
-const BACK: GroupReturn = {
-  group: "settings",
-  once: false,
-  to: "chat",
+const PAGE = { group: "link", id: "p" };
+const LISTED = ["files", "chat", "link"];
+const OPENED = new Set(["link"]);
+const GROUPS = {
+  chat: { shownAt: 20 },
+  files: { shownAt: 10 },
+  link: { shownAt: 30 },
 };
-const LISTED = ["chat", "settings"];
 
-// A group made from another (Settings from Cmd+,, Open in New Tab Group, a
-// chat with no tab) closes on Back from its start and returns to that one.
-describe("the group Back from a group's one tab returns to", () => {
-  it("is the group it was opened from", () => {
+// A group made to show the person something (a link's page, a chat from a
+// notification, Settings from Cmd+,) closes on Back from its start.
+describe("the group Back from a group's one tab goes to", () => {
+  it("is the one up before it", () => {
     expect(
-      groupToStepBackTo(BACK, SETTINGS, { listed: LISTED, tabs: [SETTINGS] }),
+      groupToStepBackTo(PAGE, {
+        listed: LISTED,
+        opened: OPENED,
+        state: { groups: GROUPS, tabs: [PAGE] },
+      }),
     ).toBe("chat");
   });
 
-  it.each<[string, GroupReturn | undefined, readonly string[], number]>([
-    ["no return", undefined, LISTED, 1],
-    ["a group made empty", { ...BACK, once: true }, LISTED, 1],
-    ["another group's return", { ...BACK, group: "other" }, LISTED, 1],
-    ["the group to return to gone", BACK, ["settings"], 1],
-    ["a second tab in the group", BACK, LISTED, 2],
-  ])("is none with %s", (_, back, listed, count) => {
-    const tabs = [SETTINGS, { group: "settings", id: "t" }].slice(0, count);
-    expect(groupToStepBackTo(back, SETTINGS, { listed, tabs })).toBeUndefined();
+  it.each([
+    ["a group made empty", LISTED, new Set<string>(), 1],
+    ["no other group ever up", ["link", "never-up"], OPENED, 1],
+    ["a second tab in the group", LISTED, OPENED, 2],
+  ])("is none with %s", (_, listed, opened, count) => {
+    const tabs = [PAGE, { group: "link", id: "t" }].slice(0, count);
+    expect(
+      groupToStepBackTo(PAGE, {
+        listed,
+        opened,
+        state: { groups: GROUPS, tabs },
+      }),
+    ).toBeUndefined();
   });
 });

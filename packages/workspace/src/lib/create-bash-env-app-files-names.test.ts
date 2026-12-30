@@ -8,9 +8,10 @@ import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { createBashEnv } from "./create-bash-env";
 import { seatbeltAvailable } from "./native-sandbox";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Other apps' files show their names while they ask first. `find` and
@@ -27,6 +28,7 @@ let tmpDir: string;
 let app: string;
 let file: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 const library = (...names: string[]) => path.join(tmpDir, "Library", ...names);
 
@@ -45,11 +47,10 @@ beforeAll(async () => {
     await fs.mkdir(folder, { recursive: true });
     await fs.writeFile(path.join(folder, "state.json"), "contents\n");
   }
-  chatId = createMockChatConfigForDir(
+  ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(path.join(tmpDir, "chat")),
-  );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  ));
+  usePlaces({
     nativeSandbox: true,
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });
@@ -67,6 +68,7 @@ describe.runIf(
     const bash = await createBashEnv({
       chatId,
       role: "chat",
+      services,
       sessionId: StoreId.newSessionId(),
     });
     return bash.exec(command, { signal: AbortSignal.timeout(30_000) });

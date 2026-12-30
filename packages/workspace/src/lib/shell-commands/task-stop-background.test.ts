@@ -16,11 +16,16 @@ import {
   startBackgroundRun,
 } from "../background-processes";
 import { initializeChat } from "../initialize-chat";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { capabilityRunner } from "../../test/helpers/run-capability";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const runLog = capabilityRunner("task", "log");
 const runStop = capabilityRunner("task", "stop");
@@ -34,17 +39,13 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value,
 }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
-        sent.events.push(event);
-        // A stopped session goes idle.
-        working.value = false;
-      },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+    // A stopped session goes idle.
+    working.value = false;
+  },
+});
 
 // The chat the tasks were started in, a fresh one per test: a store handle is
 // kept per record id, and each test's workspace is a folder of its own.
@@ -68,14 +69,18 @@ beforeEach(async () => {
     chatId: CHAT_ID,
     remainingYieldMs: () => 0,
     role: "chat",
+    services: createMockServices({
+      browser,
+      tabHost: {},
+      workspace,
+    }),
     sessionId: StoreId.newSessionId(),
   };
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "task-stop-background-"));
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     // A chat's record goes under the root, kept apart from the folders
     // the test attaches.
     chatsDir: AbsolutePathSchema.parse(

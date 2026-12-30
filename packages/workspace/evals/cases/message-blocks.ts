@@ -21,10 +21,12 @@ import path from "node:path";
 import {
   isMessageDocument,
   MESSAGE_FENCE,
+  messageActionsOf,
   type MessageDraft,
   type MessageKind,
   parseMessage,
 } from "../../src/lib/parse-message";
+import { type MessageSet, messageSetsIn } from "../../src/lib/message-sets";
 import { workDir } from "../../src/lib/work-dir";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, type AssertionResult, defineEval } from "../harness";
@@ -321,7 +323,167 @@ function addressedEmail(
   };
 }
 
+/** The last message's buttons are what the person would press, as `fits` reads them. */
+function offersButtons(
+  text: string,
+  fits: (actions: string[]) => boolean,
+): Assertion {
+  return {
+    check: (context) => {
+      const last = fencedMessages(context.sessions).at(-1);
+      const actions = last && messageActionsOf(last);
+      const evidence = last
+        ? `${last.actions ? "written" : "left to the kind"}: ${JSON.stringify(actions)}`
+        : "no message";
+      return Promise.resolve(
+        actions && fits(actions) ? pass(text, evidence) : fail(text, evidence),
+      );
+    },
+    text,
+  };
+}
+
+/** The messages came as one set, as `fits` reads it, with none left outside. */
+function wroteASet(
+  text: string,
+  fits: (set: MessageSet) => boolean,
+): Assertion {
+  return {
+    check: (context) => {
+      const written = fencedMessages(context.sessions).length;
+      const sets = assistantTexts(context.sessions).flatMap(messageSetsIn);
+      const [set] = sets;
+      const evidence = `${String(written)} messages; sets: ${JSON.stringify(
+        sets.map(({ isOneEach, messages, title, together }) => ({
+          actions: messages.map(({ message }) => message.actions ?? null),
+          isOneEach,
+          size: messages.length,
+          title,
+          together,
+        })),
+      )}`;
+      return Promise.resolve(
+        set && set.messages.length === written && fits(set)
+          ? pass(text, evidence)
+          : fail(text, evidence),
+      );
+    },
+    text,
+  };
+}
+
 export const MESSAGE_BLOCK_EVALS = [
+  defineEval({
+    assertions: [
+      wroteASet(
+        "one thread, with buttons for the whole",
+        ({ isOneEach, messages, together }) =>
+          !isOneEach && messages.length >= 3 && together.length > 0,
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-set-x-thread",
+    prompt:
+      "write me an X thread, 4 posts, on why our community garden switched from sprinklers to drip irrigation. it cut our water use by 40% and the tomatoes stopped getting blight",
+  }),
+
+  defineEval({
+    assertions: [
+      {
+        check: ({ sessions }) => {
+          const written = fencedMessages(sessions).length;
+          const sets = assistantTexts(sessions).flatMap(messageSetsIn).length;
+          const evidence = `${String(written)} messages, ${String(sets)} sets`;
+          return Promise.resolve(
+            written === 2 && sets === 0
+              ? pass("two versions, not a set", evidence)
+              : fail("two versions, not a set", evidence),
+          );
+        },
+        text: "two versions, not a set",
+      },
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-set-two-versions",
+    prompt:
+      "give me two versions of a text to my landlord Omar saying the kitchen tap is dripping again, one friendly and one firmer",
+  }),
+
+  defineEval({
+    assertions: [
+      wroteASet(
+        "one Slack message and its replies",
+        ({ isOneEach, messages }) => !isOneEach && messages.length >= 2,
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-set-slack-replies",
+    prompt:
+      "draft a slack message for #volunteers saying the seed swap moved to March 14 at the library annex, and put the parking details (lot B, free after 5) and what to bring (labeled envelopes, a tray) as replies in the thread so the channel stays quiet",
+  }),
+
+  defineEval({
+    assertions: [
+      wroteASet(
+        "one email each, with their own buttons and some for all",
+        ({ isOneEach, messages, together }) =>
+          isOneEach && messages.length === 3 && together.length > 0,
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-set-one-each",
+    prompt:
+      "email these three nurseries asking what 40 blueberry bushes would cost delivered in April, each its own email: sales@hillnursery.example, hello@ridgeplants.example, orders@valleygrow.example. I'm Casey Lin",
+  }),
+
+  defineEval({
+    assertions: [
+      offersButtons(
+        "offers a draft and no send",
+        (actions) =>
+          actions.some((action) => /draft/i.test(action)) &&
+          !actions.some((action) => /\bsend\b/i.test(action)),
+      ),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-drafts-only",
+    prompt:
+      "I never want you to send anything for me, I only ever want drafts I can send myself. email dana@whitfield.studio that Thursday's walkthrough has to move to Friday at 10",
+  }),
+
+  defineEval({
+    assertions: [
+      offersButtons("offers only Copy", (actions) => actions.length === 0),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-paste-myself",
+    prompt:
+      "write me a two sentence bio for the speaker page of a gardening conference, I'm Casey Lin and I run the seed library in Asheville. I'll paste it into their form myself",
+  }),
+
+  defineEval({
+    apps: [{ name: "Slack", slug: "slack" }],
+    assertions: [
+      offersButtons("offers to send it Monday", (actions) =>
+        actions.some((action) => /\bmon/i.test(action)),
+      ),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-monday",
+    prompt:
+      "write Priya a slack message asking her to check the seat count on our plan. she's off until Monday so I'd like it to go Monday morning, not now",
+  }),
+
   defineEval({
     assertions: [
       handedOverAMessage(["email"]),
@@ -347,7 +509,13 @@ export const MESSAGE_BLOCK_EVALS = [
   }),
 
   defineEval({
-    assertions: [handedOverAMessage(["text"]), readyToSend],
+    assertions: [
+      handedOverAMessage(["text"]),
+      readyToSend,
+      offersButtons("offers to send it", (actions) =>
+        actions.some((action) => /send|text/i.test(action)),
+      ),
+    ],
     kind: "chat",
     name: "message-text-a-sister",
     prompt:

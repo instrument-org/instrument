@@ -1,5 +1,5 @@
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { type AIProviderConfigId } from "@instrument-org/shared";
 
 /** What setup connected: a sign-in, or a key by its config. */

@@ -5,10 +5,10 @@ import { WebSocketServer } from "ws";
 
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig } from "../../../types";
 import { parseCdpBridgePath } from "../cdp-bridge-path";
-import { type WorkspaceServerParentRef } from "../types";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
+import { type TabHost } from "../../../lib/tab-host";
 
 /**
  * Routes an agent's CDP connection by its path to the browser of the session
@@ -18,11 +18,15 @@ import { handleTaskCdpClient } from "./cdp-task-bridge";
  * WebSocket, and agent-browser's client never does, so the header marks a web
  * page trying its luck against loopback.
  */
-export function setupCdpWebSocketBridge(
-  server: ServerType,
-  workspaceConfig: WorkspaceConfig,
-  workspaceRef: WorkspaceServerParentRef,
-) {
+export function setupCdpWebSocketBridge({
+  browser,
+  server,
+  tabHost,
+}: {
+  browser: BrowserConfig;
+  server: ServerType;
+  tabHost: TabHost;
+}) {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -42,12 +46,13 @@ export function setupCdpWebSocketBridge(
       return;
     }
     wss.handleUpgrade(req, socket, head, (clientWs) => {
-      handleTaskCdpClient(
+      handleTaskCdpClient({
+        browser,
+        chatId: chatId.data,
         clientWs,
-        { sessionId: sessionId.data, chatId: chatId.data },
-        workspaceConfig,
-        workspaceRef,
-      );
+        sessionId: sessionId.data,
+        tabHost,
+      });
     });
   });
 }

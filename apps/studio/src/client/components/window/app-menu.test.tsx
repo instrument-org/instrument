@@ -4,7 +4,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AppMenuButton } from "./app-menu";
+import { AppContextMenu, AppMenuButton } from "./app-menu";
 
 /** What each mutation the menu ran was sent, by route. */
 const calls = vi.hoisted(() => ({ mutated: vi.fn() }));
@@ -130,10 +130,32 @@ describe("Rename App…", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await settle();
 
-    expect(calls.mutated).toHaveBeenCalledWith("apps.rename", {
+    expect(calls.mutated).toHaveBeenCalledWith("workspace.apps.rename", {
       name: "Hacker News",
       slug: "ycombinator",
     });
+  });
+});
+
+describe("a tile that stands for several accounts", () => {
+  it("offers nothing that acts on one of them", async () => {
+    const app = { ...SITE, name: "Gmail", service: "gmail", slug: "gmail" };
+    renderWithProviders(
+      <AppContextMenu
+        app={app}
+        name={app.name}
+        onManage={() => undefined}
+        opens={[]}
+        scope="service"
+      >
+        <button type="button">Gmail</button>
+      </AppContextMenu>,
+    );
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Gmail" }));
+    await settle();
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Manage", "Connect Another Account"]);
   });
 });
 
@@ -175,19 +197,22 @@ describe("Remove…", () => {
     type: "api",
   });
   it.each([
-    [oauth, "Instrument forgets its sign-in. You can add it again any time."],
-    [key, "Instrument forgets its key. You can add it again any time."],
+    [
+      oauth,
+      "The saved sign-in will be deleted. You can add Asana again any time.",
+    ],
+    [key, "The saved key will be deleted. You’ll need it to add Asana again."],
     [
       { ...oauth, ways: [key] },
-      "Instrument forgets its sign-in and key. You can add it again any time.",
+      "The saved sign-in and key will be deleted. You’ll need the key to add Asana again.",
     ],
     [
       { ...key, ways: [{ ...key, slug: "asana.other" }] },
-      "Instrument forgets its keys. You can add it again any time.",
+      "The saved keys will be deleted. You’ll need them to add Asana again.",
     ],
     [
       { ...oauth, connectedHere: false, status: "needs-sign-in" },
-      "You can add it again any time.",
+      "You can add Asana again any time.",
     ],
   ])("says what goes with the app: %#", async (app, line) => {
     await openMenu(app as unknown as App);

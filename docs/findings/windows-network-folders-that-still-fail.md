@@ -1,0 +1,9 @@
+# Commands that still fail in a Windows folder on the network
+
+**Status:** open, checked 2026-12-28 on Windows 11 with a drive mapped to a share of the same computer, with and without the MXC sandbox. Not checked against a share on another computer.
+
+The shell reads, lists, writes and works in a folder on a mapped network drive, and `rg`, `grep`, `du`, `find` and `node` run there (`windows-network-drives.test.ts`). Three things do not.
+
+- **A folder with no drive letter (`\\server\share\project`).** The builtins read and write it by its full path. The shell's working folder there loses the second leading slash, since just-bash's path normalizing and ours (`normalize-path.ts`) both collapse `//`, so `/server/share/project` names no drive and a native command started in it is refused or finds nothing. What would fix it: both keeping a leading `//`, or a spelling for shares that has one leading slash and is respelled at the edge as `/c` is, or asking the person to map the share to a letter.
+- **`git` in a repository on any network drive.** Git ends with `detected dubious ownership` and `may refer to a non-local directory`. It is git's own check, and the message names the setting that answers it, `safe.directory`. `git -c 'safe.directory=*'` works there, sandboxed or not. Passing it for the folders a person allowed would turn off git's protection against a repository someone else on the share prepared (its hooks and `core.fsmonitor` run), so it is a decision and not a repair.
+- **A batch file, or `cmd /c`, run from a folder on a mapped drive under MXC.** `cmd` sees the working folder as `\\server\share\...`, says it does not support one, and runs in `C:\Windows`. The `.cmd` files npm writes for a package's commands are batch files too. Without the sandbox it runs in the folder. `cmd /c "cd /d T:\project && ..."` works under both, so starting `cmd` that way when the working folder is on a network drive would fix it.

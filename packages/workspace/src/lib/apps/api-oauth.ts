@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   exchangeAuthorization,
   refreshAuthorization,
@@ -7,7 +8,8 @@ import { InvalidGrantError } from "@modelcontextprotocol/sdk/server/auth/errors.
 import { type OAuthMetadata } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { type Result } from "neverthrow";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { siteInstead } from "../../model-text/commands/app-ways-model-text";
+
 import { type ApiSignInClient, catalogApiSignInClient } from "./catalog";
 import { bearerKey } from "./keys";
 import { type ApiAppManifest } from "./manifest";
@@ -15,16 +17,14 @@ import { describeMcpFailure } from "./mcp/client";
 import { fetchForMcp } from "./mcp/fetch";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { boundTo, credentialOrigin } from "./origin-bound";
+import { signInState } from "./sign-in-pages";
 import {
   type AppRequestError,
   type AppResponse,
   performAppRequest,
 } from "./request";
 import { webInsteadUrl } from "./site";
-import {
-  signInAgain,
-  siteInstead,
-} from "../../model-text/commands/app-ways-model-text";
+import { SignInNeededError } from "./sign-in-needed-error";
 
 /**
  * Sign-in for an API app (`type: "api"`, `auth: { kind: "oauth" }`), with the
@@ -35,19 +35,6 @@ import {
  * app's, bound to the API's origin, and a request sends the access token as
  * a bearer token, refreshing it once when the API answers 401.
  */
-
-/**
- * Thrown when only a new sign-in by the user gets the app a token again, with
- * the web named for when that sign-in will not take.
- */
-export class SignInNeededError extends Error {
-  constructor(
-    { manifest, slug }: { manifest: ApiAppManifest; slug: string },
-    options?: ErrorOptions,
-  ) {
-    super(signInAgain(slug, webInsteadUrl(slug, manifest)), options);
-  }
-}
 
 /**
  * Thrown when a refresh fails for a reason a new sign-in does not fix, such
@@ -84,28 +71,28 @@ function signInMetadata(
 }
 
 /**
- * The authorization page for a sign-in, with its PKCE verifier and state
- * saved for the callback. The vendor sends the browser back through our
+ * The authorization page for the sign-in `id`, with the PKCE verifier its
+ * code is redeemed with. The vendor sends the browser back through our
  * API's relay, which reads the loopback port from the front of the state.
  */
 export async function startApiSignIn({
   client,
+  id,
   loopbackRedirectUrl,
   relayRedirectUrl,
   relayTokenUrl,
-  slug,
-  store,
 }: {
   client: ApiSignInClient;
+  id: string;
   loopbackRedirectUrl: string;
   relayRedirectUrl: (service: string) => string;
   relayTokenUrl: (service: string) => string;
-  slug: string;
-  store: McpOAuthStore;
-}): Promise<{ authorizationUrl: string; redirectUrl: string; state: string }> {
+}): Promise<{
+  authorizationUrl: string;
+  codeVerifier: string;
+  redirectUrl: string;
+}> {
   const redirectUrl = relayRedirectUrl(client.service);
-  const state = `${new URL(loopbackRedirectUrl).port}.${crypto.randomUUID()}`;
-  await store.saveState(slug, state);
   const { authorizationUrl, codeVerifier } = await startAuthorization(
     client.authorizationEndpoint,
     {
@@ -113,22 +100,27 @@ export async function startApiSignIn({
       metadata: signInMetadata(client, relayTokenUrl),
       redirectUrl,
       scope: client.scope,
-      state,
+      state: signInState(id, new URL(loopbackRedirectUrl).port),
     },
   );
-  await store.saveCodeVerifier(slug, codeVerifier);
   for (const [name, value] of Object.entries(
     client.authorizationParams ?? {},
   )) {
     authorizationUrl.searchParams.set(name, value);
   }
-  return { authorizationUrl: authorizationUrl.toString(), redirectUrl, state };
+  return {
+    authorizationUrl: authorizationUrl.toString(),
+    codeVerifier,
+    redirectUrl,
+  };
 }
 
 /** Redeem the code a sign-in came back with, and keep the tokens for `origin`. */
 export async function redeemApiSignIn({
   client,
   code,
+  codeVerifier,
+  isStill,
   origin,
   redirectUrl,
   relayTokenUrl,
@@ -137,18 +129,15 @@ export async function redeemApiSignIn({
 }: {
   client: ApiSignInClient;
   code: string;
+  codeVerifier: string;
+  /** Whether the sign-in still stands, asked as its tokens are saved. */
+  isStill: () => boolean;
   origin: string;
   redirectUrl: string;
   relayTokenUrl: (service: string) => string;
   slug: string;
   store: McpOAuthStore;
 }): Promise<void> {
-  const codeVerifier = await store.getCodeVerifier(slug);
-  if (codeVerifier === undefined) {
-    throw new Error(
-      `No PKCE code verifier stored for app "${slug}"; start the sign-in again.`,
-    );
-  }
   const tokens = await exchangeAuthorization(client.authorizationEndpoint, {
     authorizationCode: code,
     clientInformation: { client_id: client.clientId },
@@ -157,7 +146,7 @@ export async function redeemApiSignIn({
     metadata: signInMetadata(client, relayTokenUrl),
     redirectUri: redirectUrl,
   });
-  await store.saveTokens(slug, { origin, value: tokens });
+  await store.saveTokens(slug, { origin, value: tokens }, isStill);
 }
 
 // One refresh per sign-in at a time: the vendor rotates refresh tokens, so
@@ -171,6 +160,18 @@ const refreshing = new Map<string, Promise<string>>();
 // which leaves the refresh running for the others.
 const REFRESH_TIMEOUT_MS = 30_000;
 
+/** The error for an API app only a new sign-in by the user gets a token again. */
+function signInNeeded(
+  slug: string,
+  manifest: ApiAppManifest,
+  options?: ErrorOptions,
+): SignInNeededError {
+  return new SignInNeededError(
+    { slug, webUrl: webInsteadUrl(slug, manifest) },
+    options,
+  );
+}
+
 /**
  * The access token an API app's request sends, or with `fresh`, a new one
  * from its refresh token. Throws `SignInNeededError` when there is no
@@ -178,18 +179,19 @@ const REFRESH_TIMEOUT_MS = 30_000;
  * client, or the vendor refuses the refresh token.
  */
 async function apiAccessToken(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
   slug: string,
   manifest: ApiAppManifest,
   { fresh, signal }: { fresh: boolean; signal: AbortSignal },
 ): Promise<string> {
-  const oauth = getWorkspaceConfig().apps.oauth;
+  const oauth = apps.oauth;
   if (!oauth) {
     throw new Error("Sign-in is not available in this context.");
   }
   const origin = credentialOrigin(manifest);
   const tokens = boundTo(await oauth.store.getTokens(slug), origin);
   if (tokens === undefined) {
-    throw new SignInNeededError({ manifest, slug });
+    throw signInNeeded(slug, manifest);
   }
   if (!fresh) {
     return tokens.access_token;
@@ -205,7 +207,7 @@ async function apiAccessToken(
     );
   }
   if (refreshToken === undefined) {
-    throw new SignInNeededError({ manifest, slug });
+    throw signInNeeded(slug, manifest);
   }
   const key = `${slug}\n${refreshToken}`;
   const running = refreshing.get(key);
@@ -214,13 +216,8 @@ async function apiAccessToken(
   }
   // The sign-in in the store now, where it is no longer the one this refresh
   // started from: a disconnect, or a new sign-in made while it was out.
-  const replaced = async () => {
-    const stored = boundTo(await oauth.store.getTokens(slug), origin);
-    return stored?.access_token === tokens.access_token &&
-      stored.refresh_token === refreshToken
-      ? undefined
-      : { stored };
-  };
+  const nowStored = async () =>
+    boundTo(await oauth.store.getTokens(slug), origin);
   const refresh = (async () => {
     const deadline = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
     try {
@@ -236,16 +233,20 @@ async function apiAccessToken(
         metadata: signInMetadata(client, oauth.relayTokenUrl),
         refreshToken,
       });
-      const newer = await replaced();
-      if (newer) {
-        // What the store holds now wins over this refresh's answer.
-        if (newer.stored === undefined) {
-          throw new SignInNeededError({ manifest, slug });
-        }
-        return newer.stored.access_token;
+      const isKept = await oauth.store.saveRefreshedTokens(
+        slug,
+        { origin, value: next },
+        tokens,
+      );
+      if (isKept) {
+        return next.access_token;
       }
-      await oauth.store.saveTokens(slug, { origin, value: next });
-      return next.access_token;
+      // What the store holds now wins over this refresh's answer.
+      const newer = await nowStored();
+      if (newer === undefined) {
+        throw signInNeeded(slug, manifest);
+      }
+      return newer.access_token;
     } catch (error) {
       if (error instanceof SignInNeededError) {
         throw error;
@@ -255,14 +256,12 @@ async function apiAccessToken(
       // being unreachable, leaves the sign-in for the next try. A newer
       // sign-in saved meanwhile is left alone and used.
       if (error instanceof InvalidGrantError) {
-        const newer = await replaced();
-        if (newer?.stored) {
-          return newer.stored.access_token;
+        await oauth.store.clearTokens(slug, tokens);
+        const newer = await nowStored();
+        if (newer !== undefined) {
+          return newer.access_token;
         }
-        if (!newer) {
-          await oauth.store.clearTokens(slug);
-        }
-        throw new SignInNeededError({ manifest, slug }, { cause: error });
+        throw signInNeeded(slug, manifest, { cause: error });
       }
       throw new RefreshFailedError({ manifest, slug }, { cause: error });
     }
@@ -302,15 +301,17 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
  * caller to keep out of what the agent reads.
  */
 export async function performSignedInRequest({
+  apps,
   slug,
   ...request
 }: Omit<Parameters<typeof performAppRequest>[0], "keys"> & {
+  apps: Pick<WorkspaceAppsConfig, "oauth">;
   slug: string;
 }): Promise<{
   result: Result<AppResponse, AppRequestError>;
   token: string;
 }> {
-  let token = await apiAccessToken(slug, request.manifest, {
+  let token = await apiAccessToken(apps, slug, request.manifest, {
     fresh: false,
     signal: request.signal,
   });
@@ -319,7 +320,7 @@ export async function performSignedInRequest({
     keys: [bearerKey(token)],
   });
   if (result.isOk() && result.value.status === 401) {
-    token = await apiAccessToken(slug, request.manifest, {
+    token = await apiAccessToken(apps, slug, request.manifest, {
       fresh: true,
       signal: request.signal,
     });

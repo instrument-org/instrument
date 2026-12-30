@@ -113,12 +113,12 @@ const checks = [
   }],
   ["a page's file picker and a folder picker are answered", async (w) => {
     await w.press("Meta+t");
-    await w.composer.button("Add to this prompt").click();
+    await w.composer.button("Add to this message").click();
     await w.menu("Attach files");
     assert(await w.dialog.isOpen(), "the file picker held");
     await w.dialog.choose(csv);
     await w.see("budget.csv");
-    await w.composer.button("Add to this prompt").click();
+    await w.composer.button("Add to this message").click();
     await w.menu("Add a folder");
     assert((await w.dialog.text()).includes("Open"), "a system open dialog");
     await w.dialog.cancel();

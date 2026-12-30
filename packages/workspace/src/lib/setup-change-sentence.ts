@@ -12,7 +12,7 @@ type SetupChange =
  * shown, for a skill that is not invoked by its slash form.
  */
 export function setupChangeSentence(
-  { change, kind, name }: SetupChange,
+  { change, fields, folders, instructions, kind, name }: SetupChange,
   { label }: { label?: string } = {},
 ): { after: string; before: string; label: string } {
   switch (kind) {
@@ -57,8 +57,10 @@ export function setupChangeSentence(
       };
     }
     case "project": {
+      const isOnlyInstructions =
+        change === "changed" && instructions && !fields && !folders;
       return {
-        after: " project.",
+        after: isOnlyInstructions ? " project’s instructions." : " project.",
         before:
           change === "added"
             ? "Created the "

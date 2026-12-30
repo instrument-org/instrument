@@ -13,8 +13,9 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the local patch to just-bash's redirections: a redirect into a place
@@ -31,9 +32,10 @@ let outside: string;
 let closed: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   const result = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -55,11 +57,12 @@ beforeAll(async () => {
   await fs.mkdir(path.join(tmpDir, "outside"), { recursive: true });
   await fs.mkdir(path.join(tmpDir, "closed"), { recursive: true });
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Settings live in the workspace's root, which the mock chats share across
   // test files, so this file keeps its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
   });
   await updatePermissionSettings((settings) => ({
@@ -126,8 +129,8 @@ it("fails a redirect into a closed folder with its refusal note", async () => {
       {
         "exitCode": 0,
         "stderr": "bash: <tmp>/closed/file: Read-only file system
-      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
-      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
+      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "before
       after rc=1
@@ -139,7 +142,7 @@ it("fails a redirect into a closed folder with its refusal note", async () => {
       {
         "exitCode": 0,
         "stderr": "bash: <tmp>/closed/file: Read-only file system
-      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "before
       after rc=1
@@ -193,7 +196,7 @@ it("reports tee and cp into a refused place and goes on", async () => {
       cp: cannot create regular file '<tmp>/closed/': Not a directory
       "<tmp>/outside" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
       "<tmp>/outside/tee.txt" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
-      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "x
       rc=1
@@ -208,7 +211,7 @@ it("reports tee and cp into a refused place and goes on", async () => {
         "stderr": "tee: <tmp>/outside/tee.txt: Read-only file system
       cp: cannot copy 'copy.txt': EROFS: read-only file system, writeFile '<tmp>/closed/copy.txt'
       "<tmp>/outside/tee.txt" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
-      "<tmp>/closed/copy.txt" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed/copy.txt" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "x
       rc=1

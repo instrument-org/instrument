@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
@@ -13,21 +14,23 @@ import { createMemoryAppsConfig } from "./apps/memory-config";
 import { loadApp, writeApp } from "./apps/store";
 import {
   appEventsBetween,
+  appsToldByTurn,
   appWakeNote,
   currentChatApps,
   detectChatAppChanges,
 } from "./chat-app-changes";
 import { DeviceIdSchema } from "./records/device-id";
 import { ChatWrites } from "./chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const MAC = DeviceIdSchema.parse("dev_MAC00000");
 const PC = DeviceIdSchema.parse("dev_PC000000");
 
-/** A baseline that told the session of `apps`. */
+/** A baseline that told the session of the apps in `told`. */
 function baseline(
   sessionId: StoreId.Session,
-  apps: ToldApps,
+  told: ToldApps,
 ): SessionMessage.ContextWithParts {
   const id = StoreId.newMessageId();
   const createdAt = new Date();
@@ -35,7 +38,7 @@ function baseline(
     id,
     metadata: {
       agentName: "instrument",
-      apps,
+      apps: told,
       createdAt,
       realRole: "user",
       sessionId,
@@ -59,7 +62,7 @@ function baseline(
 
 describe("detectChatAppChanges", () => {
   it("tells this computer's connections whole on the first message here, then nothing", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("app-other-computer"),
     );
     const sessionId = StoreId.newSessionId();
@@ -67,10 +70,7 @@ describe("detectChatAppChanges", () => {
       createdAt: new Date(),
       id: sessionId,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
-    });
+    apps = createMemoryAppsConfig();
     await writeApp({
       guide: "",
       manifest: {
@@ -83,7 +83,7 @@ describe("detectChatAppChanges", () => {
     });
     // Told on another computer, where the app is connected; not connected on
     // this one.
-    const here = await currentChatApps();
+    const here = await currentChatApps(apps);
     const there = Object.fromEntries(
       Object.entries(here).map(([slug, app]) => [
         slug,
@@ -94,6 +94,7 @@ describe("detectChatAppChanges", () => {
 
     const detect = async () =>
       detectChatAppChanges({
+        apps,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap(),
@@ -126,16 +127,15 @@ describe("detectChatAppChanges", () => {
 
   it("tells a further connection of an app made mid-chat once, as its own", async () => {
     onTestFinished(forgetApps);
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-further-way"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-further-way"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
       id: sessionId,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
-    });
+    apps = createMemoryAppsConfig();
     await seedApp("asana", {
       name: "Asana",
       setup: {
@@ -144,7 +144,7 @@ describe("detectChatAppChanges", () => {
         url: "https://mcp.asana.com/v2/mcp",
       },
     });
-    const told = await currentChatApps();
+    const told = await currentChatApps(apps);
     // An app with one connection is told as it was before any had more, so
     // the chats told of it hear nothing.
     expect(told["asana"]).not.toHaveProperty("ways");
@@ -159,15 +159,18 @@ describe("detectChatAppChanges", () => {
         url: "https://app.asana.com/api/1.0",
       },
     });
-    await getWorkspaceConfig().apps.connections.set("asana.api", {
+    const manifestHash = (await loadApp("asana.api"))._unsafeUnwrap()
+      .manifestHash;
+    await apps.connections.change("asana.api", () => ({
       account: "sam@example.com",
-      manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const detect = async () =>
       detectChatAppChanges({
+        apps,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap(),
@@ -245,14 +248,15 @@ describe("detectChatAppChanges", () => {
 
 describe("appWakeNote", () => {
   it("tells every change since the session was last told, beside the answer", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-note"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-wake-note"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
       id: sessionId,
     });
-    const apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+    apps = createMemoryAppsConfig();
     for (const [slug, name] of [
       ["wake-linear", "Linear"],
       ["wake-notion", "Notion"],
@@ -270,25 +274,28 @@ describe("appWakeNote", () => {
     }
     const hashOf = async (slug: string) =>
       (await loadApp(slug))._unsafeUnwrap().manifestHash;
-    await apps.connections.set("wake-linear", {
-      manifestHash: await hashOf("wake-linear"),
+    const linearHash = await hashOf("wake-linear");
+    await apps.connections.change("wake-linear", () => ({
+      manifestHash: linearHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     await ChatWrites.saveMessageWithParts(
-      baseline(sessionId, await currentChatApps()),
+      baseline(sessionId, await currentChatApps(apps)),
       chatId,
     );
     // Linear is disconnected in Settings, which wakes nobody; then the user
     // signs in to Notion from the chat's card.
     await apps.connections.remove("wake-linear");
-    await apps.connections.set("wake-notion", {
-      manifestHash: await hashOf("wake-notion"),
+    const notionHash = await hashOf("wake-notion");
+    await apps.connections.change("wake-notion", () => ({
+      manifestHash: notionHash,
       status: "connected",
       updatedAt: 2,
-    });
+    }));
 
     const note = await appWakeNote({
+      apps,
       chatId,
       events: [{ event: "connected", name: "Notion", slug: "wake-notion" }],
       sessionId,
@@ -301,14 +308,15 @@ describe("appWakeNote", () => {
   });
 
   it("still tells an app disconnected meanwhile, beside an answer about its key at a further address", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-hosts"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-wake-hosts"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
       id: sessionId,
     });
-    const apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+    apps = createMemoryAppsConfig();
     await writeApp({
       guide: "",
       manifest: {
@@ -319,13 +327,15 @@ describe("appWakeNote", () => {
       name: "Linear",
       slug: AppSlugSchema.parse("wake-linear"),
     });
-    await apps.connections.set("wake-linear", {
-      manifestHash: (await loadApp("wake-linear"))._unsafeUnwrap().manifestHash,
+    const manifestHash = (await loadApp("wake-linear"))._unsafeUnwrap()
+      .manifestHash;
+    await apps.connections.change("wake-linear", () => ({
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     await ChatWrites.saveMessageWithParts(
-      baseline(sessionId, await currentChatApps()),
+      baseline(sessionId, await currentChatApps(apps)),
       chatId,
     );
     await apps.connections.remove("wake-linear");
@@ -336,7 +346,12 @@ describe("appWakeNote", () => {
       slug: "wake-linear",
     };
 
-    const note = await appWakeNote({ chatId, events: [answer], sessionId });
+    const note = await appWakeNote({
+      apps,
+      chatId,
+      events: [answer],
+      sessionId,
+    });
 
     expect(note._unsafeUnwrap().events).toEqual([
       answer,
@@ -525,5 +540,31 @@ describe("appEventsBetween, for an app with several connections", () => {
     ],
   ])("tells %s", (_case, before, after, expected) => {
     expect(appEventsBetween(before, after)).toEqual(expected);
+  });
+});
+
+describe("appsToldByTurn", () => {
+  it("tells only the account the turn touched, not another of its service", async () => {
+    createMockChatConfig(ChatIdSchema.parse("app-turn-accounts"));
+    apps = createMemoryAppsConfig();
+    onTestFinished(forgetApps);
+    const setup = (user: number) => ({
+      service: "gmail",
+      type: "web",
+      url: `https://mail.google.com/mail/u/${user}/`,
+    });
+    await seedApp("gmail", { name: "Gmail", setup: setup(0) });
+    await seedApp("gmail-2", { name: "Gmail", setup: setup(1) });
+    const gone = { connected: true, fingerprint: "a", name: "Gmail" };
+
+    const told = await appsToldByTurn({
+      apps,
+      slugs: ["gmail-2", "gmail-3"],
+      told: { gmail: gone, "gmail-3": gone },
+    });
+
+    expect(Object.keys(told ?? {})).toEqual(["gmail-2", "gmail-3"]);
+    expect(told?.["gmail-2"]).toMatchObject({ name: "Gmail" });
+    expect(told?.["gmail-3"]).toBeNull();
   });
 });

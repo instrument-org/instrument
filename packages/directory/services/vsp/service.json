@@ -1,0 +1,17 @@
+{
+  "slug": "vsp",
+  "name": "VSP Vision Care",
+  "tagline": "Vision benefits and claims.",
+  "benefit": "check your vision benefits",
+  "description": "VSP's member account: vision benefits and what has been used, out-of-network claims, and the member ID card. Reached on the web: the user signs in to vsp.com in Instrument's browser.",
+  "domain": "vsp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.vsp.com",
+  "signIn": "https://www.vsp.com/login",
+  "category": "health",
+  "aliases": ["vsp"],
+  "tier": "listed",
+  "rank": 56,
+  "examples": ["When can I get new glasses?", "What does my vision plan cover?"]
+}

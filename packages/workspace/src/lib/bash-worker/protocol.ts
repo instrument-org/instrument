@@ -3,11 +3,12 @@ import {
   type SerializedError,
   serializeError,
 } from "@instrument-org/shared/exceptions";
-import { type BashExecResult, type ExecOptions } from "just-bash";
+import { type ExecOptions } from "just-bash";
+import { type MessagePort } from "node:worker_threads";
 
 import { type AbsolutePath, type ChatDir } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
-import { type WorkspaceConfig } from "../../types";
+import { type PersonChoice } from "../../types";
 import {
   type ChannelReply,
   type ChannelRequest,
@@ -19,17 +20,19 @@ import { type ShellProjects } from "../chat/folder-reach";
 import { type Asker } from "../chat/asks";
 import { type SetupTouch } from "../setup-changes";
 import { type CommandRun } from "../shell-commands/command-runs";
+import { type ShellExecResult } from "../shell-output-spill";
 import { type ProxyRoute } from "../system-proxy";
 import { type VenvError } from "../venv";
 import { type MadeFolder } from "../chat/grants";
 import { type Original } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
+import { type WorkspacePlaces } from "../workspace-places";
 
 /**
- * The part of the workspace config the worker gets: paths and plain values.
- * Everything else is a function or a live object on the main thread, and the
- * commands that need one run there (`MAIN_THREAD_COMMANDS`).
+ * The workspace's places the worker gets. Its services are functions and
+ * live objects on the host's thread, and the commands that need one run
+ * there (`MAIN_THREAD_COMMANDS`).
  */
 export const WORKER_CONFIG_KEYS = [
   "appVersion",
@@ -44,8 +47,6 @@ export const WORKER_CONFIG_KEYS = [
   "mxcExecPath",
   "nativeSandbox",
   "nodeExecEnv",
-  // The person's choice to run programs where no sandbox holds them.
-  "programsWithoutSandbox",
   // The Instrument folder, whose Files folder the shell names `INSTRUMENT_FILES`.
   "outputDir",
   "pnpmBinPath",
@@ -60,7 +61,7 @@ export const WORKER_CONFIG_KEYS = [
   "uvBinPath",
   // Where each chat's work folder is, which the shell starts in.
   "workFoldersDir",
-] as const satisfies readonly (keyof WorkspaceConfig)[];
+] as const satisfies readonly (keyof WorkspacePlaces)[];
 
 export type FromWorker =
   | {
@@ -70,7 +71,7 @@ export type FromWorker =
       env: Record<string, string>;
       id: number;
       name: string;
-      /** Latin1, one char per byte, as main passes it on with `stdinKind: "bytes"`. */
+      /** Latin1, one char per byte, as the host passes it on with `stdinKind: "bytes"`. */
       stdin: string;
       type: "call";
     }
@@ -83,7 +84,7 @@ export type FromWorker =
     }
   | { id: number; touch: SetupTouch; type: "setup-touch" }
   /**
-   * A command's look into `root` that waits, which the main thread watches
+   * A command's look into `root` that waits, which the host's thread watches
    * for macOS's prompt about it until the matching unwatch.
    */
   | {
@@ -117,16 +118,16 @@ export type FromWorker =
    * What answered each command so far, whole: sent when a run adds a row,
    * and once more before the exec's result or error.
    */
-  | { id: number; rows: CommandRun[]; type: "ran" }
+  | { id: number; rows: CommandRun[]; type: "ran"; usedPaths: string[] }
   | { id: number; seq: number; text: string; type: "chunk" }
   | {
-      /** The exec that started it, whose run on main is told its pid. */
+      /** The exec that started it, whose run on the host is told its pid. */
       id: number | undefined;
       pid: number;
       state: "settled" | "started";
       type: "tree";
     }
-  /** What a script's `instrument` asks, answered on main where app credentials are. */
+  /** What a script's `instrument` asks, answered on the host's thread, where app credentials are. */
   | {
       callId: number;
       /** The shell of the command that started the script. */
@@ -136,49 +137,60 @@ export type FromWorker =
       type: "capability";
     }
   | { chatId: ChatId; requestId: number; type: "venv"; venv: AbsolutePath }
-  /** Whether a program is the command line of an app not yet connected, which main's apps say. */
-  | { name: string; requestId: number; type: "app-command" }
-  /** A skill's Python environment, built on main, which builds each one once. */
+  /** Whether a program is the command line of an app not yet connected, which the host's apps say. */
+  | { id: number; name: string; requestId: number; type: "app-command" }
+  /** A skill's Python environment, built on the host, which builds each one once. */
   | {
       chatId: ChatId;
       requestId: number;
       skillDir: AbsolutePath;
       type: "python-environment";
     }
-  /** A due check of the base Python packages, which main runs. */
+  /** A due check of the base Python packages, which the host runs. */
   | { type: "python-base-refresh" }
-  /** The system proxy's route to an origin, which only main can ask Electron for. */
+  /** The system proxy's route to an origin, which only Electron's main process can ask Electron for. */
   | { origin: string; requestId: number; type: "proxy-route" }
   /**
-   * What a file held before a write first replaces it, kept on main, which
-   * records the turn; the write waits for `keep-original-done`.
+   * What a file held before a write first replaces it, kept on the host,
+   * which records the turn; the write waits for `keep-original-done`.
    */
   | { original: Original; requestId: number; type: "keep-original" }
-  /** A new folder a command made directly in the home folder, granted to its chat on main. */
+  /** A new folder a command made directly in the home folder, granted to its chat on the host. */
   | { made: MadeFolder; requestId: number; type: "grant-made-folder" };
 
 export type ToWorker =
   | {
-      /** The shell to build, less `remainingYieldMs`, which only `fg` reads, on main. */
-      bashEnv: Omit<BashEnvOptions, "remainingYieldMs">;
+      /** The shell to build, less what only the host's own commands use: `remainingYieldMs`, which `fg` reads, and the services. */
+      bashEnv: Omit<BashEnvOptions, "remainingYieldMs" | "services">;
       command: string;
       config: WorkerConfig;
       execOptions: Omit<ExecOptions, "signal">;
       id: number;
       /**
-       * The chat the shell runs in, resolved on main, which keeps the
-       * folder index: the worker answers for this chat alone and never
+       * The chat the shell runs in, resolved on the host's thread, which
+       * keeps the folder index: the worker answers for this chat alone and never
        * reads the index itself.
        */
       chat: { dir: ChatDir; id: ChatId } | undefined;
-      /** The deleted chats as main knows them, whose folders the shell's rules close. */
+      /** The deleted chats as the host knows them, whose folders the shell's rules close. */
       deletedChats: readonly ChatId[];
-      /** Main's PATH as the command starts, which the login shell's read may have changed since the worker started. */
+      /** The host's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
-      /** The projects as main read them, for the worker has no projects store. */
+      /** The projects as the host read them, for the worker has no projects store. */
       projects: ShellProjects;
-      /** Whether main has a background run's sink to stream native output into. */
+      /**
+       * The file to write the output to where it is too large to send whole
+       * (`spillLargeOutput`).
+       */
+      spillTo?: string;
+      /** Whether the host has a background run's sink to stream native output into. */
       stream: boolean;
+      /**
+       * The host's time zone as the command starts, which the worker, a
+       * process Chromium tells no change of the system's zone, takes as its
+       * own (`followTimeZone`) for the shell's `TZ`.
+       */
+      timeZone: string;
       type: "exec";
     }
   | { callId: number; error: WireError; type: "call-error" }
@@ -195,7 +207,8 @@ export type ToWorker =
       type: "venv-result";
     }
   | { gate?: AppCommandGate; requestId: number; type: "app-command-result" }
-  | { requestId: number; route: ProxyRoute; type: "proxy-route-result" }
+  /** No route where the lookup failed. */
+  | { requestId: number; route?: ProxyRoute; type: "proxy-route-result" }
   | {
       requestId: number;
       result: { error: VenvError } | { venv: AbsolutePath };
@@ -205,6 +218,25 @@ export type ToWorker =
   | { answer: KeptAnswer; requestId: number; type: "keep-original-done" }
   | { isGranted: boolean; requestId: number; type: "made-folder-done" }
   | { seq: number; type: "chunk-ack" };
+
+/**
+ * The argument main starts the shell's process with: the shell holds what
+ * it tells its client, in the workspace's host process, until main grants
+ * it the port to it (`ShellPortGrant`).
+ */
+export const GRANTED_PORT_ARGUMENT = "--granted-port";
+
+/**
+ * What main posts the shell's process on the channel it started it with,
+ * beside the port the shell speaks to its client on from then on, its
+ * client being in the workspace's host process (`shell-from-main.ts`). An
+ * Electron utility process gets the port in the message's own list of
+ * ports; a thread, which has no such list, gets it as `port`.
+ */
+export interface ShellPortGrant {
+  port?: MessagePort;
+  type: "shell-port";
+}
 
 /**
  * An error as it crosses to or from the worker: the shape a captured
@@ -217,22 +249,23 @@ export type WireError = SerializedError;
 
 /** A command's result as it crosses to or from the worker, internal fields dropped. */
 export type WireResult = Pick<
-  BashExecResult,
+  ShellExecResult,
   | "env"
   | "exitCode"
   | "joinedStderr"
   | "metadata"
+  | "spilled"
   | "stderr"
   | "stdout"
   | "stdoutKind"
 >;
 
 export type WorkerConfig = Pick<
-  WorkspaceConfig,
+  WorkspacePlaces,
   (typeof WORKER_CONFIG_KEYS)[number]
 > & {
-  /** `mayScheduleChats` as main answered it for this command. */
-  schedulesChats: boolean;
+  /** Whether the person lets programs run where no sandbox holds them, as the command was sent. */
+  programsWithoutSandbox: PersonChoice;
 };
 
 /** The error a `WireError` was made from, as near as one can be rebuilt. */
@@ -267,12 +300,13 @@ export function toWireError(error: unknown): WireError {
   return serializeError(error);
 }
 
-export function toWireResult(result: BashExecResult): WireResult {
+export function toWireResult(result: ShellExecResult): WireResult {
   return {
     env: result.env,
     exitCode: result.exitCode,
     joinedStderr: result.joinedStderr,
     metadata: result.metadata,
+    ...(result.spilled && { spilled: result.spilled }),
     stderr: result.stderr,
     stdout: result.stdout,
     stdoutKind: result.stdoutKind,

@@ -1,4 +1,7 @@
-import { createLoopbackSignIn } from "@/electron-main/auth/loopback-sign-in";
+import {
+  createLoopbackSignIn,
+  type MediaSession,
+} from "@instrument-org/workspace/apps";
 import { getAuthServerPort } from "@/electron-main/auth/state";
 import {
   closeWebsiteWait,
@@ -8,7 +11,6 @@ import {
 import { getUserDataDir } from "@/electron-main/lib/get-workspace-folder";
 import { openExternal } from "@/electron-main/lib/open-external";
 import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import {
   keysDirOf,
   listWorkspaces,
@@ -25,24 +27,21 @@ import {
   readBearerTokensIn,
   setSessionToken,
 } from "@/electron-main/stores/workspace/session";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
-import { type SignInOutcome } from "@/shared/sign-in-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
+import { type SignInOutcome } from "@instrument-org/shared";
 import {
   isForModels,
   type SignInPurpose,
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
-import {
-  accountSignedIn,
-  type MediaSession,
-} from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { captureServerException } from "../lib/capture-server-exception";
+import { postToHost } from "../lib/tell-host";
 
 /** The auth client of the platform API at `baseUrl`. */
 function authClientFor(baseUrl: string) {
@@ -219,11 +218,8 @@ export async function signInSocial({
     } catch (error) {
       throw new Error("Login failed", { cause: error });
     }
-    // Instrument's models become the default only when nothing is chosen:
-    // someone who came in on a plan or a key keeps the model they picked.
-    void setDefaultModel({ replacing: "nothing" });
     // A chat that asked for an image nothing else could make goes on with it.
-    accountSignedIn(forImage);
+    postToHost({ forImage, type: "accountSignedIn" });
     return { email, ...(next && { next }), outcome: "signed-in" };
   });
   let isOnWeb = false;
@@ -338,5 +334,4 @@ export async function signOut() {
   // This server's sign-in alone: another server's is kept for when the app
   // is pointed back at it.
   forgetSessionToken(platformApiOrigin());
-  void setDefaultModel({ replacing: "ours" });
 }

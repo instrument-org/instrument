@@ -1,6 +1,6 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { bookmarksAtom } from "@/client/bookmarks/store";
@@ -9,11 +9,14 @@ import { chatAddressOf } from "@instrument-org/shared";
 import { requestBookmarkTab } from "./bookmark-star";
 import { ChatHeader } from "./chat-header";
 import { type Chat } from "./chats";
-import { currentDrag } from "./drag/session";
+
+const startWindowDrag = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
 // Every query stays pending.
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    utils: { startWindowDrag: { call: startWindowDrag } },
+  }),
 }));
 
 const CHAT: Chat = {
@@ -33,21 +36,10 @@ const CHAT: Chat = {
   working: false,
 };
 
-// The drop zones a test adds to the page. The renders' own cleanup unmounts
-// the rest, which it can't once their nodes are taken out from under it.
-const zones = new Set<HTMLElement>();
-afterEach(() => {
-  for (const zone of zones) {
-    zone.remove();
-  }
-  zones.clear();
-});
-
 async function renderHeader() {
   const { store } = await renderInBrowser(
     <ChatHeader
       chat={CHAT}
-      onDeleted={() => undefined}
       onNewProject={() => undefined}
       onOpenProject={() => undefined}
       onShowChats={() => undefined}
@@ -60,56 +52,37 @@ async function renderHeader() {
   return { store, title: title.element() };
 }
 
-/** A place outside the head that takes whatever is dropped on it, and says what it carried. */
-function dropZone() {
-  const zone = document.createElement("div");
-  Object.assign(zone.style, {
-    height: "200px",
-    left: "0",
-    position: "fixed",
-    top: "200px",
-    width: "400px",
-  });
-  const dropped: { title: string; uri: string }[] = [];
-  zone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-  });
-  zone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropped.push({
-      title: event.dataTransfer?.getData("text/html") ?? "",
-      uri: event.dataTransfer?.getData("text/uri-list") ?? "",
-    });
-  });
-  document.body.append(zone);
-  zones.add(zone);
-  return { dropped, zone };
-}
-
-it("carries the chat's address out of its title by the system's drag", async () => {
+it("moves the window by a drag of the title, which renames nothing", async () => {
   const { title } = await renderHeader();
-  const { dropped, zone } = dropZone();
+  const { x, y } = title.getBoundingClientRect();
+  const press = (type: string, dx: number, buttons: number) => {
+    title.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        button: type === "pointermove" ? -1 : 0,
+        buttons,
+        clientX: x + 5 + dx,
+        clientY: y + 5,
+      }),
+    );
+  };
 
-  await userEvent.dragAndDrop(title, zone);
+  press("pointerdown", 0, 1);
+  press("pointermove", 10, 1);
+  press("pointerup", 10, 0);
+  title.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
 
-  expect(dropped).toEqual([
-    {
-      title: expect.stringContaining(">Roofer quotes</a>"),
-      uri: "instrument://chat/2026-11-14-roofer-quotes",
-    },
-  ]);
-  expect(currentDrag()).toBeUndefined();
-  expect(document.querySelector("input")).toBeNull();
+  expect(startWindowDrag).toHaveBeenCalledOnce();
+  await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
 });
 
-it("renames the chat on a click of its title, which drags nothing while renaming", async () => {
+it("renames the chat on a click of its title", async () => {
   const { title } = await renderHeader();
 
   await userEvent.click(title);
 
   const field = page.getByRole("textbox");
   await expect.element(field).toHaveValue("Roofer quotes");
-  expect(document.querySelector("[draggable=true]")).toBeNull();
 });
 
 it.each(["Roofer quotes", "Chat menu"])(
@@ -170,7 +143,6 @@ it.each([
       <div style={{ display: "flex", width }}>
         <ChatHeader
           chat={{ ...CHAT, project: "work", title }}
-          onDeleted={() => undefined}
           onNewProject={() => undefined}
           onOpenProject={() => undefined}
           onShowChats={() => undefined}

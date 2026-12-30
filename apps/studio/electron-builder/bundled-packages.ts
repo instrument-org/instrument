@@ -26,6 +26,7 @@ export const BUNDLES = {
   "browser-guest-preload": "browser-guest",
   preload: "preload",
   renderer: "renderer",
+  workspace: "workspace",
 } as const;
 
 export type BundleName = keyof typeof BUNDLES;

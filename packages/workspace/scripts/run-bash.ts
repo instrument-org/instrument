@@ -23,7 +23,6 @@ import "dotenv/config";
 
 import "./lib/define-globals-apply";
 
-import { noopModelCache } from "@instrument-org/ai-gateway";
 import { execa } from "execa";
 import { createRequire } from "node:module";
 import { makeToolBinIn } from "./lib/tool-bin-dir";
@@ -34,7 +33,6 @@ import readline from "node:readline";
 import { ulid } from "ulid";
 
 import { CHAT_FOLDER_NAMES } from "../src/constants";
-import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { createBashEnv } from "../src/lib/create-bash-env";
 import {
@@ -55,10 +53,12 @@ import {
   getSkillSources,
   resolveSkillName,
 } from "../src/lib/skills";
+import { installForScript } from "./lib/install-for-script";
+import { createStubServices } from "./lib/stub-services";
 import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../src/lib/workspace-config";
+  type WorkspacePlaces,
+  workspacePlaces,
+} from "../src/lib/workspace-places";
 import { setUpSkill } from "../src/tools/load-skill";
 import { claimWorkFolders } from "../src/lib/work-folders";
 import { workspaceLayout } from "../src/lib/workspace-layout";
@@ -66,8 +66,7 @@ import { MountedFolder } from "../src/schemas/mounted-folder";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../src/schemas/paths";
 import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
-import { unavailableWebSearchClient } from "../src/schemas/web-search";
-import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
 
@@ -164,6 +163,7 @@ const runtimeDir = path.join(rootDir, "runtime");
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
 await fs.mkdir(chatsDir, { recursive: true });
+await writeWorkspaceRecord(rootDir);
 makeToolBinIn(runtimeDir);
 
 const SEATBELT_LAUNCHER = path.resolve(
@@ -171,22 +171,17 @@ const SEATBELT_LAUNCHER = path.resolve(
   "../../../apps/studio/native/mac-helper/.build/bridge/instrument-seatbelt",
 );
 
+const MAC_HELPER = path.join(path.dirname(SEATBELT_LAUNCHER), "instrument-mac");
+
 const uvBinPath = AbsolutePathSchema.parse(
   await execa({ reject: false })`which uv`.then(
     ({ stdout }) => stdout.trim() || "/usr/bin/uv",
   ),
 );
 
-setWorkspaceConfig({
-  apps: createMemoryAppsConfig(),
+const places: WorkspacePlaces = {
   appVersion: "0.0.0-repl",
-  browser: createStubBrowserConfig(),
-  captureException: () => {
-    return;
-  },
   deviceId: newDeviceId(),
-  getAIProviderConfigs: () => [],
-  modelCache: noopModelCache,
   nodeExecEnv: {},
   nativeSandbox: true,
   // The pnpm the app ships, as its JS entry, which the workspace runs with
@@ -214,7 +209,6 @@ setWorkspaceConfig({
   ),
   chatsDir: AbsolutePathSchema.parse(chatsDir),
   legacyTasksDir: AbsolutePathSchema.parse(path.join(rootDir, "tasks")),
-  trashItem: () => Promise.resolve(),
   uvBinPath,
   // The Seatbelt launcher `pnpm --filter @instrument-org/studio
   // build:mac-helper` builds, so native commands start the way the app's
@@ -224,6 +218,11 @@ setWorkspaceConfig({
     .then(() => ({
       seatbeltHelperPath: AbsolutePathSchema.parse(SEATBELT_LAUNCHER),
     }))
+    .catch(() => ({}))),
+  // The helper the same build makes, which `instrument maps` asks.
+  ...(await fs
+    .access(MAC_HELPER)
+    .then(() => ({ macHelperBinPath: AbsolutePathSchema.parse(MAC_HELPER) }))
     .catch(() => ({}))),
   // MXC's launcher, so programs on Windows are held as they are in the app.
   // Without it they run unsandboxed there, and a check of the sandbox proves
@@ -241,18 +240,18 @@ setWorkspaceConfig({
     path.resolve(import.meta.dirname, "../../../apps/studio/resources/uutils"),
   ),
   uutilsOutsideSandbox: true,
-  webSearch: unavailableWebSearchClient,
   workFoldersDir: AbsolutePathSchema.parse(workFoldersDir),
   userDataDir: AbsolutePathSchema.parse(machineDir),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
-});
+};
+installForScript(places);
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens, which `instrument chats` reads other chats by.
 installChatRecords(
   new ChatRecords({
-    app: getWorkspaceConfig().appVersion,
-    device: getWorkspaceConfig().deviceId,
+    app: workspacePlaces().appVersion,
+    device: workspacePlaces().deviceId,
     dirOf: recordChatDir,
   }),
 );
@@ -304,6 +303,7 @@ if (args.pythonBase) {
 const bash = await createBashEnv({
   folders,
   loadedSkillDir: args.skill ? await loadSkill(args.skill) : undefined,
+  services: createStubServices(),
   sessionId,
   chatId,
 });
@@ -318,10 +318,9 @@ process.stderr.write(
  * environments built. Says where it is and what was set up, on stderr.
  */
 async function loadSkill(name: string): Promise<string> {
-  const config = getWorkspaceConfig();
-  await prepareBundledSkills(config);
+  await prepareBundledSkills(workspacePlaces());
   const resolved = resolveSkillName(
-    await findSkills(getSkillSources(config)),
+    await findSkills(getSkillSources(workspacePlaces())),
     name,
   );
   if (!("skill" in resolved)) {

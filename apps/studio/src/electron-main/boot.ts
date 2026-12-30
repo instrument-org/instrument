@@ -114,10 +114,12 @@ async function startApp() {
   // what has to happen before `ready` happens there.
   noteStage("load-startup-modules");
   const {
+    forkHostEarly,
     gotTheLock,
     handleBootFailure,
     lockfile,
     noteLostLock,
+    opensAsUsual,
     showEarlyWindow,
   } = await import("./before-ready");
 
@@ -165,6 +167,10 @@ async function startApp() {
         } catch (error) {
           // It comes up with the others instead.
           console.error("Could not show the first window early", error);
+        }
+        // The workspace's process loads its code while main loads its own.
+        if (opensAsUsual()) {
+          forkHostEarly();
         }
         noteStage("load-rest-of-main");
         const { opened } = await import("./index");

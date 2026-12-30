@@ -1,12 +1,10 @@
 import { DictationSettings } from "@/client/components/settings/dictation-settings";
-import { featuresAtom } from "@/client/atoms/features";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
   SettingsPageBody,
   SettingsPageHead,
   SettingsRow,
-  SettingsRowIcon,
   SettingsSection,
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
@@ -25,7 +23,6 @@ import { ZoomStepper } from "@/client/components/zoom-controls";
 import { isLinux, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import {
@@ -37,9 +34,9 @@ import {
   OPEN_NOTIFICATION_SETTINGS,
   useNotificationPermission,
 } from "@/client/hooks/use-notification-permission";
+import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import { toast } from "@/client/lib/toast";
 
 export function GeneralSection() {
@@ -52,7 +49,8 @@ export function GeneralSection() {
             <ThemeSegments />
           </SettingsRow>
           <SettingsRow
-            description="Scales the app. Websites keep their own zoom."
+            // copy: neil
+            description={`Choose your preferred text reading size in ${APP_NAME}.`}
             title="Text size"
             {...settingAnchor("zoom")}
           >
@@ -103,7 +101,8 @@ function BrowserSearch() {
     <SettingsSection title="Browser">
       <SettingsCard>
         <SettingsRow
-          description="Used when you search from the address bar."
+          // copy: neil
+          description="Choose the search engine to use when you search from the browser address bar."
           title={<Label htmlFor="search-engine">Search engine</Label>}
           {...settingAnchor("search-engine")}
         >
@@ -130,7 +129,8 @@ function BrowserSearch() {
           </Select>
         </SettingsRow>
         <SettingsSwitchRow
-          description={`What you type in the address bar is sent to ${SEARCH_ENGINES[engine].name} as you type.`}
+          // copy: neil
+          description={`Show web search suggestions as you type in the address bar. What you type there is sent to ${SEARCH_ENGINES[engine].name}. Your chat messages and what you type in a new chat are not sent.`}
           title="Suggest searches"
           {...settingAnchor("suggest-searches")}
         >
@@ -150,13 +150,13 @@ function BrowserSearch() {
 const NOTIFICATION_MODES = [
   { menuLabel: "Always", triggerLabel: "Always", value: "always" },
   {
-    menuLabel: "Only when not focused",
-    triggerLabel: "Not focused",
+    menuLabel: "When you’re using another app",
+    triggerLabel: "Using another app",
     value: "unfocused",
   },
   {
-    menuLabel: "Only when a chat needs you",
-    triggerLabel: "Needs you",
+    menuLabel: "Only when a chat needs you or a scheduled chat has an update",
+    triggerLabel: "Needs you or has an update",
     value: "needs-you",
   },
   { menuLabel: "Never", triggerLabel: "Never", value: "never" },
@@ -175,7 +175,8 @@ function WorkspaceInstructions() {
   const editInstructions = useEditWorkspaceInstructions({ gesture: "split" });
   return (
     <SettingsRow
-      description={`${APP_NAME} follows these in every chat. A project can have its own.`}
+      // copy: neil
+      description={`Add context you want ${APP_NAME} to read for each new chat. Instructions are stored in a plain text file in your ${APP_NAME} folder.`}
       title="Instructions"
       {...settingAnchor("instructions")}
     >
@@ -200,11 +201,12 @@ function WorkspaceInstructions() {
  * own model, so this is where someone saving usage turns it off.
  */
 function NextMessageSuggestions() {
-  const { data: preferences } = useQuery(
-    rpcClient.preferences.live.get.experimental_liveOptions(),
+  const { data: isOn } = useQuery(
+    rpcClient.workspace.settings.live.suggestNextMessage.experimental_liveOptions(),
   );
+  const isWorkspaceUp = useIsWorkspaceUp();
   const setSuggestNextMessage = useMutation(
-    rpcClient.preferences.setSuggestNextMessage.mutationOptions({
+    rpcClient.workspace.settings.setSuggestNextMessage.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t change that setting", { cause: error });
       },
@@ -212,17 +214,20 @@ function NextMessageSuggestions() {
   );
   return (
     <SettingsSwitchRow
-      description="Suggestions show after each reply and add a little to your AI usage."
+      // copy: neil
+      description={`After each reply, ${APP_NAME} will suggest messages you might want to send next. Adds a very small amount of AI usage.`}
       title="Suggest a next message"
       {...settingAnchor("suggest-next-message")}
     >
-      <Switch
-        checked={preferences?.suggestNextMessage !== false}
-        disabled={setSuggestNextMessage.isPending}
-        onCheckedChange={(enabled) => {
-          setSuggestNextMessage.mutate({ enabled });
-        }}
-      />
+      {isOn !== undefined && (
+        <Switch
+          checked={isOn}
+          disabled={!isWorkspaceUp || setSuggestNextMessage.isPending}
+          onCheckedChange={(enabled) => {
+            setSuggestNextMessage.mutate({ enabled });
+          }}
+        />
+      )}
     </SettingsSwitchRow>
   );
 }
@@ -230,12 +235,11 @@ function NextMessageSuggestions() {
 /**
  * Whether the app keeps running behind its menu bar or tray icon once its
  * windows are gone, and whether the system opens it at login, as the
- * system itself has it. Shown with the Scheduled Chats feature, which both
- * come with.
+ * system itself has it. Both apply only while a chat is scheduled, and show
+ * whether or not one is.
  */
 function Background() {
   const queryClient = useQueryClient();
-  const features = useAtomValue(featuresAtom);
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -267,19 +271,16 @@ function Background() {
     }),
   );
   const { trayPlace } = osConventions();
-  if (!features.scheduled_chats) {
-    return null;
-  }
   return (
-    <SettingsSection feature="scheduled_chats" title="Background">
+    <SettingsSection title="Background">
       <SettingsCard>
         <SettingsSwitchRow
           description={
             isMacOS()
-              ? `When you quit, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+              ? `When you quit with a chat scheduled, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
               : trayHost.data === false
                 ? `This desktop has no system tray, so closing the last window quits ${APP_NAME}.`
-                : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+                : `When you close the last window with a chat scheduled, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
           }
           title={`Keep running in ${trayPlace}`}
           {...settingAnchor("keep-running")}
@@ -293,7 +294,8 @@ function Background() {
           />
         </SettingsSwitchRow>
         <SettingsSwitchRow
-          description={`Scheduled chats run only while ${APP_NAME} is running.`}
+          // oxlint-disable-next-line studio/settled-terms -- logging in to the computer itself, in the system's words
+          description={`Open ${APP_NAME} when you log in, so scheduled chats run on time.`}
           title="Open at login"
           {...settingAnchor("open-at-login")}
         >
@@ -333,7 +335,7 @@ function Notifications() {
   const mode = preferences?.agentCompletionNotifications ?? "unfocused";
   const triggerLabel =
     NOTIFICATION_MODES.find((option) => option.value === mode)?.triggerLabel ??
-    "Not focused";
+    "Using another app";
 
   const handleSendTest = async () => {
     const sent = await sendTestNotificationMutation
@@ -383,6 +385,7 @@ function Notifications() {
             <SettingsRow
               description={
                 <Button
+                  className="text-left whitespace-normal"
                   disabled={sendTestNotificationMutation.isPending}
                   onClick={handleSendTest}
                   variant="inline-link"
@@ -392,7 +395,7 @@ function Notifications() {
               }
               title={
                 <Label htmlFor="agent-completion-notifications">
-                  Notify when tasks finish
+                  Notify me
                 </Label>
               }
               {...settingAnchor("notifications")}
@@ -509,19 +512,14 @@ function NotificationsPermission({
   state: "not-asked" | "off" | "quiet";
 }) {
   const detail = {
-    "not-asked": "Get a notification when a task finishes or needs you.",
+    "not-asked": "Get a notification when a chat finishes or needs you.",
     off: "Notifications are off in System Settings.",
     quiet: "Banners are off in System Settings, so nothing shows on screen.",
   }[state];
   return (
     <SettingsRow
       description={detail}
-      lead={
-        <SettingsRowIcon>
-          <BellSimpleIcon />
-        </SettingsRowIcon>
-      }
-      title="Notify when tasks finish"
+      title="Notify me"
       {...settingAnchor("notifications")}
     >
       <Button

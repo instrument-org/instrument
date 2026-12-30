@@ -46,12 +46,6 @@ import {
   write,
 } from "./utils";
 
-// Suppress unstorage db0 experimental warning
-// https://github.com/unjs/unstorage/blob/main/src/drivers/db0.ts
-(
-  globalThis as unknown as Record<string, boolean>
-).__unstorage_db0_experimental_warning__ = true;
-
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
@@ -810,7 +804,9 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
         {
           env: {
             ...process.env,
-            INSTRUMENT_EVAL_HOME: `${baseHome}-trial-${trial}${caseName === undefined ? "" : `-${caseName}`}-${modelIndex}`,
+            // The agent is told this path, so it says nothing of the case: a
+            // model that reads the case's name acts on what it tests.
+            INSTRUMENT_EVAL_HOME: `${baseHome}-${String(trial)}-${String(caseName === undefined ? 0 : caseNames.indexOf(caseName))}-${String(modelIndex)}`,
             INSTRUMENT_EVAL_OUTPUT_DIR: path.join(outputDir, dir),
             INSTRUMENT_EVAL_TRIAL: String(trial),
           },

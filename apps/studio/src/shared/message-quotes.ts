@@ -1,10 +1,19 @@
 // What a message quotes, kept as the text it is: Markdown quotes among the
 // words, each a run of `> ` lines with a blank line before and after it.
 
+import {
+  pastedTextToken,
+  splitPastedText,
+} from "@instrument-org/shared/pasted-text";
+
 import { codeLinesOf } from "./code-lines";
 
 /** A run of a message's words, or one quote in it. */
 export type MessagePart = { quote: string } | { words: string };
+
+// What a paste stands as while its message is split, so no line in it is one
+// of the message's own.
+const PASTE_STAND_IN = "\uFFFC";
 
 /** A line a quote can start on. */
 const QUOTE_START = /^> \S/;
@@ -14,9 +23,36 @@ const QUOTE_START = /^> \S/;
  * message or comes after a blank line, and ends at a blank line or the end:
  * words right under a quote read as more of it in Markdown, so it isn't one
  * set apart from them. Words before the first quote or between two are left
- * out when there are none. A `> ` in code that is closed is the code's own.
+ * out when there are none. A `> ` in code that is closed is the code's own, and
+ * one in a paste is the paste's.
  */
 export function splitQuotes(text: string): MessagePart[] {
+  // Everything a stand-in is for, in order: a paste, or that same character
+  // where the text has one.
+  const held: string[] = [];
+  let at = 0;
+  const standing = splitPastedText(text)
+    .map((segment) => {
+      if (segment.type === "pasted") {
+        held.push(pastedTextToken(segment.text));
+        return PASTE_STAND_IN;
+      }
+      return segment.text.replaceAll(PASTE_STAND_IN, (character) => {
+        held.push(character);
+        return character;
+      });
+    })
+    .join("");
+  const restore = (words: string) =>
+    words.replaceAll(PASTE_STAND_IN, () => held[at++] ?? "");
+  return splitQuoteLines(standing).map((part) =>
+    "quote" in part
+      ? { quote: restore(part.quote) }
+      : { words: restore(part.words) },
+  );
+}
+
+function splitQuoteLines(text: string): MessagePart[] {
   const parts: MessagePart[] = [];
   const lines = text.split("\n");
   const code = codeLinesOf(lines);

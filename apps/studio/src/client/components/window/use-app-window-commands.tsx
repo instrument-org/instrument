@@ -22,7 +22,8 @@ import { fileHref } from "@/shared/computer-href";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import { useRef, useState } from "react";
-import { type useAppTabs, appTabsAtom, groupOfHref } from "./app-tabs";
+import { appTabsAtom, groupOfHref } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
@@ -407,7 +408,7 @@ export function useAppWindowCommands({
                 );
               },
             },
-            description: "If you got this link from us, please let us know.",
+            description: `If this link came from the ${APP_NAME} team, please report it.`,
           });
           return;
         }
@@ -481,7 +482,8 @@ export function useAppWindowCommands({
                     (windowTabs.groupOwn[b]?.shownAt ?? 0) -
                       (windowTabs.groupOwn[a]?.shownAt ?? 0),
                 )[0];
-        // Each tab right after the last one put on its side.
+        // Each tab right after the last one put on its side, waiting behind
+        // the first the link opened there.
         const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
           const after = new Map<0 | 1, string | undefined>(
             ([0, 1] as const).map((side) => [
@@ -490,6 +492,7 @@ export function useAppWindowCommands({
             ]),
           );
           const firsts = new Map<0 | 1, string>();
+          const opened = new Map<0 | 1, string>();
           const shown = asked.map(({ href, side: named }) => {
             const side = sideOf(named);
             const showing = tabShowing(
@@ -498,18 +501,27 @@ export function useAppWindowCommands({
               href,
               { exact: true },
             );
+            const first = opened.get(side);
+            const at = {
+              after: after.get(side),
+              group,
+              side,
+              ...(first === undefined
+                ? {}
+                : {
+                    behind: true,
+                    from: { reason: "asked" as const, tab: first },
+                  }),
+            };
             const id =
               showing?.id ??
               (isWebAddress(href)
-                ? browser?.open(href, { after: after.get(side), group, side })
-                : windowTabs.openScreen(href, {
-                    after: after.get(side),
-                    group,
-                    side,
-                  }));
+                ? browser?.open(href, at)
+                : windowTabs.openScreen(href, at));
             if (id !== undefined) {
               if (showing === undefined) {
                 after.set(side, id);
+                opened.set(side, first ?? id);
               }
               if (!firsts.has(side)) {
                 firsts.set(side, id);
@@ -521,15 +533,16 @@ export function useAppWindowCommands({
           for (const side of [1, 0] as const) {
             const first = firsts.get(side);
             if (first !== undefined) {
-              windowTabs.select(first);
+              windowTabs.arriveAt(first);
             }
           }
-          return shown.find((id) => id !== undefined);
+          return shown.filter((id) => id !== undefined);
         };
         if (joined !== undefined) {
           const sides = windowTabs.layoutOf(joined).sides.length;
-          const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
-          groups.show(joined);
+          const at = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
+          const [first] = at;
+          groups.show(joined, { at });
           if (first !== undefined) {
             light(
               store.get(windowTabsAtom).tabs.find((tab) => tab.id === first),
@@ -579,7 +592,8 @@ export function useAppWindowCommands({
           group !== undefined &&
           store.get(windowTabGroupsAtom)?.includes(group)
         ) {
-          groups.show(group);
+          const up = selectedTabIn(store.get(windowTabsAtom), group);
+          groups.show(group, up === undefined ? {} : { at: [up.id] });
           return true;
         }
         return showFromOutside(href);

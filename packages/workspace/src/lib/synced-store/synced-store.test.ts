@@ -243,16 +243,18 @@ describe("openSyncedStore", () => {
     const listener = vi.fn();
     b.subscribe(listener);
     const a = await open(DEVICE_A);
-    await a.apply([
-      { key: "bookmark/x", t: "set", value: { title: "From A" } },
-    ]);
-    // macOS can deliver the file's event a second or more late.
+    // A macOS watch goes on starting after it is set, and a change it misses
+    // then is left to the next look, so A writes until B hears one. An event
+    // can come a second or more late as well.
+    let n = 0;
     await vi.waitFor(
-      () => {
+      async () => {
+        n += 1;
+        await a.apply([{ key: "bookmark/x", t: "set", value: { n } }]);
         expect(listener).toHaveBeenCalledWith(new Set(["bookmark/x"]));
       },
-      { timeout: 10_000 },
+      { interval: 250, timeout: 10_000 },
     );
-    expect(b.get("bookmark/x")).toEqual({ title: "From A" });
+    expect(b.get("bookmark/x")).toEqual({ n: expect.any(Number) });
   }, 15_000);
 });

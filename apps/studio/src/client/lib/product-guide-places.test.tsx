@@ -1,8 +1,9 @@
-// turn end, regenerating: apps/studio/src/client/components/**/*.tsx, packages/workspace/system-skills/instrument-guide/places.md
+// turn end, regenerating: packages/workspace/system-skills/instrument-guide/places.md
 import { listedApp } from "@/tests/listed-app";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
-import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
+import { ChatFileMenuItems } from "@/client/components/chat-file-menu";
+import { ComposerDraftContext } from "@/client/components/composer-draft-context";
 import { MemorySection } from "@/client/components/settings/memory-section";
 import { SkillsSection } from "@/client/components/settings/skills-section";
 import { PermissionAsksFoot } from "@/client/components/permission-asks";
@@ -100,6 +101,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
  * written to the skill's `places.md`, so a renamed or added item reaches the
  * agent with the change that makes it. Every name in angle brackets stands
  * for the user's own.
+ *
+ * It renders most of the window and takes half a minute on a busy computer, so
+ * the end of a turn does not regenerate the file after a component edit. The
+ * tests related to the edit include this one, at landing and in CI; when it
+ * fails there, `pnpm fix` writes the file again.
  */
 
 const rpc = vi.hoisted(() => ({
@@ -209,6 +215,7 @@ const FOLDER: FileSystemItem = {
 const FILE_ACTIONS = {
   menuComponents: contextMenuComponents,
   bookmark: { isKept: false, onToggle: none },
+  onAddToChat: none,
   onCopy: none,
   onCopyPath: none,
   onCut: none,
@@ -223,6 +230,7 @@ const FILE_ACTIONS = {
   onQuickLook: none,
   onRename: none,
   onReveal: none,
+  onSaveCopy: none,
   onTrash: none,
   paste: { into: "<folder>", onMove: none, onPaste: none },
 } satisfies Omit<ComponentProps<typeof FolderMenuItems>, "item">;
@@ -275,8 +283,9 @@ rpc.answers["apps.live.catalogMarks"] = [
   { name: "<app>", offersAnotherAccount: true, slug: "app" },
   { domain: "example.org", name: "<service>", slug: "service" },
 ];
-rpc.answers["apps.live.list"] = {
+rpc.answers["workspace.apps.live.list"] = {
   apps: [{ ...APP, home: PAGE.url, type: "web" }],
+  commandLines: [],
   invalid: [],
 };
 rpc.answers["apps.connectBannerAt"] = {
@@ -369,6 +378,8 @@ rpc.answers["workspace.memory.live.list"] = {
       text: "",
     },
   ],
+  notAtHand: [],
+  unreadable: [],
 };
 rpc.answers["workspace.storage.location"] = { rootDir: "/Users/mac-user" };
 rpc.answers["window.live.others"] = [{ id: "other", title: "<window>" }];
@@ -589,6 +600,7 @@ function Row() {
       actions={actionsFor(CHAT)}
       appsBySlug={new Map()}
       chat={CHAT}
+      density="two"
       isOpen={false}
       now={new Date(0)}
       onDelete={none}
@@ -600,26 +612,17 @@ function Row() {
   );
 }
 
-function Commands({ words }: { words: string }) {
-  const { rows } = useCommandMenuRows({
+function Commands() {
+  const { commands } = useCommandMenuRows({
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
     openPage: none,
     openScreen: none,
     showTab: none,
-    words,
+    words: "",
   });
-  const from = rows.findIndex(
-    (row) => row.type === "header" && row.label === "Commands",
-  );
-  const section = from === -1 ? [] : rows.slice(from + 1);
-  const end = section.findIndex((row) => row.type === "header");
-  return section
-    .slice(0, end === -1 ? undefined : end)
-    .map((row) =>
-      row.type === "item" ? <button key={row.id}>{row.label}</button> : null,
-    );
+  return commands.map(({ id, label }) => <button key={id}>{label}</button>);
 }
 
 /** The card the start of a page's address field opens. */
@@ -644,7 +647,6 @@ function chatHead() {
   show(
     <ChatHeader
       chat={CHAT}
-      onDeleted={none}
       onNewProject={none}
       onSetProject={none}
       onOpenProject={none}
@@ -690,6 +692,7 @@ function sidebar(open: TabGroup[] = []) {
   const { store } = show(
     <GroupSidebar
       chatTitles={new Map()}
+      elsewhere={[]}
       groupUp={undefined}
       onClose={none}
       onCloseAll={none}
@@ -1148,14 +1151,14 @@ const SECTIONS: {
         "Reply box's +",
         () => {
           show(<Composer />);
-          return menuOf("Add to this prompt");
+          return menuOf("Add to this message");
         },
       ],
       [
         "Reply box's + › Skills",
         async () => {
           show(<Composer />);
-          await menuOf("Add to this prompt");
+          await menuOf("Add to this message");
           fireEvent.click(screen.getByRole("menuitem", { name: "Skills" }));
           return menuUp();
         },
@@ -1174,7 +1177,7 @@ const SECTIONS: {
   {
     places: [
       [
-        "Top to bottom, a heading opening all of its list",
+        "Top to bottom, a heading folding its section to its first row",
         async () => {
           panel();
           await settle();
@@ -1276,15 +1279,17 @@ const SECTIONS: {
         "Right-click a file in a chat",
         () =>
           rowsMenu(
-            <FileActionsMenuItems
-              file={{
-                filename: "notes.md",
-                hostPath: "/Users/mac-user/notes.md",
-                mimeType: "text/markdown",
-                url: `${APP_PROTOCOL}://computer/Users/mac-user/notes.md`,
-              }}
-              menuComponents={contextMenuComponents}
-            />,
+            <ComposerDraftContext value={{ chatId: CHAT.id, scope: "chat" }}>
+              <ChatFileMenuItems
+                file={{
+                  filename: "notes.md",
+                  hostPath: "/Users/mac-user/notes.md",
+                  mimeType: "text/markdown",
+                  url: `${APP_PROTOCOL}://computer/Users/mac-user/notes.md`,
+                }}
+                menuComponents={contextMenuComponents}
+              />
+            </ComposerDraftContext>,
           ),
       ],
       [
@@ -1341,7 +1346,7 @@ const SECTIONS: {
         },
       ],
       [
-        "Right-click an app's tile",
+        "Right-click an app's tile, with one account",
         () => {
           show(
             <AppContextMenu app={APP} name="<app>" opens={[]}>
@@ -1352,14 +1357,14 @@ const SECTIONS: {
         },
       ],
       [
-        "⋯ by the app's name on its page, with several accounts",
+        "⋯ by the app's name on its page, with one account listed in a row",
         () => {
           show(<AppMenuButton app={APP} name="<app>" />);
           return menuOf(/^More for/);
         },
       ],
       [
-        "⋯ by the app's name on its page, with one account",
+        "⋯ by the app's name on its page, with one account and no row for it",
         () => {
           show(<AppMenuButton app={APP} name="<app>" scope="all" />);
           return menuOf(/^More for/);
@@ -1375,7 +1380,14 @@ const SECTIONS: {
       [
         "⋯ on an account's row",
         () => {
-          show(<AppMenuButton app={APP} name="<app>" scope="account" />);
+          show(
+            <AppMenuButton
+              app={APP}
+              name="<app>"
+              onConnections={() => undefined}
+              scope="account"
+            />,
+          );
           return menuOf(/^More for/);
         },
       ],
@@ -1431,17 +1443,10 @@ const SECTIONS: {
       [
         "Commands",
         async () => {
-          let all: Offer[][] = [[]];
-          for (const words of "abcdefghijklmnopqrstuvwxyz") {
-            show(<Commands words={words} />);
-            await settle();
-            all = either(all, controls());
-            cleanup();
-          }
-          return all.map((group) =>
-            group
-              .filter(({ label }) => !label.startsWith("Search the web"))
-              .toSorted((a, b) => a.label.localeCompare(b.label, "en")),
+          show(<Commands />);
+          await settle();
+          return controls().map((group) =>
+            group.toSorted((a, b) => a.label.localeCompare(b.label, "en")),
           );
         },
       ],

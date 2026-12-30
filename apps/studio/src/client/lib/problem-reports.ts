@@ -221,6 +221,9 @@ export function problemTitle(problem: PendingProblem): string {
   if (problem.windowOnly) {
     return "A window crashed";
   }
+  if (problem.hostOnly) {
+    return `${APP_NAME} ran into a problem`;
+  }
   return problem.kind === "crash"
     ? `${APP_NAME} quit unexpectedly`
     : `${APP_NAME} didn’t close properly`;
@@ -309,7 +312,7 @@ function errorTitle(error: unknown): string {
       : typeof error === "string"
         ? error
         : "Unknown error";
-  return text.split("\n")[0]?.slice(0, 300) || "Unknown error";
+  return text.split("\n")[0] || "Unknown error";
 }
 
 /**

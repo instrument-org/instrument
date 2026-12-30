@@ -27,8 +27,8 @@ const waking = new WeakMap<BrowserEntry, Promise<void>>();
 
 /**
  * Whether a guest may sleep: not while a slot shows it, its page is in HTML
- * full screen, the agent is recording it, or it is busy the way the discard
- * rules count it (sound, a download, DevTools).
+ * full screen, the page that opened it could still hear from it, or it is
+ * busy the way the discard rules count it (sound, a download, DevTools).
  */
 export function mayGuestSleep(
   entry: BrowserEntry,
@@ -54,11 +54,12 @@ function mayStopDrawing(
     hasGuest(entry) &&
     guest !== null &&
     !guest.isDestroyed() &&
-    // A popup's page is kept awake: the page that opened it may be waiting
-    // on it, as a sign-in's is.
-    entry.popupView === null &&
+    // The page that opened this one may be waiting on it, as a sign-in's
+    // opener is, for as long as the link between them holds: until either
+    // goes, or either cuts it. Nothing else says which of them still expects
+    // an answer, and a sign-in can take as long as the person does.
+    guest.opener == null &&
     !fullScreen &&
-    entry.screencastInterval === null &&
     !busy
   );
 }

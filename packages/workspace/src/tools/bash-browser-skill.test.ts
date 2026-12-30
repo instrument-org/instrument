@@ -12,10 +12,19 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
 import { runTool } from "../test/helpers/run-tool";
 import { BashTool } from "./bash";
 
 const model = createMockAIGatewayModel();
+const services = createMockServices({
+  ...NO_APP,
+  browser: createStubBrowserConfig(),
+  tabHost: {},
+  workspace: recordingWorkspace(),
+});
 const createdAt = new Date("2026-01-01T00:00:00.000Z");
 
 /**
@@ -33,7 +42,7 @@ describe("bash attaches the agent-browser skill", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-browser-skill-"));
     const chatRoot = path.join(root, "tasks", `01k${"abs".padEnd(23, "0")}`);
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    chatId = createMockChatConfigForDir(chatRoot, { model });
+    chatId = createMockChatConfigForDir(chatRoot, { model }).chatId;
     sessionId = StoreId.newSessionId();
   });
 
@@ -45,13 +54,17 @@ describe("bash attaches the agent-browser skill", () => {
     command: string,
     { asked = model, session = sessionId } = {},
   ) {
-    const result = await runTool(BashTool, {
-      input: { command, yieldMs: 30_000 },
-      model: asked,
-      sessionId: session,
-      signal: new AbortController().signal,
-      chatId,
-    });
+    const result = await runTool(
+      BashTool,
+      {
+        input: { command, yieldMs: 30_000 },
+        model: asked,
+        sessionId: session,
+        signal: new AbortController().signal,
+        chatId,
+      },
+      services,
+    );
     if (result.isErr()) {
       throw new Error(result.error.message);
     }

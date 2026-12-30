@@ -1,10 +1,15 @@
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { EventEmitter } from "node:events";
 import { expect, it } from "vitest";
 
-import { followGuestState, publishGuestState } from "./guest-state";
+import {
+  followGuestState,
+  forgetGuestMoved,
+  noteGuestMoved,
+  publishGuestState,
+} from "./guest-state";
 
 const targetId = browserTargetOf(StoreId.newTabId());
 
@@ -164,4 +169,23 @@ it("leaves a page that is no webview's guest alone", () => {
   // A popup's page, which has no window it is a guest of.
   followGuestState(targetId, page as unknown as WebContents);
   expect(page.eventNames()).toEqual([]);
+});
+
+it("tells the window a page is where its file moved, until it loads from elsewhere", () => {
+  const { guest, page, told } = guestInWindow();
+  page.url = "file:///garden/form.html";
+  followGuestState(targetId, guest);
+  const renamed = (from: string, to: string) => (url: string) =>
+    url.replace(`/${from}/`, `/${to}/`);
+  const urlTold = () => told.at(-1);
+
+  noteGuestMoved(guest, renamed("garden", "yard"));
+  expect(urlTold()).toMatchObject({ url: "file:///yard/form.html" });
+  noteGuestMoved(guest, renamed("yard", "field"));
+  expect(urlTold()).toMatchObject({ url: "file:///field/form.html" });
+
+  // Another folder may take the old name once the page has gone on.
+  forgetGuestMoved(guest);
+  publishGuestState(guest);
+  expect(urlTold()).toMatchObject({ url: "file:///garden/form.html" });
 });

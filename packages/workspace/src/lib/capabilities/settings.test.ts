@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { type AppSetting, type AppSettings } from "../app-settings";
 import {
@@ -7,12 +7,12 @@ import {
   undoSettingChanges,
 } from "../setting-changes";
 import { beginTurn, withTurnContext } from "../turn-context";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { settingsGet, settingsList, settingsSet } from "./settings";
-
-vi.mock(import("../workspace-config"));
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
 
 const key = {
   id: ChatIdSchema.parse("settings-chat"),
@@ -50,15 +50,18 @@ const settings: AppSettings = {
   },
 };
 
-// The settings capabilities read nothing of the call's context.
-const ctx = {} as Parameters<typeof settingsSet.run>[1];
+const preferences: PreferenceReads = {
+  ...PERSON_NOT_READ,
+  appSettings: settings,
+};
+// Of the call's context, the settings capabilities read the services alone.
+const ctx = {
+  services: createMockServices({ preferences }),
+} as Parameters<typeof settingsSet.run>[1];
 const set = (id: string, value: string) => settingsSet.run({ id, value }, ctx);
 
 beforeEach(() => {
   theme = "system";
-  vi.mocked(getWorkspaceConfig).mockReturnValue({
-    appSettings: settings,
-  } as ReturnType<typeof getWorkspaceConfig>);
 });
 
 async function turn(work: () => Promise<unknown>) {
@@ -72,18 +75,24 @@ describe("instrument settings", () => {
   it("lists what each setting is, its value and what it takes", async () => {
     expect(settingsList.text(await settingsList.run({}, ctx)))
       .toMatchInlineSnapshot(`
-      "theme: Theme
-        The app's color scheme.
-        Now: system
-        Takes: dark, system
-        Link: [Theme](instrument://settings/theme)
+        "theme: Theme
+          The app's color scheme.
+          Now: system
+          Takes: dark, system
+          Link: [Theme](instrument://settings/theme)
 
-      keep-history: Keep a history
-        Whether a history is kept.
-        Now: on
-        The user changes this one themselves; link it.
-        Link: [Keep a history](instrument://settings/keep-history)"
-    `);
+        keep-history: Keep a history
+          Whether a history is kept.
+          Now: on
+          The user changes this one themselves; link it.
+          Link: [Keep a history](instrument://settings/keep-history)
+
+        suggest-next-message: Suggest a next message
+          After each reply, a few next messages the user might send are offered under it, which adds a little to their AI usage. One choice for every computer that shares this workspace.
+          Now: off
+          Takes: on, off
+          Link: [Suggest a next message](instrument://settings/suggest-next-message)"
+      `);
   });
 
   it("finds one whatever its case", async () => {
@@ -150,14 +159,14 @@ describe("instrument settings", () => {
 
   it("undoes what still stands and skips what changed since", async () => {
     const changes = await turn(() => set("theme", "dark"));
-    expect(await undoSettingChanges(changes)).toEqual({
+    expect(await undoSettingChanges(preferences, changes)).toEqual({
       skipped: 0,
       undone: 1,
       undoneChanges: changes,
     });
     expect(theme).toBe("system");
     theme = "light";
-    expect(await undoSettingChanges(changes)).toEqual({
+    expect(await undoSettingChanges(preferences, changes)).toEqual({
       skipped: 1,
       undone: 0,
       undoneChanges: [],

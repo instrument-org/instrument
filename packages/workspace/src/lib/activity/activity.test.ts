@@ -19,10 +19,11 @@ import {
   settleRecordsCopies,
 } from "../local-records/held-copies";
 import { DeviceIdSchema } from "../records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { closeWorkspaceDb } from "../workspace-db";
 import { lineOf, rowOf } from "./log-file";
-import { activityTelemetry, registerActivityTelemetry } from "./record";
+import { activityTelemetry } from "./record";
+import { registerActivityTelemetry } from "./register-activity-telemetry";
 import { type ActivityEntry } from "./schema";
 import {
   activityCsv,
@@ -38,12 +39,10 @@ const NEWEST_FIRST = { column: "startedAt", direction: "desc" } as const;
 const DEVICE = DeviceIdSchema.parse("dev_A1B2C3D4");
 
 let dir: string;
-const original = getWorkspaceConfig();
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "activity-test-"));
-  setWorkspaceConfig({
-    ...original,
+  usePlaces({
     deviceId: DEVICE,
     rootDir: WorkspaceDirSchema.parse(dir),
     workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),
@@ -56,7 +55,6 @@ afterEach(async () => {
   await settleRecordsCopies();
   closeRecordsCopies();
   closeWorkspaceDb();
-  setWorkspaceConfig(original);
   await fs.rm(dir, { force: true, recursive: true });
 });
 
@@ -441,6 +439,10 @@ describe("the log in the workspace", () => {
       `${OTHER}:01THEIRS0000000000000000B`,
     ]);
 
+    // As at a relaunch: a look's take-in left running would open the
+    // database again while it is being removed, and fail that open.
+    await settleRecordsCopies();
+    closeRecordsCopies();
     closeWorkspaceDb();
     await fs.rm(path.join(dir, "workspace.db"));
 
@@ -574,6 +576,42 @@ describe("the log in the workspace", () => {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.appendFile(file, contents);
   }
+
+  it.each([
+    ["clear", () => clearOwnActivity()],
+    [
+      "removal",
+      async () => {
+        const mine = (await ids()).map((id) => id.split(":").at(-1) ?? "");
+        return removeOwnActivity(mine);
+      },
+    ],
+  ])(
+    "changes nothing in a %s when a month of this device's can't be read",
+    async (_what, change) => {
+      insertActivity(entry({ startedAt: Date.UTC(2026, 8, 10) }));
+      insertActivity(entry({ startedAt: Date.UTC(2026, 9, 10) }));
+      await settleRecordsCopies();
+      const before = await ids();
+      const september = fileOf(DEVICE, "2026-09");
+      const read = fsSync.readFileSync;
+      // `as`: a wrapper has one signature, and a read an overload for each
+      // shape it answers.
+      const refused = ((file: string, options: "utf8") => {
+        if (file === september) {
+          throw Object.assign(new Error("refused"), { code: "EACCES" });
+        }
+        return read(file, options);
+      }) as typeof fsSync.readFileSync;
+      vi.spyOn(fsSync, "readFileSync").mockImplementation(refused);
+
+      await expect(change()).rejects.toThrow("refused");
+
+      vi.restoreAllMocks();
+      expect(await ids()).toEqual(before);
+      expect(fsSync.existsSync(fileOf(DEVICE, "2026-10"))).toBe(true);
+    },
+  );
 
   it("clears a month of this device's that only the workspace folder has, and it stays cleared", async () => {
     await writeMineInFolder("2026-09", theirs("01MINE00000000000000000SEP"));

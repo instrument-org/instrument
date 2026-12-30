@@ -82,24 +82,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("takes no picture while a returning page's own stands in for it", () => {
+it("takes no picture while a returning page's own stands in for it", async () => {
   const { rerender } = renderWithProviders(<Window isReturning />);
-  act(() => {
-    vi.advanceTimersByTime(1500);
-  });
+  await act(() => vi.advanceTimersByTimeAsync(1500));
   expect(take).not.toHaveBeenCalled();
   rerender(<Window isReturning={false} />);
-  act(() => {
-    vi.advanceTimersByTime(1000);
-  });
+  await act(() => vi.advanceTimersByTimeAsync(1000));
   expect(take).toHaveBeenCalledTimes(1);
 });
 
-it("says every site seen in a picture: a tab behind the one up, whose title a strip shows, and a card's page", () => {
+it("says every site seen in a picture: a tab behind the one up, whose title a strip shows, and a card's page", async () => {
   renderWithProviders(<Window isReturning={false} />);
-  act(() => {
-    vi.advanceTimersByTime(1000);
-  });
+  await act(() => vi.advanceTimersByTimeAsync(1000));
   const own = "https://plans.example/";
   const card = "https://card.example/";
   expect(take).toHaveBeenCalledWith({

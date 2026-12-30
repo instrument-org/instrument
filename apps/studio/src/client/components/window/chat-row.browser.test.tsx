@@ -194,6 +194,14 @@ const MONEY: Project = {
   name: "Money",
 };
 
+const CABIN: Project = {
+  color: "#3b82f6",
+  created: new Date(3),
+  emoji: "🌲",
+  id: "cabin",
+  name: "The cabin by the lake and its leaking roof",
+};
+
 /** The row's own action, by name, wherever on the row it stands. */
 function actionOf(row: HTMLElement, label: string) {
   const action = row.querySelector<HTMLButtonElement>(
@@ -220,7 +228,7 @@ function barOf(row: HTMLElement) {
   };
 }
 
-/** A state dot in front of the title, which no row wears. */
+/** The unread dot on the chat's mark. */
 function dotOf(row: HTMLElement) {
   return row.querySelector<HTMLElement>("[data-chat-mark]");
 }
@@ -238,10 +246,18 @@ function isHTMLElement(element: Element): element is HTMLElement {
   return element instanceof HTMLElement;
 }
 
-/** The marks on the row's line of holds: the file chips, the bare marks, and the count. */
+/** The marks of what the chat holds. */
 function marksOf(row: HTMLElement) {
   const line = row.querySelector<HTMLElement>('[data-slot="holds"]');
   return line ? [...line.children].filter(isHTMLElement) : [];
+}
+
+/** The site each site's mark has the icon of. */
+function sitesOf(row: HTMLElement) {
+  return marksOf(row).flatMap(
+    (mark) =>
+      mark.querySelector('[alt^="Favicon for"]')?.getAttribute("alt") ?? [],
+  );
 }
 
 /** The window the pane sits in, as far as a row can tell: every opener lands in a tab of its own. */
@@ -277,7 +293,7 @@ function pillOf(row: HTMLElement) {
 async function renderRow(
   row: Chat,
   {
-    density,
+    density = "two",
     onOpen = vi.fn(),
     onSetProject = vi.fn(),
     openScreen = vi.fn(),
@@ -332,7 +348,7 @@ async function forgetChatBookmark(store: ReturnType<typeof createStore>) {
 async function renderRows(
   chats: Chat[],
   {
-    density,
+    density = "two",
     onOpen = vi.fn(),
     onSetProject = vi.fn(),
     openScreen = vi.fn(),
@@ -388,7 +404,7 @@ async function renderRows(
           onNewProject={vi.fn()}
           onOpen={onOpen}
           onSetProject={onSetProject}
-          projects={[HOUSE, MONEY]}
+          projects={[HOUSE, MONEY, CABIN]}
         />
       </div>
     ));
@@ -428,38 +444,6 @@ function titleOf(row: HTMLElement) {
 describe("ChatRow", () => {
   afterEach(() => {
     resetDrafts();
-  });
-
-  it("stacks: the title with the time at its end, the latest under it, then the project and the files", async () => {
-    const { row } = await renderRow(
-      chat({
-        holds: {
-          apps: [],
-          files: ["/Users/sam/chat/out/report.md"],
-          sites: [],
-        },
-        project: "house",
-      }),
-    );
-    const first = firstLineOf(row);
-    expect(first.textContent).toBe(`${TITLE}8:46 AM`);
-    expect(row.textContent).not.toContain(ASK);
-    const peek = peekOf(row);
-    expect(peek?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      first.getBoundingClientRect().bottom,
-    );
-    const project = pillOf(row);
-    expect(project?.textContent).toBe("House");
-    const [chip] = marksOf(row);
-    expect(chip?.textContent).toBe("report.md");
-    for (const third of [project, chip]) {
-      expect(third?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        peek?.getBoundingClientRect().bottom ?? 0,
-      );
-    }
-    expect(chip?.getBoundingClientRect().left).toBeGreaterThan(
-      project?.getBoundingClientRect().right ?? 0,
-    );
   });
 
   it.each<["one" | "two", string]>([
@@ -528,7 +512,6 @@ describe("ChatRow", () => {
   it("at two lines, ends what the chat holds at the time's right edge", async () => {
     const { row } = await renderRow(
       chat({ holds: { apps: ["github"], files: [], sites: [] } }),
-      { density: "two" },
     );
     expect(marksOf(row).at(-1)?.getBoundingClientRect().right).toBe(
       timeOf(row).getBoundingClientRect().right,
@@ -554,16 +537,58 @@ describe("ChatRow", () => {
     expect(heights.size).toBe(1);
   });
 
-  it("gives the latest line one line", async () => {
-    const { row } = await renderRow(
-      chat({
-        latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY },
-      }),
-    );
-    const peek = peekOf(row);
-    expect(peek?.querySelector(".truncate")).not.toBeNull();
-    expect(peek?.getBoundingClientRect().height).toBeLessThan(24);
-  });
+  it.each<[string, Partial<Chat>]>([
+    [
+      "its latest line",
+      { latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY } },
+    ],
+    [
+      "its step",
+      {
+        latest: { at: MOVED_AT.getTime(), kind: "step", text: LONG_REPLY },
+        status: "working",
+      },
+    ],
+    ["its project", { project: "cabin" }],
+  ])(
+    "fades out the title and %s where they run out of room, on one line before the marks",
+    async (_case, overrides) => {
+      const { rows } = await renderRows(
+        [
+          chat({
+            ...overrides,
+            holds: { apps: ["github", "gmail"], files: [], sites: [] },
+          }),
+        ],
+        { panelWidth: 240 },
+      );
+      const [row] = rows;
+      if (!row) {
+        throw new Error("no row");
+      }
+      const line = peekOf(row)?.closest(".h-5") ?? row;
+      const fading = () =>
+        [...row.querySelectorAll<HTMLElement>("span")].filter((span) =>
+          getComputedStyle(span).maskImage.includes("to right"),
+        );
+      await vi.waitFor(() => {
+        expect(fading()).toHaveLength(2);
+      });
+      const [title, second] = fading();
+      expect(title?.textContent).toBe(TITLE);
+      expect(line.contains(second ?? null)).toBe(true);
+      expect(second?.getBoundingClientRect().height).toBeLessThan(24);
+      expect(second?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        marksOf(row)[0]?.getBoundingClientRect().left ?? 0,
+      );
+      // Nothing on the row ends in an ellipsis.
+      expect(
+        [...row.querySelectorAll("*")].filter(
+          (element) => getComputedStyle(element).textOverflow === "ellipsis",
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it("shows a path in the latest line without its quotes", async () => {
     const { row } = await renderRow(
@@ -592,9 +617,9 @@ describe("ChatRow", () => {
     ["asking, unseen", { status: "waiting", unread: true }, "unread", "unread"],
   ])(
     "wears its dot when %s: for what is unseen alone",
-    async (_, overrides, atThree, atOne) => {
+    async (_, overrides, atTwo, atOne) => {
       const { row } = await renderRow(chat(overrides));
-      expect(dotOf(row)?.dataset.chatMark).toBe(atThree);
+      expect(dotOf(row)?.dataset.chatMark).toBe(atTwo);
       const { row: short } = await renderRow(chat(overrides), {
         density: "one",
       });
@@ -602,30 +627,28 @@ describe("ChatRow", () => {
     },
   );
 
-  it.each<[string, Partial<Chat>, boolean]>([
-    ["working", { status: "working", working: true }, true],
-    ["asking", { status: "waiting", working: true }, false],
-    ["quiet", {}, false],
-  ])(
-    "shimmers its title at one line when %s: %s",
-    async (_, overrides, shimmers) => {
-      const { row } = await renderRow(chat(overrides), { density: "one" });
-      expect(row.querySelector(".shiny-text")?.textContent ?? null).toBe(
-        shimmers ? TITLE : null,
-      );
-    },
-  );
-
-  it.each(["one", "two", "three"] as const)(
-    "shows the asking bubble at %s lines only while it waits",
+  it.each(["one", "two"] as const)(
+    "shows the badge once at %s lines, on the mark, while it waits or has stopped",
     async (density) => {
       const { rows } = await renderRows(
-        [chat({ status: "waiting" }), chat({ unread: true })],
+        [
+          chat({ status: "waiting" }),
+          chat({ status: "failed" }),
+          chat({ unread: true }),
+        ],
         { density },
       );
       expect(
-        rows.map((row) => row.querySelectorAll("[data-chat-asks]").length),
-      ).toEqual([1, 0]);
+        rows.map((row) =>
+          [...row.querySelectorAll<HTMLElement>("[data-chat-badge]")].map(
+            (badge) => badge.dataset.chatBadge,
+          ),
+        ),
+      ).toEqual([["asking"], ["stopped"], []]);
+      // The words say the state with no icon of their own.
+      for (const row of rows) {
+        expect(peekOf(row)?.querySelector("svg") ?? null).toBeNull();
+      }
     },
   );
 
@@ -686,7 +709,7 @@ describe("ChatRow", () => {
     expect(names.map((name) => name.textContent)).toEqual(["Money"]);
   });
 
-  it("shows the step in brand while working, and the question behind a gray asking bubble while waiting", async () => {
+  it("shows the step in brand while working, and the question while waiting", async () => {
     const { rows } = await renderRows([
       chat({
         // The workspace names a working chat's step in `latest`, the same
@@ -717,7 +740,6 @@ describe("ChatRow", () => {
     expect(peekOf(working)?.textContent).toBe("Reading the automation");
     const peek = peekOf(waiting);
     expect(peek?.textContent).toBe("Reuse the old CSR, or generate a new one?");
-    expect(peek?.querySelector("svg.text-foreground\\/80")).not.toBeNull();
   });
 
   it("shows only Instrument is working until a task starts", async () => {
@@ -739,6 +761,11 @@ describe("ChatRow", () => {
       expected: "Interrupted when the app closed",
       status: "failed" as const,
       stoppedFor: "closing" as const,
+    },
+    {
+      expected: "Interrupted when Instrument ran into a problem",
+      status: "failed" as const,
+      stoppedFor: "restarted" as const,
     },
     { expected: "Stopped at a usage limit", stoppedFor: "usage" as const },
     { expected: "Stopped: needs a plan", stoppedFor: "plan" as const },
@@ -860,40 +887,47 @@ describe("ChatRow", () => {
     await userEvent.unhover(titleOf(row));
   });
 
-  it("carries what it holds as chips named for the files and bare marks for the rest, behind a count past a few", async () => {
-    const holds = {
-      apps: ["github"],
-      files: ["/Users/sam/chat/out/report.md", "/Users/sam/chat/out/data.csv"],
-      sites: ["wakatime.com", "example.com", "example.org", "example.net"],
-    };
-    const { rows } = await renderRows([chat({ holds })]);
-    for (const row of rows) {
-      const marks = marksOf(row);
-      // Five marks, then a count of the two that did not get one.
-      expect(marks).toHaveLength(6);
-      expect(marks.at(-1)?.textContent).toBe("+2");
-      // The files first, newest first, each named and a door; the app and
-      // the sites bare, and nothing to press: the chat's face, not its
-      // openers.
-      expect(marks.slice(0, 2).map((mark) => mark.textContent)).toEqual([
-        "data.csv",
-        "report.md",
-      ]);
-      expect(marks.slice(0, 2).every((mark) => mark.tagName === "BUTTON")).toBe(
-        true,
+  // A file's kind reads as how many of it there are, the app's mark as its
+  // initial, and a site's as nothing.
+  it.each([
+    {
+      expected: ["6", "5", "4", "3", "P"],
+      kinds: ["csv", "html", "png", "txt", "md"],
+      sites: [],
+      when: "an app keeps its mark",
+    },
+    {
+      expected: ["6", "5", "4", "P", ""],
+      kinds: ["csv", "html", "png", "txt", "md"],
+      sites: ["example.com", "example.org"],
+      when: "two of the apps and sites keep theirs",
+    },
+    {
+      expected: ["2", "P", "", "", ""],
+      kinds: ["csv"],
+      sites: ["example.com", "example.org", "example.net", "wakatime.com"],
+      when: "apps and sites take the room the files leave",
+    },
+  ])(
+    "shows five marks and no count of the rest, the newest files first: $when",
+    async ({ expected, kinds, sites }) => {
+      const { row } = await renderRow(
+        chat({
+          holds: {
+            apps: ["paper"],
+            files: kinds.flatMap((kind, nth) =>
+              Array.from(
+                { length: nth + 2 },
+                (_, index) => `/Users/sam/chat/out/${index}.${kind}`,
+              ),
+            ),
+            sites,
+          },
+        }),
       );
-      expect(
-        marks
-          .slice(2, 5)
-          .every(
-            (mark) =>
-              mark.textContent === "" && Object.hasOwn(mark.dataset, "inert"),
-          ),
-      ).toBe(true);
-      expect(row.textContent).not.toContain("/Users/sam/chat");
-      expect(row.textContent).not.toContain("wakatime.com");
-    }
-  });
+      expect(marksOf(row).map((mark) => mark.textContent)).toEqual(expected);
+    },
+  );
 
   it("at two lines, draws files of one type as one mark and their count", async () => {
     const { row } = await renderRow(
@@ -911,12 +945,11 @@ describe("ChatRow", () => {
           sites: [],
         },
       }),
-      { density: "two" },
     );
     expect(marksOf(row).map((mark) => mark.textContent)).toEqual(["2", "5"]);
   });
 
-  it("raises the row's menu from a right click on the empty line past what it holds", async () => {
+  it("raises the row's menu from a right click on what it holds", async () => {
     const { row } = await renderRow(
       chat({ holds: { apps: [], files: [], sites: ["wakatime.com"] } }),
     );
@@ -939,47 +972,36 @@ describe("ChatRow", () => {
       .toBeVisible();
   });
 
-  it("keeps what it holds to one line, the files first, clipped at the row's edge rather than wrapped", async () => {
-    const files = Array.from(
-      { length: 4 },
-      (_, index) => `/Users/sam/chat/out/a-report-with-a-long-name-${index}.md`,
+  it("shows every mark whole in the narrowest panel, whatever the words beside them", async () => {
+    const files = ["csv", "html", "png", "txt", "md"].flatMap((kind) =>
+      Array.from(
+        { length: 12 },
+        (_, index) => `/Users/sam/out/${index}.${kind}`,
+      ),
     );
-    const holds = { apps: ["github"], files, sites: ["wakatime.com"] };
-    const { rows } = await renderRows([
-      chat({ holds }),
-      chat({ holds: { ...holds, files: files.slice(0, 1) } }),
-    ]);
-    const [many, few] = rows;
-    if (!many || !few) {
-      throw new Error("no rows");
-    }
-    const marks = marksOf(many);
-    const line = marks[0]?.parentElement;
-    if (!line) {
-      throw new Error("no line of holds");
-    }
-    // One line whatever it holds: every mark centered on one height (a bare
-    // mark is shorter than a chip), and the row no taller than one holding
-    // what fits.
-    expect(
-      new Set(
-        marks.map((mark) => {
-          const { height, top } = mark.getBoundingClientRect();
-          return Math.round(top + height / 2);
+    const { rows } = await renderRows(
+      [
+        chat({
+          holds: { apps: [], files, sites: [] },
+          latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY },
         }),
-      ).size,
-    ).toBe(1);
-    expect(many.getBoundingClientRect().height).toBe(
-      few.getBoundingClientRect().height,
+      ],
+      { panelWidth: 240 },
     );
-    // More than the row shows, and none of it past the row's edge.
-    expect(line.scrollWidth).toBeGreaterThan(line.clientWidth);
-    expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(
-      many.getBoundingClientRect().right,
+    const [row] = rows;
+    if (!row) {
+      throw new Error("no row");
+    }
+    const marks = marksOf(row);
+    expect(marks.map((mark) => mark.textContent)).toEqual(
+      Array.from({ length: 5 }, () => "12"),
     );
-    expect(marks.slice(0, 4).map((mark) => mark.textContent)).toEqual(
-      files.toReversed().map((path) => path.split("/").at(-1)),
-    );
+    const words = peekOf(row)?.closest(".flex-1")?.getBoundingClientRect();
+    for (const mark of marks) {
+      const { left, right } = mark.getBoundingClientRect();
+      expect(left).toBeGreaterThanOrEqual(words?.right ?? Infinity);
+      expect(right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+    }
   });
 
   it("draws a site of an app the chat holds as the app alone", async () => {
@@ -1002,17 +1024,37 @@ describe("ChatRow", () => {
     // fold into the app; another app's maker's site, a sibling under the
     // same parent, and the site of an app that runs here do not.
     // The apps first, then the sites, newest first.
-    const marks = marksOf(row);
-    expect(marks).toHaveLength(5);
-    expect(
-      marks
-        .slice(3)
-        .map((mark) =>
-          mark
-            .querySelector("[alt], [aria-label]")
-            ?.getAttribute(mark.querySelector("[alt]") ? "alt" : "aria-label"),
-        ),
-    ).toEqual(["Favicon for apple.com", "Favicon for docs.google.com"]);
+    expect(marksOf(row)).toHaveLength(5);
+    expect(sitesOf(row).slice(-2)).toEqual([
+      "Favicon for apple.com",
+      "Favicon for docs.google.com",
+    ]);
+  });
+
+  it("shows one mark for a site, whichever of its hosts the chat was on", async () => {
+    const { row } = await renderRow(
+      chat({
+        holds: {
+          apps: [],
+          files: [],
+          sites: [
+            "example.com",
+            "someone.github.io",
+            "www.example.com",
+            "shop.example.com",
+            "another.github.io",
+          ],
+        },
+      }),
+    );
+    // Its newest host's icon. Pages under a host anyone can have one at are
+    // sites of their own.
+    expect(sitesOf(row)).toEqual([
+      "Favicon for another.github.io",
+      "Favicon for shop.example.com",
+      "Favicon for someone.github.io",
+    ]);
+    expect(marksOf(row).map((mark) => mark.textContent)).toEqual(["", "", ""]);
   });
 
   it("names a bare mark in its tooltip", async () => {
@@ -1080,59 +1122,20 @@ describe("ChatRow", () => {
     expect(row.querySelector(`img[alt="Favicon for ${site}"]`)).not.toBeNull();
   });
 
-  it("lists every hold by name behind the count, never a slug or a path", async () => {
-    const files = Array.from(
-      { length: 6 },
-      (_, index) => `/Users/sam/chat/out/report-${index}.md`,
-    );
-    const { row } = await renderRow(
-      chat({ holds: { apps: ["paper"], files, sites: [] } }),
-    );
-    const count = marksOf(row).at(-1);
-    if (!count) {
-      throw new Error("no count");
-    }
-    await userEvent.click(count);
-    const list = page.getByRole("dialog");
-    await expect.element(list).toBeVisible();
-    const rows = [...list.element().querySelectorAll('[data-slot="hold"]')];
-    // The app's row carries its initial as its icon, then its name.
-    expect(rows.map((entry) => entry.textContent)).toEqual([
-      ...files.toReversed().map((path) => path.split("/").at(-1)),
-      "Ppaper",
-    ]);
-    // The files are doors; the app is named and nothing more.
-    expect(rows.map((entry) => entry.tagName)).toEqual([
-      ...files.map(() => "BUTTON"),
-      "SPAN",
-    ]);
-    await userEvent.keyboard("{Escape}");
-  });
-
-  it("opens a file it holds inside its chat, as a tab of the chat's group, shown, without opening the row; an app or a site it used opens nothing", async () => {
-    const { onOpen, openScreen, row, window } = await renderRow(
+  it("opens the chat from a press on a mark, which is no control of its own", async () => {
+    const { onOpen, row, window } = await renderRow(
       chat({
-        holds: {
-          apps: ["github"],
-          files: ["/Users/sam/chat/out/report.md"],
-          sites: [],
-        },
+        holds: { apps: [], files: ["/Users/sam/out/report.md"], sites: [] },
       }),
     );
-    const [file, app] = marksOf(row);
-    file?.click();
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(window.openPath).toHaveBeenCalledWith(
-      "/Users/sam/chat/out/report.md",
-      { from: { chat: CHAT_ID, kind: "chat" } },
-    );
-    file?.dispatchEvent(
-      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
-    );
-    expect(window.openPath).toHaveBeenCalledTimes(2);
-    app?.click();
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(openScreen).not.toHaveBeenCalled();
+    const [mark] = marksOf(row);
+    if (!mark) {
+      throw new Error("no mark");
+    }
+    await userEvent.click(mark);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(window.openPath).not.toHaveBeenCalled();
+    expect(row.querySelector('[data-slot="holds"] button')).toBeNull();
   });
 
   it("opens the chat's project list from the corner's project control, which files the chat rather than opening it, and holds the corner while the list leaves", async () => {

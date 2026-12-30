@@ -1,3 +1,7 @@
+import {
+  stripInlineMarkdown,
+  stripMarkdown,
+} from "@instrument-org/shared/strip-markdown";
 import { displayLocale } from "@/client/lib/display-locale";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { MarkdownCodeBlock } from "@/client/components/code-block";
@@ -81,7 +85,7 @@ export function AppInspector({
   slug: string;
 }) {
   const tools = useQuery({
-    ...rpcClient.apps.inspect.queryOptions({ input: { slug } }),
+    ...rpcClient.workspace.apps.inspect.queryOptions({ input: { slug } }),
     staleTime: STALE_MS,
   });
   const isSlow = useSlowAfter(tools.isPending, SLOW_AFTER_MS);
@@ -174,7 +178,7 @@ export function AppInspector({
                       setFilters({});
                       setPicked(undefined);
                     }}
-                    title={tool.description}
+                    title={stripMarkdown(tool.description)}
                     type="button"
                   >
                     {labelOf(tool)}
@@ -253,7 +257,7 @@ function Detail({
 }) {
   const guess = detailRead(reads, source, record);
   const detail = useQuery({
-    ...rpcClient.apps.read.queryOptions({
+    ...rpcClient.workspace.apps.read.queryOptions({
       input: {
         args: guess?.args ?? {},
         slug,
@@ -467,7 +471,7 @@ function Records({
     Object.entries(filters).filter(([, value]) => value !== ""),
   );
   const answer = useQuery({
-    ...rpcClient.apps.read.queryOptions({
+    ...rpcClient.workspace.apps.read.queryOptions({
       input: { args, slug, tool: tool.name },
     }),
     staleTime: STALE_MS,
@@ -684,7 +688,9 @@ function ToolSheet({ appName, tool }: { appName: string; tool: Tool }) {
                     </span>
                   </dt>
                   <dd className="min-w-0 text-[13px] leading-5">
-                    {param.description}
+                    {param.description === undefined
+                      ? null
+                      : stripInlineMarkdown(param.description)}
                     {param.enum?.length ? (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {param.enum.map((value) => (
@@ -752,7 +758,7 @@ function WholeAnswer({
   parsed,
   reading,
 }: {
-  answer: RPCOutput["apps"]["read"] | undefined;
+  answer: RPCOutput["workspace"]["apps"]["read"] | undefined;
   error: string | undefined;
   onReading: (reading: InspectorReading | undefined) => void;
   parsed: unknown;

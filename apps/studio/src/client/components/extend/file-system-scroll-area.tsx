@@ -14,7 +14,6 @@ type InlineScrollAreaProps = React.ComponentProps<
   overlay?: React.ReactNode;
   scrollbarGutter?: boolean;
   scrollbarOverflowOnly?: boolean;
-  scrollFade?: boolean;
   viewportClassName?: string;
   viewportProps?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>;
   viewportRef?: React.Ref<HTMLDivElement>;
@@ -35,7 +34,6 @@ export function InlineScrollArea2({
   overlay,
   scrollbarGutter = false,
   scrollbarOverflowOnly = false,
-  scrollFade = false,
   viewportClassName,
   viewportProps,
   viewportRef,
@@ -55,7 +53,6 @@ export function InlineScrollArea2({
     !viewportProps &&
     !viewportRef &&
     !viewportClassName &&
-    !scrollFade &&
     !scrollbarGutter &&
     !scrollbarOverflowOnly
   ) {
@@ -91,8 +88,8 @@ export function InlineScrollArea2({
         {...resolvedViewportProps}
         className={cn(
           "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring [&>div]:h-full",
-          scrollFade &&
-            "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
+          orientation !== "horizontal" && "scroll-fade-y",
+          orientation === "horizontal" && "scroll-fade-x",
           scrollbarGutter && orientation !== "vertical" && "pb-3.5",
           scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
           viewportPropsClassName,

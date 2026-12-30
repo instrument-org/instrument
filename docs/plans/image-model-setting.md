@@ -17,7 +17,7 @@ One image model for the workspace, chosen in Settings like the Default model, an
 
 ### The setting
 
-- Stored as `imageModelURI` in `image-model.json` in the workspace's machine folder, not in `preferences.json`: an older build rewrites that file whole with only the keys it knows, so a new key there would not survive it. The URI names the model and the connection (`providerConfigId`), so it says which of two Grok accounts makes the images. It is per computer, as the Default model is.
+- Stored for each computer, as the Default model is ([the models a computer uses](../architecture/synced-stores.md#the-models-a-computer-uses)). The URI names the model and the connection (`providerConfigId`), so it says which of two Grok accounts makes the images.
 - Set by the app once, the first time it is needed with none stored, to what today's order would pick, and recorded in the action log as the app's change (as `setDefaultModelAsApp` does). After that it moves only when the person picks.
 - A connection signed out keeps the pick, and the agent's error says to sign in again. A connection removed clears it, with a toast that offers Change; the next image sets it again as above.
 - Instrument's own entries are Auto (`instrument/auto-image`, routed by the API) and pinned models without version numbers (ChatGPT images, Nano Banana), served by the API. Auto is Instrument's default and never goes out of date; a pinned model that is replaced gets the same upgrade banner the chat model picker shows (`lib/model-status.ts`).

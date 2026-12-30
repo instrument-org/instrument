@@ -5,11 +5,7 @@ import { z } from "zod";
 
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
 import { subprocessStdin } from "../shell-commands/utils";
-import {
-  recordWindowPicture,
-  type WindowPictures,
-  withWindowPictures,
-} from "../shell-commands/window-pictures";
+import { type WindowPictures } from "../shell-commands/window-pictures";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -19,7 +15,11 @@ import {
   type ParsedArgs,
 } from "./argv";
 import { type CapabilityScope, capabilityContexts } from "./context";
-import { type Capability, type Role } from "./define";
+import {
+  type AvailabilityServices,
+  type Capability,
+  type Role,
+} from "./define";
 import { dispatch } from "./dispatch";
 import { CAPABILITIES } from "./registry";
 
@@ -510,24 +510,25 @@ function cliSubcommand(
       const ctx = capabilityContexts(scope, "cli", (named) =>
         shell.fs.readFileBuffer(shell.fs.resolvePath(shell.cwd, named)),
       )(shell.signal, shell);
-      // A picture of the window the call takes is collected here as well as
-      // for the bash call, so `--out` writes the picture rather than the
-      // words that point the model at it.
+      // A picture of the window the call takes is kept here as well as for
+      // the bash call, so `--out` writes the picture rather than the words
+      // that point the model at it.
       const pictures: WindowPictures = {};
       const file: { file?: FileAnswer } = {};
       const answer = await withFileAnswer(file, () =>
-        withWindowPictures(pictures, () =>
-          dispatch(
-            capability.name,
-            rawInput(capability, input, shell.stdin),
-            ctx,
-            registry,
-          ),
+        dispatch(
+          capability.name,
+          rawInput(capability, input, shell.stdin),
+          {
+            ...ctx,
+            windowPicture: (png) => {
+              pictures.last = png;
+              ctx.windowPicture(png);
+            },
+          },
+          registry,
         ),
       );
-      if (pictures.last !== undefined) {
-        recordWindowPicture(pictures.last);
-      }
       if ("error" in answer) {
         const { kind, message } = answer.error;
         if (kind === "read-first" || kind === "card") {
@@ -671,7 +672,7 @@ export function generatedCommand(
   },
   registry: readonly Capability[] = CAPABILITIES,
 ): Command {
-  const refused = commandRefusal(word, scope.role, registry);
+  const refused = commandRefusal(word, scope.role, scope.services, registry);
   if (refused !== undefined) {
     const forRole = registry.some(
       (capability) =>
@@ -698,7 +699,8 @@ export function generatedCommand(
       cliSubcommands(
         word,
         registry.filter(
-          (capability) => capability.where?.available?.() !== false,
+          (capability) =>
+            capability.where?.available?.(scope.services) !== false,
         ),
       ).usage,
     );
@@ -778,11 +780,12 @@ export function runSubcommand(
 export function commandRefusal(
   word: string,
   role: Role,
+  services: AvailabilityServices,
   registry: readonly Capability[] = CAPABILITIES,
 ): string | undefined {
   const reasons = registry
     .filter((capability) => capability.surfaces.cli?.words[0] === word)
-    .map((capability) => unavailableReason(capability, role));
+    .map((capability) => unavailableReason(capability, role, services));
   return reasons.length > 0 && reasons.every((reason) => reason !== undefined)
     ? reasons[0]
     : undefined;

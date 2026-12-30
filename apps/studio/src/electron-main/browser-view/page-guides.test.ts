@@ -1,11 +1,12 @@
 import { type Draft, type DraftsSnapshot } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import {
-  type ChatId,
-  type DeviceId,
   openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +14,8 @@ import { pathToFileURL } from "node:url";
 import { type BrowserEntry } from "./entry";
 import { ipcMain, type IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { startMainPlace } from "@/tests/main-place";
 
 import { requestText } from "./guide-progress";
 import { guideStepOf, serveGuides, writeGuidesAs } from "./page-guides";
@@ -22,35 +25,35 @@ vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   getWorkspaceFeatures: () => ({ context_ring: false, guides: true }),
 }));
-const workspace = vi.hoisted(() => ({ dir: "" }));
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  getWorkspaceFolder: () => workspace.dir,
-}));
+const workspace = { dir: "" };
 // The real store, unwatched, so each one a test opens is closed after it.
 const opened = vi.hoisted((): SyncedStore[] => []);
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      openSyncedStore: vi.fn(async (options) => {
-        const store = await real.openSyncedStore({ ...options, watch: false });
-        opened.push(store);
-        return store;
-      }),
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/synced-stores", async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import("@instrument-org/workspace/synced-stores")
+    >();
+  return {
+    ...real,
+    openSyncedStore: vi.fn(async (options) => {
+      const store = await real.openSyncedStore({ ...options, watch: false });
+      opened.push(store);
+      return store;
+    }),
+  };
+});
 
 const DEVICE = "dev_AAAAAAAA" as DeviceId;
 const CHAT = "2026-12-08-pricing-comparison" as ChatId;
 const QUOTE = "Compare pricing · Step 1 · Collect the plans";
 
-const devicesDir = () => path.join(workspace.dir, ".instrument", "devices");
+let copier: CopierClient;
+/** The devices folder in main's place, with no workspace places installed. */
+const devicesDir = () => copier.localDir;
 
 beforeEach(() => {
   workspace.dir = fs.mkdtempSync(path.join(os.tmpdir(), "page-guides-"));
+  copier = startMainPlace({ device: DEVICE, rootDir: workspace.dir });
   writeGuidesAs(DEVICE);
   vi.mocked(openSyncedStore).mockClear();
 });
@@ -59,6 +62,7 @@ afterEach(() => {
   for (const store of opened.splice(0)) {
     store.close();
   }
+  copier.stop();
   fs.rmSync(workspace.dir, { force: true, recursive: true });
 });
 

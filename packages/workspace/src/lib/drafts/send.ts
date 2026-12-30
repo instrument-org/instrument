@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { unansweredMessages } from "../chat/take-back";
+import { unansweredMessages } from "../chat/unanswered-messages";
 import { chatDir } from "../record-folders";
 import { type FoldedChat } from "../records/fold";
 import { foldChatInFolder } from "../records/fold-folder";
@@ -59,16 +59,17 @@ export interface SentDraftsSettled {
  * is the person's again, as the kind of draft it was. A reply naming its
  * chat but not on its way is finished only where its chat holds its message.
  *
- * Reads the chats' record folders and decides; the drafts' writer applies
- * what it says. The local copy has to have taken in what the workspace
- * folder had first: one behind it would read a message another computer
- * wrote as never sent.
+ * Reads the chats' record folders, or asks `messagesIn` of each chat, and
+ * decides; the drafts' writer applies what it says. The local copy has to
+ * have taken in what the workspace folder had first: one behind it would
+ * read a message another computer wrote as never sent.
  */
 export async function settleSentDrafts({
   chatsDir,
   deviceId,
   drafts,
   folderChatsDir,
+  messagesIn,
   now = Date.now(),
 }: {
   /** The chats' record folders: the local copy in the app. */
@@ -82,17 +83,29 @@ export async function settleSentDrafts({
    * way, and its drafts are left for a later launch.
    */
   folderChatsDir?: string;
+  /**
+   * The messages in a chat that name their drafts (`draftMessagesIn`), as
+   * the process that sends into the chat answers them, where given in place
+   * of folding the chat's records folder in `chatsDir` here. A draft that
+   * process has a send under way for (`underWay`) is left to that send.
+   */
+  messagesIn?: (chatId: ChatId) => Promise<ChatDrafts>;
   now?: number;
 }): Promise<SentDraftsSettled> {
   const settled: SentDraftsSettled = { finished: [], left: [], released: [] };
-  const sentInto = new Map<string, Promise<Set<string> | string>>();
+  const sentInto = new Map<string, Promise<ChatDrafts | string>>();
   for (const draft of drafts) {
     const chat = draft.chatId;
     let read = sentInto.get(chat);
     if (read === undefined) {
+      const dir = path.join(chatsDir, chat);
       read = draftsSentInto(
-        path.join(chatsDir, chat),
+        dir,
         folderChatsDir && path.join(folderChatsDir, chat),
+        async () =>
+          messagesIn
+            ? messagesIn(chat)
+            : { messages: await draftMessagesInFolder(dir), underWay: [] },
       );
       sentInto.set(chat, read);
     }
@@ -101,7 +114,14 @@ export async function settleSentDrafts({
       settled.left.push({ id: draft.id, reason: sent });
       continue;
     }
-    if (sent.has(draft.id)) {
+    if (sent.underWay.includes(draft.id)) {
+      settled.left.push({
+        id: draft.id,
+        reason: `its send into ${chat} is under way`,
+      });
+      continue;
+    }
+    if (sent.messages.has(draft.id)) {
       settled.finished.push(draft.id);
       continue;
     }
@@ -131,21 +151,22 @@ export async function settleSentDrafts({
 }
 
 /**
- * The drafts a chat's records say were sent into it, by id, or why they could
- * not be read. A chat with no record folder at all reads as holding nothing,
+ * The drafts a chat's records say were sent into it, by id, as `messagesIn`
+ * reads them, or why they could not be read. A chat with no record folder at all reads as holding nothing,
  * which is what a draft pointed at a chat whose send never reached the
  * records looks like: it is left to be sent again.
  */
 async function draftsSentInto(
   dir: string,
   inFolder: string | undefined,
-): Promise<Set<string> | string> {
+  messagesIn: () => Promise<ChatDrafts>,
+): Promise<ChatDrafts | string> {
   // A folder's entry is looked at, never a file in it.
   if (inFolder && !(await exists(dir)) && (await exists(inFolder))) {
     return "its chat is not on this computer yet";
   }
   try {
-    return new Set((await draftMessagesInFolder(dir)).keys());
+    return await messagesIn();
   } catch (error) {
     return `its chat's records could not be read (${String(error)})`;
   }
@@ -156,6 +177,14 @@ function exists(target: string): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+/** What a chat has of the drafts sent into it. */
+interface ChatDrafts {
+  /** The messages that name the draft they came from, by draft id. */
+  messages: ReadonlyMap<string, DraftMessage>;
+  /** The drafts whose send is not over: unwritten yet, or the turn it started still running. */
+  underWay: readonly string[];
 }
 
 /** Where a draft's message stands in its chat: the session it is in, and whether a Stop now would take it back. */

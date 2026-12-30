@@ -2,6 +2,7 @@ import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { runShortcutAheadOfPage } from "@/electron-main/menus/shortcuts";
 import { quitFromAppMenu } from "@/electron-main/tray/tray-up";
+import { commandMenuChordOpensMenu } from "@/electron-main/browser-view/command-menu-in-page";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   isDeveloperMode,
@@ -32,7 +33,6 @@ import {
   type Input,
   type MenuItemConstructorOptions,
   type WebContents,
-  webContents as allWebContents,
 } from "electron";
 
 import { pressMenuBarKey } from "./menu-bar";
@@ -75,6 +75,7 @@ interface WindowChord {
  */
 const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   allTabs: "rectangle.stack",
+  archiveChat: "archivebox",
   back: "chevron.backward",
   bookmarkAllTabs: "star.square.on.square",
   bookmarkTab: "star",
@@ -91,6 +92,8 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   focusLeftSide: "rectangle.lefthalf.filled",
   focusRightSide: "rectangle.righthalf.filled",
   forward: "chevron.forward",
+  hardReload: "arrow.clockwise.circle",
+  markUnread: "envelope.badge",
   newTabInSplit: "rectangle.split.2x1",
   newChat: "square.and.pencil",
   newTab: "plus.square.on.square",
@@ -148,9 +151,7 @@ const FILE_CHORDS: WindowChord[] = [
 /** The command menu, in View, where VS Code keeps its palette. */
 const COMMAND_MENU_CHORDS: WindowChord[] = [
   chord("commandMenu", (window) => {
-    // A chord just passed on to a page that the page left alone comes back
-    // here through the menu, and would open the menu it closed.
-    if (Date.now() - passedToPageAt < PASS_TO_PAGE_MS) {
+    if (!commandMenuChordOpensMenu(window)) {
       return;
     }
     // As with the field below: a page guest holding the keyboard keeps the
@@ -172,6 +173,15 @@ const COMPOSER_CHORDS: WindowChord[] = [
   // The renderer starts or stops dictation in that composer.
   chord("dictate"),
 ];
+
+/**
+ * Mark as Unread and Archive in the menu alone, left out of `WINDOW_CHORDS`
+ * as Info is. Each row is the command menu's action (`actionRow`), which has
+ * the chord and is gray with no chat in front.
+ */
+const MARK_UNREAD_CHORD = chord("markUnread");
+const ARCHIVE_CHORD = chord("archiveChat");
+const CHAT_MARK_CHORDS: WindowChord[] = [MARK_UNREAD_CHORD, ARCHIVE_CHORD];
 
 /** Edit's Find submenu, as Safari has it. */
 const FIND_CHORDS: WindowChord[] = [
@@ -247,6 +257,10 @@ const VIEW_CHORDS: WindowChord[] = [
   // takes every browser guest down with its document. The window decides
   // which page that is (page-chords.ts).
   chord("reloadPage"),
+  // Past the cache. Bound with the rest: outside development, Electron
+  // Toolkit cancels any Cmd+R the page is left to hear before the menu can
+  // answer it (`watchWindowShortcuts`).
+  chord("hardReload"),
 ];
 
 /**
@@ -475,6 +489,7 @@ const GUEST_CHORDS: WindowChord[] = [
   ...SOURCE_CHORDS,
   ...FILE_INFO_CHORDS,
   ...BOOKMARK_TAB_CHORDS,
+  ...CHAT_MARK_CHORDS,
   ...HISTORY_ALIAS_CHORDS,
   {
     ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
@@ -577,67 +592,6 @@ const KEYBOARD_TO_WINDOW = new Set<WindowShortcutId>([
   "newTabInSplit",
 ]);
 
-const COMMAND_MENU_ACCELERATOR = resolveAccelerator(
-  WINDOW_SHORTCUTS.commandMenu.accelerator,
-  { isMac: IS_MAC },
-);
-/** How long a Command Menu chord passed on to a page is the page's alone. */
-const PASS_TO_PAGE_MS = 500;
-/** Pages whose next Command Menu chord is their own, by guest contents id. */
-const passingToPage = new Set<number>();
-let passedToPageAt = 0;
-
-/**
- * Opens the Command Menu for its chord pressed in a page, ahead of the page,
- * since many sites keep a menu of their own on the same keys. The menu
- * names the page and passes the chord on to it when pressed again
- * (`passCommandMenuChordToPage`). True when the chord was the menu's.
- */
-export function runGuestCommandMenuChord(
-  window: BrowserWindow,
-  guest: WebContents,
-  input: Input,
-): boolean {
-  if (
-    input.type !== "keyDown" ||
-    isSetupUp() ||
-    !matchesAccelerator(input, COMMAND_MENU_ACCELERATOR, { isMac: IS_MAC })
-  ) {
-    return false;
-  }
-  if (passingToPage.delete(guest.id)) {
-    return false;
-  }
-  if (!input.isAutoRepeat) {
-    window.webContents.focus();
-    commandWindow(window, {
-      host: URL.parse(guest.getURL())?.hostname.replace(/^www\./, "") ?? "",
-      pageId: guest.id,
-      type: "commandMenuOverPage",
-    });
-  }
-  return true;
-}
-
-/** Presses the Command Menu chord in a page, for the page's own use of it. */
-export function passCommandMenuChordToPage(pageId: number) {
-  const guest = allWebContents.fromId(pageId);
-  if (!guest || guest.isDestroyed()) {
-    return;
-  }
-  passingToPage.add(pageId);
-  passedToPageAt = Date.now();
-  // Taken back by the page's next key event; this lets it go should that
-  // event never come.
-  setTimeout(() => {
-    passingToPage.delete(pageId);
-  }, PASS_TO_PAGE_MS);
-  guest.focus();
-  const modifiers: ("control" | "meta")[] = [IS_MAC ? "meta" : "control"];
-  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyDown" });
-  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyUp" });
-}
-
 /** An app window as the Window menu lists it. */
 type OpenWindowRow = {
   focus: () => void;
@@ -649,8 +603,6 @@ type OpenWindowRow = {
 export interface WindowMenuActions {
   canMerge: boolean;
   canReopenClosed: boolean;
-  /** Whether scheduled chats are on, which adds New Scheduled Chat… under New Tab Group. */
-  hasScheduledChats: boolean;
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
@@ -689,16 +641,12 @@ export function createAppWindowMenu(
     // keep them.
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
-      ...(windows.hasScheduledChats
-        ? [
-            {
-              click: () => {
-                windows.openNewScheduledChat();
-              },
-              label: "New Scheduled Chat…",
-            },
-          ]
-        : []),
+      {
+        click: () => {
+          windows.openNewScheduledChat();
+        },
+        label: "New Scheduled Chat…",
+      },
       ...menuItems(TAB_CHORDS.slice(0, 1), windows),
       {
         ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
@@ -766,6 +714,10 @@ export function createAppWindowMenu(
       },
       action("stop-all-chats", "stop.circle.fill"),
       { type: "separator" },
+      {
+        ...action("mark-unread", CHORD_SYMBOLS.markUnread),
+        accelerator: MARK_UNREAD_CHORD.accelerator,
+      },
       action("rename", "pencil"),
       action("project", "folder"),
       {
@@ -777,6 +729,10 @@ export function createAppWindowMenu(
         ...menuSymbol("doc.on.doc"),
       },
       { type: "separator" },
+      {
+        ...action("archive-chat", CHORD_SYMBOLS.archiveChat),
+        accelerator: ARCHIVE_CHORD.accelerator,
+      },
       action("delete", "trash"),
     ],
   };

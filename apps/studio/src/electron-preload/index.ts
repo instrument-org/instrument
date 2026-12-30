@@ -34,7 +34,7 @@ import {
   DRAFTS_CHANNEL,
   type DraftOpBatch,
   type DraftsSnapshot,
-  type DraftStageRequest,
+  type WindowStageRequest,
   type DraftTrashRequest,
 } from "@/shared/drafts";
 import { LEAVING_CHANNEL } from "@/shared/leaving";
@@ -42,14 +42,17 @@ import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
 } from "@/shared/window-close";
+import { AGENT_TAB_CHANNEL } from "@/shared/window/agent-tab-ask";
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { type SetupState } from "@/shared/setup";
+import { WORKSPACE_PORT_ARGUMENT } from "@/shared/workspace-port";
 import { electronAPI } from "@electron-toolkit/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
 import os from "node:os";
 
-import { keptChangeFeed, tabsChangedFeed } from "./kept-changes";
+import { agentTabFeed, keptChangeFeed, tabsChangedFeed } from "./kept-changes";
+import { forwardWorkspacePorts } from "./workspace-port";
 
 /**
  * The window's shape the launch draws while main loads (`launch-page.ts`),
@@ -312,6 +315,7 @@ function drawLaunchShape() {
 drawLaunchShape();
 const keptChanges = keptChangeFeed(ipcRenderer);
 const tabsChanged = tabsChangedFeed(ipcRenderer);
+const agentTabAsks = agentTabFeed(ipcRenderer);
 
 /**
  * What the window answers main with before a close the person asked for
@@ -343,6 +347,12 @@ ipcRenderer.on(WINDOW_CLOSE_CHANNEL.ask, (_event, token: unknown) => {
 });
 
 const api: Window["api"] = {
+  agentTabs: {
+    answer: (id, answer) => {
+      ipcRenderer.send(AGENT_TAB_CHANNEL.answer, id, answer);
+    },
+    onTold: agentTabAsks,
+  },
   bookmarks: {
     apply: async (batch: BookmarkOpBatch) => {
       await ipcRenderer.invoke(BOOKMARKS_CHANNEL.apply, batch);
@@ -400,13 +410,13 @@ const api: Window["api"] = {
         ipcRenderer.off(DRAFTS_CHANNEL.changed, forward);
       };
     },
-    stage: async (request: DraftStageRequest) => {
+    stage: async (request: WindowStageRequest) => {
       const answer: unknown = await ipcRenderer.invoke(
         DRAFTS_CHANNEL.stage,
         request,
       );
       // Main's answer to the stage it was asked for.
-      return answer as { path: string; size: number };
+      return answer as { path: string; size: number } | null;
     },
     trash: async (request: DraftTrashRequest) => {
       await ipcRenderer.invoke(DRAFTS_CHANNEL.trash, request);
@@ -450,6 +460,7 @@ const api: Window["api"] = {
           ipcRenderer.send(LEAVING_CHANNEL.done, token);
         });
     });
+    ipcRenderer.send(LEAVING_CHANNEL.ready);
   },
   onGuestState: (listener) => {
     const forward = (_event: unknown, told: GuestStateMessage) => {
@@ -509,6 +520,15 @@ const systemRegion = process.argv
 
 if (systemRegion) {
   api.systemRegion = systemRegion;
+}
+
+// Where this launch runs the workspace in its host process, the page calls
+// it over a port of its own; the nonce tells the page this preload's
+// handover of one from anything else posted to it.
+if (process.argv.includes(WORKSPACE_PORT_ARGUMENT)) {
+  const nonce = crypto.randomUUID();
+  api.workspacePortNonce = nonce;
+  forwardWorkspacePorts({ ipc: ipcRenderer, nonce, window });
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

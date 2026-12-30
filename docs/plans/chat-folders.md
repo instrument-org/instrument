@@ -1,6 +1,6 @@
 # Plan: chats as folders that own their tasks
 
-Status: done. Landed. Chats have folders of their own, with their tasks inside, a Delete chat in their own menu, and a boot migration from the one-conversation layout. Not in it: the thread-to-chat rename, and topic instructions reaching the agent, which [legacy-data-migration.md](legacy-data-migration.md) (phase 2) takes on.
+Status: done. Landed. Chats have folders of their own, with their tasks inside, a Delete chat in their own menu, and a boot migration from the one-conversation layout. Not in it: the thread-to-chat rename, and topic instructions reaching the agent, which [legacy-data-migration.md](legacy-data-migration.md) (phase 2) takes on. The conversion itself is removed: a build after 3.1.17 leaves such a workspace as it is ([system-overview.md](../architecture/system-overview.md#a-folder-from-before-20)).
 
 ## Problem
 

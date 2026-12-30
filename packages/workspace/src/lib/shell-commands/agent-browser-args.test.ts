@@ -381,7 +381,7 @@ describe("the commands the CLI takes", () => {
         "quit": "refuse",
         "react": "tabs",
         "read": "tabs",
-        "record": "tabs",
+        "record": "refuse",
         "reload": "tabs",
         "removeinitscript": "tabs",
         "screenshot": "tabs",
@@ -425,10 +425,6 @@ describe("the flags of the commands that name a file", () => {
     ["download", []],
     ["trace", []],
     ["profiler", ["--categories"]],
-    [
-      "record",
-      ["--fps", "--cursor", "--contact-sheet", "--contact-sheet-threshold"],
-    ],
     [
       "network",
       [

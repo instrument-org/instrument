@@ -26,7 +26,7 @@ export function useRootNotFound({
 }: {
   go: GoFiles;
   hostPathOf: (prefix: string, base?: string) => string;
-  listings: readonly { isError: boolean }[];
+  listings: readonly { data?: unknown; isError: boolean }[];
   root: string;
   rootHostPath: string | undefined;
   settled: boolean;
@@ -95,10 +95,12 @@ export function useRootNotFound({
     };
   }, [isRootNotFoundShown]);
   // A folder in iCloud Drive that hasn't arrived is waited for, never called
-  // gone (`useICloudFileWait`).
+  // gone; one the tab has listed was here, so it has gone
+  // (`useICloudFileWait`).
   const iCloudWait = useICloudFileWait({
     hostPath: isRootNotFound ? rootHostPath : undefined,
     isMissing: isRootNotFound,
+    wasHere: listings[0]?.data !== undefined,
   });
   const rootNotFound =
     isRootNotFound && rootHostPath && iCloudWait.stage ? (

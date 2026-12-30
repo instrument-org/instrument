@@ -20,7 +20,7 @@ import {
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize, formatTimestamp } from "./extend/file-system-format";
 import { itemKindLabel } from "./extend/file-system-kinds";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ShownFileMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import { SystemPicture } from "./system-picture";
 import {
@@ -28,7 +28,6 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from "./ui/context-menu";
-import { contextMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { VersionTag } from "./version-tag";
 
@@ -46,8 +45,8 @@ export const ShownVersionContext = createContext<
  * no preview of: the system's picture of it, or a blank page with its
  * extension, beside its name and facts, and under them the one way out,
  * opening it in the app the system would use. A file no app opens says so
- * rather than offering an Open that leads nowhere. Save as and Show in Files
- * are on the file's menu. Narrower than 480px, as beside a chat, the picture
+ * rather than offering an Open that leads nowhere. Save a Copy and Show in
+ * Files are on the file's menu. Narrower than 480px, as beside a chat, the picture
  * stands over the facts and the button runs across.
  */
 export function FilePreviewFallback({
@@ -276,10 +275,6 @@ function FolderChip({ hostPath }: { hostPath: string }) {
   );
 }
 
-// Rendering this component already means no preview could be produced, so there is
-// no decoded image/text data to put on the clipboard -- Copy stays hidden here
-// regardless of mime type, while file-level actions (save as, reveal, open) still
-// operate on the underlying bytes and remain available.
 function FilePreviewFallbackContextMenu({
   children,
   file,
@@ -298,11 +293,7 @@ function FilePreviewFallbackContextMenu({
     <ContextMenu>
       <ContextMenuTrigger className="contents">{children}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          canCopy={false}
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ShownFileMenuItems file={file} />
       </ContextMenuContent>
     </ContextMenu>
   );

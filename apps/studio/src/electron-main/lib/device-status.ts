@@ -4,17 +4,17 @@ import {
   type DeviceStatus,
   isSameDeviceStatus,
   readDarkWake,
-  runningDevicesFolder,
   whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { app, powerMonitor } from "electron";
 
-import { startDeviceModels } from "./device-models";
 import { createScopedLogger } from "./electron-logger";
 import { AWAY_AFTER_SECONDS } from "./phone-notices";
+import { onHostStarted, onHostStoppedForGood } from "./workspace-host-runs";
 
 const log = createScopedLogger("deviceStatus");
 
@@ -27,10 +27,20 @@ const isInUse = () =>
 
 let closeStatus: (() => void) | undefined;
 
+/** Answers true once a phone or a second computer uses the open workspace. */
+export function whenOtherDeviceUsesWorkspace(
+  device: DeviceId,
+): Promise<boolean> {
+  return whenWorkspaceHasOtherDevice({
+    device,
+    devicesDir: mainDevicesFolder().devicesDir,
+  });
+}
+
 /** Answers true once a phone has used the open workspace. */
 export function whenPhoneUsesWorkspace(): Promise<boolean> {
   return whenWorkspaceHasPhone({
-    devicesDir: runningDevicesFolder().devicesDir,
+    devicesDir: mainDevicesFolder().devicesDir,
   });
 }
 
@@ -48,6 +58,13 @@ export function whenPhoneUsesWorkspace(): Promise<boolean> {
  * heartbeat, at a wake, and with every write that is not going to sleep; a
  * turn starting or ending writes nothing of its own.
  *
+ * Once chats stop here for good while the app stays open (no run of the
+ * workspace's host process follows), it says what a quit does, closed, since
+ * nothing answers until the app is restarted: at once, and in every write
+ * until a run starts again. `launchedAt` is then when they stopped, so a
+ * turn cut off there reads as over on every device, as one a crash of the
+ * whole app cut off does once it is launched again.
+ *
  * Says it takes tasks other computers ask of it, which every build that
  * answers their asks does, whichever features are on.
  *
@@ -58,24 +75,32 @@ export function whenPhoneUsesWorkspace(): Promise<boolean> {
  * first does.
  */
 export function startDeviceStatus({
+  chatsStopped,
   countBusy,
   deviceId,
 }: {
+  /** Whether chats have stopped here for good, as of now. */
+  chatsStopped: () => boolean;
   /** Turns running now, tasks included. */
   countBusy: () => Promise<number>;
   deviceId: DeviceId;
 }): void {
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
+  /** Whether no chat runs here until a run of the host process starts again. */
+  let stopped = chatsStopped();
   let status: DeviceStatus = {
     app: app.getVersion(),
     busy: 0,
-    inUse: isInUse(),
+    inUse: !stopped && isInUse(),
     // The process's own start, before any turn of this launch.
-    launchedAt: new Date(Date.now() - process.uptime() * 1000),
+    launchedAt: stopped
+      ? new Date()
+      : new Date(Date.now() - process.uptime() * 1000),
     locked: powerMonitor.getSystemIdleState(1) === "locked",
     power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
+    showsNotices: true,
     since: new Date(),
-    state: "awake",
+    state: stopped ? "closed" : "awake",
     takesTasks: true,
     takesTurns: true,
     stopsTurns: true,
@@ -99,10 +124,11 @@ export function startDeviceStatus({
       const next: DeviceStatus = {
         ...status,
         ...change,
-        inUse: change.state !== "asleep" && isInUse(),
+        ...(stopped && { busy: 0, state: "closed" }),
+        inUse: !stopped && change.state !== "asleep" && isInUse(),
         power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
       };
-      if (change.state !== undefined && change.state !== status.state) {
+      if (next.state !== status.state) {
         next.since = new Date();
       }
       if (!isRead()) {
@@ -111,7 +137,7 @@ export function startDeviceStatus({
       }
       if (reread) {
         const [busy, darkWake] = await Promise.all([
-          countBusy().catch(() => status.busy),
+          stopped ? 0 : countBusy().catch(() => status.busy),
           readDarkWake(),
         ]);
         next.busy = busy;
@@ -154,7 +180,6 @@ export function startDeviceStatus({
       update("other device", {}, { always: true });
     }
   });
-  startDeviceModels({ deviceId, devicesDir });
 
   const heartbeat = setInterval(() => {
     update(
@@ -165,7 +190,7 @@ export function startDeviceStatus({
   }, DEVICE_STATUS_HEARTBEAT_MS);
   heartbeat.unref();
   const inUseLook = setInterval(() => {
-    if (isInUse() !== (status.inUse === true)) {
+    if (!stopped && isInUse() !== (status.inUse === true)) {
       update("in use", {});
     }
   }, IN_USE_LOOK_MS);
@@ -195,7 +220,23 @@ export function startDeviceStatus({
     update("on-battery", {});
   });
 
+  const unsubscribe = [
+    onHostStoppedForGood(() => {
+      stopped = true;
+      update("chats stopped", { launchedAt: new Date() }, { reread: false });
+    }),
+    onHostStarted(() => {
+      if (stopped) {
+        stopped = false;
+        update("chats started", { state: "awake" });
+      }
+    }),
+  ];
+
   closeStatus = () => {
+    for (const stop of unsubscribe) {
+      stop();
+    }
     clearInterval(heartbeat);
     clearInterval(inUseLook);
     stopLookingForDevice.abort();
@@ -206,7 +247,7 @@ export function startDeviceStatus({
       ...status,
       busy: 0,
       inUse: false,
-      since: new Date(),
+      since: status.state === "closed" ? status.since : new Date(),
       state: "closed",
     };
     try {

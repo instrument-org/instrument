@@ -1,7 +1,8 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { screen } from "electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
+import { z } from "zod";
 
 import { getKeptState } from "./kept-state";
 
@@ -42,6 +43,35 @@ interface StoredWindowState {
   >;
 }
 
+/**
+ * The file as read. Each value that will not read goes alone, and what this
+ * build does not know stays for the build that wrote it.
+ */
+const StoredWindowStateSchema = z.looseObject({
+  closedAt: z.record(z.string(), z.number()).optional().catch(undefined),
+  closedIds: z.array(z.string()).optional().catch(undefined),
+  openIds: z.array(z.string()).optional().catch(undefined),
+  windows: z
+    .record(
+      z.string(),
+      z.looseObject({
+        bounds: z
+          .looseObject({
+            height: z.number().optional(),
+            width: z.number().optional(),
+            x: z.number().optional(),
+            y: z.number().optional(),
+          })
+          .optional()
+          .catch(undefined),
+        isFullScreen: z.boolean().optional().catch(undefined),
+        isMaximized: z.boolean().optional().catch(undefined),
+      }),
+    )
+    .optional()
+    .catch(undefined),
+});
+
 interface WindowState {
   /** As an ordinary window, which leaving full screen or maximized goes back to. */
   bounds: WindowBounds;
@@ -62,20 +92,16 @@ const MIN_VISIBLE_PX = 100;
 // taller than the work area. Restore just under it instead.
 const MAX_UNMAXIMIZED_WORK_AREA_FRACTION = 0.8;
 
-let STORE: null | Store<StoredWindowState> = null;
-
 /**
  * Its own file rather than a key of the workspace's `state` store: a moved or
  * resized window writes here every time it settles, and nothing should hear
  * about that but the next launch.
  */
-function getStore(): Store<StoredWindowState> {
-  STORE ??= new Store<StoredWindowState>({
-    cwd: workspaceWindowDir(),
-    name: "window-state",
-  });
-  return STORE;
-}
+const getStore = defineStore<StoredWindowState>(() => ({
+  cwd: workspaceWindowDir(),
+  name: "window-state",
+  schema: StoredWindowStateSchema,
+}));
 
 /** Work areas measured from a maximized window, by display id. */
 const learnedWorkAreas = new Map<number, { height: number; width: number }>();

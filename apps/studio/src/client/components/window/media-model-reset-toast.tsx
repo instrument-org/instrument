@@ -5,7 +5,7 @@ import { keepListening } from "@/client/lib/keep-listening";
 import { type MediaKind } from "@/client/lib/media-kind";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type MediaModelReset } from "@/shared/media-model";
+import { type MediaModelReset } from "@instrument-org/workspace/client";
 import { useEffect } from "react";
 
 const WORDS: Record<MediaKind, { changed: string; reset: string }> = {
@@ -44,7 +44,7 @@ export function MediaModelResetToast({ kind }: { kind: MediaKind }) {
       },
       signal: controller.signal,
       start: (signal) =>
-        rpcClient.preferences.live[`${kind}ModelReset`].call(undefined, {
+        rpcClient.workspace[`${kind}Models`].live.reset.call(undefined, {
           signal,
         }),
     });

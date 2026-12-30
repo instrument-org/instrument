@@ -7,6 +7,9 @@ import {
 } from "../../schemas/schedule";
 import { temporal } from "./temporal";
 
+/** How long after its time a run starts before it counts as late, to its agent and in its bubble. */
+export const LATE_RUN_MS: number = 5 * 60 * 1000;
+
 type Frequency = RecurrenceRule["frequency"];
 
 type PlainDateTime = Temporal.PlainDateTime;
@@ -187,21 +190,6 @@ export function shortestGapMs(
     shortest = shortest === undefined ? gap : Math.min(shortest, gap);
   }
   return shortest;
-}
-
-/** When the schedule's last run is, for one that ends; nothing for one that goes on. */
-export function lastRunTime(
-  rule: ScheduleRule,
-  afterMs: number,
-): number | undefined {
-  if (!hasEnd(rule)) {
-    return undefined;
-  }
-  let latest: number | undefined;
-  for (const ms of runTimes(rule, afterMs)) {
-    latest = ms;
-  }
-  return latest;
 }
 
 /** An override's key for a time: the same text however its seconds were written. */

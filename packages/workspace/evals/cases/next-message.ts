@@ -11,8 +11,8 @@
 import { type LanguageModelUsage } from "ai";
 
 import {
-  chatNextMessages,
   lastNextMessageAsk,
+  nextMessagesOfRow,
   watchNextMessage,
 } from "../../src/lib/chat/next-message";
 import { type ChatId } from "../../src/schemas/chat-id";
@@ -32,6 +32,12 @@ async function askOf(chatId: ChatId) {
   }
 }
 
+/** The suggestions standing for the chat, whose run is over, so nothing in it works. */
+function offeredIn(chatId: ChatId): readonly string[] {
+  const row = { id: chatId, lastUserMessageAt: 0, working: false };
+  return nextMessagesOfRow(row)?.messages ?? [];
+}
+
 function tokens(usage: LanguageModelUsage): string {
   return `in ${usage.inputTokens ?? "?"} (cache read ${usage.inputTokenDetails.cacheReadTokens ?? "?"}, write ${usage.inputTokenDetails.cacheWriteTokens ?? "?"}), out ${usage.outputTokens ?? "?"} (reasoning ${usage.outputTokenDetails.reasoningTokens ?? "?"})`;
 }
@@ -43,7 +49,7 @@ function offered(expected: boolean): Assertion {
   return {
     check: async ({ chatId }) => {
       const ask = await askOf(chatId);
-      const said = await chatNextMessages(chatId);
+      const said = offeredIn(chatId);
       const passed =
         ask !== undefined &&
         (expected
@@ -72,7 +78,7 @@ function noPraise(): Assertion {
   return {
     check: async ({ chatId }) => {
       const ask = await askOf(chatId);
-      const said = await chatNextMessages(chatId);
+      const said = offeredIn(chatId);
       return {
         evidence: ask
           ? `answered ${JSON.stringify(ask.answer.slice(0, 160))}`

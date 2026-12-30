@@ -19,7 +19,7 @@ vi.mock(import("../../lib/chat/turns-elsewhere"), async (importOriginal) => ({
   askTurnAgain: () => Promise.resolve(true),
 }));
 
-// The route reads neither the config nor the machine to ask again.
+// The route reads no service and no folder to ask again.
 const context = {} as WorkspaceRPCContext;
 
 const id = ChatIdSchema.parse("2026-12-20-label-the-seeds-m3xr");

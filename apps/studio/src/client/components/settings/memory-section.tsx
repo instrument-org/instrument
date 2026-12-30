@@ -1,3 +1,4 @@
+import { fieldSurface } from "@/client/components/ui/field-surface";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { SelectionBar } from "@/client/components/selection-bar";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -136,11 +137,22 @@ function LocalSourceIcon({ name }: { name: string }) {
  * same offer in its place, since that is when it matters most.
  */
 export function MemorySection() {
-  const { data } = useQuery(
+  const { data, isError, refetch } = useQuery(
     rpcClient.workspace.memory.live.list.experimental_liveOptions(),
   );
   const memories = data?.memories ?? [];
-  const notAtHand = data?.notAtHand ?? [];
+  const unread = data
+    ? [
+        ...data.notAtHand.map((name) => ({
+          label: fileAbsenceLabel("downloading"),
+          name,
+        })),
+        ...data.unreadable.map((name) => ({
+          label: "Couldn’t read the file",
+          name,
+        })),
+      ]
+    : [];
   // A link to a memory opens its file, so one arrives here by name only
   // when no file has it any more, which is said once the list is known.
   const named = useSettingsAsk()?.memory;
@@ -157,7 +169,7 @@ export function MemorySection() {
     named !== undefined &&
     data !== undefined &&
     !memories.some((memory) => memory.name === named) &&
-    !notAtHand.includes(named);
+    !unread.some((memory) => memory.name === named);
   // Back from the import page returns to the list rather than leaving
   // Memory, since the page sits inside it.
   useModalBack(() => {
@@ -189,10 +201,17 @@ export function MemorySection() {
       dir={data?.dir}
       isLoading={data === undefined}
       memories={memories}
-      notAtHand={notAtHand}
       onImport={() => {
         setIsImporting(true);
       }}
+      onRetry={
+        isError && data === undefined
+          ? () => {
+              void refetch();
+            }
+          : undefined
+      }
+      unread={unread}
     />
   );
 }
@@ -368,7 +387,6 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
     <SettingsCard>
       <SettingsButtonRow
         aria-expanded={isOpen}
-        description="Ask your AI one question, then paste its answer here."
         lead={
           <SettingsRowIcon>
             <ClipboardTextIcon />
@@ -391,7 +409,8 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
           <li className="flex gap-3.5">
             <StepNumber n={1} />
             <div className="min-w-0 flex-1 space-y-2">
-              <p>Copy this question into a chat with the AI you use.</p>
+              {/* copy: neil */}
+              <p>Copy and paste this message into a chat with your other AI.</p>
               {/* Shown whole rather than behind the button, since it is about
                   to be pasted into another company's product and the person
                   should be able to read what it asks. */}
@@ -423,22 +442,29 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
                 Paste its answer below. If it says there&rsquo;s more, ask it to
                 keep going and paste that too.
               </p>
-              <Textarea
-                // Grows with what is pasted, up to a point, so a long export
-                // scrolls inside the box rather than pushing the page away.
-                className="max-h-60 min-h-24 overflow-y-auto scroll-fade-y font-mono text-xs"
-                onChange={(event) => {
-                  setAnswer(event.target.value);
-                }}
-                // Return starts a line; the command key with it imports.
-                onKeyDown={(event) => {
-                  if (takeSendKey(event)) {
-                    start();
-                  }
-                }}
-                placeholder="Paste the answer here"
-                value={answer}
-              />
+              <div
+                className={cn(
+                  fieldSurface,
+                  "rounded-xl focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid] dark:focus-within:border-ring dark:focus-within:outline-ring/25",
+                )}
+              >
+                <Textarea
+                  // Grows with what is pasted, up to a point, so a long export
+                  // scrolls inside the box rather than pushing the page away.
+                  className="max-h-60 min-h-24 scroll-py-[min(1.5rem,25%)] overflow-y-auto bg-none scroll-fade-y font-mono text-xs shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent"
+                  onChange={(event) => {
+                    setAnswer(event.target.value);
+                  }}
+                  // Return starts a line; the command key with it imports.
+                  onKeyDown={(event) => {
+                    if (takeSendKey(event)) {
+                      start();
+                    }
+                  }}
+                  placeholder="Paste the answer here"
+                  value={answer}
+                />
+              </div>
               <div className="flex justify-end">
                 <Button onClick={start} size="sm" type="button">
                   Import
@@ -626,8 +652,9 @@ function Memories({
   dir,
   isLoading,
   memories,
-  notAtHand,
   onImport,
+  onRetry,
+  unread,
 }: {
   /** When memories start counting toward the offer to clean them up. */
   cleanUpSince: number;
@@ -635,13 +662,14 @@ function Memories({
   dir: string | undefined;
   isLoading: boolean;
   memories: Memory[];
-  /** Memories whose files are not on this computer to read yet, by name. */
-  notAtHand: string[];
   onImport: () => void;
+  /** Reads the list again, where it could not be read. */
+  onRetry: (() => void) | undefined;
+  unread: UnreadMemory[];
 }) {
   const [query, setQuery] = useState("");
-  const isEmpty = memories.length === 0 && notAtHand.length === 0;
-  const notAtHandShown = notAtHand.filter((name) =>
+  const isEmpty = memories.length === 0 && unread.length === 0;
+  const unreadShown = unread.filter(({ name }) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const groups = groupMemories(
@@ -669,7 +697,7 @@ function Memories({
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t forget those memories", { cause: error });
+        toast.error("Couldn’t delete the memories", { cause: error });
       },
       onSuccess: ({ forgotten, putBack }) => {
         // Gone already, by another window or computer.
@@ -741,7 +769,13 @@ function Memories({
         {APP_NAME} will consider these memories while working and chatting with
         you. Each memory is a Markdown file in your Memory folder.
       </SettingsPageHead>
-      {isEmpty ? (
+      {onRetry ? (
+        <SettingsEmpty title="Couldn’t load your memories">
+          <Button onClick={onRetry} size="sm">
+            Try again
+          </Button>
+        </SettingsEmpty>
+      ) : isEmpty ? (
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
         // 28px from the head to the search, and 16px on to the list.
@@ -752,7 +786,7 @@ function Memories({
             placeholder="Search memories"
             value={query}
           />
-          {groups.length === 0 && notAtHandShown.length === 0 ? (
+          {groups.length === 0 && unreadShown.length === 0 ? (
             <NoSearchResults
               className="px-3 py-6"
               onClear={() => {
@@ -781,8 +815,8 @@ function Memories({
               ))}
             </SettingsCard>
           ) : null}
-          {notAtHandShown.length > 0 ? (
-            <MemoriesNotAtHand names={notAtHandShown} />
+          {unreadShown.length > 0 ? (
+            <UnreadMemories memories={unreadShown} />
           ) : null}
         </div>
       )}
@@ -889,23 +923,25 @@ function CleanUpOffer({
   );
 }
 
+/** A memory whose file can't be read, by name, and what its row says of why. */
+type UnreadMemory = { label: string; name: string };
+
 /**
- * The memories whose files are not on this computer to read yet, by name,
- * below the rest: they can't be read, opened or picked until they arrive,
- * and the list shows them as soon as they do.
+ * The memories whose files can't be read, below the rest: one still
+ * downloading shows with them as soon as it arrives.
  */
-function MemoriesNotAtHand({ names }: { names: string[] }) {
+function UnreadMemories({ memories }: { memories: UnreadMemory[] }) {
   return (
     <SettingsCard>
       <ul>
-        {names.map((name) => (
+        {memories.map(({ label, name }) => (
           <li key={name}>
             <SettingsListRow>
               <span className="block truncate text-sm leading-5 font-medium">
                 {name}
               </span>
               <span className="mt-0.5 block truncate text-caption text-muted-foreground">
-                {fileAbsenceLabel("downloading")}
+                {label}
               </span>
             </SettingsListRow>
           </li>

@@ -31,7 +31,7 @@ import { ChatWrites } from "../chat-writes";
 import { rulesFor } from "../permissions/rules";
 import { toolFs } from "../tool-fs";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import {
   buildWorkspaceFsLayout,
   hostPathOf,
@@ -40,6 +40,10 @@ import {
 import { capabilityContexts } from "../capabilities/context";
 import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const apps = createMemoryAppsConfig();
 
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({
@@ -177,6 +181,7 @@ describe("app request and the app's guide", () => {
         ...(layout && { layout }),
         model,
         role: "chat",
+        services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
         sessionId: session,
       }).execute(
         args,
@@ -266,11 +271,11 @@ describe("app request and the app's guide", () => {
     expect(made.stderr).toBe("");
     expect(made.exitCode).toBe(0);
     const loaded = (await loadApp(slug))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       manifestHash: loaded.manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     return loaded;
   }
 
@@ -544,7 +549,9 @@ describe("app request and the app's guide", () => {
   it("hands it over though the session's start listed the app connected", async () => {
     const slug = `guide-${chats}`;
     await connectedApiApp(slug);
-    await writeBaseline(chatId, sessionId, { apps: await currentChatApps() });
+    await writeBaseline(chatId, sessionId, {
+      apps: await currentChatApps(apps),
+    });
 
     expect(await handsOver(slug)).toBe(true);
   });
@@ -623,7 +630,19 @@ describe("app request and the app's guide", () => {
       dispatch(
         "apps.request",
         { app: first, method: "GET", path: "/me" },
-        capabilityContexts({ chatId, role: "task", sessionId }, surface)(),
+        capabilityContexts(
+          {
+            chatId,
+            role: "task",
+            services: createMockServices({
+              models: NO_MODELS,
+              ...NO_APP,
+              apps,
+            }),
+            sessionId,
+          },
+          surface,
+        )(),
       );
 
     const script = await ask("script");
@@ -704,7 +723,15 @@ describe("app request and the app's guide", () => {
     const answer = await dispatch(
       "apps.request",
       { app: first, method: "GET", path: "/me" },
-      capabilityContexts({ chatId, role: "task", sessionId }, "script")(),
+      capabilityContexts(
+        {
+          chatId,
+          role: "task",
+          services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
+          sessionId,
+        },
+        "script",
+      )(),
     );
 
     const message = "error" in answer ? answer.error.message : "";
@@ -729,7 +756,15 @@ describe("app request and the app's guide", () => {
     const answer = await dispatch(
       "apps.request",
       { app: slug, method: "GET", path: "/plots/90" },
-      capabilityContexts({ chatId, role: "chat", sessionId }, "script")(),
+      capabilityContexts(
+        {
+          chatId,
+          role: "chat",
+          services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
+          sessionId,
+        },
+        "script",
+      )(),
     );
 
     expect("error" in answer && answer.error).toMatchObject({

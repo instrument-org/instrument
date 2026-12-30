@@ -1,20 +1,26 @@
-import type { Plugin, Rolldown } from "vite";
+import type { Plugin, ResolvedConfig, Rolldown } from "vite";
 
 import { ValidateEnv } from "@julr/vite-plugin-validate-env";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig } from "electron-vite";
+import {
+  defineConfig,
+  MainConfigFactory,
+  type MainViteConfig,
+} from "electron-vite";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { build as viteBuild } from "vite";
+import { normalizePath, build as viteBuild } from "vite";
 import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
+import { entriesApart } from "./electron-builder/entries-apart";
+import { noHostOnlyModules } from "./electron-builder/host-only-modules";
 import { licenseComments } from "./electron-builder/license-comments";
 import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
@@ -104,6 +110,13 @@ const resolve = {
   },
 };
 
+/**
+ * This build of main and the workspace's host process, stamped into both:
+ * the host refuses a main of another build (`bundledBuild`), as an update
+ * that replaced the app's files under the running app leaves it.
+ */
+const instrumentBuild = `${(createRequire(import.meta.url)("./package.json") as { version: string }).version}+${Date.now().toString(36)}`;
+
 // A preview build's name, inlined everywhere the shared constants are bundled:
 // the renderer has no `process` to read it from, and the packaged app has no
 // build environment.
@@ -182,6 +195,69 @@ function buildBrowserGuest({
       });
     },
     name: "browser-guest",
+  };
+}
+
+/**
+ * The programs of the workspace package the app starts beside main, built by
+ * `config` into `out/workspace` in a build of their own, so a bundle main loads
+ * has only what main uses. Registered on the main build, which every dev and
+ * build invocation runs. In dev an edit to a file of theirs rebuilds main too,
+ * which is what relaunches the app; an edit to any other leaves them as built.
+ */
+function buildWorkspacePrograms(config: MainViteConfig): Plugin {
+  let main: ResolvedConfig;
+  /** The files the programs are built from. */
+  const sources = new Set<string>();
+  let isBuilt = false;
+  const build = async () => {
+    const { outDir, sourcemap } = main.build;
+    const factory = new MainConfigFactory(
+      config,
+      {
+        build: { outDir: path.join(outDir, "../workspace"), sourcemap },
+        configFile: false,
+        logLevel: "warn",
+        mode: main.mode,
+        plugins: [
+          {
+            enforce: "pre",
+            // As each loads, so a file that fails to parse is among them.
+            load(id) {
+              if (!id.startsWith("\0")) {
+                sources.add(normalizePath(id.replace(/\?.*$/, "")));
+              }
+            },
+            name: "workspace-programs-sources",
+          },
+        ],
+      },
+      { root: main.root },
+    );
+    await viteBuild(await factory.build());
+    isBuilt = true;
+  };
+  return {
+    async buildStart() {
+      try {
+        if (!isBuilt) {
+          await build();
+        }
+      } finally {
+        for (const file of sources) {
+          this.addWatchFile(file);
+        }
+      }
+    },
+    configResolved(resolved) {
+      main = resolved;
+    },
+    name: "workspace-programs",
+    watchChange(file) {
+      if (sources.has(normalizePath(file))) {
+        isBuilt = false;
+      }
+    },
   };
 }
 
@@ -519,119 +595,160 @@ export default defineConfig(({ command }) => {
     command === "serve"
       ? path.dirname(require.resolve("agent-browser/package.json"))
       : null;
+  // PDFium's WebAssembly, which `copyVendorAssets` puts in resources/vendor/
+  // and the workspace's picture and PDF workers draw and read PDFs with.
+  const pdfiumWasmPath =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/vendor/pdfium.wasm")
+      : null;
 
   const isProduction = command === "build";
+
+  // What main and the workspace's programs share, all run by Electron's Node.
+  const nodeBuild = {
+    // Vite empties outDir on every rebuild, not just the first, and
+    // electron-vite's watch hook only restarts the Electron child it
+    // spawned itself. A second dev server (or a second Studio instance)
+    // in this checkout therefore deletes out/main out from under a live
+    // main process, and its next lazily-imported chunk -- most of
+    // just-bash's ~170 builtins, plus our own dynamic imports -- dies
+    // with ERR_MODULE_NOT_FOUND. Chunk names are content-hashed, so
+    // leaving stale files behind is safe; only a build needs a clean dir.
+    emptyOutDir: isProduction,
+    externalizeDeps: {
+      exclude: mainExternalizeExclude,
+      include:
+        // In dev, we must include all dependencies
+        command === "serve" ? [] : mainKeepsExternal,
+    },
+    rollupOptions: {
+      // node-liblzma and @mongodb-js/zstd are optional dependencies of just-bash that fail to build in CI.
+      external: ["node-liblzma", "@mongodb-js/zstd"],
+      // Rolldown's default region comments name each module by id, and a
+      // `?nodeWorker` import's id carries its importer's absolute path,
+      // which would ship the build machine's checkout path in the bundle.
+      experimental: { attachDebugInfo: "none" },
+      onwarn(warning, warn) {
+        if (
+          warning.code === "UNUSED_EXTERNAL_IMPORT" &&
+          warning.message.includes("ZodFirstPartyTypeKind")
+        ) {
+          // Suppresses "ZodFirstPartyTypeKind" is imported from external module "zod" but never used
+          // Due to OpenRouter AI SDK Provider using older Zod
+          // Remove this if they update https://github.com/OpenRouterTeam/ai-sdk-provider
+          return;
+        }
+        if (warning.code === "UNRESOLVED_IMPORT") {
+          throw new Error(warning.message);
+        }
+        warn(warning);
+      },
+      output: isProduction ? builtOutput : oneByteOutput,
+    },
+    sourcemap: isProduction,
+  } satisfies MainViteConfig["build"];
+  const nodeDefine = {
+    ...previewDefine,
+    // TEST SEAM: a Windows build made with this set reads its Velopack
+    // feed there (a folder or a URL) instead of the releases bucket's, so
+    // the update and the move from NSIS can run against a local feed on a
+    // test host. A release is built without it.
+    "process.env.INSTRUMENT_VELOPACK_FEED_URL": JSON.stringify(
+      process.env.INSTRUMENT_VELOPACK_FEED_URL ?? "",
+    ),
+    __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
+    __DARKLINE_DIR__: JSON.stringify(darklineDir),
+    __DATA_TOOLS_DIR__: JSON.stringify(dataToolsDir),
+    __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
+    __INSTRUMENT_BUILD__: JSON.stringify(instrumentBuild),
+    __PDFIUM_WASM_PATH__: JSON.stringify(pdfiumWasmPath),
+    __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
+  };
+
+  // One build for all of them, since the shell is mostly the host's own code.
+  const workspacePrograms = {
+    build: {
+      ...nodeBuild,
+      lib: {
+        entry: Object.fromEntries(
+          [
+            // The agent's shell, which the app forks as a utility process
+            // (`bash-worker.ts`).
+            "bash-worker",
+            // Reads documents in a thread the agent's shell starts
+            // (`main-services/start-values.ts` says where it is).
+            "document-text-worker",
+            // The Mac apps' MCP server, which the app runs as Node by its
+            // own executable (`macAppsServerPath`), as its own file.
+            "mac-apps-server",
+            // The copier of the workspace's records, which the app runs as
+            // Node by its own executable (`records-copier.ts`).
+            "records-copier",
+            // The workspace's host, which the app forks as a utility process
+            // (`workspace-host.ts`).
+            "workspace-host",
+          ].map((name) => [
+            name,
+            require.resolve(`@instrument-org/workspace/${name}`),
+          ]),
+        ),
+      },
+    },
+    define: nodeDefine,
+    plugins: [
+      ...(command === "serve" ? [externalizeJustBashInDev()] : []),
+      licenseComments(),
+      // Each entry above runs as it loads, so none may be loaded by another,
+      // lazy chunks included.
+      entriesApart(),
+      ...(isProduction
+        ? [
+            recordBundledPackages("workspace"),
+            // The workspace runs in a process with no Electron; a production
+            // build bundles its dependencies, so the guard sees through them.
+            noElectronInWorkspace(),
+            recordStartupBundle("workspace", {
+              roots: [/lib\/workspace-host\/host-main\.ts$/],
+            }),
+          ]
+        : []),
+      ...(isAnalyzing ? [analyzer({ analyzerMode: "json" })] : []),
+    ],
+  } satisfies MainViteConfig;
 
   return {
     main: {
       build: {
-        // Vite empties outDir on every rebuild, not just the first, and
-        // electron-vite's watch hook only restarts the Electron child it
-        // spawned itself. A second dev server (or a second Studio instance)
-        // in this checkout therefore deletes out/main out from under a live
-        // main process, and its next lazily-imported chunk -- most of
-        // just-bash's ~170 builtins, plus our own dynamic imports -- dies
-        // with ERR_MODULE_NOT_FOUND. Chunk names are content-hashed, so
-        // leaving stale files behind is safe; only a build needs a clean dir.
-        emptyOutDir: isProduction,
-        externalizeDeps: {
-          exclude: mainExternalizeExclude,
-          include:
-            // In dev, we must include all dependencies
-            command === "serve" ? [] : mainKeepsExternal,
-        },
+        ...nodeBuild,
         lib: {
           // `boot.ts` puts the first window up before it loads `index.ts`,
           // and is what `out/main/index.js` (package.json's `main`) runs.
           entry: {
             index: path.join(process.cwd(), "src/electron-main/boot.ts"),
-            // The agent's shell, which the app forks as a utility process
-            // (`bash-worker.ts`).
-            "bash-worker": createRequire(import.meta.url).resolve(
-              "@instrument-org/workspace/bash-worker",
-            ),
-            // Reads documents in a thread the agent's shell starts
-            // (`create-workspace-actor.ts` says where it is).
-            "document-text-worker": createRequire(import.meta.url).resolve(
-              "@instrument-org/workspace/document-text-worker",
-            ),
-            // The Mac apps' MCP server, which the app runs as Node by its
-            // own executable (`macAppsServerPath`), as its own file.
-            "mac-apps-server": createRequire(import.meta.url).resolve(
-              "@instrument-org/workspace/mac-apps-server",
-            ),
-            // The copier of the workspace's records, which the app runs as
-            // Node by its own executable (`records-copier.ts`).
-            "records-copier": createRequire(import.meta.url).resolve(
-              "@instrument-org/workspace/records-copier",
-            ),
             // The speech engine, which the app forks as a utility process
             // (`dictation/dictation-here.ts`).
             "dictation-engine": path.join(
               process.cwd(),
               "src/dictation-engine/engine.ts",
             ),
-            // The workspace's host, which the app forks as a utility process
-            // (`workspace-host.ts`).
-            "workspace-host": createRequire(import.meta.url).resolve(
-              "@instrument-org/workspace/workspace-host",
-            ),
           },
         },
-        rollupOptions: {
-          // node-liblzma and @mongodb-js/zstd are optional dependencies of just-bash that fail to build in CI.
-          external: ["node-liblzma", "@mongodb-js/zstd"],
-          // Rolldown's default region comments name each module by id, and a
-          // `?nodeWorker` import's id carries its importer's absolute path,
-          // which would ship the build machine's checkout path in the bundle.
-          experimental: { attachDebugInfo: "none" },
-          onwarn(warning, warn) {
-            if (
-              warning.code === "UNUSED_EXTERNAL_IMPORT" &&
-              warning.message.includes("ZodFirstPartyTypeKind")
-            ) {
-              // Suppresses "ZodFirstPartyTypeKind" is imported from external module "zod" but never used
-              // Due to OpenRouter AI SDK Provider using older Zod
-              // Remove this if they update https://github.com/OpenRouterTeam/ai-sdk-provider
-              return;
-            }
-            if (warning.code === "UNRESOLVED_IMPORT") {
-              throw new Error(warning.message);
-            }
-            warn(warning);
-          },
-          output: isProduction ? builtOutput : oneByteOutput,
-        },
-        sourcemap: isProduction,
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change
       },
-      define: {
-        ...previewDefine,
-        // TEST SEAM: a Windows build made with this set reads its Velopack
-        // feed there (a folder or a URL) instead of the releases bucket's, so
-        // the update and the move from NSIS can run against a local feed on a
-        // test host. A release is built without it.
-        "process.env.INSTRUMENT_VELOPACK_FEED_URL": JSON.stringify(
-          process.env.INSTRUMENT_VELOPACK_FEED_URL ?? "",
-        ),
-        __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
-        __DARKLINE_DIR__: JSON.stringify(darklineDir),
-        __DATA_TOOLS_DIR__: JSON.stringify(dataToolsDir),
-        __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
-        __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
-      },
+      define: nodeDefine,
       plugins: [
         ...(command === "serve" ? [externalizeJustBashInDev()] : []),
         copyVendorAssets(),
         licenseComments(),
         buildBrowserGuest({ minify: isProduction, record: isProduction }),
+        buildWorkspacePrograms(workspacePrograms),
+        // The workers main starts are entries of its build too, which run as
+        // they load.
+        entriesApart(),
+        noHostOnlyModules(),
         ...(isProduction
           ? [
               recordBundledPackages("main"),
-              // The workspace runs in a process with no Electron; a
-              // production build bundles its dependencies, so the guard
-              // sees through them.
-              noElectronInWorkspace(),
               // `boot.ts` awaits `before-ready.ts` before `ready` and loads
               // `index.ts` once the first window is up, so all three are
               // startup, and the first two are what comes before the window.

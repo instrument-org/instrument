@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { FILES_FOLDER_NAME } from "../../constants";
 import { homeFolder, testCopy } from "../test-copy";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasPlaces, workspacePlaces } from "../workspace-places";
 
 /** Creates the output folder if it is not there yet, answering whether it made it now. */
 export async function ensureOutputFolder(): Promise<boolean> {
@@ -61,12 +61,12 @@ export function instrumentFolderInDocuments(
  * handed it like any other folder and the user can find it in the Finder
  * like any other folder: the workspace's own folder once the person picked
  * one, or the folder the app names for a workspace in its own data (the
- * config's `outputDir` in both cases), and otherwise
+ * places' `outputDir` in both cases), and otherwise
  * {@link instrumentFolderUnchosen}.
  */
 export function outputFolderPath(): string {
   return (
-    (hasWorkspaceConfig() ? getWorkspaceConfig().outputDir : undefined) ??
+    (hasPlaces() ? workspacePlaces().outputDir : undefined) ??
     instrumentFolderUnchosen()
   );
 }

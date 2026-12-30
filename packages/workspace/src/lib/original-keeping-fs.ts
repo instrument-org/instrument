@@ -3,6 +3,7 @@ import nodePath from "node:path";
 import { type IFileSystem } from "just-bash";
 
 import { MOST_COPIED_BYTES } from "./file-versions";
+import { storedAccents } from "./host-path";
 
 /**
  * What keeping an original came to: whether to hand over more, so a turn
@@ -47,7 +48,7 @@ export function originalKeepingFs({
   const seen = new Set<string>();
   let wanted = true;
   const before = async (mountPath: string) => {
-    const hostPath = nodePath.join(hostRoot, mountPath);
+    const hostPath = storedAccents(nodePath.join(hostRoot, mountPath));
     if (!wanted || seen.has(hostPath)) {
       return;
     }

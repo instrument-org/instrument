@@ -167,6 +167,11 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
     { file: "/Users/sam/Documents/notes.md", type: "openFile" },
   ],
   [
+    "the file the tab shows moved outside the app",
+    { ...FILE, source: true },
+    { file: "/Users/sam/Papers/final.pdf", type: "fileMoved" },
+  ],
+  [
     "the file the tab shows renamed",
     { ...FILE, select: "Documents/report.pdf" },
     {
@@ -230,6 +235,7 @@ describe("the step a change leads to", () => {
         "the columns entered with a folder selected: replace path=Documents/Old/ query=report root=~ select=Documents/Old/ view=columns",
         "the same layout: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
         "a link to a file: push file=/Users/sam/Documents/notes.md path=Documents/ root=~ view=table",
+        "the file the tab shows moved outside the app: replace file=/Users/sam/Papers/final.pdf path=Documents/ root=~ source=true view=table",
         "the file the tab shows renamed: replace file=/Users/sam/Documents/final.pdf path=Documents/ root=~ select=Documents/final.pdf view=table",
         "the folder of the file the tab shows renamed: replace file=/Users/sam/Papers/report.pdf path=Papers/ root=~ view=table",
       ]

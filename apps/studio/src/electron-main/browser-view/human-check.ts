@@ -1,11 +1,11 @@
-import { type HumanCheck } from "@instrument-org/workspace/electron";
+import { type HumanCheck } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type OnHeadersReceivedListenerDetails,
   type WebContents,
 } from "electron";
 import { noop } from "radashi";
 
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { guests } from "./guest-registry";
 import { HUMAN_CHECK_SOURCE, PAGE_SHOWS } from "./human-check-page-script";
 import { loadSettled } from "./load-settled";

@@ -1,5 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
 import { APP_NAME } from "@instrument-org/shared";
 
 /** The welcome after a sign-in that claimed an invite: who it's from, what it gave, and when that ends. */

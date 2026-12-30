@@ -13,8 +13,9 @@ import {
   knowChat,
 } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the local patch to just-bash's `MountableFs`, carried until the
@@ -33,6 +34,7 @@ let tmpDir: string;
 let attachedDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(access: MountedFolder.Access, command: string) {
   const bash = await createBashEnv({
@@ -43,6 +45,7 @@ async function run(access: MountedFolder.Access, command: string) {
         path: ChatDirSchema.parse(attachedDir),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -60,10 +63,14 @@ beforeEach(async () => {
   await fs.symlink("readme.txt", path.join(attachedDir, "link.txt"));
   await fs.symlink("../readme.txt", path.join(attachedDir, "sub", "up"));
   await fs.writeFile(path.join(attachedDir, "zed.txt"), "zed");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
   // The chats folder apart from the work folders, as on a computer.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(tmpDir, "chats")),
   });
   await fs.mkdir(path.join(tmpDir, "chats", "test"), { recursive: true });

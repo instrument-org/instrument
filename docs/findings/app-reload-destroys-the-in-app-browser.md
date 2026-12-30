@@ -11,14 +11,14 @@ The guest is a `<webview>` element in the renderer's document, deliberately — 
 What follows is not just the elements going away:
 
 - Each guest's `destroyed` fires, `handleDetach` deletes the main-process entry, and the desired-target set the pool reconciles against empties ([manager.ts](../../apps/studio/src/electron-main/browser-view/manager.ts), [entry.ts](../../apps/studio/src/electron-main/browser-view/entry.ts)).
-- Destruction reaches the lifecycle machine of the guest's owner (the window, or a task no chat owns) as `targetDestroyedExternally`, which sends it to `Stopping` — so the machine closes the owner's remaining targets and calls `closeAgentBrowserSessionsForSessions` ([task-browser.ts](../../packages/workspace/src/machines/window-browser.ts)). An agent mid-`agent-browser` loses its CDP connection and its session.
+- An agent mid-`agent-browser` in one of the pages loses its CDP connection to it with the guest.
 - The panel remounts, sees no attached target, and auto-opens a fresh one at `about:blank`.
 
 What survives: the browser profile on disk, so cookies and storage are intact and a re-navigation lands logged in; and `lastUrl`/`lastTitle` per session in the session store ([browser-state.ts](../../packages/workspace/src/lib/browser-state.ts)), so the app still knows the page it lost.
 
 ## What has been done about it
 
-Cmd+R means the page in front of the user and nothing else: the page holding the keyboard, else the foreground browser panel registered in [foreground-browser-registry.ts](../../apps/studio/src/client/lib/foreground-browser-registry.ts), as [page-chords.ts](../../apps/studio/src/client/lib/page-chords.ts) decides, and with neither the chord does nothing. The app reload is `reloadApp` (Cmd+Shift+R) alone, in the Developer group, whose chords are bound only in developer mode, so one gate in the accelerator binder decides who can reach it, rather than a second policy sitting in the renderer. The other way back from a wedged app is the button [app-error-fallback.tsx](../../apps/studio/src/client/components/app-error-fallback.tsx) puts on screen when the shell crashes, which is the salvage path Cmd+R was being kept for and the one that is actually discoverable in the situation it is meant for.
+Cmd+R means the page in front of the user and nothing else: the page holding the keyboard, else the foreground browser panel registered in [foreground-browser-registry.ts](../../apps/studio/src/client/lib/foreground-browser-registry.ts), as [page-chords.ts](../../apps/studio/src/client/lib/page-chords.ts) decides, and with neither the chord does nothing. Shift+Cmd+R reloads a web page past its cache. The app reload is the Developer menu's Reload App alone, which has no key and shows only in developer mode, rather than a second policy sitting in the renderer. The other way back from a wedged app is the button [app-error-fallback.tsx](../../apps/studio/src/client/components/app-error-fallback.tsx) puts on screen when the shell crashes, which is the salvage path Cmd+R was being kept for and the one that is actually discoverable in the situation it is meant for.
 
 That leaves the destruction reachable only where someone is equipped to understand it. It does not make it any less destructive when it happens, which is what the rest of this note is about.
 

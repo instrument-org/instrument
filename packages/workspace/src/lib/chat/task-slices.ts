@@ -38,7 +38,8 @@ export interface TaskSlice {
   files?: string[];
   /**
    * The chat sent the next message while its last step was still running, so
-   * it ended at that send with its work still going on in the next stretch.
+   * its work goes on in the next stretch, which covers this one as well: its
+   * start and what it reached.
    */
   handedOn?: true;
   /** The message it starts at. */
@@ -48,11 +49,9 @@ export interface TaskSlice {
    * words, or its last step. Absent while it has none of them.
    */
   line?: string;
-  /** How many sites its calls reached past those `sites` names. */
-  moreSites?: number;
   /** The first sites its calls reached, `SITES_NAMED` at most; absent for none. */
   sites?: string[];
-  /** When its first message was written. */
+  /** When its first message was written, or that of the first stretch handed on to it. */
   startedAt: Date;
 }
 
@@ -82,6 +81,8 @@ export function taskSlices(
       .filter(isStepPart)
       .map((step) => ({ run: runOf.get(id) ?? 0, step, ...ranOver(step) })),
   );
+  // The first of the runs handed on to the one being read.
+  let since = 0;
   return runs.flatMap((run, index) => {
     const [first] = run;
     if (!first) {
@@ -106,15 +107,21 @@ export function taskSlices(
     );
     // An error the step in flight met after the send ended the next stretch.
     const ending = endingOf(kept, finishedInIt);
-    // A call still running at a send is of both stretches: the earlier keeps
-    // what it showed, and the work goes on in the later.
-    const from = first.metadata.createdAt.getTime();
+    const handedOn =
+      next !== undefined && !ending.failed && (!finishedInIt || ranPast);
+    const start = runs[since]?.[0] ?? first;
+    const firstRun = since;
+    if (!handedOn) {
+      since = index + 1;
+    }
+    const from = start.metadata.createdAt.getTime();
     const { apps, files, sites } = placesReached(
       steps
         .filter(
           (each) =>
             each.began <= cut &&
-            (each.run === index || (each.run < index && each.ended > from)),
+            each.run <= index &&
+            (each.run >= firstRun || each.ended > from),
         )
         .map(({ step }) => step),
       light,
@@ -129,14 +136,10 @@ export function taskSlices(
           files: files.map((path) => shownName(path)),
         }),
         from: first.id,
-        ...(next !== undefined &&
-          (!finishedInIt || ranPast) && { handedOn: true as const }),
+        ...(handedOn && { handedOn: true as const }),
         ...(ending.line !== undefined && { line: ending.line }),
-        ...(sites.length > SITES_NAMED && {
-          moreSites: sites.length - SITES_NAMED,
-        }),
         ...(sites.length > 0 && { sites: sites.slice(0, SITES_NAMED) }),
-        startedAt: first.metadata.createdAt,
+        startedAt: start.metadata.createdAt,
       },
     ];
   });

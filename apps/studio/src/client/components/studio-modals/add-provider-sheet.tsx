@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { ProviderLead } from "@/client/components/toast-brand-leads";
 import { type MediaKind } from "@/client/lib/media-kind";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
@@ -17,7 +18,6 @@ import {
 } from "@/client/components/add-provider/provider-list";
 import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
 import {
-  DefaultButton,
   ProviderTile,
   SheetFrame,
 } from "@/client/components/add-provider/sheet-frame";
@@ -93,7 +93,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { KeyIcon } from "@phosphor-icons/react/Key";
@@ -177,7 +177,7 @@ export function AddProviderSheet({
     billingStatus !== undefined &&
     includedFeatures(billingStatus).includes("images");
   const { data: providerConfigs } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   // What Instrument's row says, from the snapshot the build shipped with until
@@ -893,13 +893,13 @@ function useConnectedAccounts(
   isOff: (id: string) => boolean,
 ): Record<PlanProvider, { line?: string; offId?: AIProviderConfigId }> {
   const { data: chatgpt } = useQuery(
-    rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions(),
   );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
   const { data: grok } = useQuery(
-    rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
   );
   const standing = (
     signedIn: { email?: string | null; id: string; label?: string }[],

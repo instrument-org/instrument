@@ -4,7 +4,7 @@ import { getSessionStore } from "@/electron-main/stores/workspace/session";
 import {
   applyServedAppCatalog,
   setAppCatalogCountry,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
 import { systemCountry } from "./system-country";
+import { postToHost } from "./tell-host";
 
 /**
  * The app directory as our API serves it, so a fix to the directory (a moved
@@ -64,6 +65,21 @@ function writeState(state: State) {
 }
 
 /**
+ * Uses a directory our API served in main's own copy of the directory,
+ * which main's readers and the window's catalog read, and tells the
+ * workspace to use it in its copy too, once it has started.
+ */
+function applyServedCatalog(
+  document: unknown,
+): "older" | "same" | "unreadable" | "used" {
+  const outcome = applyServedAppCatalog(document);
+  if (outcome === "used") {
+    postToHost({ document, type: "applyServedAppCatalog" });
+  }
+  return outcome;
+}
+
+/**
  * Asks for the directory, sending the last ETag so an unchanged one is a 304.
  * A copy is kept only once it has been used, so one this build refuses is
  * asked for whole next time rather than matched by its ETag. A refused copy
@@ -92,7 +108,7 @@ export function fetchAppCatalog(): Promise<void> {
         throw new Error(`The app directory answered ${response.status}`);
       }
       const document: unknown = await response.json();
-      const outcome = applyServedAppCatalog(document);
+      const outcome = applyServedCatalog(document);
       if (outcome !== "used") {
         if (outcome !== "same") {
           log.warn(
@@ -126,7 +142,7 @@ export function startAppCatalog() {
   setAppCatalogCountry(systemCountry());
   const { document } = readState();
   if (document !== undefined) {
-    const outcome = applyServedAppCatalog(document);
+    const outcome = applyServedCatalog(document);
     if (outcome !== "used") {
       // Older than this build's own, which it was updated past.
       writeState({ fetchedAt: 0 });

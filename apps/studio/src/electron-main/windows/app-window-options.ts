@@ -1,5 +1,6 @@
 import { getAppSession } from "@/electron-main/lib/app-session";
 import { systemRegionArguments } from "@/electron-main/lib/system-country";
+import { workspacePortArguments } from "@/electron-main/lib/workspace-process-launch";
 import { getBackgroundColor } from "@/electron-main/lib/theme-utils";
 import {
   getAppZoom,
@@ -36,6 +37,7 @@ export function appWindowOptions(
     // On macOS the first click on a window behind another only brings it
     // forward unless told otherwise, and over the bar that press drags the
     // window: a tab pulled out of a window in the back would move the window.
+    // Websites are left out of it (`macSetWakeOnlyAreas`).
     acceptFirstMouse: true,
     // Left to itself, Electron paints the active window's edge from Windows'
     // accent setting and can get the color wrong (default blue where the
@@ -99,6 +101,10 @@ function rendererPreferences(
     additionalArguments: [
       `--windowType=${windowType}`,
       ...systemRegionArguments(),
+      // Read by the preload before the page's first call, so a call to the
+      // workspace never goes to a process that does not run it. The window
+      // out of sight mounts only pages, which call nothing of the workspace.
+      ...(windowType === "app" ? workspacePortArguments() : []),
     ],
     backgroundThrottling,
     contextIsolation: true,

@@ -9,6 +9,7 @@ import {
   type CopiedKind,
   type DevicesCopy,
 } from "../local-records/records-copy";
+import { kindOfDomain } from "../local-records/device-files";
 import { readBytes } from "../workspace-files";
 import { type SyncedDomain } from "./domains";
 import { watchSynced } from "./watch-synced";
@@ -116,6 +117,17 @@ const WAIT_MS = ms("10 seconds");
 const LOOKS = 3;
 
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
+
+/** Where a store reads and writes in the local copy `records` keeps of a devices folder. */
+export function storeFoldersInCopy(
+  domain: SyncedDomain,
+  records: DevicesCopy,
+): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
+  return {
+    copy: { kind: kindOfDomain(domain), records },
+    devicesDir: records.localDir,
+  };
+}
 
 /**
  * Opens a store, reading every device's file of it as it stands. With a

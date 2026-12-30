@@ -1,16 +1,15 @@
-import { Result } from "typescript-result";
 import { z } from "zod";
 
 import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { generateModelName } from "../generate-model-name";
 import { isModelNew } from "../is-model-new";
 import { modelReleaseDate } from "../parse-model-date";
 import { getProviderMetadata } from "../providers/metadata";
 import { modalityFeatures } from "./modality-features";
+import { type OnDropped, readModels } from "./read-models";
 
 const WorkersAiOpenRouterModelSchema = z.object({
   created: z.number(),
@@ -21,8 +20,6 @@ const WorkersAiOpenRouterModelSchema = z.object({
   output_modalities: z.array(z.string()).default([]),
   supported_features: z.array(z.string()).nullish(),
 });
-
-type WorkersAiOpenRouterModel = z.output<typeof WorkersAiOpenRouterModelSchema>;
 
 /**
  * What a Workers AI model that says it reasons will take from us.
@@ -67,83 +64,79 @@ const WORKERS_AI_REFUSED_EFFORTS: Record<string, string[]> = {
   "@cf/qwen/qwen3.8-27b": ["high"],
 };
 
-// When format=openrouter is set, Cloudflare returns the OpenRouter marketplace
-// shape { data: [...] } directly, not the standard v4 { result, success } wrapper.
-const WorkersAiOpenRouterResponseSchema = z.object({
-  data: z.array(WorkersAiOpenRouterModelSchema),
-});
-
 export function parseWorkersAiModelsList({
   config,
-  models,
+  listed,
+  onDropped,
 }: {
   config: AIGatewayProviderConfig.Type;
-  models: WorkersAiOpenRouterModel[];
+  listed: unknown[];
+  onDropped: OnDropped | undefined;
 }) {
   const metadata = getProviderMetadata(config.type);
-  const validModels: AIGatewayModel.Type[] = [];
+  return readModels({
+    config,
+    listed,
+    onDropped,
+    schema: WorkersAiOpenRouterModelSchema,
+    toModel: (model) => {
+      if (!model.output_modalities.includes("text")) {
+        return undefined;
+      }
 
-  for (const model of models) {
-    if (!model.output_modalities.includes("text")) {
-      continue;
-    }
+      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
+      // Workers AI model IDs are expected in @cf/author/model form; strip the
+      // prefix to extract author and canonicalId.
+      if (!providerId.startsWith("@cf/")) {
+        return undefined;
+      }
 
-    const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
-    // Workers AI model IDs are expected in @cf/author/model form; strip the
-    // prefix to extract author and canonicalId. An entry with any other shape
-    // must not take down the provider's whole list, so skip it like the
-    // modality and feature filters do.
-    if (!providerId.startsWith("@cf/")) {
-      continue;
-    }
+      const withoutPrefix = providerId.slice(4);
+      const slashIndex = withoutPrefix.indexOf("/");
+      if (slashIndex === -1) {
+        return undefined;
+      }
 
-    const withoutPrefix = providerId.slice(4);
-    const slashIndex = withoutPrefix.indexOf("/");
-    if (slashIndex === -1) {
-      continue;
-    }
+      const author = withoutPrefix.slice(0, slashIndex);
+      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(
+        withoutPrefix.slice(slashIndex + 1),
+      );
 
-    const author = withoutPrefix.slice(0, slashIndex);
-    const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(
-      withoutPrefix.slice(slashIndex + 1),
-    );
+      const features = modalityFeatures({
+        inputModalities: model.input_modalities,
+        outputModalities: model.output_modalities,
+        // Workers AI forwards a `file` part to the model as is and rejects it
+        // unless the model declares file input.
+        providerParsesPdfs: false,
+        toolSupport: model.supported_features?.includes("tools") ?? false,
+      });
 
-    const features = modalityFeatures({
-      inputModalities: model.input_modalities,
-      outputModalities: model.output_modalities,
-      // Workers AI forwards a `file` part to the model as is and rejects it
-      // unless the model declares file input.
-      providerParsesPdfs: false,
-      toolSupport: model.supported_features?.includes("tools") ?? false,
-    });
+      if (!features.includes("tools")) {
+        return undefined;
+      }
 
-    if (!features.includes("tools")) {
-      continue;
-    }
+      const tags: AIGatewayModel.ModelTag[] = [];
+      if (isModelNew(model.created)) {
+        tags.push("new");
+      }
 
-    const tags: AIGatewayModel.ModelTag[] = [];
-    if (isModelNew(model.created)) {
-      tags.push("new");
-    }
+      const refused = WORKERS_AI_REFUSED_EFFORTS[model.id] ?? [];
+      const reasoning = model.supported_features?.includes("reasoning")
+        ? {
+            ...WORKERS_AI_REASONING,
+            efforts: WORKERS_AI_REASONING.efforts.filter(
+              (effort) => !refused.includes(effort),
+            ),
+          }
+        : undefined;
 
-    const refused = WORKERS_AI_REFUSED_EFFORTS[model.id] ?? [];
-    const reasoning = model.supported_features?.includes("reasoning")
-      ? {
-          ...WORKERS_AI_REASONING,
-          efforts: WORKERS_AI_REASONING.efforts.filter(
-            (effort) => !refused.includes(effort),
-          ),
-        }
-      : undefined;
+      const params = { provider: config.type, providerConfigId: config.id };
+      // Cloudflare's name is the id title-cased word by word ("Zai Org: Glm 5.3
+      // Flash"), so it carries nothing the id does not and gets the brands
+      // wrong. Our own generator knows GLM, GPT, OSS and DeepSeek.
+      const modelName = generateModelName(canonicalId);
 
-    const params = { provider: config.type, providerConfigId: config.id };
-    // Cloudflare's name is the id title-cased word by word ("Zai Org: Glm 5.3
-    // Flash"), so it carries nothing the id does not and gets the brands
-    // wrong. Our own generator knows GLM, GPT, OSS and DeepSeek.
-    const modelName = generateModelName(canonicalId);
-
-    validModels.push(
-      addHeuristicTags(
+      return addHeuristicTags(
         {
           author,
           canonicalId,
@@ -158,22 +151,7 @@ export function parseWorkersAiModelsList({
           uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
         },
         config,
-      ),
-    );
-  }
-
-  return Result.ok(validModels);
-}
-
-export function parseWorkersAiModelsSearchPage(payload: unknown) {
-  const parsed = WorkersAiOpenRouterResponseSchema.safeParse(payload);
-  if (!parsed.success) {
-    return Result.error(
-      new TypedError.Parse("Failed to validate Workers AI models search page", {
-        cause: parsed.error,
-      }),
-    );
-  }
-
-  return Result.ok(parsed.data.data);
+      );
+    },
+  });
 }

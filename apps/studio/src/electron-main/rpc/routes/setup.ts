@@ -1,4 +1,4 @@
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import {
   answerSetupStep,
   backFromSetupStep,

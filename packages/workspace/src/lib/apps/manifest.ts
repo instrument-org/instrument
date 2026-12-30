@@ -622,3 +622,20 @@ function sortKeys(value: unknown): unknown {
   }
   return value;
 }
+
+/**
+ * Whether an app is reached through its service behind a sign-in or key, so
+ * the service can say who it is signed in as. A local app is not, since it
+ * mostly reaches whatever this computer has.
+ */
+export function serviceNamesAccount(manifest: AppManifest): boolean {
+  return (
+    (manifest.type === "mcp" || manifest.type === "api") &&
+    manifest.auth.kind !== "none"
+  );
+}
+
+/** Whether an app is signed in to an account, on its site or by a sign-in or key. */
+export function hasOwnAccount(manifest: AppManifest): boolean {
+  return manifest.type === "web" || serviceNamesAccount(manifest);
+}

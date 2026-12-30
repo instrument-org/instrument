@@ -1,0 +1,178 @@
+import { publisher } from "../../rpc/publisher";
+import { type WorkspaceServices } from "../workspace-services";
+import { type ChatId } from "../../schemas/chat-id";
+import { type DeviceId } from "../../schemas/device-id";
+import { chatIsWorking, listChats } from "../chat/chats";
+import { hasAwakeTurnElsewhere } from "../chat/open-elsewhere";
+import { enqueueWake } from "../chat/wake-queue";
+import { chatSchedule } from "../chat-settings";
+import { readDarkWake } from "../records/device-status-file";
+import { recordChanges } from "../record-changes";
+import { sessionOfChat } from "../record-folders";
+import { tellApp } from "../agent-news";
+import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
+import { scheduledRunEnd } from "./run-verdict";
+import { noteRunUnderWay } from "./runs-under-way";
+import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+
+let scheduler: Scheduler | undefined;
+/** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
+let starting: Promise<void> | undefined;
+
+/**
+ * Starts running this computer's scheduled chats, as `deviceId`, for as
+ * long as the workspace runs (`createScheduler`), once: every schedule read
+ * at start, the runs of `cutOff` that a run of the host process that ended
+ * had under way taken up, each chat's read again when its settings change, and each
+ * run's turn started through the wake queue with a `scheduledRun` part.
+ * Settles once those runs are taken up, which reads each one's chat. Fails
+ * where the chats can't be read, and then starts when asked again.
+ */
+export function startScheduler({
+  cutOff,
+  deviceId,
+  services,
+}: {
+  cutOff: readonly RunUnderWay[];
+  deviceId: DeviceId;
+  services: WorkspaceServices;
+}): Promise<void> {
+  if (starting) {
+    return starting;
+  }
+  scheduler ??= followedScheduler({ deviceId, services });
+  starting = scheduler.start(cutOff).catch((error: unknown) => {
+    starting = undefined;
+    throw error;
+  });
+  return starting;
+}
+
+/** This computer's scheduler, which hears each chat change and settle for as long as the workspace runs. */
+function followedScheduler({
+  deviceId,
+  services,
+}: {
+  deviceId: DeviceId;
+  services: WorkspaceServices;
+}): Scheduler {
+  const log = (message: string) => {
+    console.info(`[schedules] ${message}`);
+  };
+  // An archived chat runs nothing, as every list of scheduled chats has it;
+  // unarchiving is a settings change, which reads it again.
+  const readSchedule = async (chatId: ChatId) => {
+    const read = await chatSchedule(chatId);
+    return read && !read.archived
+      ? { chatId, schedule: read.schedule, setAt: read.at.getTime() }
+      : undefined;
+  };
+  const started = createScheduler({
+    deviceId,
+    holdAwake: noteRunUnderWay,
+    interrupt: (chatId) => {
+      services.workspace.stopSessions({
+        id: chatId,
+        notice: { by: "app", wakesChat: false },
+      });
+    },
+    isDarkWake: async () => (await readDarkWake()) === true,
+    isTrashed: (chatId) =>
+      services.workspace.chatsBeingTrashed.includes(chatId),
+    isWorking: (chatId) => chatIsWorking(services.workspace, chatId),
+    isWorkingElsewhere: async (chatId) => {
+      const sessionId = sessionOfChat(chatId);
+      return (
+        sessionId !== undefined &&
+        (await hasAwakeTurnElsewhere(chatId, sessionId))
+      );
+    },
+    lastRunDue: lastScheduledRunDue,
+    lastRunPart: lastScheduledRunPart,
+    listSchedules: async () =>
+      (
+        await Promise.all(
+          (
+            await listChats(services.workspace)
+          )
+            .filter((chat) => chat.schedule !== undefined)
+            .map((chat) =>
+              // One chat's unreadable setting doesn't keep the rest from
+              // running; its next settings change reads it again.
+              readSchedule(chat.id).catch((error: unknown) => {
+                log(`Could not read ${chat.id}'s schedule: ${String(error)}`);
+                return undefined;
+              }),
+            ),
+        )
+      ).filter((chat) => chat !== undefined),
+    log,
+    memoryLow: async () => {
+      const level = await services.browser
+        .memoryLevel?.()
+        .catch(() => "normal" as const);
+      return level !== undefined && level !== "normal";
+    },
+    notifyNotStarted: (chatId) => {
+      tellApp({ chatId, ended: "notStarted", type: "scheduledRunEnded" });
+    },
+    notifyStalled: (chatId) => {
+      tellApp({ chatId, ended: "stalled", type: "scheduledRunEnded" });
+    },
+    readSchedule,
+    showChat: (chatId) => {
+      tellApp({ chatId, ended: "waiting", type: "scheduledRunEnded" });
+    },
+    startRun: (chatId, part) =>
+      enqueueWake({
+        chatId,
+        part: { data: part, type: "data-scheduledRun" },
+        services,
+      }),
+    verdict: async (chatId, isCutOff) => {
+      const end = await scheduledRunEnd(services.models, chatId);
+      log(
+        `${chatId}'s run ended ${
+          end === undefined
+            ? "with no verdict"
+            : end.hasNews === false
+              ? "done, nothing new"
+              : end.verdict
+        }`,
+      );
+      // What a cut-off run started ended with that run of the host process,
+      // and nothing is left to report back.
+      return isCutOff && end?.verdict === "working" ? "stalled" : end?.verdict;
+    },
+  });
+
+  void (async () => {
+    for await (const changes of recordChanges(undefined, { live: true })) {
+      for (const change of changes) {
+        if (change.kind === "removed") {
+          started.chatRemoved(change.id);
+        } else if (change.kind === "session" && change.live !== true) {
+          void started.scheduleChanged(change.id);
+        } else if (change.kind === "messages") {
+          started.wrote(change.id);
+        }
+      }
+    }
+  })();
+  publisher.subscribe("chat.settled", ({ by, id }) => {
+    started.settled(id, by).catch((error: unknown) => {
+      log(`Could not settle ${id}'s run: ${String(error)}`);
+    });
+  });
+  return started;
+}
+
+/** The computer woke: the scheduler looks at every schedule at once, where it runs. */
+export function wakeScheduler(): void {
+  void scheduler?.woke();
+}
+
+/** The person's Run Now, which says whether a run started; none before the scheduler starts. */
+export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
+  return (await scheduler?.runNow(chatId)) ?? false;
+}

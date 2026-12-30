@@ -48,12 +48,17 @@ describe("a palette block", () => {
       [
         "```palette",
         "Primary: #2563EB (buttons and links)",
+        "`--ink`: #0F172A (**body** text)",
         "Labels: #94A3B8 on #FFFFFF",
         "Accent: #ZZZ",
         "```",
       ].join("\n"),
     );
     await expect.element(page.getByText("buttons and links")).toBeVisible();
+    await expect
+      .element(page.getByText("--ink", { exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByText("body text")).toBeVisible();
     await expect.element(page.getByText("2.56:1 · Fails")).toBeVisible();
     await expect.element(page.getByText("Accent: #ZZZ")).toBeVisible();
   });

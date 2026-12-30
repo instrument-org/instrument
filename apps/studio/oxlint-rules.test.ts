@@ -284,6 +284,58 @@ new RuleTester({
   ],
 });
 
+const syncCheckRule = plugin.rules["no-sync-file-check"];
+if (!syncCheckRule) {
+  throw new Error("The plugin has no studio/no-sync-file-check rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-sync-file-check", syncCheckRule, {
+  invalid: [
+    {
+      code: `import { existsSync as isThere } from "node:fs"; isThere(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "existsSync" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
+      code: `import { realpathSync } from "node:fs"; realpathSync(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "realpathSync" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
+      code: `isDataless(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "isDataless" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
+      code: `await fs.promises.stat(file);`,
+      errors: [{ data: { allowed: "1", count: "0" }, messageId: "fewer" }],
+      filename: "/repo/src/browser-view/list.ts",
+      options: [{ "browser-view/list.ts": 1 }],
+    },
+  ],
+  valid: [
+    {
+      code: `fs.statSync(file);`,
+      filename: "/repo/src/browser-view/list.ts",
+      options: [{ "browser-view/list.ts": 1 }],
+    },
+  ],
+});
+
 const junctionRule = plugin.rules["no-junction-following-fs"];
 if (!junctionRule) {
   throw new Error("The plugin has no studio/no-junction-following-fs rule");
@@ -485,6 +537,7 @@ new RuleTester({
     unheard(`void ${CALL};`),
     unheard(`${CALL};`),
     unheard(`void (${CALL});`),
+    unheard(`void mainClient.files.paste.call({});`),
     unheard(`void rpcClient.files?.paste.call({});`),
     unheard(`void rpcClient.files.paste?.call({});`),
     unheard(`void rpcClient[area].paste.call({});`),
@@ -766,6 +819,14 @@ new RuleTester({
       `const text = await fs.promises.readFile(file, "utf8").catch(() => "");`,
     ),
     {
+      code: `async function list() { try { return await readdir(dir); } catch { return []; } }`,
+      errors: [{ messageId: "asEmpty" }],
+    },
+    {
+      code: `const names = await fs.promises.readdir(dir).catch(() => []);`,
+      errors: [{ messageId: "asEmpty" }],
+    },
+    {
       code: `try { const a = readFileSync(one); } catch { a = ""; }
 try { const b = readFileSync(two); } catch { b = ""; }`,
       errors: [{ messageId: "asMissing" }, { messageId: "asMissing" }],
@@ -778,11 +839,12 @@ try { const b = readFileSync(two); } catch { b = ""; }`,
     `function load() { try { return readFileSync(file, "utf8"); } catch { throw new Error("Can't read"); } }`,
     `function load() { try { return readFileSync(file, "utf8"); } catch ({ code }) { if (code === "ENOENT") return ""; throw new Error(code); } }`,
     `const text = await readFile(file, "utf8").catch((error) => (isMissing(error) ? "" : Promise.reject(error)));`,
+    `function list() { try { return fs.readdirSync(dir); } catch (error) { if (isMissing(error)) return []; throw error; } }`,
     `try { await writeFile(file, text); } catch { return; }`,
     `try { items.map(async () => readFile(file)); } catch { return; }`,
     `try { const a = readFileSync(one); } catch { a = ""; }`,
   ].map((code, index) =>
-    index === 7 ? { code, options: [{ "file.ts": 1 }] } : code,
+    index === 8 ? { code, options: [{ "file.ts": 1 }] } : code,
   ),
 });
 
@@ -1194,7 +1256,14 @@ new RuleTester({
     "const row = { title: `Couldn’t log in to ${site}` };",
     "toast.error('Couldn’t start the background task');",
     "const line = <p>Includes our models.</p>;",
+    "const row = { description: 'Try again, or start a new task.' };",
+    "const line = <p>Use {APP_NAME}’s models today.</p>;",
+    "const row = { title: `Use ${APP_NAME}’s models` };",
+    "const FEATURE_WORDS = { models: `${APP_NAME}’s models` };",
+    "const SITE_LINES = [['cookies', 'Read what the agent opens']];",
+    "function readyLine() { return `Chats use ${APP_NAME}’s models.`; }",
     "const line = <Button>Put Back</Button>;",
+    "const copy = { notice: 'The agent can’t run programs.' };",
     "toast.error('Couldn’t put the chat back');",
     "toast.error('Couldn’t put the working files back');",
   ]
@@ -1206,6 +1275,9 @@ new RuleTester({
         "const row = { description: 'We don’t keep your key.' };",
         "const line = <p>Your chats live in your Instrument folder.</p>;",
         "toast.error('Nothing talks to Slack yet');",
+        "const SITE_LINES = [['native', 'Talk to its own app']];",
+        "const line = <p>{APP_NAME} forgets its key.</p>;",
+        "toast.error('Failed to save the file');",
         "const line = <p>These are the ones it already knows.</p>;",
       ].map((code) => ({ code, errors: [{ messageId: "phrase" }] })),
     ),
@@ -1217,7 +1289,145 @@ new RuleTester({
     "const line = <DropdownMenuItem>Copy for an Agent</DropdownMenuItem>;",
     "const note = `Tell the agent about ${file}`;",
     "log.info('the agent closed its tab');",
+    "function logLine() { return () => 'the agent closed its tab'; }",
+    "const row = { title: `${name}’s models` };",
     "const row = <Row className='log in' />;",
     "const line = <p>Your models haven’t loaded yet.</p>;",
   ],
+});
+
+const installedRule = plugin.rules["no-installed-value"];
+if (!installedRule) {
+  throw new Error("The plugin has no studio/no-installed-value rule");
+}
+const installs = (body: string) => ({
+  code: `let current; const state = { current: undefined }; ${body}`,
+  errors: [{ messageId: "installed" }],
+});
+const listedInstall = [
+  { "src/lib/reporter.ts": { installReporter: "Any code may report." } },
+];
+const listedFile = "/repo/packages/workspace/src/lib/reporter.ts";
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-installed-value", installedRule, {
+  invalid: [
+    installs(`export function use(next) { current = next; }`),
+    installs(`export const use = (next) => { current = next; };`),
+    installs(`function use(next) { current = next; } export { use };`),
+    installs(`export default function use(next) { current = next; }`),
+    installs(`export function use(next) { state.current = next; }`),
+    // What it is handed, by another name or as part of something.
+    installs(`export function use({ tabs }) { current = tabs; }`),
+    installs(`export function use(next) { current = next.tabs; }`),
+    installs(`export function use(next) { const it = next!; current = it; }`),
+    installs(`export function use(next) { current = { ...next, at: 1 }; }`),
+    installs(`export function use(next) { current = [next as Tabs]; }`),
+    installs(`export function use(next) { current = next ?? none; }`),
+    installs(`export function use(next) { current = ok ? next : none; }`),
+    installs(`export function use(next) { current = () => next.look(); }`),
+    installs(`export function use(next) { on(() => { current = next; }); }`),
+    // Listed under another name, which is then stale.
+    {
+      code: `let current; export function use(next) { current = next; }`,
+      errors: [{ messageId: "stale" }, { messageId: "installed" }],
+      filename: listedFile,
+      options: listedInstall,
+    },
+    {
+      code: `export function installReporter(capture) { capture(); }`,
+      errors: [{ messageId: "stale" }],
+      filename: listedFile,
+      options: listedInstall,
+    },
+  ],
+  valid: [
+    // Only this file can call it.
+    `let current; function use(next) { current = next; }`,
+    `let current; export function use(next) { let current; current = next; }`,
+    `export function use(next) { next.current = next; }`,
+    // Worked out from what it is handed, and a cache's entry.
+    `let current; export function use(next) { current = parse(next); }`,
+    `const kept = new Map(); export function use(next) { kept.set(1, next); }`,
+    `let current; export function use(next) { current = () => (next) => next; }`,
+    `let current; export function use(next) { current = other; }`,
+    {
+      code: `let current; export function installReporter(capture) { current = capture; }`,
+      filename: listedFile,
+      options: listedInstall,
+    },
+  ],
+});
+
+const servicesRule = plugin.rules["no-services-below-entries"];
+if (!servicesRule) {
+  throw new Error("The plugin has no studio/no-services-below-entries rule");
+}
+const servicesEntries = [["src/lib/chat/wake.ts"]];
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-services-below-entries", servicesRule, {
+  invalid: [
+    ...[
+      `import { type WorkspaceServices } from "../workspace-services";`,
+      `import type { WorkspaceAreas } from "./workspace-services.ts";`,
+      `export { type WorkspaceServices } from "./workspace-services";`,
+      `export * from "./workspace-services";`,
+      `type Services = import("./workspace-services").WorkspaceServices;`,
+      `const { servicesOf } = await import("./workspace-services");`,
+      // The running workspace's, which a function below an entry could read
+      // with nothing in its signature to say so.
+      `import { hostContext } from "./workspace-host/host-context";`,
+    ].map((code) => ({
+      code,
+      errors: [{ messageId: "below" }],
+      filename: "/repo/packages/workspace/src/lib/bookmarks.ts",
+      options: servicesEntries,
+    })),
+    {
+      code: `import { type Workspace } from "../workspace";`,
+      errors: [{ messageId: "stale" }],
+      filename: "/repo/packages/workspace/src/lib/chat/wake.ts",
+      options: servicesEntries,
+    },
+  ],
+  valid: [
+    `import { type TabHost } from "./tab-host";`,
+    {
+      code: `import { type WorkspaceServices } from "../workspace-services";`,
+      filename: "/repo/packages/workspace/src/lib/chat/wake.ts",
+      options: servicesEntries,
+    },
+  ],
+});
+
+const entryRule = plugin.rules["named-re-exports"];
+if (!entryRule) {
+  throw new Error("The plugin has no studio/named-re-exports rule");
+}
+/** An entry with `count` names, over two statements. */
+const entryOf = (count: number) => {
+  const names = Array.from({ length: count - 1 }, (_, index) => `name${index}`);
+  return `export { type First } from "./a"; export { ${names.join(", ")} } from "./b";`;
+};
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("named-re-exports", entryRule, {
+  invalid: [
+    ...[
+      `export * from "../lib/reporter";`,
+      `export * as reporter from "../lib/reporter";`,
+      `export const LIMIT = 1;`,
+      `import "../lib/reporter";`,
+    ].map((code) => ({ code, errors: [{ messageId: "other" }] })),
+    {
+      code: `import { report } from "../lib/reporter"; export { report };`,
+      errors: [{ messageId: "other" }, { messageId: "other" }],
+    },
+    { code: entryOf(46), errors: [{ messageId: "tooMany" }] },
+  ],
+  valid: [entryOf(45)],
 });

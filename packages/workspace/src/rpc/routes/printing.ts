@@ -47,13 +47,17 @@ const preview = base
       PrintSettingsSchema.pick({ fit: true, paper: true, printer: true }).shape,
     ),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const ask = await ownPrintAsk(input.id, input.askId);
-    return printCardPreview(await reachedPrintFile(input.id, ask), {
-      ...(input.fit ? { fit: input.fit } : {}),
-      ...(input.paper ? { paper: input.paper } : {}),
-      printer: input.printer,
-    });
+    return printCardPreview(
+      await reachedPrintFile(input.id, ask),
+      {
+        ...(input.fit ? { fit: input.fit } : {}),
+        ...(input.paper ? { paper: input.paper } : {}),
+        printer: input.printer,
+      },
+      context.services.printing,
+    );
   });
 
 /** Every printer on this computer, for the card's menu. */
@@ -68,7 +72,7 @@ const printer = base
 const pdf = base
   .input(CardInput.extend({ settings: PrintSettingsSchema }))
   .output(z.object({ path: z.string() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const ask = await ownPrintAsk(input.id, input.askId);
     return {
       path: await printCardPdf(
@@ -76,6 +80,7 @@ const pdf = base
         ask.id,
         await reachedPrintFile(input.id, ask),
         input.settings,
+        context.services.printing,
       ),
     };
   });
@@ -97,7 +102,7 @@ const answer = base
         decision: input.decision,
         ...(input.settings ? { settings: input.settings } : {}),
       },
-      context.workspaceRef,
+      context.services,
     );
   });
 
@@ -106,7 +111,7 @@ const printedFile = base
   .input(z.object({ file: AbsolutePathSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await answerPrintedFile(input.file, context.workspaceRef);
+    await answerPrintedFile(input.file, context.services);
   });
 
 /** Cancel Printing, while the card's job prints. */

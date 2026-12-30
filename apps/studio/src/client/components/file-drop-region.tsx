@@ -35,10 +35,11 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
  * in as the folder it names, the way that folder dragged from Files' listing
  * does, under the same outline. A chat held, by the pointer or the
  * system's drag, goes with the message as its chip (`onChatDropped`), all
- * but the chat the box is for. A tab of a file, a folder or a web page held
- * the same way goes with it as that file by its path (`onFilePathDropped`),
- * that folder, or the page's link (`onLinkDropped`), and the tab stays
- * where it was.
+ * but the chat the box is for. A file, a folder or a web page dragged by its
+ * tab's address field goes with it as that file by its path
+ * (`onFilePathDropped`), that folder, or the page's link (`onLinkDropped`),
+ * and the tab stays where it was. A tab held by the pointer is a piece of the
+ * window rather than what it shows, so the box takes none.
  */
 export function FileDropRegion({
   children,
@@ -57,9 +58,9 @@ export function FileDropRegion({
   className?: string;
   /** Puts a chat let go on the box on the message. */
   onChatDropped?: (chat: ChatId) => void;
-  /** Attaches a file on the computer, by its path, where it lies: a file's tab let go on the box. */
+  /** Attaches a file on the computer, by its path, where it lies: a file's tab dragged here by its address field. */
   onFilePathDropped?: (path: string) => void;
-  /** Puts a web page's link in the message: its tab let go on the box. */
+  /** Puts a web page's link in the message: its tab dragged here by its address field. */
   onLinkDropped?: (url: string) => void;
   /** The chat the box writes in, which never goes with its own message. */
   ownChat?: ChatId;
@@ -154,8 +155,9 @@ export function FileDropRegion({
               ]);
             }
           },
-          landingAt: (_, { held }) => {
-            const taken = takenOf(held);
+          landingAt: (_, { held, input }) => {
+            const isTabItself = held.kind === "tab" && input !== "native";
+            const taken = isTabItself ? undefined : takenOf(held);
             if (!taken) {
               return undefined;
             }

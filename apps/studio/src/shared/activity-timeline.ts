@@ -17,7 +17,11 @@ import {
   withoutWww,
   APP_NAME,
 } from "@instrument-org/shared";
-import { ChatIdSchema, gatherTurns } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  ChatIdSchema,
+  gatherTurns,
+} from "@instrument-org/workspace/client";
 
 /**
  * History as data: what the person did and the AI requests the
@@ -235,8 +239,11 @@ export function withDayHeads(
 /** A row's one line: what it names, then the muted words after it. */
 export type RowText = { context: string; title: string };
 
-/** The words of the system the rows are read on: where a deleted file waits. */
-export type Words = { trash: string };
+/** What the rows are read with: where the system keeps a deleted file, and what an app the log names is called today. */
+export type Words = {
+  appName: (app: { name: string; slug?: string | undefined }) => string;
+  trash: string;
+};
 
 /** One name, or the first and how many more. */
 const namesOf = (paths: readonly string[]) => {
@@ -320,7 +327,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
       };
     }
     case "app": {
-      return { context: APP_CONTEXT[action.did], title: action.name };
+      return { context: APP_CONTEXT[action.did], title: words.appName(action) };
     }
     case "account": {
       return {
@@ -336,7 +343,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
     }
     case "change": {
       return {
-        context: changeContext(action, words),
+        context: changeContext(action),
         title: action.thing === "folder" ? shownName(action.name) : action.name,
       };
     }
@@ -458,7 +465,6 @@ const THING_WORDS = {
 /** What a row of a change to one of the app's own things says was done: `Chat archived`. */
 function changeContext(
   action: Extract<ShownAction, { kind: "change" }>,
-  words: Words,
 ): string {
   const thing = THING_WORDS[action.thing];
   if (action.thing === "folder") {
@@ -480,7 +486,7 @@ function changeContext(
   // it, so a new one does not compile until it is worded here.
   switch (action.did) {
     case "trashed": {
-      return `${thing} moved to the ${words.trash}`;
+      return `${thing} deleted`;
     }
     case "moved": {
       switch (action.thing) {
@@ -915,6 +921,8 @@ const DID: Record<Purpose, string> = {
   other: "Used AI",
   "project-backfill": "Sorted chats into projects",
   "project-suggestion": "Suggested a project",
+  "page-check": "Checked a page you were asked to finish",
+  "reply-check": "Checked if a reply needs an answer",
   "run-check": "Checked a scheduled run",
   "settings-search": "Searched Settings",
   task: "Worked on a task",
@@ -1073,11 +1081,15 @@ export function makerOfModel(id: null | string): string | undefined {
   return MAKER_BY_NAME.find(([pattern]) => pattern.test(name))?.[1];
 }
 
-/** Where opening an AI row goes: the chat its requests were for, while it is there. */
-export function turnPlaceOf(turn: Turn): OpenTarget | undefined {
+/** The chat an AI row's requests were for, while it is there. */
+export function chatOfTurn(turn: Turn): ChatId | undefined {
   const lead = leadOf(turn);
   const id = ChatIdSchema.safeParse(lead?.chatId);
-  return id.success && lead?.chatTitle !== null
-    ? { href: chatHref(id.data), kind: "screen" }
-    : undefined;
+  return id.success && lead?.chatTitle !== null ? id.data : undefined;
+}
+
+/** Where opening an AI row goes: its chat (`chatOfTurn`). */
+export function turnPlaceOf(turn: Turn): OpenTarget | undefined {
+  const chat = chatOfTurn(turn);
+  return chat && { href: chatHref(chat), kind: "screen" };
 }

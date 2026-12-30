@@ -2,15 +2,16 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
+import { isShownAsPng, pngUrlOf } from "@/client/lib/computer-file-url";
+import { copyFile } from "@/client/lib/file-actions";
+import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
+import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
 
 import { AbsentFileCard } from "./absent-file-card";
 import {
@@ -25,8 +26,8 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
-import { FileActionsMenuItems } from "./file-actions-menu";
-import { OpenFileButton } from "./open-file-button";
+import { ChatFileMenuItems } from "./chat-file-menu";
+import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import {
   layoutPictureRows,
   PICTURE_GAP,
@@ -256,7 +257,7 @@ function usePictureShape(src: string) {
 
 /**
  * A picture a reply hands over, drawn naked at its own shape with one quiet
- * line under it: its name and size, where Copy, Save as… and Open take their
+ * line under it: its name and size, where Copy and Show in Files take their
  * place beside the name on hover, so nothing is ever drawn over the picture
  * but its version. Pressing the picture opens it.
  *
@@ -295,11 +296,19 @@ export function PictureCard({
   // and says where it stands, until it is here to draw.
   const isAbsent = absence !== undefined;
   const [failedSrc, setFailedSrc] = useState<string>();
-  const isBroken = failedSrc === url;
-  const picture = usePictureShape(url);
+  // A picture the window can't draw from its own bytes (a HEIC photo, a TIFF)
+  // is drawn as a PNG of them.
+  const pngUrl = pngUrlOf(url);
+  const src =
+    pngUrl &&
+    (isShownAsPng(filename) || failedSrc === url || failedSrc === pngUrl)
+      ? pngUrl
+      : url;
+  const isBroken = failedSrc === src;
+  const picture = usePictureShape(src);
   // The origin's reading of the file's head comes before its first bytes do.
   const shape = picture.shape ?? pictureSize;
-  const arrival = useImageArrival(url);
+  const arrival = useImageArrival(src);
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
@@ -307,8 +316,6 @@ export function PictureCard({
   );
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
-  // The open target is asked for once the controls are about to be wanted.
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
   const ratio = shape ? shape.width / shape.height : PLACEHOLDER_RATIO;
   const outer: React.CSSProperties = slot
@@ -347,12 +354,6 @@ export function PictureCard({
     <span
       className="group/picture not-prose flex min-w-0 shrink-0 flex-col select-none"
       data-slot="picture-card"
-      onFocus={() => {
-        setResolveOpenTarget(true);
-      }}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-      }}
       ref={ref}
       style={outer}
       {...dragProps}
@@ -371,7 +372,7 @@ export function PictureCard({
             className={cn("block size-full object-cover", arrival.className)}
             draggable={false}
             onError={() => {
-              setFailedSrc(url);
+              setFailedSrc(src);
             }}
             onLoad={(event) => {
               picture.onLoad(event.currentTarget);
@@ -381,7 +382,7 @@ export function PictureCard({
               arrival.attach(element);
               picture.watch(element);
             }}
-            src={url}
+            src={src}
           />
         )}
         <button
@@ -401,14 +402,7 @@ export function PictureCard({
           </span>
         )}
       </span>
-      <PictureLine
-        canCopy={!isBroken}
-        file={file}
-        name={filename}
-        resolveOpenTarget={resolveOpenTarget}
-        size={size}
-        title={hostPath}
-      />
+      <PictureLine file={file} name={filename} size={size} title={hostPath} />
     </span>
   );
 
@@ -416,11 +410,7 @@ export function PictureCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          canCopy={!isBroken}
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -428,40 +418,35 @@ export function PictureCard({
 
 /**
  * The line under a picture or a video: its name and size at rest, joined by
- * the controls while the card (a `group/picture`) is hovered or has focus. The name gives way before the size
- * does, and the size wraps onto a line that is not shown once even a short
- * name leaves it no room, so it is there whole or not at all.
+ * the controls while the card (a `group/picture`) is hovered or has focus. The
+ * name gives way before the size does, and the size wraps onto a line that is
+ * not shown once even a short name leaves it no room, so it is there whole or
+ * not at all.
  */
 export function PictureLine({
-  canCopy,
   detail,
   file,
   name,
-  resolveOpenTarget,
   size,
   title,
 }: {
-  canCopy: boolean;
   /** What stands after the name in place of the size. */
   detail?: React.ReactNode;
   file: ViewerFile;
   name: string;
-  resolveOpenTarget: boolean;
   /** In bytes, once it is known. */
   size?: number;
   title: string;
 }) {
   const fileActions = useFileActionVisibility(file);
-  const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
   const { active: copied, trigger: triggerCopied } = useTimedFlag();
-  const showCopy = fileActions.showCopy && canCopy;
 
   const handleCopy = async () => {
     try {
-      await copyFileToClipboard({ hostPath: file.hostPath, isImage: true });
+      await copyFile(file);
       triggerCopied();
     } catch {
-      // copyFileToClipboard already toasts on error
+      // The copy has said so in a toast.
     }
   };
 
@@ -498,7 +483,7 @@ export function PictureLine({
         className="-ml-1 flex w-0 shrink-0 items-center gap-0.5 overflow-hidden opacity-0 group-focus-within/picture:ml-0 group-focus-within/picture:w-auto group-focus-within/picture:opacity-100 group-hover/picture:ml-0 group-hover/picture:w-auto group-hover/picture:opacity-100 has-data-[state=open]:ml-0 has-data-[state=open]:w-auto has-data-[state=open]:opacity-100"
         data-slot="picture-actions"
       >
-        {showCopy && (
+        {fileActions.showCopy && (
           <LineButton
             icon={
               copied ? (
@@ -513,23 +498,17 @@ export function PictureLine({
             }}
           />
         )}
-        {fileActions.showDownload && (
+        {fileActions.showReveal && (
           <LineButton
-            icon={<ArrowLineDownIcon className="size-3.5 shrink-0" />}
-            label="Save as…"
+            icon={
+              <ShowInFolderIcon className="size-3.5 shrink-0" kind="file" />
+            }
+            label={showInFolderLabel()}
             onClick={() => {
-              void downloadFile(file);
+              void showInFolder(file.hostPath, { kind: "file" });
             }}
           />
         )}
-        <OpenFileButton
-          className="h-6 rounded-md px-1.5 text-foreground has-[>svg]:px-1.5"
-          control={openControl}
-          file={file}
-          iconClassName="size-3.5 shrink-0"
-          size="xs"
-          variant="ghost"
-        />
       </span>
     </span>
   );
@@ -576,6 +555,38 @@ function LineButton({
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** A version of a picture or a video whose contents are not on this computer, in the slot the rows give it. */
+export function AbsentVersionCard({
+  filename,
+  isVideo,
+  label,
+  layoutKey,
+  number,
+}: {
+  filename: string;
+  isVideo: boolean;
+  /** Where its contents are, or that they are missing. */
+  label: string;
+  layoutKey: string;
+  number: number | undefined;
+}) {
+  const { slot } = usePictureSlot(layoutKey, MISSING_SHAPE);
+  return (
+    <AbsentFileCard
+      absence="missing"
+      box={slot ? { height: slot.height } : { aspectRatio: PLACEHOLDER_RATIO }}
+      filename={filename}
+      label={label}
+      missingGlyph={isVideo ? VideoCameraSlashIcon : ImageBrokenIcon}
+      outer={
+        slot ? { marginInlineEnd: slot.end, width: slot.width } : { width: 0 }
+      }
+      slot={isVideo ? "video-card" : "picture-card"}
+      {...(number !== undefined && { number })}
+    />
   );
 }
 

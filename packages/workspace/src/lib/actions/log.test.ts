@@ -1,9 +1,24 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
-import { ActionLog, actionsDir, newestActionIn } from "./log";
+import { type PersonChoice } from "../../types";
+import { installMayKeepHistory } from "../may-keep-history";
+import {
+  ActionLog,
+  actionLog,
+  actionsDir,
+  newestActionIn,
+  recordAction,
+} from "./log";
 
 let dir: string;
 let now: number;
@@ -304,6 +319,21 @@ describe("ActionLog", () => {
   });
 });
 
+describe("recordAction", () => {
+  it("writes nothing until the person is known to keep a history", async () => {
+    let isKept: PersonChoice = "not read";
+    onTestFinished(installMayKeepHistory({ mayKeepHistory: () => isKept }));
+    const theme = { kind: "setting", name: "Theme" } as const;
+    recordAction({ ...theme, value: "Dark" });
+    isKept = true;
+    recordAction({ ...theme, value: "Light" });
+
+    expect(await actionLog().read({ since: 0 })).toMatchObject([
+      { value: "Light" },
+    ]);
+  });
+});
+
 describe("newestActionIn", () => {
   it("finds the newest action picked, on an earlier day when today has none", async () => {
     const earlier = new ActionLog(actionsDir(dir), { now: () => now });
@@ -320,5 +350,12 @@ describe("newestActionIn", () => {
     expect(await newestActionIn(dir, (action) => action.kind === "edit")).toBe(
       undefined,
     );
+  });
+
+  it("fails where the folder can't be listed, and finds none where it isn't there", async () => {
+    expect(await newestActionIn(dir, () => true)).toBe(undefined);
+    // A file in the folder's place, which can't be listed on any platform.
+    fs.writeFileSync(actionsDir(dir), "");
+    await expect(newestActionIn(dir, () => true)).rejects.toThrow("ENOTDIR");
   });
 });

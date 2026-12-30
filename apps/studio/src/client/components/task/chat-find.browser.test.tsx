@@ -135,6 +135,14 @@ function activeMatchInView(): boolean {
   return rect.top >= view.top && rect.bottom <= view.bottom;
 }
 
+/** The page's rules for find's highlights, each of which every restyle in the window pays for. */
+const highlightRules = () =>
+  [...document.styleSheets].flatMap((sheet) =>
+    [...sheet.cssRules]
+      .map(({ cssText }) => cssText)
+      .filter((text) => text.startsWith("::highlight(chat-find")),
+  );
+
 beforeEach(() => {
   rpc.find.mockResolvedValue([]);
 });
@@ -158,10 +166,12 @@ describe("ChatFind", () => {
     viewport()?.focus();
     expect(openFindForKeyboard()).toBe(true);
     await expect.element(field()).toHaveFocus();
+    expect(highlightRules()).toEqual([]);
 
     await userEvent.keyboard("apple");
     // At the end, so the find starts on the match in view.
     await expect.poll(readout).toBe("2 of 2");
+    expect(highlightRules()).toHaveLength(2);
     expect(activeMatchInView()).toBe(true);
 
     await userEvent.keyboard("{Enter}");
@@ -177,6 +187,7 @@ describe("ChatFind", () => {
     expect(
       [...CSS.highlights.keys()].filter((key) => key.startsWith("chat-find")),
     ).toEqual([]);
+    expect(highlightRules()).toEqual([]);
   });
 
   it("counts matches in turns not loaded yet and loads the one a step reaches", async () => {

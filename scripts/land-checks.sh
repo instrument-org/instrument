@@ -273,7 +273,7 @@ moved_checks() {
 # The merge commit carries fixed dates, so the same change on the same target
 # is the same commit, and a rerun reads the run it already had.
 ci_checks() {
-  local branch tree sha pushed status=0 unpushed
+  local branch tree sha pushed status=0 unpushed sign=()
   [[ -n "${LAND_CI:-}" ]] || return 0
   if [[ "$target" != main ]]; then
     echo "land: CI runs before landing only onto main; not running it for $target"
@@ -286,8 +286,13 @@ ci_checks() {
   branch=$(git branch --show-current)
   tree=$(git merge-tree --write-tree "$target" HEAD) ||
     fail "$branch conflicts with $target; rebase onto it and resolve the conflict first"
+  # The pre-push hook refuses an unsigned commit where git is set to sign, and
+  # commit-tree signs only when asked.
+  if [[ "$(git config --bool commit.gpgsign || true)" == "true" ]]; then
+    sign=(-S)
+  fi
   sha=$(GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_DATE='@0 +0000' \
-    git commit-tree "$tree" -p "$target" -p HEAD -m "land: check $branch on $target")
+    git commit-tree ${sign[@]+"${sign[@]}"} "$tree" -p "$target" -p HEAD -m "land: check $branch on $target")
   # GitHub answers a new branch's push with a pull request link; nothing here
   # opens one.
   if ! pushed=$(git push --quiet --force origin "$sha:refs/heads/land/$branch" 2>&1); then
@@ -312,6 +317,8 @@ case "$mode" in
   types) check_types ;;
   moved) moved_checks "${@:3}" ;;
   ci) ci_checks ;;
-  after-push) node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
+  # exec: bash reads a script as it runs, and this one waits long enough for a
+  # commit to the primary checkout to change the file under it.
+  after-push) exec node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
   *) fail "unknown check $mode; preview, all, types, moved, ci or after-push" ;;
 esac

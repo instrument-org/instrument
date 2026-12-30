@@ -63,6 +63,9 @@ export const FeedbackTagSchema = z.enum([
 
 export type FeedbackTag = z.output<typeof FeedbackTagSchema>;
 
+/** The longest title a report carries. */
+export const MAX_REPORT_TITLE = 300;
+
 /** The longest note a report carries, which the dialog holds typing and dictation to. */
 export const REPORT_NOTE_MAX_LENGTH = 5000;
 
@@ -113,7 +116,7 @@ export const ReportInputSchema = z.object({
   surface: z.string().regex(/^[a-z-]{1,40}$/),
   /** What the person says their feedback is about, when they picked one. */
   tag: FeedbackTagSchema.optional(),
-  title: z.string().min(1).max(300),
+  title: z.string().min(1).max(MAX_REPORT_TITLE),
 });
 
 export type ReportInput = z.output<typeof ReportInputSchema>;
@@ -205,6 +208,8 @@ export const PendingProblemSchema = z.object({
   events: z.array(ExceptionEventSchema).optional(),
   fingerprint: z.string(),
   firstAt: z.number(),
+  /** Whether only the workspace's host process ended, the app running on. */
+  hostOnly: z.boolean().optional(),
   kind: z.enum(["crash", "error", "hang"]),
   lastAt: z.number(),
   /** Whether the report went on its own, so Help offers no way to send one. */

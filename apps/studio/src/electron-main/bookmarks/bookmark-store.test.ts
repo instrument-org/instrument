@@ -6,27 +6,18 @@ import {
   rootItems,
   type BarItem,
 } from "@/shared/bookmarks";
+import { type DeviceId, newDeviceId } from "@instrument-org/workspace/device";
 import {
-  type DeviceId,
-  newDeviceId,
   openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { createBookmarkStore, importBookmarksFile } from "./bookmark-store";
+import { createBookmarkStore } from "./bookmark-store";
 
 const HERE = newDeviceId();
 const THERE = newDeviceId();
@@ -557,68 +548,5 @@ describe("folders", () => {
       },
     ]);
     expect(drawn(bookmarks.snapshot())).toEqual(["c"]);
-  });
-});
-
-describe("importBookmarksFile", () => {
-  const file = () => path.join(dir, "bookmarks.json");
-  const write = (value: unknown) => {
-    fs.writeFileSync(file(), JSON.stringify(value));
-    const changed = new Date("2026-10-01T09:00:00Z");
-    fs.utimesSync(file(), changed, changed);
-  };
-
-  it("takes in the bookmarks in their order and removes the file", async () => {
-    write({
-      "bookmarks.v1": [
-        { id: "a", title: "A", url: "https://a.example/" },
-        { url: "no id" },
-        { id: "b", url: "https://b.example/" },
-      ],
-    });
-    const store = await synced(HERE);
-    expect(await importBookmarksFile(file(), store)).toBe(2);
-    expect(fs.existsSync(file())).toBe(false);
-    expect(
-      createBookmarkStore({ onChange: () => undefined, store }).snapshot()
-        .bookmarks,
-    ).toEqual([
-      { id: "a", order: 0, title: "A", url: "https://a.example/" },
-      { id: "b", order: 1, title: "", url: "https://b.example/" },
-    ]);
-  });
-
-  it("writes them as of the file's last change, so a later remove elsewhere stands", async () => {
-    write({ "bookmarks.v1": [{ id: "a", title: "A", url: "https://a/" }] });
-    const there = await synced(THERE);
-    await importBookmarksFile(file(), there);
-    await there.apply([{ key: "bookmark/a", t: "del" }]);
-    // The same file reaches this device before its removal does.
-    write({ "bookmarks.v1": [{ id: "a", title: "A", url: "https://a/" }] });
-    const here = await synced(HERE);
-    await importBookmarksFile(file(), here);
-    expect(here.entries()).toEqual(new Map());
-  });
-
-  it("reads the file off the main thread", async () => {
-    write({ "bookmarks.v1": [{ id: "a", title: "A", url: "https://a/" }] });
-    const readSync = vi.spyOn(fs, "readFileSync");
-    onTestFinished(() => readSync.mockRestore());
-    expect(await importBookmarksFile(file(), await synced(HERE))).toBe(1);
-    expect(readSync).not.toHaveBeenCalled();
-  });
-
-  it("leaves a file it cannot read where it is", async () => {
-    fs.writeFileSync(file(), "not json");
-    expect(
-      await importBookmarksFile(file(), await synced(HERE)),
-    ).toBeUndefined();
-    expect(fs.existsSync(file())).toBe(true);
-  });
-
-  it("does nothing without a file", async () => {
-    expect(
-      await importBookmarksFile(file(), await synced(HERE)),
-    ).toBeUndefined();
   });
 });

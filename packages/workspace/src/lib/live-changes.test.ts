@@ -15,7 +15,7 @@ import { DEVICE_B } from "./records/test-records";
 import { SYNCED_DOMAINS, type SyncedDomain } from "./synced-store/domains";
 import { closeHeldStores, heldStore } from "./synced-store/held-stores";
 import * as devices from "./synced-store/watch-devices";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 let root: string;
 let controller: AbortController;
@@ -23,8 +23,7 @@ let controller: AbortController;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "live-changes-"));
   createMockChatConfigForDir(path.join(root, "tasks", "live-changes"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
   controller = new AbortController();

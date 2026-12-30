@@ -18,7 +18,7 @@ import {
   type SkillReport,
   validateSkill,
 } from "../validate-skill";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   getWorkspaceSkillsDir,
   hostPathOf,
@@ -85,7 +85,7 @@ export function createValidateSkillCommand(layout: WorkspaceFsLayout) {
     // all the others, so discovery has to run over every source, not just the
     // workspace.
     const installed = await findSkills(
-      getSkillSources(getWorkspaceConfig()),
+      getSkillSources(workspacePlaces()),
     ).catch(() => []);
     const signal = ctx.signal ?? AbortSignal.timeout(30_000);
 

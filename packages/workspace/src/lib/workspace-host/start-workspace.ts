@@ -1,0 +1,56 @@
+import { attachChats } from "../chat/attach";
+import { loadChatIndex } from "../record-folders";
+import { loadModelPicks } from "../settings/model-picks";
+import { loadSuggestNextMessage } from "../settings/suggest-next-message";
+import { Workspace } from "../workspace";
+import { installProcessWide } from "../process-wide";
+import { keptDeletions } from "../workspace-index";
+import { installPlaces, type WorkspacePlaces } from "../workspace-places";
+import { type WorkspaceRPCContext } from "../../rpc/base";
+
+/**
+ * Starts the workspace in this process on the places and services its
+ * process built: its chat index read from the places' chats folder and what
+ * it last knew of its own settings from the machine folder, then the places
+ * installed, then what the whole process does alike (`installProcessWide`),
+ * then the workspace on those services, with the chats attached. The one way
+ * the workspace starts: in its host (`boot.ts`), and in the evals and scripts
+ * that run it in their own process, each of which installs its reporter
+ * first. `inspect` is xstate's, for a script that logs what the workspace's
+ * actors do. Throws where the workspace fails to start, leaving the report to
+ * the caller; answers what the workspace's calls are served with: its
+ * services, the workspace among them.
+ */
+export async function startWorkspace(
+  {
+    places,
+    ...input
+  }: ConstructorParameters<typeof Workspace>[0] & { places: WorkspacePlaces },
+  options: ConstructorParameters<typeof Workspace>[1] = {},
+): Promise<Pick<WorkspaceRPCContext, "services">> {
+  // Read before the places are installed, which every use of the chat index
+  // needs, so each one after it answers from memory.
+  const { chatsDir, workspaceDbFile, workspaceMachineDir } = places;
+  const [modelPicks, suggestNextMessage] = await Promise.all([
+    loadModelPicks(places),
+    loadSuggestNextMessage(workspaceMachineDir),
+    loadChatIndex(chatsDir, {
+      kept: workspaceDbFile && keptDeletions(workspaceDbFile),
+    }),
+  ]);
+  installPlaces(places);
+  installProcessWide(input.services);
+
+  let workspace: Workspace;
+  try {
+    workspace = new Workspace(input, options);
+  } catch (error) {
+    throw new Error("Failed to create workspace", { cause: error });
+  }
+  const { services } = workspace;
+  attachChats(services);
+  workspace.start();
+  void modelPicks.settle();
+  void suggestNextMessage.settle();
+  return { services };
+}

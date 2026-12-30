@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -774,7 +775,7 @@ function SiteOfferBox({ origin, url }: { origin: string; url: string }) {
     rpcClient.apps.siteNameAt.queryOptions({ input: { url } }),
   );
   const add = useMutation(
-    rpcClient.apps.addSite.mutationOptions({
+    rpcClient.workspace.apps.addSite.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t add ${name ?? "this site"}`, { cause: error });
       },
@@ -1082,7 +1083,9 @@ function SiteDataDialog({
         )}
       </DialogBody>
       <DialogFooter>
-        <Button onClick={onDone}>Done</Button>
+        <DefaultButton variant="default" onClick={onDone}>
+          Done
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

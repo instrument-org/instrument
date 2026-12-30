@@ -1,4 +1,6 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { Bash, createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import { eventsOf } from "../../test/helpers/browser-events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -16,6 +18,7 @@ import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
   createMockChatConfig,
+  createStubBrowserConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import {
@@ -23,6 +26,7 @@ import {
   answerAgentBrowser,
 } from "../../test/helpers/agent-browser-runs";
 import {
+  type BrowserConfig,
   browserTargetOf,
   type BrowserTargetId,
   parseBrowserTargetId,
@@ -30,14 +34,14 @@ import {
   type TabSoundNews,
 } from "../../types";
 import { agentBrowserSocketDir } from "../agent-browser";
-import { publisher } from "../../rpc/publisher";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { scriptStillRunningMessage } from "../running-page-script";
 import { notePageDownload } from "../chat/page-downloads";
 import { notePageEvent } from "../page-requests";
 import { noteTabCommand } from "../tab-activity";
 import { refuseAmbiguousRoleFind } from "../strict-role-find";
 import { sessionLayout } from "../session-layout";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import {
   buildBashFs,
   buildWorkspaceFsLayout,
@@ -69,8 +73,28 @@ import {
   AFTER_ACTION_PAUSE_ARGS,
 } from "./agent-browser-loading";
 import { NETWORK_IDLE_GAVE_UP, namedWaitGaveUp } from "./agent-browser-wait";
+import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 vi.mock("execa");
+/** The browser and the window's tabs a command has, which a test sets as it needs. */
+let browser: BrowserConfig;
+let tabHost: TabHost;
+beforeEach(() => {
+  browser = createStubBrowserConfig();
+  tabHost = {};
+});
+const services = createMockServices({
+  apps,
+  get browser() {
+    return browser;
+  },
+  get tabHost() {
+    return tabHost;
+  },
+});
+
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -86,6 +110,7 @@ function commandFor(chatId: ChatId, sessionId: StoreId.Session) {
       createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services,
         sessionId,
       }).execute(args, ctx),
   };
@@ -170,6 +195,11 @@ describe("createAgentBrowserCommand", () => {
       args: ["window", "new"],
       stderr:
         "agent-browser: `window` is not available in this browser: the windows are Instrument's. Open a tab with `agent-browser tab new <url>`, or put one in front of the user with `instrument window show <url or path>`.\n",
+    },
+    {
+      args: ["record", "start", "take.webm"],
+      stderr:
+        "agent-browser: `record` is not available in this browser: a page cannot be recorded to video here. Use `agent-browser screenshot` instead.\n",
     },
     {
       args: ["--json", "device", "list"],
@@ -279,47 +309,34 @@ describe("createAgentBrowserCommand", () => {
     const driven = browserTargetOf(StoreId.newTabId());
     /** The chat's tabs, as its window lists them. */
     let chatTabs: string[] = [];
-    let stopWindow = () => {};
-
-    afterEach(() => {
-      stopWindow();
-    });
 
     beforeEach(() => {
       unblocked.clear();
       chatTabs = [driven];
-      stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: chatTabs.map((id) => ({
-            id,
-            title: "",
-            url: "https://example.com/",
-          })),
-        });
-      });
+      tabHost.tabs = tabsAnswering(() => ({
+        pages: chatTabs.map((id) => ({
+          id,
+          title: "",
+          url: "https://example.com/",
+        })),
+      }));
       workspaceBlocking = true;
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        browser: {
-          ...config.browser,
-          contentBlocking: (targets, blocking) => {
-            for (const target of targets) {
-              if (blocking === false) {
-                unblocked.add(target);
-              } else if (blocking === true) {
-                unblocked.delete(target);
-              }
+      browser = {
+        ...browser,
+        contentBlocking: (targets, blocking) => {
+          for (const target of targets) {
+            if (blocking === false) {
+              unblocked.add(target);
+            } else if (blocking === true) {
+              unblocked.delete(target);
             }
-            return {
-              task: targets.every((target) => !unblocked.has(target)),
-              workspace: workspaceBlocking,
-            };
-          },
+          }
+          return Promise.resolve({
+            task: targets.every((target) => !unblocked.has(target)),
+            workspace: workspaceBlocking,
+          });
         },
-      });
+      };
     });
 
     it("turns blocking off and on for the chat's tabs without spawning the CLI", async () => {
@@ -703,13 +720,14 @@ describe("resolveAgentBrowserPathArgs", () => {
       ["screenshot", "shot.png"],
       ["screenshot", host("work", "shot.png")],
     ],
+    // The CLI takes an image name in capitals for a path too.
+    [
+      ["screenshot", "Shot.PNG"],
+      ["screenshot", host("work", "Shot.PNG")],
+    ],
     [
       ["screenshot", ".hero", "a.png"],
       ["screenshot", ".hero", host("work", "a.png")],
-    ],
-    [
-      ["record", "start", "out.webm"],
-      ["record", "start", host("work", "out.webm")],
     ],
     [
       ["screenshot", "@e2"],
@@ -856,7 +874,7 @@ describe("agent-browser file operands and the folder rules", () => {
 
     expect(result).toEqual({
       error: expect.stringContaining(
-        "is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
+        "is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
       ),
     });
   });
@@ -864,11 +882,11 @@ describe("agent-browser file operands and the folder rules", () => {
   it("names the operand and why, as the shell's other commands do", async () => {
     expect(await resolve(["upload", "@e1", "../closed/secret.txt"]))
       .toMatchInlineSnapshot(`
-      {
-        "error": "../closed/secret.txt: Permission denied
-      "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
-      }
-    `);
+        {
+          "error": "../closed/secret.txt: Permission denied
+        "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
+        }
+      `);
   });
 
   it.each([
@@ -876,7 +894,6 @@ describe("agent-browser file operands and the folder rules", () => {
     { args: ["screenshot", "@e1", "../closed/page"] },
     { args: ["pdf", "../closed/page"] },
     { args: ["download", "@e1", "../closed/report.csv"] },
-    { args: ["record", "start", "--fps", "10", "../closed/take.webm"] },
     { args: ["trace", "stop", "../closed/trace.json"] },
     { args: ["profiler", "stop", "../closed/profile.json"] },
     { args: ["network", "har", "stop", "../closed/traffic.har"] },
@@ -898,8 +915,6 @@ describe("agent-browser file operands and the folder rules", () => {
     { args: ["pdf", "--", "../closed/page"] },
     { args: ["download", "--", "@e1", "../closed/report.csv"] },
     { args: ["download", "@e1", "--", "../closed/report.csv"] },
-    { args: ["record", "start", "--", "../closed/take.webm"] },
-    { args: ["record", "restart", "--cursor", "--", "../closed/take.webm"] },
     { args: ["trace", "stop", "--", "../closed/trace.json"] },
     { args: ["profiler", "stop", "--", "../closed/profile.json"] },
     { args: ["network", "har", "stop", "--", "../closed/traffic.har"] },
@@ -971,10 +986,6 @@ describe("agent-browser file operands and the folder rules", () => {
       ["screenshot", "--", "body", "shot.png"],
       ["screenshot", "--", "body", "<root>/work/shot.png"],
     ],
-    [
-      ["record", "start", "--", "take.webm", "https://x.com"],
-      ["record", "start", "--", "<root>/work/take.webm", "https://x.com"],
-    ],
     // Text after the `--` that spells a flag is the page's, not a file.
     [
       ["type", "@e1", "--", "--init-script=hook.js"],
@@ -1019,8 +1030,8 @@ describe("agent-browser routing", () => {
   const chatFolder = path.resolve("/Users/sam/chat");
   let commandCtx = mockCtx;
 
-  // Per test, not once at collection: the config is a process singleton, so a
-  // describe that sets it in its body loses to whichever describe runs last.
+  // Per test, not once at collection: the places are one for the process, so a
+  // describe that sets them in its body loses to whichever describe runs last.
   beforeEach(async () => {
     createMockChatConfig(chatId);
     const fs = new InMemoryFs();
@@ -1098,56 +1109,43 @@ describe("agent-browser routing", () => {
     const states = new Map<string, TabSound["state"]>();
     const news = new Map<string, TabSoundNews[]>();
     const set: [string, boolean][] = [];
-    let stopWindow = () => {};
 
     beforeEach(async () => {
       states.clear();
       news.clear();
       set.length = 0;
-      stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: [
-            { id: JAR, title: "Jar", url: "https://example.com/jar" },
-            { id: BOTTLE, title: "Bottle", url: "https://example.com/bottle" },
-          ],
-        });
-      });
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        browser: {
-          ...config.browser,
-          tabSound: (targetId, muted) => {
-            const state = states.get(targetId) ?? "silent";
-            if (muted === undefined) {
-              return { state };
-            }
-            if (!muted && state === "mutedByPerson") {
-              return { refused: true, state };
-            }
-            set.push([targetId, muted]);
-            const next = muted
-              ? "muted"
-              : state === "muted"
-                ? "playing"
-                : state;
-            states.set(targetId, next);
-            return { state: next };
-          },
-          tabsWithSoundNews: () =>
-            [...news.keys()].flatMap((id) => {
-              const target = parseBrowserTargetId(id);
-              return target ? [target] : [];
-            }),
-          takeTabSoundNews: (targetId) => {
-            const taken = news.get(targetId) ?? [];
-            news.delete(targetId);
-            return taken;
-          },
+      tabHost.tabs = tabsAnswering(() => ({
+        pages: [
+          { id: JAR, title: "Jar", url: "https://example.com/jar" },
+          { id: BOTTLE, title: "Bottle", url: "https://example.com/bottle" },
+        ],
+      }));
+      browser = {
+        ...browser,
+        tabSound: (targetId, muted) => {
+          const state = states.get(targetId) ?? "silent";
+          if (muted === undefined) {
+            return Promise.resolve({ state });
+          }
+          if (!muted && state === "mutedByPerson") {
+            return Promise.resolve({ refused: true as const, state });
+          }
+          set.push([targetId, muted]);
+          const next = muted ? "muted" : state === "muted" ? "playing" : state;
+          states.set(targetId, next);
+          return Promise.resolve({ state: next });
         },
-      });
+        tabsWithSoundNews: () =>
+          [...news.keys()].flatMap((id) => {
+            const target = parseBrowserTargetId(id);
+            return target ? [target] : [];
+          }),
+        takeTabSoundNews: (targetId) => {
+          const taken = news.get(targetId) ?? [];
+          news.delete(targetId);
+          return Promise.resolve(taken);
+        },
+      };
       await answerAgentBrowser((given) => ({
         exitCode: 0,
         stderr: "",
@@ -1165,10 +1163,6 @@ describe("agent-browser routing", () => {
             ? "  [t1] Jar - https://example.com/jar\n→ [t2] Bottle - https://example.com/bottle\n"
             : "✓ Done\n",
       }));
-    });
-
-    afterEach(() => {
-      stopWindow();
     });
 
     it("mutes the active tab, and unmutes one it names", async () => {
@@ -1197,7 +1191,7 @@ describe("agent-browser routing", () => {
       expect(result.exitCode).toBe(1);
       expect(set).toEqual([]);
       expect(result.stderr).toMatchInlineSnapshot(`
-        "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.
+        "✗ The person muted this tab. Only they can unmute it, with the speaker on the tab.
         "
       `);
     });
@@ -1224,7 +1218,7 @@ describe("agent-browser routing", () => {
 
       expect(first.stdout).toMatchInlineSnapshot(`
         "✓ Done
-        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted; tell them in your reply if the work needs sound.
+        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted: only they can unmute it.
         Sound started in tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.
         "
       `);
@@ -1371,15 +1365,11 @@ describe("agent-browser routing", () => {
       // under another, is what saves.
       const targetId = "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B";
       const page = "tab_01M5Q2CY3JB5G7KJVE1QA1HK0C";
-      const stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: [
-            { id: targetId, targetId: page, title: "", url: "file:///r.html" },
-          ],
-        });
-      });
+      tabHost.tabs = tabsAnswering(() => ({
+        pages: [
+          { id: targetId, targetId: page, title: "", url: "file:///r.html" },
+        ],
+      }));
       const tabs = JSON.stringify({
         data: { tabs: [{ active: true, tabId: "t1", targetId }] },
         success: true,
@@ -1387,11 +1377,10 @@ describe("agent-browser routing", () => {
       const sent: unknown[] = [];
       const sentTo: string[] = [];
       let emit: (method: string, params: unknown) => void = () => undefined;
-      const { browser } = getWorkspaceConfig();
-      browser.subscribeEvents = (_targetId, _onDetach, onEvent) => {
+      browser.events = eventsOf((_targetId, _onDetach, onEvent) => {
         emit = onEvent;
         return () => undefined;
-      };
+      });
       // The fake answers every command alike, which its overloads cannot say.
       browser.sendCommand = ((to: string, _method: string, params: unknown) => {
         sentTo.push(to);
@@ -1413,7 +1402,6 @@ describe("agent-browser routing", () => {
       });
 
       const result = await command.execute(args, commandCtx);
-      stopWindow();
 
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain(shellPath(saved));
@@ -1435,7 +1423,11 @@ describe("agent-browser routing", () => {
 
   it("names the file a click downloaded in the click's result", async () => {
     const tab = browserTargetOf(StoreId.newTabId());
-    noteTabCommand({ tabId: tab, targetId: tab }, { chatId, sessionId });
+    noteTabCommand(
+      browser,
+      { tabId: tab, targetId: tab },
+      { chatId, sessionId },
+    );
     const saved = path.join(workRoot, "downloads", "report.csv");
     await answerAgentBrowser((given) => {
       if (given.includes("click")) {
@@ -1550,6 +1542,7 @@ describe("agent-browser routing", () => {
         createAgentBrowserCommand({
           chatId,
           layout: await sessionLayout({ chatId, sessionId }),
+          services,
           sessionId,
         }),
       ],
@@ -1644,6 +1637,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services,
         sessionId,
       });
       return (args: string[]) => call.execute(args, commandCtx);
@@ -1728,6 +1722,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services,
         sessionId,
       });
 
@@ -1758,6 +1753,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services,
         sessionId,
       });
 
@@ -2136,10 +2132,13 @@ describe("agent-browser routing", () => {
     async ({ command: script, inOutput, page }) => {
       await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "ok\n" });
       const targetId = browserTargetOf(StoreId.newTabId());
-      noteTabCommand({ tabId: targetId, targetId }, { chatId, sessionId });
-      const config = getWorkspaceConfig();
-      config.answerTabAsk = () => Promise.resolve({ error: "no window" });
-      config.browser.humanCheck = () =>
+      noteTabCommand(
+        browser,
+        { tabId: targetId, targetId },
+        { chatId, sessionId },
+      );
+      tabHost.tabs = tabsAnswering(() => ({ refused: "no window" }));
+      browser.humanCheck = () =>
         Promise.resolve({ reason: "challenge", url: page });
       const followUp = new BrowserFollowUp();
 
@@ -2166,7 +2165,12 @@ describe("agent-browser routing", () => {
     return sessionLayout({ chatId, sessionId }).then((layout) =>
       new Bash({
         customCommands: [
-          createAgentBrowserCommand({ chatId, layout, sessionId }),
+          createAgentBrowserCommand({
+            chatId,
+            layout,
+            services,
+            sessionId,
+          }),
         ],
         cwd: commandCtx.cwd,
         fs: commandCtx.fs,
@@ -2233,11 +2237,16 @@ describe("agent-browser routing", () => {
       (await ranOnSession()).filter(([name]) => name === "snapshot").length;
 
     beforeEach(async () => {
-      noteTabCommand({ tabId: "tab_orders", targetId }, { chatId, sessionId });
+      noteTabCommand(
+        browser,
+        { tabId: "tab_orders", targetId },
+        { chatId, sessionId },
+      );
       requestId = String(Number(requestId) + 1);
       // A click brings its tab across in the window, which here just says so.
-      getWorkspaceConfig().answerTabAsk = () =>
-        Promise.resolve({ error: "no window" });
+      tabHost.tabs = tabsAnswering(() => ({
+        refused: "no window",
+      }));
       await answerAgentBrowser((given) => {
         if (given.includes("click")) {
           event("Network.requestWillBeSent", {
@@ -2581,6 +2590,7 @@ describe("agent-browser file operands spelled as the host spells them", () => {
     String.raw`C:\Users\other\Shot.PNG`,
     "C:/Users/other/shot",
     String.raw`\\server\share\shot`,
+    String.raw`out\..\..\..\..\other\shot.PNG`,
   ])(
     "refuses screenshot's only operand %s as the file it names",
     async (named) => {

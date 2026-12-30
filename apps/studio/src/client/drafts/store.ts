@@ -15,6 +15,7 @@ import {
   draftUpdateOf,
   holdsSomething,
   repliesOf,
+  type WindowStageRequest,
 } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
@@ -46,8 +47,8 @@ const bridge: DraftsBridge & { reset?: (drafts: Draft[]) => void } = windowApi()
   },
   stage: (request) =>
     Promise.resolve({
-      path: `/drafts/${request.draftId}/${request.name}`,
-      size: request.content.length,
+      path: `/drafts/${request.draftId ?? "none"}/${request.name}`,
+      size: "path" in request.content ? 0 : request.content.byteLength,
     }),
   trash: () => Promise.resolve(),
 };
@@ -100,13 +101,10 @@ export const draftsLoadedAtom = atom(
  */
 export const applyDraftOpsAtom = mirror.applyOpsAtom;
 
-/** Writes pasted bytes into a draft's own folder; answers where they went. */
-export function stageIntoDraft(request: {
-  content: string;
-  draftId: string;
-  itemId: string;
-  name: string;
-}): Promise<{ path: string; size: number }> {
+/** Writes pasted bytes, or a copy of a file, into a draft's own folder (`DraftsBridge.stage`). */
+export function stageIntoDraft(
+  request: WindowStageRequest,
+): Promise<{ path: string; size: number } | null> {
   return bridge.stage(request);
 }
 
@@ -172,6 +170,24 @@ export const claimDraftAtom = atom(
     }: { at?: number; chatId: ChatId; id: string; words: string },
   ): Promise<void> =>
     set(applyDraftOpsAtom, [{ at, chatId, id, type: "claim", words }]),
+);
+
+/**
+ * The claim of a send that goes on after the workspace's host ended under
+ * it: main gives back what was claimed before then once the next run is up
+ * (`draftsReader`), so the claim is made anew, stamped now.
+ */
+export const claimDraftAgainAtom = atom(
+  null,
+  (
+    _get,
+    set,
+    { chatId, id, words }: { chatId: ChatId; id: string; words: string },
+  ): Promise<void> =>
+    set(applyDraftOpsAtom, [
+      { id, type: "release" },
+      { at: Date.now(), chatId, id, type: "claim", words },
+    ]),
 );
 
 /**

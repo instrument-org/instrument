@@ -4,13 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isDataless, presenceOfSync } from "./dataless";
-import { pathWithin } from "./path-identity";
 import {
+  pathWithin,
   type ResolvedWorkspace,
   WorkspaceIdentitySchema,
   WORKSPACE_FORMAT_VERSION,
-  workspacePlaceConcern,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
+import { workspacePlaceConcern } from "./workspace-folder-check";
 
 /**
  * Why the resolved workspace is not opened, said back to the person in a
@@ -63,8 +63,8 @@ const RETRY_WAIT_MS = 200;
  * isn't; one whose record is there but can't be read is lost like any
  * other, which the launch refuses to start on (`setup-environment.ts`),
  * since a pinned run has no setup to find it again. One in the app's own data whose folder is there but holds no
- * workspace yet (1.x tasks, or settings 1.x left at userData's root to take
- * in) opens, for the migrations to make it one.
+ * workspace yet (one new there, or one with 1.x tasks or settings 1.x left
+ * at userData's root) opens.
  */
 export function inspectWorkspaceFolder({
   userDataDir,
@@ -226,8 +226,8 @@ function newerThanThis(
   try {
     identity = JSON.parse(raw);
   } catch {
-    // A damaged record says nothing of its format; the settings migration
-    // writes it again.
+    // A damaged record says nothing of its format; the launch writes it
+    // again.
     return undefined;
   }
   const parsed = WorkspaceIdentitySchema.safeParse(identity);

@@ -1,5 +1,4 @@
 import { fetchModel } from "@instrument-org/ai-gateway";
-import { alphabetical } from "radashi";
 
 import { publisher } from "../../rpc/publisher";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -9,12 +8,15 @@ import { truncateAtWordBoundary } from "../sanitize-model-text";
 import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
 import { updateSessionTitle } from "../update-session-title";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { nameChat } from "./chat-name";
 import { settleChatTitle } from "./chats";
 import { lastAssistantTextIn } from "./reply-excerpt";
 import { textForMessage } from "../text-for-message";
 import { type ChatId } from "../../schemas/chat-id";
+import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /** How much of the latest reply the title call reads. */
 const REPLY_MAX = 600;
@@ -53,19 +55,22 @@ const triedThrough = new Map<ChatId, string>();
 export async function retitleChat({
   id,
   keep = false,
+  models,
   sessionId,
+  workspace,
 }: {
   id: ChatId;
   keep?: boolean;
+  models: ModelAccess;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<string | undefined> {
   const messages = await ChatReads.transcript({ chatId: id, sessionId });
   if (messages.isErr()) {
     return undefined;
   }
-  const sorted = alphabetical(messages.value, (message) => message.id);
-  const root = sorted.find(isRoot);
-  const laterMessages = sorted
+  const root = messages.value.find(isRoot);
+  const laterMessages = messages.value
     .filter((message) => message !== root && isRoot(message))
     .slice(-LATER_MESSAGES)
     .map((message) =>
@@ -73,7 +78,7 @@ export async function retitleChat({
     );
   // Cut plainly: the note-shaped cut addresses the conversation, and this
   // reply is going to the title model.
-  const said = lastAssistantTextIn(sorted);
+  const said = lastAssistantTextIn(messages.value);
   const reply =
     said === undefined ? undefined : truncateAtWordBoundary(said, REPLY_MAX);
   if (!root || !reply) {
@@ -88,16 +93,15 @@ export async function retitleChat({
     keep && !isUntitledChatSessionTitle(session.value.title)
       ? session.value.title
       : undefined;
-  const workspaceConfig = getWorkspaceConfig();
-  const modelURI = await chatModelURI(id);
+  const modelURI = await chatModelURI(models, id);
   if (!modelURI) {
     return undefined;
   }
   const model = await fetchModel({
-    captureException: workspaceConfig.captureException,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    captureException: report,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI,
   });
   if (!model.ok) {
@@ -113,7 +117,8 @@ export async function retitleChat({
     message: root,
     model: model.value,
     reply,
-    workspaceConfig,
+    models,
+    workspace,
   });
   if (title.isErr()) {
     return undefined;
@@ -150,13 +155,16 @@ export async function retitleChat({
  * still working (a hand-off, a task's report while another runs) waits for
  * the one that settles it.
  */
-export function startChatRetitle(): void {
+export function startChatRetitle({
+  models,
+  workspace,
+}: WorkspaceServices): void {
   void (async () => {
     for await (const payload of publisher.subscribe("chat.settled")) {
       try {
-        await retitleOnSettle(payload);
+        await retitleOnSettle({ ...payload, models, workspace });
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();
@@ -175,10 +183,14 @@ function isRoot(
 
 async function retitleOnSettle({
   id,
+  models,
   sessionId,
+  workspace,
 }: {
   id: ChatId;
+  models: ModelAccess;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<void> {
   const chatId = id;
   const session = await ChatReads.session({ chatId, sessionId });
@@ -198,7 +210,13 @@ async function retitleOnSettle({
     }
     triedThrough.set(chatId, latest);
   }
-  const title = await retitleChat({ id: chatId, keep: true, sessionId });
+  const title = await retitleChat({
+    id: chatId,
+    keep: true,
+    models,
+    sessionId,
+    workspace,
+  });
   if (title === undefined) {
     // A placeholder is never settled: the person's next message may be the
     // one that says what the chat is about.
@@ -217,7 +235,5 @@ async function asksIn(
   sessionId: StoreId.Session,
 ): Promise<SessionMessage.UserWithParts[]> {
   const messages = await ChatReads.transcript({ chatId, sessionId });
-  return messages.isOk()
-    ? alphabetical(messages.value, (message) => message.id).filter(isRoot)
-    : [];
+  return messages.isOk() ? messages.value.filter(isRoot) : [];
 }

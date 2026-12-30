@@ -6,8 +6,9 @@
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
-// `isOnActiveSpace`, which AppKit answers at once, and `watchKeyValueStore`,
-// which calls back for as long as the app runs, returns a
+// `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and
+// `watchKeyValueStore` and `watchPresses`, which call back for as long as the
+// app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
@@ -18,14 +19,31 @@
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
 #include "../key-value-store/watch.h"
+#include <math.h>
 #include <node_api.h>
 #include <objc/message.h>
+#include <objc/runtime.h>
 #include <stdio.h>
+#include <sys/clonefile.h>
+#include <sys/fsgetpath.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
 typedef void (^Done)(NSDictionary *result);
 typedef void (^Work)(Done done);
+
+/// A value as JSON text the caller frees, or NULL for one JSON has no form for
+/// (a NaN, a date): NSJSONSerialization raises an exception on those, which
+/// ends the app, so everything this file writes goes through here.
+static char *jsonText(NSDictionary *value) {
+  if (value == nil || ![NSJSONSerialization isValidJSONObject:value]) {
+    return NULL;
+  }
+  NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+  return data == nil ? NULL : strndup(data.bytes, data.length);
+}
 
 /// Resolves the promise on the JS thread with the JSON the work produced.
 static void settle(napi_env env, napi_value js_callback, void *context, void *data) {
@@ -50,10 +68,14 @@ static napi_value answer(napi_env env, Work work) {
   napi_create_threadsafe_function(env, NULL, NULL, name, 0, 1, NULL, NULL, deferred, settle,
                                   &tsfn);
   work(^(NSDictionary *result) {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
-    NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
-                          : @"{\"error\":\"could not encode the answer\"}";
-    napi_call_threadsafe_function(tsfn, strdup(text.UTF8String), napi_tsfn_blocking);
+    char *text = jsonText(result) ?: strdup("{\"error\":\"could not encode the answer\"}");
+    // An answer that comes as the app quits finds the environment gone. The
+    // call then gives up this thread's hold itself, which can free `tsfn`, so
+    // releasing it as well would abort the process.
+    if (napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking) != napi_ok) {
+      free(text);
+      return;
+    }
     napi_release_threadsafe_function(tsfn, napi_tsfn_release);
   });
   return promise;
@@ -135,8 +157,8 @@ static napi_value bundleIdentifier(napi_env env, napi_callback_info info) {
 
 /// The call's string arguments, in order; nil for one that is not a string.
 static NSArray *stringArguments(napi_env env, napi_callback_info info, size_t count) {
-  napi_value argv[4];
-  size_t argc = count < 4 ? count : 4;
+  napi_value argv[5];
+  size_t argc = count < 5 ? count : 5;
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
   NSMutableArray *strings = [NSMutableArray array];
   for (size_t i = 0; i < argc; i++) {
@@ -621,6 +643,74 @@ static napi_value renameExclusive(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Takes the locked and hidden flags and the extended attributes off a clone,
+/// and dates it now, so it is what a copy of the bytes alone would be.
+static BOOL plainClone(const char *path, const struct stat *original) {
+  // First, since nothing else can change a locked file.
+  if (chflags(path, 0) != 0) {
+    return NO;
+  }
+  // A file's attributes can be removed only where it can be written.
+  mode_t mode = original->st_mode & 0777;
+  if (chmod(path, mode | S_IWUSR) != 0) {
+    return NO;
+  }
+  ssize_t size = listxattr(path, NULL, 0, 0);
+  if (size > 0) {
+    NSMutableData *names = [NSMutableData dataWithLength:(NSUInteger)size];
+    size = listxattr(path, names.mutableBytes, names.length, 0);
+    const char *list = names.bytes;
+    for (ssize_t at = 0; at < size; at += (ssize_t)strlen(list + at) + 1) {
+      // macOS keeps some to itself (com.apple.provenance), which stay.
+      removexattr(path, list + at, 0);
+    }
+  }
+  return chmod(path, mode) == 0 && utimes(path, NULL) == 0;
+}
+
+/// Clones a file to a name nothing is at (`clonefile`), sharing its bytes
+/// until one of the two changes, so it takes no longer for a large one. In
+/// this process, since a file dragged into the app is this process's to read.
+/// Refuses what is not a whole plain file here: a folder, one iCloud has not
+/// downloaded, and one the disk keeps compressed, whose bytes are in an
+/// attribute.
+static napi_value cloneFile(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *from = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *to = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (from == nil || to == nil) {
+      done(@{@"error" : @"two paths are required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      const char *source = from.fileSystemRepresentation;
+      const char *target = to.fileSystemRepresentation;
+      struct stat original;
+      if (stat(source, &original) != 0) {
+        done(@{@"error" : @(strerror(errno))});
+        return;
+      }
+      if (!S_ISREG(original.st_mode) || (original.st_flags & (SF_DATALESS | UF_COMPRESSED)) != 0) {
+        done(@{@"error" : @"not a file that can be cloned"});
+        return;
+      }
+      if (clonefile(source, target, 0) != 0) {
+        done(@{@"error" : @(strerror(errno))});
+        return;
+      }
+      if (!plainClone(target, &original)) {
+        int code = errno;
+        chflags(target, 0);
+        unlink(target);
+        done(@{@"error" : @(strerror(code))});
+        return;
+      }
+      done(@{@"cloned" : @YES});
+    });
+  });
+}
+
 /// Moves a thing to the Trash and says where it landed, which the app could
 /// not find by reading the Trash without Full Disk Access.
 static napi_value trashItem(napi_env env, napi_callback_info info) {
@@ -692,6 +782,29 @@ static napi_value caseSensitivity(napi_env env, napi_callback_info info) {
       return;
     }
     done(@{@"caseSensitive" : sensitive == 1 ? @YES : @NO});
+  });
+}
+
+/// Where the file with an id (its inode number) is now, on the disk a folder
+/// is on: a file keeps its id through a rename or a move on its disk.
+static napi_value pathOfFileId(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *folder = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *fileId = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (folder == nil || fileId == nil) {
+      done(@{@"error" : @"a folder and a file id are required"});
+      return;
+    }
+    struct statfs disk;
+    char path[PATH_MAX];
+    if (statfs(folder.fileSystemRepresentation, &disk) != 0 ||
+        fsgetpath(path, sizeof(path), &disk.f_fsid, strtoull(fileId.UTF8String, NULL, 10)) < 0) {
+      done(@{@"error" : @(strerror(errno))});
+      return;
+    }
+    NSString *found = [NSString stringWithUTF8String:path];
+    done(found != nil ? @{@"path" : found} : @{@"error" : @"the path is not text"});
   });
 }
 
@@ -943,6 +1056,78 @@ static napi_value isOnActiveSpace(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/// Where a click that brings a window forward goes no further (websites,
+/// chats, open dialogs): rectangles from the window's top left, in points.
+static char kWakeOnlyAreas;
+/// Chromium's own answer to `acceptsFirstMouse:`, with Electron's
+/// `acceptFirstMouse` read into it.
+static BOOL (*acceptsFirstMouse)(id, SEL, NSEvent *);
+/// The last click those areas kept, by its event's number.
+static NSInteger wakeOnlyEventNumber = -1;
+
+/// AppKit asks this of the view under a click on a window that is not in
+/// front, before it sends the click anywhere, and a NO leaves it at bringing
+/// the window forward: no press, drag or release follows. The window is already
+/// the main one by the time it asks, so `isMainWindow` says nothing here.
+static BOOL acceptsFirstMouseOutsideAreas(NSView *self, SEL command, NSEvent *event) {
+  NSWindow *window = self.window;
+  NSArray<NSValue *> *areas = objc_getAssociatedObject(window, &kWakeOnlyAreas);
+  if (event != nil && areas.count > 0) {
+    NSPoint point = event.locationInWindow;
+    point.y = NSHeight(window.contentView.frame) - point.y;
+    for (NSValue *area in areas) {
+      if (NSPointInRect(point, area.rectValue)) {
+        wakeOnlyEventNumber = event.eventNumber;
+        return NO;
+      }
+    }
+  }
+  return acceptsFirstMouse(self, command, event);
+}
+
+/// Takes those areas for a window, named by its window number, as x, y, width
+/// and height one after another. Answers whether clicks can be kept from them: false where Chromium's view goes by another name or the number
+/// names no window of the app.
+///
+/// On the JS thread, which is AppKit's main thread in Electron.
+static napi_value setWakeOnlyAreas(napi_env env, napi_callback_info info) {
+  napi_value argv[2];
+  size_t argc = 2;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  uint32_t length = 0;
+  BOOL hasArguments = argc == 2 && napi_get_value_int32(env, argv[0], &number) == napi_ok &&
+                      napi_get_array_length(env, argv[1], &length) == napi_ok;
+  NSWindow *window = hasArguments ? [NSApp windowWithWindowNumber:number] : nil;
+  if (acceptsFirstMouse == NULL) {
+    Class view = NSClassFromString(@"RenderWidgetHostViewCocoa");
+    Method method = class_getInstanceMethod(view, @selector(acceptsFirstMouse:));
+    if (method != NULL) {
+      acceptsFirstMouse = (BOOL (*)(id, SEL, NSEvent *))method_getImplementation(method);
+      // Added to the class itself where it only inherits the method, so no
+      // other view's answer changes.
+      class_replaceMethod(view, @selector(acceptsFirstMouse:), (IMP)acceptsFirstMouseOutsideAreas,
+                          method_getTypeEncoding(method));
+    }
+  }
+  if (window != nil) {
+    NSMutableArray<NSValue *> *areas = [NSMutableArray array];
+    for (uint32_t i = 0; i + 3 < length; i += 4) {
+      double sides[4] = {0};
+      for (uint32_t side = 0; side < 4; side++) {
+        napi_value value;
+        napi_get_element(env, argv[1], i + side, &value);
+        napi_get_value_double(env, value, &sides[side]);
+      }
+      [areas addObject:[NSValue valueWithRect:NSMakeRect(sides[0], sides[1], sides[2], sides[3])]];
+    }
+    objc_setAssociatedObject(window, &kWakeOnlyAreas, areas, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  napi_value result;
+  napi_get_boolean(env, window != nil && acceptsFirstMouse != NULL, &result);
+  return result;
+}
+
 /// Saves a notice to the person's own CloudKit database, which tells their
 /// phone: the record's name, then its fields as JSON.
 static napi_value saveNotice(napi_env env, napi_callback_info info) {
@@ -1023,14 +1208,120 @@ static napi_value watchKeyValueStore(napi_env env, napi_callback_info info) {
     // The watch alone never keeps the process running.
     napi_unref_threadsafe_function(env, tsfn);
     [observers addObject:InstrumentWatchKeyValueStore(^(NSString *kind, NSDictionary *values) {
-                 NSData *data =
-                     [NSJSONSerialization dataWithJSONObject:@{@"kind" : kind, @"values" : values}
-                                                     options:0
-                                                       error:nil];
-                 NSString *text = [[NSString alloc] initWithData:data
-                                                        encoding:NSUTF8StringEncoding];
-                 napi_call_threadsafe_function(tsfn, strdup(text.UTF8String), napi_tsfn_blocking);
+                 char *text = jsonText(@{@"kind" : kind, @"values" : values});
+                 if (text != NULL) {
+                   napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking);
+                 }
                })];
+  }
+  napi_value result;
+  napi_get_boolean(env, watches, &result);
+  return result;
+}
+
+/// Puts a notification in Notification Center from its id, the id of the
+/// chat whose notifications the system stacks together, its title, subtitle
+/// and body, as a passive one: macOS lists it with no banner and no sound,
+/// which no option of Electron's asks for.
+static napi_value postQuietNotification(napi_env env, napi_callback_info info) {
+  NSArray *arguments = stringArguments(env, info, 5);
+  return answer(env, ^(Done done) {
+    if (!inAppBundle() || arguments.count < 5) {
+      done(@{@"error" : @"expected the app itself, and a notification's five strings"});
+      return;
+    }
+    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+    content.threadIdentifier = arguments[1];
+    content.title = arguments[2];
+    content.subtitle = arguments[3];
+    content.body = arguments[4];
+    content.interruptionLevel = UNNotificationInterruptionLevelPassive;
+    [UNUserNotificationCenter.currentNotificationCenter
+        addNotificationRequest:[UNNotificationRequest requestWithIdentifier:arguments[0]
+                                                                    content:content
+                                                                    trigger:nil]
+         withCompletionHandler:^(NSError *error) {
+           done(error != nil ? @{@"error" : error.localizedDescription} : @{@"posted" : @YES});
+         }];
+  });
+}
+
+/// Removes the monitor as the JS environment goes, when the function it
+/// calls goes too.
+static void endPressWatch(napi_env env, void *data, void *hint) {
+  NSArray *monitors = CFBridgingRelease(data);
+  for (id monitor in monitors) {
+    [NSEvent removeMonitor:monitor];
+  }
+}
+
+/// Calls the function it is given with each press of the main button on a
+/// window of the app, as JSON text: when, the window's number, where in it from
+/// its top left in points, the view under it, and whether it only brought the
+/// window forward. The press goes on as it would have. Answers at once whether
+/// it watches.
+///
+/// Leaves out a press that is nowhere on the window, which no hand made: window
+/// switchers (AltTab, yabai, AutoRaise) send one, its place NaN or far away, to
+/// give a window the keyboard.
+static napi_value watchPresses(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  napi_valuetype type = napi_undefined;
+  if (argc > 0) {
+    napi_typeof(env, argv[0], &type);
+  }
+  BOOL watches = type == napi_function;
+  if (watches) {
+    NSMutableArray *monitors = [NSMutableArray array];
+    napi_value name;
+    napi_create_string_utf8(env, "instrument-mac-presses", NAPI_AUTO_LENGTH, &name);
+    napi_threadsafe_function tsfn;
+    napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1,
+                                    (void *)CFBridgingRetain(monitors), endPressWatch, NULL, tell,
+                                    &tsfn);
+    // The watch alone never keeps the process running.
+    napi_unref_threadsafe_function(env, tsfn);
+    id monitor = [NSEvent
+        addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
+                                     handler:^NSEvent *(NSEvent *event) {
+                                       NSWindow *window = event.window;
+                                       NSView *content = window.contentView;
+                                       if (content == nil) {
+                                         return event;
+                                       }
+                                       NSPoint point = event.locationInWindow;
+                                       NSRect bounds = {NSZeroPoint, window.frame.size};
+                                       if (!isfinite(point.x) || !isfinite(point.y) ||
+                                           !NSPointInRect(point, NSInsetRect(bounds, -1, -1))) {
+                                         return event;
+                                       }
+                                       NSView *view = [content.superview ?: content hitTest:point];
+                                       NSInteger number = event.eventNumber;
+                                       NSMutableDictionary *press = [@{
+                                         @"at" : @(floor(NSDate.date.timeIntervalSince1970 * 1000)),
+                                         @"windowNumber" : @(window.windowNumber),
+                                         @"x" : @(point.x),
+                                         @"y" : @(NSHeight(content.frame) - point.y),
+                                         @"view" : view != nil ? NSStringFromClass(view.class)
+                                                               : @"none",
+                                         @"isFront" : window.isKeyWindow ? @YES : @NO,
+                                       } mutableCopy];
+                                       // Told once AppKit has handled the press, which is when
+                                       // it asks `acceptsFirstMouse:`.
+                                       dispatch_async(dispatch_get_main_queue(), ^{
+                                         press[@"isWakeOnly"] =
+                                             number == wakeOnlyEventNumber ? @YES : @NO;
+                                         char *text = jsonText(press);
+                                         if (text != NULL) {
+                                           napi_call_threadsafe_function(tsfn, text,
+                                                                         napi_tsfn_nonblocking);
+                                         }
+                                       });
+                                       return event;
+                                     }];
+    [monitors addObject:monitor];
   }
   napi_value result;
   napi_get_boolean(env, watches, &result);
@@ -1055,21 +1346,26 @@ static const struct {
     {"isDataless", isDataless},
     {"downloadPercent", downloadPercent},
     {"isOnActiveSpace", isOnActiveSpace},
+    {"setWakeOnlyAreas", setWakeOnlyAreas},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},
     {"renameExclusive", renameExclusive},
+    {"cloneFile", cloneFile},
     {"caseSensitivity", caseSensitivity},
+    {"pathOfFileId", pathOfFileId},
     {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},
     {"recycleItem", recycleItem},
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
+    {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},
     {"watchKeyValueStore", watchKeyValueStore},
+    {"watchPresses", watchPresses},
 };
 
 NAPI_MODULE_INIT() {

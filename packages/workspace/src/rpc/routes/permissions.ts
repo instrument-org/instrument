@@ -5,8 +5,8 @@ import { z } from "zod";
 import { recordAction } from "../../lib/actions/log";
 import { keepAnswersOf } from "../../lib/actions/read";
 import { getCurrentDate } from "../../lib/get-current-date";
+import { composedPath } from "../../lib/host-path";
 import { PERMISSION_LEVEL_WORDS } from "../../lib/screen-words";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { homeDataLayout } from "../../lib/workspace-layout";
 import { nativeSandboxOff, type SandboxOff } from "../../lib/native-sandbox";
 import {
@@ -19,13 +19,15 @@ import {
 } from "../../lib/permissions/places";
 import {
   type PermissionSettings,
-  readPermissionSettings,
+  defaultPermissionSettings,
+  readablePermissionSettings,
   resetPermissionSettings,
   updatePermissionSettings,
 } from "../../lib/permissions/rules";
 import { appBundleId } from "../../lib/permissions/apps";
 import { cloudFolders as readCloudFolders } from "../../lib/permissions/cloud-folders";
 import {
+  type LocationPermissions,
   readLocationPermissions,
   setLocationLevel,
 } from "../../lib/permissions/location";
@@ -42,11 +44,14 @@ import {
   withFolderLevel,
 } from "../../lib/chat/drive-asks";
 import { macAppStatus, macosRefusedFolders } from "../../lib/permissions/macos";
+import { missingFolders as findMissingFolders } from "../../lib/permissions/missing-folders";
 import { allowThroughProtection } from "../../lib/permissions/windows-protection";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { base } from "../base";
 import { PermissionDecisionSchema } from "../../schemas/ask";
+import { appExecPath } from "../../lib/app-exec-path";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const PermissionsViewSchema = z.object({
   /**
@@ -94,6 +99,12 @@ const PermissionsViewSchema = z.object({
   /** Whether every chat may have the person's approximate location, asks first, or never does. */
   location: LevelSchema,
   /**
+   * Set while the settings can't be read, when chats use nothing they could
+   * close and only a reset helps; the rest of the view is then a new
+   * install's.
+   */
+  unread: z.literal(true).optional(),
+  /**
    * Whether every rule is still a new install's, in Settings and in every
    * chat and project, so there is nothing for a reset to undo.
    */
@@ -101,21 +112,25 @@ const PermissionsViewSchema = z.object({
 });
 
 async function view(
-  settings: PermissionSettings,
+  read: PermissionSettings | undefined,
+  { hasStarted }: { hasStarted: boolean },
 ): Promise<z.output<typeof PermissionsViewSchema>> {
+  const settings = read ?? defaultPermissionSettings();
   const home = os.homedir();
-  const location = await readLocationPermissions();
+  const location: LocationPermissions = read
+    ? await readLocationPermissions()
+    : { chats: {}, level: "ask" };
   const places = placePaths(home);
   return {
     alwaysOpen: {
       caches:
         places.find((place) => place.id === "appFiles")?.openUnlessClosed ?? [],
-      chats: getWorkspaceConfig().chatsDir,
+      chats: workspacePlaces().chatsDir,
       programs: process.platform === "win32" ? windowsProgramFolders(home) : [],
       workFolders: homeDataLayout(home).workDir,
     },
     apps: settings.apps,
-    sandboxOff: nativeSandboxOff(),
+    sandboxOff: nativeSandboxOff({ hasStarted }),
     folders: settings.folders,
     home,
     places: places.map((place) => ({
@@ -128,7 +143,9 @@ async function view(
     })),
     dangerouslyAllowEveryFolder: settings.dangerouslyAllowEveryFolder,
     location: location.level,
+    ...(read === undefined && { unread: true }),
     untouched:
+      read !== undefined &&
       location.level === "ask" &&
       Object.keys(location.chats).length === 0 &&
       settings.apps.length === 0 &&
@@ -152,7 +169,9 @@ const DID_OF_LEVEL = {
 /** Settings › Permissions as the page draws it. */
 const get = base
   .output(PermissionsViewSchema)
-  .handler(async () => view(await readPermissionSettings()));
+  .handler(async ({ context }) =>
+    view(await readablePermissionSettings(), context),
+  );
 
 /**
  * What macOS keeps the app out of among what the person allowed, for
@@ -167,7 +186,8 @@ const macos = base
     if (process.platform !== "darwin") {
       return { apps: [], folders: [] };
     }
-    const allowed = (await readPermissionSettings()).apps.filter(
+    const settings = await readablePermissionSettings();
+    const allowed = (settings?.apps ?? []).filter(
       (app) => app.level === "allow",
     );
     const refused = await Promise.all(
@@ -184,6 +204,21 @@ const macos = base
       folders: macosRefusedFolders(),
     };
   });
+
+/**
+ * The folders with a rule that are no longer at the path the rule names,
+ * for Settings to say beside them. On its own, so a slow disk holds up only
+ * this answer.
+ */
+const missingFolders = base
+  .output(z.array(z.string()))
+  .handler(async () =>
+    findMissingFolders(
+      ((await readablePermissionSettings())?.folders ?? []).map(
+        (folder) => folder.path,
+      ),
+    ),
+  );
 
 /** The cloud services' folders on this computer, for each service's app page to offer. */
 const cloudFolders = base
@@ -213,7 +248,7 @@ const setPlace = base
     }),
   )
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => ({
       ...settings,
       places: { ...settings.places, [input.id]: input.level },
@@ -227,14 +262,14 @@ const setPlace = base
         path,
       });
     }
-    return view(updated);
+    return view(updated, context);
   });
 
 /** Adds or changes a folder's own rule. */
 const setFolder = base
   .input(z.object({ level: LevelSchema, path: AbsolutePathSchema }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) =>
       withFolderLevel(settings, input.path, input.level),
     );
@@ -243,36 +278,41 @@ const setFolder = base
       kind: "permission",
       path: input.path,
     });
-    return view(updated);
+    return view(updated, context);
   });
 
 /** Removes a folder's rule, so it falls back to the rule around it. */
 const removeFolder = base
   .input(z.object({ path: AbsolutePathSchema }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => ({
       ...settings,
-      folders: settings.folders.filter((f) => f.path !== input.path),
+      folders: settings.folders.filter(
+        (f) => composedPath(f.path) !== composedPath(input.path),
+      ),
     }));
     recordAction({ did: "removed", kind: "permission", path: input.path });
-    return view(updated);
+    return view(updated, context);
   });
 
 /** Puts every rule back as a new install has it, in Settings and in every chat. */
-const reset = base.output(PermissionsViewSchema).handler(async () => {
-  // What the chats answered goes with their rules; History keeps it.
-  await keepAnswersOf(Object.keys((await readPermissionSettings()).chats));
-  const updated = await resetPermissionSettings();
-  recordAction({ did: "reset", kind: "permission" });
-  return view(updated);
-});
+const reset = base
+  .output(PermissionsViewSchema)
+  .handler(async ({ context }) => {
+    // What the chats answered goes with their rules; History keeps it.
+    const settings = await readablePermissionSettings();
+    await keepAnswersOf(Object.keys(settings?.chats ?? {}));
+    const updated = await resetPermissionSettings();
+    recordAction({ did: "reset", kind: "permission" });
+    return view(updated, context);
+  });
 
 /** "Use folders without asking": every Ask first becomes a yes. */
 const setDangerouslyAllowEveryFolder = base
   .input(z.object({ dangerouslyAllowEveryFolder: z.boolean() }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => ({
       ...settings,
       dangerouslyAllowEveryFolder: input.dangerouslyAllowEveryFolder,
@@ -282,14 +322,14 @@ const setDangerouslyAllowEveryFolder = base
       name: "Use folders without asking",
       value: input.dangerouslyAllowEveryFolder ? "On" : "Off",
     });
-    return view(updated);
+    return view(updated, context);
   });
 
 /** Adds or changes an app's own rule. */
 const setApp = base
   .input(z.object({ level: LevelSchema, name: z.string().trim().min(1) }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => {
       const others = settings.apps.filter(
         (app) => app.name.toLowerCase() !== input.name.toLowerCase(),
@@ -314,7 +354,7 @@ const setApp = base
       did: DID_OF_LEVEL[input.level],
       kind: "permission",
     });
-    return view(updated);
+    return view(updated, context);
   });
 
 /**
@@ -324,21 +364,21 @@ const setApp = base
 const setLocation = base
   .input(z.object({ level: LevelSchema }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     await setLocationLevel(input.level);
     recordAction({
       kind: "setting",
       name: "Approximate location",
       value: PERMISSION_LEVEL_WORDS[input.level],
     });
-    return view(await readPermissionSettings());
+    return view(await readablePermissionSettings(), context);
   });
 
 /** Removes an app's rule, so the agent asks about it again. */
 const removeApp = base
   .input(z.object({ name: z.string() }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => ({
       ...settings,
       apps: settings.apps.filter(
@@ -346,7 +386,7 @@ const removeApp = base
       ),
     }));
     recordAction({ app: input.name, did: "removed", kind: "permission" });
-    return view(updated);
+    return view(updated, context);
   });
 
 /**
@@ -379,7 +419,7 @@ const answer = base
       input.id,
       input.askId,
       input.decision,
-      context.workspaceRef,
+      context.services,
       input.home,
       input.never,
     );
@@ -396,7 +436,7 @@ const retry = base
   .input(z.object({ askId: z.string(), id: ChatIdSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await retryAsk(input.id, input.askId, context.workspaceRef);
+    await retryAsk(input.id, input.askId, context.services);
   });
 
 /**
@@ -420,10 +460,10 @@ const allowThroughProtectionRoute = base
       });
     }
     const outcome = await allowThroughProtection([
-      ...new Set([...(ask.programs ?? []), process.execPath]),
+      ...new Set([...(ask.programs ?? []), appExecPath()]),
     ]);
     if (outcome === "allowed") {
-      await retryAsk(input.id, input.askId, context.workspaceRef);
+      await retryAsk(input.id, input.askId, context.services);
     }
     return { outcome };
   });
@@ -451,7 +491,7 @@ const declineAll = base
     const picks = states.filter((state) => state.ask.kind === "pick");
     await Promise.all([
       ...asks.map(({ ask }) =>
-        answerAsk(input.id, ask.id, "declined", context.workspaceRef),
+        answerAsk(input.id, ask.id, "declined", context.services),
       ),
       ...picks.map(({ ask }) => dismissAsk(input.id, ask.id)),
     ]);
@@ -477,6 +517,7 @@ export const permissions = {
   declineAll,
   dismiss,
   macos,
+  missingFolders,
   retry,
   get,
   removeApp,

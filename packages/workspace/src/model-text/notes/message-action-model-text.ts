@@ -1,0 +1,126 @@
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { TOOL_NAMES } from "../../tools/name";
+import { MESSAGE_COMMAND } from "../commands/message-command";
+import { systemNote } from "./system-note";
+
+type Kind = SessionMessageDataPart.MessageSendDataPart["kind"];
+
+/** What the card is, as the note names it. */
+const WHAT: Record<Kind, string> = {
+  chat: "message",
+  comment: "comment",
+  email: "email",
+  other: "draft",
+  post: "post",
+  text: "text",
+};
+
+/** Where each kind goes from, and what its link is; a text has none. */
+function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
+  from: string;
+  link?: string;
+} {
+  const via = data.via?.trim() || undefined;
+  switch (data.kind) {
+    case "email": {
+      return {
+        from: "where they send mail (the Gmail or mail app they use), finding the address if the card names none",
+        link: "the email's or draft's address",
+      };
+    }
+    case "text": {
+      return {
+        from: `in ${via ?? "Messages"} on their computer, to the person the card names`,
+      };
+    }
+    case "chat": {
+      return {
+        from: via
+          ? `in ${via}, in its app or on its website`
+          : "in the app where they talk with the person the card names",
+        link: "the message's permalink",
+      };
+    }
+    case "post":
+    case "comment": {
+      return {
+        from: via
+          ? `on ${via}, where the card says it goes`
+          : "where the card says it goes",
+        link: `the ${WHAT[data.kind]}'s address`,
+      };
+    }
+    case "other": {
+      return {
+        from: via
+          ? `into ${via}, where the card says it goes`
+          : "where the card says it goes",
+        link: "the address of the page it went on",
+      };
+    }
+  }
+}
+
+/** What a button may leave undone or put off, said once whatever it is for. */
+const NOTHING_PAST_IT =
+  "nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does)";
+
+function cardOf({ card }: SessionMessageDataPart.MessageSendDataPart): string {
+  return `${card.partId}:${card.fence}`;
+}
+
+/** A message as its card showed it: who it goes to, then its words. */
+function shownWords(data: SessionMessageDataPart.MessageSendDataPart): string {
+  const head = [
+    data.to === undefined ? undefined : `To: ${data.to}`,
+    data.cc === undefined ? undefined : `Cc: ${data.cc}`,
+    data.bcc === undefined ? undefined : `Bcc: ${data.bcc}`,
+    data.via === undefined || data.kind === "email"
+      ? undefined
+      : `Via: ${data.via}`,
+    data.subject === undefined ? undefined : `Subject: ${data.subject}`,
+  ].filter((line) => line !== undefined);
+  return [...head, "", data.body, ""].join("\n");
+}
+
+/**
+ * The note on the message the person sent by pressing a button on a message
+ * card in a reply: the button's words, each message it is for as the card
+ * showed it, where that kind goes, and the command that marks a card once the
+ * agent has done what the button says.
+ */
+export function messageActionModelNote({
+  action,
+  messages,
+}: SessionMessageDataPart.MessageActionDataPart): string {
+  const [data] = messages;
+  if (data === undefined) {
+    return "";
+  }
+  const what = data.called ?? WHAT[data.kind];
+  const { from, link } = whereFrom(data);
+  const ask =
+    data.kind === "email"
+      ? ""
+      : ` If the card names no app and more than one could be where it goes, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
+  const isSet = messages.length > 1;
+  const mark = `${MESSAGE_COMMAND.name} done --card ${isSet ? "<its card>" : cardOf(data)} --as "<what came of it, such as Drafted or Sent>"`;
+  const run =
+    link === undefined
+      ? `\`${mark}\``
+      : `\`${mark} --link <${link}>\` (leave out --link when it has none)`;
+  if (isSet) {
+    return systemNote`
+      The user pressed "${action}" on your card of ${messages.length} messages. Do what that button says for these, in this order, and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
+      ${messages
+        .map((each) => `Card ${cardOf(each)}\n${shownWords(each)}`)
+        .join("\n")}
+      As each is done, run ${run}. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out.${ask}
+    `;
+  }
+  return systemNote`
+    The user pressed "${action}" on your ${what} card. Do what that button says and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
+    ${shownWords(data)}
+    Once that is done, run ${run}. If you can't do it, say why and don't run it.${ask}
+  `;
+}

@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { readJsonRecordSync } from "../json-record-file";
-import { permissionSettingsOf, permissionsFileIn } from "../permissions/rules";
+import { permissionSettingsOf } from "../permissions/rules";
+import { permissionsFileIn } from "../permissions/permissions-file";
 import { type WorkspacePlace } from "../synced-store/held-stores";
 import { hasProjectMarkers, readLegacyProjects } from "./legacy-projects";
 import { PROJECT_ID_FILE_NAME, PROJECTS_FOLDER_NAME } from "./project-file";

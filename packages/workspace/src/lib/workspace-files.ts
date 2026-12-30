@@ -2,8 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { type CloudService } from "../schemas/cloud-service";
+import { type HostFiles } from "./host-files";
 import { openOwnFileToRead } from "./own-file";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
+import { workspaceLayout } from "./workspace-layout";
+import { WorkspaceNotStartedError } from "./workspace-not-started-error";
 
 /**
  * The way to read the contents of a file under the workspace root.
@@ -12,8 +15,9 @@ import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
  * Dropbox, OneDrive), which can keep any file there by name only, with its
  * contents downloaded when something reads it. On macOS a read of such a
  * file does not fail: a synchronous one blocks its thread until the
- * download ends, and the workspace runs on the main thread. So every read
- * here goes through `fs.promises`, which waits on the thread pool instead.
+ * download ends, and the threads that read here serve many at once: the
+ * workspace host's every chat, main's every window. So every read here goes
+ * through `fs.promises`, which waits on the thread pool instead.
  *
  * A read waits for a file kept by name only. A caller whose next look picks
  * the file up, and so would rather pass over one, tells it first with
@@ -185,20 +189,56 @@ export function readWithin<T>(
 
 /**
  * How a file's presence is told: the service syncing the folder a path is in,
- * and whether a file is kept by name only. Main hands the computer's own to
- * the workspace (`WorkspaceConfig`); a test hands its own.
+ * and whether a file is kept by name only. Each process has the computer's
+ * own ({@link installFileChecks}); a test hands its own.
  */
 export type CloudFileChecks = {
   cloudServiceOf: (file: string) => CloudService | undefined;
   isDataless: (file: string, stats: fs.Stats) => boolean;
 };
 
-/** The workspace's checks where a config is set, else none of a synced folder and the block count. */
+/** What a process tells of the person's files by, and asks for a download with. */
+export type FileChecks = Pick<
+  HostFiles,
+  "cloudServiceOf" | "isDataless" | "isRefusedFile" | "requestDownload"
+>;
+
+let installed: FileChecks | undefined;
+
+/**
+ * Installs the checks every look at the person's files in this process goes
+ * by: main's own before it forks the workspace's host, and the host's
+ * (`HostFiles`) as its workspace starts. Answers a function that puts back
+ * the ones installed before, for a test that installs its own.
+ */
+export function installFileChecks(files: FileChecks): () => void {
+  const before = installed;
+  installed = files;
+  return () => {
+    installed = before;
+  };
+}
+
+/**
+ * This process's file checks. Throws before they are installed, when a file
+ * the app keeps closed (`isRefusedFile`) could not be told from another.
+ */
+export function fileChecks(): FileChecks {
+  if (!installed) {
+    throw new WorkspaceNotStartedError();
+  }
+  return installed;
+}
+
+/**
+ * This process's checks of where a file is; before they are installed, and
+ * for what they lack, no folder is a synced one and the block count tells.
+ */
 export function cloudFileChecksHere(): CloudFileChecks {
-  const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
   return {
-    cloudServiceOf: config?.cloudServiceOf ?? (() => undefined),
-    isDataless: config?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
+    cloudServiceOf: installed?.cloudServiceOf ?? (() => undefined),
+    isDataless:
+      installed?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
   };
 }
 
@@ -267,6 +307,34 @@ export function isOnItsWay(
   presence: FilePresence,
 ): presence is Extract<FilePresence, { kind: "in-cloud" | "not-arrived" }> {
   return presence.kind === "in-cloud" || presence.kind === "not-arrived";
+}
+
+/**
+ * Whether the workspace is at `rootDir`, told by its `workspace.json`: a file
+ * missing from a folder of the workspace's was taken away only where this
+ * answers true. Where the whole workspace is away (a disk unplugged, its
+ * folder moved), everything in it is missing the same way, and what the app
+ * made again at its old path since has none of what was there. The file is
+ * never read, which would wait on a cloud service that keeps it by name only.
+ */
+export async function isWorkspaceThere(rootDir: string): Promise<boolean> {
+  return filePresence(workspaceLayout(rootDir).identityFile).then(
+    isAtItsPath,
+    () => false,
+  );
+}
+
+/** {@link isWorkspaceThere} on the calling thread. */
+export function isWorkspaceThereSync(rootDir: string): boolean {
+  try {
+    return isAtItsPath(filePresenceSync(workspaceLayout(rootDir).identityFile));
+  } catch {
+    return false;
+  }
+}
+
+function isAtItsPath({ kind }: FilePresence): boolean {
+  return kind === "here" || kind === "in-cloud";
 }
 
 function presenceFrom(
@@ -417,9 +485,7 @@ const askedAt = new Map<string, { at: number; ino: number | undefined }>();
  * sends arrives where the last one was.
  */
 export function askForDownload(file: string): void {
-  const requestDownload = hasWorkspaceConfig()
-    ? getWorkspaceConfig().requestDownload
-    : undefined;
+  const requestDownload = installed?.requestDownload;
   const now = Date.now();
   // A stat never downloads a file.
   const ino = fs.statSync(file, { throwIfNoEntry: false })?.ino;
@@ -433,7 +499,7 @@ export function askForDownload(file: string): void {
   askedAt.set(file, { at: now, ino });
   requestDownload(file).catch((error: unknown) => {
     askedAt.delete(file);
-    getWorkspaceConfig().captureException(error);
+    report(error);
   });
 }
 

@@ -35,7 +35,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,6 +86,26 @@ export const CHECKOUT_KEY = createHash("sha256")
   .update(REPO_ROOT)
   .digest("hex")
   .slice(0, 16);
+
+/**
+ * The folders that can hold studio-drive's caches, one folder per checkout in
+ * each, and the one to use first. `STUDIO_DRIVE_CACHE_HOME` puts them on
+ * another volume while that folder exists; the user's cache folder has them
+ * otherwise, so an unplugged drive costs a rebuild and not the boot.
+ */
+export function driveCacheRoots() {
+  const usual =
+    process.env.LOCALAPPDATA ??
+    (process.platform === "darwin"
+      ? path.join(homedir(), "Library", "Caches")
+      : (process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache")));
+  const chosen = process.env.STUDIO_DRIVE_CACHE_HOME;
+  const homes = chosen && existsSync(chosen) ? [chosen, usual] : [usual];
+  return [...new Set(homes.map((home) => path.join(home, "instrument-studio-drive")))];
+}
+
+/** This checkout's folder in the caches. */
+export const CHECKOUT_CACHE = path.join(driveCacheRoots()[0], CHECKOUT_KEY);
 
 /**
  * A port derived from the checkout path and the workspace, so every worktree
@@ -1369,7 +1389,7 @@ export async function snapshotTree(cdp, { depth = 12, selector } = {}) {
  * state of the session machine is.
  *
  * Completion is the *absence* of a live agent, not an `agent.done` tag. The
- * workspace machine drops a session's ref when it finishes, so a turn that is
+ * workspace drops a session's ref when it finishes, so a turn that is
  * over reports not working -- which is also what one that has not started
  * reports. Hence `settleMs`: until it has been seen busy, idle has to hold
  * rather than count immediately, so a wait issued in the same breath as

@@ -1,4 +1,4 @@
-import { getBrowserSessionDir } from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { BrowserWindow, session, type Session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +24,7 @@ import { mayEnterFullScreen } from "./full-screen-policy";
 import { mayAskToShareScreen } from "./media-capture-policy";
 import { dropScreenSharesOnLeave, shareScreensFrom } from "./screen-share";
 import { attachGuestInteractions } from "./guest-interactions";
-import { guests } from "./guest-registry";
+import { guests, hostOfGuest } from "./guest-registry";
 import { noteHumanCheckResponse } from "./human-check";
 import { log } from "./log";
 import {
@@ -35,9 +35,11 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForCommandMenuTaken } from "./command-menu-in-page";
 import { listenForUnusedPageChords } from "./unused-page-chords";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
+import { listenForPlayers, watchPlayer } from "./now-playing";
 import { watchPageMedia } from "./page-media";
 import { watchBusyPage } from "./busy-pages";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
@@ -107,6 +109,7 @@ export function configureGuestSession(profileDir: string): Session {
     (record) => {
       pageIdentities.follow(record.contents);
       watchPageMedia(record);
+      watchPlayer(record);
       watchBusyPage(record);
       dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
@@ -192,14 +195,12 @@ export function configureGuestSession(profileDir: string): Session {
       }
       if (permission === "fullscreen") {
         const record = guests.get(wc.id);
-        const host = wc.hostWebContents;
+        const host = hostOfGuest(wc);
         const asked = {
           record,
           shown: record?.entry?.shown ?? false,
           windowFocused:
-            !!host &&
-            !host.isDestroyed() &&
-            !!BrowserWindow.fromWebContents(host)?.isFocused(),
+            !!host && !!BrowserWindow.fromWebContents(host)?.isFocused(),
         };
         const allowed = mayEnterFullScreen(asked);
         log.info(
@@ -212,14 +213,12 @@ export function configureGuestSession(profileDir: string): Session {
       // (`screen-share.ts`) asks which once this lets the page ask at all.
       if (permission === "display-capture") {
         const record = guests.get(wc.id);
-        const host = wc.hostWebContents;
+        const host = hostOfGuest(wc);
         const asked = {
           record,
           shown: record?.entry?.shown ?? false,
           windowFocused:
-            !!host &&
-            !host.isDestroyed() &&
-            !!BrowserWindow.fromWebContents(host)?.isFocused(),
+            !!host && !!BrowserWindow.fromWebContents(host)?.isFocused(),
         };
         const allowed = mayAskToShareScreen(asked);
         log.info(
@@ -238,7 +237,7 @@ export function configureGuestSession(profileDir: string): Session {
       const externalURL =
         "externalURL" in details ? (details.externalURL ?? "") : "";
       const record = guests.get(wc.id);
-      const windowInputAt = lastWindowInputAt(wc.hostWebContents?.id);
+      const windowInputAt = lastWindowInputAt(hostOfGuest(wc)?.id);
       if (!mayOpenInAnotherApp(record, windowInputAt)) {
         const now = Date.now();
         log.info(
@@ -292,7 +291,9 @@ export function configureGuestSession(profileDir: string): Session {
   listenForPageCapture();
   listenForPageEdits();
   listenForUnusedPageChords();
+  listenForCommandMenuTaken();
   listenForPictureInPicture();
+  listenForPlayers();
   listenForPageSize();
   const preferences = getWorkspacePreferences();
   if (preferences.get("searchEngine") === "google") {
@@ -321,7 +322,7 @@ export async function sessionCookiesRestored(): Promise<void> {
  * before anything answers.
  */
 export function startBrowserExtensions(): void {
-  const profileDir = getBrowserSessionDir();
+  const profileDir = browserSessionDir();
   enableBrowserExtensions(
     configureGuestSession(profileDir),
     extensionsDirOf(profileDir),

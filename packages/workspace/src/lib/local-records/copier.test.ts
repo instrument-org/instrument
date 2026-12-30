@@ -1,6 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { DatabaseSync } from "node:sqlite";
 import ms from "ms";
@@ -9,11 +17,18 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { purgeChat } from "../../test/helpers/chat-marks";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { openWorkspaceDb } from "../workspace-db";
+import { settingsFileName } from "../records/file-names";
+import { foldChatInFolder } from "../records/fold-folder";
 import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { syncedLine } from "../synced-store/synced-record";
-import { type Copier, type CopierOptions, runCopier } from "./copier";
+import {
+  type Copier,
+  type CopierOptions,
+  requestDownload,
+  runCopier,
+} from "./copier";
 import { type CopierConnection, CopierClient } from "./copier-client";
 import {
   channelPair,
@@ -166,6 +181,7 @@ function otherComputer(device = DEVICE_B) {
     layout: chatsLayout({
       arrivingDir: layout.arrivingDir,
       chatsDir: layout.chatsDir,
+      removingDir: layout.removingDir,
       trashedDir: layout.trashedDir,
     }),
     localDir: layout.chatsDir,
@@ -211,6 +227,44 @@ describe("the copier's messages", () => {
       expect(ToCopierSchema.safeParse(garbage).success).toBe(false);
       expect(FromCopierSchema.safeParse(garbage).success).toBe(false);
     }
+  });
+});
+
+describe("requesting a download", () => {
+  it("requests a file again that came and changed again before it was seen here", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const file = path.join(dir.path, "log.jsonl");
+    write(file, "one\n");
+    let isHere = false;
+    const request = vi.fn(() => {
+      isHere = request.mock.calls.length > 1;
+      return Promise.resolve();
+    });
+    // What the first request brings changes again between the first stat and
+    // the next: written as the first is read, since the stats are real while
+    // the clock is not.
+    const isKept = vi.fn(() => {
+      if (isKept.mock.calls.length === 1) {
+        write(file, "one\ntwo\n");
+      }
+      return !isHere;
+    });
+    let isDone = false;
+    const downloading = requestDownload(
+      request,
+      isKept,
+    )(file).then(() => {
+      isDone = true;
+    });
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+      expect(isDone).toBe(true);
+    });
+    await downloading;
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -261,29 +315,6 @@ describe("the copier, through main's client", () => {
     expect(read(path.join(client.localDir, DEVICE_A, "bookmarks.jsonl"))).toBe(
       line,
     );
-  });
-
-  it("moves what an earlier build set aside in the workspace into the machine folder", async () => {
-    write(dataDir(".pre-chats", "task-records", "chat_a", "task.db"), "a");
-    write(dataDir(".pre-chats", "empty-tasks", "t", "settings.json"), "{}");
-    const evicted = dataDir(".pre-chats", "empty-tasks", "t", "settings.json");
-    const moved = path.join(
-      machineDir(),
-      "1.x-upgrade-leftovers",
-      "task-records",
-      "chat_a",
-      "task.db",
-    );
-    copierAndClient().evicted.add(evicted);
-
-    await vi.waitFor(() => {
-      expect(fs.existsSync(moved)).toBe(true);
-    });
-    expect(read(moved)).toBe("a");
-    await vi.waitFor(() => {
-      expect(fs.existsSync(dataDir(".pre-chats", "task-records"))).toBe(false);
-    });
-    expect(fs.existsSync(evicted)).toBe(true);
   });
 
   it("tells main of each device's log it took into a chat already here", async () => {
@@ -1218,6 +1249,64 @@ describe("the copier, through main's client", () => {
     );
   });
 
+  it("reads what was set before another device's trash and since once the chat is put back", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", theirs), theirLine);
+    const chatHere = path.join(local().chatsDir, CHAT);
+    const mine = path.join(chatHere, `${sessionId(1)}.${DEVICE_A}.jsonl`);
+    const settings = path.join(chatHere, settingsFileName(DEVICE_A));
+    const setting = {
+      device: DEVICE_A,
+      session: sessionId(1),
+      t: "set",
+    } as const;
+    write(mine, logLine(0));
+    write(
+      settings,
+      recordLine({
+        ...setting,
+        at: new Date(T0),
+        field: "title",
+        seq: 0,
+        value: { auto: false, text: "Which dishwasher" },
+      }),
+    );
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    // Starred here with no file of its settings there to go on from.
+    write(
+      settings,
+      recordLine({
+        ...setting,
+        at: new Date(T0 + 1000),
+        field: "starred",
+        seq: 0,
+        value: true,
+      }),
+    );
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    for (const folder of [chatHere, dataDir("chats", CHAT)]) {
+      const [chat] = (await foldChatInFolder(folder)).sessions;
+      expect({
+        starred: chat?.settings.starred?.value,
+        title: chat?.settings.title?.value.text,
+      }).toEqual({ starred: true, title: "Which dishwasher" });
+    }
+  });
+
   it("keeps a line main appends as a chat made again after another device's trash merges into what moved", async () => {
     const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
@@ -1714,6 +1803,25 @@ describe("a workspace folder that goes missing or is emptied", () => {
     },
   );
 
+  it("takes the chats another computer purged together as deleted, though they were most of them", async () => {
+    const { client, copier, look } = await inStep(4);
+    const gone = chatsNamed(3);
+    for (const chat of gone) {
+      await purgeChat(dataDir("devices"), ChatIdSchema.parse(chat));
+      fs.rmSync(dataDir("chats", chat), { recursive: true });
+    }
+    const held: string[] = [];
+    client.onHeldChats((chats) => {
+      held.push(...chats);
+    });
+    await look();
+    await vi.waitFor(() => {
+      expect(held.toSorted()).toEqual(gone);
+    });
+    expect((await copier()?.status())?.failed).toEqual([]);
+    expect(fs.existsSync(local().unlistedDir)).toBe(false);
+  });
+
   it("keeps the last chat where the folder is emptied of its record too", async () => {
     const { look } = await inStep(1);
     fs.rmSync(dataDir(), { recursive: true });
@@ -2010,6 +2118,92 @@ describe("a chat another computer purged", () => {
     await vi.waitFor(() => {
       expect(read(here(theirs))).toBe(theirLine + theirLine);
     });
+  });
+});
+
+describe("a chat being removed for good", () => {
+  const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
+  const own = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+  const theirLine = recordLine(
+    header(0, { device: DEVICE_B, id: sessionId(1) }),
+  );
+
+  /** A chat both computers wrote to, in step here and about to be removed, with this computer's purge of it written and not sent. */
+  async function removing(options?: CopierOptions) {
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", CHAT, own), logLine(0));
+    const started = copierAndClient(options);
+    await started.client.settled();
+    await purgeChat(local().devicesDir, ChatIdSchema.parse(CHAT), {}, DEVICE_A);
+    fs.mkdirSync(path.join(local().removingDir, CHAT), { recursive: true });
+    return started;
+  }
+
+  it("is gone from the workspace folder in the end where the copier ended as it went", async () => {
+    const { client, connects, crash } = await removing();
+    let isPurgeSent = false;
+    const { rm } = fs.promises;
+    vi.spyOn(fs.promises, "rm").mockImplementation(async (target, options) => {
+      if (target === dataDir("chats", CHAT)) {
+        vi.restoreAllMocks();
+        isPurgeSent = fs.existsSync(
+          dataDir("devices", DEVICE_A, "purged.jsonl"),
+        );
+        await rm(dataDir("chats", CHAT, own));
+        crash();
+        throw new Error("ended");
+      }
+      return rm(target, options);
+    });
+    await expect(client.removeForGood(CHAT)).rejects.toThrow();
+    // Before anything of the chat went, for the other computers.
+    expect(isPurgeSent).toBe(true);
+    expect(fs.existsSync(dataDir("chats", CHAT, theirs))).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(connects()).toBe(2);
+    });
+    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+  });
+
+  it("stays whole where the workspace folder has a line this computer had not read, or one not downloaded", async () => {
+    const { client, evicted } = await removing({
+      download: () => Promise.reject(new FolderHeldUpError("signed out")),
+    });
+    const newer = logLine(1).replace(DEVICE_A, DEVICE_B);
+    fs.appendFileSync(dataDir("chats", CHAT, theirs), newer);
+    evicted.add(dataDir("chats", CHAT, theirs));
+    expect(await client.removeForGood(CHAT)).toBe("later");
+    evicted.clear();
+    expect(await client.removeForGood(CHAT)).toBe("changed");
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine + newer);
+    expect(read(dataDir("chats", CHAT, own))).toBe(logLine(0));
+  });
+
+  it("waits while the workspace folder is missing or emptied, and goes once it is back", async () => {
+    const { client } = await removing();
+    // Its purge is sent already, so only the folder holds it up.
+    await client.settled();
+    const workspace = path.dirname(dataDir());
+    const away = path.join(dir.path, "elsewhere");
+    fs.renameSync(workspace, away);
+    expect(await client.removeForGood(CHAT)).toBe("later");
+    fs.mkdirSync(dataDir("chats"), { recursive: true });
+    expect(await client.removeForGood(CHAT)).toBe("later");
+
+    fs.rmSync(workspace, { recursive: true });
+    fs.renameSync(away, workspace);
+    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+  });
+
+  it("goes where another computer purged it and this one's own purges are half a line a crash left", async () => {
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client } = copierAndClient();
+    await client.settled();
+    write(path.join(local().devicesDir, DEVICE_A, "purged.jsonl"), '{"t":"s');
+    expect(await client.removeForGood(CHAT)).toBe("gone");
   });
 });
 

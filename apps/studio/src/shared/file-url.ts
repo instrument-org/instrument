@@ -50,3 +50,33 @@ export function hostPathOfFileUrl(url: string | undefined): string | undefined {
   }
   return pathname;
 }
+
+/**
+ * A path or a `file://` address with what it names put where `where` says
+ * that is now: a folder's separator at the end and an address's place in its
+ * page (`?frame=2`, `#part`) are kept. One naming nothing `where` moves is
+ * answered as it was.
+ */
+export function movedHostAddress(
+  address: string,
+  where: (hostPath: string) => string,
+): string {
+  const isUrl = /^file:/i.test(address);
+  const hostPath = isUrl ? hostPathOfFileUrl(address) : address;
+  if (hostPath === undefined) {
+    return address;
+  }
+  const bare = hostPath.replace(
+    isWindowsPath(hostPath) ? /[/\\]+$/ : /\/+$/,
+    "",
+  );
+  const moved = bare === "" ? bare : where(bare);
+  if (moved === bare) {
+    return address;
+  }
+  if (!isUrl) {
+    return `${moved}${hostPath.slice(bare.length)}`;
+  }
+  const { hash, search } = new URL(address);
+  return `${fileUrlOf(moved)}${bare === hostPath ? "" : "/"}${search}${hash}`;
+}

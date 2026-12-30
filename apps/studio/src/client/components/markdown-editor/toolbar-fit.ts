@@ -82,6 +82,10 @@ export function fitSlashMenu(
     const left = Math.max(scroller?.left ?? 0, 0) + EDGE_PAD;
     const right =
       Math.min(scroller?.right ?? Infinity, view.clientWidth) - EDGE_PAD;
+    // Crepe draws the list, so its fade is put on here.
+    if (!groups.classList.contains("scroll-fade-y")) {
+      groups.classList.add("scroll-fade-y");
+    }
     const line = lineBox();
     // The menu's height with its whole list showing, and with
     // the list's own cap from Crepe's stylesheet rather than the one set here.

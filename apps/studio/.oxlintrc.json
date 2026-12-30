@@ -62,6 +62,14 @@
       }
     },
     {
+      // The main process and the shared code write notices, errors and dialogs
+      // a person reads too.
+      "files": ["src/electron-main/**", "src/shared/**"],
+      "rules": {
+        "studio/settled-terms": "error"
+      }
+    },
+    {
       // Files that list a menu's rows as data.
       "files": [
         "src/client/components/window/command-menu-commands.tsx",
@@ -131,17 +139,13 @@
             "src/client/lib/connect-copy.ts": 1,
             "src/client/lib/release-notes.ts": 1,
             "src/client/lib/transfer-items.ts": 1,
-            "src/electron-main/lib/apps.ts": 2,
             "src/electron-main/lib/claude-account.ts": 1,
             "src/electron-main/lib/extract-archive.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,
-            "src/electron-main/lib/grok-account.ts": 1,
-            "src/electron-main/lib/main-thread-stacks.ts": 1,
             "src/electron-main/lib/output-folder-icon-linux.ts": 1,
             "src/electron-main/lib/output-folder-icon.ts": 2,
             "src/electron-main/lib/report-redaction.ts": 1,
             "src/electron-main/lib/update.ts": 1,
-            "src/electron-main/lib/upgrade-workspace.ts": 1,
             "src/electron-main/rpc/routes/files.ts": 2,
             "src/shared/skill-sources.ts": 1
           }
@@ -151,53 +155,61 @@
         "studio/no-read-error-as-missing": [
           "error",
           {
-            // Reads from before the rule whose every error reads as a
-            // missing file. A count only falls: fix one by answering the
-            // default for ENOENT alone, or mark a best-effort read with a
-            // disable comment and its reason, then lower the file's count.
-            "src/electron-main/bookmarks/bookmark-store.ts": 1,
+            // Reads from before the rule whose every error reads as a missing
+            // file, and listings from before it covered them whose every
+            // error reads as an empty folder. A count only falls: fix one by
+            // answering the default for ENOENT alone, or mark a best-effort
+            // one with a disable comment and its reason, then lower the
+            // file's count.
             "src/electron-main/browser-import/chromium.ts": 1,
+            "src/electron-main/browser-import/discover.ts": 1,
+            "src/electron-main/browser-view/browser-sites.ts": 1,
             "src/electron-main/browser-view/extension-connection.ts": 1,
-            "src/electron-main/browser-view/extension-installs.ts": 1,
-            "src/electron-main/browser-view/leveldb-keys.ts": 1,
+            "src/electron-main/browser-view/extension-installs.ts": 4,
+            "src/electron-main/browser-view/leveldb-keys.ts": 2,
             "src/electron-main/browser-view/memory-level.ts": 1,
-            "src/electron-main/browser-view/page-guides.ts": 2,
-            "src/electron-main/browser-view/session-cookies.ts": 1,
-            "src/electron-main/browser-view/tab-session-storage.ts": 1,
+            "src/electron-main/browser-view/page-guides.ts": 4,
             "src/electron-main/drafts/draft-store.ts": 2,
-            "src/electron-main/drafts/new-tab-drafts.ts": 1,
+            "src/electron-main/getting-started/make-getting-started.ts": 1,
             "src/electron-main/lib/app-catalog.ts": 1,
             "src/electron-main/lib/app-protocol.ts": 5,
             "src/electron-main/lib/app-session.ts": 1,
+            "src/electron-main/lib/captures.ts": 2,
+            "src/electron-main/lib/claude-account.ts": 1,
+            "src/electron-main/lib/claude-code-download.ts": 2,
             "src/electron-main/lib/directory-icons.ts": 2,
             "src/electron-main/lib/download-mark.ts": 1,
             "src/electron-main/lib/drawing-pictures.ts": 1,
-            "src/electron-main/lib/file-journal.ts": 1,
+            "src/electron-main/lib/file-journal.ts": 3,
             "src/electron-main/lib/file-open-target/cache-store.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 2,
             "src/electron-main/lib/file-thumbnails.ts": 1,
-            "src/electron-main/lib/key-file.ts": 1,
+            "src/electron-main/lib/folder-size.ts": 2,
+            "src/electron-main/lib/folder-walk.ts": 1,
             "src/electron-main/lib/launch-overrides.ts": 1,
-            "src/electron-main/lib/machine-data-migration.ts": 1,
             "src/electron-main/lib/main-thread-freezes.ts": 1,
             "src/electron-main/lib/model-settings.ts": 1,
-            "src/electron-main/lib/problem-reports.ts": 1,
+            "src/electron-main/lib/problem-reports.ts": 2,
             "src/electron-main/lib/register-crash-diagnostics.ts": 1,
             "src/electron-main/lib/rendered-pictures.ts": 1,
-            "src/electron-main/lib/settings-migration.ts": 1,
+            "src/electron-main/lib/runtime-dir.ts": 1,
             "src/electron-main/lib/setup-bin-directory.ts": 1,
             "src/electron-main/lib/site-icons.ts": 2,
             "src/electron-main/lib/system-sidebar.ts": 1,
+            "src/electron-main/lib/tested-before.ts": 1,
             "src/electron-main/lib/update-bridge.ts": 2,
             "src/electron-main/lib/update.ts": 2,
             "src/electron-main/lib/updater-cache.ts": 1,
             "src/electron-main/lib/video-storyboard.ts": 2,
-            "src/electron-main/lib/workspace-move.ts": 3,
-            "src/electron-main/lib/workspaces.ts": 3,
+            "src/electron-main/lib/workspace-management.ts": 2,
+            "src/electron-main/lib/workspace-move.ts": 4,
             "src/electron-main/rpc/routes/files.ts": 1,
+            "src/electron-main/rpc/routes/mac.ts": 1,
+            "src/electron-main/rpc/routes/workspaces.ts": 1,
+            "src/electron-main/stores/workspace/kept-state.ts": 1,
             "src/electron-main/stores/workspace/session.ts": 1,
-            "src/electron-main/windows/tab-pictures.ts": 1,
-            "src/electron-main/windows/tab-groups-file.ts": 1
+            "src/electron-main/windows/tab-groups-file.ts": 2,
+            "src/electron-main/windows/tab-pictures.ts": 2
           }
         ],
         "studio/no-os-words": "error",
@@ -245,7 +257,6 @@
             "src/client/components/extend/file-thumbnail.browser.test.tsx": 1,
             "src/client/components/folder-row-card.browser.test.tsx": 1,
             "src/client/components/image-viewer.browser.test.tsx": 1,
-            "src/client/components/media-card-shell.browser.test.tsx": 1,
             "src/client/components/mermaid-diagram.browser.test.tsx": 4,
             "src/client/components/message-part/tool-choose.browser.test.tsx": 2,
             "src/client/components/message-part/tool-connect-app.test.tsx": 1,
@@ -342,19 +353,18 @@
             "src/client/components/captures/capture-store.ts": 1,
             "src/client/components/settings/claude-account-card.tsx": 1,
             "src/client/components/studio-modals/feedback-dialog.tsx": 1,
-            "src/client/components/window/app-tabs.ts": 2,
             "src/client/components/window/browser-extensions.tsx": 1,
             "src/client/components/window/browser-tabs.tsx": 3,
             "src/client/components/window/drag/use-drag-system.ts": 4,
             "src/client/components/window/page-capture-mark.tsx": 1,
             "src/client/components/window/recent-chat-groups.ts": 1,
             "src/client/components/window/tab-groups.ts": 1,
-            "src/client/components/window/use-openers.ts": 1,
+            "src/client/components/window/use-app-tabs.ts": 2,
             "src/client/components/window/use-sweep-restored-drafts.ts": 1,
             "src/client/hooks/use-connect.ts": 6,
             "src/client/hooks/use-dictation.ts": 1,
             "src/client/hooks/use-recent-files.ts": 1,
-            "src/client/lib/browser-pool.ts": 5,
+            "src/client/lib/browser-pool.ts": 3,
             "src/client/lib/network-status-forwarding.ts": 1,
             "src/client/lib/page-keyboard.ts": 2
           }
@@ -398,7 +408,6 @@
             "src/electron-main/drafts/draft-store.ts": 1,
             "src/electron-main/drafts/new-tab-drafts.ts": 2,
             "src/electron-main/lib/dev-file-logger.ts": 1,
-            "src/electron-main/lib/machine-cleanups.ts": 2,
             "src/electron-main/lib/workspace-management.ts": 3,
             "src/electron-main/rpc/routes/workspaces.ts": 1
           }
@@ -417,15 +426,8 @@
             // Launch only, before a window opens: migrations, the move of a
             // workspace's records, and the update's own Update.exe put back,
             // each read back by synchronous code.
-            "src/electron-main/lib/machine-data-migration.ts": 2,
-            "src/electron-main/lib/settings-migration.ts": 5,
             "src/electron-main/lib/update-velopack.ts": 5,
             "src/electron-main/lib/workspace-move.ts": 3,
-            // The workspaces registry, its lock and the open workspace's pid
-            // mark, a few bytes at launch and when a workspace is added,
-            // moved or picked, under a lock its synchronous callers hold; and
-            // a damaged registry or workspace.json kept beside the new one.
-            "src/electron-main/lib/workspaces.ts": 8,
             // The crash markers: at launch, as the system ends the session,
             // and on a throw in main, which may be the process's last.
             "src/electron-main/lib/register-crash-diagnostics.ts": 4,
@@ -465,8 +467,35 @@
       }
     },
     {
+      // The browser, and the channel a window reads a person's files through.
+      "files": [
+        "src/electron-main/browser-view/**",
+        "src/electron-main/lib/cloud-download.ts",
+        "src/electron-main/lib/computer-files.ts",
+        "src/electron-main/lib/file-thumbnails.ts",
+        "src/electron-main/lib/icloud-file.ts",
+        "src/electron-main/lib/listed-thumbnail.ts",
+        "src/electron-main/lib/picture-size.ts",
+        "src/electron-main/rpc/routes/files.ts"
+      ],
+      "rules": {
+        "studio/no-sync-file-check": [
+          "error",
+          {
+            // Checks from before the rule. A count only falls.
+            "src/electron-main/browser-view/browser-sites.ts": 1,
+            "src/electron-main/browser-view/downloads.ts": 1,
+            "src/electron-main/browser-view/extension-button-icon.ts": 1,
+            "src/electron-main/browser-view/history-store.ts": 1,
+            "src/electron-main/browser-view/local-file-policy.ts": 2
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/*.test.*"],
       "rules": {
+        "studio/no-sync-file-check": "off",
         "studio/no-sync-write": "off"
       }
     },
@@ -505,8 +534,6 @@
         // Tests, which never run in the app.
         "**/*.test.*",
         // Launch only: migrations and checks that run before any store opens.
-        "src/electron-main/lib/machine-data-migration.ts",
-        "src/electron-main/lib/settings-migration.ts",
         "src/electron-main/lib/workspace-move.ts",
         // Reads workspace.json only after isDataless says it is downloaded.
         "src/electron-main/lib/workspace-refusal.ts",
@@ -529,11 +556,6 @@
         "src/electron-main/stores/workspace/kept-state.ts",
         "src/electron-main/stores/workspace/session.ts",
         "src/electron-main/tray/tray.ts",
-        // Synchronous on purpose: readWorkspaceIdentity has about fifteen
-        // synchronous callers, mostly launch and move code, and the launch
-        // reads the open workspace's workspace.json first. The rest of its
-        // reads are pid files in the machine folder.
-        "src/electron-main/lib/workspaces.ts",
         // Reads the synced workspace, synchronously for now: readSetupFacts,
         // its one caller, is synchronous into setup. It reads the first 16 KB
         // of each chat's logs once per process, and stops at the first sign.
@@ -556,10 +578,6 @@
                 "name": "@instrument-org/merge-generators"
               },
               {
-                "message": "@instrument-org/workspace/electron cannot run on the client",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "@instrument-org/workspace/for-shim is not intended for the Studio",
                 "name": "@instrument-org/workspace/for-shim"
               },
@@ -574,6 +592,18 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspace",
+                  "Workspace",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
               {
                 "allowTypeImports": true,
                 "message": "Node's modules do not run in the window: the build makes each an empty object, which throws where it is used. Do it in the main process, behind an RPC route.",
@@ -623,10 +653,6 @@
                 "name": "@instrument-org/merge-generators"
               },
               {
-                "message": "@instrument-org/workspace/electron cannot run on the client",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "@instrument-org/workspace/for-shim is not intended for the Studio",
                 "name": "@instrument-org/workspace/for-shim"
               },
@@ -641,6 +667,29 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspace",
+                  "Workspace",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
+              {
+                "allowTypeImports": true,
+                "group": [
+                  "@instrument-org/workspace/*",
+                  "!@instrument-org/workspace/client",
+                  "!@instrument-org/workspace/report-outline",
+                  "!@instrument-org/workspace/browser-target-id",
+                  "!@instrument-org/workspace/package.json"
+                ],
+                "message": "This entry of @instrument-org/workspace is not meant for the window. Use @instrument-org/workspace/client; to allow another that imports no Node module, list it beside report-outline."
+              },
               {
                 "allowTypeImports": true,
                 "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
@@ -673,9 +722,8 @@
                 "name": "@instrument-org/ai-gateway/client"
               },
               {
-                "importNames": ["publisher", "workspacePublisher"],
-                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
-                "name": "@instrument-org/workspace/electron"
+                "message": "A test's harness: main reaches the workspace in its host process, through lib/workspace-host-client.ts.",
+                "name": "@instrument-org/workspace/host-run-in-this-process"
               },
               {
                 "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
@@ -687,6 +735,23 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process."
+              },
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspace",
+                  "Workspace",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
               {
                 "message": "Main can't import renderer code; move the pure logic into src/shared/ and import it from there.",
                 "regex": "^(@/client|(\\.\\./)+client)/[^?]*$"
@@ -726,11 +791,6 @@
                 "name": "@instrument-org/ai-gateway/client"
               },
               {
-                "importNames": ["publisher", "workspacePublisher"],
-                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
                 "name": "electron-store"
               },
@@ -740,6 +800,23 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process."
+              },
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspace",
+                  "Workspace",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
               {
                 "allowTypeImports": true,
                 "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
@@ -764,12 +841,27 @@
     // The phosphor root re-exports every icon module, and importing it
     // evaluates all of them: ~900ms per test file, since each gets its own
     // module registry. A subpath is a leaf. Type-only imports are erased, so
-    // they may point anywhere. Repeated in the overrides above, because an
-    // override's options replace these rather than merging with them.
+    // they may point anywhere. No file here imports what would run the
+    // workspace in its own process (its actor, its machine, its routers, or a
+    // client of them in process): it runs in its host process alone. Both are
+    // repeated in the overrides above, because an override's options replace
+    // these rather than merging with them.
     "no-restricted-imports": [
       "error",
       {
         "patterns": [
+          {
+            "group": ["@instrument-org/workspace/*"],
+            "importNames": [
+              "hostClientInProcess",
+              "hostRouter",
+              "mainClientInProcess",
+              "startWorkspace",
+              "Workspace",
+              "workspaceRouter"
+            ],
+            "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+          },
           {
             "allowTypeImports": true,
             "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",

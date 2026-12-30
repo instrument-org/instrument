@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /** How many histories are kept; the one kept longest ago goes first. */
 const HISTORIES_KEPT = 200;

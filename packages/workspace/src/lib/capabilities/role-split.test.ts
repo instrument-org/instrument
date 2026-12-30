@@ -7,6 +7,7 @@ import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { takeRoleRefusals } from "./role-refusals";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("role-split");
 
@@ -19,6 +20,7 @@ async function shell(role: "chat" | "task", command: string) {
   const bash = await createLocalBashEnv({
     chatId,
     role,
+    services: createMockServices(NO_APP),
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command);
@@ -46,7 +48,12 @@ describe("a task's instrument", () => {
   // What the note waking the chat says of the task's turn, beside its words.
   it("keeps what it refused a task for, by what the task called, until read", async () => {
     const sessionId = StoreId.newSessionId();
-    const bash = await createLocalBashEnv({ chatId, role: "task", sessionId });
+    const bash = await createLocalBashEnv({
+      chatId,
+      role: "task",
+      services: createMockServices(NO_APP),
+      sessionId,
+    });
     await bash.exec("instrument task new --name x <<'EOF'\nGo.\nEOF");
     await bash.exec("instrument memory save decaf <<'EOF'\nOnly decaf.\nEOF");
     await bash.exec("instrument memory list");

@@ -29,48 +29,54 @@ import { writeDeviceFile } from "../../lib/records/device-file";
 import { newDeviceId } from "../../lib/records/device-id";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId } from "../../schemas/chat-id";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { WorkspaceDirSchema } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { writeMessage } from "../../test/helpers/told-history";
 import { chats } from "./chats";
 import { permissions } from "./permissions";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
 }));
 
-const sent: {
-  type: string;
-  value: {
-    id?: string;
-    message?: SessionMessage.UserWithParts;
-    sessionId?: string;
-  };
-}[] = [];
+const apps = createMemoryAppsConfig();
+
+const sent: Extract<WorkspaceCall, { type: "addMessage" }>[] = [];
 
 const context = () => ({
-  workspaceConfig: getWorkspaceConfig(),
-  // A wake reads only `send`, which hands a session its note, so the cast
-  // spares the test a workspace machine.
-  workspaceRef: {
-    send: (event: (typeof sent)[number]) => {
-      sent.push(event);
-    },
-  } as unknown as WorkspaceActorRef,
+  hasStarted: true,
+  services: createMockServices({
+    models: NO_MODELS,
+    browser,
+    tabHost: {},
+    apps,
+    workspace: recordingWorkspace({
+      onCall: (event) => {
+        if (event.type === "addMessage") {
+          sent.push(event);
+        }
+      },
+    }),
+  }),
 });
 
 beforeEach(() => {
   sent.length = 0;
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(
       fs.mkdtempSync(path.join(os.tmpdir(), "answer-question-")),
     ),
@@ -209,7 +215,7 @@ it("takes a question down for the agent, marking its call and waking nobody", as
   const { askId, chatId, messageId, sessionId } = await chatAsking();
 
   expect(await withdrawQuestion(chatId, askId)).toBe("Which one?");
-  await driveAsks(chatId, context().workspaceRef);
+  await driveAsks(chatId, context().services);
 
   expect(await openAsks(chatId)).toEqual([]);
   const transcript = await ChatReads.transcript({
@@ -236,7 +242,7 @@ it("never takes down a question whose answer is not read yet", async () => {
   await expect(withdrawQuestion(chatId, askId)).rejects.toThrow(
     "The user already answered that question.",
   );
-  await driveAsks(chatId, context().workspaceRef);
+  await driveAsks(chatId, context().services);
   await vi.waitFor(() => {
     expect(
       sent
@@ -253,7 +259,7 @@ it("tells a wake about something else which questions are open, and not one held
       chatId,
       part: { data: { waitedFor: "image" }, type: "data-signedIn" },
       sessionId,
-      workspaceRef: context().workspaceRef,
+      services: context().services,
     });
   await wake();
   // A question the running turn asked leaves the first behind, and is not up.
@@ -338,7 +344,7 @@ it("records on the call that a reply written past the card answered it", async (
     { state: "done", text: "2", type: "text" },
   ]);
 
-  await driveAsks(chatId, context().workspaceRef);
+  await driveAsks(chatId, context().services);
 
   expect(await callOutput(chatId, sessionId, messageId, partId)).toEqual({
     asked: true,
@@ -352,7 +358,7 @@ it("leaves a call stopped past as it was, since no reply answered it", async () 
     await ChatWrites.stopped(chatId, sessionId, "person", new Date())
   )._unsafeUnwrap();
 
-  await driveAsks(chatId, context().workspaceRef);
+  await driveAsks(chatId, context().services);
 
   expect(await callOutput(chatId, sessionId, messageId, partId)).toEqual({
     asked: true,
@@ -365,7 +371,7 @@ it("closes a question the person wrote past, waking nobody, so no launch drives 
     { state: "done", text: "Tea, please.", type: "text" },
   ]);
 
-  await driveAsks(chatId, context().workspaceRef);
+  await driveAsks(chatId, context().services);
 
   const ask = (await ChatReads.asks({ chatId, sessionId }))
     ._unsafeUnwrap()
@@ -578,7 +584,7 @@ describe("questions asked in one turn", () => {
     ]);
     expect(await questionsOpen(chatId)).toEqual([]);
     // Driven again, as every record change does: nothing more wakes it.
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(chatId, context().services);
     expect(
       sent.filter(
         (event) => event.type === "addMessage" && event.value.id === chatId,
@@ -595,13 +601,13 @@ describe("questions asked in one turn", () => {
       given: { answer: { replies: [{ picked: ["Yes"] }] }, kind: "question" },
     });
 
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(chatId, context().services);
     expect(await questionsOpen(chatId)).toEqual([
       { answerable: false, held: true, question: "Which planet?" },
     ]);
 
     await releaseQuestions(chatId, sessionId);
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(chatId, context().services);
     expect(await questionsOpen(chatId)).toEqual([]);
     await vi.waitFor(async () => {
       expect(await answerNotes(chatId, sessionId)).toEqual([["Which planet?"]]);
@@ -622,7 +628,7 @@ describe("questions asked in one turn", () => {
     await writeMessage(chatId, sessionId, "user", [
       { state: "done", text: "Never mind, Saturn.", type: "text" },
     ]);
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(chatId, context().services);
 
     expect(await questionsOpen(chatId)).toEqual([]);
     expect(
@@ -678,7 +684,7 @@ describe("from another computer", () => {
     const device = newDeviceId();
     await writeDeviceFile({
       device,
-      devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+      devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
         .devicesDir,
       file: { name, platform: "darwin" },
     });
@@ -807,8 +813,8 @@ describe("from another computer", () => {
 
     await owner().catchUp(chatId);
     await Promise.all([
-      driveAsks(chatId, context().workspaceRef),
-      driveAsks(chatId, context().workspaceRef),
+      driveAsks(chatId, context().services),
+      driveAsks(chatId, context().services),
     ]);
 
     const woken = () =>

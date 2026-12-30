@@ -1,14 +1,11 @@
+import { type AppListItem as ListedApp } from "@instrument-org/workspace/client";
 import { keyTitle } from "@/client/components/window/app-connection-words";
-import { type RPCOutput } from "@/client/rpc/client";
 import {
   type ConnectAppResult,
   splitWay,
 } from "@instrument-org/workspace/client";
-import { unique } from "radashi";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
-
-type ListedApp = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * What a card calls a further connection of an app the person has already, a
@@ -31,9 +28,4 @@ export function furtherWords(
   }
   const key = `${row.name} ${app === undefined ? "key" : keyTitle(app, { isInSentence: true })}`;
   return { added: `Added your ${key}`, ask: `Add your ${key}`, row: key };
-}
-
-/** The apps some rows are about, each once, however many of its connections have a row. */
-export function appNamesOf(rows: readonly { name: string }[]): string[] {
-  return unique(rows.map(({ name }) => name));
 }

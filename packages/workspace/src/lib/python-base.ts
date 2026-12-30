@@ -16,6 +16,7 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "./native-env";
+import { programEnv } from "./program-search-path";
 import {
   appNativeReach,
   launchNative,
@@ -36,7 +37,7 @@ import {
   venvSitePackages,
 } from "./uv";
 import { replaceFileIn, writeRuntimeFile } from "./capabilities/runtime-file";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The packages `PYTHON_BASE_SPEC` asks for, by the name a script imports or
@@ -156,7 +157,7 @@ type PythonBaseState = z.output<typeof StateSchema>;
 type PythonBaseFailure = { exitCode: number; output: string };
 
 function baseRoot(): string {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).pythonBase;
+  return runtimeLayout(workspacePlaces().runtimeDir).pythonBase;
 }
 
 function hashOf(parts: readonly string[]): string {
@@ -437,10 +438,7 @@ function runAppUv(
         ...inheritedEnv(),
         // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
         // `pip` is held to, and pnpm's `minimumReleaseAge`.
-        ...uvToolsEnvFor(
-          getWorkspaceConfig().runtimeDir,
-          new Date(options.now),
-        ),
+        ...uvToolsEnvFor(workspacePlaces().runtimeDir, new Date(options.now)),
         UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
         UV_PYTHON_DOWNLOADS: "never",
       }),
@@ -567,7 +565,7 @@ async function importEverything(
       appNativeReach([temp]),
     );
     const env = {
-      ...inheritedEnv(process.env, spawned),
+      ...inheritedEnv(programEnv(), spawned),
       MPLBACKEND: "Agg",
       TMPDIR: temp,
     };

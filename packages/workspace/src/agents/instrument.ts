@@ -29,7 +29,7 @@ import { currentEnvironment } from "../lib/environment";
 import { runningModelText } from "../model-text/notes/model-change-model-text";
 import { TypedError } from "../lib/errors";
 import { getCurrentDate } from "../lib/get-current-date";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
 import {
   beginBookmarkChangeTracking,
   consumeBookmarkChanges,
@@ -99,13 +99,14 @@ export const instrumentAgent = setupAgent({
     "OfferFeedback",
     "PickFiles",
     "ReadFile",
+    "SendToUser",
     "WebFetch",
     "WebSearch",
     "WriteFile",
   ]),
   name: "instrument",
 }).create(({ name }) => ({
-  getMessages: async ({ sessionId, chatId, model }) => {
+  getMessages: async ({ sessionId, chatId, model }, services) => {
     const now = getCurrentDate();
 
     const systemMessage = createSystemMessage({
@@ -124,14 +125,17 @@ export const instrumentAgent = setupAgent({
           })
         : NO_FOLDERS_TEXT;
 
-    const environment = await currentEnvironment(chatId);
+    const environment = await currentEnvironment({
+      models: services.models,
+      services,
+    });
     const userMessage = createContextMessage({
       agentName: name,
       environment,
       now,
       sessionId,
       told: {
-        apps: await currentChatApps(),
+        apps: await currentChatApps(services.apps),
         folders: await grantedFolders(chatId),
         skills: await currentSkills(),
       },
@@ -141,25 +145,31 @@ export const instrumentAgent = setupAgent({
           network: networkText(),
         }),
         runningModelText(model),
-        await getUserText(),
+        await getUserText(services.models),
         pythonBaseText(),
         foldersText,
-        await buildAppsContextText(),
-        await buildAvailableSkillsContext(),
+        await buildAppsContextText({
+          apps: services.apps,
+          models: services.models,
+        }),
+        await buildAvailableSkillsContext(services.preferences),
       ],
     });
 
     return [systemMessage, userMessage];
   },
-  onFinish: async ({ parentMessageId, sessionId, chatId }) => {
+  onFinish: async ({ parentMessageId, sessionId, chatId }, services) => {
     const chatChanges = consumeChatChanges({ id: chatId, sessionId });
     const settingChanges = consumeSettingChanges({ id: chatId, sessionId });
     const bookmarkChanges = consumeBookmarkChanges({ id: chatId, sessionId });
-    const changes = await consumeSetupChanges({ id: chatId, sessionId });
+    const changes = await consumeSetupChanges(services.apps, {
+      id: chatId,
+      sessionId,
+    });
     // What a stopped, failed or step-limited turn kept before changing a
     // file, which it never reached `shouldContinue` to record.
     await keepHeldOfChanged({ chatId, sessionId }).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error, { area: "file-versions" });
+      report(error, { area: "file-versions" });
     });
     const { files: originals, made } = takeOriginals(sessionId);
     if (
@@ -193,7 +203,7 @@ export const instrumentAgent = setupAgent({
           originals,
           sessionId,
         }).catch((error: unknown) => {
-          getWorkspaceConfig().captureException(error, {
+          report(error, {
             area: "file-versions",
           });
         });
@@ -250,9 +260,10 @@ export const instrumentAgent = setupAgent({
 
       // Told through this part, so the next message's notes do not repeat it.
       const apps = await appsToldByTurn({
-        names: changes
-          .filter((change) => change.kind === "app")
-          .map((change) => change.name),
+        apps: services.apps,
+        slugs: changes.flatMap(({ id, kind }) =>
+          kind === "app" && id !== undefined ? [id] : [],
+        ),
         told: lastToldApps(yield* ChatReads.history({ chatId, sessionId })),
       });
       const memory = await memoryToldByTurn(changes);
@@ -284,7 +295,7 @@ export const instrumentAgent = setupAgent({
       return ok(undefined);
     });
     if (result.isErr()) {
-      getWorkspaceConfig().captureException(result.error);
+      report(result.error);
     }
   },
   onStart: async ({ sessionId, chatId }) => {
@@ -295,31 +306,35 @@ export const instrumentAgent = setupAgent({
     beginTurnFileVersions(sessionId, keptReader(chatId));
     await holdFilesChangedBeforeTurn({ chatId, sessionId }).catch(
       (error: unknown) => {
-        getWorkspaceConfig().captureException(error, { area: "file-versions" });
+        report(error, { area: "file-versions" });
       },
     );
   },
   // A reply whose links open nothing gets one step more to correct them. A
   // turn that ends keeps a version of each file its reply handed over, the page of each tab
   // it linked and the chat's tab group, before the session can start the next.
-  shouldContinue: async (options) => {
+  shouldContinue: async (options, { browser, tabHost }) => {
     const goesOn =
       (await shouldContinueAfterHandingOff(options)) ||
       (await endOfTurnNote(options)) !== undefined;
     if (!goesOn) {
       await keepTurnFileVersions(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, {
+        report(error, {
           area: "file-versions",
         });
       });
-      await keepTurnLinkedTabs(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, { area: "linked-tabs" });
-      });
-      await keepTurnEndLayout(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, {
-          area: "turn-end-layout",
-        });
-      });
+      await keepTurnLinkedTabs({ ...options, browser, tabHost }).catch(
+        (error: unknown) => {
+          report(error, { area: "linked-tabs" });
+        },
+      );
+      await keepTurnEndLayout({ ...options, tabHost }).catch(
+        (error: unknown) => {
+          report(error, {
+            area: "turn-end-layout",
+          });
+        },
+      );
     }
     return goesOn;
   },

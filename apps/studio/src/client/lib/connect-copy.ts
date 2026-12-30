@@ -1,7 +1,7 @@
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import { type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 
@@ -402,7 +402,7 @@ function outOfUsageLine(
 
 function readyLine(provider: ConnectProvider, modelName: string | undefined) {
   if (provider === "instrument") {
-    return `New chats can use ${APP_NAME}’s models.`;
+    return `New chats can use ${APP_NAME}’s AI models.`;
   }
   return modelName
     ? `New chats use ${modelName} from your subscription.`

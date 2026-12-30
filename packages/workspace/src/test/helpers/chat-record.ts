@@ -1,8 +1,6 @@
 import fs from "node:fs";
 
-import { chatFolderName } from "../../lib/chat-folder-name";
 import {
-  chatIdTaken,
   chatOfSession,
   forgetChatFolders,
   placeChat,
@@ -31,13 +29,7 @@ export async function chatFor(
   }
   const id =
     named ??
-    ChatIdSchema.parse(
-      chatFolderName({
-        date: new Date(2026, 8, 26),
-        isTaken: chatIdTaken,
-        title: `chat ${sessionId.slice(-6).toLowerCase()}`,
-      }),
-    );
+    ChatIdSchema.parse(`2026-09-26-chat-${sessionId.slice(-6).toLowerCase()}`);
   // Read again from disk, and let go of what the records held of a chat of
   // this name, so a name an earlier test's folder had is free and its
   // records are written in this test's folder.

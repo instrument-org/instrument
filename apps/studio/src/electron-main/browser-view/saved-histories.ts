@@ -1,11 +1,17 @@
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser-target-id";
+import { movedHostAddress } from "@/shared/file-url";
+import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
+import {
+  copyUnreadable,
+  removeUnreadableCopies,
+} from "@instrument-org/workspace/launch";
 import { noteStateWrite } from "../lib/state-writes";
 import { log } from "./log";
 
@@ -119,22 +125,22 @@ export function historyToSave(
   return { entries: pages, index: at, url: current.url };
 }
 
-/** The histories in a saved file's text, oldest first, each one that does not read left out. */
+/** The histories in a saved file's text, oldest first, each one that does not read left out; undefined for a text that is not a file of them. */
 export function readSavedHistories(
   text: string,
-): [BrowserTargetId, SavedHistory][] {
+): [BrowserTargetId, SavedHistory][] | undefined {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return [];
+    return undefined;
   }
   const list =
     typeof value === "object" && value !== null && HISTORIES_KEY in value
       ? value[HISTORIES_KEY]
       : undefined;
   if (!Array.isArray(list)) {
-    return [];
+    return undefined;
   }
   return list.flatMap((item: unknown) => {
     const parsed = SavedHistorySchema.safeParse(item);
@@ -170,6 +176,45 @@ export function savedHistoriesText(
   })}\n`;
 }
 
+/**
+ * Puts each file in the tabs' histories where `where` says it is now, in the
+ * file itself: run by a move at launch, before the first tab comes back. A
+ * page moved comes back without Chromium's state of it, which names its old
+ * address.
+ */
+export function rewriteSavedHistories(
+  browserDir: string,
+  where: (hostPath: string) => string,
+): string[] {
+  const file = path.join(browserDir, SAVED_HISTORIES_FILE);
+  let moved = 0;
+  // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(file, ({ [HISTORIES_KEY]: histories }) => {
+    if (!Array.isArray(histories)) {
+      return undefined;
+    }
+    const next = histories.map((item: unknown): unknown => {
+      const history = SavedHistorySchema.safeParse(item);
+      if (!history.success) {
+        return item;
+      }
+      const entries = history.data.entries.map((entry) => {
+        const url = movedHostAddress(entry.url, where);
+        if (url === entry.url) {
+          return entry;
+        }
+        moved += 1;
+        return { title: entry.title, url };
+      });
+      return { ...history.data, entries };
+    });
+    return moved === 0 ? undefined : { [HISTORIES_KEY]: next };
+  });
+  return moved === 0
+    ? []
+    : [`wrote ${moved.toString()} page(s) where they went in ${file}`];
+}
+
 /** How long after a page settles the histories are written, so a burst of navigation is one write. */
 const WRITE_DELAY_MS = 1000;
 
@@ -184,15 +229,25 @@ export const WRITES_APART_MS = 30_000;
 /**
  * The tabs' histories kept on this computer across launches, in the
  * workspace's browser folder. Read once, as the first tab comes back; written
- * a beat after a page settles, or `WRITES_APART_MS` after the last write, off the main thread and replaced by rename, so
- * a crash mid-write leaves the last whole file. `writeNow` writes at once,
- * for a quit. A file there that the read could not open (another program
- * holding it, a folder that refuses) is never written over, since what this
- * launch would write lacks every history in it.
+ * a beat after a page settles, or `WRITES_APART_MS` after the last write, off
+ * the main thread and replaced by rename, so a crash or a power loss
+ * mid-write leaves the last whole file. `writeNow` writes at once, for a
+ * quit. A file there that the read could not open
+ * (another program holding it, a folder that refuses) is never written over,
+ * since what this launch would write lacks every history in it. A damaged one
+ * is copied aside (`copyUnreadable`) before the first write over it, but where
+ * the person keeps no history, which takes the copies made before too.
  */
-export function createSavedHistories(fileOf: () => string) {
+export function createSavedHistories({
+  fileOf,
+  keepsHistory,
+}: {
+  fileOf: () => string;
+  keepsHistory: () => boolean;
+}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isUnread = false;
+  let isDamaged = false;
   let writes = 0;
   let temporaries = 0;
   let writtenAt = -Infinity;
@@ -200,13 +255,26 @@ export function createSavedHistories(fileOf: () => string) {
     temporaries += 1;
     return `${file}.${process.pid.toString()}.${temporaries.toString()}.tmp`;
   };
+  /** Sees to the copies of `file`, before a write replaces it. */
+  const copyDamaged = (file: string) => {
+    if (!keepsHistory()) {
+      removeUnreadableCopies(file);
+    } else if (isDamaged) {
+      log.warn(
+        `Kept the tabs' histories that would not read as ${String(copyUnreadable(file))}`,
+      );
+    }
+    isDamaged = false;
+  };
   return {
     read: (): [BrowserTargetId, SavedHistory][] => {
       try {
         // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is local disk, and the first tab to come back waits on it
         const text = fs.readFileSync(fileOf(), "utf8");
         isUnread = false;
-        return readSavedHistories(text);
+        const saved = readSavedHistories(text);
+        isDamaged = saved === undefined;
+        return saved ?? [];
       } catch (error) {
         isUnread = !(
           error instanceof Error &&
@@ -219,9 +287,9 @@ export function createSavedHistories(fileOf: () => string) {
         return [];
       }
     },
-    /** Writes what `histories` answers a beat from now, or once `WRITES_APART_MS` have passed since the last write; once for every call before then. */
+    /** Writes what `histories` answers a beat from now, or once `WRITES_APART_MS` have passed since the last write; once for every call before then, and nothing where it answers nothing. */
     writeLater: (
-      histories: () => Iterable<[BrowserTargetId, SavedHistory]>,
+      histories: () => Iterable<[BrowserTargetId, SavedHistory]> | undefined,
     ) => {
       if (isUnread) {
         return;
@@ -229,15 +297,20 @@ export function createSavedHistories(fileOf: () => string) {
       timer ??= setTimeout(
         () => {
           timer = undefined;
-          writtenAt = performance.now();
-          writes += 1;
-          const write = writes;
           void (async () => {
+            const saved = histories();
+            if (saved === undefined) {
+              return;
+            }
+            writtenAt = performance.now();
+            writes += 1;
+            const write = writes;
             const file = fileOf();
+            copyDamaged(file);
             const temporary = temporaryOf(file);
             await fs.promises.mkdir(path.dirname(file), { recursive: true });
-            const text = savedHistoriesText(histories());
-            await fs.promises.writeFile(temporary, text);
+            const text = savedHistoriesText(saved);
+            await fs.promises.writeFile(temporary, text, { flush: true });
             noteStateWrite("tab histories", Buffer.byteLength(text));
             if (write === writes) {
               fs.renameSync(temporary, file);
@@ -254,19 +327,25 @@ export function createSavedHistories(fileOf: () => string) {
         ),
       );
     },
-    writeNow: (histories: Iterable<[BrowserTargetId, SavedHistory]>) => {
+    /** Writes `histories` at once, or nothing where there is none to write. */
+    writeNow: (
+      histories: Iterable<[BrowserTargetId, SavedHistory]> | undefined,
+    ) => {
       clearTimeout(timer);
       timer = undefined;
       writes += 1;
-      if (isUnread) {
+      if (isUnread || histories === undefined) {
         return;
       }
       try {
         const file = fileOf();
+        copyDamaged(file);
         const temporary = temporaryOf(file);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         // oxlint-disable-next-line studio/no-sync-write -- the quit's last write, which has to land before the process exits
-        fs.writeFileSync(temporary, savedHistoriesText(histories));
+        fs.writeFileSync(temporary, savedHistoriesText(histories), {
+          flush: true,
+        });
         fs.renameSync(temporary, file);
       } catch (error) {
         log.warn(`Could not write the tabs' histories: ${String(error)}`);

@@ -13,9 +13,11 @@ import { mxcTestWorkFoldersDir } from "../test/helpers/mxc-test-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout } from "./workspace-layout";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 // What Studio's postinstall vendors: the uutils, so the text commands are
 // programs, and uv, which runs `python`.
@@ -44,6 +46,7 @@ const secret = randomUUID();
 const tag = `mxc-${process.pid}`;
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let work: string;
 let sibling: string;
 let otherWorkspace: string;
@@ -61,6 +64,7 @@ async function run(command: string, cwd?: string) {
         path: AbsolutePathSchema.parse(os.homedir()),
       },
     },
+    services,
     sessionId,
   });
   return bash.exec(cwd ? `cd '${shellPath(cwd)}' && ${command}` : command, {
@@ -81,13 +85,14 @@ beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mxc-work-"));
   const records = path.join(tmpDir, "chats", "2026-10-18-mxc-chat");
   await fs.mkdir(records, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(records));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(records),
+  ));
   const workFolders = mxcTestWorkFoldersDir();
   if (workFolders === undefined) {
     throw new Error("INSTRUMENT_TEST_MXC_EXEC is not set");
   }
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsDir: AbsolutePathSchema.parse(path.join(RESOURCES, "uutils")),
     uvBinPath: AbsolutePathSchema.parse(path.join(RESOURCES, "uv", "uv.exe")),
     workFoldersDir: AbsolutePathSchema.parse(workFolders),
@@ -112,7 +117,7 @@ beforeAll(async () => {
   appFile = path.join(homeDataLayout(os.homedir()).dataDir, `${tag}.json`);
   await fs.writeFile(appFile, secret);
   // The workspace's machine folder in the app's data, which the rules close.
-  await fs.mkdir(getWorkspaceConfig().workspaceMachineDir, { recursive: true });
+  await fs.mkdir(workspacePlaces().workspaceMachineDir, { recursive: true });
   await updatePermissionSettings((settings) => ({
     ...settings,
     folders: [
@@ -248,7 +253,7 @@ describe.runIf(held)("a chat's work folder under MXC", () => {
     [
       "list the app's data folder's machine folders",
       "fs.readdirSync(p)",
-      () => path.join(getWorkspaceConfig().userDataDir, "machine"),
+      () => path.join(workspacePlaces().userDataDir, "machine"),
     ],
   ])("refuses a program trying to %s", async (_name, call, target) => {
     const result = await run(nodeOn(call, target()), work);

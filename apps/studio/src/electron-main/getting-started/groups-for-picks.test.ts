@@ -7,13 +7,10 @@ const GROUPS = [
   { name: "Set up my apps", when: "toSetUp", words: "" },
   { name: "Tour", words: "" },
   { name: "Page", words: "" },
-  { name: "Watch", when: "scheduledChats", words: "" },
 ] as const;
 
-const namesFor = (toSetUp: string[], scheduledChats = false) =>
-  groupsForPicks({ scheduledChats, toSetUp }, GROUPS).map(
-    (group) => group.name,
-  );
+const namesFor = (toSetUp: string[]) =>
+  groupsForPicks({ toSetUp }, GROUPS).map((group) => group.name);
 
 describe("Getting started's groups for the picks", () => {
   it("makes only the groups that need no apps when nothing was picked", () => {
@@ -24,13 +21,9 @@ describe("Getting started's groups for the picks", () => {
     expect(namesFor(["figma"])).toEqual(["Set up my apps", "Tour", "Page"]);
   });
 
-  it("adds the scheduled group while scheduled chats are on", () => {
-    expect(namesFor([], true)).toEqual(["Tour", "Page", "Watch"]);
-  });
-
   it("makes every group the content has at once", () => {
-    expect(
-      groupsForPicks({ scheduledChats: true, toSetUp: ["gmail"] }),
-    ).toHaveLength(GETTING_STARTED.groups.length);
+    expect(groupsForPicks({ toSetUp: ["gmail"] })).toHaveLength(
+      GETTING_STARTED.groups.length,
+    );
   });
 });

@@ -30,7 +30,7 @@ The pool's two hand-backs are a backstop, not the cause: the look again after `S
 
 Main now sends a person's keys that reach a page off screen to the window and asks the window to take the keyboard back (`keys-for-window.ts`), so the two hand-backs can come out without the cause being found. Take them out one at a time, each checked on the macOS test VM with real keys and the window slowed (`studio-chrome-devtools`, "Ordering bugs") and with `tabs:drive --slow 10`, and after each, watch the beta logs: `keys for window passed on from a page off screen` lines should stay as rare as before.
 
-The `window.webContents.focus()` calls ahead of `commandWindow` in the chords of `menus/app-window.ts` (Search, Command Menu, Search Chats, the shortcut guide, Bookmarks, Bookmark All Tabs) and in `runGuestCommandMenuChord` were shown on the test VM not to take the keyboard from a page that has it: keys typed after the chord still reached the page. Before removing them, check whether any of them does something when no page has the keyboard (the window not frontmost, say).
+The `window.webContents.focus()` calls ahead of `commandWindow` in the chords of `menus/app-window.ts` (Search, Command Menu, Search Chats, the shortcut guide, Bookmarks, Bookmark All Tabs) were shown on the test VM not to take the keyboard from a page that has it: keys typed after the chord still reached the page. Before removing them, check whether any of them does something when no page has the keyboard (the window not frontmost, say).
 
 ## Result
 

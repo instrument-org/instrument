@@ -39,7 +39,7 @@ const read = (
 });
 
 async function setup(name = "layout-parts") {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse(name));
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
   /** Asks for the parts of a message and writes it, as a send or a wake does. */
   const send = async (given?: LayoutRead) => {

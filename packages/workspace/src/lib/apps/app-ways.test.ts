@@ -4,7 +4,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { newDeviceId } from "../records/device-id";
 import { type SyncedOp } from "../synced-store/synced-record";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { splitWay, waySlug } from "./app-ways";
 import { resetServedAppCatalog } from "./catalog";
 import {
@@ -34,7 +34,6 @@ import {
   writeAppSetup,
 } from "./store";
 
-const { apps } = getWorkspaceConfig();
 const NOTES = AppSlugSchema.parse("notes");
 const NOTES_API = waySlug("notes", "api");
 const TOOLS = {
@@ -59,7 +58,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
 });
@@ -201,7 +199,7 @@ describe("an app's further ways", () => {
     await settleRecordsCopies();
     const other = await appsStore({
       device: newDeviceId(),
-      rootDir: getWorkspaceConfig().rootDir,
+      rootDir: workspacePlaces().rootDir,
     });
     await other.apply([
       { key: "way/notes.team", t: "set", value: { setup: OTHER_SETUP } },
@@ -262,7 +260,7 @@ describe("an app's further ways", () => {
     const other = newDeviceId();
     const standing = { status: "connected", updatedAt: 1 };
     const signIns = async () => [
-      ...(await signInsElsewhere(getWorkspaceConfig().deviceId)).keys(),
+      ...(await signInsElsewhere(workspacePlaces().deviceId)).keys(),
     ];
     await connectWay();
     await connectWay(OTHER, AppManifestSchema.parse(OTHER_SETUP));

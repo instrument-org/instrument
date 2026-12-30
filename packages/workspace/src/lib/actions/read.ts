@@ -1,105 +1,64 @@
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
-import { readPermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { readablePermissionSettings } from "../permissions/rules";
+import { mayKeepHistory } from "../may-keep-history";
+import { type PersonData } from "../person-data";
 import { actionLog, recordAction } from "./log";
 import { type Action, type HistoryAction } from "./schema";
 
 /**
  * What the person did, as every reader takes it: the action log's lines
  * beside the pages and files the app's history keeps and the downloads its
- * download list keeps (`readPersonHistory` on the workspace's config), and
+ * download list keeps (`PersonData.readPersonHistory`), and
  * the permissions answered before the log kept them, which each chat's
  * grants and refusals in `permissions.json` keep.
  */
 
 type Range = { since: number; until: number };
 
-/** How close two openings of one page or file are to read as one, as the log takes a repeated line. */
-export const REPEAT_WINDOW_MS = 60_000;
+type PersonHistory = Pick<PersonData, "readPersonHistory">;
 
-/** What makes two history rows the same opening: the page, or the file and the app it opened in. */
-function sameness(action: HistoryAction): string {
-  switch (action.kind) {
-    case "page": {
-      return `page ${action.url}`;
-    }
-    case "open-with": {
-      return `open-with ${action.path} ${action.app ?? ""}`;
-    }
-    default: {
-      return `${action.kind} ${action.path}`;
-    }
-  }
-}
-
-/**
- * The history without its repeats, newest first in and out: a page or file
- * opened again within a minute of a later opening of it kept is that later
- * one. Whether a row stays depends only on the rows after it, so a longer
- * read keeps the same rows a shorter one did and a page boundary never moves.
- */
-function withoutRepeats(
-  newestFirst: readonly HistoryAction[],
-): HistoryAction[] {
-  const kept = new Map<string, number>();
-  return newestFirst.filter((action) => {
-    const key = sameness(action);
-    const at = Date.parse(action.at);
-    const later = kept.get(key);
-    if (later !== undefined && later - at < REPEAT_WINDOW_MS) {
-      return false;
-    }
-    kept.set(key, at);
-    return true;
-  });
-}
-
-/**
- * The pages and files the person opened and the files they downloaded from
- * `since` to `until`, newest
- * first and without repeats, at least `limit` of them when there are that
- * many: the history is read further each time its repeats leave it short.
- */
-function history(range: Range & { limit?: number }): HistoryAction[] {
-  const read = getWorkspaceConfig().readPersonHistory;
-  if (!read) {
-    return [];
-  }
-  if (range.limit === undefined) {
-    return withoutRepeats(read(range));
-  }
-  for (let limit = range.limit; ; limit *= 2) {
-    const raw = read({ ...range, limit });
-    const rows = withoutRepeats(raw);
-    if (rows.length >= range.limit || raw.length < limit) {
-      return rows.slice(0, range.limit);
-    }
-  }
+/** The pages and files the person opened and the files they downloaded in a range, as the app answers them; none where no app is behind the workspace. */
+async function history(
+  personData: PersonHistory,
+  range: Range & { limit: number },
+): Promise<HistoryAction[]> {
+  return (await personData.readPersonHistory?.(range)) ?? [];
 }
 
 type PageAction = Extract<HistoryAction, { kind: "page" }>;
 
-/** How many of History's newest rows `personPagesOn` reads at most. */
-export const SITE_HISTORY_LIMIT = 10_000;
+/**
+ * How many of History's newest rows a read takes at most when its caller
+ * names no other bound, since its range can reach back years.
+ */
+export const HISTORY_READ_LIMIT = 10_000;
 
 /**
  * The pages the person visited on a site, its host or any host under it
  * (`github.com` takes `gist.github.com`), newest first and without repeats,
  * at most `limit`: History is read further back each time what was read
- * holds fewer, never past its newest `SITE_HISTORY_LIMIT` rows.
+ * holds fewer, never past its newest `HISTORY_READ_LIMIT` rows.
  */
-export function personPagesOn(site: string, limit: number): PageAction[] {
+export async function personPagesOn(
+  personData: PersonHistory,
+  site: string,
+  limit: number,
+): Promise<PageAction[]> {
   const isOnSite = (url: string) => {
     const host = URL.parse(url)?.hostname;
     return host === site || (host?.endsWith(`.${site}`) ?? false);
   };
   for (
-    let read = Math.min(limit * 10, SITE_HISTORY_LIMIT);
+    let read = Math.min(limit * 10, HISTORY_READ_LIMIT);
     ;
-    read = Math.min(read * 2, SITE_HISTORY_LIMIT)
+    read = Math.min(read * 2, HISTORY_READ_LIMIT)
   ) {
-    const rows = history({ limit: read, since: 0, until: Date.now() });
+    const rows = await history(personData, {
+      limit: read,
+      since: 0,
+      until: Date.now(),
+    });
     const pages = rows.filter(
       (action): action is PageAction =>
         action.kind === "page" && isOnSite(action.url),
@@ -107,7 +66,7 @@ export function personPagesOn(site: string, limit: number): PageAction[] {
     if (
       pages.length >= limit ||
       rows.length < read ||
-      read === SITE_HISTORY_LIMIT
+      read === HISTORY_READ_LIMIT
     ) {
       return pages.slice(0, limit);
     }
@@ -142,7 +101,7 @@ async function answeredInChats({
   since,
   until,
 }: Range): Promise<PermissionAction[]> {
-  const { chats } = await readPermissionSettings();
+  const settings = await readablePermissionSettings();
   const answered: (Omit<PermissionAction, "title"> & { chat: string })[] = [];
   const add = (
     at: Date,
@@ -160,7 +119,9 @@ async function answeredInChats({
       });
     }
   };
-  for (const [chat, { appGrants, denials, grants }] of Object.entries(chats)) {
+  for (const [chat, { appGrants, denials, grants }] of Object.entries(
+    settings?.chats ?? {},
+  )) {
     for (const grant of grants) {
       if (grant.source === "card") {
         add(grant.grantedAt, chat, { did: "allowed", path: grant.path });
@@ -237,7 +198,7 @@ export async function recordAnswer(
  * reset), so its past stays in History.
  */
 export async function keepAnswersOf(chats: readonly string[]): Promise<void> {
-  if (getWorkspaceConfig().mayKeepHistory?.() === false) {
+  if (mayKeepHistory() !== true) {
     return;
   }
   const wanted = new Set(chats);
@@ -258,11 +219,19 @@ const oldestFirst = (a: Action, b: Action) =>
 const newestFirst = (a: Action, b: Action) =>
   Date.parse(b.at) - Date.parse(a.at);
 
-/** Everything the person did from `since` to `until` (now when absent), oldest first. */
+/**
+ * Everything the person did from `since` to `until` (now when absent),
+ * oldest first: all of the log, and the newest `limit` of the history's
+ * pages, files and downloads.
+ */
 export async function readActions({
+  limit = HISTORY_READ_LIMIT,
+  personData,
   since,
   until = Date.now(),
 }: {
+  limit?: number;
+  personData: PersonHistory;
   since: number;
   until?: number;
 }): Promise<Action[]> {
@@ -272,7 +241,7 @@ export async function readActions({
   ]);
   return [
     ...logged,
-    ...history({ since, until }),
+    ...(await history(personData, { limit, since, until })),
     ...withoutLogged(answered, logged),
   ].toSorted(oldestFirst);
 }
@@ -285,11 +254,13 @@ export async function readActions({
  */
 export async function readActionsNewestFirst({
   limit,
+  personData,
   since,
   skip,
   until,
 }: {
   limit: number;
+  personData: PersonHistory;
   since: number;
   skip: number;
   until: number;
@@ -300,7 +271,7 @@ export async function readActionsNewestFirst({
     answeredInChats({ since, until }),
   ]);
   // One past the reach says whether any is left beyond it.
-  const kept = history({ limit: reach + 1, since, until });
+  const kept = await history(personData, { limit: reach + 1, since, until });
   const merged = [
     ...logged.actions,
     ...kept,

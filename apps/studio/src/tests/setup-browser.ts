@@ -14,10 +14,16 @@ import { installFocusRing } from "@/client/lib/focus-ring";
 import { clearKeptState } from "@/client/lib/kept-state";
 import { watchScrollFades } from "@/client/lib/scroll-fades";
 import { watchOpenOverlays } from "@/client/lib/window-drag-overlays";
-import { afterEach, beforeAll } from "vitest";
+import { afterEach, beforeAll, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 import { installWindowStubs } from "./window-stubs";
+
+// The window's client for main alone is a part of its one client, so a test
+// that stands in for `rpcClient` stands in for it too.
+vi.mock("@/client/rpc/main-client", async () => ({
+  mainClient: (await import("@/client/rpc/client")).rpcClient,
+}));
 
 declare module "vitest/browser" {
   interface BrowserCommands {

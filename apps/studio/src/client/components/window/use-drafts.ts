@@ -2,6 +2,7 @@ import { aboutDraft } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import {
+  claimDraftAgainAtom,
   claimDraftAtom,
   createDraftAtom,
   draftsAtom,
@@ -15,7 +16,12 @@ import {
   isUntouched,
 } from "@/shared/drafts";
 import { type useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
-import { holdSendsUntilOpened } from "@/client/lib/message-sends";
+import { LOADER_DELAY_MS } from "@/client/components/ui/delayed";
+import {
+  askAcrossRuns,
+  holdSendsUntilOpened,
+  sendAcrossRuns,
+} from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type AIGatewayModelURI,
@@ -46,6 +52,7 @@ import { asksPart } from "@/shared/window/asks-part";
 import { paintChatRow } from "./chat-list-query";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
 import { projectPageOf } from "@/shared/window/tab-model";
+import { useTurnDownProjectOffer } from "./use-set-chat-project";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -56,7 +63,8 @@ const CHAT_ARRIVAL_MS = ms("3 seconds");
 
 /** What the composer hands over to start the chat. */
 export interface DraftSend {
-  files?: FileUpload.Input[];
+  /** Waited for before the message goes, which fails with them. */
+  files?: FileUpload.Input[] | Promise<FileUpload.Input[] | undefined>;
   folders?: { path: string }[];
   modelChoice?: ModelChoice | undefined;
   modelURI: AIGatewayModelURI.Type;
@@ -116,9 +124,11 @@ export function useDrafts({
   const createDraft = useSetAtom(createDraftAtom);
   const removeDraft = useSetAtom(removeDraftAtom);
   const claimDraft = useSetAtom(claimDraftAtom);
+  const claimDraftAgain = useSetAtom(claimDraftAgainAtom);
   const releaseDraft = useSetAtom(releaseDraftAtom);
   const setDraftSnapshots = useSetAtom(draftSnapshotsAtom);
   const queryClient = useQueryClient();
+  const turnDownOffer = useTurnDownProjectOffer();
   const stagedAsks = useAtomValue(stagedAsksAtom);
   const { returnTo: returnAsks } = useStagedAskActions();
   const createMessage = useMutation(
@@ -152,6 +162,11 @@ export function useDrafts({
   // the next press only after a render, and a box that makes a draft per
   // press (Help's) names a new draft each time.
   const startingFrom = useRef(new Set<string>());
+  // The tabs whose box has waited a moment for its chat to be made, as while
+  // no run of the workspace's host is up: most are made too soon to say so.
+  const [waitingTabIds, setWaitingTabIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   // The drafts thrown away whose Undo is still on offer: out of Drafts, but
   // not deleted until the offer goes.
   const [discardingIds, setDiscardingIds] = useState<ReadonlySet<string>>(
@@ -259,7 +274,7 @@ export function useDrafts({
    */
   const deleteDraft = (id: string) => {
     // What was marked for it goes back to its file's Ask, to be sent another way.
-    returnAsks({ draftId: id, kind: "draft" });
+    returnAsks({ draftId: id });
     return removeDraft(id);
   };
   /**
@@ -313,7 +328,8 @@ export function useDrafts({
    * named by the screen sending it since a draft made in the same press is
    * not in the tab's address yet. `fromPage` is for a box on a page the tab
    * shows (Help, an app's page): the chat is then a step on in the tab's
-   * history, so back goes to the page. `withPage` sends that page as what
+   * history, so back goes to the page. `ready` is what the message waits
+   * for, and fails with. `withPage` sends that page as what
    * the chat was started from.
    */
   const startChat = (
@@ -322,8 +338,13 @@ export function useDrafts({
     sentFrom: string,
     {
       fromPage = false,
+      ready,
       withPage = false,
-    }: { fromPage?: boolean; withPage?: boolean } = {},
+    }: {
+      fromPage?: boolean;
+      ready?: Promise<unknown>;
+      withPage?: boolean;
+    } = {},
   ) => {
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
@@ -360,11 +381,17 @@ export function useDrafts({
     // The model chosen for the chat is the one the next draft opens with.
     saveDefaultModelURI(send.modelURI, send.modelChoice);
     // What was marked in files and moved to this draft goes as its asks.
-    const marked = stagedAsks.filter(
-      (ask) =>
-        ask.destination?.kind === "draft" && ask.destination.draftId === id,
-    );
+    const marked = stagedAsks.filter((ask) => ask.destination?.draftId === id);
     const asks = asksPart(marked, folders);
+    const waiting = setTimeout(() => {
+      setWaitingTabIds((current) => new Set(current).add(sentFrom));
+    }, LOADER_DELAY_MS);
+    const stopWaiting = () => {
+      clearTimeout(waiting);
+      setWaitingTabIds((current) =>
+        current.has(sentFrom) ? withoutId(current, sentFrom) : current,
+      );
+    };
     void (async () => {
       // The chat's record is made first, so the window never shows a chat
       // whose record is not there yet; it is a folder and a settings file,
@@ -377,7 +404,10 @@ export function useDrafts({
       };
       let listed: ListedAt | null | undefined;
       try {
-        const ensured = await rpcClient.workspace.chats.ensure.call(ensuring);
+        // The chat is the session's however often it is asked for.
+        const ensured = await askAcrossRuns(() =>
+          rpcClient.workspace.chats.ensure.call(ensuring),
+        );
         chatId = ensured.id;
         listed = ensured.listed;
         // Known at once to the chat's screen, which asks for its session.
@@ -389,6 +419,7 @@ export function useDrafts({
         );
       } catch (error) {
         opened();
+        stopWaiting();
         startingFrom.current.delete(sentFrom);
         setStartingIds((current) => withoutId(current, id));
         toast.error("Couldn’t start the chat", { cause: error });
@@ -400,6 +431,12 @@ export function useDrafts({
         paintChatRow(queryClient, chatId, { project: ensuring.project }).landed(
           listed,
         );
+      }
+      // The project picked in the box answers the offer of the well the tab
+      // sits in, before the tab shows the chat. With none picked, the offer
+      // is still made.
+      if (ensuring.project !== undefined) {
+        turnDownOffer(chatId, ensuring.project, (tab) => tab.id === sentFrom);
       }
       // The draft is claimed for its chat before anything is written to the
       // chat: from here it is the message on its way rather than a draft to
@@ -422,6 +459,7 @@ export function useDrafts({
         !claimTook(claimed, { at: claimedAt, chatId })
       ) {
         opened();
+        stopWaiting();
         startingFrom.current.delete(sentFrom);
         setStartingIds((current) => withoutId(current, id));
         void trashIfEmpty(chatId, sessionId);
@@ -439,6 +477,7 @@ export function useDrafts({
       // was on. Each web page the draft
       // names by its address, and no tab of its group shows, opens beside
       // it, behind (`pageToChat`).
+      stopWaiting();
       turnTab(sentFrom, chatHref(chatId), { push: fromPage });
       const openTabs: string[] = [];
       const chatTab = windowTabs.allTabs.find((tab) => tab.id === sentFrom);
@@ -461,7 +500,6 @@ export function useDrafts({
       // while another was still on its way.
       const message = {
         ...(asks ? { asks } : {}),
-        files: send.files,
         folders: send.folders,
         fromDraft: id,
         id: chatId,
@@ -474,8 +512,10 @@ export function useDrafts({
       };
       let failed: { error: unknown } | undefined;
       try {
-        await createMessage.mutateAsync({
+        await ready;
+        const opening = {
           ...message,
+          files: await send.files,
           // A context that cannot be gathered is a chat told less, not a
           // chat that never starts: the send goes on without it.
           viewing: withDraftLinks(await viewing, draftLinksOf(draft), {
@@ -483,6 +523,11 @@ export function useDrafts({
             opened: openTabs,
             screen: "home",
           }),
+        };
+        await sendAcrossRuns({
+          claimAgain: () => claimDraftAgain({ chatId, id, words: send.prompt }),
+          isStored: () => hasMessage(chatId, sessionId),
+          send: () => createMessage.mutateAsync(opening),
         });
       } catch (error) {
         failed = { error };
@@ -545,6 +590,7 @@ export function useDrafts({
     },
     startChat,
     startingIds,
+    waitingTabIds,
   };
 }
 
@@ -569,6 +615,18 @@ function withoutKey<K, T>(map: ReadonlyMap<K, T>, key: K): ReadonlyMap<K, T> {
   return next;
 }
 
+/** Whether the chat a first send made has a message. */
+async function hasMessage(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  const messages = await rpcClient.workspace.message.list.call({
+    id: chatId,
+    sessionId,
+  });
+  return messages.length > 0;
+}
+
 /**
  * Takes away the chat a first send made before failing, once it is sure the
  * send stored nothing in it: the draft is back in its tab, so the chat would
@@ -576,12 +634,11 @@ function withoutKey<K, T>(map: ReadonlyMap<K, T>, key: K): ReadonlyMap<K, T> {
  */
 async function trashIfEmpty(chatId: ChatId, sessionId: StoreId.Session) {
   try {
-    const messages = await rpcClient.workspace.message.list.call({
-      id: chatId,
-      sessionId,
-    });
-    if (messages.length === 0) {
-      await rpcClient.workspace.chats.trash.call({ id: chatId, unsent: true });
+    if (!(await hasMessage(chatId, sessionId))) {
+      await rpcClient.workspace.chats.discard.call({
+        id: chatId,
+        unsent: true,
+      });
     }
   } catch (error) {
     logger.error("Couldn’t take away the chat a failed send left", error);

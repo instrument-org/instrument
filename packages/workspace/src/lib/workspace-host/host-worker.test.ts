@@ -1,0 +1,194 @@
+import {
+  type AIGatewayProviderConfig,
+  fetchModelResultsForProviders,
+} from "@instrument-org/ai-gateway";
+import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { startModelStub } from "../../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
+import { CopierClient } from "../local-records/copier-client";
+import { copierInThisProcess } from "../local-records/copier-in-this-process";
+import { newDeviceId } from "../records/device-id";
+import { workspaceLayout } from "../workspace-layout";
+import { withTempDir } from "../../test/helpers/temp-dir";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
+import { startHostWorker } from "../../test/helpers/host-worker-from-source";
+import { standInMain } from "../../test/helpers/stand-in-main";
+import { StoreId } from "../../schemas/store-id";
+import { copierServiceOf } from "./main-contract/copier";
+import { notServedYet, notServedYetGroup } from "./not-served-yet";
+import { type HostStart, type StartValues } from "./protocol";
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
+
+const dir = withTempDir("host-worker");
+
+const closing: (() => Promise<unknown> | void)[] = [];
+afterEach(async () => {
+  for (const close of closing.splice(0).reverse()) {
+    await close();
+  }
+});
+
+describe("the host in a worker thread", () => {
+  it("runs a turn with no Electron, on ports a plain Node process grants it", async () => {
+    expect(process.versions.electron).toBe(undefined);
+
+    const stub = await startModelStub(["The beds are planned."]);
+    closing.push(() => stub.close());
+    const provider: AIGatewayProviderConfig.Type = {
+      apiKey: "stand-in",
+      baseURL: stub.baseURL,
+      cacheIdentifier: "host-worker",
+      displayName: "Scripted",
+      id: AIProviderConfigIdSchema.parse("scripted"),
+      type: "openai-compatible",
+    };
+    const [listed] = await fetchModelResultsForProviders([provider], {
+      captureException: () => undefined,
+      modelCache: noopModelCache,
+    });
+    const modelURI = listed?.isOk() ? listed.value[0]?.uri : undefined;
+    if (!modelURI) {
+      throw new Error("The scripted model was not listed.");
+    }
+
+    const rootDir = path.join(dir.path, "workspace");
+    const machineDir = path.join(dir.path, "machine");
+    await writeWorkspaceRecord(rootDir);
+    fs.mkdirSync(machineDir, { recursive: true });
+    const deviceId = newDeviceId();
+    const folderDataDir = workspaceLayout(rootDir).dataDir;
+    const copier = new CopierClient({
+      connect: () =>
+        copierInThisProcess({ device: deviceId, folderDataDir, machineDir }),
+      device: deviceId,
+      folderDataDir,
+      machineDir,
+    });
+    copier.start();
+    closing.push(() => copier.flushThenStop(5000));
+
+    const values = {
+      appVersion: "0.0.0-test",
+      deviceId,
+      nodeExecEnv: {},
+      pnpmBinPath: path.join(dir.path, "bin", "pnpm"),
+      registryDir: path.join(dir.path, "registry"),
+      rootDir,
+      runtimeDir: path.join(dir.path, "runtime"),
+      systemSkillsDir: path.join(dir.path, "system-skills"),
+      userDataDir: machineDir,
+      uvBinPath: path.join(dir.path, "bin", "uv"),
+      workFoldersDir: path.join(machineDir, "work"),
+      workspaceMachineDir: machineDir,
+    } satisfies StartValues;
+    const errors: unknown[] = [];
+    // What the host reaches of main in a turn, answered as main does for a
+    // person signed out, with no default, image or video model set.
+    const main = standInMain({
+      models: {
+        accountState: {
+          lastRead: () => undefined,
+          read: () => Promise.resolve("signed-out"),
+        },
+        getAIProviderConfigs: () => [provider],
+        getUser: () => Promise.resolve(undefined),
+        modelCache: noopModelCache,
+      },
+      personData: {
+        approximateLocation: () => Promise.resolve(undefined),
+        browserHasSiteData: () => Promise.resolve(false),
+        readBrowserSites: () => Promise.resolve([]),
+      },
+      preferences: {
+        ...PERSON_NOT_READ,
+        appSettings: {
+          list: () => Promise.resolve([]),
+          set: () => Promise.resolve(),
+        },
+      },
+      telemetry: {
+        captureException: (error) => {
+          errors.push(error);
+        },
+      },
+    });
+    const start = {
+      build: "0.0.0-test",
+      canAnswerTabAsks: false,
+      execPath: process.execPath,
+      hasCamera: false,
+      hasPersonHistory: false,
+      hasWindow: false,
+      launchedAt: Date.now(),
+      parentPid: process.pid,
+      run: 1,
+      seams: false,
+      workspaceMachineDir: machineDir,
+    } satisfies HostStart;
+
+    const {
+      host,
+      start: startHost,
+      stop,
+    } = await startHostWorker({
+      main,
+      services: {
+        copier: copierServiceOf(() => copier),
+        hostSetup: {
+          installedApps: () => Promise.resolve([]),
+          proxyRoute: notServedYet("services.hostSetup.proxyRoute"),
+          startValues: () =>
+            Promise.resolve({
+              loginShellAnswered: true,
+              programSearchPath: process.env.PATH ?? "",
+              setupAsks: false,
+              values,
+            }),
+        },
+        logs: { write: () => undefined },
+        processes: {
+          treeSettled: () => undefined,
+          treeStarted: () => undefined,
+        },
+        // Nothing in this turn runs a command, so no shell is served.
+        shell: notServedYetGroup("services.shell"),
+      },
+      start,
+    });
+    let stopped = false;
+    closing.push(async () => {
+      if (!stopped) {
+        await stop();
+      }
+    });
+    await startHost();
+
+    const sessionId = StoreId.newSessionId();
+    const { id } = await host.workspace.chats.ensure({
+      firstWords: "Plan the garden beds",
+      sessionId,
+    });
+    await host.workspace.message.create({
+      id,
+      modelURI,
+      sessionId,
+      prompt: "Plan the garden beds",
+    });
+    // Until the reply has finished, with its text or its error.
+    const reply = async () =>
+      (await host.workspace.message.list({ id, sessionId })).find(
+        (message) =>
+          message.role === "assistant" && message.metadata?.finishedAt,
+      );
+    await expect.poll(reply, { interval: 50, timeout: 60_000 }).toBeDefined();
+    expect(JSON.stringify(await reply())).toContain("The beds are planned.");
+
+    stopped = true;
+    await expect(stop()).resolves.toBe(0);
+    expect(errors).toEqual([]);
+  }, 120_000);
+});

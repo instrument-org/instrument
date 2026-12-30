@@ -22,17 +22,4 @@ export const WINDOW_ACTION_KINDS = [
   "screen",
 ] as const;
 
-/**
- * The name the action log keeps a change of the default model under, by the
- * person or by the app. Read back to tell which of them set it, so logs
- * already written hold it to this spelling.
- */
-export const DEFAULT_MODEL_SETTING = "Default model";
-
-/** The name the action log keeps a change of the image model under. */
-export const IMAGE_MODEL_SETTING = "Image model";
-
-/** The name the action log keeps a change of the video model under. */
-export const VIDEO_MODEL_SETTING = "Video model";
-
 export type WindowActionKind = (typeof WINDOW_ACTION_KINDS)[number];

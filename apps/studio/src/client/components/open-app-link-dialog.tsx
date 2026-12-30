@@ -39,7 +39,12 @@ export function OpenAppLinkDialog({
 }) {
   const [always, setAlways] = useState(false);
   const shownAddress = (
-    <AlertDialogDescription className="line-clamp-3 rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all">
+    <AlertDialogDescription
+      className={cn(
+        "line-clamp-3 rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all",
+        !iconUrl && "mt-1",
+      )}
+    >
       {address}
     </AlertDialogDescription>
   );

@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -18,7 +19,11 @@ type Opened = {
   reported: number;
 };
 const opened = vi.hoisted(() => [] as Opened[]);
-const system = vi.hoisted(() => ({ dropsEvents: false }));
+// `onOpen` runs before a watch opens, so what it writes the watch never reports.
+const system = vi.hoisted(() => ({
+  dropsEvents: false,
+  onOpen: undefined as ((folder: string) => void) | undefined,
+}));
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -31,6 +36,7 @@ vi.mock(import("node:fs"), async (importOriginal) => {
         listener: args[1] as Opened["listener"],
         reported: 0,
       };
+      system.onOpen?.(entry.folder);
       const watcher = original.watch(args[0], (event, filename) => {
         if (!system.dropsEvents) {
           entry.reported += 1;
@@ -66,6 +72,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   system.dropsEvents = false;
+  system.onOpen = undefined;
   setWorkspaceInFront(false);
   stopWatchingFolders();
   await fs.rm(root, { force: true, recursive: true });
@@ -177,6 +184,25 @@ describe("watchFolder", () => {
     expect(watch.heard).toBe(1);
   }, 20_000);
 
+  // A cloud drive makes a folder and brings what is in it later.
+  it("hears a file that lands in a folder which came empty", async () => {
+    await write("tidy/SKILL.md", "one\n");
+    const watch = listen();
+    await watch.firstRead();
+    await untilSystemReports(() => write("tidy/SKILL.md", "one\n"));
+
+    const came = path.join(dir, "brief");
+    system.onOpen = (folder) => {
+      if (folder === came) {
+        system.dropsEvents = true;
+        writeFileSync(path.join(came, "SKILL.md"), "brief\n");
+      }
+    };
+    const changed = watch.next(15_000);
+    await fs.mkdir(came);
+    await expect(changed).resolves.toBeUndefined();
+  }, 20_000);
+
   it("finds a change deeper than it watches on its regular read", async () => {
     await write("tidy/SKILL.md", "one\n");
     const watch = listen({ depth: 0, recheckMs: 300 });
@@ -196,6 +222,9 @@ describe("watchFolder", () => {
     system.dropsEvents = true;
     const watch = listen({ depth: 0, recheckMs: 50 });
     await watch.firstRead();
+    // Opening the watch reads the folder once more, and a change made before
+    // that read is found by it.
+    await settled();
 
     await write("tidy/scripts/run.sh", "echo\n");
     await settled();

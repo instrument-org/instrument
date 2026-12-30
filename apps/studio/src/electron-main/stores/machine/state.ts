@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import {
   attemptsAt,
   nextAttempts,
@@ -8,7 +6,7 @@ import {
 import { publisher } from "@/electron-main/rpc/publisher";
 import { SetupRecordSchema } from "@/shared/setup";
 import { app } from "electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 import { MACHINE_STATE_NAME } from "./names";
@@ -128,38 +126,19 @@ const MachineStateSchema = z.object({
     .catch(undefined),
 });
 
-type MachineState = z.output<typeof MachineStateSchema>;
-
-let STORE: null | Store<MachineState> = null;
-
-export const getMachineState = (): Store<MachineState> => {
-  if (STORE === null) {
-    const defaults = MachineStateSchema.parse({});
-    STORE = new Store<MachineState>({
-      defaults,
-      deserialize: (value) => {
-        const parsed = MachineStateSchema.safeParse(storeJson(value));
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse machine state", parsed.error);
-
-        return defaults;
-      },
-      name: MACHINE_STATE_NAME,
-    });
-
+export const getMachineState = defineStore(
+  () => ({
+    name: MACHINE_STATE_NAME,
+    schema: MachineStateSchema,
+  }),
+  (store) => {
     // Settings shows when updates were last checked, read through
     // `preferences.get`.
-    STORE.onDidChange("lastUpdateCheck", () => {
+    store.onDidChange("lastUpdateCheck", () => {
       publisher.publish("preferences.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);
 
 /** The browsers whose data folder the person picked to import from. */
 export function readBrowserFoldersPicked(): string[] {

@@ -1,8 +1,6 @@
 import { useShownSince } from "@/client/hooks/use-shown-since";
 import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
-import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { useComposerDraft } from "@/client/components/composer-draft-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
@@ -10,14 +8,10 @@ import { pictureFileOf } from "@/client/components/markdown-editor/picture-file"
 import { useTranscriptHostPaths } from "@/client/components/transcript/transcript-data";
 import {
   destinationsOf,
-  useBookmarkRow,
   useOutsideOf,
   useOpenGestures,
-  useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
-import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/shared/bookmark-address";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
@@ -116,7 +110,7 @@ import { cn } from "../lib/utils";
 import { AgentFilesBlock } from "./agent-files-block";
 import { MarkdownCodeBlock } from "./code-block";
 import { FileTypeIcon } from "./extend/file-system-icons";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import {
   ChipBody,
   ChipButton,
@@ -200,7 +194,7 @@ interface MarkdownProps {
   isStreaming?: boolean;
   markdown: string;
   // Present only when rendered inside a chat. Enables the file's
-  // right-click menu (Open in {App} / Save As… / Reveal / …); a left click
+  // right-click menu (Open in {App} / Save a Copy… / Reveal / …); a left click
   // opens the file without it.
   chatId?: ChatId;
 }
@@ -725,15 +719,10 @@ const ChatFileLink = ({
     ...(place === undefined ? {} : { place }),
   };
   const showChatFile = useShowChatFile();
-  const placesOf = useWindowPlaces();
-  const bookmarkRow = useBookmarkRow();
   const outsideOf = useOutsideOf();
-  const { bookmarkOf } = useBookmarkActions();
   // A window with tabs gives the file a tab of its own on a middle or
-  // modified click, and offers one in the menu.
+  // modified click.
   const hasTabs = useContext(WindowContext) !== null;
-  const appendToPrompt = useSetAtom(appendToPromptAtom);
-  const composerDraft = useComposerDraft();
   // Where the file is on the computer, which the drag and the menu act on.
   // Before the guard below, so the chip that turns out not to name a chat file
   // still asks in the same order every render.
@@ -843,40 +832,11 @@ const ChatFileLink = ({
     <ContextMenu>
       {withTooltip(<ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>)}
       <ContextMenuContent>
-        <FileActionsMenuItems
+        <ChatFileMenuItems
           altClickOpensOutside
+          at={atPage}
           file={viewerFile}
           menuComponents={contextMenuComponents}
-          onAddToChat={
-            composerDraft
-              ? () => {
-                  appendToPrompt({ key: composerDraft, update: filePath });
-                }
-              : undefined
-          }
-          opening={
-            hasTabs
-              ? [
-                  {
-                    id: "open",
-                    label: "Open",
-                    run: () => {
-                      showChatFile(filePath, atPage);
-                    },
-                  },
-                  ...placesOf((options) => {
-                    showChatFile(filePath, { ...options, ...atPage });
-                  }),
-                  bookmarkRow(
-                    async () => ({
-                      title: filename,
-                      url: fileAddressOf(hostPath),
-                    }),
-                    { kept: bookmarkOf(fileAddressOf(hostPath)) },
-                  ),
-                ]
-              : undefined
-          }
         />
       </ContextMenuContent>
     </ContextMenu>
@@ -956,6 +916,8 @@ const MarkdownLink = ({
       <a
         {...props}
         className={cn("cursor-pointer!", className)}
+        // Its address is the app's own page, which names nothing elsewhere.
+        draggable={false}
         href={href}
         onClick={handleHashLinkClick}
       >

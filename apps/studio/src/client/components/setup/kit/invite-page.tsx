@@ -1,6 +1,6 @@
 import { BrandMark } from "@/client/components/brand-mark";
 import { inviteWelcome } from "@/client/lib/invite-welcome";
-import { type ClaimedInvite } from "@/shared/connect-outcome";
+import { type ClaimedInvite } from "@instrument-org/shared";
 
 import { SetupFooter, SetupPage } from "./setup-page";
 

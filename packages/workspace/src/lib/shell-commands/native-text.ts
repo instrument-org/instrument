@@ -15,13 +15,13 @@ import nodePath from "node:path";
 import { type ChatId } from "../../schemas/chat-id";
 import { DATA_TOOLS_DIR } from "../data-tools";
 import { shellSpelledOutput } from "../filter-shell-output";
+import { shellPathWithin } from "../host-path";
 import { inheritedEnv } from "../native-env";
-import { isAtOrUnder } from "../path-containment";
-import { macosRefusalNote } from "../chat/asks";
+import { macosRefusedNote } from "../permissions/macos";
 import { reachOf } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathOf,
   otherFolders,
@@ -34,7 +34,11 @@ import {
   walkOp,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
-import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
+import {
+  recordBuiltinAnswered,
+  recordRefusals,
+  recordUsedPath,
+} from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput, wasKilled } from "./exec-shim";
 import {
   curlProgramArgs,
@@ -657,7 +661,7 @@ function coreutilsLinks(): string | null {
     return linksDir;
   }
   const dir = nodePath.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+    runtimeLayout(workspacePlaces().runtimeDir).bin,
     "uutils-links",
   );
   try {
@@ -694,7 +698,7 @@ function startingProgramsEnv(
   env: Record<string, string>,
 ): Record<string, string> {
   const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH");
-  const dirs = [coreutilsLinks(), getWorkspaceConfig().uutilsDir].filter(
+  const dirs = [coreutilsLinks(), workspacePlaces().uutilsDir].filter(
     (dir) => dir !== null && dir !== undefined,
   );
   return pathSeparatorEnv({
@@ -879,7 +883,7 @@ export function quietRefusedFolders(
       return false;
     }
     if (platform === "darwin" && refused.why === "Operation not permitted") {
-      macos.push(spell(refused.path));
+      macos.push(refused.path);
       return false;
     }
     return true;
@@ -889,7 +893,10 @@ export function quietRefusedFolders(
   }
   const rest = kept.join("\n");
   const notes = [
-    ...macos.map((shown) => `find: ${macosRefusalNote(JSON.stringify(shown))}`),
+    ...macos.map(
+      (hostPath) =>
+        `find: ${macosRefusedNote(hostPath, JSON.stringify(spell(hostPath)))}`,
+    ),
     ...(left === 0
       ? []
       : [
@@ -908,7 +915,7 @@ export function isUnopenedFolder(line: string): boolean {
   return (
     FIND_REFUSED.test(line) ||
     // oxlint-disable-next-line studio/no-word-matching -- the lines quietRefusedFolders writes; find exits 1 for these as for any other error
-    /^find: (?:left out \d+|macOS itself refused) /.test(line)
+    /^find: (?:left out \d+|macOS itself refused|macOS keeps) /.test(line)
   );
 }
 
@@ -963,9 +970,7 @@ function isDataTool(binary: NativeTextRoute["binary"]): binary is DataTool {
 
 /** The bundled program for a route, when this build carries it. */
 function bundledProgram(binary: DataTool | UutilsBinary): string | undefined {
-  const dir = isDataTool(binary)
-    ? DATA_TOOLS_DIR
-    : getWorkspaceConfig().uutilsDir;
+  const dir = isDataTool(binary) ? DATA_TOOLS_DIR : workspacePlaces().uutilsDir;
   if (dir === undefined) {
     return undefined;
   }
@@ -1061,6 +1066,8 @@ function operandRefusals(
         at,
         message: `${route.name}: ${arg}: Permission denied\n${refusal}`,
       });
+    } else {
+      recordUsedPath(hostPathOf(resolved));
     }
   }
   return refusals;
@@ -1118,8 +1125,8 @@ function pathRefusal(
   resolved: string,
   op: "list" | "read" | "write",
 ): string | undefined {
-  return [layout.chat, ...otherFolders(layout)].some((folder) =>
-    isAtOrUnder(folder.shellRoot, resolved),
+  return [layout.chat, ...otherFolders(layout)].some(
+    (folder) => shellPathWithin(folder.shellRoot, resolved) !== null,
   )
     ? mountedRefusal(layout, resolved, op)
     : outsideFolderRefusal(layout, resolved, op === "list" ? "read" : op);
@@ -1179,7 +1186,7 @@ function unsandboxedRun(
     (route.binary !== "coreutils" &&
       route.binary !== "grep" &&
       route.binary !== "sed") ||
-    getWorkspaceConfig().uutilsOutsideSandbox !== true
+    workspacePlaces().uutilsOutsideSandbox !== true
   ) {
     return undefined;
   }

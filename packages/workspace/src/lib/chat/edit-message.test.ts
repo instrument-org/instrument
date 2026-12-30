@@ -1,7 +1,8 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
@@ -13,6 +14,18 @@ import { sessionOfChat } from "../record-folders";
 import { branchChat } from "./branch-chat";
 import { ensureChat } from "./chat-records";
 import { asNewVersion, beginEdit } from "./edit-message";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
 
 /** The sessions the edit is told are running. */
 const working = new Set<StoreId.Session>();
@@ -21,7 +34,7 @@ const working = new Set<StoreId.Session>();
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
-  isWorking: (_chatId, id) => id !== undefined && working.has(id),
+  isWorking: (_workspace, _chatId, id) => id !== undefined && working.has(id),
 }));
 
 function said(
@@ -80,14 +93,13 @@ async function chat() {
   return { chatId, messages, sessionId };
 }
 
-const sent: unknown[] = [];
-const workspaceRef = {
-  send: (event: unknown) => {
+const sent: WorkspaceCall[] = [];
+const workspace = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
     working.clear();
   },
-  // Only `send` is asked of it.
-} as unknown as WorkspaceActorRef;
+});
 
 /** Edits `messageId` to say `text`, as the send route does. */
 async function edit(
@@ -100,7 +112,7 @@ async function edit(
     chatId,
     messageId,
     sessionId,
-    workspaceRef,
+    workspace,
   });
   const draft = said(sessionId, "user", text);
   if (draft.role !== "user") {
@@ -148,7 +160,15 @@ describe("editing a message", () => {
     const replyTwo = messages[3]?.id ?? StoreId.newMessageId();
     await edit(chatId, sessionId, two, "two, again");
 
-    const branch = await branchChat({ chatId, upTo: replyTwo, version: two });
+    const branch = await branchChat({
+      chatId,
+      models: NO_MODELS,
+      personData: {},
+      trash: STUB_TRASH,
+      upTo: replyTwo,
+      version: two,
+      workspace,
+    });
 
     const branchSession = sessionOfChat(branch) ?? StoreId.newSessionId();
     expect(await history(branch, branchSession)).toEqual([
@@ -167,11 +187,12 @@ describe("editing a message", () => {
 
     const stoppedBy = async (messageId: StoreId.Message) => {
       const before = sent.length;
-      await beginEdit({ chatId, messageId, sessionId, workspaceRef });
+      await beginEdit({ chatId, messageId, sessionId, workspace });
       return sent
         .slice(before)
-        .map((event) => (event as { value: { sessionId: string } }).value)
-        .map((value) => value.sessionId);
+        .map((event) =>
+          event.type === "stopSessions" ? event.value.sessionId : undefined,
+        );
     };
 
     expect(await stoppedBy(after.id)).toEqual([sessionId]);
@@ -215,6 +236,15 @@ describe("editing a message", () => {
           "openai/gpt-5?provider=openai&providerConfigId=test",
         ),
         prompt: "again",
+        services: createMockServices({
+          models: NO_MODELS,
+          personData: {},
+          preferences: PERSON_ALLOWS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace,
+        }),
         sessionId,
         ...(without ? { without } : {}),
       });
@@ -238,7 +268,7 @@ describe("editing a message", () => {
         chatId,
         messageId: messages[1]?.id ?? StoreId.newMessageId(),
         sessionId,
-        workspaceRef,
+        workspace,
       }),
     ).rejects.toThrow("to edit");
     expect(sent).toHaveLength(before);

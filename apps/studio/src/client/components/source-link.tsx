@@ -2,6 +2,7 @@ import { cn } from "@/client/lib/utils";
 
 import { ExternalLink } from "./external-link";
 import { Favicon } from "./favicon";
+import { useContentDrag } from "./window/drag/content-drag";
 import { withoutWww } from "@instrument-org/shared";
 
 export function SourceLink({
@@ -14,6 +15,7 @@ export function SourceLink({
   url: string;
 }) {
   const { hostname, pathLabel } = parseUrlParts(url);
+  const dragProps = useContentDrag({ kind: "link", title: title ?? "", url });
   const trimmedTitle = title?.trim();
   const isFootnote = trimmedTitle ? isFootnoteTitle(trimmedTitle) : false;
   const isMeaningful =
@@ -38,6 +40,7 @@ export function SourceLink({
       )}
       <Favicon url={url} />
       <ExternalLink
+        {...dragProps}
         className="flex min-w-0 items-baseline gap-1.5 text-muted-foreground hover:text-foreground"
         href={url}
       >

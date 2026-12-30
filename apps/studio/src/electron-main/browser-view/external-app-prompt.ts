@@ -7,6 +7,8 @@ import {
   type WebContents,
 } from "electron";
 
+import { hostOfGuest } from "./guest-registry";
+
 // Guests with a question on screen. A page firing its link again while one is
 // open is refused rather than stacking a second sheet on the window.
 const asking = new Set<number>();
@@ -78,7 +80,7 @@ export async function askToOpenInAnotherApp(
   }
   asking.add(wc.id);
   try {
-    const host = wc.hostWebContents;
+    const host = hostOfGuest(wc);
     const win = host ? BrowserWindow.fromWebContents(host) : null;
     const { checkboxChecked, response } = await (win
       ? dialog.showMessageBox(win, question)

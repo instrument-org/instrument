@@ -1,4 +1,8 @@
-import { Button } from "@/client/components/ui/button";
+import { type AppListItem as App } from "@instrument-org/workspace/client";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import {
   Dialog,
   DialogBody,
@@ -31,14 +35,13 @@ import { appMentionToken } from "@/client/lib/app-mention";
 import { squarePicture } from "@/client/lib/square-picture";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { rpcClient, type RPCInput, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useContext, useRef, useState } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-type ChosenMark = NonNullable<RPCInput["apps"]["setLook"]["mark"]>;
+type ChosenMark = NonNullable<RPCInput["workspace"]["apps"]["setLook"]["mark"]>;
 
 /** How long an account's name may run, as the workspace takes it. */
 const ACCOUNT_NAME_MAX = 60;
@@ -99,7 +102,7 @@ function AccountForm({
   const [isPicking, setIsPicking] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const shell = useContext(ShellContext);
-  const save = useMutation(rpcClient.apps.setLook.mutationOptions());
+  const save = useMutation(rpcClient.workspace.apps.setLook.mutationOptions());
   const trimmed = value.trim();
   const isEdited = trimmed !== initial || mark !== undefined;
   const label = trimmed || app.account || name;
@@ -269,12 +272,12 @@ function AccountForm({
         </p>
       </DialogBody>
       <DialogFooter>
-        <Button onClick={onClose} variant="ghost-muted">
+        <CancelButton onClick={onClose} variant="ghost-muted">
           Cancel
-        </Button>
-        <Button disabled={save.isPending} onClick={submit} variant="brand">
+        </CancelButton>
+        <DefaultButton disabled={save.isPending} onClick={submit}>
           Save
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

@@ -84,6 +84,12 @@ export function localServerLine({
   return `Instrument will ${inApp ? "run" : "install and run"} ${runs} on ${osConventions().thisComputer}.`;
 }
 
+/** What Connect does on one of the Mac's own apps, which macOS guards. */
+export function macAppAccessLine(name: string): string {
+  // copy: jeremy
+  return `You’ll be asked to allow access to ${name} when you connect.`;
+}
+
 /**
  * What the go-ahead says after {@link localServerLine} for a package the app
  * directory does not name: that it isn't there, and when it was first
@@ -93,11 +99,13 @@ export function useUnlistedPackageLine(
   slug: string,
   asksToRun: boolean,
 ): string | undefined {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const app = findApp(apps.data, slug);
   const isUnlisted = asksToRun && app?.type === "mcp-local" && !app.inDirectory;
   const { data: published } = useQuery(
-    rpcClient.apps.packagePublished.queryOptions({
+    rpcClient.workspace.apps.packagePublished.queryOptions({
       input: isUnlisted ? { slug } : skipToken,
     }),
   );
@@ -202,7 +210,9 @@ export function ConnectControls({
   };
   const fixRef = useRef<HTMLButtonElement>(null);
   const [fixInMenu, setFixInMenu] = useState(false);
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const listed = findApp(apps.data, slug);
   const unlistedLine = useUnlistedPackageLine(slug, kind === "run");
   // Where a key or sign-in given here goes. It is shown, and sent back with
@@ -218,7 +228,7 @@ export function ConnectControls({
   };
 
   const startOAuth = useMutation(
-    rpcClient.apps.startOAuth.mutationOptions({
+    rpcClient.workspace.apps.startOAuth.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t start signing in", { cause: error, line: name });
       },
@@ -258,9 +268,11 @@ export function ConnectControls({
       },
     );
   };
-  const cancelOAuth = useMutation(rpcClient.apps.cancelOAuth.mutationOptions());
+  const cancelOAuth = useMutation(
+    rpcClient.workspace.apps.cancelOAuth.mutationOptions(),
+  );
   const allow = useMutation(
-    rpcClient.apps.allow.mutationOptions({
+    rpcClient.workspace.apps.allow.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t start ${name}`, { cause: error });
       },
@@ -372,8 +384,8 @@ export function ConnectControls({
   }
 
   // A site's own sign-in, in the window's browser where the work happens:
-  // nothing here can see the session, so once the site is open the user says
-  // when they are done there.
+  // once the site is open the user says when they are done there. A chat's
+  // card may close first, once the page looks signed in.
   if (kind === "web") {
     return (
       <div className={isCompact ? SITE_BOX_BUTTONS : SITE_ROW_BUTTONS}>

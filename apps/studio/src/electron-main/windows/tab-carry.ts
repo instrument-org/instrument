@@ -34,6 +34,8 @@ import {
 import {
   type GroupTabLanding,
   groupOfWholeKey,
+  type HeldLanding,
+  tabUpOfSideKey,
   type IncomingTab,
   neighborAt,
   type Tab,
@@ -42,7 +44,7 @@ import {
   type TabsModel,
   type TabStanding,
 } from "@/shared/tabs";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { BrowserWindow, screen, webContents } from "electron";
 
 import {
@@ -104,6 +106,8 @@ function canKeepWindowsUnseen() {
 export type TabCarryEnd =
   /** It keeps what it has: over its own strip, canceled, or it was the tab's only window. */
   | { kind: "none" }
+  /** It keeps the link it carried, which another window has opened or kept as well. */
+  | { kind: "landed" }
   /** It keeps the tab alone, as main tells it: the others are in the window left behind. */
   | { kind: "keepsTab" }
   /** It keeps the tab and takes on the tabs of the window it landed on, as main tells it. */
@@ -172,7 +176,7 @@ let carry: Carry | null = null;
 let isReleasing = false;
 
 /** A Wayland client cannot place its own window, so nothing could follow the pointer. */
-export function canPlaceWindows() {
+function canPlaceWindows() {
   return process.platform !== "linux" || displayProtocol() !== "wayland";
 }
 
@@ -204,12 +208,14 @@ function incomingView(
   point: Point,
 ): IncomingTab {
   const { id, pathname } = moving.tab;
+  const { link } = moving;
   const bounds = target.getBounds();
   const zoom = getAppZoom();
   return {
     clientX: (point.x - bounds.x) / zoom,
     clientY: (point.y - bounds.y) / zoom,
     kind: "incoming",
+    ...(link ? { link } : {}),
     pointInTab,
     tab: { id, pathname },
   };
@@ -239,10 +245,11 @@ function beginCarry({
   const from = source ? BrowserWindow.fromWebContents(source) : null;
   const fromId = from ? appWindowIdOfWindow(from) : undefined;
   // A full-screen window stays, and with its only tab there is nothing to move.
+  // A link opens in a window already there, so it takes no spare.
   if (
     !from ||
     fromId === undefined ||
-    (isOnlyTab ? from.isFullScreen() : !canTakeSpareWindow())
+    (isOnlyTab ? from.isFullScreen() : !standing.link && !canTakeSpareWindow())
   ) {
     return null;
   }
@@ -296,11 +303,11 @@ function beginCarry({
 /**
  * The spare window a drag puts the tab in, or the tabs it leaves behind, taken
  * the first time it is asked for: as the tab leaves its row, or on a release
- * that came before main saw it leave. None for a window's only tab, or where no
- * window can open.
+ * that came before main saw it leave. None for a window's only tab or a link, or
+ * where no window can open.
  */
 function spareFor(current: Carry): null | SpareWindow {
-  if (current.spare || current.isOnlyTab) {
+  if (current.spare || current.isOnlyTab || current.moving.link) {
     return current.spare;
   }
   const spare = takeSpareWindow();
@@ -329,6 +336,8 @@ export function startTabCarry(
     /** The tab's page in its window, in CSS px, which its picture shows; the whole window when none. */
     page?: Bounds | undefined;
     pointInTab: number;
+    /** A picture of what is carried, taken before it left its place. */
+    taken?: Parameters<typeof openTabPicture>[2];
   },
 ): { collapsesOffRow: boolean } {
   const started = beginCarry(start);
@@ -337,8 +346,8 @@ export function startTabCarry(
   }
   if (started.followsCursor) {
     started.poll = setInterval(followCursor, FOLLOW_MS);
-    if (!started.isOnlyTab) {
-      started.picture = openTabPicture(started.from, start.page);
+    if (!started.isOnlyTab && !start.moving.link) {
+      started.picture = openTabPicture(started.from, start.page, start.taken);
     }
   }
   return { collapsesOffRow: canPlaceWindows() && !started.isOnlyTab };
@@ -525,10 +534,13 @@ async function drawnWithTab(window: BrowserWindow, id: string, tab: Tab) {
  */
 function drawnShowingGroupTab(window: BrowserWindow, key: string) {
   const group = groupOfWholeKey(key);
+  const tabUp = tabUpOfSideKey(key);
   const selector =
-    group === undefined
-      ? `[data-group-tabs]:not([data-incoming]) [data-tab-key=${JSON.stringify(key)}]`
-      : `[data-group-row=${JSON.stringify(group)}][data-up]`;
+    tabUp !== undefined
+      ? `[data-group-up] [data-tab-up=${JSON.stringify(tabUp)}]`
+      : group === undefined
+        ? `[data-group-tabs]:not([data-incoming]) [data-tab-key=${JSON.stringify(key)}]`
+        : `[data-group-row=${JSON.stringify(group)}][data-up]`;
   return drawnOnce(
     window,
     `document.querySelector(${JSON.stringify(selector)}) !== null`,
@@ -604,12 +616,13 @@ export function placeTabCarry(webContentsId: number, index: number) {
 
 /**
  * A window's word on where a tab group's tab held over it lands there: its
- * strip, a group of its sidebar, or a group of its own, and none over anywhere
- * else, where the tab is as free as off every window.
+ * strip, a group of its sidebar, a group of its own, or among what that window
+ * lands itself, and none over anywhere else, where the tab is as free as off
+ * every window.
  */
 export function placeGroupTabCarry(
   webContentsId: number,
-  landing: GroupTabLanding | undefined,
+  landing: HeldLanding | undefined,
 ) {
   const current = carry;
   if (
@@ -625,19 +638,24 @@ export function placeGroupTabCarry(
   }
 }
 
-/** The renderer's word on where the pointer is and whether the tab is off its row. */
+/** The renderer's word on where the pointer is and whether the tab is off its row, answered with whether another window shows it held there. */
 export function noteTabCarry({
   isOffRow,
   ...point
-}: Point & { isOffRow: boolean }) {
+}: Point & { isOffRow: boolean }): { isOverAnother: boolean } {
   if (!carry) {
-    return;
+    return { isOverAnother: false };
   }
   carry.isOffRow = isOffRow;
   if (!carry.followsCursor) {
     carry.point = point;
   }
   updateCarry();
+  return { isOverAnother: isDocked() };
+}
+
+function isDocked() {
+  return carry?.phase.kind === "docked";
 }
 
 /** A window gone or crashed under the drag: its renderer can no longer end it. */
@@ -920,9 +938,28 @@ export async function endTabCarry({
     ending.isGroupTab &&
     !landsThere &&
     !ending.isOnlyTab;
-  if ((phase?.kind !== "free" && phase?.kind !== "docked") || isNowhere) {
+  // A link let go in the open goes nowhere.
+  const isLinkInTheOpen =
+    ending.moving.link !== undefined && phase?.kind === "free";
+  if (
+    (phase?.kind !== "free" && phase?.kind !== "docked") ||
+    isNowhere ||
+    isLinkInTheOpen
+  ) {
     stopCarry();
     return NONE;
+  }
+  const landsOn = left.kind === "docked" ? left.landsOn : undefined;
+  if (phase.kind === "docked" && landsThere && landsOn?.kind === "here") {
+    tell(phase.window, { kind: "letGo" });
+    stopCarry();
+    if (!ending.moving.link) {
+      return NONE;
+    }
+    if (!keepsOffScreen()) {
+      phase.window.focus();
+    }
+    return { kind: "landed" };
   }
   try {
     const place = placeAtRelease(ending, at);
@@ -1183,17 +1220,15 @@ async function land(
     ending;
   const isThere = phase.kind === "docked" && phase.window === target;
   const landsAt = isThere ? phase.landsAt : undefined;
+  const landsOn =
+    isThere && phase.landsOn?.kind !== "here" ? phase.landsOn : undefined;
   const isJoining =
     landsBy({
       goes,
       isTabPageUsed: isUsed(moving),
     }) === "joining" &&
     (isGroupTab
-      ? sendGroupTabToWindow(
-          target,
-          moving.tab.id,
-          (isThere ? phase.landsOn : undefined) ?? { kind: "tabs" },
-        )
+      ? sendGroupTabToWindow(target, moving.tab.id, landsOn ?? { kind: "tabs" })
       : sendTabToWindow(moving.tab, targetId, landsAt));
   // A page that cannot take the tab right now: the carried window can still take
   // on its strip, which needs nothing of that page. A tab group's tab has no
@@ -1250,6 +1285,17 @@ async function takeStrip(
 ): Promise<TabCarryEnd> {
   const { from, fromId, isOnlyTab, moving, point } = ending;
   await leaveOthersBehind(ending);
+  // That window closed while the others were left behind: the tab stands
+  // alone where it is, as a tab let go in the open does.
+  if (target.isDestroyed()) {
+    tellWhatItHolds(ending, {
+      recentlyClosed: [],
+      selectedId: moving.tab.id,
+      tabs: [moving.tab],
+    });
+    void placeWhenDrawn(ending, undefined, [moving.tab]);
+    return { kind: "keepsTab" };
+  }
   const targetModel = keptTabsOf(targetId);
   const tabs = targetModel.tabs.filter((each) => each.id !== moving.tab.id);
   tabs.splice(landsAt ?? tabs.length, 0, moving.tab);

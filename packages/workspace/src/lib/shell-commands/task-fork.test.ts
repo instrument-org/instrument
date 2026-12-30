@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { encodeUtf8ToBytes } from "just-bash";
 import fs from "node:fs/promises";
@@ -25,24 +26,29 @@ import { handoffNotesPath } from "../chat-dir-utils";
 import { readHandoffNotes } from "../handoff-notes";
 import { setChatModel } from "../chat-settings";
 import { chatGrants } from "../chat/grants";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type CapabilityScope } from "../capabilities/context";
 import { type HandOff, withHandOffs } from "./task-hand-off";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
 
 const runNew = capabilityRunner("task", "new");
 
 const sent = vi.hoisted(() => ({ events: [] as unknown[] }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
-        sent.events.push(event);
-      },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+  },
+});
 
 const jobs = vi.hoisted(() => ({
   handed: [] as unknown[],
@@ -94,8 +100,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),
@@ -114,6 +119,13 @@ beforeEach(async () => {
     partId: callOf(chatMessages).metadata.id,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
+    services: createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace,
+    }),
     sessionId: chatSessionId,
   };
   await setChatModel(
@@ -161,6 +173,13 @@ async function request(sessionId: StoreId.Session) {
       await prepareModelMessages({
         agent: instrumentAgent,
         model: createMockAIGatewayModel(chatsModel),
+        services: createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace,
+        }),
         sessionId,
         signal: new AbortController().signal,
         chatId: context.chatId,
@@ -429,7 +448,7 @@ describe("task new", () => {
       handoffNotesPath(
         chatDir(context.chatId),
         session,
-        getWorkspaceConfig().deviceId,
+        workspacePlaces().deviceId,
       );
     await fs.mkdir(path.dirname(own(chatSessionId)), { recursive: true });
     await fs.writeFile(

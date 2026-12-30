@@ -1,13 +1,14 @@
-import {
-  type CheckedProvider,
-  checkAccount,
-  connectAccount,
-} from "@/electron-main/lib/account-check";
 import { noteAccountCheckForSetup } from "@/electron-main/lib/setup-facts";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { type CheckedProvider } from "@instrument-org/shared";
 import { base } from "@/electron-main/rpc/base";
 import { z } from "zod";
 
-const ProviderSchema = z.enum(["chatgpt", "claude", "grok"]);
+const ProviderSchema = z.enum([
+  "chatgpt",
+  "claude",
+  "grok",
+]) satisfies z.ZodType<CheckedProvider>;
 
 const InputSchema = z.object({
   accountId: z.string().optional(),
@@ -43,12 +44,12 @@ async function whileRunning<T>(
 
 /**
  * Whether the account signed in to `provider` can run a turn now, without
- * changing anything; see `checkAccount`. Takes seconds, since it spends one
- * short request on the plan.
+ * changing anything, as the host checks it (`internal.accounts.check`).
+ * Takes seconds, since it spends one short request on the plan.
  */
 const check = base.input(InputSchema).handler(async ({ input, signal }) => {
   const outcome = await whileRunning(input.provider, signal, (combined) =>
-    checkAccount({ ...input, signal: combined }),
+    hostClient().internal.accounts.check(input, { signal: combined }),
   );
   noteAccountCheckForSetup({ ...input, outcome });
   return outcome;
@@ -56,11 +57,11 @@ const check = base.input(InputSchema).handler(async ({ input, signal }) => {
 
 /**
  * The check a sign-in ends on: the answer, and the default model it chose
- * when the account is worth running on; see `connectAccount`.
+ * when the account is worth running on (`internal.accounts.connect`).
  */
 const connect = base.input(InputSchema).handler(async ({ input, signal }) => {
   const result = await whileRunning(input.provider, signal, (combined) =>
-    connectAccount({ ...input, signal: combined }),
+    hostClient().internal.accounts.connect(input, { signal: combined }),
   );
   noteAccountCheckForSetup({ ...input, outcome: result.outcome });
   return result;

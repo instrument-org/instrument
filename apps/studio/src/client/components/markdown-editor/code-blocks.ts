@@ -248,7 +248,7 @@ function openLanguagePicker(
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-expanded", "true");
   const list = document.createElement("div");
-  list.className = "md-lang-list";
+  list.className = "md-lang-list scroll-fade-y";
   list.setAttribute("role", "listbox");
   pop.append(input, list);
   let items: Entry[] = [];

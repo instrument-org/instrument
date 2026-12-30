@@ -79,8 +79,9 @@ const BillingStatusSchema = z.object({
   }),
   /**
    * How many hosted requests the platform admits at once across every
-   * device, and how many completions and searches a minute, which the app
-   * paces itself under. Absent from a platform that predates it.
+   * device, and how many completions and searches a minute. The app does not
+   * read it: it goes by what the platform refuses. Absent from a platform
+   * that predates it.
    */
   limits: z
     .object({ maxInFlight: z.number(), perMinute: z.number() })

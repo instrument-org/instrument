@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { cookieSitesOf, deleteSiteData } from "./browsing-data";
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  getBrowserSessionDir: vi.fn(),
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: vi.fn(),
 }));
 vi.mock("./guest-session", () => ({
   configureGuestSession: () => ({
@@ -19,7 +19,10 @@ vi.mock("@/electron-main/windows/tab-pictures", () => ({
   clearPictures: vi.fn(),
   forgetSitePictures,
 }));
-vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
+vi.mock("./session-cookies", () => ({
+  forgetSessionCookies: vi.fn(),
+  rewriteSessionCookies: vi.fn(),
+}));
 
 describe("cookieSitesOf", () => {
   it("names each site once by its registrable domain, most cookies first", () => {

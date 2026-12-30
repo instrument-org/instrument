@@ -137,8 +137,10 @@ type Op<R> =
  *   is empty, since OneDrive will not sync a file an app holds open.
  * - Before a burst's first line, a file that does not end in `\n` gets one,
  *   so a line a crash cut short stays a line of its own that readers skip.
- * - `seq` carries on from the last record the file holds, and a line that
- *   comes with one of its own (`appendLines`) has to be past it.
+ * - `seq` carries on from the last record the file holds, past the one a
+ *   line cut short has: a line missing only its newline is a record with
+ *   that `seq` once it has it. A line that comes with one of its own
+ *   (`appendLines`) has to be past it.
  * - `commit()` syncs the file to disk once the lines queued before it are
  *   written. Commits that queue together share one sync.
  */
@@ -175,7 +177,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   ) {
     this.path = path;
     this.#format = format;
-    this.#lastSeq = file.lastSeq;
+    this.#lastSeq = isCutShort(file.bytes) ? file.lastSeq + 1 : file.lastSeq;
     this.#onCommit = onCommit;
     this.#onWrite = onWrite;
     this.#size = file.size ?? file.bytes.length;
@@ -343,7 +345,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     }
     this.#size = size;
     this.#tail = tail;
-    if (size > 0 && tail.at(-1) !== NEWLINE) {
+    if (isCutShort(tail)) {
       await this.#append(handle, Buffer.from("\n"));
       this.#dirty = true;
     }
@@ -370,4 +372,9 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     ]).subarray(-TAIL_BYTES);
     this.#onWrite?.(bytes, offset);
   }
+}
+
+/** Whether a file, by its last bytes, ends in a line a crash cut short. */
+function isCutShort(bytes: Uint8Array): boolean {
+  return bytes.length > 0 && bytes.at(-1) !== NEWLINE;
 }

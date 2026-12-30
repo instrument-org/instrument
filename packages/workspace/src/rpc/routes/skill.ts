@@ -23,6 +23,7 @@ import {
 import { changesTo } from "../../lib/live-changes";
 import { base } from "../base";
 import { publisher } from "../publisher";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const SkillSourceSchema = z.enum(SKILL_SOURCE_KINDS);
 
@@ -56,11 +57,9 @@ const SkillSummarySchema = z.object({
 const list = base
   .input(z.object({ chatId: ChatIdSchema.optional() }).optional())
   .output(SkillSummarySchema.array())
-  .handler(async ({ context, input }) => {
-    const skills = await chatSkills(input?.chatId, context.workspaceConfig);
-    const writableRoot = await getWritableSkillsRoot(
-      context.workspaceConfig.rootDir,
-    );
+  .handler(async ({ input }) => {
+    const skills = await chatSkills(input?.chatId, workspacePlaces());
+    const writableRoot = await getWritableSkillsRoot(workspacePlaces().rootDir);
     return skills.map((skill) => ({
       aliases: skill.aliases,
       description: stripInlineMarkdown(skill.description),
@@ -99,7 +98,7 @@ const broken = base
       })
       .array(),
   )
-  .handler(({ context }) => findBrokenSkills(context.workspaceConfig.rootDir));
+  .handler(() => findBrokenSkills(workspacePlaces().rootDir));
 
 /**
  * Fires whenever the workspace skills directory changes. Deliberately a bare
@@ -140,8 +139,8 @@ const changed = base
  */
 const skippedFolders = base
   .output(z.object({ folder: z.string(), root: z.string() }).array())
-  .handler(async ({ context }) => {
-    await findSkills(getSkillSources(context.workspaceConfig));
+  .handler(async () => {
+    await findSkills(getSkillSources(workspacePlaces()));
     return skippedSkillFolders();
   });
 

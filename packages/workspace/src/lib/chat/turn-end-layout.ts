@@ -4,6 +4,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { sameLayout } from "../group-layout-parts";
 import { sessionRole } from "./children";
+import { type TabHost } from "../tab-host";
 import { layoutNow } from "./window-tab";
 
 /** How long a turn's end waits for the window to read the chat's tab group: a window answers in milliseconds. */
@@ -19,10 +20,12 @@ export async function keepTurnEndLayout({
   chatId,
   messages,
   sessionId,
+  tabHost,
 }: {
   chatId: ChatId;
   messages: readonly SessionMessage.WithParts[];
   sessionId: StoreId.Session;
+  tabHost: Pick<TabHost, "tabs">;
 }): Promise<void> {
   if (sessionRole(chatId, sessionId) !== "chat") {
     return;
@@ -31,7 +34,7 @@ export async function keepTurnEndLayout({
   if (reply === undefined) {
     return;
   }
-  const read = await layoutNow(chatId, TURN_END_LAYOUT_TIMEOUT_MS);
+  const read = await layoutNow(tabHost, chatId, TURN_END_LAYOUT_TIMEOUT_MS);
   if (read === undefined) {
     return;
   }

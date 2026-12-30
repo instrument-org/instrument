@@ -97,21 +97,30 @@ describe("Badges", () => {
     expect(container.textContent).toBe("2");
   });
 
-  it("counts the sites it has no names for, once those it has are read", () => {
-    const { container, rerender } = renderWithProviders(
+  it("draws a site once for all its hosts, before any icon has loaded", () => {
+    const { container } = renderWithProviders(
+      <Badges
+        apps={[]}
+        sites={["docs.zendesk.com", "zendesk.com", "front.com"]}
+      />,
+    );
+    expect(
+      [...container.querySelectorAll("img")].map((icon) => icon.alt),
+    ).toEqual(["Favicon for docs.zendesk.com", "Favicon for front.com"]);
+    expect(container.textContent).toBe("");
+  });
+
+  it("leaves out files before sites, with no count of the rest", () => {
+    const { container } = renderWithProviders(
       <Badges
         apps={[]}
         files={["menu.pdf"]}
-        moreSites={76}
-        sites={["zendesk.com"]}
+        sites={["a.com", "b.com", "c.com", "d.com", "e.com", "f.com"]}
       />,
     );
+    expect(container.querySelectorAll("img")).toHaveLength(6);
+    expect(screen.queryByLabelText("menu.pdf")).toBeNull();
     expect(container.textContent).toBe("");
-    rerender(
-      <Badges apps={[]} files={["menu.pdf"]} moreSites={76} sites={[]} />,
-    );
-    // Once for a wide chat and once for a narrow one, which CSS picks between.
-    expect(container.textContent).toBe("+76+76");
   });
 });
 

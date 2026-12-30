@@ -1,10 +1,12 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { noop } from "radashi";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -18,9 +20,8 @@ import { setDeviceEmulation } from "./device-emulation";
 import { type BrowserEntry, createEntry } from "./entry";
 
 const driven = vi.hoisted(() => ({ value: true }));
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<object>()),
-  isDrivenByWorkingAgent: () => Promise.resolve(driven.value),
+vi.mock("@/electron-main/lib/agent-facts", () => ({
+  isAgentAtWorkIn: () => driven.value,
 }));
 
 /** CDP's `modifiers` bits. */
@@ -417,6 +418,33 @@ describe("withoutAgentPointer", () => {
       { kind: "hide" },
       { kind: "unhide" },
     ]);
+  });
+
+  it("keeps the pointer out of a picture its document loads during", async () => {
+    const guest = makeGuest();
+    void mouse(guest.entry, "mouseMoved", 10, 10);
+    await guest.answer();
+    let take: (picture: string) => void = noop;
+    const taken = withoutAgentPointer(
+      guest.entry,
+      () => new Promise<string>((resolve) => (take = resolve)),
+    );
+    // The document has no pointer to hide yet: it is put there once hidden.
+    await guest.answer("__missing__");
+    carryAgentPointer(guest.entry);
+    await guest.answer("__missing__");
+    expect(guest.acts().at(-1)).toBe("install restore");
+    expect(guest.codes.at(-1)).toContain('"hidden":true');
+    await guest.answer();
+    take("picture");
+    await taken;
+    await guest.answer();
+    expect(guest.acts().at(-1)).toEqual({ kind: "unhide" });
+
+    // The next document's pointer shows.
+    carryAgentPointer(guest.entry);
+    await guest.answer("__missing__");
+    expect(guest.codes.at(-1)).toContain('"hidden":false');
   });
 
   it("takes the picture straight away when no pointer is showing", async () => {

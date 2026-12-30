@@ -3,11 +3,10 @@ import path from "node:path";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { type ChatId } from "../../schemas/chat-id";
 import { type AppService } from "../permissions/apps";
 import { placePaths } from "../permissions/places";
-import { reachOf, type Rule, type Rules } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { reachOf, type Rules } from "../permissions/rules";
+import { workspacePlaces } from "../workspace-places";
 
 /** What a native command spawned for a chat is held to. */
 export interface NativeReach {
@@ -34,23 +33,6 @@ export interface NativeReach {
   };
 }
 
-/**
- * The rules a native sandbox is built from: every one, but for the folders of
- * deleted chats past the `most` deleted last. Each platform's builder says
- * what more would cost it. Past them a native program that names such a chat
- * reaches it like any other, where the shell's own commands, which go by the
- * rules themselves, never do.
- */
-export function closingAtMost(most: number, rules: readonly Rule[]): Rule[] {
-  const closed = new Set<ChatId>();
-  return rules.filter(({ deletedChat }) => {
-    if (deletedChat !== undefined && closed.size < most) {
-      closed.add(deletedChat);
-    }
-    return deletedChat === undefined || closed.has(deletedChat);
-  });
-}
-
 const reachStorage = new AsyncLocalStorage<NativeReach>();
 
 /** Runs `run` with every native command it spawns held to `reach`. */
@@ -75,7 +57,7 @@ export function currentReach(): NativeReach | undefined {
 export function appNativeReach(
   readWrite: readonly string[] = [],
 ): NativeReach | undefined {
-  if (!getWorkspaceConfig().nativeSandbox) {
+  if (!workspacePlaces().nativeSandbox) {
     return undefined;
   }
   const home = os.homedir();

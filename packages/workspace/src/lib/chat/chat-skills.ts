@@ -1,7 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { WINDOW_ID } from "../../schemas/window-id";
-import { type WorkspaceConfig } from "../../types";
 import { chatReach } from "../permissions/chat-rules";
 import { pathExists } from "../path-exists";
 import { reachOf } from "../permissions/rules";
@@ -13,6 +12,7 @@ import {
 } from "../skills";
 import { projectFolderPaths } from "./folder-reach";
 import { chatGrants } from "./grants";
+import { type WorkspacePlaces } from "../workspace-places";
 
 /**
  * Every skill a chat can load: the ones on this computer
@@ -20,10 +20,10 @@ import { chatGrants } from "./grants";
  */
 export async function chatSkills(
   chatId: ChatId | undefined,
-  config: Pick<WorkspaceConfig, "registryDir" | "rootDir" | "systemSkillsDir">,
+  places: Pick<WorkspacePlaces, "registryDir" | "rootDir" | "systemSkillsDir">,
 ): Promise<SkillInfo[]> {
   const { readable, sources } = await chatSkillSources(chatId);
-  const all = await findSkills([...getSkillSources(config), ...sources]);
+  const all = await findSkills([...getSkillSources(places), ...sources]);
   return all.filter((skill) => skill.source !== "folder" || readable(skill));
 }
 

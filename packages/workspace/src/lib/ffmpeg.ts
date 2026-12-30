@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { programSearchPath } from "./program-search-path";
+
 /**
  * The folder holding ffmpeg's `bin/` (and `lib/` on macOS and Linux), as
  * apps/studio/scripts/download-ffmpeg.ts vendors it into Studio's
@@ -43,7 +45,7 @@ export const FFPROBE_PATH = path.join(FFMPEG_DIR, "bin", `ffprobe${EXE}`);
  * vars that libraries like fluent-ffmpeg respect.
  */
 export function ffmpegSubprocessEnv(
-  basePath = process.env.PATH,
+  basePath = programSearchPath(),
 ): Record<string, string> {
   const env: Record<string, string> = {
     FFMPEG_PATH,

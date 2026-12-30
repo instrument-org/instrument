@@ -20,6 +20,7 @@
  * press or key makes, or the window's own code, is heard as it happens.
  */
 
+import { isPageElement } from "@/client/lib/page-element";
 import { isShown } from "@/client/lib/keyboard-place";
 
 /** How long the window waits to hear where the keyboard went once it is neither in a page nor back, in ms. */
@@ -93,7 +94,7 @@ export function returnLentKeyboard() {
   const { from } = loan;
   if (from === null) {
     const held = document.activeElement;
-    if (held instanceof HTMLElement && isPage(held)) {
+    if (held instanceof HTMLElement && isPageElement(held)) {
       held.blur();
     }
     return true;
@@ -142,10 +143,6 @@ function endLoan() {
   }
 }
 
-function isPage(element: Element) {
-  return element.tagName === "WEBVIEW";
-}
-
 /**
  * Whether the browser is dispatching the event being heard of its own
  * accord. An error's stack lists what called the listener, and an event the
@@ -177,7 +174,11 @@ export function installKeyboardLoan({
     settling = null;
     const held = document.activeElement;
     if (hasWindowLeft) {
-      if (held instanceof HTMLElement && isPage(held) && !isPersonsPage(held)) {
+      if (
+        held instanceof HTMLElement &&
+        isPageElement(held) &&
+        !isPersonsPage(held)
+      ) {
         // A page has it. Whoever knows the page says whether it keeps it,
         // and with no one to ask it does.
         if (pageListeners.size === 0) {
@@ -197,7 +198,7 @@ export function installKeyboardLoan({
       if (
         loan &&
         !loan.isWaitedFor &&
-        !(held instanceof HTMLElement && isPage(held))
+        !(held instanceof HTMLElement && isPageElement(held))
       ) {
         loan.isWaitedFor = true;
         settleIn(PASSING_MS);
@@ -236,7 +237,7 @@ export function installKeyboardLoan({
       settleIn(0);
       return;
     }
-    if (!(target instanceof HTMLElement) || isPage(target)) {
+    if (!(target instanceof HTMLElement) || isPageElement(target)) {
       return;
     }
     if (target === strayedOnto || target === loan?.from) {
@@ -251,7 +252,7 @@ export function installKeyboardLoan({
     // element still fit to hold it: a page is taking it.
     const leavesForPage =
       to instanceof Element
-        ? isPage(to) && !isPersonsPage(to) && !isPersonActing
+        ? isPageElement(to) && !isPersonsPage(to) && !isPersonActing
         : isBrowsers &&
           !isPersonActing &&
           loan === null &&
@@ -281,7 +282,11 @@ export function installKeyboardLoan({
       }
       return;
     }
-    if (!(target instanceof HTMLElement) || isPage(target) || loan === null) {
+    if (
+      !(target instanceof HTMLElement) ||
+      isPageElement(target) ||
+      loan === null
+    ) {
       return;
     }
     const { from } = loan;

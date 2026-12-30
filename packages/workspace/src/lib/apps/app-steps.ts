@@ -1,6 +1,7 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { wayOfApp } from "./app-way";
-import { appChanged } from "./changed";
-import { readConnection, recordStepsTaken } from "./connection";
+import { appChanged, appListChanged } from "./changed";
+import { recordStepsTaken } from "./connection";
 import { type McpConnectionError } from "./mcp/client";
 import {
   isTakenOnTrust,
@@ -27,6 +28,7 @@ const testing = new Map<string, Promise<void>>();
  * to what it needs next, so looking at the steps is what finishes them.
  */
 export async function appSteps(
+  apps: WorkspaceAppsConfig,
   slug: string,
   signal: AbortSignal,
   /** The steps with no check that the person acted on in the window asking, kept with the app's connection. */
@@ -41,8 +43,9 @@ export async function appSteps(
   if (way === undefined) {
     return undefined;
   }
-  const status = (await readConnection(app.slug))?.status;
+  const status = (await apps.connections.get(app.slug))?.status;
   await recordStepsTaken(
+    apps,
     app.slug,
     app.manifest,
     [...(taken ?? [])].flatMap((index) => {
@@ -53,7 +56,10 @@ export async function appSteps(
   const look = async () =>
     stepStates(way, {
       ...(await stepProbesHere(way)),
-      taken: stepsTakenAmong(way, (await readConnection(app.slug))?.stepsTaken),
+      taken: stepsTakenAmong(
+        way,
+        (await apps.connections.get(app.slug))?.stepsTaken,
+      ),
     });
   let all = await look();
   const before = all.filter((each) => each.index < way.before);
@@ -70,10 +76,19 @@ export async function appSteps(
     const test =
       testing.get(app.slug) ??
       (async () => {
-        const { passed } = await runAppTest({ signal, slug });
+        const { passed } = await runAppTest({
+          apps,
+          personData: {},
+          signal,
+          slug,
+        });
         // The last step done is the person connecting the app, which a chat
         // waiting on its card hears as it hears a sign-in.
-        await appChanged(app.slug, passed ? { event: "connected" } : undefined);
+        if (passed) {
+          await appChanged(apps, app.slug, { event: "connected" });
+        } else {
+          appListChanged();
+        }
       })().finally(() => testing.delete(app.slug));
     testing.set(app.slug, test);
     await test;
@@ -81,7 +96,7 @@ export async function appSteps(
     all = await look();
   }
   // Connected, what is left to show is what the person may still do.
-  return (await readConnection(app.slug))?.status === "connected"
+  return (await apps.connections.get(app.slug))?.status === "connected"
     ? all.filter((each) => each.index >= way.before)
     : all.filter((each) => each.index < way.before);
 }
@@ -102,20 +117,23 @@ const AFTER_FAILED_CALL_MS = 30_000;
  * step again if it still does not.
  */
 export async function stepUndoneAfterFailedCall(
+  apps: WorkspaceAppsConfig,
   slug: string,
   signal?: AbortSignal,
   reason?: McpConnectionError["reason"],
 ): Promise<string | undefined> {
-  if ((await readConnection(slug))?.status !== "connected") {
+  if ((await apps.connections.get(slug))?.status !== "connected") {
     return undefined;
   }
   const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
   const lookSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   if (reason === "connect" && (await hasStepTakenOnTrust(slug))) {
-    await runAppTest({ signal: lookSignal, slug }).catch(() => undefined);
+    await runAppTest({ apps, personData: {}, signal: lookSignal, slug }).catch(
+      () => undefined,
+    );
   }
-  const states = await appSteps(slug, lookSignal).catch(() => undefined);
-  if ((await readConnection(slug))?.status === "connected") {
+  const states = await appSteps(apps, slug, lookSignal).catch(() => undefined);
+  if ((await apps.connections.get(slug))?.status === "connected") {
     return undefined;
   }
   return states?.find((each) => each.state === "next")?.step.text;

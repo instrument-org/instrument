@@ -348,7 +348,8 @@ it("arms nothing at the left edge a sidebar row comes free inside until the poin
 
 it.each([
   { at: 200, expected: { middle: true, side: 0, split: false }, sides: 1 },
-  { at: 600, expected: { middle: true, side: 1, split: false }, sides: 2 },
+  // The outer edge of two sides is like the rest of their pages.
+  { at: 790, expected: { middle: true, side: 1, split: false }, sides: 2 },
   {
     at: 400 - PIECE_EDGE_PX - 1,
     expected: { middle: true, side: 0, split: false },
@@ -360,7 +361,7 @@ it.each([
     sides: 1,
   },
 ] as const)(
-  "opens a bookmark as a new tab from a page's middle, and splits at its outer edge, as deep as a tab's (x $at, $sides sides)",
+  "opens a bookmark as a new tab from a page's middle, and splits at a lone page's outer edge, as deep as a tab's (x $at, $sides sides)",
   async ({ at, expected, sides }) => {
     await renderInBrowser(<Pages sides={sides} />);
     carryTo(BOOKMARK, at, 400);
@@ -643,17 +644,6 @@ it("shows files over a page as the last tab on its side's tab bar, and as the to
   tab.style.cssText = "width:100px;height:40px";
   document.querySelector("[data-pages]")?.append(strip);
   expect(holdFilesAt(600, 400)).toMatchObject({
-    kind: "side",
-    row: {
-      line: { height: 28, left: 501, top: 6, width: 2 },
-      lit: { height: 40, left: 400, top: 0, width: 400 },
-    },
-    side: 1,
-  });
-  // At the group's outer edge, where it joins that side past whatever the
-  // page takes itself, it shows the same.
-  expect(holdFilesAt(795, 400)).toMatchObject({
-    isAtEdge: true,
     kind: "side",
     row: {
       line: { height: 28, left: 501, top: 6, width: 2 },

@@ -7,7 +7,13 @@ const appQuit = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({ app: { quit: appQuit } }));
 
 const runningWork = () =>
-  Promise.resolve({ agents: 0, dictating: false, downloads: 0, jobs: 0 });
+  Promise.resolve({
+    agents: 0,
+    dictating: false,
+    downloads: 0,
+    jobs: 0,
+    unsavedDrafts: false,
+  });
 
 // The quit is module-level state, so each case gets a fresh copy.
 async function loadQuit() {
@@ -65,6 +71,32 @@ describe("requestQuitApproval", () => {
     ).resolves.toEqual([true, true]);
     await expect(quit.requestQuitApproval()).resolves.toBe(true);
     expect(approve).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a wait for no quit to be under way", () => {
+  it("ends once an approved quit is taken back, and never under a teardown, through its exit", async () => {
+    const quit = await loadQuit();
+    const exit = vi.fn();
+    quit.startQuit(quitMachine.provide({ actions: { exit } }), {
+      runningWork,
+    });
+    await quit.whenNoQuitUnderWay();
+
+    quit.approveQuitQuietly();
+    const takenBack = quit.whenNoQuitUnderWay();
+    quit.withdrawQuitApproval();
+    await takenBack;
+
+    quit.approveQuitQuietly();
+    const settled = vi.fn();
+    void quit.whenNoQuitUnderWay().then(settled, settled);
+    quit.requestQuit();
+    await vi.waitFor(() => {
+      expect(exit).toHaveBeenCalledOnce();
+    });
+    await new Promise(setImmediate);
+    expect(settled).not.toHaveBeenCalled();
   });
 });
 
@@ -182,6 +214,37 @@ describe("a quit from outside the app, such as the Dock's Quit", () => {
   });
 });
 
+// A logout in the launch's first moments: the start holds its `before-quit`
+// and asks it again once the quit is started.
+describe("an unattended quit reported before the quit is started", () => {
+  const platform = process.platform;
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+  });
+
+  it("tears down without asking or putting the windows away", async () => {
+    const quit = await loadQuit();
+    const trayUp = await import("@/electron-main/tray/tray-up");
+    const putAway = vi.fn<() => void>();
+    trayUp.setAppMenuQuit(putAway);
+    trayUp.setTrayUp(true);
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const approve = vi.fn(() => Promise.resolve(false));
+
+    quit.requestUnattendedQuit();
+    quit.startQuit(
+      quitMachine.provide({ actors: { approve: fromPromise(approve) } }),
+      { runningWork },
+    );
+    quit.requestQuit();
+
+    expect(putAway).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
+    expect(quit.isQuitUnderWay()).toBe(true);
+  });
+});
+
 describe("a quit the app decides on alone", () => {
   let quit: Awaited<ReturnType<typeof loadQuit>>;
 
@@ -217,23 +280,68 @@ describe("a quit the app decides on alone", () => {
   it.each([
     [
       "nothing running",
-      { agents: 0, dictating: false, downloads: 0, jobs: 0 },
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "idle",
     ],
     [
       "an agent",
-      { agents: 1, dictating: false, downloads: 0, jobs: 0 },
+      {
+        agents: 1,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "busy",
     ],
-    ["a job", { agents: 0, dictating: false, downloads: 0, jobs: 2 }, "busy"],
+    [
+      "a job",
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 2,
+        unsavedDrafts: false,
+      },
+      "busy",
+    ],
     [
       "dictation",
-      { agents: 0, dictating: true, downloads: 0, jobs: 0 },
+      {
+        agents: 0,
+        dictating: true,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "busy",
     ],
     [
       "a download",
-      { agents: 0, dictating: false, downloads: 1, jobs: 0 },
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 1,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
+      "busy",
+    ],
+    [
+      "a draft that is not saved",
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: true,
+      },
       "busy",
     ],
   ] as const)("reads %s as %s", async (_, work, expected) => {

@@ -7,7 +7,7 @@ import {
   setStudioDriveCloseGroups,
   setStudioDriveOpenPage,
 } from "@/client/lib/studio-drive";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, expandHomePath } from "@instrument-org/shared";
 import { setFilesTabOpener } from "@/client/lib/show-in-files";
 import { draftsAtom } from "@/client/drafts/store";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -27,7 +27,9 @@ import { installUndoKey } from "@/client/lib/undo-toast";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { TabIdSchema, type Tab } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import { useExtensionKeys } from "./browser-extensions";
+import { noteRestoredTabs } from "./restored-tabs";
 import { useRestoredTabsWaiting } from "./use-restored-tabs-waiting";
 import { useForgetDismissedChips } from "./page-agent-overlay";
 import { useQuery } from "@tanstack/react-query";
@@ -43,14 +45,16 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
+import { appTabsAtom, groupOfHref, placeOfHref } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 import { addressOfTab } from "@/shared/bookmark-address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";
 import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
+import { ChatsStopped } from "./chats-stopped";
 import { type WindowContextValue as Screens } from "./context";
-import { tabNamed } from "@/shared/window/tab-model";
+import { isNewChatTab, tabNamed } from "@/shared/window/tab-model";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
@@ -58,7 +62,7 @@ import { useHeldChordHints } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
 import { useSiteSignInsEnd } from "./site-sign-in";
 import { useSignInLanding } from "./use-sign-in-landing";
-import { WindowFileInfo } from "./file-info";
+import { useFileInfoAsksUpkeep } from "./file-info-asks";
 import { WindowLook } from "./look-panel";
 import {
   ListedDraftsContext,
@@ -69,6 +73,7 @@ import { tabSurfaceAtom } from "./tab-surface";
 import { pagePlacementAtom } from "./page-placement";
 import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
+import { useTabAskAnswers } from "./answer-tab-asks";
 import { CommandMenu } from "./command-menu";
 import { useHoverPictures } from "./use-hover-pictures";
 import { usePictureHousekeeping } from "./use-picture-housekeeping";
@@ -79,7 +84,11 @@ import { WindowFrame } from "./window-frame";
 import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
 import { useDraftNameUpkeep } from "./draft-names";
 import { useStarterNoteUpkeep } from "./starter-note";
-import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
+import {
+  groupLeadFileOf,
+  groupTitleOf,
+  useGroupLeadUpkeep,
+} from "./group-leads";
 import { GroupSidebar } from "./group-sidebar";
 import { KeepUnpinnedWells, SeedProjectWells } from "./project-wells";
 import { WindowCorner } from "./inbox-toggle";
@@ -90,6 +99,7 @@ import { SidePicture } from "./drag/side-picture";
 import { useDragSystem } from "./drag/use-drag-system";
 import { useGroupTabMoves } from "./tab-drag";
 import {
+  useGroupArrivals,
   useOpenGroups,
   useTabGroupActions,
   useTabGroupUpkeep,
@@ -101,7 +111,7 @@ import {
   matchScreen,
   newChatHref,
 } from "@/shared/window/window-href";
-import { useWindowTabs } from "./window-tabs";
+import { useAgentTabLinks, useWindowTabs, windowTabsAtom } from "./window-tabs";
 import { SidePanelFloat, SidePanelRail } from "./side-panel";
 import {
   useChatsAsks,
@@ -122,6 +132,7 @@ import {
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
+import { useDeletedChatTabs } from "./use-deleted-chat-tabs";
 import { useReopenClosed } from "./use-reopen-closed";
 import { useGuideCommands } from "./use-guide-commands";
 import { useAppWindowCommands } from "./use-app-window-commands";
@@ -132,6 +143,9 @@ import { useScreenWays } from "./use-screen-ways";
 import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
 import { UpdateCheckToast } from "./update-check-toast";
+
+/** How long a window may take to open before it shows that it is still opening. */
+const SLOW_OPENING_MS = 2000;
 
 export function WindowShell({
   routers,
@@ -156,6 +170,8 @@ export function WindowShell({
     select: (routerState) => routerState.location.href,
   });
   useTabGroupUpkeep(appTabHref, groupList.open);
+  useAgentTabLinks();
+  useGroupArrivals();
   const sidePanel = useSidePanel(groupUp);
   useSidePanelUpkeep(groupUp);
   useChatsAsks(groupUp);
@@ -167,6 +183,7 @@ export function WindowShell({
   useStarterNoteUpkeep();
   useMoveDismissalsFromThisComputer();
   useCloseStrandedHostedPages();
+  useFileInfoAsksUpkeep();
   // The window shows one group at a time, in one tab: tabs restored from
   // the strip a build before this one kept fold into the one up.
   const foldRestoredTabs = useEffectEvent(() => {
@@ -276,46 +293,64 @@ export function WindowShell({
             ? closedTabs.some((each) => each.group === id)
             : tabNamed(closedTabs, id) !== undefined;
         })?.id,
-      groupTabs: (ids) => {
-        const onScreen = groups.groupUp();
-        const made = groups.make({
-          fill: (group) => {
-            for (const id of ids) {
-              groups.moveTab(id, group, undefined, { keepsPinned: true });
-            }
-          },
-          isShownHere: false,
-        });
-        groups.place(made, {});
-        // The person's screen goes where its tabs went when none stayed.
-        if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
-          groups.show(made);
-        }
-        return made;
-      },
-      moveTabs: (ids, group, placing) => {
-        groups.moveTabs(ids, group, placing);
-      },
       isOpen: opened !== undefined,
       names,
       newGroup: (fill, options) => groups.make({ fill, ...options }),
-      newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
       openChat: (chat) => {
-        groups.openChat(chat, { returns: "untilUnrelated" });
+        groups.openChat(chat);
       },
-      reopenClosed: (entry, options) => {
-        reopenClosed(TabIdSchema.parse(entry), options);
+      reopenClosed: (entry) => {
+        reopenClosed(TabIdSchema.parse(entry));
       },
-      showGroup: (group, { newWindow = false } = {}) => {
+      showGroup: (group, { at, newWindow = false } = {}) => {
         if (newWindow) {
           groups.moveToNewWindow(group, groupList.open);
         } else {
-          groups.show(group);
+          groups.show(group, { at });
         }
       },
       windowTabs,
     },
   );
+  useTabAskAnswers({
+    browser,
+    groupTitle: (layout, held) => {
+      const file = groupLeadFileOf(layout, held);
+      return {
+        ...(file === undefined
+          ? {}
+          : { file: expandHomePath(file, window.api.homeDir) }),
+        title: groupTitleOf(layout, held, names) ?? "",
+      };
+    },
+    groupTabs: (ids) => {
+      const onScreen = groups.groupUp();
+      const made = groups.make({
+        fill: (group) => {
+          for (const id of ids) {
+            groups.moveTab(id, group, undefined, { keepsPinned: true });
+          }
+        },
+        isShownHere: false,
+      });
+      groups.place(made, {});
+      // The person's screen goes where its tabs went when none stayed.
+      if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
+        groups.show(made);
+      }
+      return made;
+    },
+    moveTabs: (ids, group, placing) => {
+      groups.moveTabs(ids, group, placing);
+    },
+    isOpen: opened !== undefined,
+    newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
+    reopenClosed: (entry, options) => {
+      reopenClosed(TabIdSchema.parse(entry), options);
+    },
+    titleOf: (tab) => tabTitle(tab, names),
+    windowTabs,
+  });
   // A driving script opens its pages the way an address typed here would,
   // and closes groups the way a row's menu does.
   useEffect(() => {
@@ -344,6 +379,10 @@ export function WindowShell({
   });
 
   useNewTabReads(opened);
+  // Before anything opens a tab here.
+  useState(() => {
+    noteRestoredTabs(store.get(windowTabsAtom).tabs);
+  });
   useComputerPlacesReadAgain();
 
   const {
@@ -364,10 +403,18 @@ export function WindowShell({
   useForgetDismissedChips();
   // What the window's arrows and chords walk: the tab up's history.
   const windowSteps = useWindowSteps({ closeTab: askToCloseTab });
-  const { reopenClosed, reopenTab, showGroup } = useReopenClosed({
-    closingAsWritten,
+  const { givesWay, reopenClosed, reopenEntry, reopenTab, showGroup } =
+    useReopenClosed({
+      closingAsWritten,
+      groupList,
+      groups,
+      windowTabs,
+    });
+  useDeletedChatTabs({
+    chatTitles,
     groupList,
     groups,
+    reopenEntry,
     windowTabs,
   });
 
@@ -412,6 +459,7 @@ export function WindowShell({
     sentStored,
     startChat,
     startingIds,
+    waitingTabIds,
   } = useDrafts({
     browser,
     chatTitles,
@@ -494,6 +542,7 @@ export function WindowShell({
     defaultModelChoice,
     defaultModelURI,
     discardDraft,
+    givesWay,
     groups,
     place,
     reopenClosed,
@@ -515,6 +564,13 @@ export function WindowShell({
     setNewProject,
   });
 
+  if (ensure.error instanceof WorkspaceStoppedError) {
+    return (
+      <WindowFrame>
+        <ChatsStopped />
+      </WindowFrame>
+    );
+  }
   if (ensure.error) {
     return (
       <WindowFrame>
@@ -535,12 +591,16 @@ export function WindowShell({
   }
 
   if (!screens) {
+    // A window that takes longer than a launch should to open (its workspace
+    // host slow to start) gets a spinner over the shape, late enough that an
+    // ordinary launch never shows it.
     return (
-      <WindowFrame>
-        <div className="flex h-full flex-1 items-center justify-center">
-          <Spinner className="size-6" />
+      <>
+        <WindowFrame isOpening />
+        <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
+          <Spinner className="size-6" delay={SLOW_OPENING_MS} />
         </div>
-      </WindowFrame>
+      </>
     );
   }
 
@@ -556,6 +616,7 @@ export function WindowShell({
     sentWords: (chatId) => sent.get(chatId)?.words,
     projects,
     startingIds,
+    waitingTabIds,
   };
 
   return (
@@ -597,6 +658,11 @@ export function WindowShell({
                     setSidebarOpen(false);
                   }}
                   panelClassName="border-r-0 bg-transparent"
+                  sides={
+                    groupUp === undefined
+                      ? 1
+                      : windowTabs.layoutOf(groupUp).sides.length
+                  }
                   widthAtom={sidebarWidthAtom}
                 >
                   {/* The sidebar's History lists the window's closed tabs and
@@ -604,6 +670,7 @@ export function WindowShell({
                   <ShellContext value={shell}>
                     <GroupSidebar
                       chatTitles={chatTitles}
+                      elsewhere={groupList.elsewhere}
                       groupUp={groupUp}
                       onClose={sidebarWays.onClose}
                       onCloseAll={sidebarWays.onCloseAll}
@@ -637,7 +704,7 @@ export function WindowShell({
                   })}
                 </div>
                 {/* A pick goes where the person is, in place of the tab up, or
-                beside it when that is a chat (`pickAskOf`), and a screen
+                leaving a chat there open (`pickAskOf`), and a screen
                 asked for as a tab group of its own opens as one. */}
                 <CommandMenu
                   closeGroups={askToCloseGroups}
@@ -653,7 +720,12 @@ export function WindowShell({
                     );
                   }}
                   showTab={(tab) => {
+                    const from = windowTabs.groupOnScreen;
+                    const isLeft = from !== tab.group && givesWay(from);
                     ways.showTab?.(tab.id);
+                    if (isLeft && tab.group !== undefined) {
+                      groups.closeAll([from], tab.group);
+                    }
                   }}
                 />
                 <MenuBarActions
@@ -682,7 +754,13 @@ export function WindowShell({
                 open={groupList.open}
                 projects={projectsQuery.data}
               />
-              <UpgradeIntro groupUp={groupUp} />
+              <UpgradeIntro
+                groupUp={groupUp}
+                isNewChatUp={
+                  windowTabs.active !== undefined &&
+                  isNewChatTab(windowTabs.active)
+                }
+              />
               <SidebarHiddenHint />
               <UpdateCheckToast />
               <BookmarkAllTabs
@@ -710,8 +788,6 @@ export function WindowShell({
             </WindowFrame>
             {/* Quick Look for what a message or the reply box asks to see large. */}
             <WindowLook />
-            {/* Info for a file or folder a menu outside Files asks about. */}
-            <WindowFileInfo />
             {stopping.dialog}
           </PageOpenContext>
         </FileOpenContext>

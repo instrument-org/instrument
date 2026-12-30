@@ -7,6 +7,7 @@ import { type z } from "zod";
 import type { ToolNameSchema } from "./name";
 
 import { type ExecuteError } from "../lib/execute-error";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 
@@ -25,15 +26,18 @@ export interface AgentTool<
         chatId: ChatId;
       }) => Promise<string> | string)
     | string;
-  execute: (options: {
-    input: z.output<TInputSchema>;
-    messageId: StoreId.Message;
-    model: AIGatewayModel.Type;
-    partId: StoreId.Part;
-    sessionId: StoreId.Session;
-    signal: AbortSignal;
-    chatId: ChatId;
-  }) =>
+  execute: (
+    options: {
+      input: z.output<TInputSchema>;
+      messageId: StoreId.Message;
+      model: AIGatewayModel.Type;
+      partId: StoreId.Part;
+      sessionId: StoreId.Session;
+      signal: AbortSignal;
+      chatId: ChatId;
+    },
+    services: WorkspaceServices,
+  ) =>
     | AsyncGenerator<ExecuteResult<z.output<TOutputSchema>>>
     | Promise<ExecuteResult<z.output<TOutputSchema>>>;
   inputSchema: TInputSchema;

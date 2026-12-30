@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type LanguageModelV4Content } from "@ai-sdk/provider";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { APICallError } from "ai";
@@ -15,8 +16,12 @@ import { grokPlanRefusedLately } from "../apps/x-site";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { type Role } from "../capabilities/define";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "../model-access/model-access";
+
+let apps: WorkspaceAppsConfig;
 
 const { getXSearchModel } = vi.hoisted(() => ({ getXSearchModel: vi.fn() }));
 
@@ -44,18 +49,17 @@ const GROK_PLAN = {
   type: "grok-account" as const,
 };
 
-const previous = getWorkspaceConfig();
 const plan = { signedIn: true };
+const models: ModelAccess = {
+  ...NO_MODELS,
+  getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
+};
 
 beforeEach(async () => {
   guide.handedOver = true;
   plan.signedIn = true;
   getXSearchModel.mockReset();
-  setWorkspaceConfig({
-    ...previous,
-    apps: createMemoryAppsConfig(),
-    getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
-  });
+  apps = createMemoryAppsConfig();
   knowChat(chatId);
   await seedApp("x", {
     name: "X",
@@ -64,7 +68,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(previous);
   await forgetApps();
 });
 
@@ -152,6 +155,7 @@ async function app(args: string[], role: Role = "chat") {
   return createAppCommand({
     chatId,
     role,
+    services: createMockServices({ ...NO_APP, apps, models }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -529,6 +533,7 @@ describe("the X tools in a script", () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
+      services: createMockServices({ ...NO_APP, apps, models }),
       sessionId: StoreId.newSessionId(),
     });
 

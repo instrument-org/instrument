@@ -80,6 +80,21 @@ export const noticesStates = [
     label: "Its provider failed to load",
     tab: "model-notices",
   },
+  {
+    id: "provider-key-refused",
+    label: "Its provider refused the key",
+    tab: "model-notices",
+  },
+  {
+    id: "provider-loading",
+    label: "Its provider is still being asked",
+    tab: "model-notices",
+  },
+  {
+    id: "provider-retrying",
+    label: "Its provider couldn’t be reached, trying again",
+    tab: "model-notices",
+  },
   { id: "list-failed", label: "The list failed", tab: "model-notices" },
   { id: "none-chosen", label: "No model chosen", tab: "model-notices" },
   { id: "nothing-listed", label: "Nothing listed", tab: "model-notices" },

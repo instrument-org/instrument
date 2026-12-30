@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import {
   AlertDialog,
@@ -9,14 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/client/components/ui/dialog";
 import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import { AppLead } from "@/client/components/toast-leads";
 import { ReplaceKey, SavedLine } from "@/client/components/window/app-keys";
@@ -31,12 +24,16 @@ import {
   isKeyed,
   isSetUp,
   keyTitle,
+  removalWords,
 } from "@/client/components/window/app-connection-words";
 import {
-  firstConnectNeed,
-  waitingLine,
-} from "@/client/components/window/apps-home";
-import { firstSignInDestination } from "@/client/components/window/apps-by-slug";
+  needOf,
+  notWorkingLine,
+} from "@/client/components/window/app-standing";
+import {
+  firstSignInDestination,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useWindow } from "@/client/components/window/context";
 import {
@@ -53,49 +50,45 @@ import {
   type SignInDestinationOrLink,
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
-import { useModalBack } from "@/client/hooks/use-modal-back";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { hostsInWords } from "@instrument-org/shared/key-address-copy";
-import { APP_NAME } from "@instrument-org/shared";
 import { ownWayId } from "@instrument-org/workspace/client";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { useMutation } from "@tanstack/react-query";
-import { useAtom, useAtomValue } from "jotai";
-import { useState } from "react";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useEffect, useEffectEvent, useState } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type Offer = App["offers"][number];
 
+/** A key asked for: the first, or one the service refused, tested as it is saved; or one in place of a key that works. */
+type Giving = "first" | "replacement";
+
 /**
- * An app's connections besides its website, a row each, and the ones its
- * page can add: its service's sign-in, then its keys. Its own setup is one
- * of them unless it is worked on its site, and is left out for a page that
- * draws it another way (`onlyFurther`).
+ * An app's connections besides its website, a row each. In its account's
+ * dialog these are its own setup too, unless it is worked on its site, and
+ * the ones that can be added: its service's sign-in, then its keys. A page
+ * that draws the app's own setup another way has only the further ones, whose
+ * keys are given in place.
  */
 export function AppConnections({
   app,
+  dialog,
   name,
-  onlyFurther = false,
 }: {
   app: App;
+  /** For the account's dialog: how it adds and gives a key, and closes for what goes on outside it. */
+  dialog?: { adding: AddingConnections; onLeave: () => void };
   name: string;
-  onlyFurther?: boolean;
 }) {
-  const own = onlyFurther || ownWayId(app) === undefined ? [] : [app];
+  const own = dialog === undefined || ownWayId(app) === undefined ? [] : [app];
   const connections = [...own, ...furtherConnections(app)];
-  const offers = onlyFurther
-    ? []
-    : app.offers.filter(
-        ({ id }) =>
-          !connections.some(({ slug }) => slug === `${app.slug}.${id}`),
-      );
+  const offers = dialog === undefined ? [] : offersLeft(app);
   const direct = connections.filter((each) => !isKeyed(each));
   const isOnlySetUp = (each: App) =>
     ![app, ...app.ways].some((other) => other !== each && isSetUp(other));
-  const added = (offer: Offer) =>
-    app.ways.find(({ slug }) => slug === `${app.slug}.${offer.id}`);
   const row = (each: App) => (
     <ConnectionRow
       app={app}
@@ -104,34 +97,50 @@ export function AppConnections({
       isOnlySetUp={isOnlySetUp(each)}
       key={each.slug}
       name={name}
+      {...(dialog && {
+        onGiveKey: (giving: Giving) => {
+          dialog.adding.giveKey(each.slug, giving);
+          dialog.onLeave();
+        },
+      })}
     />
   );
   return (
     <>
       {direct.map(row)}
-      {offers
-        .filter(({ kind }) => kind === "sign-in")
-        .map((offer) => (
-          <OfferedSignIn
-            added={added(offer)}
-            app={app}
-            key={offer.id}
-            name={name}
-            offer={offer}
-          />
-        ))}
+      {dialog
+        ? offers
+            .filter(({ kind }) => kind === "sign-in")
+            .map((offer) => (
+              <OfferedSignIn
+                adding={dialog.adding}
+                app={app}
+                key={offer.id}
+                name={name}
+                offer={offer}
+                onLeave={dialog.onLeave}
+              />
+            ))
+        : null}
       {connections.filter(isKeyed).map(row)}
-      {offers
-        .filter(({ kind }) => kind === "key")
-        .map((offer) => (
-          <OfferedKey
-            added={added(offer)}
-            app={app}
-            key={offer.id}
-            name={name}
-            offer={offer}
-          />
-        ))}
+      {dialog
+        ? offers
+            .filter(({ kind }) => kind === "key")
+            .map((offer) => (
+              <OfferedKey
+                adding={{
+                  ...dialog.adding,
+                  addKey: (...added) => {
+                    dialog.adding.addKey(...added);
+                    dialog.onLeave();
+                  },
+                }}
+                app={app}
+                key={offer.id}
+                offer={offer}
+              />
+            ))
+        : null}
     </>
   );
 }
@@ -143,6 +152,9 @@ function ConnectionRow({
   isOnlyDirect,
   isOnlySetUp,
   name,
+  onGiveKey,
+  onKeyDone,
+  startsGiving,
 }: {
   app: App;
   connection: App;
@@ -151,10 +163,22 @@ function ConnectionRow({
   /** Whether nothing else of the app is set up, so ending this ends the app, as its own menu does. */
   isOnlySetUp: boolean;
   name: string;
+  /** Asks for its key somewhere else, for a row in a dialog, which the page its key is made on would open behind. */
+  onGiveKey?: (giving: Giving) => void;
+  /** Called once the field it started with (`startsGiving`) is done with. */
+  onKeyDone?: () => void;
+  startsGiving?: Giving;
 }) {
-  // A key asked for: the first, or one the service refused, tested as it is
-  // saved; or one in place of a key that works.
-  const [giving, setGiving] = useState<"first" | "replacement">();
+  const [giving, setGiving] = useState(startsGiving);
+  const isKeyDone = startsGiving !== undefined && giving === undefined;
+  const keyDone = useEffectEvent(() => {
+    onKeyDone?.();
+  });
+  useEffect(() => {
+    if (isKeyDone) {
+      keyDone();
+    }
+  }, [isKeyDone]);
   const { slug } = connection;
   const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
   const test = useAppTest(name);
@@ -165,7 +189,6 @@ function ConnectionRow({
   const [key] = connection.keys;
   const isKey = isKeyed(connection);
   const isRefused = connection.connection?.keyRefused === true;
-  const keyName = keyTitle(connection, { isInSentence: true });
   const isNew = connection.neverConnected === true;
   const need = needOf(connection);
   if (giving === "first" && need !== "key") {
@@ -179,8 +202,6 @@ function ConnectionRow({
   const line =
     waitingIn !== undefined && !isConnected ? (
       <SignInWaitingLine where={waitingIn} />
-    ) : isKey && isRefused ? (
-      `${name} didn’t accept the ${keyName}`
     ) : isConnected ? (
       isKey && key !== undefined ? (
         <>
@@ -208,13 +229,8 @@ function ConnectionRow({
           .filter((part) => part !== undefined)
           .join(" · ")
       )
-    ) : connection.elsewhere !== undefined ? (
-      // "Connected on Mac Studio".
-      `${connection.elsewhere.charAt(0).toUpperCase()}${connection.elsewhere.slice(1)}`
-    ) : need === "sign-in" && !isNew && connection.status !== "failed" ? (
-      "Signed out"
     ) : (
-      waitingLine(connection)
+      notWorkingLine(connection, name)
     );
   const tryAgain = (
     <Button
@@ -253,7 +269,7 @@ function ConnectionRow({
         <Button
           className="text-foreground"
           onClick={() => {
-            setGiving(need === "key" ? "first" : "replacement");
+            (onGiveKey ?? setGiving)(need === "key" ? "first" : "replacement");
           }}
           size="sm"
           variant="outline"
@@ -321,42 +337,6 @@ function ConnectionRow({
   );
 }
 
-/** What a connection that does not work here takes from the person to mend it. */
-function needOf(
-  connection: App,
-): "go-ahead" | "key" | "sign-in" | "test" | undefined {
-  const { status } = connection;
-  if (status === "connected" || status === "needs-steps") {
-    return undefined;
-  }
-  // A saved key is asked for again where it can't be sent to the address the
-  // app is at, was refused, or never worked. A server on this computer that
-  // never started is allowed again first.
-  if (
-    isKeyed(connection) &&
-    (!connection.hasCredential ||
-      status === "needs-key" ||
-      connection.connection?.keyRefused === true ||
-      (status === "failed" &&
-        connection.type !== "mcp-local" &&
-        connection.connection?.connectedAt === undefined))
-  ) {
-    return "key";
-  }
-  if (status === "needs-approval") {
-    return "go-ahead";
-  }
-  if (status === "needs-sign-in") {
-    return "sign-in";
-  }
-  // One that worked and then failed its test is tried again before anything
-  // is given again.
-  return connection.connection?.connectedAt !== undefined &&
-    status !== "declined"
-    ? "test"
-    : firstConnectNeed(connection);
-}
-
 function CancelButton({ onClick }: { onClick: () => void }) {
   return (
     <Button
@@ -388,13 +368,14 @@ function ConnectionMenu({
   title: string;
 }) {
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
+  const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
   // The app's own connection goes by its id here, since the app's slug alone
   // means every connection it has.
   const slug = isFurther
     ? connection.slug
     : `${app.slug}.${ownWayId(connection) ?? ""}`;
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, {
           cause: error,
@@ -403,14 +384,20 @@ function ConnectionMenu({
       },
     }),
   );
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t remove ${name}`, { cause: error, line: title });
-      },
-    }),
+  const remove = useMutation({
+    mutationFn: removeApp,
+    onError: (error) => {
+      toast.error(`Couldn’t remove ${name}`, { cause: error, line: title });
+    },
+  });
+  const face = useAppsBySlug().get(app.slug)?.face;
+  const picture = (
+    <AppLead face={face} icon={app.icon} name={name} site={app.site} />
   );
   const isKey = isKeyed(connection);
+  const keys = connection.hasCredential
+    ? Math.max(connection.keys.length, 1)
+    : 0;
   return (
     <>
       <span className="text-muted-foreground">
@@ -419,10 +406,14 @@ function ConnectionMenu({
             <DropdownMenuItem
               disabled={disconnect.isPending}
               onSelect={() => {
-                disconnect.mutate({ slug });
+                if (keys > 0) {
+                  setIsConfirmingDisconnect(true);
+                } else {
+                  disconnect.mutate({ slug });
+                }
               }}
             >
-              Disconnect
+              {keys > 0 ? "Disconnect…" : "Disconnect"}
             </DropdownMenuItem>
           ) : null}
           {isFurther ? (
@@ -439,24 +430,49 @@ function ConnectionMenu({
         </RowMenu>
       </span>
       <AlertDialog
+        onOpenChange={setIsConfirmingDisconnect}
+        open={isConfirmingDisconnect}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader lead={picture}>
+            <AlertDialogTitle>
+              {`Disconnect the ${name} ${keyTitle(connection, { isInSentence: true })}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {removalWords({ hasSignIn: false, keys })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                disconnect.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
         onOpenChange={setIsConfirmingRemove}
         open={isConfirmingRemove}
       >
         <AlertDialogContent>
-          <AlertDialogHeader
-            lead={<AppLead icon={app.icon} name={name} site={app.site} />}
-          >
+          <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>
               {isKey
                 ? `Remove the ${name} ${keyTitle(connection, { isInSentence: true })}?`
                 : `Remove the direct connection to ${name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {connection.hasCredential
-                ? `${APP_NAME} forgets ${connection.keys.length > 1 ? "these keys" : "this key"}. You can add it again any time.`
-                : connection.status === "connected"
-                  ? `${APP_NAME} forgets its sign-in. You can add it again any time.`
-                  : "You can add it again any time."}
+              {removalWords({
+                hasSignIn:
+                  !connection.hasCredential &&
+                  connection.status === "connected",
+                keys,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -476,127 +492,233 @@ function ConnectionMenu({
   );
 }
 
-/** Adds a connection the page offers, which its key or sign-in is then given under. */
-function useAddConnection({
-  app,
-  name,
-  offer,
-}: {
-  app: App;
-  name: string;
-  offer: Offer;
-}) {
+/** What an account's page or its Connections dialog asks for, and the key field open on the page. */
+export interface AddingConnections {
+  /** Adds an offered key's connection and opens its field under the account's row. */
+  addKey: (app: App, offer: Offer) => void;
+  /** Adds an offered direct connection, whose sign-in the account's row starts. */
+  addSignIn: (app: App, offer: Offer, where: SignInDestinationOrLink) => void;
+  /** Closes the key field. */
+  endKey: () => void;
+  /** Opens the field for a connection's key, by its slug. */
+  giveKey: (slug: string, giving: Giving) => void;
+  isAdding: boolean;
+  /** The connection whose key's field is open, there yet or not. */
+  keyEntry: { giving: Giving; slug: string } | undefined;
+}
+
+/** Adds what the page offers, for whichever account it is pressed on. */
+export function useAddingConnections(name: string): AddingConnections {
+  const [keyEntry, setKeyEntry] = useState<AddingConnections["keyEntry"]>();
+  const setSignInsDue = useSetAtom(signInsDueAtom);
   const add = useMutation(
-    rpcClient.apps.addConnection.mutationOptions({
-      onError: (error) => {
-        toast.error(
-          offer.kind === "key"
-            ? "Couldn’t add the key"
-            : "Couldn’t add the direct connection",
-          { cause: error, line: name },
-        );
-      },
-    }),
+    rpcClient.workspace.apps.addConnection.mutationOptions(),
   );
-  return {
-    add: (onAdded?: (slug: string) => void) => {
-      add.mutate(
-        { id: offer.id, slug: app.slug },
-        {
-          onSuccess: (result) => {
-            onAdded?.(result.slug);
-          },
+  const start = (app: App, offer: Offer, onAdded?: (slug: string) => void) => {
+    add.mutate(
+      { id: offer.id, slug: app.slug },
+      {
+        onError: (error) => {
+          toast.error(
+            offer.kind === "key"
+              ? "Couldn’t add the key"
+              : "Couldn’t add the direct connection",
+            { cause: error, line: name },
+          );
         },
-      );
+        onSuccess: ({ slug }) => {
+          onAdded?.(slug);
+        },
+      },
+    );
+  };
+  return {
+    addKey: (app, offer) => {
+      setKeyEntry({ giving: "first", slug: offeredSlug(app, offer) });
+      if (addedOf(app, offer) === undefined) {
+        start(app, offer);
+      }
+    },
+    addSignIn: (app, offer, where) => {
+      start(app, offer, (slug) => {
+        setSignInsDue((current) => new Map(current).set(slug, where));
+      });
+    },
+    endKey: () => {
+      setKeyEntry(undefined);
+    },
+    giveKey: (slug, giving) => {
+      setKeyEntry({ giving, slug });
     },
     isAdding: add.isPending,
+    keyEntry,
   };
 }
 
-/** A key the app can be given beside the connection it has: what it adds, and its field once asked for. */
-function OfferedKey({
-  added,
+function offeredSlug(app: App, { id }: Offer): string {
+  return `${app.slug}.${id}`;
+}
+
+/** The connection an offer already set up, its key not given or its sign-in not finished. */
+function addedOf(app: App, offer: Offer): App | undefined {
+  return app.ways.find(({ slug }) => slug === offeredSlug(app, offer));
+}
+
+/** What the page can still add to an app: the offers it has no finished connection for. */
+export function offersLeft(app: App): Offer[] {
+  const further = furtherConnections(app);
+  return app.offers.filter(
+    (offer) => !further.some(({ slug }) => slug === offeredSlug(app, offer)),
+  );
+}
+
+/** The field for a key of an account's, under its row: one it has, or one being added. */
+export function KeyEntry({
+  adding,
   app,
   name,
-  offer,
 }: {
-  /** The connection a press on Add key set up, its key not given yet. */
-  added: App | undefined;
+  adding: AddingConnections;
   app: App;
   name: string;
-  offer: Offer;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const { add, isAdding } = useAddConnection({ app, name, offer });
-  const isAsking = isOpen && added !== undefined;
-  return (
+  const { endKey, keyEntry } = adding;
+  if (keyEntry === undefined) {
+    return null;
+  }
+  const { giving, slug } = keyEntry;
+  const connection = [app, ...furtherConnections(app)].find(
+    (each) => each.slug === slug,
+  );
+  if (connection !== undefined) {
+    return (
+      <ConnectionRow
+        app={app}
+        connection={connection}
+        isOnlyDirect
+        isOnlySetUp
+        key={slug}
+        name={name}
+        onKeyDone={endKey}
+        startsGiving={giving}
+      />
+    );
+  }
+  const offer = app.offers.find((each) => offeredSlug(app, each) === slug);
+  const added = offer && addedOf(app, offer);
+  return offer === undefined ? null : (
     <WayRow
-      end={
-        isAsking ? (
-          <CancelButton
-            onClick={() => {
-              setIsOpen(false);
-            }}
-          />
-        ) : (
-          <Button
-            className="text-foreground"
-            disabled={isAdding}
-            onClick={() => {
-              setIsOpen(true);
-              if (added === undefined) {
-                add();
-              }
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Add key
-          </Button>
-        )
-      }
+      end={<CancelButton onClick={endKey} />}
       icon={KeyIcon}
       line={offer.adds}
       title={keyTitle(offer)}
     >
-      {isAsking ? (
-        <ConnectControls kind="key" name={name} slug={added.slug} />
-      ) : null}
+      {added === undefined ? null : (
+        <ConnectControls kind="key" name={name} slug={slug} />
+      )}
     </WayRow>
   );
 }
 
-/**
- * Add, for the direct connection of an account Instrument works by opening
- * its site in a tab, for a service it can sign in to directly. The account
- * works either way, so its row never asks for a sign-in: the button opens a
- * dialog that says what the direct connection does, and the sign-in is
- * there. One that failed or was refused can be tried again beside the fix,
- * since a service's rule, or an admin's word, can change.
- */
-function OfferedSignIn({
-  added,
+/** A key the app can be given beside the connection it has, and what it adds. */
+function OfferedKey({
+  adding,
   app,
-  name,
   offer,
 }: {
-  /** The connection a press on Add set up, its sign-in not finished. */
-  added: App | undefined;
+  adding: AddingConnections;
   app: App;
-  name: string;
   offer: Offer;
 }) {
-  const { browser } = useWindow();
-  const [isOpen, setIsOpen] = useState(false);
-  useModalBack(() => {
-    setIsOpen(false);
-  }, isOpen);
-  const { add, isAdding } = useAddConnection({ app, name, offer });
+  return (
+    <WayRow
+      end={
+        <Button
+          className="text-foreground"
+          disabled={adding.isAdding}
+          onClick={() => {
+            adding.addKey(app, offer);
+          }}
+          size="sm"
+          variant="outline"
+        >
+          Add key
+        </Button>
+      }
+      icon={KeyIcon}
+      line={offer.adds}
+      title={keyTitle(offer)}
+    />
+  );
+}
+
+/**
+ * How far adding an account's direct connection has got. `controls` start its
+ * sign-in once it is due and stay while it waits; the account's row has them,
+ * since the dialog it can be asked for in closes as it starts.
+ */
+export function useAddedSignIn(app: App, name: string) {
+  const offer = offersLeft(app).find(({ kind }) => kind === "sign-in");
+  const added = offer && addedOf(app, offer);
   const [signInsDue, setSignInsDue] = useAtom(signInsDueAtom);
-  const due = added === undefined ? undefined : signInsDue.get(added.slug);
+  const due = signInsDue.get(added?.slug ?? "");
   const waitingIn = useAtomValue(signInsWaitingAtom).get(
     added?.slug ?? "",
   )?.where;
+  // The connection's record as its sign-in started here. Until that says how
+  // it went, the controls that started it stay, to open its page.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const isStarting =
+    startedAt !== null && startedAt === (added?.connection?.updatedAt ?? 0);
+  const isWaiting =
+    added !== undefined &&
+    (waitingIn !== undefined || due !== undefined || isStarting);
+  return {
+    controls: isWaiting ? (
+      <ConnectControls
+        kind="sign-in"
+        name={name}
+        onStarted={() => {
+          setStartedAt(added.connection?.updatedAt ?? 0);
+          setSignInsDue((current) => {
+            const next = new Map(current);
+            next.delete(added.slug);
+            return next;
+          });
+        }}
+        primary={false}
+        slug={added.slug}
+        startsIn={due}
+      />
+    ) : undefined,
+    isFailed: !isWaiting && added?.status === "failed",
+    waitingIn,
+  };
+}
+
+/**
+ * The direct connection an account worked on its site can have as well, for a
+ * service Instrument can sign in to directly. The account works either way.
+ * One that failed or was refused can be tried again beside the fix, since a
+ * service's rule, or an admin's word, can change.
+ */
+function OfferedSignIn({
+  adding,
+  app,
+  name,
+  offer,
+  onLeave,
+}: {
+  adding: AddingConnections;
+  app: App;
+  name: string;
+  offer: Offer;
+  onLeave: () => void;
+}) {
+  const { browser } = useWindow();
+  const added = addedOf(app, offer);
+  const slug = offeredSlug(app, offer);
+  const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
   const error = added?.connection?.error;
   const { fix } = useFixConnection({
     ask: (mention) =>
@@ -605,108 +727,61 @@ function OfferedSignIn({
     slug: app.slug,
     updatedAt: added?.connection?.updatedAt,
   });
-  // The connection's record as its sign-in started here. Until that says how
-  // it went, the controls that started it stay, to open its page.
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const isStarting =
-    startedAt !== null && startedAt === (added?.connection?.updatedAt ?? 0);
-  const isWaiting = waitingIn !== undefined || due !== undefined || isStarting;
-  const isFailed = !isWaiting && added?.status === "failed";
+  const isFailed = waitingIn === undefined && added?.status === "failed";
   const isRefused = isFailed && added.connection?.ended === "refused";
   const start = (where: SignInDestinationOrLink) => {
-    add((slug) => {
-      setSignInsDue((current) => new Map(current).set(slug, where));
-      setIsOpen(false);
-    });
+    adding.addSignIn(app, offer, where);
+    onLeave();
   };
   return (
-    <>
-      <WayRow
-        end={
-          isWaiting && added !== undefined ? (
-            <ConnectControls
-              kind="sign-in"
-              label="Add"
-              name={name}
-              onStarted={() => {
-                setStartedAt(added.connection?.updatedAt ?? 0);
-                setSignInsDue((current) => {
-                  const next = new Map(current);
-                  next.delete(added.slug);
-                  return next;
-                });
-              }}
-              primary={false}
-              slug={added.slug}
-              startsIn={due}
-            />
-          ) : (
-            <>
-              {isFailed ? <FixWithInstrumentButton onClick={fix} /> : null}
-              <Button
-                className="text-foreground"
+    <WayRow
+      end={
+        waitingIn !== undefined ? (
+          <ConnectControls
+            kind="sign-in"
+            name={name}
+            primary={false}
+            slug={slug}
+          />
+        ) : (
+          <>
+            {isFailed ? (
+              <FixWithInstrumentButton
                 onClick={() => {
-                  setIsOpen(true);
+                  onLeave();
+                  fix();
                 }}
-                size="sm"
-                variant="outline"
-              >
-                {isFailed ? "Try again" : "Add"}
-              </Button>
-            </>
-          )
-        }
-        icon={PlugIcon}
-        line={
-          waitingIn !== undefined ? (
-            <SignInWaitingLine where={waitingIn} />
-          ) : isRefused ? (
-            `${name} didn’t allow it`
-          ) : isFailed ? (
-            "Adding it didn’t finish"
-          ) : (
-            `Works in ${name} without opening a tab`
-          )
-        }
-        title="Direct connection"
-      />
-      <Dialog onOpenChange={setIsOpen} open={isOpen}>
-        <DialogContent maxWidth="28rem" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Add a direct connection</DialogTitle>
-            <DialogDescription>
-              Instrument will work in {name} without opening it in a tab. You’ll
-              sign in to {name} once more.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              className="text-foreground"
-              onClick={() => {
-                setIsOpen(false);
-              }}
-              size="sm"
-              variant="outline"
-            >
-              Not now
-            </Button>
+              />
+            ) : null}
             <SignInButton
-              busy={isAdding}
+              busy={adding.isAdding}
               canSignInHere={Boolean(browser)}
               first={firstSignInDestination(app)}
-              onCancel={() => {
-                setIsOpen(false);
-              }}
+              label={isFailed ? "Try again" : "Add"}
+              // Nothing waits while this button is up.
+              onCancel={() => undefined}
               onCopyLink={() => {
                 start("link");
               }}
               onStart={start}
-              variant="brand"
               waiting={false}
             />
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          </>
+        )
+      }
+      icon={PlugIcon}
+      line={
+        waitingIn !== undefined ? (
+          <SignInWaitingLine where={waitingIn} />
+        ) : isRefused ? (
+          `${name} didn’t allow it`
+        ) : isFailed ? (
+          "Adding it didn’t finish"
+        ) : (
+          `Works in ${name} without opening a tab`
+        )
+      }
+      title="Direct connection"
+    />
   );
 }

@@ -1,16 +1,29 @@
 import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
+import {
+  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
+} from "../../constants";
 import { publisher } from "../../rpc/publisher";
 import { type AskRecord } from "../../schemas/ask";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { withTestRecords } from "../../test/helpers/with-test-records";
+import { MID_TURN_NOTE } from "../chat/mid-turn";
 import { isToolPart } from "../is-tool-part";
 import { type RecordChanged } from "../record-changes";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { ChatRecords, chatRecords, installChatRecords } from "./chat-records";
 import { logFileName } from "./file-names";
 import { foldChat } from "./fold";
@@ -102,6 +115,21 @@ function bashCall(
   });
 }
 
+/** The words of the reply under way as they stream in. */
+function arrivingWords(text: string): SessionMessagePart.TextPart {
+  return {
+    metadata: {
+      createdAt: at(4),
+      id: partId(4),
+      messageId: messageId(2),
+      sessionId: chatSession,
+    },
+    state: "streaming",
+    text,
+    type: "text",
+  };
+}
+
 /** A chat with its session started and an assistant reply under way. */
 async function replyUnderWay(service = records.service) {
   await service.startSession(CHAT, { createdAt: at(0), id: chatSession });
@@ -115,6 +143,27 @@ async function replyUnderWay(service = records.service) {
       finishReason: "unknown",
     }),
   );
+}
+
+/**
+ * The chat's reply and its call as the next process of this device settles
+ * them, that process's app having launched at `launchedAt`.
+ */
+async function sweptAfterLaunchAt(launchedAt: Date) {
+  const next = new ChatRecords({
+    app: "0.0.0-test",
+    device: DEVICE_A,
+    dirOf: records.dirOf,
+    fsync: false,
+    launchedAt,
+  });
+  const reply = (await next.read(CHAT)).chat.sessions[0]?.messages[1];
+  await next.dispose();
+  const [call] = reply?.parts ?? [];
+  return {
+    call: call && isToolPart(call) ? call.errorText : undefined,
+    error: reply?.role === "assistant" ? reply.metadata.error : undefined,
+  };
 }
 
 function changes() {
@@ -404,7 +453,9 @@ describe("ChatRecords", () => {
     const reply = chat?.messages[1];
     // Named once settled, and only the sessions this device's process left.
     await vi.waitFor(() => {
-      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
+      expect(cutOff).toEqual([
+        { at: NOW, id: CHAT, sessionIds: [chatSession] },
+      ]);
     });
     stopListening();
 
@@ -447,38 +498,581 @@ describe("ChatRecords", () => {
     expect(await foldedFromDisk()).toEqual(again.chat);
   });
 
-  it("ends a turn a crash cut off before it replied, and names its session", async () => {
-    await records.service.startSession(CHAT, {
-      createdAt: at(0),
-      id: chatSession,
-    });
-    await records.service.appendMessage(
-      CHAT,
-      userMessage(chatSession, messageId(1), at(1)),
-    );
-    await records.service.turnBegan(CHAT, chatSession, { after: messageId(1) });
+  it("writes the words a reply had reached as a process of this device died", async () => {
+    const file = path.join(records.dirOf(CHAT), "arriving.json");
+    await replyUnderWay();
+    const live = records.service.live(CHAT, chatSession);
+    live.setPart(arrivingWords("One two "));
+    await vi.waitFor(() => fs.access(file), { timeout: 5000 });
 
+    // The process that dies says no more, and the next opens the chat.
     const next = new ChatRecords({
       app: "0.0.0-test",
       device: DEVICE_A,
       dirOf: records.dirOf,
       fsync: false,
     });
-    const cutOff: unknown[] = [];
-    const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
-      cutOff.push(event);
-    });
-    await next.read(CHAT);
-    await vi.waitFor(() => {
-      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
-    });
-    stopListening();
-    await next.dispose();
+    onTestFinished(() => next.dispose());
+    const reply = (await next.read(CHAT)).chat.sessions[0]?.messages[1];
+    expect(reply?.role === "assistant" && reply.metadata.finishReason).toBe(
+      "aborted",
+    );
+    expect(reply?.parts).toMatchObject([{ state: "done", text: "One two" }]);
+    await vi.waitFor(() => expect(fs.access(file)).rejects.toThrow());
+    expect(
+      (await foldedFromDisk()).sessions[0]?.messages[1]?.parts,
+    ).toMatchObject([{ state: "done", text: "One two" }]);
+  });
 
-    const [chat] = (await foldedFromDisk()).sessions;
-    expect(chat?.turnRecords?.at(-1)).toMatchObject({
-      how: "cutOff",
-      t: "turnEnded",
+  it("takes the arriving words off the disk once the reply has them whole", async () => {
+    const file = path.join(records.dirOf(CHAT), "arriving.json");
+    await replyUnderWay();
+    const live = records.service.live(CHAT, chatSession);
+    live.setPart(arrivingWords("One"));
+    await vi.waitFor(() => fs.access(file), { timeout: 5000 });
+    await live.settle(
+      textPart(chatSession, messageId(2), partId(4), "One two", at(4)),
+    );
+    // As one left by a process that died before taking it off.
+    const left = await fs.readFile(file, "utf8");
+    await vi.waitFor(() => expect(fs.access(file)).rejects.toThrow(), {
+      timeout: 5000,
+    });
+    await fs.writeFile(file, left);
+    const next = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_A,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    onTestFinished(() => next.dispose());
+    expect(
+      (await next.read(CHAT)).chat.sessions[0]?.messages[1]?.parts,
+    ).toMatchObject([{ text: "One two" }]);
+  });
+
+  it("says chats restarted on what a run since this launch left in flight", async () => {
+    await replyUnderWay();
+    await records.service.appendPart(CHAT, bashCall(3, "input-available"));
+    expect(await sweptAfterLaunchAt(at(1))).toEqual({
+      call: RESTARTED_TOOL_CALL_ERROR_TEXT,
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "unknown",
+        restarted: true,
+      },
+    });
+  });
+
+  it("says the app closed on what a run before this launch left in flight", async () => {
+    await replyUnderWay();
+    await records.service.appendPart(CHAT, bashCall(3, "input-available"));
+    expect(await sweptAfterLaunchAt(at(50))).toEqual({
+      call: INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "unknown",
+      },
+    });
+  });
+
+  it.each<{
+    chatTurn?: { at: Date; scheduledRun: boolean };
+    launchedAt: Date;
+    leave: () => Promise<void>;
+    left: string;
+  }>([
+    {
+      chatTurn: { at: at(2), scheduledRun: false },
+      launchedAt: at(1),
+      leave: () => replyUnderWay(),
+      left: "a reply under way since the launch",
+    },
+    {
+      chatTurn: { at: at(3), scheduledRun: true },
+      launchedAt: at(1),
+      leave: async () => {
+        await records.service.startSession(CHAT, {
+          createdAt: at(0),
+          id: chatSession,
+        });
+        await records.service.appendMessageWithParts(CHAT, {
+          ...userMessage(chatSession, messageId(1), at(3)),
+          parts: [
+            {
+              data: {
+                by: "schedule",
+                due: at(3).getTime(),
+                name: "Every morning",
+                timeZone: "UTC",
+              },
+              metadata: {
+                createdAt: at(3),
+                id: partId(1),
+                messageId: messageId(1),
+                sessionId: chatSession,
+              },
+              type: "data-scheduledRun",
+            },
+          ],
+        });
+      },
+      left: "a scheduled run since the launch that never began",
+    },
+    {
+      launchedAt: at(50),
+      leave: () => replyUnderWay(),
+      left: "a reply from before the launch",
+    },
+    {
+      launchedAt: at(1),
+      leave: async () => {
+        await records.service.startSession(CHAT, {
+          createdAt: at(0),
+          id: chatSession,
+        });
+        await records.service.startSession(CHAT, {
+          createdAt: at(1),
+          id: taskSession,
+          parent: chatSession,
+        });
+        await records.service.appendMessage(
+          CHAT,
+          assistantMessage(taskSession, messageId(2), at(2), {
+            finishReason: "unknown",
+          }),
+        );
+      },
+      left: "a task's reply alone",
+    },
+  ])(
+    "says of the chat's own turn: $left",
+    async ({ chatTurn, launchedAt, leave }) => {
+      await leave();
+      const cutOff: unknown[] = [];
+      const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
+        cutOff.push(event.chatTurn);
+      });
+      onTestFinished(stopListening);
+
+      await sweptAfterLaunchAt(launchedAt);
+
+      await expect.poll(() => cutOff).toEqual([chatTurn]);
+    },
+  );
+
+  it("takes out a draft's message a power cut left without its words", async () => {
+    await records.service.startSession(CHAT, {
+      createdAt: at(0),
+      id: chatSession,
+    });
+    const message = userMessage(chatSession, messageId(1), at(1));
+    await records.service.appendMessageWithParts(CHAT, {
+      ...message,
+      metadata: { ...message.metadata, fromDraft: "draft-a" },
+      parts: [
+        {
+          metadata: {
+            createdAt: at(1),
+            id: partId(1),
+            messageId: messageId(1),
+            sessionId: chatSession,
+          },
+          text: "Water the ferns",
+          type: "text",
+        },
+      ],
+      role: "user",
+    });
+    const log = path.join(
+      records.dirOf(CHAT),
+      logFileName(chatSession, DEVICE_A),
+    );
+    const bytes = await fs.readFile(log);
+    await fs.writeFile(log, bytes.subarray(0, bytes.length - 40));
+
+    await sweptAfterLaunchAt(at(50));
+
+    const [session] = (await foldedFromDisk()).sessions;
+    expect(session?.messages).toEqual([]);
+  });
+
+  describe("a turn a crash cut off with nothing in its messages to say so", () => {
+    /** The chat's one message, its turn begun unless told otherwise. */
+    async function asked({
+      begun = true,
+      on = records.service,
+      ...metadata
+    }: { begun?: boolean; on?: ChatRecords; turnAsk?: string } = {}) {
+      await on.startSession(CHAT, { createdAt: at(0), id: chatSession });
+      const message = userMessage(chatSession, messageId(1), at(1));
+      await on.appendMessage(CHAT, {
+        id: message.id,
+        metadata: { ...message.metadata, ...metadata },
+        role: "user",
+      });
+      if (begun) {
+        vi.setSystemTime(at(1));
+        await on.turnBegan(CHAT, chatSession, { after: messageId(1) });
+        vi.setSystemTime(NOW);
+      }
+    }
+
+    /** A reply that asked for a call, which is done, or that ended the turn. */
+    async function step(finishReason: "stop" | "tool-calls") {
+      await records.service.appendMessage(
+        CHAT,
+        assistantMessage(chatSession, messageId(2), at(2), {
+          finishedAt: at(3),
+          finishReason,
+        }),
+      );
+      await records.service.appendPart(
+        CHAT,
+        bashCall(3, "output-available", {
+          endedAt: at(4),
+          output: { stdout: "done" },
+        }),
+      );
+    }
+
+    /** A note of a task's turn, beside a question the chat has open. */
+    async function taskNote(
+      event: Pick<
+        SessionMessageDataPart.TaskEventDataPart["events"][number],
+        "status" | "stoppedBy"
+      >,
+    ) {
+      const id = messageId(5);
+      await records.service.appendMessage(
+        CHAT,
+        userMessage(chatSession, id, at(5)),
+      );
+      await records.service.appendPart(CHAT, {
+        data: {
+          events: [
+            { ...event, sessionId: taskSession, title: "Water the ferns" },
+          ],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(5),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-taskEvent",
+      });
+      await records.service.appendPart(CHAT, {
+        data: {
+          questions: [{ ask: "ask-a", question: "How much light is there?" }],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(6),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-openQuestions",
+      });
+    }
+
+    /** What the next process of this device's finds the chat ended on, once it has settled it. */
+    async function endAtNextOpen() {
+      const next = new ChatRecords({
+        app: "0.0.0-test",
+        device: DEVICE_A,
+        dirOf: records.dirOf,
+        fsync: false,
+      });
+      await next.read(CHAT);
+      await next.dispose();
+      const [session] = (await foldedFromDisk()).sessions;
+      const last = session?.messages.at(-1);
+      return {
+        interrupted:
+          last?.role === "assistant" &&
+          last.metadata.error?.kind === "aborted" &&
+          last.metadata.error.appClosed === true,
+        turns: session?.turnRecords?.map((record) =>
+          record.t === "turnEnded"
+            ? `${record.how} ${record.turn}`
+            : `began ${record.turn}`,
+        ),
+      };
+    }
+
+    const cutOffTurn = [`began ${messageId(1)}`, `cutOff ${messageId(1)}`];
+
+    it.each([
+      ["before its first reply", () => asked()],
+      [
+        "between two steps",
+        async () => {
+          await asked();
+          await step("tool-calls");
+        },
+      ],
+      ["before it began", () => asked({ begun: false })],
+      [
+        "before it began, waiting behind a reply cut off with it",
+        async () => {
+          await asked();
+          await records.service.appendMessage(
+            CHAT,
+            assistantMessage(chatSession, messageId(2), at(2)),
+          );
+          await records.service.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(5), at(5)),
+          );
+        },
+        [...cutOffTurn, `began ${messageId(5)}`, `cutOff ${messageId(5)}`],
+      ],
+      [
+        "before it began, waiting behind a turn whose last reply was whole",
+        async () => {
+          await asked();
+          await step("stop");
+          await records.service.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(5), at(5)),
+          );
+        },
+        [...cutOffTurn, `began ${messageId(5)}`, `cutOff ${messageId(5)}`],
+      ],
+      [
+        "after a whole reply, before one to a message the turn had read",
+        async () => {
+          await asked();
+          await step("stop");
+          await records.service.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(5), at(5)),
+          );
+          await records.service.appendPart(CHAT, {
+            data: { text: MID_TURN_NOTE },
+            metadata: {
+              createdAt: at(5),
+              id: partId(5),
+              messageId: messageId(5),
+              sessionId: chatSession,
+            },
+            type: "data-intent",
+          });
+        },
+      ],
+      [
+        "before a wake's turn began, its note carrying a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done" });
+        },
+        [
+          `began ${messageId(1)}`,
+          `finished ${messageId(1)}`,
+          `began ${messageId(5)}`,
+          `cutOff ${messageId(5)}`,
+        ],
+      ],
+      [
+        "before the first reply of a message another device had failed at",
+        async () => {
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await asked({ on: other });
+          await other.appendMessage(
+            CHAT,
+            assistantMessage(chatSession, messageId(2), at(2), {
+              error: { kind: "unknown", message: "Overloaded" },
+              finishedAt: at(3),
+              finishReason: "error",
+            }),
+          );
+          vi.setSystemTime(at(3));
+          await other.turnEnded(CHAT, chatSession, "failed");
+          await other.dispose();
+          vi.setSystemTime(at(4));
+          await records.service.turnBegan(CHAT, chatSession, {
+            after: messageId(1),
+          });
+          vi.setSystemTime(NOW);
+        },
+        [`began ${messageId(1)}`, `failed ${messageId(1)}`, ...cutOffTurn],
+      ],
+    ])("reads as interrupted: %s", async (_, leave, turns = cutOffTurn) => {
+      await leave();
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
+      // Said once, however many times the chat is opened after it.
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
+    });
+
+    it.each([
+      [
+        "it had finished, but for its end",
+        async () => {
+          await asked();
+          await step("stop");
+        },
+        cutOffTurn,
+      ],
+      [
+        "it rests on a card",
+        async () => {
+          await asked();
+          await step("tool-calls");
+          await records.service.ask(CHAT, chatSession, {
+            askedAt: at(3),
+            askers: [{ at: at(3), partId: partId(3), sessionId: chatSession }],
+            device: DEVICE_A,
+            id: partId(3),
+            kind: "question",
+            messageId: messageId(2),
+            partId: partId(3),
+            questions: ["How much light does your room get?"],
+            stage: { is: "open" },
+          });
+        },
+        cutOffTurn,
+      ],
+      [
+        "another device asked for it, which starts it again",
+        () => asked({ turnAsk: "ask-a" }),
+        cutOffTurn,
+      ],
+      [
+        "it was stopped before it began",
+        async () => {
+          await asked({ begun: false });
+          await records.service.stopped(CHAT, chatSession, "person", at(2));
+        },
+        undefined,
+      ],
+      [
+        "a stopped task's note, which wakes nothing, carries a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done", stoppedBy: "app" });
+        },
+        [`began ${messageId(1)}`, `finished ${messageId(1)}`],
+      ],
+      [
+        "it was to begin more than a day ago",
+        async () => {
+          await asked({ begun: false });
+          vi.setSystemTime(at(90_000));
+        },
+        undefined,
+      ],
+      [
+        "another device was to begin it",
+        async () => {
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await asked({ begun: false, on: other });
+          await other.dispose();
+        },
+        undefined,
+      ],
+      [
+        "the chat has gone on from another device",
+        async () => {
+          await asked();
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await other.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(3), at(5)),
+          );
+          await other.dispose();
+        },
+        cutOffTurn,
+      ],
+    ])("is left as it is where %s", async (_, leave, turns) => {
+      await leave();
+      expect(await endAtNextOpen()).toEqual({ interrupted: false, turns });
+    });
+
+    it("names its session once it is settled", async () => {
+      await asked();
+      const cutOff: unknown[] = [];
+      const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
+        cutOff.push(event);
+      });
+      await endAtNextOpen();
+      await vi.waitFor(() => {
+        expect(cutOff).toEqual([
+          { at: NOW, id: CHAT, sessionIds: [chatSession] },
+        ]);
+      });
+      stopListening();
+    });
+
+    it.each([
+      [
+        "says nothing of its folder being moved away meanwhile",
+        (dir: string) => fs.rm(dir, { recursive: true }),
+        [],
+      ],
+      [
+        "reports a write that fails otherwise",
+        () =>
+          Promise.reject(
+            Object.assign(new Error("no space left"), { code: "ENOSPC" }),
+          ),
+        ["no space left"],
+      ],
+    ])("%s", async (_, onceMade, expected) => {
+      await asked();
+      await records.service.dispose();
+      const reported = new Set<string>();
+      const next = new ChatRecords({
+        app: "0.0.0-test",
+        device: DEVICE_A,
+        dirOf: records.dirOf,
+        fsync: false,
+        onError: (error) => {
+          reported.add(error instanceof Error ? error.message : String(error));
+        },
+      });
+      const { mkdir } = fs;
+      const making = vi
+        .spyOn(fs, "mkdir")
+        .mockImplementation(async (dir, options) => {
+          const made = await mkdir(dir, options);
+          if (dir === records.dirOf(CHAT)) {
+            await onceMade(dir);
+          }
+          return made;
+        });
+      await next.read(CHAT);
+      await next.dispose();
+      expect(making).toHaveBeenCalled();
+      making.mockRestore();
+      expect([...reported]).toEqual(expected);
     });
   });
 
@@ -1116,11 +1710,11 @@ describe("ChatRecords", () => {
     ).toEqual([undefined]);
   });
 
-  it("is the process's records, made from the workspace's config when none stands in", () => {
+  it("is the process's records, made from the workspace's places when none stands in", () => {
     expect(chatRecords()).toBe(records.service);
     installChatRecords(undefined);
     try {
-      expect(chatRecords().device).toBe(getWorkspaceConfig().deviceId);
+      expect(chatRecords().device).toBe(workspacePlaces().deviceId);
       expect(chatRecords()).toBe(chatRecords());
     } finally {
       installChatRecords(records.service);

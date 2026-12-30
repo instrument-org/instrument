@@ -17,7 +17,8 @@ import { checkScheduleRule } from "../schedule/check-schedule";
 import { nextRunTimes, overrideKeyOf } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
 import { scheduleWords } from "../schedule/schedule-words";
-import { getWorkspaceConfig } from "../workspace-config";
+import { runScheduledChatNow } from "../schedule/run-schedules";
+import { workspacePlaces } from "../workspace-places";
 import { defineCapability } from "./define";
 
 const NAME = `${CHATS_COMMAND.name} schedule`;
@@ -39,7 +40,7 @@ export async function scheduleText(
   const { instructions, name, paused, rule, runsOn } = schedule;
   const runs = nextRunTimes(rule, nowMs, RUNS_LISTED);
   const where =
-    runsOn === getWorkspaceConfig().deviceId
+    runsOn === workspacePlaces().deviceId
       ? ""
       : `\nIt runs on ${await computerNamed(runsOn)}, not this computer.`;
   const state = paused
@@ -82,7 +83,7 @@ export function newSchedule({
     name: name ?? scheduleWords(checked.rule, LOCALE),
     paused: false,
     rule: checked.rule,
-    runsOn: getWorkspaceConfig().deviceId,
+    runsOn: workspacePlaces().deviceId,
   };
 }
 
@@ -149,13 +150,13 @@ async function runNow(
       `schedule: ${chatId} is archived, and an archived chat runs nothing.`,
     );
   }
-  if (schedule.runsOn !== getWorkspaceConfig().deviceId) {
+  if (schedule.runsOn !== workspacePlaces().deviceId) {
     throw new Error(
       `schedule: ${chatId} runs on ${await computerNamed(schedule.runsOn)}, so a run starts only there.`,
     );
   }
-  const started = await getWorkspaceConfig().runScheduledChat?.(chatId);
-  if (started !== true) {
+  const started = await runScheduledChatNow(chatId);
+  if (!started) {
     throw new Error(
       `schedule: no run started: ${chatId} is already working, or a run of it is under way.`,
     );
@@ -197,7 +198,7 @@ export const chatsSchedule = defineCapability({
     const now = Date.now();
     const named = given.chat ?? ctx.chatId;
     const chatId = resolveChat(named);
-    const chat = chatId && (await chatById(chatId));
+    const chat = chatId && (await chatById(ctx.services.workspace, chatId));
     if (!chat) {
       throw new Error(
         `schedule: no chat with the id ${named}. ${CHATS_COMMAND.name} list names them, and this chat is ${ctx.chatId}. A schedule's name goes in --name.`,
@@ -321,7 +322,6 @@ export const chatsSchedule = defineCapability({
   },
   text: (said) => said,
   where: {
-    available: () => getWorkspaceConfig().mayScheduleChats?.() === true,
     roleRefusal: CHATS_ARE_THE_CHATS,
     roles: ["chat"],
   },

@@ -10,7 +10,7 @@ import {
   WORKSPACE_INSTRUCTIONS,
 } from "./setup-changes";
 import { filesUnder, fingerprintOf } from "./folder-fingerprint";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * What each item of the person's setup is right now: whether it is there (its
@@ -86,9 +86,7 @@ export async function snapshotSetup(
     })(),
     (async () => {
       add({
-        fingerprint: await instructionsFingerprint(
-          getWorkspaceConfig().rootDir,
-        ),
+        fingerprint: await instructionsFingerprint(workspacePlaces().rootDir),
         kind: "instructions",
         name: WORKSPACE_INSTRUCTIONS,
         present: true,

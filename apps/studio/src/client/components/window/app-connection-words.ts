@@ -1,10 +1,24 @@
-import { type RPCOutput } from "@/client/rpc/client";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 
 /** Whether an app has several connections to show, or one its page can add. */
 export function hasSeveral(app: Pick<App, "offers" | "ways">): boolean {
   return app.ways.length > 0 || app.offers.length > 0;
+}
+
+/**
+ * Whether an account has more than one way in to show: several connections,
+ * or one to add, or its service's own sign-in and its site, worked in a tab.
+ * One of the Mac's own apps, or a service with no site, has only the one.
+ */
+export function hasWaysIn(app: App): boolean {
+  return hasSeveral(app) || hasSiteBeside(app);
+}
+
+/** Whether an app that connects directly has a site chats can work on too. */
+export function hasSiteBeside(app: App): boolean {
+  return (
+    app.type !== "web" && app.type !== "mcp-local" && app.home !== undefined
+  );
 }
 
 /**
@@ -47,28 +61,54 @@ export function connectionsToCheck(
     .map((each) => ({ slug: each.slug, title: connectionTitle(each) }));
 }
 
-/**
- * What Remove takes with an app, from what is saved here: "its sign-in",
- * "its key" or both. Undefined where nothing is.
- */
-export function savedWithApp(app: App): string | undefined {
-  const connections = [app, ...app.ways];
-  const keys = connections.reduce(
+/** How many keys an app has saved, over every connection of it. */
+export function savedKeys(app: App): number {
+  return [app, ...app.ways].reduce(
     (count, each) =>
       count + each.keys.filter((key) => isKeyed(each) && key.isSaved).length,
     0,
   );
+}
+
+/** What Remove or Disconnect deletes with an app, from what is saved here, and what adding or connecting it again takes. */
+export function removalLine(
+  app: App,
+  name: string,
+  verb: "add" | "connect" = "add",
+): string {
+  const connections = [app, ...app.ways];
   const hasSignIn = connections.some(
     (each) =>
       each.status === "connected" &&
       (each.type === "web" ||
         (each.type !== "cli" && each.authKind === "oauth")),
   );
-  const saved = [
-    ...(hasSignIn ? ["sign-in"] : []),
-    ...(keys > 0 ? [keys > 1 ? "keys" : "key"] : []),
-  ];
-  return saved.length === 0 ? undefined : `its ${saved.join(" and ")}`;
+  return removalWords({ hasSignIn, keys: savedKeys(app), name, verb });
+}
+
+/** The line under a question about removing something with `keys` keys and perhaps a sign-in saved. `name` is the app, left out for one connection of several. */
+export function removalWords({
+  hasSignIn,
+  keys,
+  name,
+  verb = "add",
+}: {
+  hasSignIn: boolean;
+  keys: number;
+  name?: string;
+  verb?: "add" | "connect";
+}): string {
+  const key = keys > 1 ? "keys" : "key";
+  const again = name === undefined ? "connect again" : `${verb} ${name} again`;
+  const anyTime = `You can ${verb} ${name ?? "it"} again any time.`;
+  if (keys === 0) {
+    return hasSignIn
+      ? `The saved sign-in will be deleted. ${anyTime}`
+      : anyTime;
+  }
+  return hasSignIn
+    ? `The saved sign-in and ${key} will be deleted. You’ll need the ${key} to ${again}.`
+    : `The saved ${key} will be deleted. You’ll need ${keys > 1 ? "them" : "it"} to ${again}.`;
 }
 
 /** What a connection's key is called, as a title ("Personal access token") or in the middle of a sentence. */

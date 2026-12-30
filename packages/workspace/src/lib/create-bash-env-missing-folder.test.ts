@@ -8,6 +8,7 @@ import { ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the just-bash patch that lets `touch`, `tee`, `cp` and `mv` fail
@@ -18,10 +19,12 @@ import { createBashEnv } from "./create-bash-env";
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
     chatId,
+    services,
     sessionId: StoreId.newSessionId(),
   });
   const { exitCode, stderr, stdout } = await bash.exec(command, {
@@ -57,7 +60,9 @@ beforeEach(async () => {
   for (const name of START) {
     await fs.writeFile(path.join(chatRoot, name), name);
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterEach(async () => {

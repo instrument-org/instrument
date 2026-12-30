@@ -298,8 +298,7 @@ function UnrecognizedFolders() {
                 : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              The folder goes to the {osConventions().trash}, so you can still
-              get it back.
+              You can restore it from the {osConventions().trash}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -398,14 +397,16 @@ function InstrumentFolder() {
           path: destination.path,
         });
       } else if (moved.kind === "on-next-launch") {
-        toast.info(`Quit ${APP_NAME} and open it again to move your folder`);
+        toast.info(
+          `Quit and reopen ${APP_NAME} to move your ${APP_NAME} folder`,
+        );
       }
       if (moved.kind !== "relaunching") {
         setTo(null);
         setRestarting(false);
       }
     } catch (error) {
-      toast.error(`${APP_NAME} couldn’t move your folder`, { cause: error });
+      toast.error(`Couldn’t move your ${APP_NAME} folder`, { cause: error });
       setTo(null);
       setRestarting(false);
     }

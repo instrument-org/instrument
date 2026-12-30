@@ -6,6 +6,10 @@ import type { BootMark } from "@/shared/constants";
 import type { KeptFile, KeptSnapshot } from "@/shared/kept-state";
 import type { MenuLinkRow } from "@/shared/link-menu";
 import type { SetupState } from "@/shared/setup";
+import type {
+  AgentTabAnswer,
+  AgentTabTold,
+} from "@/shared/window/agent-tab-ask";
 import type { ElectronAPI } from "@electron-toolkit/preload";
 import type { CaptureContext } from "@instrument-org/shared";
 import type { SerializedError } from "@instrument-org/shared/exceptions";
@@ -58,6 +62,13 @@ declare global {
         context?: CaptureContext;
         error: SerializedError;
       }) => Promise<{ fingerprint: string; id: string } | null>;
+      // What an agent asks of the window's tabs, as main tells it, and the
+      // window's answers (`shared/window/agent-tab-ask.ts`). Absent outside
+      // Electron.
+      agentTabs?: {
+        answer: (id: string, answer: AgentTabAnswer) => void;
+        onTold: (listener: (told: AgentTabTold) => void) => () => void;
+      };
       // Tells the main process whether a code editor holds the keyboard, so
       // the window's chords that are also the editor's keys reach it first.
       // Absent outside Electron.
@@ -130,6 +141,11 @@ declare global {
       // are formatted by. Absent outside Electron or when the OS names none.
       systemRegion?: string;
       windowType?: "app" | "pages";
+      // Where this launch runs the workspace in its host process: what the
+      // preload's handover of each port to it carries
+      // (`client/rpc/host-link.ts`). Absent where main runs the workspace,
+      // and outside Electron.
+      workspacePortNonce?: string;
     };
     electron: ElectronAPI;
   }

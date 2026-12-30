@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { session } from "../../rpc/routes/session";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -16,10 +15,12 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { foldChatInFolder } from "../records/fold-folder";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { MID_TURN_NOTE } from "./mid-turn";
 import { chatById } from "./chats";
-import { unansweredMessages } from "./take-back";
+import { unansweredMessages } from "./unanswered-messages";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /** The sessions whose turn is at work, until a stop reaches them. */
 const working = new Set<StoreId.Session>();
@@ -29,27 +30,25 @@ const working = new Set<StoreId.Session>();
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
-  isWorking: (_chatId, id) =>
+  isWorking: (_workspace, _chatId, id) =>
     id === undefined ? working.size > 0 : working.has(id),
 }));
 
-const workspaceRef = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  send: (event: { type: string }) => {
+const workspace = recordingWorkspace({
+  onCall: (event) => {
     if (event.type === "stopSessions") {
       working.clear();
     }
   },
-} as unknown as WorkspaceActorRef;
+});
 const context = () => ({
-  workspaceConfig: getWorkspaceConfig(),
-  workspaceRef,
+  hasStarted: true,
+  services: createMockServices({ workspace }),
 });
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "take-back-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
@@ -267,7 +266,7 @@ describe("session.stop with takeBack", () => {
       "assistant",
     ]);
     // What it stopped is gone, so the chat does not say it was stopped.
-    expect((await chatById(chatId))?.status).not.toBe("stopped");
+    expect((await chatById(workspace, chatId))?.status).not.toBe("stopped");
   });
 
   it("takes back the messages queued behind a turn already at work, leaving its work", async () => {
@@ -294,7 +293,7 @@ describe("session.stop with takeBack", () => {
       "Looking now.",
     ]);
     // The work it stopped stays, so the chat says so.
-    expect((await chatById(chatId))?.status).toBe("stopped");
+    expect((await chatById(workspace, chatId))?.status).toBe("stopped");
   });
 
   it("takes nothing back of a message no draft sent, which has nothing to give back", async () => {
@@ -310,7 +309,7 @@ describe("session.stop with takeBack", () => {
 
     expect(stopped.takenBack).toBeUndefined();
     expect(await wordsIn(chatId, sessionId)).toContain("two");
-    expect((await chatById(chatId))?.status).toBe("stopped");
+    expect((await chatById(workspace, chatId))?.status).toBe("stopped");
   });
 
   it.each([
@@ -332,7 +331,7 @@ describe("session.stop with takeBack", () => {
 
       expect(stopped.takenBack).toBeUndefined();
       expect(await wordsIn(chatId, sessionId)).toContain("two");
-      expect((await chatById(chatId))?.status).toBe("stopped");
+      expect((await chatById(workspace, chatId))?.status).toBe("stopped");
     },
   );
 

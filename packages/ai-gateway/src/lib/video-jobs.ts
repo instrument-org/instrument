@@ -1,7 +1,4 @@
-import {
-  type AIProviderType,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { type AIProviderType } from "@instrument-org/shared";
 import { z } from "zod";
 
 import {
@@ -9,8 +6,7 @@ import {
   TEST_VIDEO_MAKER_OVERRIDE_KEY,
 } from "../schemas/provider-config";
 import { createVercelSDK, createXAISDK } from "./ai-sdk-for-provider-config";
-import { internalURL } from "./internal-url";
-import { internalAPIKey } from "./key-for-provider";
+import { gatewayEndpoint } from "./gateway-endpoint";
 import { type VideoGenerationProviderType } from "./providers/metadata";
 import { shortEdgeOf, type VideoSettings } from "./video-models";
 
@@ -84,7 +80,7 @@ export class VideoRequestError extends Error {
 /** How a connection makes clips, its requests going through the gateway. */
 export function videoMakerFor(
   config: VideoProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: typeof globalThis.fetch,
 ): VideoMaker {
   const testOverride = (
     config as { [TEST_VIDEO_MAKER_OVERRIDE_KEY]?: VideoMaker }
@@ -92,7 +88,7 @@ export function videoMakerFor(
   if (testOverride) {
     return testOverride;
   }
-  const maker = makerOf(config, workspaceServerURL);
+  const maker = makerOf(config, gatewayFetch);
   const throwing = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
       return await run();
@@ -117,30 +113,30 @@ export function videoMakerFor(
 
 function makerOf(
   config: VideoProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: typeof globalThis.fetch,
 ): VideoMaker {
   switch (config.type) {
     case "google": {
-      return googleMaker(config, workspaceServerURL);
+      return googleMaker(config, gatewayFetch);
     }
     case "grok-account":
     case "x-ai": {
       return sdkMaker(
         async (modelId) =>
-          (await createXAISDK(config, workspaceServerURL)).video(modelId),
+          (await createXAISDK(config, gatewayFetch)).video(modelId),
         ({ settings: { resolution } }) => ({
           ...(resolution && { providerOptions: { xai: { resolution } } }),
         }),
       );
     }
     case "openrouter": {
-      return openRouterMaker(config, workspaceServerURL);
+      return openRouterMaker(config, gatewayFetch);
     }
     case "vercel": {
       return sdkMaker(
         (modelId) =>
           Promise.resolve(
-            createVercelSDK(config, workspaceServerURL).videoModel(modelId),
+            createVercelSDK(config, gatewayFetch).videoModel(modelId),
           ),
         ({ settings, startImage }) => ({
           resolution: pixelsOf(settings, startImage?.size),
@@ -261,20 +257,19 @@ function pixelsOf(
 /** Asks a provider directly, through the gateway, which adds its key. */
 function requester(
   config: VideoProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: typeof globalThis.fetch,
 ) {
-  const base = internalURL({ config, workspaceServerURL });
-  const headers = { Authorization: `Bearer ${internalAPIKey()}` };
+  const { baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   return {
     download: (path: `/${string}`, signal?: AbortSignal) =>
-      download(`${base}${path}`, { headers, signal }),
+      download(`${baseURL}${path}`, { fetch, signal }),
     json: async (
       path: `/${string}`,
       { body, signal }: { body?: object; signal?: AbortSignal } = {},
     ): Promise<unknown> => {
-      const response = await fetch(`${base}${path}`, {
+      const response = await fetch(`${baseURL}${path}`, {
         body: body && JSON.stringify(body),
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         method: body ? "POST" : "GET",
         signal,
       });
@@ -300,9 +295,9 @@ const OPENROUTER_ENDED = new Set(["cancelled", "dead", "expired", "failed"]);
 /** OpenRouter's videos API, whose AI SDK package only waits a clip out whole. */
 function openRouterMaker(
   config: VideoProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: typeof globalThis.fetch,
 ): VideoMaker {
-  const request = requester(config, workspaceServerURL);
+  const request = requester(config, gatewayFetch);
   const JobIdSchema = z.object({ id: z.string() });
   return {
     check: async ({ operation, signal }) => {
@@ -384,9 +379,9 @@ const InteractionSchema = z.object({
 /** Google's Interactions API, the one that runs Gemini Omni, in the background. */
 function googleMaker(
   config: VideoProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: typeof globalThis.fetch,
 ): VideoMaker {
-  const request = requester(config, workspaceServerURL);
+  const request = requester(config, gatewayFetch);
   const InteractionIdSchema = z.object({ interactionId: z.string() });
   return {
     check: async ({ operation, signal }) => {
@@ -451,11 +446,11 @@ function googleMaker(
 async function download(
   url: string,
   {
-    headers,
+    fetch = globalThis.fetch,
     signal,
-  }: { headers?: Record<string, string>; signal?: AbortSignal },
+  }: { fetch?: typeof globalThis.fetch; signal?: AbortSignal },
 ): Promise<Uint8Array> {
-  const response = await fetch(url, { headers, signal });
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     // `asRequestError` gives it the provider.
     throw Object.assign(

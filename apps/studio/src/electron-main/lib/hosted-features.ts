@@ -1,5 +1,4 @@
-import { holdsBackModels } from "@/shared/billing-account";
-import { type PlatformRefusal } from "@instrument-org/ai-gateway";
+import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { sleep } from "radashi";
 
 import { type FeatureAvailability } from "../platform-api/contract";
@@ -12,7 +11,7 @@ type Features = Partial<Record<HostedFeature, FeatureAvailability>> & {
 };
 
 /** The account as the billing status gives it, as far as this reads it. */
-type Account = { state: string };
+type Account = { state: string; tier: string };
 
 /** How long `readAccountState` waits on the platform's answer. */
 const STATUS_DEADLINE_MS = 5000;
@@ -31,6 +30,9 @@ let lastRefusalAt = 0;
 let lastRefusalRead = 0;
 let readStatus: (() => Promise<{ account: Account }>) | undefined;
 
+/** Who hears each status read recorded (`onHostedFeaturesRecorded`). */
+const recordedListeners = new Set<() => void>();
+
 /**
  * What the platform last said would run, from the last billing status
  * read. Kept per sign-in, so another account's answer never stands in.
@@ -40,6 +42,38 @@ export function recordHostedFeatures(
   account?: Account,
 ) {
   last = { account, features: features ?? {}, token: getToken() };
+  for (const listener of recordedListeners) {
+    listener();
+  }
+}
+
+/** Hears each status read `recordHostedFeatures` records, until the answer is called. */
+export function onHostedFeaturesRecorded(listener: () => void): () => void {
+  recordedListeners.add(listener);
+  return () => {
+    recordedListeners.delete(listener);
+  };
+}
+
+/**
+ * When the next usage window the platform named for this sign-in comes
+ * back, after which `isHostedFeatureAvailable` answers otherwise for its
+ * feature; undefined where none is waited for.
+ */
+export function nextHostedFeatureReset(now = Date.now()): number | undefined {
+  if (!last || last.token !== getToken()) {
+    return undefined;
+  }
+  const resets = Object.values(last.features)
+    .flatMap((availability) =>
+      !availability.available &&
+      availability.code === "usage-limit-exceeded" &&
+      availability.resetsAt
+        ? [Date.parse(availability.resetsAt)]
+        : [],
+    )
+    .filter((at) => at > now);
+  return resets.length > 0 ? Math.min(...resets) : undefined;
 }
 
 /**
@@ -72,21 +106,12 @@ export async function readAccountState(): Promise<string | undefined> {
 }
 
 /**
- * The account's `state` as the last status read for this sign-in gave it,
- * undefined before one.
+ * The account's state and its plan's tier as the last status read for this
+ * sign-in gave them, undefined before one.
  */
-export function lastReadAccountState(): string | undefined {
-  return last?.token === getToken() ? last?.account?.state : undefined;
-}
-
-/**
- * Whether the last status read for this sign-in found an account that can't
- * run Instrument's models; false before one. For a read too frequent to ask
- * the platform each time.
- */
-export function lastReadHeldBackModels(): boolean {
-  const state = lastReadAccountState();
-  return state !== undefined && holdsBackModels({ state });
+export function lastReadAccount(): Account | undefined {
+  const account = last?.token === getToken() ? last?.account : undefined;
+  return account && { state: account.state, tier: account.tier };
 }
 
 /**

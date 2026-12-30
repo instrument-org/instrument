@@ -263,12 +263,12 @@ async function waitForTurn(app, chat, timeoutMs) {
 
 async function addStandIn(app, baseURL) {
   const name = "Perf paced stand-in";
-  for (const old of (await app.rpc("providerConfig.list", {})).filter(
+  for (const old of (await app.rpc("workspace.providerConfig.list", {})).filter(
     (entry) => entry.displayName === name,
   )) {
-    await app.rpc("providerConfig.remove", { id: old.id });
+    await app.rpc("workspace.providerConfig.remove", { id: old.id });
   }
-  await app.rpc("providerConfig.create", {
+  await app.rpc("workspace.providerConfig.create", {
     config: {
       apiKey: "x",
       baseURL,
@@ -278,7 +278,7 @@ async function addStandIn(app, baseURL) {
     skipValidation: true,
   });
   for (let at = 0; at < 60; at++) {
-    const listed = await app.rpc("gateway.models.list", {});
+    const listed = await app.rpc("workspace.models.list", {});
     const uri = (Array.isArray(listed) ? listed : listed.models).find(
       (model) => String(model.uri).includes(MODEL_ID),
     )?.uri;

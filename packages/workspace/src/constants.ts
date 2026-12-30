@@ -13,7 +13,7 @@ export const BROWSER_FOLDER_NAMES = {
   // agent-browser's `$HOME`: its managed config and the provider plugin
   // (getAgentBrowserHomeDir).
   agentHome: "agent-browser-home",
-  // The in-app browser's Chromium profile (getBrowserSessionDir).
+  // The in-app browser's Chromium profile (`browserSessionDir` in Studio's main process).
   session: "browser-session",
 } as const;
 
@@ -64,13 +64,12 @@ export const CHAT_DB_FILE_NAME = "chat.db";
 // session per device (handoffNotesPath).
 export const HANDOFF_NOTES_FOLDER_NAME = "notes";
 // Where a chat's notes were, one file for every session in it, before each
-// session kept its own: read by the migrations and for the chat's own
-// session until it writes its own (legacyHandoffNotesPath).
+// session kept its own: read for the chat's own session until it writes its
+// own (legacyHandoffNotesPath).
 export const HANDOFF_NOTES_FILE_NAME = "handoff-notes.md";
-// What the store was named in a 1.x task and in a chat before the layout
-// sweep renamed it: read by the migrations alone.
+// What a 1.x task's store was named, which tells a folder of 1.x tasks from
+// any other `tasks/`.
 export const LEGACY_TASK_DB_FILE_NAME = "task.db";
-export const TASK_STATE_FILE_NAME = "state.json";
 
 /**
  * A draft in its folder (`.instrument/drafts/<date>/`): its front matter says
@@ -220,15 +219,31 @@ export const INTERRUPTED_TOOL_CALL_ERROR_TEXT =
   "This action was interrupted when the app closed. It may have finished anyway, so check before doing it again.";
 
 /**
- * Whether a call's error says the app closed on it, in these words or in the
- * first sentence alone, which is all an earlier build wrote.
+ * What a tool call reads when a run of the workspace's host process ended
+ * while it ran and the app stayed open: written by the next run's sweep on
+ * a call this launch left in flight. Read as cut off, as the line above is;
+ * an earlier build, which knows only that line, reads it as a failed call
+ * with these words.
+ */
+export const RESTARTED_TOOL_CALL_ERROR_TEXT =
+  "This action was interrupted when Instrument ran into a problem. It may have finished anyway, so check before doing it again.";
+
+/**
+ * Whether a call's error says the process running it ended on it: the app
+ * closing, in these words or in the first sentence alone, which is all an
+ * earlier build wrote, or chats restarting.
  */
 export function isInterruptedByClosing(errorText: string | undefined) {
   return (
     errorText?.startsWith(
       "This action was interrupted when the app closed.",
-    ) === true
+    ) === true || errorText === RESTARTED_TOOL_CALL_ERROR_TEXT
   );
+}
+
+/** Whether a call's error says chats restarting ended it (`RESTARTED_TOOL_CALL_ERROR_TEXT`). */
+export function isInterruptedByRestart(errorText: string | undefined) {
+  return errorText === RESTARTED_TOOL_CALL_ERROR_TEXT;
 }
 
 /**

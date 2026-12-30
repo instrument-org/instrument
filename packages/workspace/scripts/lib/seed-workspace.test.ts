@@ -118,13 +118,10 @@ describe("the committed corpus", () => {
 
     for (const name of names) {
       const fixture = await loadWorkspaceFixture(name);
-      const sessions = [
-        ...fixture.tasks.map(({ session }) => session),
-        ...fixture.chats.flatMap(({ session, tasks }) => [
-          session,
-          ...tasks.map((task) => task.session),
-        ]),
-      ];
+      const sessions = fixture.chats.flatMap(({ session, tasks }) => [
+        session,
+        ...tasks.map((task) => task.session),
+      ]);
       expect(sessions.length).toBeGreaterThan(0);
       for (const session of sessions) {
         expect(session.messages.length).toBeGreaterThan(0);
@@ -192,65 +189,6 @@ describe("seedWorkspace", () => {
     expect(Object.values(reach).map((mounted) => mounted.path)).toContain(made);
   });
 
-  it("seeds a task no chat owns as 1.x left it, in a task.db with a pin as a raw settings key", async () => {
-    const userDataDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "instrument-seed-test-"),
-    );
-    const { fixtures, seeded } = await seedInto(userDataDir, {
-      fixtures: ["legacy-tasks"],
-    });
-    expect(seeded).toEqual(
-      at(fixtures, 0).tasks.map(({ task }) => ({
-        id: task.key,
-        key: task.key,
-        kind: "task",
-        name: task.name,
-      })),
-    );
-    const settings = JSON.parse(
-      await fs.readFile(
-        path.join(
-          userDataDir,
-          "workspace",
-          "tasks",
-          at(seeded, 0).id,
-          ".instrument",
-          "settings.json",
-        ),
-        "utf8",
-      ),
-    ) as Record<string, unknown>;
-    expect(settings.parentTaskId).toBeUndefined();
-    expect(typeof settings.pinnedAt).toBe("string");
-    await expect(
-      fs.access(
-        path.join(
-          userDataDir,
-          "workspace",
-          "tasks",
-          at(seeded, 0).id,
-          ".instrument",
-          "task.db",
-        ),
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it("refuses a fixture with both 1.x tasks and chats", async () => {
-    const documents = await loadWorkspaceFixture("documents");
-    const legacy = await loadWorkspaceFixture("legacy-tasks");
-    const userDataDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), "instrument-seed-test-"),
-    );
-    await expect(
-      seedWorkspace({
-        fixture: { ...documents, tasks: legacy.tasks },
-        home: homeOf(userDataDir),
-        userDataDir,
-      }),
-    ).rejects.toThrow(/both 1\.x tasks and chats/);
-  });
-
   // The caller clears the directory first; if it ever stops doing that, the
   // fallback naming inside `newChatId` would quietly hand the chat a dated
   // folder and the fixture's promised id would be a lie.
@@ -279,12 +217,12 @@ describe("seedWorkspace", () => {
   // fixture. Replacing the file each time would leave only the last one's keys.
   it("merges settings into a store another fixture already wrote", async () => {
     const { userDataDir } = await seedIntoTempDir();
-    const legacy = await loadWorkspaceFixture("legacy-tasks");
+    const documents = await loadWorkspaceFixture("documents");
 
     const second = {
-      ...legacy,
+      ...documents,
+      chats: [],
       settings: { preferences: { theme: "dark" } },
-      tasks: [],
     };
     await seedWorkspace({
       fixture: second,

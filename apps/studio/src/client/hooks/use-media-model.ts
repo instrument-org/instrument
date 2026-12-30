@@ -21,6 +21,7 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 /**
  * The model every chat makes images with, as Settings' Image model row and
@@ -32,12 +33,14 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
   const input = enabled ? undefined : skipToken;
   const { data: modelURI } = useQuery(
-    rpcClient.preferences.live.imageModelURI.experimental_liveOptions({
+    rpcClient.workspace.imageModels.live.modelURI.experimental_liveOptions({
       input,
     }),
   );
   const list = useQuery(
-    rpcClient.gateway.imageModels.live.list.experimental_liveOptions({ input }),
+    rpcClient.workspace.imageModels.live.list.experimental_liveOptions({
+      input,
+    }),
   );
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions({ input }),
@@ -65,10 +68,10 @@ export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
  */
 export function useVideoModel() {
   const { data: modelURI } = useQuery(
-    rpcClient.preferences.live.videoModelURI.experimental_liveOptions(),
+    rpcClient.workspace.videoModels.live.modelURI.experimental_liveOptions(),
   );
   const list = useQuery(
-    rpcClient.gateway.videoModels.live.list.experimental_liveOptions(),
+    rpcClient.workspace.videoModels.live.list.experimental_liveOptions(),
   );
   return useMediaModel({
     kind: "video",
@@ -77,24 +80,25 @@ export function useVideoModel() {
   });
 }
 
-type Connections = RPCOutput["gateway"]["imageModels"]["list"]["connections"];
+type Connections = RPCOutput["workspace"]["imageModels"]["list"]["connections"];
 
-/** What `gateway.imageModels` and `gateway.videoModels` both answer. */
+/** What `workspace.imageModels` and `workspace.videoModels` both answer. */
 interface MediaList<Model> {
   connections: Connections;
-  errors: RPCOutput["gateway"]["imageModels"]["list"]["errors"];
+  errors: RPCOutput["workspace"]["imageModels"]["list"]["errors"];
   models: Model[];
 }
 
 function useMediaModel<Model extends ReplaceableModel>({
   kind,
-  list: { data: list, isError, isLoading, refetch },
+  list: { data: list, dataUpdatedAt, isError, isLoading, refetch },
   modelURI,
   trial,
 }: {
   kind: MediaKind;
   list: {
     data: MediaList<Model> | undefined;
+    dataUpdatedAt: number;
     isError: boolean;
     isLoading: boolean;
     refetch: () => Promise<unknown>;
@@ -103,6 +107,8 @@ function useMediaModel<Model extends ReplaceableModel>({
   trial?: { label: string; line: string };
 }) {
   const { dismiss, dismissals } = useDismissals();
+  // When the list a retry was pressed over was read: any later one answers it.
+  const [retriedOver, setRetriedOver] = useState<number>();
   const setModel = useMutation({
     mutationFn: (uri: AIGatewayModelURI.Type) => saveMediaModel(kind, uri),
     onError: (error) => {
@@ -150,6 +156,7 @@ function useMediaModel<Model extends ReplaceableModel>({
       errors: list?.errors ?? [],
       isError,
       isLoading,
+      isRetrying: !isError && retriedOver === dataUpdatedAt,
       kind,
       models: list?.models ?? [],
       modelURI,
@@ -157,6 +164,7 @@ function useMediaModel<Model extends ReplaceableModel>({
         openLogin({ makes: kind }, pickInstrument());
       },
       onRetry: () => {
+        setRetriedOver(dataUpdatedAt);
         void refetch();
       },
       onValueChange: (uri: AIGatewayModelURI.Type) => {

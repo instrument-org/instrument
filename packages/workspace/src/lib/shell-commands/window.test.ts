@@ -1,28 +1,60 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { publisher } from "../../rpc/publisher";
-import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import {
   type LayoutSnapshot,
   type ListedGroup,
 } from "../../schemas/group-layout";
-import { type WindowTabAction } from "../../schemas/window-tab";
-import { type BrowserSite } from "../../schemas/browser-site";
+import { NO_WINDOW_OPEN, type TabAsk } from "../../schemas/window-tab";
+import {
+  type BrowserSite,
+  type BrowserSiteRead,
+} from "../../schemas/browser-site";
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import {
+  forgetRecordedActions,
+  RECORDED_HISTORY,
+  recordActions,
+} from "../../test/helpers/recorded-actions";
 import { type HistoryAction } from "../actions/schema";
+import { type PersonData } from "../person-data";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
+import { servicesOverPort } from "../../test/helpers/services-over-port";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
-import { browserTargetOf } from "../../types";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { type BrowserConfig, browserTargetOf } from "../../types";
+import { type TabHost } from "../tab-host";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createWindowCommand } from "./window";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const apps = createMemoryAppsConfig();
+let personData: PersonData = {};
+let preferences: PreferenceReads;
+
+const workspace = recordingWorkspace();
 
 const chatId = ChatIdSchema.parse("window-command-chat");
 // As this computer spells it, with a drive on Windows, where the browser's
@@ -76,8 +108,6 @@ const holders = new Map<
   string,
   { id: string; session: StoreId.Session; title: string }
 >();
-// How long a call waits on the window, short where a test has none answer.
-let windowTimeoutMs = 2000;
 // The word a close leaves for the task working in the tab.
 const closedByChat: {
   id: string;
@@ -126,19 +156,19 @@ vi.mock(import("../capabilities/projects"), async (importOriginal) => ({
   projectsInUse: () =>
     Promise.resolve([{ id: "project_launch", name: "Launch" } as Project]),
 }));
-vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  get WINDOW_TAB_TIMEOUT_MS() {
-    return windowTimeoutMs;
-  },
-}));
 
 // The pages opened with no tab, by their addresses.
 const openedTabless: string[] = [];
+/** What takes back the last of them. */
+let tablessSignal: AbortSignal | undefined;
 vi.mock(import("../chat/open-tabless-page"), async (importOriginal) => ({
   ...(await importOriginal()),
-  openTablessPage: ({ url }) => {
+  openTablessPage: ({ signal, url }) => {
     openedTabless.push(url);
+    if (url.endsWith(".pdf")) {
+      return Promise.resolve({ download: true });
+    }
+    tablessSignal = signal;
     const tabId = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1F");
     return Promise.resolve({ tabId, targetId: browserTargetOf(tabId) });
   },
@@ -303,7 +333,7 @@ const ELSEWHERE = {
   ],
 };
 
-let asked: { action: WindowTabAction; chatId?: ChatId }[];
+let asked: Pick<TabAsk, "action" | "chatId" | "opensFor">[];
 /** Tabs the window refuses to show. */
 const refusedShows = new Set<string>();
 /** Whether the window opens no tab for what is shown, the user working on the side it would open on. */
@@ -316,7 +346,9 @@ const unshownTabs = new Set<string>();
 const workedIn = new Map<string, string>();
 /** Why every window is out of sight, where they are: the chat's group and the group the other window shows say so. */
 let ownOutOfSight: "hidden" | "minimized" | undefined;
-let stopAnswering: () => void;
+/** The browser and the window's tabs a command has, which a test sets as it needs. */
+let browser: BrowserConfig;
+let tabHost: TabHost;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
 let personsTurn = true;
@@ -326,7 +358,7 @@ vi.mock(import("../chat/person-turn"), () => ({
 
 /**
  * A window with two tabs open, `tab_known` and a page in front: answers each
- * ask the way the window does, with a new tab for an open and an error for
+ * ask the way the window does, with a new tab for an open and a refusal for
  * an id it has not got.
  */
 function answeringWindow() {
@@ -349,7 +381,7 @@ function answeringWindow() {
   const closed = new Set<string>();
   /** The tabs moved to a group other than the chat's, which its pages leave out. */
   const movedOut = new Set<string>();
-  /** The pages with no tab given one (`adopt`), which its pages then list, as the host stops keeping them tabless. */
+  /** The pages with no tab given one for a show, which its pages then list, as the app stops keeping them tabless. */
   const adopted: { id: string; url: string }[] = [];
   /** A group as the window lists it once the closed tabs are gone: the next tab on a side comes up, and a side or group left empty goes. */
   const open = <T extends LayoutSnapshot>(group: T): T => ({
@@ -370,10 +402,11 @@ function answeringWindow() {
       ];
     }),
   });
-  return publisher.subscribe("window.tab", (ask) => {
+  return tabsAnswering((ask) => {
     asked.push({
       action: ask.action,
       ...(ask.chatId ? { chatId: ask.chatId } : {}),
+      ...(ask.opensFor ? { opensFor: ask.opensFor } : {}),
     });
     // The window takes a tab's page's id for the tab it draws.
     const action =
@@ -407,10 +440,22 @@ function answeringWindow() {
         movedOut.add(id);
       }
     }
-    if (action.kind === "adopt") {
-      known.add(action.tabId);
-      adopted.push({ id: action.tabId, url: action.url });
-      tabless.forget(action.tabId);
+    const page =
+      action.kind === "show"
+        ? tabless.tablessPages
+            .list()
+            .find(
+              (each) =>
+                each.tabId === action.tabId && each.chatId === ask.askedBy,
+            )
+        : undefined;
+    if (page !== undefined) {
+      known.add(page.tabId);
+      adopted.push({
+        id: page.tabId,
+        url: browser.getTargetAddress(page.targetId) ?? "",
+      });
+      tabless.forget(page.tabId);
     }
     if (action.kind === "reopenClosed") {
       // A tab back for a closed tab, two for a closed side.
@@ -491,7 +536,7 @@ function answeringWindow() {
                     title: "",
                     url,
                   })),
-                ].filter((page) => !movedOut.has(page.id)),
+                ].filter(({ id }) => !movedOut.has(id)),
                 read: {
                   layout: open(
                     chatAlone
@@ -529,13 +574,13 @@ function answeringWindow() {
                   ? // The docs group holds only tabs an agent opened.
                     { isListed: action.group !== "group:docs" }
                   : {}
-                : { error: `no tab group ${action.group} is open.` }
+                : { refused: `no tab group ${action.group} is open.` }
               : action.kind === "newWindow"
                 ? { group: action.group ?? "group:new" }
                 : action.kind === "moveTabs"
                   ? action.group === undefined || groups.has(action.group)
                     ? {}
-                    : { error: `no tab group ${action.group} is open.` }
+                    : { refused: `no tab group ${action.group} is open.` }
                   : action.kind === "groupTabs"
                     ? { group: "group:docs" }
                     : action.kind === "history"
@@ -544,17 +589,15 @@ function answeringWindow() {
                         ? action.entry === "tab_closed1" ||
                           action.entry === "tab_closed2"
                           ? {}
-                          : { error: `nothing in History is ${action.entry}.` }
-                        : action.kind === "handOver" ||
-                            action.kind === "bookmarks" ||
-                            action.kind === "addBookmark" ||
-                            action.kind === "changeBookmarks" ||
-                            action.kind === "look"
+                          : {
+                              refused: `nothing in History is ${action.entry}.`,
+                            }
+                        : action.kind === "handOver" || action.kind === "look"
                           ? {}
                           : action.kind === "show" &&
                               refusedShows.has(action.tabId)
                             ? {
-                                error: `tab ${action.tabId} is in a window that is closing.`,
+                                refused: `tab ${action.tabId} is in a window that is closing.`,
                               }
                             : known.has(action.tabId)
                               ? {
@@ -589,13 +632,9 @@ function answeringWindow() {
                                     : {}),
                                 }
                               : {
-                                  error: `no tab ${action.tabId} is open in this chat.`,
+                                  refused: `no tab ${action.tabId} is open in this chat.`,
                                 };
-    publisher.publish("window.tabDone", {
-      id: ask.id,
-      requestId: ask.requestId,
-      ...answer,
-    });
+    return answer;
   });
 }
 
@@ -603,17 +642,25 @@ function run(
   options: {
     role?: "chat" | "task";
     sessionId?: StoreId.Session;
-    timeoutMs?: number;
+    signal?: AbortSignal;
   },
   ...args: string[]
 ) {
   const fsTree = new InMemoryFs();
   fsTree.writeFileSync("/Users/me/Instrument/report.md", "# report");
-  windowTimeoutMs = options.timeoutMs ?? 2000;
   return createWindowCommand({
     chatId,
     layout,
     role: options.role ?? "chat",
+    services: createMockServices({
+      ...NO_APP,
+      apps,
+      browser,
+      personData,
+      preferences,
+      tabHost,
+      workspace,
+    }),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,
@@ -621,18 +668,25 @@ function run(
       cwd: layout.chat.shellRoot,
       env: new Map<string, string>(),
       fs: fsTree,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
       stdin: EMPTY_BYTES,
     }),
   );
 }
 
+const tablessPagesHost = () =>
+  createTablessPagesHost(() =>
+    createMockServices({ browser, tabHost, workspace }),
+  );
 /** The chat's pages with no tab, as the host keeps them. */
-let tabless = createTablessPagesHost();
+let tabless = tablessPagesHost();
 
 beforeEach(() => {
   asked = [];
+  personData = {};
+  preferences = PERSON_ALLOWS;
   openedTabless.length = 0;
-  tabless = createTablessPagesHost();
+  tabless = tablessPagesHost();
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
@@ -643,21 +697,59 @@ beforeEach(() => {
   ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
-    browser: {
-      ...config.browser,
-      getLoadedDocumentUrl: () =>
-        pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0],
-    },
+  browser = {
+    ...createStubBrowserConfig(),
+    getLoadedDocumentUrl: () =>
+      Promise.resolve(pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0]),
+  };
+  tabHost = {
     tablessPages: tabless.tablessPages,
-  });
-  stopAnswering = answeringWindow();
+    tabs: answeringWindow(),
+  };
 });
 
-afterEach(() => {
-  stopAnswering();
+describe("instrument window where the app lacks what it needs", () => {
+  const UNAVAILABLE = "is not available on this computer.";
+
+  it("refuses every form that needs the tabs where there are none, and its help lists the rest", async () => {
+    tabHost = {};
+
+    const refused = await Promise.all(
+      [
+        ["list"],
+        ["read", pageTab],
+        ["look"],
+        ["show", "https://example.com"],
+        ["wait", pageTab, "--title", "Sign in", "--reason", "It asks"],
+      ].map((args) => run({}, ...args)),
+    );
+    expect(refused.map(({ stderr }) => stderr)).toEqual(
+      ["list", "read", "look", "show", "wait"].map(
+        (form) => `instrument window: window.${form} ${UNAVAILABLE}\n`,
+      ),
+    );
+    const { stdout } = await run({}, "help");
+    expect(
+      [...stdout.matchAll(/^ {2}instrument window (\w+)/gm)].map(
+        ([, form]) => form,
+      ),
+    ).toEqual(["history", "sites"]);
+  });
+
+  it("refuses a look alone where the tabs have no camera", async () => {
+    expect((await run({}, "look")).stderr).toContain(UNAVAILABLE);
+    expect((await run({}, "list")).exitCode).toBe(0);
+  });
+
+  it("asks the tabs where every window is closed", async () => {
+    tabHost = {
+      tabs: {
+        act: () => Promise.resolve({ refused: NO_WINDOW_OPEN }),
+        read: () => Promise.resolve({ refused: NO_WINDOW_OPEN }),
+      },
+    };
+    expect((await run({}, "list")).stderr).toContain(NO_WINDOW_OPEN);
+  });
 });
 
 describe("tabStanding", () => {
@@ -674,7 +766,10 @@ describe("tabStanding", () => {
       await Promise.all(
         Object.entries(tabs).map(
           async ([name, tab]) =>
-            [name, await tabStanding(chatId, tab)] as const,
+            [
+              name,
+              await tabStanding({ chatId, tabHost, tabId: tab, workspace }),
+            ] as const,
         ),
       ),
     );
@@ -797,6 +892,26 @@ describe("window show, for something new", () => {
     });
   });
 
+  it("opens a file's app address under home at the file it leads to", async () => {
+    const home = vi.spyOn(os, "homedir").mockReturnValue("/Users/me");
+    try {
+      const result = await run(
+        {},
+        "show",
+        "instrument://file/~/Instrument/report.md",
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(asked[0]?.action).toEqual({
+        kind: "open",
+        show: true,
+        target: { kind: "path", path: "/Users/me/Instrument/report.md" },
+      });
+    } finally {
+      home.mockRestore();
+    }
+  });
+
   it("refuses an app address that names nothing", async () => {
     const result = await run({}, "show", "instrument://new-chat");
 
@@ -815,10 +930,12 @@ describe("window show, for something new", () => {
     expect(visited).toEqual([["https://example.com/"]]);
   });
 
-  it("names the chat that asked", async () => {
-    await run({}, "show", "https://example.com/");
+  it("names the chat that asked, and the session a page is opened for", async () => {
+    const sessionId = StoreId.newSessionId();
+    await run({ sessionId }, "show", "https://example.com/");
 
     expect(asked[0]?.chatId).toBe(chatId);
+    expect(asked[0]?.opensFor?.by).toEqual({ chatId, sessionId });
   });
 
   it("opens nothing while the user works on that side, and says the way in for what it was", async () => {
@@ -879,9 +996,17 @@ describe("window show, for something new", () => {
     });
   });
 
-  it("opens it in no tab with --behind while the chat is alone, asking the window nothing more", async () => {
+  it("opens it in no tab with --behind while the chat is alone, asking the window nothing more, until its command is stopped", async () => {
     chatAlone = true;
-    const result = await run({}, "show", "https://example.com/", "--behind");
+    const stop = new AbortController();
+    const result = await run(
+      { signal: stop.signal },
+      "show",
+      "https://example.com/",
+      "--behind",
+    );
+    stop.abort();
+    expect(tablessSignal?.aborted).toBe(true);
 
     expect(result.exitCode).toBe(0);
     expect(openedTabless).toEqual(["https://example.com/"]);
@@ -889,6 +1014,25 @@ describe("window show, for something new", () => {
     expect(result.stdout).toMatchInlineSnapshot(`
       "Opened https://example.com/ (tab tab_01M8FKN7EM04DCR24XDM65DP1F): in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show tab_01M8FKN7EM04DCR24XDM65DP1F\`.
       "
+    `);
+  });
+
+  it("says an address that is a file is one, in place of a tab for it", async () => {
+    chatAlone = true;
+    const result = await run(
+      {},
+      "show",
+      "https://example.com/menu.pdf",
+      "--behind",
+    );
+
+    expect(result).toMatchInlineSnapshot(`
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "https://example.com/menu.pdf is a file to download, so no tab opened for it.
+      ",
+      }
     `);
   });
 
@@ -918,12 +1062,38 @@ describe("window show, for something new", () => {
     `);
   });
 
-  it("still opens the page when no window answers", async () => {
-    stopAnswering();
-    const result = await run({ timeoutMs: 20 }, "show", "https://example.com/");
+  it("doesn't say it opened a page no window answered for", async () => {
+    tabHost.tabs = tabsAnswering(() => undefined);
+    const result = await run({}, "show", "https://example.com/");
 
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe("Opened https://example.com/.\n");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("it did not answer in time.");
+  });
+
+  it("takes back the tab it is showing as it is stopped, and shows no more", async () => {
+    const stop = new AbortController();
+    const shown: string[] = [];
+    tabHost.tabs = {
+      ...tabsAnswering(() => ({})),
+      act: ({ action }, signal) => {
+        shown.push("tabId" in action ? action.tabId : action.kind);
+        stop.abort(new Error("Stopped"));
+        return signal?.aborted === true
+          ? Promise.reject(new Error("Stopped"))
+          : Promise.resolve({ answer: {} });
+      },
+    };
+
+    const result = await run(
+      { signal: stop.signal },
+      "show",
+      "tab_known",
+      pageTab,
+    );
+
+    expect(result.exitCode).not.toBe(0);
+    expect(shown).toEqual(["tab_known"]);
   });
 });
 
@@ -1209,6 +1379,23 @@ describe("window close, show and read on a tab", () => {
     );
   });
 
+  it("refuses to read a tab whose page main could not read across the link", async () => {
+    const fromMain = servicesOverPort({
+      browser: {
+        ...browser,
+        getLoadedDocumentUrl: () =>
+          Promise.reject(new Error("The page went away")),
+      },
+    });
+    browser.getLoadedDocumentUrl = fromMain.browser.getLoadedDocumentUrl;
+
+    const result = await run({}, "read", pageTab);
+
+    expect(asked).toEqual([]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+  });
+
   // A page can send its own tab to another file while the window reads it.
   it("withholds the text when the tab moved outside the chat's folders during the read", async () => {
     pageUrls = ["https://example.com/", "file:///Users/"];
@@ -1228,12 +1415,19 @@ describe("window close, show and read on a tab", () => {
     );
   });
 
-  it("says nothing changed when no window answers", async () => {
-    stopAnswering();
-    const result = await run({ timeoutMs: 20 }, "show", "tab_known");
+  it("says to look at the tabs when no window answers a change, and only that of a read", async () => {
+    tabHost.tabs = tabsAnswering(() => undefined);
+    const shown = await run({}, "show", "tab_known");
+    expect(shown.exitCode).toBe(1);
+    expect(shown.stderr).toBe(
+      "instrument window: it did not answer in time. Look at the tabs before trying again.\n",
+    );
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("the window did not answer");
+    const listed = await run({}, "list");
+    expect(listed.exitCode).toBe(1);
+    expect(listed.stderr).toBe(
+      "instrument window: the window did not answer.\n",
+    );
   });
 
   // Bare, it is asked for its usage, as every command made of subcommands is.
@@ -1260,25 +1454,13 @@ describe("window close, show and read on a tab", () => {
 });
 
 describe("a tab on an HTML file", () => {
-  let before = getWorkspaceConfig();
-  beforeEach(() => {
-    before = getWorkspaceConfig();
-  });
-  afterEach(() => {
-    setWorkspaceConfig(before);
-  });
-
   /** The browser reading each page's address from `addresses`, by the page's id. */
   function pagesAt(addresses: Record<string, string>) {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getLoadedDocumentUrl: (targetId) => addresses[targetId],
-        getTargetAddress: (targetId) => addresses[targetId],
-      },
-    });
+    browser = {
+      ...browser,
+      getLoadedDocumentUrl: (targetId) => Promise.resolve(addresses[targetId]),
+      getTargetAddress: (targetId) => addresses[targetId],
+    };
   }
 
   it("leaves word of it closed for the task working in it, by the tab's id at its page's address", async () => {
@@ -1359,28 +1541,24 @@ describe("window list", () => {
   it("names the chat's pages with no tab after its group's tabs", async () => {
     const reading = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H");
     const blank = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1J");
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getTargetAddress: (targetId) =>
-          targetId === browserTargetOf(reading)
-            ? "https://example.com/menu"
-            : "about:blank",
-        listTargets: () =>
-          Promise.resolve([
-            {
-              id: browserTargetOf(reading),
-              title: "Menu",
-              type: "page",
-              url: "https://example.com/menu",
-            },
-          ]),
-      },
-    });
+    browser = {
+      ...browser,
+      getTargetAddress: (targetId) =>
+        targetId === browserTargetOf(reading)
+          ? "https://example.com/menu"
+          : "about:blank",
+      listTargets: () =>
+        Promise.resolve([
+          {
+            id: browserTargetOf(reading),
+            title: "Menu",
+            type: "page",
+            url: "https://example.com/menu",
+          },
+        ]),
+    };
     for (const tabId of [reading, blank]) {
-      tabless.tablessPages.keep({ chatId, tabId, url: "about:blank" });
+      tabless.keep({ chatId, tabId });
     }
     holders.set(reading, {
       id: "t1",
@@ -1390,7 +1568,6 @@ describe("window list", () => {
 
     const result = await run({}, "list");
     const everyGroup = await run({}, "list", "--all");
-    setWorkspaceConfig(config);
 
     expect(everyGroup.stdout).toContain(
       `${reading}  no tab   Menu · https://example.com/menu`,
@@ -1412,56 +1589,46 @@ describe("window list", () => {
   });
 
   it("names the chat's pages while the chat has no tab in any group, and fails only with none", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      answerTabAsk: () => Promise.resolve({ windows: [{ groups: [] }] }),
-    });
+    tabHost.tabs = tabsAnswering(() => ({ windows: [{ groups: [] }] }));
     const none = await run({}, "list");
-    tabless.tablessPages.keep({
+    tabless.keep({
       chatId,
       tabId: StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H"),
-      url: "about:blank",
     });
 
-    setWorkspaceConfig({
-      ...config,
-      answerTabAsk: () =>
-        Promise.resolve({
-          opened: [
+    tabHost.tabs = tabsAnswering(() => ({
+      opened: [
+        {
+          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+          title: "Draft",
+          url: "https://example.com/draft",
+        },
+      ],
+      windows: [
+        {
+          groups: [
             {
-              id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-              title: "Draft",
-              url: "https://example.com/draft",
-            },
-          ],
-          windows: [
-            {
-              groups: [
+              focused: 0,
+              group: { id: "group_a" },
+              sides: [
                 {
-                  focused: 0,
-                  group: { id: "group_a" },
-                  sides: [
+                  tabs: [
                     {
-                      tabs: [
-                        {
-                          address: "https://example.com/draft",
-                          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-                          kind: "website",
-                          title: "Draft",
-                        },
-                      ],
+                      address: "https://example.com/draft",
+                      id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                      kind: "website",
+                      title: "Draft",
                     },
                   ],
-                  title: "Draft",
                 },
               ],
+              title: "Draft",
             },
           ],
-        }),
-    });
+        },
+      ],
+    }));
     const result = await run({}, "list");
-    setWorkspaceConfig(config);
 
     expect(none.exitCode).toBe(1);
     expect(result.exitCode).toBe(0);
@@ -2023,13 +2190,36 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists History newest first, the closed entries by the id restore takes", async () => {
+    personData = RECORDED_HISTORY;
+    const lastVisit = Date.now() - 60_000;
+    recordActions([
+      [lastVisit - 60_000, { kind: "folder", path: "/Users/me/Taxes" }],
+      [lastVisit, { kind: "page", url: "https://example.com/" }],
+    ]);
+    onTestFinished(forgetRecordedActions);
+
     const result = await run({}, "history", "--limit", "2");
 
     expect(result.exitCode).toBe(0);
+    // The person's own places go with the ask, so the app reads none back.
     expect(asked[0]?.action).toEqual({
-      closedOnly: false,
       kind: "history",
       limit: 3,
+      visited: {
+        actions: [
+          {
+            at: new Date(lastVisit).toISOString(),
+            kind: "page",
+            url: "https://example.com/",
+          },
+          {
+            at: new Date(lastVisit - 60_000).toISOString(),
+            kind: "folder",
+            path: "/Users/me/Taxes",
+          },
+        ],
+        isComplete: true,
+      },
     });
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
@@ -2049,23 +2239,18 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const refused = await run({}, "history");
-      const closed = await run({}, "history", "--closed");
-      const onSite = await run({}, "history", "--site", "example.com");
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
+    const refused = await run({}, "history");
+    const closed = await run({}, "history", "--closed");
+    const onSite = await run({}, "history", "--site", "example.com");
 
-      expect(refused.exitCode).toBe(1);
-      expect(onSite.exitCode).toBe(1);
-      expect(closed.exitCode).toBe(0);
-      expect(refused.stderr).toMatchInlineSnapshot(`
-        "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there. \`instrument window history --closed\` still lists what was closed.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(refused.exitCode).toBe(1);
+    expect(onSite.exitCode).toBe(1);
+    expect(closed.exitCode).toBe(0);
+    expect(refused.stderr).toMatchInlineSnapshot(`
+      "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there. \`instrument window history --closed\` still lists what was closed.
+      "
+    `);
   });
 
   it("restores a closed entry by its id", async () => {
@@ -2189,19 +2374,12 @@ describe("window group, move, history and restore", () => {
   ])("watches a human check that is $check", async ({ documentId }) => {
     watchedChecks.length = 0;
     const url = "https://www.zendesk.com/pricing/";
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        humanCheck: () =>
-          Promise.resolve({
-            ...(documentId !== undefined && { documentId }),
-            reason: "challenge",
-            url,
-          }),
-      },
-    });
+    browser.humanCheck = () =>
+      Promise.resolve({
+        ...(documentId !== undefined && { documentId }),
+        reason: "challenge",
+        url,
+      });
 
     const result = await run(
       {},
@@ -2212,7 +2390,6 @@ describe("window group, move, history and restore", () => {
       "--reason",
       "The site checks for a person.",
     );
-    setWorkspaceConfig(config);
 
     const isWatched = documentId !== undefined;
     expect(watchedChecks).toEqual(
@@ -2255,28 +2432,23 @@ describe("window group, move, history and restore", () => {
     "gives a page with no tab of $owner its tab to wait on only when it is this chat's",
     async ({ owner, shows }) => {
       const signIn = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1K");
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        browser: {
-          ...config.browser,
-          getTargetAddress: () => "https://example.com/login",
-          listTargets: () =>
-            Promise.resolve([
-              {
-                id: browserTargetOf(signIn),
-                title: "Sign in",
-                type: "page",
-                url: "https://example.com/login",
-              },
-            ]),
-        },
-      });
-      tabless.tablessPages.keep({
+      browser = {
+        ...browser,
+        getTargetAddress: () => "https://example.com/login",
+        listTargets: () =>
+          Promise.resolve([
+            {
+              id: browserTargetOf(signIn),
+              title: "Sign in",
+              type: "page",
+              url: "https://example.com/login",
+            },
+          ]),
+      };
+      tabless.keep({
         chatId:
           owner === "this chat" ? chatId : ChatIdSchema.parse("other-chat"),
         tabId: signIn,
-        url: "https://example.com/login",
       });
 
       const result = await run(
@@ -2288,11 +2460,12 @@ describe("window group, move, history and restore", () => {
         "--reason",
         "The site checks for a person.",
       );
-      setWorkspaceConfig(config);
 
       expect(result.exitCode).toBe(shows ? 0 : 1);
       expect(raised).toHaveLength(shows ? 1 : 0);
-      expect(asked.some(({ action }) => action.kind === "adopt")).toBe(shows);
+      expect(
+        tabless.tablessPages.list().some(({ tabId }) => tabId === signIn),
+      ).toBe(!shows);
       expect(
         (shows ? result.stdout : result.stderr).replaceAll(signIn, "<page>"),
       ).toContain(
@@ -2313,11 +2486,10 @@ describe("window group, move, history and restore", () => {
 
 describe("sites", () => {
   /** What the app reads of its browser: a site used, one visited only by an agent, one only keeping data, and two that only set cookies from other sites' pages. */
-  const SITES: BrowserSite[] = [
+  const SITES: BrowserSiteRead[] = [
     {
       cookies: 4,
       hosts: ["ads.example"],
-      setUpAs: [],
       site: "ads.example",
       siteData: [],
       usedAt: Date.UTC(2026, 10, 27, 9, 0),
@@ -2326,7 +2498,6 @@ describe("sites", () => {
     {
       cookies: 12,
       hosts: ["app.tasky.example", "tasky.example"],
-      setUpAs: ["tasky", "tasky-work"],
       site: "tasky.example",
       siteData: ["IndexedDB", "Local Storage"],
       usedAt: Date.UTC(2026, 10, 26, 18, 5),
@@ -2335,7 +2506,6 @@ describe("sites", () => {
     {
       cookies: 0,
       hosts: ["notes.example"],
-      setUpAs: [],
       site: "notes.example",
       siteData: ["Local Storage"],
       visits: { agent: 0, user: 0 },
@@ -2343,7 +2513,6 @@ describe("sites", () => {
     {
       cookies: 2,
       hosts: ["docs.example.org"],
-      setUpAs: [],
       site: "example.org",
       siteData: [],
       usedAt: Date.UTC(2026, 10, 27, 8, 30),
@@ -2352,19 +2521,36 @@ describe("sites", () => {
     {
       cookies: 1,
       hosts: [],
-      setUpAs: [],
       site: "pixel.example",
       siteData: [],
       visits: { agent: 0, user: 0 },
     },
   ];
-  let sites: BrowserSite[];
-  beforeEach(() => {
+  let sites: BrowserSiteRead[];
+  beforeEach(async () => {
     sites = SITES;
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      readBrowserSites: () => Promise.resolve(sites),
+    const api = {
+      auth: { kind: "none" },
+      type: "api",
+      url: "https://api.tasky.example/v0",
+    };
+    await seedApp("tasky-work", { name: "Tasky", setup: api });
+    await seedApp("tasky", {
+      name: "Tasky",
+      setup: { type: "web", url: "https://tasky.example/" },
     });
+    // The same app's API, on the same site.
+    await seedApp("tasky.api", { name: "Tasky", setup: api });
+    // On another site whose name ends the same, and on none the browser has.
+    await seedApp("nottasky", {
+      name: "Not Tasky",
+      setup: { type: "web", url: "https://nottasky.example/" },
+    });
+    personData = { readBrowserSites: () => Promise.resolve(sites) };
+  });
+  afterEach(async () => {
+    personData = {};
+    await forgetApps();
   });
 
   it("lists the sites used, most recently first, and how many only set cookies", async () => {
@@ -2377,7 +2563,7 @@ describe("sites", () => {
       A cookie is not a sign-in: open a site to see whether it is signed in.
       site           cookies  last used          visits user/agent  site data                 set up as
       example.org    2        2026-11-27T08:30Z  0/2                -
-      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky, tasky-work
+      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky
       notes.example  0        -                  0/0                Local Storage
       "
     `);
@@ -2391,7 +2577,7 @@ describe("sites", () => {
       site           cookies  last used          visits user/agent  site data                 set up as
       ads.example    4        2026-11-27T09:00Z  0/0                -
       example.org    2        2026-11-27T08:30Z  0/2                -
-      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky, tasky-work
+      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky
       notes.example  0        -                  0/0                Local Storage
       pixel.example  1        -                  0/0                -
       "
@@ -2414,19 +2600,14 @@ describe("sites", () => {
   });
 
   it("refuses while the user keeps their history from chats", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const result = await run({}, "sites");
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
+    const result = await run({}, "sites");
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toMatchInlineSnapshot(`
-        "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
+      "
+    `);
   });
 
   it("says when there is no site, or only sites that set cookies from other sites' pages", async () => {
@@ -2479,10 +2660,9 @@ describe("history --site", () => {
     },
   ];
   beforeEach(() => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      readPersonHistory: ({ limit }) => PAGES.slice(0, limit),
-    });
+    personData = {
+      readPersonHistory: ({ limit }) => Promise.resolve(PAGES.slice(0, limit)),
+    };
   });
 
   it.each([["tasky.example"], ["https://www.tasky.example/pricing"]])(
@@ -2533,13 +2713,12 @@ describe("history --site", () => {
     rows.splice(3000, 0, page(3000, "https://tasky.example/b"));
     rows.splice(15_000, 0, page(15_000, "https://tasky.example/c"));
     const limits: (number | undefined)[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    personData = {
       readPersonHistory: ({ limit }) => {
         limits.push(limit);
-        return rows.slice(0, limit);
+        return Promise.resolve(rows.slice(0, limit));
       },
-    });
+    };
 
     const result = await run(
       {},

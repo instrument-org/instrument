@@ -1,3 +1,6 @@
+import { type PersonData } from "../lib/person-data";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
+import { type WorkspaceAppsConfig } from "../types";
 import { TOOL_NAMES } from "./name";
 import { type ToolResultPart } from "ai";
 import ms from "ms";
@@ -8,7 +11,6 @@ import { z } from "zod";
 import {
   type AppConnection,
   isConnected,
-  readConnection,
   recordConnection,
   recordSiteSeen,
 } from "../lib/apps/connection";
@@ -85,7 +87,6 @@ import {
   appServerNotCommand,
 } from "../model-text/commands/app-command";
 import { ChatReads } from "../lib/chat-reads";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import {
   type CardRow,
   type ConnectAppResult,
@@ -100,6 +101,7 @@ import { executeError } from "../lib/execute-error";
 import { SITE_SIGN_IN_WORDS } from "../lib/screen-words";
 import { maySuggestApp } from "../lib/apps/suggestion";
 import { suggestAppLine } from "../model-text/notes/suggest-app-model-text";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 // A task runs the chat's agent where no card is seen.
 const ROLE_REFUSAL =
@@ -156,14 +158,10 @@ const connectAppCapability = defineCapability({
       description: dedent`
     Ask the user to connect apps. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
   `,
-      execute: async ({
-        input,
-        messageId,
-        partId,
-        sessionId,
-        chatId,
-        signal,
-      }) => {
+      execute: async (
+        { input, messageId, partId, sessionId, chatId, signal },
+        services,
+      ) => {
         // A site is named by its app, or as `<app>.site`: both are the one row.
         const siteOf = (slug: string) =>
           splitWay(slug).way === "site" ? splitWay(slug).app : slug;
@@ -189,14 +187,19 @@ const connectAppCapability = defineCapability({
         for (const [index, slug] of slugs.entries()) {
           signal.throwIfAborted();
           const { app } = splitWay(slug);
-          const result = await askFor(slug, {
+          const result = await askFor(services.apps, slug, {
             beside:
               slugs.includes(app) ||
               slugs.slice(0, index).some((each) => splitWay(each).app === app),
             chatId,
-            seenSignedIn: signedIn.has(siteOf(slug)),
+            looked: {
+              personData: services.personData,
+              seenSignedIn: signedIn.has(siteOf(slug)),
+              visited,
+            },
+            models: services.models,
+            preferences: services.preferences,
             signal,
-            visited,
           });
           // Two names can be one connection's, an app and what it is set up on.
           if (
@@ -215,6 +218,7 @@ const connectAppCapability = defineCapability({
           signal.throwIfAborted();
           apps.push(
             await askForAddresses(
+              services.apps,
               app,
               asked.map(({ address }) => address),
             ),
@@ -226,6 +230,7 @@ const connectAppCapability = defineCapability({
             : [],
         );
         await recordSignIn(
+          services.apps,
           { chatId, messageId, partId, sessionId, signal },
           askedOnCard({ apps }).map((row) => ({
             name: row.name,
@@ -261,30 +266,30 @@ export const ConnectApp = modelTool(connectAppCapability);
 
 /** What asking for one app comes to: a row on the card, already connected, or why it could not be asked. */
 async function askFor(
+  apps: WorkspaceAppsConfig,
   requested: string,
   {
     beside,
     chatId,
-    seenSignedIn,
+    looked,
+    models,
+    preferences,
     signal,
-    visited,
   }: {
     /** Whether the call asks for the app another way too, whose setup a further one leaves be. */
     beside: boolean;
     /** The chat asking. */
     chatId: ChatId;
-    /** Whether the agent saw the app's site load signed in. */
-    seenSignedIn: boolean;
+    looked: LookedAt;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+    preferences: Pick<PreferenceReads, "mayOfferFeedback">;
     /** The call's own, aborted when it is stopped. */
     signal: AbortSignal;
-    /** The hosts the chat's browser has been on, its tasks' included. */
-    visited: string[];
   },
 ): Promise<ConnectAppResult> {
-  const config = getWorkspaceConfig();
-  const found = await toAskFor(requested, {
+  const found = await toAskFor(apps, requested, {
     beside,
-    looked: { seenSignedIn, visited },
+    looked,
     signal,
   });
   if ("state" in found) {
@@ -297,7 +302,7 @@ async function askFor(
   const { manifest, manifestHash, name, slug } = loaded.value;
   const signIn = commandSignInFor(manifest);
   if (signIn !== undefined) {
-    return askForCommand(signIn, loaded.value);
+    return askForCommand(apps, signIn, loaded.value);
   }
   const entry = catalogEntryForApp(slug, manifest);
   if (
@@ -313,7 +318,7 @@ async function askFor(
   }
   const connection = await connectionAsMacosSays(
     manifest,
-    await readConnection(slug),
+    await apps.connections.get(slug),
   );
   // An app's steps may all be done already, which only running its checks
   // says: then it connects here, with no card, or waits on what it needs
@@ -324,26 +329,37 @@ async function askFor(
     (hasSteps &&
       (
         await runAppTest({
+          apps,
+          personData: {},
           signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
           slug,
         })
       ).passed);
   const waitsOnSteps =
-    hasSteps && (await readConnection(slug))?.status === "needs-steps";
+    hasSteps && (await apps.connections.get(slug))?.status === "needs-steps";
   // X's search runs on the Grok plan, which X asked for with none signed in
   // here asks for once a search needs it: its site is signed in already, or
   // an X tool was refused for want of the plan in this chat lately.
   // Otherwise its row is its site's sign-in, as any web app's, and one the
   // agent saw signed in records its site alone.
   const needsPlan =
-    !seenSignedIn &&
+    !looked.seenSignedIn &&
     isXApp(manifest) &&
-    !grokPlanSignedIn() &&
+    !grokPlanSignedIn(models) &&
     (connected || grokPlanRefusedLately(chatId));
   // Asking again would set a working connection back to waiting, for every
   // chat that uses it.
   if (!needsPlan && connected) {
-    return { name, slug, state: "connected" };
+    return {
+      name,
+      // Nothing sees a session in the browser, so a chat that has the site
+      // open may know better than the record.
+      ...(manifest.type === "web" &&
+        !looked.seenSignedIn &&
+        hasOpened(manifest, looked.visited) && { openedHere: true }),
+      slug,
+      state: "connected",
+    };
   }
   // The test that runs once the user has acted fails on an API app's
   // unwritten guide, so a card asked for before it is written puts that
@@ -362,17 +378,12 @@ async function askFor(
     };
   }
   if (manifest.type === "web" && !needsPlan) {
-    const unseen = await notLookedAt(
-      slug,
-      manifest,
-      { seenSignedIn, visited },
-      connection,
-    );
+    const unseen = await notLookedAt(slug, manifest, looked, connection);
     if (unseen !== undefined) {
       return failure(requested, unseen);
     }
-    if (seenSignedIn) {
-      await recordSiteSeen(slug, {
+    if (looked.seenSignedIn) {
+      await recordSiteSeen(apps, slug, {
         by: "chat",
         manifest,
         manifestHash,
@@ -383,7 +394,9 @@ async function askFor(
         seen: true,
         slug,
         state: "connected",
-        ...((await maySuggestApp(loaded.value)) && { suggest: true }),
+        ...((await maySuggestApp(preferences, loaded.value)) && {
+          suggest: true,
+        }),
       };
     }
   }
@@ -406,7 +419,7 @@ async function askFor(
       : manifest.type === "cli" || waitsOnSteps
         ? "steps"
         : manifest.type === "mcp-local"
-          ? await localServerNeeds(slug, manifest, {
+          ? await localServerNeeds(apps, slug, manifest, {
               approved: connection?.approvedManifestHash === manifestHash,
             })
           : manifest.auth.kind === "oauth"
@@ -414,7 +427,7 @@ async function askFor(
             : manifest.auth.kind === "none"
               ? "none"
               : "key";
-  if (kind === "sign-in" && !config.apps.oauth) {
+  if (kind === "sign-in" && !apps.oauth) {
     return {
       message: "Sign-in is not available in this context.",
       slug,
@@ -424,7 +437,7 @@ async function askFor(
   if (kind !== "none") {
     // What the user does on the card or the app's page comes back as an
     // app event, which settles the call's sign-in ask (`lib/apps/events.ts`).
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       // The chat opened the site before asking (refused above otherwise), so
       // asking for a web app's sign-in is its word that it loaded signed out.
       ...(kind === "web"
@@ -459,8 +472,10 @@ function failure(slug: string, message: string): ConnectAppResult {
   return { message, slug, state: "failure" };
 }
 
-/** What the chat knows of an app's site before it asks. */
+/** What decides whether an app's site has to be looked at before the call asks for it (`notLookedAt`). */
 interface LookedAt {
+  /** Whether the browser keeps anything for the site, where a sign-in would be. */
+  personData: Pick<PersonData, "browserHasSiteData">;
   /** Whether the agent saw the app's site load signed in. */
   seenSignedIn: boolean;
   /** The hosts the chat's browser has been on, its tasks' included. */
@@ -475,12 +490,17 @@ interface LookedAt {
  * where the app's site is, beside the app.
  */
 async function toAskFor(
+  apps: WorkspaceAppsConfig,
   requested: string,
   {
     beside,
     looked,
     signal,
-  }: { beside: boolean; looked: LookedAt; signal: AbortSignal },
+  }: {
+    beside: boolean;
+    looked: LookedAt;
+    signal: AbortSignal;
+  },
 ): Promise<ConnectAppResult | { slug: string }> {
   const command = commandSignInOfApp(requested);
   if (command !== undefined && (await loadApp(requested)).isErr()) {
@@ -492,7 +512,7 @@ async function toAskFor(
   if (base.isErr()) {
     const made =
       base.error.reason === "not-found"
-        ? await setUpService(named, way === "site", signal)
+        ? await setUpService(apps, named, way === "site", signal)
         : failure(requested, base.error.message);
     if ("state" in made) {
       return { ...made, slug: requested };
@@ -507,13 +527,13 @@ async function toAskFor(
     return { slug: app.slug };
   }
   if (way === "site") {
-    return toSite(app, { beside, looked, signal });
+    return toSite(apps, app, { beside, looked, signal });
   }
   const name = waySlug(app.slug, way);
   if ((await loadApp(name)).isOk()) {
     return { slug: name };
   }
-  const added = await addWay(app.slug, way, { beside, signal });
+  const added = await addWay(apps, app.slug, way, { beside, signal });
   switch (added.kind) {
     case "not-listed": {
       return failure(requested, wayNotListed(app, way));
@@ -531,12 +551,13 @@ async function toAskFor(
 }
 
 /** This turn's own doing, which the next message has no news of. */
-function touched({ name }: AppInfo, { existedBefore = true } = {}): void {
-  recordSetupTouch({ existedBefore, kind: "app", name });
+function touched({ name, slug }: AppInfo, { existedBefore = true } = {}): void {
+  recordSetupTouch({ existedBefore, kind: "app", name, slug });
 }
 
 /** Sets up a service by its directory name, on its site where that is asked for. */
 async function setUpService(
+  apps: WorkspaceAppsConfig,
   service: string,
   onSite: boolean,
   signal: AbortSignal,
@@ -559,6 +580,7 @@ async function setUpService(
     );
   }
   const result = await setUpFromDirectory({
+    apps,
     signal,
     slug: service,
     ...(onSite && { way: "site" }),
@@ -583,25 +605,30 @@ async function setUpService(
  * so nothing of it is changed by a call that is then refused.
  */
 async function toSite(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   {
     beside,
     looked,
     signal,
-  }: { beside: boolean; looked: LookedAt; signal: AbortSignal },
+  }: {
+    beside: boolean;
+    looked: LookedAt;
+    signal: AbortSignal;
+  },
 ): Promise<ConnectAppResult | { slug: string }> {
   const { manifest, manifestHash, name, slug } = app;
   if (manifest.type === "web") {
     return { slug };
   }
-  const unconnected = await isUnconnected(app);
+  const unconnected = await isUnconnected(apps, app);
   const site = await siteSetup(app);
   if (site === undefined) {
     return failure(`${slug}.site`, noSiteKnown(app, { unconnected }));
   }
   if (beside || !unconnected) {
     if (looked.seenSignedIn) {
-      await recordSiteSeen(slug, {
+      await recordSiteSeen(apps, slug, {
         by: "chat",
         manifest,
         manifestHash,
@@ -610,7 +637,7 @@ async function toSite(
     }
     return {
       name,
-      ...(!isConnected(await readConnection(slug), manifestHash) && {
+      ...(!isConnected(await apps.connections.get(slug), manifestHash) && {
         notConnected: true,
       }),
       ...(looked.seenSignedIn && { seen: true }),
@@ -623,7 +650,7 @@ async function toSite(
   if (unseen !== undefined) {
     return failure(`${slug}.site`, unseen);
   }
-  await moveToSite(app, site, signal);
+  await moveToSite(apps, app, site, signal);
   touched(app);
   return { slug };
 }
@@ -639,19 +666,31 @@ async function toSite(
 async function notLookedAt(
   slug: string,
   manifest: WebAppManifest,
-  { seenSignedIn, visited }: LookedAt,
+  { personData, seenSignedIn, visited }: LookedAt,
   connection?: AppConnection,
 ): Promise<string | undefined> {
-  const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
   if (
-    visited.some((host) => sites.some((url) => onSameSite(host, url))) ||
+    hasOpened(manifest, visited) ||
     (!seenSignedIn &&
-      (await webSignInStanding(splitWay(slug).app, manifest, connection)) ===
-        "nothing-in-browser")
+      (await webSignInStanding(
+        personData,
+        splitWay(slug).app,
+        manifest,
+        connection,
+      )) === "nothing-in-browser")
   ) {
     return undefined;
   }
   return `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`;
+}
+
+/** Whether the chat's browser has been on the app's site or its sign-in page. */
+function hasOpened(
+  { signIn, url }: WebAppManifest,
+  visited: LookedAt["visited"],
+): boolean {
+  const sites = [url, ...(signIn ? [signIn] : [])];
+  return visited.some((host) => sites.some((site) => onSameSite(host, site)));
 }
 
 /**
@@ -660,6 +699,7 @@ async function notLookedAt(
  * with either answer: the key goes on working where it does.
  */
 async function askForAddresses(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   requested: string,
   addresses: string[],
 ): Promise<ConnectAppResult> {
@@ -689,8 +729,8 @@ async function askForAddresses(
     return refused(noKeyToSend(slug));
   }
   if (
-    !isConnected(await readConnection(slug), manifestHash) ||
-    (await sentAppKeys(slug, manifest)).length === 0
+    !isConnected(await apps.connections.get(slug), manifestHash) ||
+    (await sentAppKeys(apps, slug, manifest)).length === 0
   ) {
     return refused(
       `"${slug}" is not connected, so it has no key to send there yet. Ask for it in \`slugs\` first.`,
@@ -702,7 +742,7 @@ async function askForAddresses(
   if (unusable.length > 0) {
     return refused(notAKeyAddress(unusable));
   }
-  const origins = await keyOrigins(slug, manifest);
+  const origins = await keyOrigins(apps, slug, manifest);
   const hosts = [
     ...new Set(addresses.flatMap((address) => keyAddress(address) ?? [])),
   ];
@@ -727,10 +767,11 @@ async function askForAddresses(
  * card could only fail.
  */
 async function askForCommand(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   signIn: CommandSignIn,
   { manifest, manifestHash, name, slug }: AppInfo,
 ): Promise<ConnectAppResult> {
-  if (isConnected(await readConnection(slug), manifestHash)) {
+  if (isConnected(await apps.connections.get(slug), manifestHash)) {
     return { name, slug, state: "connected" };
   }
   const standing = canGiveSignIn(signIn)
@@ -740,7 +781,7 @@ async function askForCommand(
   if (cannot !== undefined) {
     return { message: cannot, slug, state: "failure" };
   }
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     account: standing.kind === "signed-in" ? standing.account : undefined,
     // An earlier yes ended with whatever has it asked for again.
     approvedManifestHash: undefined,
@@ -760,6 +801,7 @@ async function askForCommand(
 
 /** A local server asks to be allowed first, then for the key it reads, where it reads one it does not have. */
 async function localServerNeeds(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: LocalMcpAppManifest,
   { approved }: { approved: boolean },
@@ -767,8 +809,13 @@ async function localServerNeeds(
   if (!approved || manifest.auth.kind === "none") {
     return "run";
   }
-  const stored = await lookupAppKeys(slug, manifest);
+  const stored = await lookupAppKeys(apps, slug, manifest);
   return stored.kind === "ok" ? "run" : "key";
+}
+
+/** How a site the agent sees signed out gets a sign-in card, against its record. */
+function ifSignedOut(slug: string): string {
+  return `If its sign-in page asks for a sign-in, run \`${APP_COMMAND.name} site ${slug} signed-out\`, then ask again.`;
 }
 
 /** What the model reads of a call that named one app, the card being that app's alone. */
@@ -785,7 +832,9 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
           ? `${siteIsBeside({ ...output, url: output.url })} No card was shown.`
           : output.seen
             ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
-            : `${output.name} is already connected; no card was shown. Use it.`,
+            : output.openedHere
+              ? `${output.name} was last recorded as signed in, so no card was shown. ${ifSignedOut(output.slug)}`
+              : `${output.name} is already connected; no card was shown. Use it.`,
     };
   }
   switch (output.kind) {
@@ -864,7 +913,9 @@ function cardModelOutput(
             ? `- ${siteIsBeside({ ...result, url: result.url })} The site has no row.`
             : result.seen
               ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
-              : `- ${result.name} is already connected, so it has no row. Use it.`,
+              : result.openedHere
+                ? `- ${result.name} was last recorded as signed in, so it has no row. ${ifSignedOut(result.slug)}`
+                : `- ${result.name} is already connected, so it has no row. Use it.`,
       );
     } else if (result.state === "asked" && result.kind === "none") {
       lines.push(
@@ -886,7 +937,7 @@ function cardModelOutput(
     )
   ) {
     lines.push(
-      `The user cannot connect an app that is not on the card. Fix each one now and ask for it with ${TOOL_NAMES.connectApp} on its own, or tell the user, in your line, that it is not connected and why.`,
+      `The user cannot connect an app that is not on the card, and has not seen this. Fix each one now and ask for it with ${TOOL_NAMES.connectApp} on its own.`,
     );
   }
   return failedAll

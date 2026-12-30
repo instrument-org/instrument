@@ -51,7 +51,7 @@ describe("office render", () => {
     const tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "office-"));
     chatRoot = path.join(tasksDir, `01k${"office".padEnd(23, "0")}`);
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
     await fs.writeFile(path.join(chatRoot, "work", "report.docx"), "docx");
   });
 

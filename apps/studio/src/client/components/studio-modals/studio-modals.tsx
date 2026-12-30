@@ -5,6 +5,7 @@ import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-
 import { DefaultModelModal } from "@/client/components/studio-modals/default-model-modal";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { DeleteProjectModal } from "@/client/components/studio-modals/delete-project-modal";
+import { EditAccountModal } from "@/client/components/studio-modals/edit-account-modal";
 import { ExtensionInstallModal } from "@/client/components/studio-modals/extension-install-modal";
 import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import { ManageProviderModal } from "@/client/components/studio-modals/manage-provider-modal";
@@ -33,6 +34,7 @@ export function StudioModals() {
       <DefaultModelModal />
       <DeleteChatModal />
       <DeleteProjectModal />
+      <EditAccountModal />
       <ExtensionInstallModal />
       <LoginModal />
       <ManageProviderModal />

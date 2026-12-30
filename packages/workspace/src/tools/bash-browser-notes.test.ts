@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { killSessionBackgroundProcesses } from "../lib/background-processes";
 import { noteTabCommand } from "../lib/tab-activity";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { type ChatId } from "../schemas/chat-id";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { StoreId } from "../schemas/store-id";
 import { answerAgentBrowser } from "../test/helpers/agent-browser-runs";
+import { answerTabs } from "../test/helpers/answer-tabs";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
@@ -33,17 +34,21 @@ describe("what a browser command says of a page that asks for a human check", ()
   let chatId: ChatId;
   let sessionId: StoreId.Session;
   let note: string;
+  let services: WorkspaceServices;
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-browser-notes-"));
     const chatRoot = path.join(root, "tasks", `01k${"abn".padEnd(23, "0")}`);
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    chatId = createMockChatConfigForDir(chatRoot, { model });
+    ({ chatId, services } = createMockChatConfigForDir(chatRoot, { model }));
     sessionId = StoreId.newSessionId();
     const targetId = browserTargetOf(StoreId.newTabId());
-    noteTabCommand({ tabId: targetId, targetId }, { chatId, sessionId });
-    const config = getWorkspaceConfig();
-    config.answerTabAsk = () => Promise.resolve({ error: "no window" });
+    noteTabCommand(
+      services.browser,
+      { tabId: targetId, targetId },
+      { chatId, sessionId },
+    );
+    answerTabs(services.tabHost, () => ({ refused: "no window" }));
     pageAsksForCheck(Promise.resolve());
     note = `The page in tab ${targetId} on shop.example.com asks for a human-verification check. Only the user can get past it, in the tab: do not retry, solve or work around it.`;
     await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "ok\n" });
@@ -56,7 +61,7 @@ describe("what a browser command says of a page that asks for a human check", ()
 
   /** The page asks for the check, which the app sees once `seen` resolves. */
   function pageAsksForCheck(seen: Promise<void>) {
-    getWorkspaceConfig().browser.humanCheck = () =>
+    services.browser.humanCheck = () =>
       seen.then(() => ({
         reason: "challenge",
         url: "https://shop.example.com/cart",
@@ -66,13 +71,17 @@ describe("what a browser command says of a page that asks for a human check", ()
   async function bash(command: string, yieldMs = 30_000) {
     const input = { command, yieldMs };
     const output = (
-      await runTool(BashTool, {
-        chatId,
-        input,
-        model,
-        sessionId,
-        signal: new AbortController().signal,
-      })
+      await runTool(
+        BashTool,
+        {
+          chatId,
+          input,
+          model,
+          sessionId,
+          signal: new AbortController().signal,
+        },
+        services,
+      )
     )._unsafeUnwrap();
     const read = BashTool.toModelOutput({ input, output, toolCallId: "1" });
     if (read.type !== "text") {

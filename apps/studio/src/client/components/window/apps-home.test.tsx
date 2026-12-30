@@ -1,10 +1,9 @@
+import { type CatalogEntry } from "@/client/components/window/app-website";
 import { listedApp } from "@/tests/listed-app";
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { RPCOutput } from "@/client/rpc/client";
 
 import { AppsHome } from "./apps-home";
 
@@ -36,18 +35,8 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       history: { noteAppHomePage: { call: () => Promise.resolve() } },
       apps: {
-        catalogByMeaning: {
-          queryOptions: () => ({
-            enabled: false,
-            queryFn: () => [],
-            queryKey: ["meaning"],
-          }),
-        },
         closeReadyToSetUp: {
           mutationOptions: () => ({ mutationFn: served.closeReady }),
-        },
-        dropToSetUp: {
-          mutationOptions: () => ({ mutationFn: served.dropPick }),
         },
         fromBrowser: {
           queryOptions: () => ({
@@ -72,11 +61,27 @@ vi.mock("@/client/rpc/client", async () => {
         },
         live: {
           catalog: live("catalog", () => served.catalog),
-          list: live("list", () => ({
-            apps: served.apps.map(listedApp),
-            invalid: [],
-            toSetUp: served.toSetUp,
-          })),
+        },
+      },
+      workspace: {
+        apps: {
+          catalogByMeaning: {
+            queryOptions: () => ({
+              enabled: false,
+              queryFn: () => [],
+              queryKey: ["meaning"],
+            }),
+          },
+          live: {
+            list: live("list", () => ({
+              apps: served.apps.map(listedApp),
+              invalid: [],
+              toSetUp: served.toSetUp,
+            })),
+          },
+          dropToSetUp: {
+            mutationOptions: () => ({ mutationFn: served.dropPick }),
+          },
         },
       },
     }),
@@ -124,7 +129,7 @@ vi.mock("@/client/hooks/use-open-target", () => ({
   useShowOpenMenu: () => () => undefined,
 }));
 
-const figma: RPCOutput["apps"]["catalogByMeaning"][number] = {
+const figma: CatalogEntry = {
   authMethods: [],
   category: "design",
   description: "",
@@ -741,6 +746,7 @@ describe("AppsHome ready to set up", () => {
       expect(served.closeReady).toHaveBeenCalled();
     });
     expect(served.closeReady.mock.calls[0]?.[0]).toEqual({ service: "slack" });
+    expect(served.dropPick.mock.calls[0]?.[0]).toEqual({ service: "slack" });
   });
 
   it("lists the apps picked in setup first, and closing one only drops the pick", async () => {

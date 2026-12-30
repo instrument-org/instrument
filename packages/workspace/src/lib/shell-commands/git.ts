@@ -1,12 +1,14 @@
 import path from "node:path";
 
+import { recordUsedPath } from "./command-runs";
 import { type ChatId } from "../../schemas/chat-id";
+import { type AskAppCommandGate } from "../apps/command-gate";
 import { gitSignIn } from "../apps/git-sign-in";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
 import { newHomeFolder } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathOf,
   otherFolders,
@@ -206,9 +208,11 @@ const CONFIG_READ_FLAGS = new Set([
 ]);
 
 export function createGitCommand({
+  askAppCommandGate,
   layout,
   chatId,
 }: {
+  askAppCommandGate: AskAppCommandGate;
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }) {
@@ -281,7 +285,10 @@ export function createGitCommand({
       );
     }
 
-    const signIn = talksToRemote(args) ? await gitSignIn() : undefined;
+    recordUsedPath(folderOf(resolvedArgs, hostCwd));
+    const signIn = talksToRemote(args)
+      ? await gitSignIn(askAppCommandGate)
+      : undefined;
 
     const ran = await run(
       gitBinaryPath(),
@@ -302,7 +309,7 @@ export function createGitCommand({
         // A hook that runs `node` finds the app on the PATH, which runs as
         // Node only with `nodeExecEnv`.
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
           ...(findSubcommand(args)?.name === "clone" && {
             GIT_CONFIG_GLOBAL: "",
@@ -544,6 +551,17 @@ function findSubcommand(args: string[]) {
     }
   }
   return;
+}
+
+/** The folder git works from: `hostCwd`, moved by each `-C` before the subcommand. */
+function folderOf(args: string[], hostCwd: string): string {
+  const before = args.slice(0, findSubcommand(args)?.index);
+  return before.reduce((folder, arg, index) => {
+    const value = before[index + 1];
+    return arg === "-C" && value !== undefined
+      ? path.resolve(folder, value)
+      : folder;
+  }, hostCwd);
 }
 
 function isBlockedConfigKey(key: string): boolean {

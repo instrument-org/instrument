@@ -129,9 +129,9 @@ describe("stateNotes", () => {
 
   it("tells the pages whole once, then only the ones that changed", () => {
     const said = stateNotes();
-    const page = (id: string, memoryMb = 100) => ({
+    const page = (id: string, asleep = false) => ({
+      asleep,
       id,
-      memoryMb,
       url: `https://${id}.example/`,
     });
     const tabs = (
@@ -144,8 +144,8 @@ describe("stateNotes", () => {
     expect([
       said(tabs([page("a"), page("b")])),
       said(tabs([page("a"), page("b")])),
-      said(tabs([page("a"), page("b", 300), page("c")])),
-      said(tabs([page("b", 300), page("c")])),
+      said(tabs([page("a"), page("b", true), page("c")])),
+      said(tabs([page("b", true), page("c")])),
     ]).toMatchInlineSnapshot(`
       [
         "
@@ -189,16 +189,14 @@ describe("the pages, as stateNotes says them", () => {
     type: "data-browserStatus",
   });
 
-  it("says nothing when only what a page costs, its title or its sleep changed", () => {
+  it("says nothing when only a page's title or its sleep changed", () => {
     const said = stateNotes();
-    said(tabs([page("a", { memoryMb: 100 })]));
+    said(tabs([page("a")]));
     expect(
       said(
         tabs([
           page("a", {
             asleep: true,
-            cpuPercent: 30,
-            memoryMb: 400,
             onScreen: false,
             title: "A (3)",
           }),

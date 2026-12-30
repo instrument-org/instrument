@@ -4,6 +4,7 @@ import os from "node:os";
 
 import { shellPathReady } from "../login-shell-path";
 import { inheritedEnv } from "../native-env";
+import { programEnv, programSearchPath } from "../program-search-path";
 import {
   appNativeReach,
   launchNative,
@@ -63,7 +64,7 @@ export async function stepProbesHere(
     // A person's own programs are on the login shell's PATH, which the
     // first check after startup waits for.
     await shellPathReady();
-    return (await programsOnPath(name, { path: process.env.PATH }))[0];
+    return (await programsOnPath(name, { path: programSearchPath() }))[0];
   };
   return {
     answers: async (address) => {
@@ -103,7 +104,7 @@ export async function stepProbesHere(
         return { exitCode: 127, output: "" };
       }
       const spawned = wrapNativeCommand(program, args, appNativeReach());
-      const env = inheritedEnv(process.env, spawned);
+      const env = inheritedEnv(programEnv(), spawned);
       const launch = launchNative(spawned, { env });
       const result = await execa(launch.file, launch.args, {
         all: true,

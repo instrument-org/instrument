@@ -1,9 +1,13 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { withoutWww } from "@instrument-org/shared";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { type RPCOutput } from "@/client/rpc/client";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
+/** A service the directory lists, as a window draws it (`apps.live.catalog`). */
+export type CatalogEntry =
+  RPCOutput["apps"]["live"]["catalog"] extends AsyncIterable<(infer Entry)[]>
+    ? Entry
+    : never;
 
 /**
  * The website a press on one of the workspace's apps opens: the service's

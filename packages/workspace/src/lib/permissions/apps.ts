@@ -13,7 +13,8 @@ import {
   readChatPermissions,
   updateChatPermissions,
 } from "./rules";
-import { readPermissionSettings } from "./rules";
+import { PERMISSIONS_UNREAD } from "./permissions-file";
+import { readablePermissionSettings } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
 
 const execFileAsync = promisify(execFile);
@@ -48,14 +49,18 @@ export async function appDenied(chatId: ChatId, app: string): Promise<boolean> {
  * from a card, which a closed app never shows, so a grant wins over the rule
  * as a folder's does.
  *
+ * No app is open while the settings can't be read, since one may be closed.
+ *
  * An app's grant covers every route to it: the command that drives it, and
  * any other way the agent acts on the app, which asks here by the app's
  * bundle id.
  */
 async function appReach(chatId: ChatId, app: string): Promise<Level> {
-  const rule = (await readPermissionSettings()).apps.find((known) =>
-    isFor(known, app),
-  );
+  const settings = await readablePermissionSettings();
+  if (settings === undefined) {
+    return "never";
+  }
+  const rule = settings.apps.find((known) => isFor(known, app));
   // An Always allow, given in Settings or from any chat's card, outranks a
   // chat's earlier "Not now".
   if (rule?.level !== "allow" && (await appDenied(chatId, app))) {
@@ -91,11 +96,14 @@ export interface AppService {
 export const REACHABLE_APPS: readonly {
   app: MacApp;
   programs: readonly string[];
+  /** The Mac apps' server with tools for it, which do the programs' work once the person connects it. */
+  server: string;
   services: readonly AppService[];
 }[] = [
   {
     app: { bundleId: "com.apple.shortcuts", name: "Shortcuts" },
     programs: ["/usr/bin/shortcuts"],
+    server: "shortcuts",
     // `shortcuts list` asks siriactionsd over VoiceShortcuts' service, and
     // without it fails with "Couldn't communicate with a helper application".
     // The daemon's own service, its runner, and the runner process
@@ -156,15 +164,43 @@ export async function appRefusal(
     return undefined;
   }
   if (level === "never") {
+    if ((await readablePermissionSettings()) === undefined) {
+      return `${app.name} is closed: ${PERMISSIONS_UNREAD}`;
+    }
     return (await appDenied(chatId, app.name)) ||
       (await appDenied(chatId, app.bundleId))
-      ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it; say what you skipped without it.`
-      : `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Tell the person what you skipped.`;
+      ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it.`
+      : closedInSettings(app);
   }
   if (!asker) {
     return `using ${app.name} needs the person's yes first.`;
   }
   return askFirstNote(`using ${app.name}`, app.name);
+}
+
+function closedInSettings(app: MacApp): string {
+  return `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Only they can change that setting.`;
+}
+
+/**
+ * Why a connected app's tools may not act on `app`: Settings › Permissions
+ * marks it Not allowed, or can't be read. Connecting the app is the yes to
+ * everything else, so nothing here asks.
+ */
+export async function appClosedInSettings(
+  app: MacApp,
+): Promise<string | undefined> {
+  const settings = await readablePermissionSettings();
+  if (settings === undefined) {
+    return `${app.name} is closed: ${PERMISSIONS_UNREAD}`;
+  }
+  return settings.apps.some(
+    (rule) =>
+      rule.level === "never" &&
+      (isFor(rule, app.name) || isFor(rule, app.bundleId)),
+  )
+    ? closedInSettings(app)
+    : undefined;
 }
 
 async function chatAppGrants(chatId: ChatId): Promise<ChatAppGrant[]> {

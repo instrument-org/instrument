@@ -7,11 +7,13 @@ import {
 } from "@/client/components/ui/popover";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { type AppList } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useSetAtom } from "jotai";
@@ -54,6 +56,28 @@ function webHostOf(url: string | undefined): string | undefined {
 }
 
 /**
+ * The offer to make beside the apps the workspace has: none for a service it
+ * has an app of, connected or not, since adding it would make a second, and
+ * no answer until the apps are in.
+ */
+function offerBeside(
+  offer: Offer | null | undefined,
+  apps: AppList | undefined,
+): Offer | null | undefined {
+  if (!offer) {
+    return offer;
+  }
+  if (apps === undefined) {
+    return undefined;
+  }
+  return [...apps.apps, ...apps.commandLines].some(
+    ({ service }) => service === offer.slug,
+  )
+    ? null
+    : offer;
+}
+
+/**
  * The banner over a page in the web app of a service the directory connects
  * by a sign-in or works on its own site, while the workspace has no app of
  * it: Add puts it in the person's apps by the press, with no chat, the page
@@ -92,10 +116,13 @@ export function ConnectBanner({
       retry: false,
     }),
   );
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const { mutate: noteShown } = useMutation(
     rpcClient.apps.connectBannerShown.mutationOptions(),
   );
-  const answer = asked.data;
+  const answer = offerBeside(asked.data, apps.data);
   const keep = useEffectEvent((offer: Offer | null) => {
     if (host === undefined || here !== undefined) {
       return;
@@ -172,7 +199,9 @@ function WaitingAppStrip({
       staleTime: Infinity,
     }),
   );
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const setSignInsDue = useSetAtom(signInsDueAtom);
   const showAppPage = useShowAppPage();
   const slug = service.data?.slug;
@@ -279,7 +308,9 @@ export function useAddOnSite(
     onFailed,
   }: { onAdded?: (slug: string) => void; onFailed?: () => void } = {},
 ) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const isAdded = apps.data?.apps.some(
     (candidate) =>
       candidate.service === offer.slug && candidate.neverConnected !== true,
@@ -290,7 +321,7 @@ export function useAddOnSite(
   // it is set up.
   const onSite = offer.signInKind !== undefined;
   const setUp = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
+    rpcClient.workspace.apps.setUp.mutationOptions({
       onError: (error) => {
         onFailed?.();
         toast.error(`Couldn’t add ${offer.name}`, { cause: error });
@@ -433,7 +464,7 @@ function Banner({
         action: {
           label: UNDO_LABEL,
           onClick: () => {
-            rpcClient.apps.remove.call({ slug }).catch((error: unknown) => {
+            removeApp({ slug }).catch((error: unknown) => {
               toast.error(`Couldn’t remove ${offer.name}`, { cause: error });
             });
           },

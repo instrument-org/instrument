@@ -27,7 +27,7 @@ describe.runIf(
   process.platform === "darwin" && existsSync(SHORTCUTS) && seatbeltAvailable(),
 )("shortcuts", () => {
   it("asks for Shortcuts, and works once it is allowed", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse(`shortcuts-program-${RUN}`),
     );
     await mkdir(chatDir(chatId), { recursive: true });
@@ -35,6 +35,7 @@ describe.runIf(
       createLocalBashEnv({
         chatId,
         role: "chat",
+        services,
         sessionId: StoreId.newSessionId(),
       });
     const run = async (command: string) =>

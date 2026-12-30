@@ -18,8 +18,10 @@ export type ChatStatus = z.output<typeof ChatStatusSchema>;
  *
  * - **working**: something of the chat's is moving. Its own turn, from the
  *   moment a message reaches its session until that turn ends; a task at
- *   work; or a wake on its way to start a turn.
- * - **waiting**: a card or a question waits on the user. It outranks work,
+ *   work, here or on another computer this one asked; or a wake on its way
+ *   to start a turn.
+ * - **waiting**: a card or a question waits on the user, or a reply not yet
+ *   read left them one in its words. It outranks work,
  *   being the part only the user can move along, unless they have written
  *   since it was asked: the turn their message starts is what the chat is on
  *   until it ends.
@@ -31,9 +33,10 @@ export type ChatStatus = z.output<typeof ChatStatusSchema>;
  *   usage window) rather than something going wrong.
  * - **idle**: none of these.
  *
- * `working` comes back beside `status`, which waiting outranks it in: whether
+ * `moving` comes back beside `status`, which waiting outranks it in: whether
  * anything still moves is what marking the chat unread, naming it, and
- * telling the user it is done each read as it settles.
+ * telling the user it is done each read as it settles. `working` is the part
+ * of it on this computer, which closing a window or quitting would stop.
  */
 export function chatStatusOf({
   askedAt,
@@ -43,6 +46,7 @@ export function chatStatusOf({
   spokeAt,
   stopped,
   tasksAtWork,
+  tasksOut,
   wakeOnItsWay,
 }: {
   /** When the newest of what waits on the user was asked, in ms; none when nothing does. */
@@ -57,18 +61,26 @@ export function chatStatusOf({
   spokeAt: number;
   /** The user stopped the chat's own turn, and no turn has started since. */
   stopped: boolean;
-  /** A task of the chat's is at work. */
+  /** A task of the chat's is at work on this computer. */
   tasksAtWork: boolean;
+  /** A task this computer asked another to run is still due from it (`isAnyStillDue`). */
+  tasksOut: boolean;
   /** A wake is on its way to start a turn in one of the chat's sessions. */
   wakeOnItsWay: boolean;
-}): { ownWorking: boolean; status: ChatStatus; working: boolean } {
+}): {
+  moving: boolean;
+  ownWorking: boolean;
+  status: ChatStatus;
+  working: boolean;
+} {
   const ownWorking = ownTurn;
   const working = chatWorks({ ownTurn, tasksAtWork, wakeOnItsWay });
+  const moving = working || tasksOut;
   const hasAsk = askedAt !== undefined;
   const status =
     hasAsk && askedAt > spokeAt
       ? "waiting"
-      : working
+      : moving
         ? "working"
         : hasAsk
           ? "waiting"
@@ -79,11 +91,11 @@ export function chatStatusOf({
               : limited
                 ? "limited"
                 : "idle";
-  return { ownWorking, status, working };
+  return { moving, ownWorking, status, working };
 }
 
 /**
- * Whether anything of the chat's still moves, the `working` that
+ * Whether anything of the chat's still moves on this computer, the `working` that
  * `chatStatusOf` returns beside its status: its own turn, a task at work, or a
  * wake on its way.
  */

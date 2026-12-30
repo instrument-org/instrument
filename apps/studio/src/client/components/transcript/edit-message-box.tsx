@@ -1,3 +1,4 @@
+import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { type TurnOpener, type ChatId } from "@instrument-org/workspace/client";
 import { useStore } from "jotai";
 import {
@@ -15,8 +16,8 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "../prompt-input";
+import { useDraftStaging } from "../draft-staging";
 import { normalizeAttachmentFilePath } from "../sent-file-chips";
-import { Button } from "../ui/button";
 import { type MessageEditing } from "./message-editing";
 import { editDraftKey, editItems } from "./open-edits";
 import { useTranscriptHostPaths } from "./transcript-data";
@@ -49,6 +50,17 @@ export function EditMessageBox({
     chatId,
   );
   const words = opener.text?.text ?? "";
+  const staging = useDraftStaging({ input: ref });
+  // Whether a send is waiting for the copies of what the box was given. It
+  // goes with the box, so an edit canceled or left meanwhile is not sent.
+  const [isCopying, setIsCopying] = useState(false);
+  const isUp = useRef(false);
+  useEffect(() => {
+    isUp.current = true;
+    return () => {
+      isUp.current = false;
+    };
+  }, []);
   const draftKey = editDraftKey(id);
   // What the box held when it was last drawn; nothing for one just opened.
   const [left] = useState(() => editItems.get(id));
@@ -119,28 +131,42 @@ export function EditMessageBox({
       <PromptInput
         autoResizeMaxHeight={400}
         besidePlus={
-          <Button
+          <CancelButton
             disabled={editing.isSending}
             onClick={editing.onCancel}
             size="sm"
             variant="ghost"
           >
             Cancel
-          </Button>
+          </CancelButton>
         }
         draftKey={draftKey}
-        isLoading={editing.isSending}
+        isLoading={editing.isSending || isCopying}
         keepsWords
         modelChoice={editing.modelChoice}
         modelURI={editing.modelURI}
         onEscape={editing.isSending ? undefined : editing.onCancel}
         onItemsChange={(items) => {
           editItems.set(id, { items, placed: placed.current });
+          staging.keepItems(items);
         }}
         onModelChange={editing.onModelChange}
         onModelChoiceChange={editing.onModelChoiceChange}
         onSubmit={(value) => {
-          editing.onSend(id, value);
+          setIsCopying(true);
+          staging.filesOf(value.files).then(
+            (sent) => {
+              if (!isUp.current) {
+                return;
+              }
+              setIsCopying(false);
+              editing.onSend(id, { ...value, files: sent });
+            },
+            () => {
+              // The file that could not be read has left the box, which said so.
+              setIsCopying(false);
+            },
+          );
         }}
         placeholder="Your message"
         ref={ref}

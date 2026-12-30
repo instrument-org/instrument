@@ -1,8 +1,11 @@
 import { type FeedbackWriteup } from "@/client/atoms/report-dialog";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type RPCOutput } from "@/client/rpc/client";
-import { holdsBackModels } from "@/shared/billing-account";
-import { APP_NAME, type BillingNextStep } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  type BillingNextStep,
+  holdsBackModels,
+} from "@instrument-org/shared";
 
 type Offer = RPCOutput["billing"]["offer"];
 type OfferPlan = Offer["plans"][number];
@@ -599,7 +602,7 @@ function limitWords(
               ? "Your free trial’s usage ran out."
               : "Your plan’s usage ran out.",
       }),
-      title: `Images are paused ${until}.`,
+      title: `Image generation is paused ${until}.`,
     };
   }
   return {
@@ -645,7 +648,7 @@ export function nextStepFor(
  */
 export function stopLineText(refusal: BillingRefusal) {
   if (refusal.code === "concurrency-limit") {
-    return "Stopped: too many of your tasks were running at once.";
+    return "Stopped: too many chats and tasks were running at once.";
   }
   if (
     refusal.code !== "subscription-required" &&
@@ -898,7 +901,7 @@ export const FEATURE_WORDS = {
   decisions: "suggestions",
   dictation: "dictation",
   images: "image generation",
-  models: `${APP_NAME}’s models`,
+  models: `${APP_NAME}’s AI models`,
   search: "web search",
 } satisfies Record<HostedFeature, string>;
 

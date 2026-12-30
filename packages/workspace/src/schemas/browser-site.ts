@@ -4,9 +4,8 @@ import { z } from "zod";
 const SITE_DATA_KINDS = ["IndexedDB", "Local Storage"] as const;
 
 /**
- * A site the in-app browser has cookies, site data or visits for, as the app
- * reads its browser profile and history (`readBrowserSites` on the
- * workspace's config). A site is a registrable domain (`google.com` for
+ * A site the in-app browser has cookies, site data or visits for, as `window
+ * sites` answers it. A site is a registrable domain (`google.com` for
  * `mail.google.com`), so a cookie set for one host and a page on another
  * are the same site.
  */
@@ -27,3 +26,10 @@ export const BrowserSiteSchema = z.object({
 });
 
 export type BrowserSite = z.output<typeof BrowserSiteSchema>;
+
+/**
+ * A site as the app reads it from its browser profile and history
+ * (`PersonData.readBrowserSites`), which know nothing of the
+ * workspace's apps.
+ */
+export type BrowserSiteRead = Omit<BrowserSite, "setUpAs">;

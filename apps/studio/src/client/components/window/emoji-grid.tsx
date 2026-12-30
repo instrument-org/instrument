@@ -162,7 +162,7 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
         ))}
       </div>
       <div
-        className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2 scroll-fade-none"
+        className="relative min-h-0 flex-1 overflow-y-auto scroll-fade-b px-2 pb-2"
         onScroll={words ? undefined : followScroll}
         ref={scroller}
       >

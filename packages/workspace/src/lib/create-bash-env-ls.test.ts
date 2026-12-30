@@ -11,6 +11,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the `ls` part of the local just-bash patch, carried until upstream
@@ -35,6 +36,7 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let attachedDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /** Smaller than the tree, which holds `DIRECTORIES * FILES_PER_DIRECTORY` entries. */
 const BUDGET = 20_000;
@@ -48,6 +50,7 @@ async function run(command: string) {
         path: ChatDirSchema.parse(attachedDir),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -87,7 +90,9 @@ beforeAll(async () => {
       );
     }
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Windows takes most of a minute to write the tree.
 }, 120_000);
 

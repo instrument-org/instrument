@@ -1,19 +1,29 @@
 import { z } from "zod";
 
 export const FeatureNameSchema = z.enum([
+  "chat_files",
   "chat_times",
   "context_ring",
   "frame_profiler",
   "guides",
   "other_computers",
-  "workspace_process",
-  "scheduled_chats",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
 export const FeaturesSchema = z.record(FeatureNameSchema, z.boolean());
 
 export type Features = z.output<typeof FeaturesSchema>;
+
+/**
+ * Flags this build no longer has that an earlier build still reads: kept in
+ * a workspace's preferences as they were stored, so a person who goes back
+ * to that build finds them as they left them.
+ */
+export const RETIRED_FEATURE_NAMES = [
+  "scheduled_chats",
+  "workspace_process",
+] as const;
+export type RetiredFeatureName = (typeof RETIRED_FEATURE_NAMES)[number];
 
 /**
  * Each flag's name and line on Developer. A flag with `labs` is also on
@@ -28,6 +38,16 @@ export const FEATURE_METADATA: Record<
     title: string;
   }
 > = {
+  chat_files: {
+    description:
+      "Show the files, links, websites and apps of each chat in a card beside it.",
+    labs: {
+      description:
+        "Show the files, links, websites and apps of each chat in a card beside it.",
+      title: "Chat files",
+    },
+    title: "Chat Files",
+  },
   chat_times: {
     description:
       "Show how long each chat has been working, waiting, stopped or done under its icon in the sidebar.",
@@ -65,16 +85,6 @@ export const FEATURE_METADATA: Record<
   other_computers: {
     description: "Let chats start tasks on your other computers.",
     title: "Other Computers",
-  },
-  workspace_process: {
-    description:
-      "Start a background process for the workspace at launch. It does no work yet. Takes effect after a restart.",
-    title: "Workspace Process",
-  },
-  scheduled_chats: {
-    description:
-      "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer. Adds the menu bar or tray icon that keeps the app running with its windows closed, and Open at login.",
-    title: "Scheduled Chats",
   },
 };
 

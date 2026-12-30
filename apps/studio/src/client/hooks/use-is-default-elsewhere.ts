@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
  */
 export function useIsDefaultElsewhere(): boolean | undefined {
   const { data: defaultURI, isPending } = useQuery(
-    rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.storedDefaultModelURI.experimental_liveOptions(),
   );
   if (isPending) {
     return undefined;

@@ -1,8 +1,10 @@
 /**
  * A stop over the real request path: `fetchAISDKModel` -> the provider's own
- * SDK -> `fetch` over loopback HTTP, to a server that answers the way our
- * gateway does while a provider holds the request in its queue.
+ * SDK -> the gateway in process -> `fetch` over loopback HTTP, to a server
+ * that answers the way our platform does while a provider holds the request
+ * in its queue.
  */
+import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import http from "node:http";
 import { type AddressInfo } from "node:net";
@@ -16,10 +18,11 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { TOOLS } from "../tools/all";
+import { aiGatewayFetchOf } from "./ai-gateway";
+import { setAIGatewayFetch } from "./ai-gateway-fetch";
 import { llmRequestLogic } from "./llm-request";
-import { setWorkspaceServerPort } from "./server/url";
 
-describe("llmRequestLogic stopped over HTTP", () => {
+describe("llmRequestLogic stopped while the provider holds the request", () => {
   let server: http.Server;
 
   beforeAll(async () => {
@@ -35,10 +38,25 @@ describe("llmRequestLogic stopped over HTTP", () => {
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
-    setWorkspaceServerPort((server.address() as AddressInfo).port); // a listening TCP server's address is an AddressInfo
+    const { port } = server.address() as AddressInfo; // a listening TCP server's address is an AddressInfo
+    setAIGatewayFetch(
+      aiGatewayFetchOf({
+        aiGatewayApp,
+        models: {
+          getAIProviderConfigs: () => [
+            {
+              ...OUR_PROVIDER_CONFIG,
+              apiKey: "account-token",
+              baseURL: `http://127.0.0.1:${port}`,
+            },
+          ],
+        },
+      }),
+    );
   });
 
   afterAll(() => {
+    setAIGatewayFetch(undefined);
     server.closeAllConnections();
     server.close();
   });
@@ -57,10 +75,13 @@ describe("llmRequestLogic stopped over HTTP", () => {
       providerConfigId: OUR_PROVIDER_CONFIG.id,
       providerId: "anthropic/claude-sonnet-4.5",
     });
-    const chatId = createMockChatConfig(ChatIdSchema.parse("stop-queued"), {
-      catalog: [model],
-      model,
-    });
+    const { chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("stop-queued"),
+      {
+        catalog: [model],
+        model,
+      },
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(0),
@@ -110,7 +131,8 @@ describe("llmRequestLogic stopped over HTTP", () => {
           send: vi.fn(() => {
             setTimeout(() => stop.abort("manual"), 50);
           }),
-        } as unknown as AnyActorRef, // the request only sends to it
+        } as unknown as AnyActorRef,
+        services, // the request only sends to it
         sessionId,
         stepCount: 1,
         stop: stop.signal,

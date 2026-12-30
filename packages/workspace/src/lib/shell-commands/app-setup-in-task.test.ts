@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -12,9 +13,11 @@ import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { recordConnection } from "../apps/connection";
 import { readAppGuide, loadApp } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { APP_SETUP_IS_THE_CHATS } from "../../model-text/commands/app-command";
+import { createMockServices } from "../../test/helpers/mock-services";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 // The checks that ask a server or a registry answer "can't tell", so no test
 // reaches the network.
@@ -45,6 +48,7 @@ async function app(
   return createAppCommand({
     chatId,
     role,
+    services: createMockServices({ apps, personData: {} }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -218,7 +222,7 @@ describe("app documents from a task", () => {
     ]);
     expect(made.exitCode).toBe(0);
     const { manifestHash } = (await loadApp("task-docs"))._unsafeUnwrap();
-    await recordConnection("task-docs", {
+    await recordConnection(apps, "task-docs", {
       connectedAt: 1,
       manifestHash,
       status: "connected",
@@ -239,9 +243,8 @@ describe("app documents from a task", () => {
 // A key is approved for an origin, so a setup that keeps sending requests
 // there keeps it, and one pointed at another server clears it.
 describe("app setup from the chat", () => {
-  const originalApps = getWorkspaceConfig().apps;
   afterEach(() => {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    apps = createMemoryAppsConfig();
   });
 
   it.each([
@@ -258,12 +261,11 @@ describe("app setup from the chat", () => {
       false,
     ],
   ])("%s", async (_, slug, url, kept) => {
-    const apps = createMemoryAppsConfig({
+    apps = createMemoryAppsConfig({
       credentials: {
         [slug]: { origin: "https://api.example.com", value: "k3y" },
       },
     });
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await chatSetsUp(slug);
     const printed = await app("chat", ["setup", slug]);
     expect(printed.exitCode).toBe(0);

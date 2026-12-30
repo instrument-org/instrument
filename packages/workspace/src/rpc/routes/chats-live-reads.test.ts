@@ -9,11 +9,6 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -25,6 +20,12 @@ import { withTestRecords } from "../../test/helpers/with-test-records";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
 import { session } from "./session";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+
+// No agent is alive in a test; the task list asks the workspace whether one is.
+const workspace = recordingWorkspace();
 
 /**
  * What a chat's live routes read again while a turn streams in: a change to
@@ -36,24 +37,19 @@ import { session } from "./session";
 const records = withTestRecords();
 
 const context: WorkspaceRPCContext = {
-  workspaceConfig: getWorkspaceConfig(),
-  workspaceRef: undefined as never,
+  hasStarted: true,
+  services: createMockServices({ workspace }),
 };
 
 let controller: AbortController;
 
 beforeEach(() => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(records.dir),
     rootDir: WorkspaceDirSchema.parse(
       fs.mkdtempSync(path.join(os.tmpdir(), "chats-live-reads-")),
     ),
   });
-  // No agent is alive in a test; the task list asks the machine whether one is.
-  setWorkspaceActorRef({
-    getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  } as never);
   controller = new AbortController();
 });
 

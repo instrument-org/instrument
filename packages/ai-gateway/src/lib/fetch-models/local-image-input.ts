@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 import { askLocalServer, type LocalServerConfig } from "./ask-local-server";
+import { arrayOfFitting } from "./read-models";
 
 /** Ollama's installed models, with what each can do in versions that say. */
 const OllamaTagsSchema = z.object({
-  models: z.array(
+  models: arrayOfFitting(
     z.object({
       capabilities: z.array(z.string()).optional(),
       name: z.string(),
@@ -14,7 +15,9 @@ const OllamaTagsSchema = z.object({
 
 /** LM Studio's own list: a model that sees is a `vlm`, one that does not an `llm`. */
 const LMStudioModelsSchema = z.object({
-  data: z.array(z.object({ id: z.string(), type: z.string().optional() })),
+  data: arrayOfFitting(
+    z.object({ id: z.string(), type: z.string().optional() }),
+  ),
 });
 
 /**

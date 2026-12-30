@@ -10,6 +10,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { ChatWrites } from "./chat-writes";
 import { isFromUser } from "./message-gap";
 import { type SessionHistory } from "./records/fold";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A session's baseline is its system prompt and context message: the front of
@@ -90,9 +91,10 @@ function isContextMessage(
  * its provider's cache went cold, read from the messages' own times.
  *
  * Only a message the person sent, since that one carries a note for each thing
- * that changed since the session was last told (`newMessage`). A wake carries
- * none, so a baseline written on it would sit in front of older notes with
- * nothing after them to say which is current.
+ * that changed since the session was last told (`newMessage`). A scheduled run
+ * carries some of those notes (`changesSinceTold`) and any other wake none, so
+ * a baseline written on a wake could sit in front of older notes with nothing
+ * after them to say which is current.
  */
 function cameBackCold(messages: SessionMessage.WithParts[]) {
   const said = alphabetical(
@@ -180,6 +182,7 @@ export async function sessionBaseline({
   history,
   model,
   rolledOverAfterMessageId,
+  services,
   sessionId,
 }: {
   agent: AnyAgent;
@@ -187,6 +190,7 @@ export async function sessionBaseline({
   history: Pick<SessionHistory, "inherited" | "messages" | "own">;
   model: AIGatewayModel.Type;
   rolledOverAfterMessageId: StoreId.Message | undefined;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }) {
   const baseline = baselineInForce(history);
@@ -212,15 +216,15 @@ export async function sessionBaseline({
     }
   }
 
-  const written = (await agent.getMessages({ chatId, model, sessionId })).map(
-    (message) => ({
-      ...message,
-      metadata: {
-        ...message.metadata,
-        contextVersion: SESSION_CONTEXT_VERSION,
-      },
-    }),
-  );
+  const written = (
+    await agent.getMessages({ chatId, model, sessionId }, services)
+  ).map((message) => ({
+    ...message,
+    metadata: {
+      ...message.metadata,
+      contextVersion: SESSION_CONTEXT_VERSION,
+    },
+  }));
   const saved = Result.combine(
     await Promise.all(
       written.map((message) =>

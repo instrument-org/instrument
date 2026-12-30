@@ -5,9 +5,11 @@ import { type FileUpload } from "../../schemas/file-upload";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { getMimeType } from "../get-mime-type";
 import { removeFolderLeftEmpty } from "../system-clutter";
+import { isDraftFileName } from "./draft-file";
 import {
   draftFolderItems,
   findDraft,
+  isUnfinishedName,
   namedByOtherDrafts,
 } from "./draft-folder";
 
@@ -38,7 +40,9 @@ export interface SentFromDraft {
  * A file the window already sends by its path is not added twice, and
  * neither is a paste the window sends as bytes whose write has landed in the
  * folder: the same bytes, not merely the same name, since a file dropped in
- * can share a name with a paste. `sent` is what of the folder went, for
+ * can share a name with a paste. A file in the folder that only the window
+ * names, since its name reads as the system's (`.env`), goes as well: the
+ * person saw it in the box they sent. `sent` is what of the folder went, for
  * {@link removeSentFromDraft} to take out once the draft is finished,
  * leaving what another draft in a folder they share still names.
  */
@@ -88,7 +92,20 @@ export async function withDraftFolder({
       sent.files.push(item.path);
     }
   };
-  for (const item of draftFolderItems(entry)) {
+  const items = draftFolderItems(entry);
+  const read = new Set(items.map((item) => item.path));
+  const shown = (files ?? []).flatMap((file) => {
+    if (!("path" in file) || !inFolder(file.path) || read.has(file.path)) {
+      return [];
+    }
+    const name = path.basename(file.path);
+    return isDraftFileName(name) ||
+      isUnfinishedName(name) ||
+      shared.has(path.join(fs.realpathSync(entry.dir), name))
+      ? []
+      : [{ kind: "file" as const, path: file.path }];
+  });
+  for (const item of [...items, ...shown]) {
     if (byPath.has(item.path)) {
       goes(item);
       continue;

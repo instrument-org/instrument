@@ -13,6 +13,9 @@ const SESSION = "ses_01M0000000000000000000TASK";
 export const DATA_PART_SAMPLES = {
   actions: { rows: [{ count: 2, kind: "file", minutes: 1 }] },
   adminAskOpen: { commands: ["systemsetup -settimezone America/New_York"] },
+  closedCards: {
+    cards: [{ for: "page", target: "tab_a1", title: "Sign in to Shopify" }],
+  },
   openQuestions: {
     questions: [
       {
@@ -213,6 +216,22 @@ export const DATA_PART_SAMPLES = {
       { id: "pick", title: "Pick one" },
     ],
   },
+  messageAction: {
+    action: "Compose draft",
+    messages: [
+      {
+        body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
+        card: {
+          fence: 0,
+          messageId: "msg_01M0000000000000000000000R",
+          partId: "prt_01M0000000000000000000000R",
+        },
+        kind: "email",
+        subject: "Moving Thursday's walkthrough to Friday",
+        to: "Dana Whitfield <dana@whitfield.studio>",
+      },
+    ],
+  },
   messageSend: {
     body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
     card: {
@@ -315,6 +334,7 @@ export const DATA_PART_SAMPLES = {
       },
     ],
   },
+  replyQuestion: { question: "Leave out the pretzels?" },
   workSummary: { words: "Read two pages" },
   linkedTabs: {
     tabs: [

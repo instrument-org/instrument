@@ -12,6 +12,7 @@ import {
 import { defineCapability } from "../lib/capabilities/define";
 import { executeError } from "../lib/execute-error";
 import { recordQuestion } from "../lib/chat/asks";
+import { hasUnreadLeadIn } from "../lib/chat/unread-lead-in";
 import { modelTool } from "../lib/capabilities/tool";
 import { ABOVE_REPLY_BOX, QUESTION_SKIP } from "../lib/screen-words";
 import { TOOL_NAMES } from "./name";
@@ -25,7 +26,7 @@ const NoteSchema = z.string().trim().min(1).optional();
 /**
  * The longest question a card takes. Real cards' questions run about 60
  * characters, nine in ten under 125; one past this is context that belongs
- * in the message before the card.
+ * in the message sent before the card.
  */
 const MAX_QUESTION_CHARS = 200;
 
@@ -67,7 +68,12 @@ const chooseCapability = defineCapability({
         );
         if (isLong) {
           return executeError(
-            `No card went up: a question is one sentence of at most ${String(MAX_QUESTION_CHARS)} characters, with no line breaks. Put what the user needs to know in your message before the card, then call ${TOOL_NAMES.choose} again.`,
+            `No card went up: a question is one sentence of at most ${String(MAX_QUESTION_CHARS)} characters, with no line breaks. Send what the user needs to know with ${TOOL_NAMES.sendToUser}, then call ${TOOL_NAMES.choose} again.`,
+          );
+        }
+        if (await hasUnreadLeadIn({ chatId, messageId, sessionId })) {
+          return executeError(
+            `No card went up: the user saw only a short summary of what you wrote before this call. Send what they need to answer it, in full, with ${TOOL_NAMES.sendToUser}, then call ${TOOL_NAMES.choose} again.`,
           );
         }
         // Asked during the turn, so held until the session is at rest.

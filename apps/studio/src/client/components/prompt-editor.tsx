@@ -44,6 +44,7 @@ import {
   foldsIntoToken,
   renderPastedAsText,
 } from "@instrument-org/shared/pasted-text";
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { PastedTextChip } from "@/client/components/pasted-text-chip";
 import {
   closeHistory,
@@ -159,7 +160,7 @@ import {
 } from "./slash-menu";
 import { PromptLinkBar } from "./prompt-link-bar";
 import { addressToken } from "./prompt-editor-address-token";
-import { withAddresses } from "./prompt-editor-addresses";
+import { withAddresses, withAddressesApart } from "./prompt-editor-addresses";
 import { chipPunctuationPlugin } from "./prompt-editor-chip-punctuation";
 import { isInCode, promptCodePlugin } from "./prompt-editor-code";
 import { PromptQuote } from "./prompt-quote";
@@ -211,7 +212,7 @@ function placeholderAt(
     return "start";
   }
   return holdsOnlyTokens(state.doc) &&
-    prefilled?.includes(promptTextFromDoc(state.doc).trim())
+    prefilled?.includes(writtenText(state.doc).trim())
     ? "after-chips"
     : undefined;
 }
@@ -268,6 +269,10 @@ const withoutHistory = (state: EditorState) =>
  */
 const withTokens = (doc: ProseMirrorNode, options?: { paths?: boolean }) =>
   withAddresses(doc, window.electron.process.platform, options);
+
+/** The document as the text it is kept and sent as, each token in it reading back as itself. */
+const writtenText = (doc: ProseMirrorNode) =>
+  promptTextFromDoc(withAddressesApart(doc, window.electron.process.platform));
 
 const editorPlugins = () => [
   aheadPlugin(),
@@ -664,13 +669,15 @@ export function PromptEditor({
   const onChangeEvent = useEffectEvent(onChange);
   const onPasteEvent = useEffectEvent(onPaste);
   // Words put in at the caret the way a paste puts them: a skill's markup
-  // becomes its chip, and the step undoes as one paste.
+  // becomes its chip, unless they go in as text, and the step undoes as one
+  // paste.
   const pasteInto = (
     view: EditorView,
     text: string,
     known: ComposerSkill[],
+    { asText = false }: { asText?: boolean } = {},
   ) => {
-    if (isInCode(view.state)) {
+    if (asText || isInCode(view.state)) {
       view.dispatch(
         view.state.tr
           .replaceSelection(Slice.maxOpen(promptDocFromCode(text).content))
@@ -819,9 +826,7 @@ export function PromptEditor({
       clipboardTextSerializer: (slice) =>
         stripDictatedMarks(
           renderPastedAsText(
-            promptTextFromDoc(
-              promptSchema.nodes.doc.create(null, slice.content),
-            ),
+            writtenText(promptSchema.nodes.doc.create(null, slice.content)),
           ),
         ),
       dispatchTransaction: (transaction) => {
@@ -832,7 +837,7 @@ export function PromptEditor({
         // the empty view a page load starts with reports itself as the draft --
         // overwriting the stored one before it has finished loading in.
         if (transaction.docChanged) {
-          onChangeEvent(promptTextFromDoc(nextState.doc));
+          onChangeEvent(writtenText(nextState.doc));
         }
         setSlashMenu(slashMenuOf(nextState));
         // The bar comes up only for a caret moved into a link, by a click or
@@ -858,8 +863,8 @@ export function PromptEditor({
       },
       handleKeyDown: (_view, event) => {
         // Paste as text: the clipboard's words go in as they are, never
-        // through the paste handlers, which fold a long paste into a token
-        // or an attachment.
+        // through the paste handlers, which make tokens of a long paste, an
+        // address, a path or a skill's name, or an attachment.
         if (
           commandKeyHeld(event) &&
           event.shiftKey &&
@@ -871,7 +876,12 @@ export function PromptEditor({
             .readText()
             .then((text) => {
               if (text) {
-                pasteInto(view, text, currentSkills());
+                pasteInto(
+                  view,
+                  text.replaceAll(/\r\n?/g, "\n"),
+                  currentSkills(),
+                  { asText: true },
+                );
               }
             })
             .catch(() => undefined);
@@ -1414,7 +1424,7 @@ export function PromptEditor({
     // Words the box already has write in with no edit, so undo has nothing
     // of theirs to take back.
     const tr =
-      text === promptTextFromDoc(view.state.doc)
+      text === writtenText(view.state.doc)
         ? view.state.tr
         : closeHistory(view.state.tr).replaceWith(
             0,
@@ -1478,7 +1488,7 @@ export function PromptEditor({
     focus: () => viewRef.current?.focus(),
     getValue: () => {
       const view = viewRef.current;
-      return view ? promptTextFromDoc(view.state.doc) : "";
+      return view ? writtenText(view.state.doc) : "";
     },
     handOver,
     appendQuote: (words) => {
@@ -1679,7 +1689,7 @@ export function PromptEditor({
           align="start"
           alignOffset={alignOffset}
           avoidCollisions={false}
-          className="overflow-y-auto rounded-[20px] p-1 shadow-float-lg scroll-fade-none"
+          className="flex flex-col rounded-[20px] p-0 shadow-float-lg"
           maxHeight="18rem"
           onCloseAutoFocus={preventDefault}
           // The popover's layer takes Escape on the document before the editor
@@ -1697,61 +1707,63 @@ export function PromptEditor({
           sideOffset={sideOffset}
           style={{ width }}
         >
-          {isUnanswered && (
-            <div className="px-3 py-1.5 text-sm text-muted-foreground">
-              No projects or apps match
-            </div>
-          )}
-          {entries.map((entry, index) => (
-            <Fragment
-              key={
-                entry.type === "skill"
-                  ? `skill:${entry.match.skill.id}`
-                  : entry.type === "command"
-                    ? `command:${entry.command.id}`
-                    : entry.type === "app"
-                      ? `app:${entry.app.slug}`
-                      : `project:${entry.project.id}`
-              }
-            >
-              {entries[index - 1]?.type !== entry.type && (
-                <MenuGroupHeader
-                  className={index === 0 ? "mt-0 border-t-0" : undefined}
-                  label={GROUP_LABELS[entry.type]}
-                />
-              )}
-              <MenuEntryButton
-                onHover={() => {
-                  dispatchToMenu((state) => hoverSlashMenu(state, index));
-                }}
-                onSelect={() => {
-                  selectEntry(entry);
-                }}
-                ref={(element) => {
-                  if (index === selectedIndex && scroll) {
-                    element?.scrollIntoView({ block: "nearest" });
-                  }
-                }}
-                selected={index === selectedIndex}
+          <MenuScrollArea>
+            {isUnanswered && (
+              <div className="px-3 py-1.5 text-sm text-muted-foreground">
+                No projects or apps match
+              </div>
+            )}
+            {entries.map((entry, index) => (
+              <Fragment
+                key={
+                  entry.type === "skill"
+                    ? `skill:${entry.match.skill.id}`
+                    : entry.type === "command"
+                      ? `command:${entry.command.id}`
+                      : entry.type === "app"
+                        ? `app:${entry.app.slug}`
+                        : `project:${entry.project.id}`
+                }
               >
-                {entry.type === "skill" ? (
-                  <SkillMenuRow
-                    match={entry.match}
-                    showSource={sharedSkillNames.has(entry.match.skill.name)}
-                  />
-                ) : entry.type === "command" ? (
-                  <CommandMenuRow command={entry.command} name={entry.name} />
-                ) : entry.type === "app" ? (
-                  <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
-                ) : (
-                  <ProjectMenuRow
-                    project={entry.project}
-                    ranges={entry.labelRanges}
+                {entries[index - 1]?.type !== entry.type && (
+                  <MenuGroupHeader
+                    className={index === 0 ? "mt-0 border-t-0" : undefined}
+                    label={GROUP_LABELS[entry.type]}
                   />
                 )}
-              </MenuEntryButton>
-            </Fragment>
-          ))}
+                <MenuEntryButton
+                  onHover={() => {
+                    dispatchToMenu((state) => hoverSlashMenu(state, index));
+                  }}
+                  onSelect={() => {
+                    selectEntry(entry);
+                  }}
+                  ref={(element) => {
+                    if (index === selectedIndex && scroll) {
+                      element?.scrollIntoView({ block: "nearest" });
+                    }
+                  }}
+                  selected={index === selectedIndex}
+                >
+                  {entry.type === "skill" ? (
+                    <SkillMenuRow
+                      match={entry.match}
+                      showSource={sharedSkillNames.has(entry.match.skill.name)}
+                    />
+                  ) : entry.type === "command" ? (
+                    <CommandMenuRow command={entry.command} name={entry.name} />
+                  ) : entry.type === "app" ? (
+                    <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
+                  ) : (
+                    <ProjectMenuRow
+                      project={entry.project}
+                      ranges={entry.labelRanges}
+                    />
+                  )}
+                </MenuEntryButton>
+              </Fragment>
+            ))}
+          </MenuScrollArea>
         </PopoverContent>
       </Popover>
     </>

@@ -4,7 +4,7 @@ import {
 } from "@/client/atoms/prompt-value";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
-import { type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { sideAcrossFromChatUp } from "@/shared/window/beside-chat";
 import { type WindowContextValue as Screens } from "./context";
 import { composerBeside, useStagedAskActions } from "./staged-asks";
@@ -95,7 +95,6 @@ export function useScreenWays({
     moveAsksToDraft: (askIds, { from } = {}) => {
       moveAsks(askIds, {
         draftId: draftWith("", { show: showDraftFrom(from) }),
-        kind: "draft",
       });
     },
     openAll,
@@ -109,7 +108,7 @@ export function useScreenWays({
         return false;
       }
       if (tab.group !== undefined) {
-        groups.show(tab.group);
+        groups.show(tab.group, { at: [tab.id] });
         const side = sideAcrossFromChatUp(
           windowTabs.layoutOf(tab.group),
           tab.id,
@@ -118,7 +117,7 @@ export function useScreenWays({
           groups.moveTabs([tab.id], tab.group, { side });
         }
       }
-      windowTabs.select(tab.id);
+      windowTabs.arriveAt(tab.id);
       return true;
     },
   });

@@ -17,18 +17,18 @@ import { forgetApps } from "../../test/helpers/seed-app";
 import { createBashEnv } from "../create-bash-env";
 import { gitBinaryPath, gitSubprocessEnv } from "../git";
 import { bwrapAvailable, seatbeltAvailable } from "../native-sandbox";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { appCommandGate } from "./command-gate";
 import { commandSignIn } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
 import { gitSignIn } from "./git-sign-in";
-import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
+import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 const TOKEN = "made-up-token-0123";
 const gh = commandSignIn("gh")!;
 const sessionId = StoreId.newSessionId();
-const previous = getWorkspaceConfig();
 const standIn = vi.hoisted(() => ({ git: undefined as string | undefined }));
 
 vi.mock(import("../git"), async (importOriginal) => {
@@ -52,20 +52,21 @@ exit 128
 let tmpDir: string;
 let binDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
 async function connection(status: AppConnection["status"]) {
   await setUpCommand(gh);
   const { manifestHash, slug } = (await loadApp(gh.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await services.apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 async function writeGh(token: string) {
@@ -93,10 +94,10 @@ beforeEach(async () => {
   await writeGh(TOKEN);
   vi.stubEnv("HOME", home);
   vi.stubEnv("PATH", `${binDir}${path.delimiter}${process.env.PATH ?? ""}`);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
+  usePlaces({
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -106,7 +107,6 @@ beforeEach(async () => {
 afterEach(async () => {
   standIn.git = undefined;
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.unstubAllEnvs();
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
@@ -178,9 +178,11 @@ describe.runIf(seatbeltAvailable() || bwrapAvailable())(
 
 describe("the config git is given", () => {
   async function git(args: string[], input?: string) {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), nativeSandbox: false });
+    usePlaces({ nativeSandbox: false });
     await connection("connected");
-    const { config, env } = await gitSignIn();
+    const { config, env } = await gitSignIn((name) =>
+      appCommandGate(services.apps, name),
+    );
     const child = promisify(execFile)(
       gitBinaryPath(),
       [

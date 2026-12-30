@@ -3,7 +3,7 @@ import { dedent } from "radashi";
 import { getCurrentDate } from "../../lib/get-current-date";
 import { NODE_COMMAND } from "../../lib/shell-commands/node";
 import { PYTHON_COMMAND } from "../../lib/shell-commands/python";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 import { TOOL_NAMES } from "../../tools/name";
 import { contextDateKey, formatContextDate } from "../../lib/context-date";
 import {
@@ -64,8 +64,10 @@ export function getSystemInfoText({
  * than none. A startup snapshot like the rest of the context, so a session
  * opened before a sign-in never learns the name.
  */
-export async function getUserText(): Promise<string | undefined> {
-  const user = await getWorkspaceConfig().getUser?.();
+export async function getUserText(
+  models: Pick<ModelAccess, "getUser">,
+): Promise<string | undefined> {
+  const user = await models.getUser?.();
   if (!user) {
     return undefined;
   }

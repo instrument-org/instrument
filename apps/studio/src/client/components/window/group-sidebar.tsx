@@ -30,6 +30,8 @@ import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
+import { SIDE_WIDTH_MIN } from "@/shared/window/side-widths";
+import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -66,12 +68,12 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
 import { useSidebarTopInset } from "./inbox-toggle";
-import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
 import { EmptySlot, ProjectsHeading, WellHead } from "./project-well-head";
 import {
   groupPinOf,
   groupsAround,
+  groupsElsewhereByProject,
   projectWellsAtom,
   rowShownProject,
   sidebarRows,
@@ -88,6 +90,8 @@ import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { FeedbackButton } from "./feedback-button";
 import { FeedbackQuestionCard } from "./feedback-question-card";
+import { NowPlayingCard } from "./now-playing-card";
+import { WorkForElsewhereCard } from "./work-for-elsewhere-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -126,7 +130,11 @@ import {
   roomSnapsAtom,
   sidebarDropAtom,
 } from "./sidebar-drop";
-import { windowTabGroupsAtom } from "./open-groups";
+import {
+  bringForwardOtherWindow,
+  useTabGroupsByOtherWindow,
+  windowTabGroupsAtom,
+} from "./open-groups";
 import { type TabGroup } from "./tab-groups";
 import {
   useGroupLayout,
@@ -150,20 +158,37 @@ const SIDEBAR_COLLAPSE_THRESHOLD = 140;
 /** The least the group beside the sidebar or the side panel keeps while either is dragged wider. */
 export const GROUP_WIDTH_MIN = 560;
 
+/** The least a group of two sides keeps beside the sidebar: both sides at their narrowest and the gap between. */
+const SPLIT_WIDTH_MIN = SIDE_WIDTH_MIN * 2 + WINDOW_CARD_GAP;
+
 /**
  * How wide the sidebar may be in a window whose sidebar and group share
  * `width`: the row less what the group keeps, within the sidebar's own floor
  * and ceiling. It slides shut under its floor, since the toggle brings it
  * back.
+ *
+ * Beside a group of two sides it also leaves them the room they need, out
+ * of `widthWithPanel`, which counts the side panel's room as the group's:
+ * the panel steps away from sides it leaves too narrow, and its slide would
+ * otherwise move the sidebar on every frame.
  */
-export function sidebarBounds(width: number): RailBounds {
+export function sidebarBounds({
+  sides,
+  width,
+  widthWithPanel,
+}: {
+  sides: number;
+  width: number;
+  widthWithPanel: number;
+}): RailBounds {
+  const room = Math.min(
+    width - GROUP_WIDTH_MIN,
+    sides > 1 ? widthWithPanel - SPLIT_WIDTH_MIN : Number.POSITIVE_INFINITY,
+  );
   return {
     collapse: SIDEBAR_COLLAPSE_THRESHOLD,
     initial: SIDEBAR_WIDTH_DEFAULT,
-    max: Math.min(
-      SIDEBAR_WIDTH_MAX,
-      Math.max(SIDEBAR_WIDTH_MIN, width - GROUP_WIDTH_MIN),
-    ),
+    max: Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, room)),
     min: SIDEBAR_WIDTH_MIN,
   };
 }
@@ -189,6 +214,7 @@ export function sidebarBounds(width: number): RailBounds {
  */
 export function GroupSidebar({
   chatTitles,
+  elsewhere,
   groupUp,
   onClose,
   onCloseAll,
@@ -203,6 +229,8 @@ export function GroupSidebar({
   projects,
 }: {
   chatTitles: Map<ChatId, string>;
+  /** The groups the other open windows have open. */
+  elsewhere: TabGroup[];
   /** The group this window shows. */
   groupUp: string | undefined;
   onClose: (group: string) => void;
@@ -232,14 +260,22 @@ export function GroupSidebar({
   const { groupOwn, setGroupOwn } = useWindowTabs();
   const [wellsKept, changeWells] = useAtom(projectWellsAtom);
   const [unpinnedKept, setUnpinnedKept] = useAtom(unpinnedWellsAtom);
+  const otherWindows = useTabGroupsByOtherWindow();
   const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
   const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
   const { dismiss, dismissals } = useDismissals();
-  // The group up as the person folded its well, which folds with the rest;
-  // a group that comes up in a folded well later stays out of it.
+  // The group up as the person folded its well, which folds with the rest
+  // until a chat in it has something for them, which keeps it out for as long
+  // as it is up; a group that comes up in a folded well later stays out of it.
   const [foldedAway, setFoldedAway] = useState<string>();
-  if (foldedAway !== undefined && foldedAway !== groupUp) {
+  if (
+    foldedAway !== undefined &&
+    (foldedAway !== groupUp ||
+      open.some(
+        (entry) => entry.group === foldedAway && entry.need !== undefined,
+      ))
+  ) {
     setFoldedAway(undefined);
   }
   const listed = useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS;
@@ -253,6 +289,13 @@ export function GroupSidebar({
     shownAt: (group) => groupOwn[group]?.shownAt,
     unpinnedWells: unpinnedKept,
     wells: wellsKept,
+  });
+  const elsewhereByProject = groupsElsewhereByProject({
+    elsewhere,
+    projects,
+    unpinnedWells: unpinnedKept,
+    wells: wellsKept,
+    windows: otherWindows ?? [],
   });
   // A well let go among the wells is pinned there; one let go among the
   // rows under New is kept as a dashed well there, its groups moved together,
@@ -541,6 +584,7 @@ export function GroupSidebar({
   // window had groups in it, which is dashed and lighter, its pin unfilled.
   const wellItem = (well: WellRows, isPinned: boolean) => {
     const { id } = well.project;
+    const inOtherWindows = elsewhereByProject.get(id);
     const item = isPinned ? `well:${id}` : `unpinned:${id}`;
     const isMoved = shiftOf(item) !== 0;
     const stretch =
@@ -610,12 +654,11 @@ export function GroupSidebar({
                   : groupNumbers?.get(well.standsFor)
               }
               count={well.groups.length}
+              elsewhere={inOtherWindows}
               isDropInto={drop?.kind === "well" && drop.project === id}
               isFolded={well.folded}
               isPinned={isPinned}
-              isWaiting={well.groups.some(
-                (entry) => entry.kind === "chat" && isAsking(entry.chat),
-              )}
+              onBringForward={bringForwardOtherWindow}
               onCloseGroups={() => {
                 onCloseAll(well.groups.map((entry) => entry.group));
               }}
@@ -766,6 +809,8 @@ export function GroupSidebar({
           </ToolbarTooltipProvider>
         </div>
         <WhatsNewCard otherwise={<FeedbackQuestionCard />} />
+        <WorkForElsewhereCard />
+        <NowPlayingCard />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
           <SidebarFoot />
@@ -1415,7 +1460,6 @@ export function GroupRow({
       }
       held={held}
       isCloseShown={isCloseShown}
-      isOnScreen={isUp}
       isTimeShown={isTimeShown}
       name={name}
       nameField={

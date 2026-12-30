@@ -4,8 +4,10 @@ import { PROJECT_FILE_NAME } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { readInstructionsFile } from "./instructions-file";
 import { instructionsInContext } from "./instructions-in-context";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { isWorkspaceThere } from "./workspace-files";
 import { shellPath } from "./workspace-fs-layout";
+import { report } from "./reporter";
 
 /**
  * Only the workspace root's instructions apply to every chat and task: its
@@ -13,16 +15,20 @@ import { shellPath } from "./workspace-fs-layout";
  * travel on each new message so edits, removal, forks, and rollover are
  * interpreted from the snapshot rather than live disk reads. A file a cloud
  * service hasn't brought down yet is not waited for: the part says so
- * (`notAtHand`), and the model is told it wasn't read.
+ * (`notAtHand`), and the model is told it wasn't read. Nothing where the
+ * workspace itself is away, which says nothing of what its file says.
  */
 export async function readWorkspaceInstructions(): Promise<
   SessionMessageDataPart.WorkspaceInstructionsDataPart | undefined
 > {
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   try {
-    const found = await readInstructionsFile(config.rootDir);
+    const found = await readInstructionsFile(places.rootDir);
     if (found === undefined) {
-      return { file: shellPath(path.join(config.rootDir, PROJECT_FILE_NAME)) };
+      if (!(await isWorkspaceThere(places.rootDir))) {
+        return undefined;
+      }
+      return { file: shellPath(path.join(places.rootDir, PROJECT_FILE_NAME)) };
     }
     const file = shellPath(found.file);
     if ("notAtHand" in found) {
@@ -35,7 +41,7 @@ export async function readWorkspaceInstructions(): Promise<
     return { file, ...(instructions ? { instructions } : {}) };
   } catch (error) {
     // Failure to read is not evidence that earlier instructions were removed.
-    config.captureException(error);
+    report(error);
     return undefined;
   }
 }

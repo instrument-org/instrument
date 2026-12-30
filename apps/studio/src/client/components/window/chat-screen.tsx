@@ -16,6 +16,7 @@ import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
 import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import {
   type ChatId,
   type LayoutRead,
@@ -35,13 +36,17 @@ import {
 
 import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
-import { trashedHere } from "./chat-actions";
+import { chatsLeft, isKnownDeleted } from "@/client/atoms/deleted-chats";
+import { wasRestored } from "./restored-tabs";
 import { chatListOptions } from "./chat-list-query";
+import { ChatsStopped } from "./chats-stopped";
 import { ChatLoadingScreen } from "./chat-loading";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
-import { useComposerAsks, useStagedAskActions } from "./staged-asks";
+import { replyLinksAtom } from "@/client/drafts/chat-box";
+import { useAtomValue } from "jotai";
+import { useComposerAsks } from "./staged-asks";
 import { useChatOnScreen } from "./use-chat-on-screen";
 import { useChatSyncWait } from "./use-chat-sync-wait";
 import { useReadOnView } from "./use-read-on-view";
@@ -53,6 +58,27 @@ import { useStaysMissing } from "./use-stays-missing";
  * interval, with nothing on its way to make it.
  */
 const MISSING_RECHECK_MS = 1000;
+
+/**
+ * The folders a chat reaches, for a message with places marked in files that
+ * goes before the screen's own read of them is in. A read that fails says
+ * none, and each file goes by its path alone.
+ */
+async function readFolders(id: ChatId) {
+  const controller = new AbortController();
+  try {
+    const events = await rpcClient.workspace.chats.live.folders.call(
+      { id },
+      { signal: controller.signal },
+    );
+    const first = await events.next();
+    return first.done ? {} : first.value;
+  } catch {
+    return {};
+  } finally {
+    controller.abort();
+  }
+}
 
 interface ChatScreenProps {
   chatId: ChatId;
@@ -123,24 +149,34 @@ export function ChatScreen(props: ChatScreenProps) {
       wasHere.current = { title: listedTitle ?? wasHere.current?.title };
     }
   }, [sessionId, listedTitle]);
-  // A chat that was open here and was deleted elsewhere (on another
-  // computer, in another window) goes as a delete here takes it: its tab
-  // closes and a toast says so. Nothing here can put it back.
+  // A chat whose folder went with nothing saying it was deleted (an older
+  // build on another computer moved it to the Trash) goes as a deleted one
+  // does (`useDeletedChatTabs`): its tab closes, and a toast says so where it
+  // was open. So does a tab that came back on a chat gone since it closed.
+  // One the person just opened says the chat is gone.
+  const tabId = useGroupTab()?.id;
   const goneElsewhere = useEffectEvent(() => {
     const was = wasHere.current;
-    if (!isGone || was === undefined || trashedHere.has(props.chatId)) {
+    if (!isGone || (was === undefined && !wasRestored(tabId))) {
       return;
     }
     wasHere.current = undefined;
-    toast(
-      "The chat was deleted",
-      aboutChat(was.title && stripMarkdown(was.title)),
-    );
+    // Said once where the window has the chat in two tabs.
+    if (was && !isKnownDeleted(props.chatId)) {
+      toast(
+        "The chat was deleted",
+        aboutChat(was.title && stripMarkdown(was.title)),
+      );
+    }
+    chatsLeft([props.chatId], "gone");
     props.onGone();
   });
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
+  if (!sessionId && chat.error instanceof WorkspaceStoppedError) {
+    return <ChatsStopped />;
+  }
   if (!sessionId && (syncWait === "waiting" || syncWait === "not-synced")) {
     return <ChatAbsence onClose={props.onGone} stage={syncWait} />;
   }
@@ -201,10 +237,11 @@ function ChatScreenOfRecord({
   // and the window context below, which every screen of the chat reads,
   // would be new with it.
   const { mutate: createMessage } = useMutation(createMessageOptions());
-  // What was marked in files and moved into this chat's composer goes
-  // with its next message, as pills there.
-  const groupAsks = useComposerAsks({ chatId, kind: "chat" });
-  const { moveTo: moveAsks, remove: removeAsks } = useStagedAskActions();
+  // What was marked in files and moved into the reply in this chat's box
+  // goes with its next message, as pills there.
+  const replyAsks = useComposerAsks({
+    draftId: useAtomValue(replyLinksAtom(chatId))?.draftId,
+  });
 
   // Looking at the chat is what takes its unread mark off. The pane beside
   // the tabs does not clear it on its own.
@@ -212,6 +249,9 @@ function ChatScreenOfRecord({
   // Being looked at in the focused window is what takes its notifications away.
   useChatOnScreen({ chatId, isUp });
 
+  if (info.error instanceof WorkspaceStoppedError) {
+    return <ChatsStopped />;
+  }
   // A chat already up stays up when a later read of it fails. Its folders are
   // only for what was marked in files, so it opens without them: each is
   // looked for on disk, and one on a drive that doesn't answer takes seconds.
@@ -313,26 +353,15 @@ function ChatScreenOfRecord({
               <ChatSessionProvider sessionId={sessionId} chatId={chatId}>
                 <ChatConversation
                   asks={
-                    groupAsks.length === 0 || reach === undefined
+                    replyAsks.length === 0
                       ? undefined
                       : {
-                          pills: <AskPills asks={groupAsks} />,
-                          take: () => {
-                            const part = asksPart(groupAsks, reach);
-                            const ids = groupAsks.map((ask) => ask.id);
-                            return part
-                              ? {
-                                  done: (draftId) => {
-                                    if (draftId === undefined) {
-                                      removeAsks(ids);
-                                    } else {
-                                      moveAsks(ids, { draftId, kind: "draft" });
-                                    }
-                                  },
-                                  part,
-                                }
-                              : undefined;
-                          },
+                          pills: <AskPills asks={replyAsks} />,
+                          read: async () =>
+                            asksPart(
+                              replyAsks,
+                              reach ?? (await readFolders(chatId)),
+                            ),
                         }
                   }
                   // What the chat holds, over the composer.

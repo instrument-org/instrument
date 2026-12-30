@@ -1,10 +1,13 @@
-import { type WorkspaceServerURL } from "@instrument-org/shared";
 import { generateText } from "ai";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { AIGatewayModel } from "../schemas/model";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { getAISDKWebSearchModel } from "./get-ai-sdk-web-search-model";
+
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -51,7 +54,7 @@ it("asks OpenRouter to search with its web search tool", async () => {
   const search = await getAISDKWebSearchModel({
     callingModel,
     config,
-    workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+    gatewayFetch,
   });
   if (!search.ok) {
     throw search.error;

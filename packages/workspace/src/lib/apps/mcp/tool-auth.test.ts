@@ -1,97 +1,56 @@
-import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
+import { type WorkspaceAppsConfig } from "../../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
-import { type McpAppManifest } from "../manifest";
-import { createMemoryAppsConfig } from "../memory-config";
-import { type McpOAuthStore } from "./oauth-provider";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "../memory-config";
+import { SignInAgainError } from "./sign-in-again-error";
+import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
 import { mcpAuthProviderForCommand } from "./tool-auth";
 
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
 });
 
-/** A store with one sign-in open: its state and verifier in the app's slot. */
-function storeWithSignInOpen(): McpOAuthStore {
-  const transient = new Map<string, { state?: string; verifier?: string }>();
-  transient.set("linear", { state: "open-state", verifier: "open-verifier" });
-  const nothing = () => Promise.resolve(undefined);
-  const done = () => Promise.resolve();
-  return {
-    clearClientInformation: done,
-    clearTokens: done,
-    clearTransient: (slug) => {
-      transient.delete(slug);
-      return done();
-    },
-    getClientInformation: nothing,
-    getCodeVerifier: (slug) => Promise.resolve(transient.get(slug)?.verifier),
-    getState: (slug) => Promise.resolve(transient.get(slug)?.state),
-    getTokens: nothing,
-    saveClientInformation: done,
-    saveCodeVerifier: (slug, verifier) => {
-      transient.set(slug, { ...transient.get(slug), verifier });
-      return done();
-    },
-    saveState: (slug, state) => {
-      transient.set(slug, { ...transient.get(slug), state });
-      return done();
-    },
-    saveTokens: done,
-  };
-}
-
 describe("mcpAuthProviderForCommand", () => {
-  it("keeps its own PKCE material out of a sign-in the user has open", async () => {
-    const store = storeWithSignInOpen();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          store,
-        },
-      },
+  it("drops the tokens of a refresh the app was disconnected during", async () => {
+    const store = createMemoryOAuthStore();
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(undefined, store),
+    };
+    const origin = "https://mcp.linear.app";
+    const tokens = (name: string) => ({
+      access_token: `at-${name}`,
+      refresh_token: `rt-${name}`,
+      token_type: "Bearer",
     });
-    const manifest = {
+    await store.saveTokens("linear", { origin, value: tokens("1") });
+    const provider = mcpAuthProviderForCommand(apps, "linear", {
       auth: { kind: "oauth" },
       type: "mcp",
-      url: "https://mcp.linear.app/mcp",
-    } satisfies McpAppManifest;
-    const provider = mcpAuthProviderForCommand("linear", manifest);
+      url: `${origin}/mcp`,
+    });
 
-    // What the SDK does on its way to an authorization a command cannot open.
-    await provider?.state?.();
-    await provider?.saveCodeVerifier("command-verifier");
-    await provider?.invalidateCredentials?.("verifier");
+    await provider?.tokens();
+    await provider?.saveTokens(tokens("2"));
+    await provider?.saveTokens(tokens("3"));
+    expect((await store.getTokens("linear"))?.value).toEqual(tokens("3"));
 
-    expect(await store.getState("linear")).toBe("open-state");
-    expect(await store.getCodeVerifier("linear")).toBe("open-verifier");
+    await store.clearTokens("linear");
+    await provider?.saveTokens(tokens("4"));
+    expect(await store.getTokens("linear")).toBeUndefined();
   });
 
   it("names the web for when signing in again will not take", () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          store: storeWithSignInOpen(),
-        },
-      },
-    });
-    const provider = mcpAuthProviderForCommand("linear", {
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(),
+    };
+    const provider = mcpAuthProviderForCommand(apps, "linear", {
       auth: { kind: "oauth" },
       type: "mcp",
       url: "https://mcp.linear.app/mcp",
@@ -102,11 +61,11 @@ describe("mcpAuthProviderForCommand", () => {
     ).toThrowErrorMatchingInlineSnapshot(
       `[Error: The user has to sign in again: connect_app with "linear". If that sign-in fails or is refused, its site can be used instead: open https://linear.app in a tab, then connect_app with "linear.site".]`,
     );
-    // The SDK's own type is what reads the app as needing sign-in; a plain
-    // Error read as a failed connect and kept it looking connected
-    // (511b62b64).
+    // Its type is what reads the app as needing sign-in (`authFailure` in
+    // client.ts); a plain Error read as a failed connect and kept it looking
+    // connected (511b62b64).
     expect(() =>
       provider?.redirectToAuthorization(new URL("https://linear.app/oauth")),
-    ).toThrow(UnauthorizedError);
+    ).toThrow(SignInAgainError);
   });
 });

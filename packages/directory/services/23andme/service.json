@@ -1,0 +1,17 @@
+{
+  "slug": "23andme",
+  "name": "23andMe",
+  "tagline": "DNA reports and relatives.",
+  "benefit": "look through your DNA reports",
+  "description": "23andMe's account: ancestry and health reports, DNA relatives, and the family tree. Reached on the web: the user signs in to 23andme.org in Instrument's browser.",
+  "domain": "23andme.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.23andme.org",
+  "signIn": "https://you.23andme.com",
+  "addresses": ["https://you.23andme.com"],
+  "category": "health",
+  "aliases": ["23 and me"],
+  "tier": "listed",
+  "examples": ["What do my health reports say?", "Where are my ancestors from?"]
+}

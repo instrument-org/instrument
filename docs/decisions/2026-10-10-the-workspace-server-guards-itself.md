@@ -1,5 +1,7 @@
 # The workspace server guards itself, so the agent's HTTP tools refuse no address
 
+> Narrowed: the model proxy is no longer on the workspace server. Model calls hand their requests to it inside the workspace's process ([`logic/ai-gateway.ts`](../../packages/workspace/src/logic/ai-gateway.ts)), so it has no address to guard and its internal key check is gone. The CDP bridge, with its own secret, is the one route the server answers; the decision below holds for it.
+
 Date: 2026-10-10
 
 Supersedes the workspace-server exception in [2026-10-06-curl-and-web-fetch-reach-the-local-network.md](2026-10-06-curl-and-web-fetch-reach-the-local-network.md). The rest of that decision stands: `curl`, `web_fetch`, and app requests reach the internet and the local network, loopback included.
@@ -31,5 +33,5 @@ Whatever the workspace server serves guards itself with a secret handed only to 
 ## Implementation
 
 - [Shell network config](../../packages/workspace/src/lib/create-bash-env.ts)
-- [Model proxy auth](../../packages/ai-gateway/src/lib/auth-middleware.ts)
+- Model proxy auth (`ai-gateway/src/lib/auth-middleware.ts`), removed once the proxy left the server (see the note above)
 - [CDP bridge secret](../../packages/workspace/src/logic/server/cdp-bridge-path.ts)

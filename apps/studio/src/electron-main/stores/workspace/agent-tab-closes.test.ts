@@ -5,7 +5,7 @@ import {
   type ChatId,
   type VisitId,
   VisitIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { describe, expect, it } from "vitest";
 
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
@@ -13,7 +13,14 @@ import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
 const CHAT = "chat-a" as ChatId;
 const state: WindowTabs = {
   activeByGroup: {},
-  groups: { "group:pinned": { pinned: true } },
+  groups: {
+    "group:pinned": {
+      name: "Trip",
+      pinned: true,
+      share: 0.3,
+      sideWidth: { at: 0, width: 400 },
+    },
+  },
   tabs: [
     {
       group: "group:a",
@@ -138,7 +145,7 @@ describe("an agent's close as main makes it", () => {
         { action: { group: "group:gone", kind: "closeGroup" } },
         made,
       ),
-    ).toEqual({ error: "no tab group group:gone is open." });
+    ).toEqual({ refused: "no tab group group:gone is open." });
   });
 
   describe("in a group on screen with the keyboard on the tab", () => {
@@ -209,7 +216,7 @@ describe("an agent's close as main makes it", () => {
   it("answers a tab no group has as no open tab", () => {
     expect(
       agentTabClose(state, { action: { kind: "close", tabId: "other" } }, made),
-    ).toEqual({ error: "no tab other is open." });
+    ).toEqual({ refused: "no tab other is open." });
   });
 
   it("closes the tab a page is drawn inside, by the page's id", () => {
@@ -241,13 +248,21 @@ describe("what an agent's close puts on the closed list", () => {
     ]);
   });
 
-  it("puts a whole group on the list with its pin", () => {
+  it("puts a whole group on the list with its pin, name and split width", () => {
     const add = agentCloseOnList(
       state,
       { group: "group:pinned", keeps: true },
       id,
     );
-    expect(add?.(empty).recentlyClosed).toMatchObject([{ id, pinned: true }]);
+    expect(add?.(empty).recentlyClosed).toMatchObject([
+      {
+        id,
+        name: "Trip",
+        pinned: true,
+        share: 0.3,
+        sideWidth: { at: 0, width: 400 },
+      },
+    ]);
   });
 
   it("puts nothing on the list for a close that keeps nothing", () => {

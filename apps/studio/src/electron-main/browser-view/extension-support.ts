@@ -34,6 +34,7 @@ const FEATURES: [feature: string, permissions: string[]][] = [
   ["Tab groups", ["tabGroups"]],
   ["Recording tabs or the screen", ["tabCapture", "desktopCapture"]],
   ["Controlling pages as a developer tool", ["debugger"]],
+  ["Proxy settings", ["proxy"]],
   ["Saving pages", ["pageCapture"]],
   ["Recently closed tabs", ["sessions"]],
   ["Most visited sites", ["topSites"]],
@@ -51,6 +52,16 @@ const FEATURES: [feature: string, permissions: string[]][] = [
   ["Printing", ["printerProvider"]],
 ];
 
+const UNSUPPORTED_PERMISSIONS = new Set([
+  ...FEATURES.flatMap(([, permissions]) => permissions),
+  "declarativeNetRequestFeedback",
+]);
+
+/** Whether a permission gives an extension nothing in the in-app browser. */
+export function isUnsupportedPermission(permission: string): boolean {
+  return UNSUPPORTED_PERMISSIONS.has(permission);
+}
+
 const SupportManifestSchema = z.object({
   chrome_settings_overrides: z.unknown().optional(),
   chrome_url_overrides: z.record(z.string(), z.unknown()).catch({}),
@@ -65,7 +76,7 @@ const SupportManifestSchema = z.object({
 });
 
 const AD_BLOCKER_LINE =
-  "Ad blocking extensions can't block anything in Instrument yet. Instrument has ad blocking built in.";
+  "Ad blocking extensions can’t block anything in Instrument yet. Instrument has ad blocking built in.";
 
 /**
  * The extensions, by store id, whose main job is known not to work in the
@@ -102,7 +113,7 @@ export function knownNotToWork(
   platform: NodeJS.Platform = process.platform,
 ): null | string {
   if (extensionId === ICLOUD_PASSWORDS_ID && platform === "darwin") {
-    return "The Passwords app connects only to browsers Apple lists, so iCloud Passwords can't fill passwords in Instrument.";
+    return "The Passwords app connects only to browsers Apple lists, so iCloud Passwords can’t fill passwords in Instrument.";
   }
   return KNOWN_NOT_TO_WORK[extensionId] ?? null;
 }

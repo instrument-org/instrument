@@ -1563,6 +1563,49 @@ const noSyncWrite = defineRule({
   },
 });
 
+/** Sync calls that ask the disk about a file, by the name `node:fs` gives them, and the app's wrappers over them. */
+const SYNC_FILE_CHECKS = new Set([
+  "existsSync",
+  "isDataless",
+  "lstatSync",
+  "presenceOfSync",
+  "realpathSync",
+  "statSync",
+]);
+
+/**
+ * The browser and the channel a window reads a person's files through are
+ * asked about files anywhere, and a check of one on a network share whose
+ * server is gone holds the calling thread for good. Checks from before the
+ * rule are counted by file in the package's `.oxlintrc.json`.
+ */
+const noSyncFileCheck = defineRule({
+  create(context) {
+    const names = fsCallNames();
+    const checks = ratchet(context, "no-sync-file-check");
+    return {
+      CallExpression(node) {
+        const name = names.nameOf(node);
+        if (name !== undefined && SYNC_FILE_CHECKS.has(name)) {
+          checks.add("syncCheck", node, { name });
+        }
+      },
+      ImportDeclaration: names.ImportDeclaration,
+      "Program:exit": checks.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} synchronous file checks where {{allowed}} are recorded. Lower its count under studio/no-sync-file-check in the package's .oxlintrc.json, or drop the entry at none.",
+      syncCheck:
+        "{{name}} asks the disk about a file on the main process's thread ({{count}} here, {{allowed}} recorded), and one that stopped answering, such as a network share whose server is gone, freezes every window. Use fs.promises, isDatalessAsync or presenceOf, and where something waits on the answer, wait only a moment (browser-view/download-files.ts). A file only ever on local disk, or a check that has to stay synchronous, takes `// oxlint-disable-next-line studio/no-sync-file-check -- <why>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 /**
  * Whether an `rmSync` call's options may delete a folder's contents:
  * `recursive` set to anything but `false`, or options not written out
@@ -1637,6 +1680,12 @@ const noJunctionFollowingFs = defineRule({
  */
 const CONTENT_READ = /^(?:readFile(?:Sync)?|read(?:Text|Json)\w*)$/;
 
+/** Calls that list a folder. */
+const FOLDER_LISTING = /^(?:opendir|readdir)(?:Sync)?$/;
+
+const isDiskRead = (name: string) =>
+  CONTENT_READ.test(name) || FOLDER_LISTING.test(name);
+
 const isFunctionNode = (node: ESTree.Node): node is FunctionNode =>
   node.type === "ArrowFunctionExpression" ||
   node.type === "FunctionDeclaration" ||
@@ -1647,7 +1696,9 @@ const isFunctionNode = (node: ESTree.Node): node is FunctionNode =>
  * looks at its error, or a `.catch` callback on the read that never does. A
  * file that is there and failed to read (busy, denied, a cloud copy still
  * downloading) then reads as missing, and a write after it puts a default
- * over what was there. The places from before the rule are a ratchet.
+ * over what was there. A folder's listing answered so reads as an empty
+ * folder, and what was in it as deleted. The places from before the rule, and
+ * from before it covered listings, are a ratchet.
  */
 const noReadErrorAsMissing = defineRule({
   create(context) {
@@ -1674,7 +1725,7 @@ const noReadErrorAsMissing = defineRule({
     return {
       CallExpression(node) {
         const name = names.nameOf(node);
-        if (name !== undefined && CONTENT_READ.test(name)) {
+        if (name !== undefined && isDiskRead(name)) {
           // The try whose block the read is in, inside the same function.
           let child: ESTree.Node = node;
           for (let at: ESTree.Node | null = node.parent; at; at = at.parent) {
@@ -1708,7 +1759,7 @@ const noReadErrorAsMissing = defineRule({
           isFunctionNode(callback)
         ) {
           const read = names.nameOf(callee.object);
-          if (read !== undefined && CONTENT_READ.test(read)) {
+          if (read !== undefined && isDiskRead(read)) {
             handlers.set(callback, {
               param: handlerParam(callback),
               read,
@@ -1734,7 +1785,11 @@ const noReadErrorAsMissing = defineRule({
       "Program:exit"(node) {
         for (const [handler, { read, seen }] of handlers) {
           if (!seen) {
-            found.add("asMissing", handler, { name: read });
+            found.add(
+              FOLDER_LISTING.test(read) ? "asEmpty" : "asMissing",
+              handler,
+              { name: read },
+            );
           }
         }
         found.report(node);
@@ -1755,10 +1810,12 @@ const noReadErrorAsMissing = defineRule({
   },
   meta: {
     messages: {
+      asEmpty:
+        "Every error of this {{name}} is answered as if the folder were empty ({{count}} here, {{allowed}} recorded). A folder that is there and failed to list (denied, a cloud service that doesn't answer) then reads as having nothing in it, and what it has as deleted. Answer empty only for ENOENT and rethrow the rest. Where what isn't found is then taken for deleted, ENOENT counts only with the workspace there (`isWorkspaceThere`): a disk unplugged gives the same error. A best-effort listing nothing is decided by (a cache, a cleanup) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
       asMissing:
         "Every error of this {{name}} is answered as if the file were missing ({{count}} here, {{allowed}} recorded). A file that is there and failed to read (busy, denied, a cloud copy still downloading) then reads as empty, and a write after it puts the default over what was there. Answer the default only for ENOENT and rethrow the rest. A best-effort read nothing writes back (a cache, a preview) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
       fewer:
-        "This file has {{count}} reads answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
+        "This file has {{count}} reads and listings answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
     },
     schema: RATCHET_SCHEMA,
     type: "problem",
@@ -2066,9 +2123,12 @@ const chainOf = (node: ESTree.Node): string[] => {
   }
 };
 
+/** The window's clients: the one for everything, and the one for main alone. */
+const RPC_CLIENTS = ["mainClient", "rpcClient"];
+
 const isRpcCall = (node: ESTree.CallExpression) => {
   const chain = chainOf(node.callee);
-  return chain[0] === "rpcClient" && chain.at(-1) === "call";
+  return RPC_CLIENTS.includes(chain[0] ?? "") && chain.at(-1) === "call";
 };
 
 const isFunction = (
@@ -2492,7 +2552,7 @@ const noStackedDocComments = defineRule({
 // choice is read from the whole class list: the `className` it is in, or the
 // `cn(...)` call, or the string alone.
 const scrollingClass = /(?:^|\s)!?overflow-(?:[xy]-)?(?:auto|scroll)!?(?:\s|$)/;
-const scrollFadeChoice = /(?:^|[\s"'`])scroll-fade-(?:x|y|none)(?:[\s"'`]|$)/;
+const scrollFadeChoice = /(?:^|[\s"'`])scroll-fade-(?:x|y|b|none)(?:[\s"'`]|$)/;
 
 function classListOf(node: ESTree.Node): ESTree.Node {
   let list: ESTree.Node = node;
@@ -2553,7 +2613,7 @@ const scrollFade = defineRule({
   meta: {
     messages: {
       scrollFade:
-        "A scroller fades out at an edge with more past it (docs/principles/scroll-edges-fade.md). Add scroll-fade-y or scroll-fade-x, or scroll-fade-none where it should end at a hard edge: a document page, a grid with frozen headers, or a scroller that draws its own background or border, which the mask would fade too (put the fade on a scroller inside that box instead).",
+        "A scroller fades out at an edge with more past it (docs/principles/scroll-edges-fade.md). Add scroll-fade-y or scroll-fade-x, scroll-fade-b under a sticky heading, or scroll-fade-none where it should end at a hard edge: a document page, a grid with frozen headers, or a scroller that draws its own background or border, which the mask would fade too (put the fade on a scroller inside that box instead).",
     },
     schema: [],
     type: "suggestion",
@@ -3286,6 +3346,10 @@ const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
   { say: "default model", wrong: /\bmain model\b/iu },
   { say: "task", wrong: /\bbackground tasks?\b/iu },
   {
+    say: "chat, which is what a person starts",
+    wrong: /\b(?:your|a new|(?:your|an)?other) tasks?\b/iu,
+  },
+  {
     say: "restore or restored",
     wrong: /\bput(?:\s+(?:it|that|them|the(?:\s+\w+){1,3}))?\s+back\b/iu,
   },
@@ -3314,17 +3378,22 @@ const AVOIDED_PHRASES: readonly { say: string; wrong: RegExp }[] = [
   },
   {
     say: "“connects to” or “sends”",
-    wrong: /\b(?:talks|speaks) (?:directly |straight )?to\b/iu,
+    wrong: /\b(?:(?:talks|speaks) (?:directly |straight )?to|talk to its)\b/iu,
   },
   {
     say: "“has”, “lists” or “shows”",
     wrong: /\b(?:Instrument|the app|it) (?:already )?knows\b/iu,
   },
+  {
+    say: "what is deleted: “The saved key will be deleted.”",
+    wrong: /\bforgets?\b/iu,
+  },
+  { say: "“Couldn’t …”", wrong: /^(?:Error|Failed to|Unable to) \w+/u },
 ];
 
 /** Names of the props and fields that hold words a person reads. */
 const READ_KEYS =
-  /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|placeholder|sub|subtitle|text|title|tooltip)$/;
+  /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|notice|placeholder|settings|sub|subtitle|text|title|tooltip)$/;
 
 /** Whether `node` is written where a person reads it: in JSX, in a prop or field that holds words, or in a toast. */
 function isRead(node: ESTree.Node): boolean {
@@ -3353,15 +3422,68 @@ function isRead(node: ESTree.Node): boolean {
     case "Property": {
       return (
         holder.value === carried &&
-        holder.key.type === "Identifier" &&
-        READ_KEYS.test(holder.key.name)
+        ((holder.key.type === "Identifier" &&
+          READ_KEYS.test(holder.key.name)) ||
+          isInWordsTable(holder))
       );
     }
+    case "ReturnStatement": {
+      return READ_FUNCTION.test(functionNameAround(holder));
+    }
     default: {
-      return false;
+      return isInWordsTable(carried);
     }
   }
 }
+
+/** A table of words a person reads, by its name: `PERMISSION_LINES`, `FEATURE_WORDS`. */
+const WORDS_TABLE = /_(?:COPY|LABELS|LINES|TITLES|WORDS)$/;
+
+/** A function that answers words a person reads, by its name: `readyLine`. */
+const READ_FUNCTION = /(?:Label|Line|Sentence|Title|Words)$/;
+
+/** Whether `node` is in the arrays and objects of a table of words. */
+function isInWordsTable(node: ESTree.Node): boolean {
+  let at: ESTree.Node | null = node.parent;
+  while (
+    at?.type === "ArrayExpression" ||
+    at?.type === "ObjectExpression" ||
+    at?.type === "Property" ||
+    at?.type === "TSAsExpression" ||
+    at?.type === "TSSatisfiesExpression"
+  ) {
+    at = at.parent;
+  }
+  return (
+    at?.type === "VariableDeclarator" &&
+    at.id.type === "Identifier" &&
+    WORDS_TABLE.test(at.id.name)
+  );
+}
+
+/** The name of the function declaration `node` is in, or none. */
+function functionNameAround(node: ESTree.Node): string {
+  let at: ESTree.Node | null = node;
+  while (at && at.type !== "FunctionDeclaration") {
+    if (
+      at.type === "ArrowFunctionExpression" ||
+      at.type === "FunctionExpression"
+    ) {
+      return "";
+    }
+    at = at.parent;
+  }
+  return at?.id?.name ?? "";
+}
+
+/** What stands in for a value whose words the rule can't read, so a phrase never matches across it. */
+const UNKNOWN = "\u0000";
+
+/** A piece of a line as it reads, the product's name filled in. */
+const saidBy = (node: ESTree.Node | undefined): string =>
+  node?.type === "Identifier" && node.name === "APP_NAME"
+    ? "Instrument"
+    : UNKNOWN;
 
 const settledTerms = defineRule({
   create(context) {
@@ -3381,8 +3503,25 @@ const settledTerms = defineRule({
       }
     };
     return {
-      JSXText(node) {
-        check(node, node.value);
+      // An element's words and a template's are read whole, so a phrase
+      // around the product's name ({APP_NAME}’s models) is one.
+      "JSXElement, JSXFragment"(node: ESTree.JSXElement | ESTree.JSXFragment) {
+        const { children } = node;
+        const first = children.find((child) => child.type === "JSXText");
+        if (first) {
+          check(
+            first,
+            children
+              .map((child) =>
+                child.type === "JSXText"
+                  ? child.value
+                  : child.type === "JSXExpressionContainer"
+                    ? saidBy(child.expression)
+                    : UNKNOWN,
+              )
+              .join(""),
+          );
+        }
       },
       Literal(node) {
         if (typeof node.value === "string" && isRead(node)) {
@@ -3391,9 +3530,18 @@ const settledTerms = defineRule({
       },
       TemplateLiteral(node) {
         if (isRead(node)) {
-          for (const { value } of node.quasis) {
-            check(node, value.cooked ?? value.raw);
-          }
+          check(
+            node,
+            node.quasis
+              .map(
+                ({ value }, index) =>
+                  (value.cooked ?? value.raw) +
+                  (index < node.expressions.length
+                    ? saidBy(node.expressions[index])
+                    : ""),
+              )
+              .join(""),
+          );
         }
       },
     };
@@ -3409,9 +3557,313 @@ const settledTerms = defineRule({
   },
 });
 
+/** The function at a file's top level a node is in, and what the file exports it as. */
+const exportedFunctionAround = (node: ESTree.Node, program: ESTree.Program) => {
+  let fn: FunctionNode | undefined;
+  for (let at: ESTree.Node | null = node; at; at = at.parent) {
+    if (isFunction(at)) {
+      fn = at;
+    }
+  }
+  const declared =
+    fn?.type === "ArrowFunctionExpression" || fn?.type === "FunctionExpression"
+      ? fn.parent
+      : fn;
+  if (
+    !fn ||
+    (declared?.type !== "FunctionDeclaration" &&
+      declared?.type !== "VariableDeclarator") ||
+    declared.id?.type !== "Identifier"
+  ) {
+    return;
+  }
+  const { name } = declared.id;
+  const statement =
+    declared.type === "VariableDeclarator" ? declared.parent : declared;
+  const isExported =
+    statement.parent?.type === "ExportNamedDeclaration" ||
+    statement.parent?.type === "ExportDefaultDeclaration" ||
+    program.body.some(
+      (each) =>
+        each.type === "ExportNamedDeclaration" &&
+        each.specifiers.some(
+          ({ local }) => local.type === "Identifier" && local.name === name,
+        ),
+    );
+  return isExported ? { fn, name } : undefined;
+};
+
+/**
+ * An exported function that keeps what it is handed in its module, for other
+ * functions to read later: a second process-wide config under a name of its
+ * own. What it is handed counts when it is kept as it came, one of its
+ * members, inside an object or array, or by a function that reads it. A
+ * value worked out from it by a call is a module's own state and does not
+ * count, nor does a Map's entry. The functions that rightly do it are listed
+ * by file and name in the package's `.oxlintrc.json`, each with its reason,
+ * and one listed that no longer does is reported too.
+ */
+const noInstalledValue = defineRule({
+  create(context) {
+    const path = context.filename.replaceAll("\\", "/");
+    // `as`: the rule's own schema, which `context.options` does not carry.
+    const [listed = {}] = context.options as [
+      Record<string, Record<string, string>>?,
+    ];
+    const allowed =
+      Object.entries(listed).find(([file]) => path.endsWith(`/${file}`))?.[1] ??
+      {};
+    const { sourceCode } = context;
+    const installs: { name: string; node: ESTree.Node }[] = [];
+
+    const variableOf = (node: ESTree.Node, name: string) => {
+      for (
+        let scope: null | ReturnType<typeof sourceCode.getScope> =
+          sourceCode.getScope(node);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(name);
+        if (variable) {
+          return variable;
+        }
+      }
+      return;
+    };
+    /** Whether `node`'s value holds something `fn` was handed. */
+    const holdsParameter = (
+      node: ESTree.Node | null | undefined,
+      fn: FunctionNode,
+    ): boolean => {
+      const holds = (each: ESTree.Node | null | undefined) =>
+        holdsParameter(each, fn);
+      const value = bare(node);
+      switch (value?.type) {
+        case "ArrayExpression": {
+          return value.elements.some(holds);
+        }
+        case "ArrowFunctionExpression":
+        case "FunctionExpression": {
+          return (
+            sourceCode.scopeManager
+              .acquire(value)
+              ?.through.some(({ resolved }) =>
+                resolved?.defs.some(
+                  (def) => def.type === "Parameter" && def.node === fn,
+                ),
+              ) ?? false
+          );
+        }
+        case "AwaitExpression":
+        case "SpreadElement": {
+          return holds(value.argument);
+        }
+        case "ConditionalExpression": {
+          return holds(value.consequent) || holds(value.alternate);
+        }
+        case "Identifier": {
+          const def = variableOf(value, value.name)?.defs[0];
+          return (
+            def !== undefined &&
+            ((def.type === "Parameter" && def.node === fn) ||
+              // A name of the function's own for it.
+              (def.node.type === "VariableDeclarator" &&
+                def.parent?.type === "VariableDeclaration" &&
+                def.parent.kind === "const" &&
+                functionAround(def.node) !== undefined &&
+                holds(def.node.init)))
+          );
+        }
+        case "LogicalExpression": {
+          return holds(value.left) || holds(value.right);
+        }
+        case "MemberExpression":
+        case "TSNonNullExpression": {
+          return holds(
+            value.type === "MemberExpression" ? value.object : value.expression,
+          );
+        }
+        case "ObjectExpression": {
+          return value.properties.some((each) =>
+            holds(each.type === "SpreadElement" ? each : each.value),
+          );
+        }
+        default: {
+          return false;
+        }
+      }
+    };
+
+    return {
+      AssignmentExpression(node) {
+        let target: ESTree.Node = node.left;
+        while (target.type === "MemberExpression") {
+          target = target.object;
+        }
+        if (target.type !== "Identifier" || !functionAround(node)) {
+          return;
+        }
+        const def = variableOf(target, target.name)?.defs[0];
+        if (def?.type !== "Variable" || functionAround(def.node)) {
+          return;
+        }
+        const around = exportedFunctionAround(node, sourceCode.ast);
+        if (around && holdsParameter(node.right, around.fn)) {
+          installs.push({ name: around.name, node });
+        }
+      },
+      "Program:exit"(node) {
+        for (const each of installs) {
+          if (!Object.hasOwn(allowed, each.name)) {
+            context.report({
+              data: { name: each.name },
+              messageId: "installed",
+              node: each.node,
+            });
+          }
+        }
+        for (const name of Object.keys(allowed)) {
+          if (!installs.some((each) => each.name === name)) {
+            context.report({ data: { name }, messageId: "stale", node });
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      installed:
+        "{{name}} keeps what it is handed in this module, where other functions read it with nothing in their signatures to say so. Hand the value to the function that uses it. A folder, the device or a program's path belongs in WorkspacePlaces. A value that is rightly one for the whole process goes under studio/no-installed-value in the package's .oxlintrc.json, by file and function, with its reason.",
+      stale:
+        "{{name}} is listed under studio/no-installed-value in the package's .oxlintrc.json and keeps nothing it is handed. Drop its entry.",
+    },
+    schema: [
+      {
+        additionalProperties: {
+          additionalProperties: { minLength: 1, type: "string" },
+          type: "object",
+        },
+        type: "object",
+      },
+    ],
+    type: "problem",
+  },
+});
+
+/**
+ * The modules the services come from whole, by any relative path: their types
+ * (`WorkspaceServices`), and the running workspace's, kept for the ports that
+ * serve it (`hostContext`).
+ */
+const SERVICES_MODULE = /(?:^|\/)(?:host-context|workspace-services)(?:\.ts)?$/;
+
+/**
+ * An import of the workspace's services taken whole, outside the files listed in `.oxlintrc.json`: the ones that start work and
+ * hand each thing below them the areas it uses. A listed file that no longer
+ * imports them fails too.
+ */
+const noServicesBelowEntries = defineRule({
+  create(context) {
+    const path = context.filename.replaceAll("\\", "/");
+    // `as`: the rule's own schema, which `context.options` does not carry.
+    const [listed = []] = context.options as [string[]?];
+    const file = listed.find((each) => path.endsWith(`/${each}`));
+    const imports: ESTree.Node[] = [];
+    const check = (node: ESTree.Node, source: ESTree.Node | null) => {
+      if (
+        source?.type === "Literal" &&
+        typeof source.value === "string" &&
+        SERVICES_MODULE.test(source.value)
+      ) {
+        imports.push(node);
+      }
+    };
+    return {
+      ExportAllDeclaration(node) {
+        check(node, node.source);
+      },
+      ExportNamedDeclaration(node) {
+        check(node, node.source);
+      },
+      ImportDeclaration(node) {
+        check(node, node.source);
+      },
+      ImportExpression(node) {
+        check(node, node.source);
+      },
+      "Program:exit"(node) {
+        if (file !== undefined) {
+          if (imports.length === 0) {
+            context.report({ data: { file }, messageId: "stale", node });
+          }
+          return;
+        }
+        for (const each of imports) {
+          context.report({ messageId: "below", node: each });
+        }
+      },
+      TSImportType(node) {
+        check(node, node.source);
+      },
+    };
+  },
+  meta: {
+    messages: {
+      below:
+        "Only what starts work takes the workspace's services whole. Take the areas or the members this code uses (BrowserConfig, Pick<ModelAccess, …>), handed on by its caller. A file that is itself a route, tool, command, machine or listener goes under studio/no-services-below-entries in the package's .oxlintrc.json.",
+      stale:
+        "{{file}} is listed under studio/no-services-below-entries in the package's .oxlintrc.json and does not import the workspace's services. Drop its entry.",
+    },
+    schema: [{ items: { type: "string" }, type: "array", uniqueItems: true }],
+    type: "problem",
+  },
+});
+
+/** The most names one entry re-exports. */
+const MOST_NAMES = 45;
+
+/**
+ * An entry of a package that holds anything but `export { name } from`: the
+ * entries are where what another package may import is read by name, one entry
+ * for each part.
+ */
+const namedReExports = defineRule({
+  create(context) {
+    return {
+      Program(node) {
+        let count = 0;
+        for (const statement of node.body) {
+          if (statement.type === "ExportNamedDeclaration" && statement.source) {
+            count += statement.specifiers.length;
+          } else {
+            context.report({ messageId: "other", node: statement });
+          }
+        }
+        if (count > MOST_NAMES) {
+          context.report({
+            data: { count: String(count), most: String(MOST_NAMES) },
+            messageId: "tooMany",
+            node,
+          });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      other:
+        'An entry is a list of `export { name } from "…"` and nothing else, so it says by name what another package may import. Write each name out where this is `export *`, and put code in a module of its own the entry re-exports from.',
+      tooMany:
+        "This entry has {{count}} names, and {{most}} is the most. Move the ones that belong to another part of the package to that part's entry.",
+    },
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
+    "named-re-exports": namedReExports,
     "native-command-helper": nativeCommandHelper,
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
@@ -3426,6 +3878,7 @@ export default definePlugin({
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
     "no-inline-state-ref": noInlineStateRef,
+    "no-installed-value": noInstalledValue,
     "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
@@ -3437,11 +3890,13 @@ export default definePlugin({
     "no-real-wait": noRealWait,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,
+    "no-services-below-entries": noServicesBelowEntries,
     "no-shared-shadow-on-float": noSharedShadowOnFloat,
     "no-shell-open-path": noShellOpenPath,
     "no-silent-rpc": noSilentRpc,
     "no-stacked-doc-comments": noStackedDocComments,
     "no-sync-content-read": noSyncContentRead,
+    "no-sync-file-check": noSyncFileCheck,
     "no-sync-write": noSyncWrite,
     "no-title-under-tooltip": noTitleUnderTooltip,
     "no-transition-colors": noTransitionColors,

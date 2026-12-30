@@ -8,7 +8,7 @@ The plan token works only on `POST /v1/responses`, with `store: false` and `stre
 
 ## What we do
 
-The `chatgpt-account` entry in [`metadata.ts`](../../packages/ai-gateway/src/lib/providers/metadata.ts) carries only the `webSearch` tag, so `filterImageGenerationConfigs` never offers it. Images are made with the Image model in Settings; with none chosen, the first connected source in `FIRST_IMAGE_MODEL_ORDER` in [`get-ai-sdk-image-model.ts`](../../packages/ai-gateway/src/lib/get-ai-sdk-image-model.ts), Instrument's own last. With only a ChatGPT account signed in and no Instrument account, there is none, and the tool says "Making images needs a free Instrument account." A ChatGPT subscriber gets GPT Image by adding an OpenAI key, which the API credits ChatGPT Pro and Business include can pay for.
+The `chatgpt-account` entry in [`metadata.ts`](../../packages/ai-gateway/src/lib/providers/metadata.ts) carries only the `webSearch` tag, so `filterImageGenerationConfigs` never offers it. Images are made with the Image model in Settings; with none chosen, the first connected source in `FIRST_IMAGE_MODEL_ORDER` in [`image-models.ts`](../../packages/ai-gateway/src/lib/image-models.ts), Instrument's own last. With only a ChatGPT account signed in and no Instrument account, there is none, and the tool says "Making images needs a free Instrument account." A ChatGPT subscriber gets GPT Image by adding an OpenAI key, which the API credits ChatGPT Pro and Business include can pay for.
 
 ## What might change it
 

@@ -1,22 +1,32 @@
 import path from "node:path";
+import { attachOf, judgingBy } from "../../../test/helpers/browser-events";
+import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   CDP_METHODS,
   cdpHandlingOf,
   isKnownCdpMethod,
 } from "../../../lib/cdp-methods";
-import { getWorkspaceConfig } from "../../../lib/workspace-config";
+import { workspacePlaces } from "../../../lib/workspace-places";
 import { workspaceLayout } from "../../../lib/workspace-layout";
 import { buildWorkspaceFsLayout } from "../../../lib/workspace-fs-layout";
-import { ChatDirSchema, WorkDirSchema } from "../../../schemas/paths";
+import {
+  AbsolutePathSchema,
+  ChatDirSchema,
+  WorkDirSchema,
+} from "../../../schemas/paths";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { BrowserTargetIdSchema, type WorkspaceConfig } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
+import { DocumentChangedError } from "../../../lib/document-changed-error";
+import { type Bitmap, decodePng } from "../../../lib/pictures/png";
+import {
+  type BrowserConfig,
+  BrowserTargetIdSchema,
+  type JudgedDocument,
+} from "../../../types";
 import {
   createLocalFileGate,
-  createMainFrameLoadGate,
   openTargetSession,
   parseCdpMessage,
 } from "./cdp-bridge";
@@ -40,31 +50,6 @@ async function flush(): Promise<void> {
   }
 }
 
-function frameNavigated(id: string, parentId?: string) {
-  return {
-    frame: {
-      domainAndRegistry: "",
-      id,
-      loaderId: "loader",
-      mimeType: "text/html",
-      ...(parentId === undefined ? {} : { parentId }),
-      secureContext: "Secure",
-      securityOrigin: "https://example.com",
-      url: "https://example.com/",
-    },
-    type: "Navigation",
-  };
-}
-
-/** Attach a resolution flag to a held navigate. */
-function track(p: Promise<void>): () => boolean {
-  let done = false;
-  void p.then(() => {
-    done = true;
-  });
-  return () => done;
-}
-
 describe("parseCdpMessage", () => {
   it("takes a command with an id and a method, with or without a session", () => {
     expect(
@@ -84,84 +69,10 @@ describe("parseCdpMessage", () => {
   });
 });
 
-describe("createMainFrameLoadGate", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("resolves when the main frame stops loading", async () => {
-    const gate = createMainFrameLoadGate();
-    gate.observe("Page.frameNavigated", frameNavigated("main"));
-    const done = track(gate.nextMainFrameLoad(20_000).promise);
-    await flush();
-    expect(done()).toBe(false);
-
-    gate.observe("Page.frameStoppedLoading", { frameId: "main" });
-    await flush();
-    expect(done()).toBe(true);
-  });
-
-  it("ignores an iframe stopping, including one still finishing the prior page", async () => {
-    const gate = createMainFrameLoadGate();
-    gate.observe("Page.frameNavigated", frameNavigated("main"));
-    gate.observe("Page.frameNavigated", frameNavigated("ad", "main"));
-    const done = track(gate.nextMainFrameLoad(20_000).promise);
-
-    gate.observe("Page.frameStoppedLoading", { frameId: "ad" });
-    await flush();
-    expect(done()).toBe(false);
-
-    gate.observe("Page.frameStoppedLoading", { frameId: "main" });
-    await flush();
-    expect(done()).toBe(true);
-  });
-
-  it("releases at the cap when the main frame never stops", async () => {
-    vi.useFakeTimers();
-    const gate = createMainFrameLoadGate();
-    gate.observe("Page.frameNavigated", frameNavigated("main"));
-    const done = track(gate.nextMainFrameLoad(20_000).promise);
-
-    await vi.advanceTimersByTimeAsync(19_999);
-    expect(done()).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(done()).toBe(true);
-  });
-
-  it("cancel releases at once and clears the cap timer", async () => {
-    vi.useFakeTimers();
-    const gate = createMainFrameLoadGate();
-    gate.observe("Page.frameNavigated", frameNavigated("main"));
-    const held = gate.nextMainFrameLoad(20_000);
-    const done = track(held.promise);
-
-    held.cancel();
-    await flush();
-    expect(done()).toBe(true);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("waits for the main frame's load after a fresh navigation resets it", async () => {
-    const gate = createMainFrameLoadGate();
-    gate.observe("Page.frameNavigated", frameNavigated("main"));
-    const first = track(gate.nextMainFrameLoad(20_000).promise);
-    gate.observe("Page.frameStoppedLoading", { frameId: "main" });
-    await flush();
-    expect(first()).toBe(true);
-
-    const second = track(gate.nextMainFrameLoad(20_000).promise);
-    await flush();
-    expect(second()).toBe(false);
-    gate.observe("Page.frameStoppedLoading", { frameId: "main" });
-    await flush();
-    expect(second()).toBe(true);
-  });
-});
-
 describe("createLocalFileGate", () => {
   // The chat's record folder, in the workspace, which the rules keep hidden.
   const record = path.join(
-    workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+    workspaceLayout(workspacePlaces().rootDir).chatsDir,
     "t1",
   );
   const layout = buildWorkspaceFsLayout({
@@ -242,10 +153,13 @@ describe("openTargetSession on a local page", () => {
     "tab_00000000018888888888888888",
   );
 
-  function connect(target = targetId) {
+  function connect(target = targetId, { withCapture = false } = {}) {
     const guest = {
       isAsleep: false,
       isGone: false,
+      // Main's answer to the page's document fails, as it does once the
+      // link to main has closed.
+      readFails: false,
       url: own as string | undefined,
     };
     const sent: unknown[] = [];
@@ -276,48 +190,61 @@ describe("openTargetSession on a local page", () => {
         return Promise.resolve({ result: { value: "page text" } });
       },
     );
-    const setAgentFileRoots = vi.fn();
-    const config = {
-      browser: {
-        getTargetMeta: () =>
-          guest.isGone
-            ? null
-            : {
-                id: ChatIdSchema.parse("t1"),
-                partitionDir: "/tmp/profile",
-                sessionId: "ses_00000000018888888888888888",
-              },
-        getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => guest.url,
-        isGuestAsleep: () => guest.isAsleep,
-        listTargets: () => Promise.resolve([]),
-        sendCommand,
-        setAgentFileRoots,
-        stopScreencast: vi.fn(),
-        subscribeEvents: (
-          _target: unknown,
-          onDetach: () => void,
-          onEvent: (
-            method: string,
-            params: unknown,
-            frameSession?: string,
-          ) => void,
-        ) => {
+    const setAgentFileRoots = vi.fn(() => Promise.resolve());
+    // Main's frame of the viewport, judged as `sendCommand` judges.
+    const viewportFrame = vi.fn(
+      (_target: unknown, judged?: JudgedDocument): Promise<Bitmap> =>
+        judged && judged.url !== guest.url
+          ? Promise.reject(new DocumentChangedError(guest.url))
+          : Promise.resolve({
+              data: new Uint8Array([0, 0, 255, 255]),
+              height: 1,
+              width: 1,
+            }),
+    );
+    const browser = {
+      ...(withCapture && {
+        capture: {
+          frame: viewportFrame,
+          hold: () => Promise.resolve({ hold: 1, pageZoom: 1 }),
+          printToPDF: () => Promise.resolve(new Uint8Array()),
+          release: vi.fn(),
+        },
+      }),
+      getTargetMeta: () =>
+        guest.isGone
+          ? null
+          : {
+              id: ChatIdSchema.parse("t1"),
+              partitionDir: "/tmp/profile",
+              sessionId: "ses_00000000018888888888888888",
+            },
+      getTargetAddress: () => guest.url,
+      getLoadedDocumentUrl: () =>
+        guest.readFails
+          ? Promise.reject(new Error("The link to main closed"))
+          : Promise.resolve(guest.url),
+      isGuestAsleep: () => guest.isAsleep,
+      listTargets: () => Promise.resolve([]),
+      sendCommand: judgingBy(() => guest.url, sendCommand),
+      setAgentFileRoots,
+      attach: attachOf(
+        (_target, onDetach, onEvent) => {
           events.detach = onDetach;
           events.emit = onEvent;
           return vi.fn();
         },
-      },
-      captureException: vi.fn(),
-    } as unknown as WorkspaceConfig;
+        () => guest.url,
+      ),
+    } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: `session-${target}`,
       targetId: target,
-      workspaceConfig: config,
-      workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
+      browser,
     });
     let nextId = 0;
     const command = async (
@@ -338,19 +265,86 @@ describe("openTargetSession on a local page", () => {
     return {
       close: session.end,
       command,
-      detach: () => {
+      detach: async () => {
         events.detach?.();
+        await flush();
       },
-      emit: (m: string, p: unknown, frameSession?: string) => {
+      emit: async (m: string, p: unknown, frameSession?: string) => {
         events.emit?.(m, p, frameSession);
+        await flush();
       },
       guest,
       owns: session.owns,
       sendCommand,
       sent,
       setAgentFileRoots,
+      viewportFrame,
     };
   }
+
+  it("names one attachment of its own in all it asks of main", async () => {
+    const attachmentsOf = async () => {
+      const named: Record<string, unknown> = {};
+      const stub = createStubBrowserConfig();
+      const sent: unknown[] = [];
+      const session = openTargetSession({
+        browser: {
+          ...stub,
+          attach: (target, attachment, signal) => {
+            named.attach = attachment;
+            return stub.attach(target, attachment, signal);
+          },
+          capture: {
+            frame: () => Promise.reject(new Error("Not asked for")),
+            hold: (_target, attachment) => {
+              named.hold = attachment;
+              return Promise.reject(new Error("No page"));
+            },
+            printToPDF: () => Promise.reject(new Error("Not asked for")),
+            release: vi.fn(),
+          },
+          getTargetMeta: () => ({
+            partitionDir: AbsolutePathSchema.parse(path.resolve("/profile")),
+          }),
+          // The overloads of sendCommand are one function at runtime.
+          sendCommand: ((...args: unknown[]) => {
+            named.sendCommand = args[5];
+            const size = { clientHeight: 1, clientWidth: 1 };
+            return Promise.resolve({ cssVisualViewport: size });
+          }) as BrowserConfig["sendCommand"],
+          setAgentFileRoots: (_target, attachment) => {
+            named.setAgentFileRoots = attachment;
+            return Promise.resolve();
+          },
+        },
+        onDetach: vi.fn(),
+        onPageChanged: vi.fn(),
+        readLayout: chatLayout,
+        send: (frame) => sent.push(frame),
+        sessionId: "session-1",
+        targetId,
+      });
+      session.run({
+        id: 1,
+        method: "Page.captureScreenshot",
+        params: { clip: { height: 1, scale: 1, width: 1, x: 0, y: 0 } },
+      });
+      await expect.poll(() => sent).toHaveLength(1);
+      session.end();
+      return named;
+    };
+
+    const one = await attachmentsOf();
+    const other = await attachmentsOf();
+
+    expect(one).toEqual({
+      attach: expect.any(String),
+      hold: one.attach,
+      sendCommand: one.attach,
+      setAgentFileRoots: one.attach,
+    });
+    expect(other.attach).not.toBe(one.attach);
+  });
 
   // The task endpoint answers the Target domain before a session sees it.
   it.each(
@@ -358,8 +352,11 @@ describe("openTargetSession on a local page", () => {
       .filter(isKnownCdpMethod)
       .filter((method) => !method.startsWith("Target.")),
   )("handles %s as the table of CDP methods says", async (method) => {
-    const { command, sendCommand } = connect();
+    const { close, command, sendCommand } = connect(targetId, {
+      withCapture: true,
+    });
     const reply = await command(method);
+    close();
     const forwarded = sendCommand.mock.calls.some(
       ([, sent]) => sent === method,
     );
@@ -375,6 +372,7 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     expect(setAgentFileRoots).toHaveBeenCalledWith(
       targetId,
+      expect.any(String),
       expect.arrayContaining([TASK]),
     );
   });
@@ -402,11 +400,53 @@ describe("openTargetSession on a local page", () => {
     expect(read.error?.message).toContain("outside the folders you can read");
   });
 
+  it("sends a command again when the guest has moved to another page the agent can read", async () => {
+    const { command, guest, sendCommand } = connect();
+    await command("Page.enable");
+    const next = fileUrl(path.join(TASK, "output", "next.html"));
+    guest.url = next;
+    sendCommand.mockClear();
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error).toBeUndefined();
+    expect(sendCommand).toHaveBeenCalledExactlyOnceWith(
+      targetId,
+      "Runtime.evaluate",
+      { expression: "document.title" },
+    );
+  });
+
+  it("answers a command once the guest has left the file, heard of or not", async () => {
+    const { command, emit, guest } = connect();
+    await command("Page.enable");
+    guest.url = secret;
+    await emit("Page.loadEventFired", {});
+    guest.url = own;
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error).toBeUndefined();
+  });
+
+  it("refuses a command at once while the tab is outside and main cannot say where it is", async () => {
+    const { command, guest } = connect();
+    await command("Page.enable");
+    guest.url = secret;
+    // The bridge learns the tab is outside as main refuses this one.
+    await command("Runtime.evaluate", { expression: "document.title" });
+    guest.readFails = true;
+    const read = await command("Runtime.evaluate", {
+      expression: "document.title",
+    });
+    expect(read.error?.message).toContain("outside the folders you can read");
+  });
+
   it("withholds the page's content events while the tab is outside", async () => {
     const { command, emit, guest, sent } = connect();
     await command("Page.enable");
     guest.url = secret;
-    emit("Runtime.consoleAPICalled", { args: [{ value: "the secret" }] });
+    await emit("Runtime.consoleAPICalled", { args: [{ value: "the secret" }] });
     expect(
       sent.some(
         (frame) =>
@@ -436,6 +476,31 @@ describe("openTargetSession on a local page", () => {
     const reply = await command(method);
     expect(reply.error?.message).toContain("outside the folders you can read");
     expect(sendCommand).not.toHaveBeenCalled();
+  });
+
+  it("answers a capture of the viewport from main's frame, and refuses one of a page that went outside since", async () => {
+    const { command, guest, sendCommand, viewportFrame } = connect(targetId, {
+      withCapture: true,
+    });
+    await command("Page.enable");
+    const shot = await command("Page.captureScreenshot", { format: "png" });
+    guest.url = secret;
+    const outside = await command("Page.captureScreenshot", { format: "png" });
+
+    const { data } = shot.result as { data: string };
+    expect({
+      outside: outside.error?.message,
+      pixel: [...decodePng(Buffer.from(data, "base64")).data],
+      sentToDebugger: sendCommand.mock.calls.some(
+        ([, method]) => method === "Page.captureScreenshot",
+      ),
+      triedFrames: viewportFrame.mock.calls.length,
+    }).toEqual({
+      outside: expect.stringContaining("outside the folders you can read"),
+      pixel: [0, 0, 255, 255],
+      sentToDebugger: false,
+      triedFrames: 2,
+    });
   });
 
   it("lets the agent leave", async () => {
@@ -471,7 +536,7 @@ describe("openTargetSession on a local page", () => {
       {
         files: [
           path.join(
-            workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+            workspaceLayout(workspacePlaces().rootDir).chatsDir,
             "t2",
             "state.json",
           ),
@@ -543,8 +608,11 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     guest.url = secret;
     sendCommand.mockClear();
-    emit("Fetch.requestPaused", { request: { url: secret }, requestId: "r7" });
-    emit("Network.requestWillBeSent", { request: { url: secret } });
+    await emit("Fetch.requestPaused", {
+      request: { url: secret },
+      requestId: "r7",
+    });
+    await emit("Network.requestWillBeSent", { request: { url: secret } });
     expect(sendCommand).toHaveBeenCalledWith(
       expect.anything(),
       "Fetch.continueRequest",
@@ -559,12 +627,15 @@ describe("openTargetSession on a local page", () => {
     const { command, emit, sendCommand, sent } = connect();
     await command("Page.enable");
     sendCommand.mockClear();
-    emit("Network.requestWillBeSent", {
+    await emit("Network.requestWillBeSent", {
       documentURL: secret,
       request: { url: secret },
     });
-    emit("Fetch.requestPaused", { request: { url: secret }, requestId: "r9" });
-    emit("Network.requestWillBeSent", { request: { url: own } });
+    await emit("Fetch.requestPaused", {
+      request: { url: secret },
+      requestId: "r9",
+    });
+    await emit("Network.requestWillBeSent", { request: { url: own } });
     const urls = sent
       .filter((frame) => (frame as { method?: string }).method !== undefined)
       .map(
@@ -585,7 +656,7 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     guest.url = secret;
     sendCommand.mockClear();
-    emit("Network.requestIntercepted", {
+    await emit("Network.requestIntercepted", {
       interceptionId: "i3",
       request: { url: secret },
     });
@@ -605,11 +676,7 @@ describe("openTargetSession on a local page", () => {
     for (let i = 0; i < 20; i++) {
       await flush();
     }
-    expect(early.setAgentFileRoots).toHaveBeenCalledWith(target, null);
-    expect(early.setAgentFileRoots).not.toHaveBeenCalledWith(
-      target,
-      expect.any(Array),
-    );
+    expect(early.setAgentFileRoots).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -629,9 +696,9 @@ describe("openTargetSession on a local page", () => {
   it("holds back a page event about a hidden file, and passes the agent's own", async () => {
     const { command, emit, sent } = connect();
     await command("Page.enable");
-    emit("Page.frameStartedNavigating", { url: secret });
-    emit("Page.frameNavigated", { frame: { id: "f", url: secret } });
-    emit("Page.frameNavigated", { frame: { id: "f", url: own } });
+    await emit("Page.frameStartedNavigating", { url: secret });
+    await emit("Page.frameNavigated", { frame: { id: "f", url: secret } });
+    await emit("Page.frameNavigated", { frame: { id: "f", url: own } });
     const pageEvents = sent
       .filter((frame) =>
         (frame as { method?: string }).method?.startsWith("Page.frame"),
@@ -641,40 +708,8 @@ describe("openTargetSession on a local page", () => {
     expect(pageEvents[0]).toContain("confine.html");
   });
 
-  it("puts back only what the agent changed about the page when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.enable");
-    await command("Accessibility.enable");
-    await command("Fetch.enable");
-    await command("Network.setBlockedURLs", { urls: ["*.png"] });
-    await command("Runtime.evaluate", { expression: "document.title" });
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
-    ).toEqual([
-      ["Accessibility.disable", {}],
-      ["Fetch.disable", {}],
-      ["Network.setBlockedURLs", { urls: [] }],
-    ]);
-  });
-
-  it("puts back a setting whose command the page never answered", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.enable");
-    sendCommand.mockImplementationOnce(() =>
-      Promise.reject(new Error("CDP command timed out")),
-    );
-    await command("Emulation.setScriptExecutionDisabled", { value: true });
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
-    ).toEqual([["Emulation.setScriptExecutionDisabled", { value: false }]]);
-  });
-
   it("answers agent-browser's check of a page asleep without sending it anything", async () => {
-    const { close, command, guest, sendCommand } = connect();
+    const { command, guest, sendCommand } = connect();
     await command("Page.enable");
     guest.isAsleep = true;
     sendCommand.mockClear();
@@ -682,7 +717,6 @@ describe("openTargetSession on a local page", () => {
     expect(check).toMatchObject({
       result: { result: { type: "number", value: 1 } },
     });
-    close();
     expect(sendCommand).not.toHaveBeenCalled();
 
     const other = connect();
@@ -691,299 +725,19 @@ describe("openTargetSession on a local page", () => {
     expect(other.sendCommand).toHaveBeenCalledOnce();
   });
 
-  it("takes back the scripts, bindings, and switched-off checks the agent left when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.addScriptToEvaluateOnNewDocument", { source: "a" });
-    await command("Page.addScriptToEvaluateOnNewDocument", { source: "b" });
-    await command("Page.removeScriptToEvaluateOnNewDocument", {
-      identifier: "script-1",
+  it("never sends the guest a command still waiting its turn when the agent left", async () => {
+    const page = connect();
+    // Queued behind the first read of the chat's folders.
+    const pending = page.command("Network.setCacheDisabled", {
+      cacheDisabled: true,
     });
-    await command("Runtime.addBinding", { name: "leak" });
-    await command("Security.setIgnoreCertificateErrors", { ignore: true });
-    sendCommand.mockClear();
-    close();
-    const undone = sendCommand.mock.calls
-      .map(([, method, params]) => [method, params])
-      .filter(([method]) =>
-        /^(?:Page\.removeScript|Runtime\.removeBinding|Security\.|Page\.setBypassCSP)/.test(
-          String(method),
-        ),
-      );
-    expect(undone).toMatchInlineSnapshot(`
-      [
-        [
-          "Page.removeScriptToEvaluateOnNewDocument",
-          {
-            "identifier": "script-2",
-          },
-        ],
-        [
-          "Runtime.removeBinding",
-          {
-            "name": "leak",
-          },
-        ],
-        [
-          "Security.setIgnoreCertificateErrors",
-          {
-            "ignore": false,
-          },
-        ],
-      ]
-    `);
-  });
-
-  it("puts back the place, time, language, browser, and touch screen it emulated, and ends its trace, when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Emulation.setGeolocationOverride", {
-      latitude: 1,
-      longitude: 2,
-    });
-    await command("Emulation.setTimezoneOverride", {
-      timezoneId: "Asia/Tokyo",
-    });
-    await command("Emulation.setLocaleOverride", { locale: "ja-JP" });
-    await command("Emulation.setUserAgentOverride", { userAgent: "bot" });
-    await command("Emulation.setTouchEmulationEnabled", {
-      enabled: true,
-      maxTouchPoints: 5,
-    });
-    await command("Tracing.start", {});
-    sendCommand.mockClear();
-    close();
-    const undone = sendCommand.mock.calls
-      .map(([, method, params]) => [method, params])
-      .filter(([method]) =>
-        /^(?:Emulation\.(?:clearGeolocation|setTimezone|setLocale|setUserAgent|setTouchEmulation)|Tracing\.)/.test(
-          String(method),
-        ),
-      );
-    expect(undone).toMatchInlineSnapshot(`
-      [
-        [
-          "Emulation.clearGeolocationOverride",
-          {},
-        ],
-        [
-          "Emulation.setTimezoneOverride",
-          {
-            "timezoneId": "",
-          },
-        ],
-        [
-          "Emulation.setLocaleOverride",
-          {},
-        ],
-        [
-          "Emulation.setUserAgentOverride",
-          {
-            "userAgent": "",
-          },
-        ],
-        [
-          "Emulation.setTouchEmulationEnabled",
-          {
-            "enabled": false,
-          },
-        ],
-        [
-          "Tracing.end",
-          {},
-        ],
-      ]
-    `);
-  });
-
-  it("ends no trace the agent already ended", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Tracing.start", {});
-    await command("Tracing.end", {});
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.some(([, method]) => method === "Tracing.end"),
-    ).toBe(false);
-  });
-
-  // The teardown puts back what had been answered when the connection
-  // closed. A command the guest answers after that is put back as its
-  // answer arrives.
-  describe("a command answered after its agent left", () => {
-    /** Sends a command the guest answers only when told to, and closes the connection meanwhile. */
-    async function leavesBeforeAnswer(
-      method: string,
-      params: unknown,
-      result: unknown = {},
-    ) {
-      const page = connect();
-      await page.command("Page.enable");
-      let answer!: (result: unknown) => void;
-      page.sendCommand.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve;
-          }),
-      );
-      await page.command(method, params);
-      page.close();
-      page.sendCommand.mockClear();
-      return {
-        ...page,
-        answers: async () => {
-          answer(result);
-          await flush();
-          return page.sendCommand.mock.calls.map(([, sent, sentParams]) => [
-            sent,
-            sentParams,
-          ]);
-        },
-      };
-    }
-
-    it.each([
-      [
-        "Emulation.setGeolocationOverride",
-        { latitude: 1, longitude: 2 },
-        ["Emulation.clearGeolocationOverride", {}],
-      ],
-      [
-        "Emulation.setLocaleOverride",
-        { locale: "ja-JP" },
-        ["Emulation.setLocaleOverride", {}],
-      ],
-      [
-        "Emulation.setTimezoneOverride",
-        { timezoneId: "Asia/Tokyo" },
-        ["Emulation.setTimezoneOverride", { timezoneId: "" }],
-      ],
-      [
-        "Emulation.setTouchEmulationEnabled",
-        { enabled: true, maxTouchPoints: 5 },
-        ["Emulation.setTouchEmulationEnabled", { enabled: false }],
-      ],
-      [
-        "Emulation.setUserAgentOverride",
-        { userAgent: "bot" },
-        ["Emulation.setUserAgentOverride", { userAgent: "" }],
-      ],
-      [
-        "Page.setBypassCSP",
-        { enabled: true },
-        ["Page.setBypassCSP", { enabled: false }],
-      ],
-      [
-        "Security.setIgnoreCertificateErrors",
-        { ignore: true },
-        ["Security.setIgnoreCertificateErrors", { ignore: false }],
-      ],
-      ["Tracing.start", {}, ["Tracing.end", {}]],
-      [
-        "Runtime.addBinding",
-        { name: "leak" },
-        ["Runtime.removeBinding", { name: "leak" }],
-      ],
-    ])("puts %s back when its answer arrives", async (method, params, undo) => {
-      const { answers } = await leavesBeforeAnswer(method, params);
-      expect(await answers()).toEqual([undo]);
-    });
-
-    it("takes back a script whose identifier arrives after the agent left", async () => {
-      const { answers } = await leavesBeforeAnswer(
-        "Page.addScriptToEvaluateOnNewDocument",
-        { source: "a" },
-        { identifier: "late-script" },
-      );
-      expect(await answers()).toEqual([
-        [
-          "Page.removeScriptToEvaluateOnNewDocument",
-          { identifier: "late-script" },
-        ],
-      ]);
-    });
-
-    it("sends nothing for a command that leaves nothing on the page", async () => {
-      const { answers } = await leavesBeforeAnswer("Runtime.evaluate", {
-        expression: "1",
-      });
-      expect(await answers()).toEqual([]);
-    });
-
-    it("sends nothing to a page that has gone by then", async () => {
-      const { answers, guest } = await leavesBeforeAnswer(
-        "Emulation.setTouchEmulationEnabled",
-        { enabled: true },
-      );
-      guest.isGone = true;
-      expect(await answers()).toEqual([]);
-    });
-
-    it("never sends the guest a command still waiting its turn when the agent left", async () => {
-      const page = connect();
-      // Queued behind the first read of the chat's folders.
-      const pending = page.command("Network.setCacheDisabled", {
-        cacheDisabled: true,
-      });
-      page.close();
-      await pending;
-      expect(page.sendCommand).not.toHaveBeenCalledWith(
-        expect.anything(),
-        "Network.setCacheDisabled",
-        { cacheDisabled: true },
-      );
-    });
-  });
-
-  // A page gone keeps nothing the agent set up, and a command sent to it
-  // would only wake a guest on its way out.
-  it.each([
-    [
-      "went away",
-      (page: ReturnType<typeof connect>) => {
-        page.detach();
-      },
-    ],
-    [
-      "is gone",
-      (page: ReturnType<typeof connect>) => {
-        page.guest.isGone = true;
-      },
-    ],
-  ])("sends nothing to a page that %s as its agent leaves", async (_, go) => {
-    const target = BrowserTargetIdSchema.parse(
-      "tab_00000000018888888888888887",
-    );
-    const page = connect(target);
-    await page.command("Page.enable");
-    page.sendCommand.mockClear();
-    go(page);
     page.close();
-    expect(page.sendCommand).not.toHaveBeenCalled();
-    expect(page.setAgentFileRoots).toHaveBeenCalledWith(target, null);
-  });
-
-  it("releases interception and forgets the agent's folders when its last connection closes", async () => {
-    const target = BrowserTargetIdSchema.parse(
-      "tab_00000000018888888888888889",
+    await pending;
+    expect(page.sendCommand).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "Network.setCacheDisabled",
+      { cacheDisabled: true },
     );
-    const first = connect(target);
-    const second = connect(target);
-    await first.command("Fetch.enable");
-    await first.command("Target.setAutoAttach", { autoAttach: true });
-    await second.command("Page.enable");
-    first.close();
-    expect(first.sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Fetch.disable",
-      {},
-    );
-    expect(first.setAgentFileRoots).not.toHaveBeenCalledWith(target, null);
-    second.close();
-    expect(second.sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Target.setAutoAttach",
-      { autoAttach: false, flatten: true, waitForDebuggerOnStart: false },
-    );
-    expect(second.setAgentFileRoots).toHaveBeenCalledWith(target, null);
   });
 });
 
@@ -1016,37 +770,28 @@ describe("openTargetSession with a frame in a process of its own", () => {
             : {},
         ),
     );
-    const config = {
-      browser: {
-        getTargetMeta: () => ({ partitionDir: "/tmp/profile" }),
-        getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => guest.url,
-        sendCommand,
-        setAgentFileRoots: vi.fn(),
-        stopScreencast: vi.fn(),
-        subscribeEvents: (
-          _target: unknown,
-          _onDetach: unknown,
-          onEvent: (
-            method: string,
-            params: unknown,
-            frameSession?: string,
-          ) => void,
-        ) => {
+    const browser = {
+      getTargetMeta: () => ({ partitionDir: "/tmp/profile" }),
+      getTargetAddress: () => guest.url,
+      getLoadedDocumentUrl: () => Promise.resolve(guest.url),
+      sendCommand: judgingBy(() => guest.url, sendCommand),
+      setAgentFileRoots: vi.fn(() => Promise.resolve()),
+      attach: attachOf(
+        (_target, _onDetach, onEvent) => {
           events.emit = onEvent;
           return vi.fn();
         },
-      },
-      captureException: vi.fn(),
-    } as unknown as WorkspaceConfig;
+        () => guest.url,
+      ),
+    } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: "page-session",
       targetId: target,
-      workspaceConfig: config,
-      workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
+      browser,
     });
     let nextId = 0;
     const command = async (
@@ -1064,17 +809,22 @@ describe("openTargetSession with a frame in a process of its own", () => {
         result?: unknown;
       };
     };
-    const emit = (method: string, params: unknown, frameSession?: string) => {
+    const emit = async (
+      method: string,
+      params: unknown,
+      frameSession?: string,
+    ) => {
       events.emit?.(method, params, frameSession);
+      await flush();
     };
     /** The page's frame attaching, as the guest reports it once auto-attach is on. */
-    const attaches = (
+    const attaches = async (
       type: string,
       url: string,
       attached = FRAME,
       on?: string,
     ) => {
-      emit(
+      await emit(
         "Target.attachedToTarget",
         {
           sessionId: attached,
@@ -1152,7 +902,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     const { attaches, command, emit, owns, sendCommand, target, toAgent } =
       connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
 
     expect(toAgent("Target.attachedToTarget")).toEqual([
       expect.objectContaining({ sessionId: "page-session" }),
@@ -1160,7 +910,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     expect(owns(FRAME)).toBe(true);
 
     const reply = await command("Accessibility.getFullAXTree", {}, FRAME);
-    emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
+    await emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
 
     expect(reply.error).toBeUndefined();
     expect(sendCommand).toHaveBeenCalledWith(
@@ -1177,7 +927,11 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("lets go of anything attached that is not a frame, and never tells the agent of it", async () => {
     const { attaches, command, owns, sendCommand, target, toAgent } = connect();
     await command("Page.enable");
-    attaches("worker", "https://booking.example/worker.js", "worker-session");
+    await attaches(
+      "worker",
+      "https://booking.example/worker.js",
+      "worker-session",
+    );
 
     expect(sendCommand).toHaveBeenCalledWith(
       target,
@@ -1194,12 +948,12 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("closes a frame to the agent while its page shows a file it may not see", async () => {
     const { attaches, command, emit, guest, sendCommand, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
     sendCommand.mockClear();
 
     guest.url = secret;
     const read = await command("Runtime.evaluate", {}, FRAME);
-    emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
+    await emit("Runtime.consoleAPICalled", { args: [] }, FRAME);
 
     expect(read.error?.message).toContain("outside the folders you can read");
     expect(sendCommand).not.toHaveBeenCalled();
@@ -1209,8 +963,8 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("closes a frame to the agent once it shows a file it may not see", async () => {
     const { attaches, command, emit, sendCommand, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
-    emit(
+    await attaches("iframe", "https://booking.example/widget");
+    await emit(
       "Page.frameNavigated",
       { frame: { id: `${FRAME}-target`, parentId: "main", url: secret } },
       FRAME,
@@ -1218,7 +972,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     sendCommand.mockClear();
 
     const read = await command("Runtime.evaluate", {}, FRAME);
-    emit("Fetch.requestPaused", { requestId: "r1" }, FRAME);
+    await emit("Fetch.requestPaused", { requestId: "r1" }, FRAME);
 
     expect(read.error?.message).toContain("This frame is showing a file");
     expect(toAgent("Fetch.requestPaused")).toEqual([]);
@@ -1232,7 +986,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     await command("Page.enable");
     guest.url = secret;
 
-    attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://booking.example/widget");
 
     expect(toAgent("Target.attachedToTarget")).toEqual([]);
     expect(owns(FRAME)).toBe(false);
@@ -1253,15 +1007,19 @@ describe("openTargetSession with a frame in a process of its own", () => {
           `${(frame as unknown as { params: { requestId: string } }).params.requestId}@${frame.sessionId}`,
       );
 
-    started("widget-doc", "Document");
-    started("widget-xhr", "XHR");
-    attaches("iframe", "https://booking.example/widget");
-    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
-    emit("Network.loadingFinished", { requestId: "widget-xhr" }, FRAME);
-    started("pay-doc", "Document", FRAME);
-    attaches("iframe", "https://pay.example/", "inner-session", FRAME);
-    emit("Network.loadingFinished", { requestId: "pay-doc" }, "inner-session");
-    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+    await started("widget-doc", "Document");
+    await started("widget-xhr", "XHR");
+    await attaches("iframe", "https://booking.example/widget");
+    await emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+    await emit("Network.loadingFinished", { requestId: "widget-xhr" }, FRAME);
+    await started("pay-doc", "Document", FRAME);
+    await attaches("iframe", "https://pay.example/", "inner-session", FRAME);
+    await emit(
+      "Network.loadingFinished",
+      { requestId: "pay-doc" },
+      "inner-session",
+    );
+    await emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
 
     expect(finishes()).toEqual([
       `widget-doc@${FRAME}`,
@@ -1276,78 +1034,14 @@ describe("openTargetSession with a frame in a process of its own", () => {
   it("forgets a frame that detaches, and every frame inside it", async () => {
     const { attaches, command, emit, owns, toAgent } = connect();
     await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
-    attaches("iframe", "https://pay.example/", "inner-session", FRAME);
+    await attaches("iframe", "https://booking.example/widget");
+    await attaches("iframe", "https://pay.example/", "inner-session", FRAME);
 
-    emit("Target.detachedFromTarget", { sessionId: FRAME });
+    await emit("Target.detachedFromTarget", { sessionId: FRAME });
 
     expect([owns(FRAME), owns("inner-session")]).toEqual([false, false]);
     expect(
       toAgent("Target.detachedFromTarget").map((frame) => frame.sessionId),
     ).toEqual([FRAME, "page-session"]);
-  });
-
-  it("puts back what the agent left on a frame, and stops attaching frames, when it leaves", async () => {
-    const { attaches, close, command, sendCommand, target } = connect();
-    await command("Target.setAutoAttach", { autoAttach: true });
-    attaches("iframe", "https://booking.example/widget");
-    await command("Fetch.enable", {}, FRAME);
-    await command(
-      "Page.addScriptToEvaluateOnNewDocument",
-      { source: "1" },
-      FRAME,
-    );
-    sendCommand.mockClear();
-
-    close();
-
-    expect(sendCommand).toHaveBeenCalledWith(
-      target,
-      "Page.removeScriptToEvaluateOnNewDocument",
-      { identifier: "frame-script" },
-      FRAME,
-    );
-    expect(sendCommand).toHaveBeenCalledWith(
-      target,
-      "Fetch.disable",
-      {},
-      FRAME,
-    );
-    expect(sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Target.setAutoAttach",
-      {
-        autoAttach: false,
-        flatten: true,
-        waitForDebuggerOnStart: false,
-      },
-    );
-  });
-
-  it("puts back on its frame what a frame's command left when it is answered after the agent left", async () => {
-    const { attaches, close, command, sendCommand, target } = connect();
-    await command("Page.enable");
-    attaches("iframe", "https://booking.example/widget");
-    let answer!: (result: unknown) => void;
-    sendCommand.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
-    await command(
-      "Emulation.setTouchEmulationEnabled",
-      { enabled: true },
-      FRAME,
-    );
-    close();
-    sendCommand.mockClear();
-
-    answer({});
-    await flush();
-
-    expect(sendCommand.mock.calls).toEqual([
-      [target, "Emulation.setTouchEmulationEnabled", { enabled: false }, FRAME],
-    ]);
   });
 });

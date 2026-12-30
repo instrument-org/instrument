@@ -9,9 +9,8 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
-import { markChat, purgeChat } from "../test/helpers/chat-marks";
+import { keptInMemory, markChat, purgeChat } from "../test/helpers/chat-marks";
 import { TypedError } from "./errors";
-import { chatFolderName } from "./chat-folder-name";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
 import { ChatWrites } from "./chat-writes";
 import { initializeChat } from "./initialize-chat";
@@ -34,22 +33,25 @@ import {
   chatSessionIn,
   chatIdTaken,
   chatOfSession,
+  chatsFoundDeleted,
   chatsToJudgeAgain,
   deletedChats,
   forgetChat,
   forgetChatFolders,
   isChatDeleted,
   judgeChatAgain,
-  type KeptDeletions,
+  keepFoundDeleted,
   loadChatIndex,
   placeChat,
   readPurgesAgain,
   resolveChat,
   sessionOfChat,
-  withholdChats,
 } from "./record-folders";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { deletingServices } from "../test/helpers/stopping-workspace";
+import { usePlaces } from "../test/helpers/use-places";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 // Each test reuses its chats' names in a fresh folder, so a store kept open
 // on disk would outlive the folder it was opened in.
@@ -60,8 +62,7 @@ let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "record-folders-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(rootDir, "tasks")),
@@ -112,29 +113,6 @@ function relative(dir: string) {
   return path.relative(rootDir, dir).replaceAll(path.sep, "/");
 }
 
-describe("chat folder names", () => {
-  it("names a migrated 1.x task's chat the way a task was named, with a shorter slug", () => {
-    const taken = new Set(["2026-09-24-transcribe-the-new-20"]);
-    expect([
-      chatFolderName({
-        date: new Date(2026, 8, 24),
-        isTaken: (name) => taken.has(name),
-        title: "Transcribe the new 20-minute Just Press Record note",
-      }),
-      chatFolderName({
-        date: new Date(2026, 8, 24),
-        isTaken: () => false,
-        title: "🎧",
-      }),
-    ]).toMatchInlineSnapshot(`
-      [
-        "2026-09-24-transcribe-the-new-20-2",
-        "2026-09-24-chat",
-      ]
-    `);
-  });
-});
-
 describe("record folders", () => {
   it("puts a chat under chats/, and knows no task folder inside one", async () => {
     const chat = await makeChat("2026-09-24-transcribe-a-note");
@@ -145,7 +123,7 @@ describe("record folders", () => {
     expect(sessionOfChat(chat)).toBe(SESSION);
     expect(resolveChat(chat)).toBe(chat);
     expect(resolveChat(left)).toBeUndefined();
-    const chats = await getChatInfos({
+    const chats = await getChatInfos(NO_MODELS, {
       direction: "desc",
       sortBy: "updatedAt",
     });
@@ -287,7 +265,7 @@ describe("a chat's own session", () => {
     }
 
     expect(sessionOfChat(ChatIdSchema.parse("2026-09-25-settings"))).toBe(OWN);
-    const chats = await getChatInfos({
+    const chats = await getChatInfos(NO_MODELS, {
       direction: "desc",
       sortBy: "updatedAt",
     });
@@ -295,15 +273,18 @@ describe("a chat's own session", () => {
     opened.push(ChatIdSchema.parse("2026-09-25-settings"));
   });
 
-  it("is what a chat still on its chat.db named in settings.json, until it has records", async () => {
+  it("is none for a chat a 2.0 beta left on its chat.db, whose id stays taken", async () => {
     const dir = path.join(rootDir, "chats", "2026-09-25-on-its-database");
     await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "chat.db"), "");
     await fs.writeFile(
       path.join(dir, "settings.json"),
       JSON.stringify({ chatSessionId: OWN }),
     );
 
-    expect(await chatSessionIn(dir)).toBe(OWN);
+    expect(await chatSessionIn(dir)).toBeUndefined();
+    expect(resolveChat("2026-09-25-on-its-database")).toBeUndefined();
+    expect(chatIdTaken("2026-09-25-on-its-database")).toBe(true);
   });
 
   it("is none for a folder holding only a task's log, until the chat's own arrives", async () => {
@@ -400,10 +381,11 @@ describe("the index read before its first use", () => {
     await loadChatIndex();
     await writeChat(NAME);
     const publish = vi.spyOn(publisher, "publish");
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const arrivals = await startRecordArrivals({
-      chatsDir: config.chatsDir,
-      device: config.deviceId,
+      chatsDir: places.chatsDir,
+      device: places.deviceId,
+      services: deletingServices(),
     });
     try {
       await arrivals.look([]);
@@ -416,24 +398,6 @@ describe("the index read before its first use", () => {
     } finally {
       stopRecordArrivals();
     }
-  });
-
-  // A chat a launch left on its database reads as one with nothing in it,
-  // and a message sent there would keep every later launch from converting
-  // it, so nothing can reach it as a chat until it is converted.
-  it("knows no chat in a folder a launch left on its database", async () => {
-    await writeChat(NAME);
-    withholdChats([NAME]);
-    try {
-      await loadChatIndex();
-
-      expect(chatIds()).toEqual([]);
-      expect(resolveChat(NAME)).toBeUndefined();
-    } finally {
-      withholdChats([]);
-    }
-    await loadChatIndex();
-    expect(chatIds()).toEqual([NAME]);
   });
 
   it.runIf(process.platform === "darwin")(
@@ -551,17 +515,16 @@ describe("a deleted chat", () => {
 
   it("is judged from its files again only once they or its purges change", async () => {
     const { dir, kept } = await oneOfTwoDeleted();
-    const rows = new Map<string, { deletedAt: null | number; stamp: string }>();
-    const keeps = {
-      keep: (judged: Parameters<KeptDeletions["keep"]>[0]) => {
-        for (const { session, ...row } of judged) {
-          rows.set(session, row);
-        }
-      },
-      read: (session: StoreId.Session) => rows.get(session),
-    };
+    const { kept: keeps, rows } = keptInMemory();
     await loadChatIndex(undefined, { kept: keeps });
     expect(deletedChats()).toEqual([DELETED]);
+
+    // One found deleted is found so again until its delete is finished.
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([DELETED]);
+    keepFoundDeleted();
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([]);
 
     // The kept answers turned round, so an answer read from them shows.
     for (const [session, row] of rows) {

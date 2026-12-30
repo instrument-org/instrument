@@ -21,9 +21,9 @@ import {
   siblingsIn,
 } from "@/shared/bookmarks";
 import {
+  type BookmarkAsk,
   type BookmarkChange,
   type BookmarkSide,
-  type WindowTabAction,
 } from "@instrument-org/workspace/client";
 import { isEqual, omit } from "radashi";
 
@@ -36,10 +36,8 @@ import { sameAddress } from "./bookmark-address";
  * which every window then shows, as it does the person's.
  */
 
-type AgentChange = Extract<
-  WindowTabAction,
-  { kind: "changeBookmarks" }
->["change"];
+/** Any change but an add, which is `allBookmarksAdd`'s. */
+type AgentChange = Exclude<BookmarkAsk, { type: "add" }>;
 
 /** The root as the agent is told it: the bar, or All Bookmarks. */
 export function listedRoot(root: BookmarkRoot | undefined): "all" | "bar" {

@@ -19,6 +19,7 @@ import {
   estimatedTokensOf,
   renderedOutput,
 } from "./tool-result-clearing";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What the session's next request is made of, for the context ring's
@@ -189,6 +190,7 @@ type Inputs = {
    */
   fallbackModel?: AIGatewayModel.Type;
   model: AIGatewayModel.Type;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
 };
@@ -339,6 +341,7 @@ async function requestPieces({
   chatId,
   fallbackModel,
   model,
+  services,
   sessionId,
   signal,
 }: Inputs): Promise<
@@ -366,6 +369,7 @@ async function requestPieces({
         );
       },
       readOnly: true,
+      services,
       sessionId,
       signal,
     });

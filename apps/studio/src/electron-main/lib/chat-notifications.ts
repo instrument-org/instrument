@@ -1,4 +1,4 @@
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 interface Shown {
   close: () => void;
@@ -79,6 +79,9 @@ export function createChatNotifications<Window>() {
         onScreen.delete(window);
       }
     },
+    /** Whether a window this holds for has the chat on screen. */
+    isOnScreen: (chat: ChatId, holds: (window: Window) => boolean) =>
+      [...onScreen].some(([window, chats]) => chats.has(chat) && holds(window)),
     windowClosed: (window: Window) => {
       onScreen.delete(window);
     },

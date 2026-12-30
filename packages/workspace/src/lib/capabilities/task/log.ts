@@ -60,7 +60,7 @@ export const taskLog = defineCapability({
     // The outline's lines are steps that happened; a working task's last line
     // is the one still happening, which no step line measures.
     const inFlight =
-      steps && isWorking(task.chatId, task.id)
+      steps && isWorking(ctx.services.workspace, task.chatId, task.id)
         ? await stepInFlight(ref)
         : undefined;
     return {

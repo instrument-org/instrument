@@ -5,6 +5,7 @@ import { handOnOpener, NO_OPENERS } from "./tab-openers";
 import {
   addPages,
   addScreen,
+  arriveAt,
   backToOpenerOf,
   closeTab,
   groupLayoutOf,
@@ -52,6 +53,9 @@ const behind = (state: WindowTabs, id: string, tab: string) =>
     after: tab,
     from: { reason: "link", tab },
   });
+/** A tab opened at the end of the strip with no reason given, as a bookmark's is. */
+const atEnd = (state: WindowTabs, id: string) =>
+  openPage(state, { group: GROUP, page: pageOf(id), select: true });
 const newTab = (state: WindowTabs, id: string) =>
   addScreen(state, {
     from: { reason: "newTab" },
@@ -98,6 +102,18 @@ describe("what comes up as a tab closes", () => {
       "a *p z",
     ],
     [
+      "one opened in front for no tab, as a bookmark is: where it was",
+      atEnd(strip("a p z", "p"), "1"),
+      "1",
+      "a *p z",
+    ],
+    [
+      "a tab that was there, brought up: where it was",
+      arriveAt(strip("a b c", "a"), "c"),
+      "c",
+      "*a b",
+    ],
+    [
       "a new tab: where it was made",
       newTab(strip("a p z", "a"), "n"),
       "n",
@@ -125,6 +141,51 @@ describe("what comes up as a tab closes", () => {
       state = closeTab(state, id);
     }
     expect(read(state)).toBe("a *p z");
+  });
+  it("works back through tabs that each opened in front of the last", () => {
+    let state = newTab(front(strip("a p z", "p"), "1", "p"), "2");
+    state = atEnd(state, "3");
+    const up: (string | undefined)[] = [];
+    for (const id of ["3", "2", "1"]) {
+      state = closeTab(state, id);
+      up.push(state.activeByGroup[GROUP]);
+    }
+    expect(up).toEqual(["2", "1", "p"]);
+  });
+  it("is where it was over another tab opened from there", () => {
+    let state = atEnd(strip("a p z", "p"), "1");
+    state = atEnd(pickTab(state, "p"), "2");
+    expect(read(closeTab(state, "2"))).toBe("a *p z 1");
+  });
+  it("works back through tabs brought up, one of them twice", () => {
+    let state = strip("a b c d", "b");
+    for (const id of ["d", "a", "b"]) {
+      state = arriveAt(state, id);
+    }
+    const up: (string | undefined)[] = [];
+    for (const id of ["b", "a"]) {
+      state = closeTab(state, id);
+      up.push(state.activeByGroup[GROUP]);
+    }
+    expect(up).toEqual(["a", "d"]);
+  });
+  it("is what a side had up, for a tab moved over it", () => {
+    let state = moveTabTo(strip("a b c d", "a"), {
+      group: GROUP,
+      id: "c",
+      side: 1,
+    });
+    state = moveTabTo(state, { group: GROUP, id: "d", side: 1 });
+    state = moveTabTo(state, {
+      group: GROUP,
+      id: "a",
+      index: 0,
+      select: true,
+      side: 1,
+    });
+    expect(read(state, 1)).toBe("*a c d");
+    state = moveTabTo(state, { group: GROUP, id: "b", select: true, side: 1 });
+    expect(read(closeTab(state, "b"))).toBe("*a c d");
   });
   it("hands a closed tab's links on to what opened it", () => {
     let state = front(strip("a p z", "p"), "1", "p");

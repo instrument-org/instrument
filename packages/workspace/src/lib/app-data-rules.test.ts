@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { execa } from "execa";
 import { Bash } from "just-bash";
 import {
@@ -32,10 +31,10 @@ import {
   seatbeltProfile,
   withNativeReach,
   launchNative,
-  mxcFilesystemPolicy,
   wrapNativeCommand,
 } from "./native-sandbox";
 import { RG_DISK_PATH } from "./ripgrep";
+import { composedPath } from "./host-path";
 import { createDuCommand } from "./shell-commands/du";
 import { execShim } from "./shell-commands/exec-shim";
 import { withAppDataLeftOut } from "./shell-commands/rg";
@@ -45,7 +44,7 @@ import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { nativeReachFor } from "./permissions/chat-rules";
 import { ruleRefusal } from "./permissions/rules-fs";
 import { reachOf, type Rules, rulesFor } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { toolFs } from "./tool-fs";
 import {
   buildBashFs,
@@ -73,6 +72,17 @@ const SHAPES = [
     name: "with the workspace in a folder the person picked",
     workspace: path.join("Documents", "Instrument"),
   },
+  // A Mac opens the folder by its name composed, which the app is told, or
+  // decomposed, which the disk stores.
+  ...(process.platform === "darwin"
+    ? [
+        {
+          appFiles: path.join("Library", "Application Support"),
+          name: "with the workspace in a folder whose accents the disk spells another way",
+          workspace: path.join("Documents", "Caf\u00E9"),
+        },
+      ]
+    : []),
 ];
 
 const settings = {
@@ -89,12 +99,10 @@ const nativeSandboxed = process.platform !== "win32";
 /** A session's handoff notes on one device, in its chat's `notes/`. */
 const NOTES = "ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
 const DELETED_CHAT = ChatIdSchema.parse("2026-10-13-deleted");
-const previous = getWorkspaceConfig();
 const sessionId = StoreId.newSessionId();
 const homes: string[] = [];
 
 afterAll(() => {
-  setWorkspaceConfig(previous);
   for (const home of homes) {
     rmSync(home, { force: true, recursive: true });
   }
@@ -142,6 +150,7 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     workspace,
     workspaceMachine,
   };
+  mkdirSync(workspace.normalize("NFD"), { recursive: true });
   for (const file of [
     `${paths.work}/notes.md`,
     `${paths.record}/attachments/a.pdf`,
@@ -157,7 +166,7 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     `${paths.homeData}/other.json`,
     `${workspace}/.instrument/workspace.json`,
     `${workspace}/.instrument/preferences.json`,
-    `${data.skillsDir}/mine/SKILL.md`,
+    `${workspace}/.instrument/skills/mine/SKILL.md`,
     `${workspace}/Skills/mine/SKILL.md`,
     `${workspace}/.instrument/apps/linear/app.json`,
     `${workspaceMachine}/keys/x`,
@@ -199,23 +208,19 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
 
 type Paths = ReturnType<typeof homeShaped>;
 
-/** The workspace config for the app laid down in `paths`. */
+/** Gives the workspace the places of the app laid down in `paths`. */
 function useApp(paths: Paths) {
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(paths.data.chatsDir),
     userDataDir: AbsolutePathSchema.parse(paths.userData),
     // A folder the person picked is where their finished work goes too,
-    // which the app says through the config. Spelled from this account's
-    // home, as every path in the config is, so the output place carries it
-    // over to the planted home the way it carries every fixed place.
-    ...(paths.pickedIn === undefined
-      ? {}
-      : {
-          outputDir: AbsolutePathSchema.parse(
-            path.join(os.homedir(), paths.pickedIn),
-          ),
-        }),
+    // which the app says through the places. Spelled from this account's
+    // home, as every one of them is, so the output place carries it over to
+    // the planted home the way it carries every fixed place.
+    outputDir:
+      paths.pickedIn === undefined
+        ? undefined
+        : AbsolutePathSchema.parse(path.join(os.homedir(), paths.pickedIn)),
     rootDir: WorkspaceDirSchema.parse(paths.workspace),
     runtimeDir: AbsolutePathSchema.parse(paths.runtime),
     tempFolders: [],
@@ -429,7 +434,7 @@ function reachTable(p: Paths) {
     [
       "where an older build hid the skills",
       "write",
-      `${p.data.skillsDir}/mine/SKILL.md`,
+      `${p.workspace}/.instrument/skills/mine/SKILL.md`,
       "never",
     ],
     [
@@ -547,7 +552,7 @@ function reachedInsideAppData(rules: Rules, paths: Paths): string[] {
 describe.each(SHAPES)("the app's data $name", (shape) => {
   const paths = homeShaped(shape.appFiles, shape.workspace);
   // Set as the cases are collected, since each builds its layout from the
-  // config then, and again before each runs.
+  // places then, and again before each runs.
   useApp(paths);
   beforeEach(() => {
     useApp(paths);
@@ -1144,7 +1149,8 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
     );
     // Each file the table names under `root` that the walk got wrong: one
     // it walked that the rules close, or one it left out that they open.
-    const walkedWrong = (walked: readonly string[], root: string) => {
+    const walkedWrong = (printed: readonly string[], root: string) => {
+      const walked = printed.map(composedPath);
       const under = files.filter(
         ({ hostPath }) =>
           path.relative(root, hostPath).split(path.sep)[0] !== "..",
@@ -1335,174 +1341,6 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
       expect(many).toEqual(two);
     });
   });
-});
-
-// Past what each native sandbox closes, a program still starts, and the
-// shell's own commands still leave every deleted chat out.
-describe("thousands of deleted chats", () => {
-  const paths = homeShaped(path.join("Library", "Application Support"));
-  useApp(paths);
-  // As long as an id can be, and with nothing alike in any two.
-  const deleted = Array.from({ length: 2000 }, (_, i) =>
-    ChatIdSchema.parse(
-      createHash("sha256").update(String(i)).digest("hex").slice(0, 63),
-    ),
-  );
-  const { chatsDir } = paths.data;
-  const said = (chat: string) => path.join(chatsDir, chat, "said.txt");
-  const [last, first] = [deleted[0], deleted.at(-1)].map(String);
-  for (const chat of deleted) {
-    for (const dir of [chatsDir, paths.workFolders]) {
-      mkdirSync(path.join(dir, chat));
-    }
-  }
-  const listed = path.basename(paths.otherRecord);
-  for (const chat of [last, first, listed].map(String)) {
-    writeFileSync(said(chat), "needle\n");
-  }
-  handDeletedChats(deleted);
-  const layout = layoutUnder(paths, {});
-  const reach = nativeReachFor(layout.rules, layout);
-  handDeletedChats([DELETED_CHAT]);
-  const listedChats = [DELETED_CHAT, "2026-10-13-chat", listed].toSorted();
-
-  it.runIf(seatbeltAvailable())(
-    "a program starts, closed to the ones deleted last",
-    async () => {
-      const cases = [
-        ["reads a listed chat's", `cat '${said(listed)}'`, 0],
-        ["refuses the last deleted", `cat '${said(String(last))}'`, 1],
-        [
-          "reads the one deleted before all of them",
-          `cat '${said(String(first))}'`,
-          0,
-        ],
-      ] as const;
-      expect(await nativeExits(reach, cases)).toEqual(expectedExits(cases));
-    },
-  );
-
-  // bubblewrap refuses more than 9,000, the program's own among them.
-  it.runIf(nativeSandboxed)("bubblewrap's arguments leave room", () => {
-    const args = bwrapArgs(reach);
-    expect(args.length).toBeLessThan(3000);
-    expect(args).toContain(path.join(chatsDir, String(last)));
-    expect(args).not.toContain(path.join(chatsDir, String(first)));
-  });
-
-  it("Windows' policy names the ones deleted last", () => {
-    const { deniedPaths } = mxcFilesystemPolicy(reach);
-    expect(deniedPaths.length).toBeLessThan(400);
-    expect(deniedPaths).toContain(path.join(chatsDir, String(last)));
-    expect(deniedPaths).not.toContain(path.join(chatsDir, String(first)));
-  });
-
-  it("the shell lists, finds and reads none of them", async () => {
-    const bash = new Bash({
-      customCommands: [createDuCommand({ layout })],
-      cwd: layout.chat.shellRoot,
-      fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
-    });
-    const run = async (script: string) => {
-      const { stderr, stdout } = await bash.exec(
-        `cd '${shellPath(chatsDir)}' && ${script}`,
-      );
-      expect(stderr).toBe("");
-      return stdout.trim().split("\n").toSorted();
-    };
-    expect(await run("ls")).toEqual(listedChats);
-    expect(await run(`ls '${shellPath(paths.workFolders)}'`)).toEqual(
-      listedChats,
-    );
-    expect(await run("cat */said.txt")).toEqual(["needle"]);
-    expect(await run("grep -rl needle .")).toEqual([`${listed}/said.txt`]);
-    expect(
-      (await run("du .")).filter((line) => line.includes(String(last))),
-    ).toEqual([]);
-    const { stdout } = await bash.exec(
-      `cat '${shellPath(said(String(first)))}'`,
-    );
-    expect(stdout).toBe("");
-  });
-
-  const searches = [
-    { cwd: chatsDir, name: "standing in every chat's folder", search: [] },
-    { cwd: paths.work, name: "naming it", search: [chatsDir] },
-    {
-      cwd: paths.work,
-      name: "naming a folder around it",
-      search: [paths.home],
-    },
-    {
-      cwd: path.join(chatsDir, String(first)),
-      inDeleted: true,
-      name: "standing in one of them",
-      search: [],
-    },
-  ];
-  const globbed = (search: string[], cwd: string, sandboxed: boolean) => {
-    const searched = withAppDataLeftOut(
-      ["-uuu", "-l", "needle", ...search],
-      layout,
-      cwd,
-      { sandboxed },
-    );
-    if ("error" in searched) {
-      throw new Error(searched.error);
-    }
-    return ["--no-config", "--path-separator=/", ...searched.args];
-  };
-
-  // A Windows command line has room for the names of the ones deleted last
-  // only (`DELETED_CHATS_TOGETHER` in `rg.ts`).
-  const searched = (
-    process.platform === "win32" ? [String(first), listed] : [listed]
-  )
-    .map(said)
-    .toSorted();
-  it.each(searches)(
-    "rg searches past them, $name",
-    async ({ cwd, inDeleted, search }) => {
-      const { stderr, stdout } = await execa(
-        RG_DISK_PATH,
-        globbed(search, cwd, false),
-        { cwd, reject: false, stdin: "ignore" },
-      );
-      expect(stderr).toMatch(inDeleted ? /^rg: No files were searched/ : /^$/);
-      expect(
-        stdout
-          .split("\n")
-          .filter(Boolean)
-          .map((found) => path.resolve(cwd, found))
-          .toSorted(),
-      ).toEqual(inDeleted ? [] : searched);
-    },
-  );
-
-  // Every one it met would fail the search with exit 2, and it stops at the
-  // app's own folder on the way down from the home folder.
-  it.runIf(seatbeltAvailable() || bwrapAvailable())(
-    "rg held by the sandbox meets none of them, and names them only where it would",
-    async () => {
-      const spawned = wrapNativeCommand(
-        RG_DISK_PATH,
-        globbed([], chatsDir, true),
-        reach,
-      );
-      const { exitCode, stdout } = await execa(
-        spawned.file,
-        launchNative(spawned, { env: {} }).args,
-        { cwd: chatsDir, reject: false, stdin: "ignore" },
-      );
-      expect({ exitCode, stdout }).toEqual({
-        exitCode: 0,
-        stdout: `${listed}/said.txt`,
-      });
-      expect(globbed([paths.home], paths.work, true).join(" ")).not.toContain(
-        String(last),
-      );
-    },
-  );
 });
 
 describe("the app's own data in a temp folder, which a link leads to", () => {

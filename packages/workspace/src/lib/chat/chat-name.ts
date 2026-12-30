@@ -3,10 +3,12 @@ import { ok, type Result } from "neverthrow";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type WorkspaceConfig } from "../../types";
+import { type ModelAccess } from "../model-access/model-access";
 import { cappedTitle, numberedName, safeName } from "../folder-name";
 import { generateTitleFromUserMessage } from "../generate-title-from-user-message";
 import { listChats } from "./chats";
+import { report } from "../reporter";
+import { type Workspace } from "../workspace";
 
 /**
  * How many of the person's other chats the titler sees: enough to cover what
@@ -35,8 +37,11 @@ export interface NamesBeside {
  * The names a chat's title has to stand apart from: every other chat's
  * title, archived ones included, since a search still finds them by it.
  */
-export async function namesBeside(chatId: ChatId): Promise<NamesBeside> {
-  const others = (await listChats()).filter(
+export async function namesBeside(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<NamesBeside> {
+  const others = (await listChats(workspace)).filter(
     (chat) => chat.id !== chatId && chat.titled,
   );
   const recent = others
@@ -110,7 +115,8 @@ export async function nameChat({
   message,
   model,
   reply,
-  workspaceConfig,
+  models,
+  workspace,
 }: {
   chatId: ChatId;
   currentTitle?: string;
@@ -118,13 +124,14 @@ export async function nameChat({
   message: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
   reply?: string;
-  workspaceConfig: WorkspaceConfig;
+  models: ModelAccess;
+  workspace: Workspace;
 }): Promise<Result<string, { message: string; originalError: unknown }>> {
   // A list that cannot be read leaves the chat named as if it were alone,
   // with nothing to tell it apart from and no name taken.
-  const { recent, taken } = await namesBeside(chatId).catch(
+  const { recent, taken } = await namesBeside(workspace, chatId).catch(
     (error: unknown): NamesBeside => {
-      workspaceConfig.captureException(error);
+      report(error);
       return { recent: [], taken: new Set() };
     },
   );
@@ -139,7 +146,7 @@ export async function nameChat({
         otherTitles: recent,
         ...(rejected === undefined ? {} : { rejected }),
         ...(reply === undefined ? {} : { reply }),
-        workspaceConfig,
+        models,
       }),
     taken,
   });

@@ -616,6 +616,29 @@ describe("a message written with its parts", () => {
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
   });
 
+  it("leaves the messages it takes the place of where it could not be stored", async () => {
+    const { service } = records;
+    await sent(service, 1, 2);
+    failNextAppend(LOG);
+
+    await expect(
+      service.appendMessageWithParts(
+        CHAT,
+        { ...userMessage(SESSION, messageId(3), at(3)), parts: [] },
+        { edited: messageId(1), messages: [messageId(1), messageId(2)] },
+      ),
+    ).rejects.toThrow("No space left");
+    expect(ids((await read()).messages)).toEqual([messageId(1), messageId(2)]);
+
+    await service.appendMessageWithParts(
+      CHAT,
+      { ...userMessage(SESSION, messageId(3), at(3)), parts: [] },
+      { edited: messageId(1), messages: [messageId(1), messageId(2)] },
+    );
+    expect(ids((await read()).messages)).toEqual([messageId(3)]);
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
   it("is refused whole where a part of it would not read back", async () => {
     const { service } = records;
 

@@ -1,0 +1,17 @@
+{
+  "slug": "healthcare-gov",
+  "name": "HealthCare.gov",
+  "tagline": "Marketplace plans and applications.",
+  "benefit": "review your marketplace plan and application",
+  "description": "The US health insurance marketplace's account: applications, plans and enrollment, income and household details, and Form 1095-A. Some states run a marketplace of their own instead. Reached on the web: the user signs in to healthcare.gov in Instrument's browser.",
+  "domain": "healthcare.gov",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.healthcare.gov",
+  "signIn": "https://www.healthcare.gov/login",
+  "category": "health",
+  "aliases": ["obamacare", "aca marketplace"],
+  "tier": "listed",
+  "rank": 50,
+  "examples": ["Which plan am I enrolled in?", "Where is my Form 1095-A?"]
+}

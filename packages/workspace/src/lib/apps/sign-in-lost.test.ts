@@ -11,19 +11,20 @@ import {
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type WorkspaceAppsConfig } from "../../types";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { recordConnection } from "./connection";
 import { type AppManifest, AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { withAppMcpClient } from "./mcp/run";
-import { SignInAgainError } from "./mcp/tool-auth";
+import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
+import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { appsStore, loadApp, writeApp } from "./store";
 
 vi.mock("./mcp/run", () => ({ withAppMcpClient: vi.fn() }));
 
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const oauthMcp: AppManifest = {
   auth: { kind: "oauth" },
@@ -37,24 +38,8 @@ const keyedMcp: AppManifest = {
   url: "https://mcp.example.com/mcp",
 };
 
-function emptyOAuthStore(): McpOAuthStore {
-  return {
-    clearClientInformation: () => Promise.resolve(),
-    clearTokens: () => Promise.resolve(),
-    clearTransient: () => Promise.resolve(),
-    getClientInformation: () => Promise.resolve(undefined),
-    getCodeVerifier: () => Promise.resolve(undefined),
-    getState: () => Promise.resolve(undefined),
-    getTokens: () => Promise.resolve(undefined),
-    saveClientInformation: () => Promise.resolve(),
-    saveCodeVerifier: () => Promise.resolve(),
-    saveState: () => Promise.resolve(),
-    saveTokens: () => Promise.resolve(),
-  };
-}
-
-function useApps(apps: WorkspaceAppsConfig) {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+function useApps(given: WorkspaceAppsConfig) {
+  apps = given;
 }
 
 async function writeConnectedApp(slug: string, manifest: AppManifest) {
@@ -65,7 +50,7 @@ async function writeConnectedApp(slug: string, manifest: AppManifest) {
     slug: AppSlugSchema.parse(slug),
   });
   const app = await loadApp(slug);
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     connectedAt: 1000,
     manifestHash: app._unsafeUnwrap().manifestHash,
     status: "connected",
@@ -75,18 +60,12 @@ async function writeConnectedApp(slug: string, manifest: AppManifest) {
 beforeEach(() => {
   useApps({
     ...createMemoryAppsConfig(),
-    oauth: {
-      redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      store: emptyOAuthStore(),
-    },
+    oauth: memoryOAuth(),
   });
 });
 
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
   vi.mocked(withAppMcpClient).mockReset();
 });
 
@@ -113,11 +92,9 @@ describe("noteSignInLost", () => {
   it("moves a connected app to needing its sign-in and keeps when it connected", async () => {
     await writeConnectedApp("notion", oauthMcp);
 
-    await noteSignInLost("notion");
+    await noteSignInLost(apps, "notion", watchSignIn("notion"));
 
-    expect(
-      await getWorkspaceConfig().apps.connections.get("notion"),
-    ).toMatchObject({
+    expect(await apps.connections.get("notion")).toMatchObject({
       connectedAt: 1000,
       manifestHash: undefined,
       status: "needs-sign-in",
@@ -125,13 +102,11 @@ describe("noteSignInLost", () => {
   });
 
   it("leaves an app that was never connected as it stands", async () => {
-    await recordConnection("notion", { status: "declined" });
+    await recordConnection(apps, "notion", { status: "declined" });
 
-    await noteSignInLost("notion");
+    await noteSignInLost(apps, "notion", watchSignIn("notion"));
 
-    expect(
-      await getWorkspaceConfig().apps.connections.get("notion"),
-    ).toMatchObject({
+    expect(await apps.connections.get("notion")).toMatchObject({
       status: "declined",
     });
   });
@@ -156,10 +131,10 @@ describe("checkAppSignIns", () => {
       ),
     );
 
-    const lost = await checkAppSignIns({});
+    const lost = await checkAppSignIns({ apps });
 
     expect(lost).toEqual([{ slug: "refused", why: "no-sign-in" }]);
-    const connections = await getWorkspaceConfig().apps.connections.list();
+    const connections = await apps.connections.list();
     expect(connections["refused"]?.status).toBe("needs-sign-in");
     expect(connections["unreachable"]?.status).toBe("connected");
     expect(connections["keyed"]?.status).toBe("connected");
@@ -167,6 +142,29 @@ describe("checkAppSignIns", () => {
     expect(
       vi.mocked(withAppMcpClient).mock.calls.map(([call]) => call.slug),
     ).toEqual(["refused", "unreachable"]);
+  });
+
+  it("asks nobody and marks nobody while what is stored for the apps can't be read", async () => {
+    await writeConnectedApp("refused", oauthMcp);
+    vi.spyOn(apps, "storedFor").mockRejectedValue(new Error("EBUSY"));
+
+    await expect(checkAppSignIns({ apps })).rejects.toThrow("EBUSY");
+
+    expect(withAppMcpClient).not.toHaveBeenCalled();
+    expect((await apps.connections.get("refused"))?.status).toBe("connected");
+  });
+
+  it("leaves an app signed in again while the service refused the sign-in before", async () => {
+    await writeConnectedApp("refused", oauthMcp);
+    vi.mocked(withAppMcpClient).mockImplementationOnce(() => {
+      noteSignInReplaced("refused");
+      return Promise.resolve(
+        err({ message: "refused", reason: "unauthorized" as const }),
+      );
+    });
+
+    expect(await checkAppSignIns({ apps })).toEqual([]);
+    expect((await apps.connections.get("refused"))?.status).toBe("connected");
   });
 
   it("finds a further connection's lapsed sign-in, and publishes it as its own", async () => {
@@ -181,16 +179,16 @@ describe("checkAppSignIns", () => {
         url: "https://app.asana.com/api/1.0",
       },
     });
-    await recordConnection("asana.api", {
+    await recordConnection(apps, "asana.api", {
       manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
       status: "connected",
     });
 
     // Its tokens are gone (`emptyOAuthStore`), so nothing is asked.
-    expect(await checkAppSignIns({})).toEqual([
+    expect(await checkAppSignIns({ apps })).toEqual([
       { slug: "asana.api", why: "no-sign-in" },
     ]);
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     const connections = await apps.connections.list();
     expect(connections["asana.api"]?.status).toBe("needs-sign-in");
     expect(connections["asana"]?.status).toBe("connected");

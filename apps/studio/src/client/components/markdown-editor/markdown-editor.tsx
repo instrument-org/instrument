@@ -566,7 +566,7 @@ function LiveDocument({
         </div>
       </div>
       {(offscreen || status === "error") && (
-        <div className="pointer-events-none sticky bottom-4 flex flex-wrap justify-center gap-2">
+        <div className="pointer-events-none sticky bottom-7 flex flex-wrap justify-center gap-2">
           {status === "error" && (
             <SaveFailedPill
               onRetry={() => {

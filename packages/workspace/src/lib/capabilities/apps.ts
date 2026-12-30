@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
@@ -5,11 +6,11 @@ import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
-import { isConnected, readConnection } from "../apps/connection";
+import { isConnected } from "../apps/connection";
 import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
+import { bundledMacApp } from "../apps/bundled-mac-app";
 import {
-  bundledMacApp,
   callNeedsAutomation,
   connectionsAsMacosSays,
   toolOnlyControlsApp,
@@ -20,6 +21,7 @@ import {
 } from "../apps/mac-app";
 import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
+import { appClosedInSettings } from "../permissions/apps";
 import { macosAppCard } from "../permissions/macos";
 import {
   keyAddress,
@@ -27,6 +29,7 @@ import {
   redactorFor,
   requireAppKeys,
 } from "../apps/credential-origin";
+import { KeyFileError } from "../model-access/key-store";
 import {
   anyAppGuideHandedOver,
   appGuideHandedOver,
@@ -65,6 +68,7 @@ import {
   noteSignInLost,
   signInLost,
 } from "../apps/sign-in-lost";
+import { watchSignIn } from "../apps/sign-in-watch";
 import { bearerKey, type PlacedKey } from "../apps/keys";
 import {
   type AppRequestBody,
@@ -100,7 +104,6 @@ import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
 import { truncateMiddle } from "../truncate-buffer";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   accountCalled,
   APP_COMMAND,
@@ -228,6 +231,7 @@ async function xAppFor(
 
 /** The connection a call goes by, connected, or the refusal that says what to do instead. */
 async function connectedApp(
+  apps: WorkspaceAppsConfig,
   slug: string,
   reach: Reach,
   role: Role,
@@ -237,7 +241,7 @@ async function connectedApp(
   if (x !== undefined) {
     return x;
   }
-  const app = await reachFor(slug, reach === "api" ? "api" : "tools", {
+  const app = await reachFor(apps, slug, reach === "api" ? "api" : "tools", {
     role,
     url,
   });
@@ -245,22 +249,24 @@ async function connectedApp(
 }
 
 async function connectedAppGate(
+  apps: WorkspaceAppsConfig,
   slug: string,
   reach: Reach,
   role: Role,
 ): Promise<Gate> {
-  const app = await connectedApp(slug, reach, role);
+  const app = await connectedApp(apps, slug, reach, role);
   return "kind" in app ? app : { kind: "allowed" };
 }
 
 /** The app `run` works with, once its gate has let the call through. */
 async function gatedApp(
+  apps: WorkspaceAppsConfig,
   slug: string,
   reach: Reach,
   role: Role,
   url?: string,
 ): Promise<AppInfo> {
-  const app = await connectedApp(slug, reach, role, url);
+  const app = await connectedApp(apps, slug, reach, role, url);
   if ("kind" in app) {
     throw new CapabilityFailure(app.message, "refused");
   }
@@ -388,9 +394,10 @@ async function serverGuidance(
     return noted;
   }
   try {
-    const keys = await requireAppKeys(app.slug, manifest);
+    const keys = await requireAppKeys(ctx.services.apps, app.slug, manifest);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps: ctx.services.apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -442,7 +449,7 @@ async function mcpGuideGate(
   if (parts.length === 0) {
     return { kind: "allowed" };
   }
-  const beside = await besideGuide(app, ctx.role);
+  const beside = await besideGuide(ctx.services.apps, app, ctx.role);
   const text = `${partsText(parts)}\n${beside}`.trimEnd();
   // What is shown beside an answer is shown whole, so a guide too long to
   // print whole stops the call and is cut as any output is.
@@ -455,9 +462,13 @@ async function mcpGuideGate(
 }
 
 /** What follows an app's guide where it is handed over: the addresses its key goes to, and what else reaches the service. */
-async function besideGuide(app: AppInfo, role: Role): Promise<string> {
-  const ways = await otherWays(app, role);
-  return `${await addressesOf(app)}${ways === undefined ? "" : `\n${ways}`}`;
+async function besideGuide(
+  apps: WorkspaceAppsConfig,
+  app: AppInfo,
+  role: Role,
+): Promise<string> {
+  const ways = await otherWays(apps, app, role);
+  return `${await addressesOf(apps, app)}${ways === undefined ? "" : `\n${ways}`}`;
 }
 
 /**
@@ -468,12 +479,13 @@ async function besideGuide(app: AppInfo, role: Role): Promise<string> {
  * failure, or for the chat where the failure says more.
  */
 async function needsUserAgain(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   role: Role,
   failure: { cause?: unknown; reason?: string },
 ): Promise<CapabilityFailure | undefined> {
   if (signInLost(app.manifest, failure)) {
-    return new CapabilityFailure(await reachLost(app, role), "refused");
+    return new CapabilityFailure(await reachLost(apps, app, role), "refused");
   }
   if (role === "chat") {
     return undefined;
@@ -496,14 +508,15 @@ async function needsUserAgain(
 
 /** The keys a call sends; in a task, a missing or moved key is the chat's to ask for. */
 async function keysFor(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppInfo["manifest"],
   role: Role,
 ): Promise<PlacedKey[]> {
   try {
-    return await requireAppKeys(slug, manifest);
+    return await requireAppKeys(apps, slug, manifest);
   } catch (error) {
-    if (role === "chat") {
+    if (role === "chat" || error instanceof KeyFileError) {
       throw error;
     }
     throw new CapabilityFailure(
@@ -574,12 +587,12 @@ async function callGate(
   }: { app: string; args: Record<string, unknown>; tool: string },
   ctx: CapabilityContext,
 ): Promise<Gate> {
-  const app = await connectedApp(slug, "tools", ctx.role);
+  const app = await connectedApp(ctx.services.apps, slug, "tools", ctx.role);
   if ("kind" in app) {
     return app;
   }
   if (isXApp(app.manifest)) {
-    if (!grokPlanSignedIn()) {
+    if (!grokPlanSignedIn(ctx.services.models)) {
       console.warn(`App call refused: ${app.slug} (no Grok plan)`);
       // The chat's next ask for X asks for the plan.
       noteGrokPlanRefused(ctx.chatId);
@@ -588,6 +601,10 @@ async function callGate(
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
+  const closed = macApp && (await appClosedInSettings(macApp));
+  if (closed !== undefined) {
+    return { kind: "refused", message: closed };
+  }
   const card =
     macApp && toolReachesApp(macApp, tool)
       ? ((toolOnlyControlsApp(macApp, tool)
@@ -763,7 +780,9 @@ export const appsCall = defineCapability({
   // as JSON, else the text itself.
   output: z.json(),
   async run({ app: slug, args, no_wait, tool }, ctx) {
-    const app = await gatedApp(slug, "tools", ctx.role);
+    const { apps } = ctx.services;
+
+    const app = await gatedApp(apps, slug, "tools", ctx.role);
     if (isXApp(app.manifest)) {
       return runXTool(app, tool, args, ctx);
     }
@@ -790,8 +809,9 @@ export const appsCall = defineCapability({
             );
           })
       : args;
-    const keys = await keysFor(app.slug, manifest, ctx.role);
-    const redact = await redactorFor(app.slug, manifest, keys);
+    const isStill = watchSignIn(app.slug);
+    const keys = await keysFor(apps, app.slug, manifest, ctx.role);
+    const redact = await redactorFor(apps, app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
     const kept: FileAnswer[] = [];
     const keepFile = async (file: AnswerFile) => {
@@ -804,6 +824,7 @@ export const appsCall = defineCapability({
       // Counted from here, so waiting in line takes none of it.
       const signal = withTimeout(ctx.signal, timeoutMs);
       return withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -865,16 +886,17 @@ export const appsCall = defineCapability({
           `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
         );
       }
-      await noteIfSignInLost(app.slug, manifest, result.error);
-      const again = await needsUserAgain(app, ctx.role, result.error);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
+      const again = await needsUserAgain(apps, app, ctx.role, result.error);
       if (again !== undefined) {
         throw again;
       }
       const next: Partial<Record<typeof result.error.reason, string>> = {
-        forbidden: ` A 403 usually means the account lacks a permission, scope or plan on the service's side, which signing in again does not change; ${ctx.role === "chat" ? `tell the user what the server said. Some servers send it for a bad key too: \`${APP_COMMAND.name} test ${app.slug}\` checks the key.` : "say in your report what the server said."}`,
+        forbidden: ` A 403 usually means the account lacks a permission, scope or plan on the service's side, which signing in again does not change; ${ctx.role === "chat" ? `only the user can change it there. Some servers send it for a bad key too: \`${APP_COMMAND.name} test ${app.slug}\` checks the key.` : "say in your report what the server said."}`,
         unauthorized: ` Run \`${APP_COMMAND.name} test ${app.slug}\`; if the key is refused there too, ask for it again with ${TOOL_NAMES.connectApp}.`,
       };
       const undone = await stepUndoneAfterFailedCall(
+        apps,
         app.slug,
         ctx.signal,
         result.error.reason,
@@ -919,7 +941,7 @@ export const appsCall = defineCapability({
       );
       const undone = argumentProblem
         ? undefined
-        : await stepUndoneAfterFailedCall(app.slug, ctx.signal);
+        : await stepUndoneAfterFailedCall(apps, app.slug, ctx.signal);
       throw new CapabilityFailure(
         `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
@@ -1019,7 +1041,8 @@ function noteMarkedTools(
 }
 
 export const appsTools = defineCapability({
-  gate: ({ app }, ctx) => connectedAppGate(app, "tools", ctx.role),
+  gate: ({ app }, ctx) =>
+    connectedAppGate(ctx.services.apps, app, "tools", ctx.role),
   input: z.object({
     app: AppField,
     tool: z.string().optional().meta({
@@ -1029,7 +1052,9 @@ export const appsTools = defineCapability({
   name: "apps.tools",
   output: ToolsListingSchema,
   async run({ app: slug, tool: only }, ctx) {
-    const app = await gatedApp(slug, "tools", ctx.role);
+    const { apps } = ctx.services;
+
+    const app = await gatedApp(apps, slug, "tools", ctx.role);
     if (isXApp(app.manifest)) {
       return xToolsListing(app, only, ctx);
     }
@@ -1040,10 +1065,12 @@ export const appsTools = defineCapability({
         "refused",
       );
     }
-    const keys = await keysFor(app.slug, manifest, ctx.role);
-    const redact = await redactorFor(app.slug, manifest, keys);
+    const isStill = watchSignIn(app.slug);
+    const keys = await keysFor(apps, app.slug, manifest, ctx.role);
+    const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1057,9 +1084,9 @@ export const appsTools = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
-        (await needsUserAgain(app, ctx.role, result.error)) ??
+        (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1075,11 +1102,8 @@ export const appsTools = defineCapability({
               redact,
             )
           : undefined;
-      const others = await otherWays(app, ctx.role);
-      const unnamed = accountUnnamed(
-        app,
-        await getWorkspaceConfig().apps.connections.get(app.slug),
-      );
+      const others = await otherWays(apps, app, ctx.role);
+      const unnamed = accountUnnamed(app, await apps.connections.get(app.slug));
       return {
         app: app.slug,
         ...(guide !== undefined && { guide }),
@@ -1310,7 +1334,7 @@ async function apiReadings(
       parts.forEach((part) => read.add(part.app));
       readings.push({
         app: app.slug,
-        beside: await besideGuide(app, ctx.role),
+        beside: await besideGuide(ctx.services.apps, app, ctx.role),
         parts,
       });
     }
@@ -1323,13 +1347,15 @@ async function apiReadings(
  * script stopped on one app's guide: a script that uses several reads them all
  * at the first stop rather than one per rerun.
  */
-async function otherApis(slug: string): Promise<AppInfo[]> {
-  const config = getWorkspaceConfig();
-  const [{ apps }, connections] = await Promise.all([
+async function otherApis(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+): Promise<AppInfo[]> {
+  const [{ apps: present }, connections] = await Promise.all([
     listApps(),
-    config.apps.connections.list(),
+    apps.connections.list(),
   ]);
-  return (await withWays(apps)).filter(
+  return (await withWays(present)).filter(
     (app) =>
       app.slug !== slug &&
       app.manifest.type === "api" &&
@@ -1339,7 +1365,13 @@ async function otherApis(slug: string): Promise<AppInfo[]> {
 
 export const appsRequest = defineCapability({
   async gate({ app: slug, path: to }, ctx: CapabilityContext): Promise<Gate> {
-    const app = await connectedApp(slug, "api", ctx.role, to);
+    const app = await connectedApp(
+      ctx.services.apps,
+      slug,
+      "api",
+      ctx.role,
+      to,
+    );
     if ("kind" in app) {
       return app;
     }
@@ -1360,7 +1392,12 @@ export const appsRequest = defineCapability({
     }
     return {
       guides: await apiReadings(
-        [app, ...(ctx.surface === "script" ? await otherApis(app.slug) : [])],
+        [
+          app,
+          ...(ctx.surface === "script"
+            ? await otherApis(ctx.services.apps, app.slug)
+            : []),
+        ],
         ctx,
       ),
       kind: "read-first",
@@ -1430,7 +1467,9 @@ export const appsRequest = defineCapability({
     };
   },
   async run({ app: slug, method, no_wait, params, path: to, ...sent }, ctx) {
-    const app = await gatedApp(slug, "api", ctx.role, to);
+    const { apps } = ctx.services;
+
+    const app = await gatedApp(apps, slug, "api", ctx.role, to);
     if (app.manifest.type !== "api") {
       throw new CapabilityFailure(
         `"${app.slug}" is not an API app.`,
@@ -1439,7 +1478,8 @@ export const appsRequest = defineCapability({
     }
     const { manifest } = app;
     const { body, headers } = await requestBody(sent, ctx);
-    const origins = await keyOrigins(app.slug, manifest);
+    const isStill = watchSignIn(app.slug);
+    const origins = await keyOrigins(apps, app.slug, manifest);
     const { keys, refused, result } = await atPaceOf(
       app,
       ctx,
@@ -1462,7 +1502,7 @@ export const appsRequest = defineCapability({
           ),
         };
         if (manifest.auth.kind !== "oauth") {
-          const stored = await keysFor(app.slug, manifest, ctx.role);
+          const stored = await keysFor(apps, app.slug, manifest, ctx.role);
           return {
             keys: stored,
             result: await performAppRequest({ ...request, keys: stored }),
@@ -1472,12 +1512,20 @@ export const appsRequest = defineCapability({
         // A signed-in API sends its access token, and the token it sent is
         // what is kept out of what the agent reads.
         const signed = await performSignedInRequest({
+          apps,
           ...request,
           slug: app.slug,
         }).catch(async (error: unknown) => {
-          await noteIfSignInLost(app.slug, manifest, { cause: error });
+          await noteIfSignInLost(
+            apps,
+            app.slug,
+            manifest,
+            { cause: error },
+            isStill,
+          );
           throw (
-            (await needsUserAgain(app, ctx.role, { cause: error })) ?? error
+            (await needsUserAgain(apps, app, ctx.role, { cause: error })) ??
+            error
           );
         });
         // A 401 after the refresh is the service refusing the sign-in it was
@@ -1485,7 +1533,7 @@ export const appsRequest = defineCapability({
         const turnedAway =
           signed.result.isOk() && signed.result.value.status === 401;
         if (turnedAway) {
-          await noteSignInLost(app.slug);
+          await noteSignInLost(apps, app.slug, isStill);
         }
         return {
           keys: [bearerKey(signed.token)],
@@ -1511,8 +1559,9 @@ export const appsRequest = defineCapability({
           app: app.slug,
           declined:
             asked !== undefined &&
-            (await readConnection(app.slug))?.declinedHosts?.includes(asked) ===
-              true,
+            (await apps.connections.get(app.slug))?.declinedHosts?.includes(
+              asked,
+            ) === true,
           name: app.name,
           origins,
           role: ctx.role,
@@ -1565,7 +1614,7 @@ export const appsRequest = defineCapability({
     };
     if (response.status >= 400) {
       const next = refused
-        ? await reachLost(app, ctx.role)
+        ? await reachLost(apps, app, ctx.role)
         : response.status === 429
           ? TOO_MANY_HINT
           : "";
@@ -1621,7 +1670,8 @@ function responseText({ body, content_type, truncated }: Response): string {
 }
 
 export const appsResources = defineCapability({
-  gate: ({ app }, ctx) => connectedAppGate(app, "mcp", ctx.role),
+  gate: ({ app }, ctx) =>
+    connectedAppGate(ctx.services.apps, app, "mcp", ctx.role),
   input: z.object({ app: AppField }),
   name: "apps.resources",
   output: z.object({
@@ -1645,7 +1695,9 @@ export const appsResources = defineCapability({
     truncated: z.boolean(),
   }),
   async run({ app: slug }, ctx) {
-    const app = await gatedApp(slug, "mcp", ctx.role);
+    const { apps } = ctx.services;
+
+    const app = await gatedApp(apps, slug, "mcp", ctx.role);
     const { manifest } = app;
     if (!isMcpManifest(manifest)) {
       throw new CapabilityFailure(
@@ -1653,10 +1705,12 @@ export const appsResources = defineCapability({
         "refused",
       );
     }
-    const keys = await keysFor(app.slug, manifest, ctx.role);
-    const redact = await redactorFor(app.slug, manifest, keys);
+    const isStill = watchSignIn(app.slug);
+    const keys = await keysFor(apps, app.slug, manifest, ctx.role);
+    const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1670,9 +1724,9 @@ export const appsResources = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
-        (await needsUserAgain(app, ctx.role, result.error)) ??
+        (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1731,7 +1785,8 @@ export const appsResources = defineCapability({
 });
 
 export const appsRead = defineCapability({
-  gate: ({ app }, ctx) => connectedAppGate(app, "mcp", ctx.role),
+  gate: ({ app }, ctx) =>
+    connectedAppGate(ctx.services.apps, app, "mcp", ctx.role),
   input: z.object({
     app: AppField,
     uri: z
@@ -1749,7 +1804,9 @@ export const appsRead = defineCapability({
   // saved.
   output: z.string(),
   async run({ app: slug, uri }, ctx) {
-    const app = await gatedApp(slug, "mcp", ctx.role);
+    const { apps } = ctx.services;
+
+    const app = await gatedApp(apps, slug, "mcp", ctx.role);
     const { manifest } = app;
     if (!isMcpManifest(manifest)) {
       throw new CapabilityFailure(
@@ -1757,10 +1814,12 @@ export const appsRead = defineCapability({
         "refused",
       );
     }
-    const keys = await keysFor(app.slug, manifest, ctx.role);
-    const redact = await redactorFor(app.slug, manifest, keys);
+    const isStill = watchSignIn(app.slug);
+    const keys = await keysFor(apps, app.slug, manifest, ctx.role);
+    const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1774,9 +1833,9 @@ export const appsRead = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
-        (await needsUserAgain(app, ctx.role, result.error)) ??
+        (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1842,22 +1901,25 @@ export const appsList = defineCapability({
     ),
     invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   }),
-  async run() {
-    const config = getWorkspaceConfig();
+  async run(_input, { services }) {
     const [{ apps, invalid }, recorded] = await Promise.all([
       listApps(),
-      config.apps.connections.list(),
+      services.apps.connections.list(),
     ]);
     const everyWay = await withWays(apps);
     const waysOf = waysByApp(everyWay);
     const connections = await connectionsAsMacosSays(everyWay, recorded);
     const elsewhere = await connectedElsewhere(apps);
-    const looks = await accountLooks(apps);
+    const looks = await accountLooks(services.apps, apps);
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
         manifest.type === "web" &&
-        (await webSignInStanding(slug, manifest, connections[slug])) ===
-          "nothing-in-browser"
+        (await webSignInStanding(
+          services.personData,
+          slug,
+          manifest,
+          connections[slug],
+        )) === "nothing-in-browser"
           ? manifest.url
           : undefined,
       ),
@@ -1884,6 +1946,7 @@ export const appsList = defineCapability({
         status: standingWithWays(app, {
           connections,
           elsewhere,
+          models: services.models,
           noSignInAt: noSignInAt[index],
           ways: waysOf.get(app.slug) ?? [],
         }),

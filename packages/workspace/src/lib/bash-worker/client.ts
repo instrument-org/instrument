@@ -9,12 +9,13 @@ import { type BashEnvOptions, type BashRunner } from "../create-bash-env";
 import { shellProjects } from "../chat/folder-reach";
 import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
-import { appCommandGateHere } from "../apps/command-gate";
+import { appCommandGate, type AskAppCommandGate } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
 import { grantMadeFolder } from "../chat/grants";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
+import { programSearchPath } from "../program-search-path";
 import { refreshPythonBaseIfDue } from "../python-base";
 import {
   type CommandRuns,
@@ -29,14 +30,17 @@ import {
   type SubprocessTreeObserver,
   terminateSubprocessTree,
 } from "../subprocess-tree";
-import { getWorkspaceConfig } from "../workspace-config";
+import { programsWithoutSandbox } from "../native-sandbox/programs-without-sandbox";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import {
   noteMacosFolderAnswer,
   watchForMacosAsking,
 } from "../permissions/macos";
 import { raiseProtectionCard } from "../permissions/windows-protection";
 import { recordSetupTouch } from "../setup-changes";
-import { installedRoute } from "../system-proxy";
+import { installedRouteAnswer } from "../system-proxy";
+import { timeZoneStateOf } from "../workspace-host/main-state/time-zone";
 import {
   fromWireError,
   type FromWorker,
@@ -83,6 +87,8 @@ interface PendingExec {
   inContext: <R>(callback: () => R) => R;
   /** Answers what a script's `instrument` asks, for the bash call the exec is. */
   answerScript: ChannelAnswer;
+  /** Whether a program the exec starts may run yet. */
+  askAppCommandGate: AskAppCommandGate;
   /** The main-thread shell proxied commands run in, built on first use. */
   mainBash?: Promise<BashRunner>;
   mainBashFactory: () => Promise<BashRunner>;
@@ -134,11 +140,10 @@ let stopped = false;
 
 /**
  * Whether `createBashEnv` runs the interpreter in the worker: whenever the host
- * has said how to start one, unless `INSTRUMENT_BASH_WORKER=0` keeps it on this
- * thread.
+ * has said how to start one.
  */
 export function bashWorkerEnabled(): boolean {
-  return factory !== undefined && process.env.INSTRUMENT_BASH_WORKER !== "0";
+  return factory !== undefined;
 }
 
 /**
@@ -174,6 +179,7 @@ function scriptAnswer(
           : { partId: options.callPartId }),
         role,
         runBrowser: browserThrough(mainBash),
+        services: options.services,
         sessionId: options.sessionId,
       }),
     );
@@ -194,7 +200,14 @@ export function createRemoteBash(
   answerScript?: ChannelAnswer,
 ): BashRunner {
   return {
-    exec: async (command, { signal, ...execOptions }: ExecOptions = {}) => {
+    exec: async (
+      command,
+      {
+        signal,
+        spillTo,
+        ...execOptions
+      }: ExecOptions & { spillTo?: string } = {},
+    ) => {
       // Read here, where the projects store is: the worker has none.
       const projects = await shellProjects(options.chatId);
       return new Promise((resolve, reject) => {
@@ -220,6 +233,8 @@ export function createRemoteBash(
               options,
               () => (entry.mainBash ??= entry.mainBashFactory()),
             ),
+          askAppCommandGate: (name) =>
+            appCommandGate(options.services.apps, name),
           calls: new Map(),
           commandRuns: currentCommandRuns(),
           inContext: AsyncLocalStorage.snapshot(),
@@ -245,20 +260,21 @@ export function createRemoteBash(
         try {
           const chatId = resolveChat(options.chatId);
           instance.post({
-            bashEnv: omit(options, ["remainingYieldMs"]),
+            bashEnv: omit(options, ["remainingYieldMs", "services"]),
             command,
             config: {
-              ...pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
-              schedulesChats:
-                getWorkspaceConfig().mayScheduleChats?.() === true,
+              ...pick(workspacePlaces(), WORKER_CONFIG_KEYS),
+              programsWithoutSandbox: programsWithoutSandbox() ?? "not read",
             },
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
             deletedChats: deletedChats(),
-            path: process.env.PATH,
+            path: programSearchPath(),
             projects,
+            ...(spillTo !== undefined && { spillTo }),
             stream: sink !== undefined,
+            timeZone: timeZoneStateOf().timeZone,
             type: "exec",
           });
         } catch (error) {
@@ -298,10 +314,10 @@ export function setBashWorkerFactory(next: BashWorkerFactory): void {
 
 /**
  * Starts the worker ahead of the first command when it is enabled, so its
- * module load happens while the app boots rather than in front of a tool call.
+ * module load happens in the background rather than in front of a tool call.
  */
 export function warmBashWorker(): void {
-  if (bashWorkerEnabled()) {
+  if (bashWorkerEnabled() && !stopped) {
     getInstance();
   }
 }
@@ -402,7 +418,7 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "capture-exception": {
-      getWorkspaceConfig().captureException(
+      report(
         new ForwardedException(message.error, "bash-worker"),
         message.context,
       );
@@ -415,7 +431,7 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
         entry.sinkDone = entry.sinkDone
           .then(() => sink(message.text))
           .catch((error: unknown) => {
-            getWorkspaceConfig().captureException(error);
+            report(error);
           });
       }
       // Acknowledged once delivered, which is what holds a chatty process
@@ -433,7 +449,9 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "ran": {
-      instance.pending.get(message.id)?.commandRuns?.setRemote(message.rows);
+      instance.pending
+        .get(message.id)
+        ?.commandRuns?.setRemote(message.rows, message.usedPaths);
       return;
     }
     case "result": {
@@ -539,9 +557,10 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "app-command": {
-      const gate = await appCommandGateHere(message.name).catch(
-        () => undefined,
-      );
+      const gate = await instance.pending
+        .get(message.id)
+        ?.askAppCommandGate(message.name)
+        .catch(() => undefined);
       instance.post({
         ...(gate !== undefined && { gate }),
         requestId: message.requestId,
@@ -550,9 +569,12 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "proxy-route": {
+      const route = await installedRouteAnswer(message.origin).catch(
+        () => undefined,
+      );
       instance.post({
+        ...(route !== undefined && { route }),
         requestId: message.requestId,
-        route: await installedRoute(message.origin),
         type: "proxy-route-result",
       });
       return;
@@ -589,7 +611,7 @@ function retire(instance: WorkerInstance, error: Error) {
   if (instance.retired) {
     return;
   }
-  getWorkspaceConfig().captureException(error);
+  report(error);
   settleOwed(instance, error);
 }
 

@@ -1,6 +1,8 @@
+import { isPersonPresent } from "@/client/lib/person-present";
 import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
+import { useAddToChatBeside } from "@/client/components/window/use-add-to-chat-beside";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
@@ -9,6 +11,8 @@ import { SoftKey } from "@/client/components/soft-key";
 import { FileMark } from "@/client/components/window/file-mark";
 import {
   getComputerThumbnailUrl,
+  isShownAsPng,
+  pngUrlOf,
   versionOfComputerFileUrl,
 } from "@/client/lib/computer-file-url";
 import {
@@ -24,7 +28,12 @@ import {
   LazySqliteViewer,
   LazyXlsxViewer,
 } from "@/client/lib/document-viewers";
-import { copyFile, downloadFile } from "@/client/lib/file-actions";
+import {
+  copyFile,
+  copyFileText,
+  downloadFile,
+  hasTextToCopy,
+} from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
@@ -86,7 +95,7 @@ import {
   ViewerToolbarSpacer,
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ShownFileMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
@@ -116,10 +125,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import {
-  contextMenuComponents,
-  dropdownMenuComponents,
-} from "./ui/menu-components";
+import { dropdownMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 // The editor and everything under it (Milkdown, CodeMirror's languages) load
@@ -384,20 +390,6 @@ interface ViewerContext {
   wrapLines: boolean;
 }
 
-/**
- * Whether a person is here for media opening now: a focused window they have
- * clicked or typed in since it loaded, which the browser's sticky user
- * activation tells. A file restored at launch or by a reload, or one opened
- * while they are in another app, waits for a press.
- */
-function isPersonPresent() {
-  return (
-    document.hasFocus() &&
-    "userActivation" in navigator &&
-    navigator.userActivation.hasBeenActive
-  );
-}
-
 // The player (Video.js and its skin) loads the first time a video or a sound
 // is opened, not with the viewer.
 const VideoPlayer = lazy(() =>
@@ -504,7 +496,7 @@ function MediaViewer({
  * viewers deliberately do not, and it is worth saying why, because supplying
  * one looks like an improvement until you use it: our menu suppresses the
  * native one, so right-clicking a selection loses Copy and Look Up and offers
- * Open With and Save As in their place -- actions about the file, presented as
+ * Open With and Save a Copy in their place -- actions about the file, presented as
  * though they were about the text just highlighted. That is worse than a menu
  * with less in it. Formats whose selection the browser cannot see keep a
  * keyboard copy binding inside their own viewer instead.
@@ -623,17 +615,14 @@ const VIEWERS = {
       ) : (
         <ContextMenu>
           <ContextMenuTrigger className="size-full">
-            <ImageViewer
+            <PictureFileViewer
               file={file}
               key={file.hostPath}
               onError={onImageError}
             />
           </ContextMenuTrigger>
           <ContextMenuContent>
-            <FileActionsMenuItems
-              file={file}
-              menuComponents={contextMenuComponents}
-            />
+            <ShownFileMenuItems file={file} />
           </ContextMenuContent>
         </ContextMenu>
       ),
@@ -710,12 +699,19 @@ const VIEWERS = {
           {fallback}
         </div>
       ) : (
-        <ImageViewer
-          file={file}
-          key={file.hostPath}
-          onError={onImageError}
-          previewUrl={previewUrl}
-        />
+        <ContextMenu>
+          <ContextMenuTrigger className="size-full">
+            <ImageViewer
+              file={file}
+              key={file.hostPath}
+              onError={onImageError}
+              previewUrl={previewUrl}
+            />
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ShownFileMenuItems file={file} />
+          </ContextMenuContent>
+        </ContextMenu>
       );
     },
     scrolls: "container",
@@ -772,10 +768,7 @@ const VIEWERS = {
           />
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <FileActionsMenuItems
-            file={context.file}
-            menuComponents={contextMenuComponents}
-          />
+          <ShownFileMenuItems file={context.file} />
         </ContextMenuContent>
       </ContextMenu>
     ),
@@ -1016,14 +1009,19 @@ export function FileViewer({
       setRowsUp((count) => count - 1);
     };
   };
-  // In a row of its own the file's apps are in the menu, its usual app
-  // first; the viewer's own head keeps the split button.
   const isInRow = actionsInto !== undefined;
-  const openControl = useFileOpenControl(file, {
-    loadCandidates: !isInRow && !nameInRow,
-  });
 
   const readType = useFileType(file);
+  // The file's apps are in the menu, its usual app first. Over a file the
+  // viewer cannot show, where opening it elsewhere is the point, the
+  // viewer's own head has them as a button.
+  const hasOpenButton =
+    !isInRow &&
+    !nameInRow &&
+    (readType === "unknown" || imageLoadError || mediaLoadError);
+  const openControl = useFileOpenControl(file, {
+    loadCandidates: hasOpenButton,
+  });
   const fileType = readType ?? "unknown";
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
@@ -1083,7 +1081,7 @@ export function FileViewer({
   const folded = useFoldedRowItems();
   // Copying the whole file is rare enough to live in the menu rather than
   // take a place in the head beside opening it.
-  const canCopy = fileActions.showCopy && !imageLoadError;
+  const canCopy = fileActions.showCopy;
   const canPrint = isPrintableFile(hostPath) && !imageLoadError;
   const hasHeaderMenuActions =
     onInfo != null ||
@@ -1103,17 +1101,20 @@ export function FileViewer({
     await downloadFile(file);
   };
   const fileRowRuns = useFileRowRuns()(() => hostPath, "file");
-  // The file's rows from the list every file menu reads: its apps in the
-  // tab's row, copying or saving it, its Info, its path,
-  // where it is, and the Mac's share menu.
+  const addToChat = useAddToChatBeside();
+  // The file's rows from the list every file menu reads: its apps where no
+  // button has them, adding it to the chat beside, copying it, its Info, its
+  // path, where it is, saving a copy, and the Mac's share menu.
   const fileRows = destinationsOf(
     linkMenuRows(
       "file",
       {
         ...FILE_SURFACES.tab,
+        addsToChat: addToChat !== undefined,
         copiesItem: canCopy,
+        copiesText: canCopy && hasTextToCopy(file),
         info: onInfo !== undefined,
-        opensWith: isInRow,
+        opensWith: !hasOpenButton,
         savesAs: fileActions.showDownload,
         shares: fileRowRuns.share !== undefined,
         showsInFileManager:
@@ -1123,8 +1124,18 @@ export function FileViewer({
       { noun: "item", words: fileRowWords() },
     ),
     {
+      ...(addToChat
+        ? {
+            addToChat: {
+              run: () => {
+                addToChat(hostPath);
+              },
+            },
+          }
+        : {}),
       ...(fileRowRuns.copy ? { copy: fileRowRuns.copy } : {}),
-      copyItem: { run: () => void handleCopy() },
+      copyItem: { run: () => void handleCopy(copyFile) },
+      copyText: { run: () => void handleCopy(copyFileText) },
       ...(onInfo ? { info: { run: onInfo } } : {}),
       // Drawn by the rows themselves (`render` below).
       openWith: { run: () => {} },
@@ -1141,13 +1152,13 @@ export function FileViewer({
     },
   );
 
-  const handleCopy = async () => {
+  const handleCopy = async (copy: (file: ViewerFile) => Promise<void>) => {
     try {
-      await copyFile(file);
+      await copy(file);
       // The menu is gone by now, so the toast says what was copied.
       toast.success("Copied", copiedFile(file.hostPath));
     } catch {
-      // copyFile already toasts on error
+      // The copy has said so in a toast.
     }
   };
 
@@ -1252,7 +1263,7 @@ export function FileViewer({
           </span>
         </Button>
       )}
-      {!isInRow && (
+      {hasOpenButton && (
         <OpenFileButton
           className={fileViewerHeaderActionClassName}
           control={openControl}
@@ -1503,6 +1514,34 @@ function OpenWordButton({ onOpen }: { onOpen: () => void }) {
       Open
       <SoftKey>{formatAcceleratorText("CmdOrCtrl+O")}</SoftKey>
     </button>
+  );
+}
+
+/**
+ * A picture file, from its own bytes where the window draws them and as a PNG
+ * of them where it can't, so an iPhone photo or a scan opens like any other.
+ */
+function PictureFileViewer({
+  file,
+  onError,
+}: {
+  file: ViewerFile;
+  onError: () => void;
+}) {
+  const [asPng, setAsPng] = useState(() => isShownAsPng(file.filename));
+  const pngUrl = pngUrlOf(file.url);
+  return (
+    <ImageViewer
+      file={file}
+      onError={() => {
+        if (asPng || !pngUrl) {
+          onError();
+        } else {
+          setAsPng(true);
+        }
+      }}
+      {...(asPng && pngUrl ? { fullSizeUrl: pngUrl } : {})}
+    />
   );
 }
 

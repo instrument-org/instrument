@@ -2,6 +2,7 @@
 // one is drawn is a question of measured layout, so only a real browser can
 // answer it. `setup-browser.ts` runs `watchScrollFades` as the app does.
 import { afterEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 const rows = (count: number) =>
   Array.from(
@@ -63,6 +64,32 @@ it("measures text written straight into a scroller", async () => {
   await expect.poll(() => scroller.hasAttribute("data-overflow-y")).toBe(false);
   scroller.firstChild!.nodeValue = "a long line of words ".repeat(40);
   await expect.poll(() => scroller.hasAttribute("data-overflow-y")).toBe(true);
+});
+
+it("measures a text box typed past a height it already had", async () => {
+  const box = document.createElement("textarea");
+  box.className = "scroll-fade-y";
+  box.style.height = "60px";
+  document.body.append(box);
+  try {
+    await expect.poll(() => box.getBoundingClientRect().height).toBe(60);
+    expect(box.hasAttribute("data-overflow-y")).toBe(false);
+    await userEvent.fill(box, "line\n".repeat(20));
+    await expect.poll(() => box.hasAttribute("data-overflow-y")).toBe(true);
+  } finally {
+    box.remove();
+  }
+});
+
+it("fades the bottom alone with scroll-fade-b", async () => {
+  mount("overflow-y-auto scroll-fade-b", rows(20));
+  const fadeBottom = () =>
+    getComputedStyle(scroller).getPropertyValue("--scroll-fade-bottom");
+  await expect.poll(fadeBottom).toBe("24px");
+  scroller.scrollTop = 100;
+  await expect.poll(fadeTop).toBe("0px");
+  scroller.scrollTop = scroller.scrollHeight;
+  await expect.poll(fadeBottom).toBe("0px");
 });
 
 it("marks a scroller across with scroll-fade-x", async () => {

@@ -8,7 +8,11 @@ import {
   useWindowFocused,
 } from "@/client/components/help/notices";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
-import { PromptInput } from "@/client/components/prompt-input";
+import { useDraftStaging } from "@/client/components/draft-staging";
+import {
+  PromptInput,
+  type PromptInputRef,
+} from "@/client/components/prompt-input";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { Button } from "@/client/components/ui/button";
@@ -26,8 +30,12 @@ import {
 import { AskButton } from "@/client/components/window/app-page-parts";
 import { WindowContext } from "@/client/components/window/context";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
-import { groupReturnAtom } from "@/client/components/window/group-return";
+import {
+  groupLastUp,
+  openedGroupsAtom,
+} from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { windowTabGroupsAtom } from "@/client/components/window/open-groups";
 import { useShell } from "@/client/components/window/shell-context";
 import { chatOfTab, selectedTabIn } from "@/shared/window/tab-model";
 import { windowTabsAtom } from "@/client/components/window/window-tabs";
@@ -66,7 +74,13 @@ import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom, useStore } from "jotai";
-import { type MouseEvent, type ReactNode, useContext, useEffect } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { ulid } from "ulid";
 
 /**
@@ -96,18 +110,24 @@ export function HelpPage() {
 }
 
 /**
- * The chat up in the group Help was opened from, while closing Help still
- * goes back there: what feedback sent from Help is most likely about.
+ * The chat up in the group that comes up as Help closes, where Help was
+ * opened as a group of its own: what feedback sent from Help is most likely
+ * about.
  */
 function chatHelpCameFrom(
   store: ReturnType<typeof useStore>,
   group: string | undefined,
 ): ChatId | undefined {
-  const back = store.get(groupReturnAtom);
-  if (group === undefined || back?.group !== group) {
+  if (group === undefined || !store.get(openedGroupsAtom).has(group)) {
     return undefined;
   }
-  const tab = selectedTabIn(store.get(windowTabsAtom), back.to);
+  const state = store.get(windowTabsAtom);
+  const listed = store.get(windowTabGroupsAtom) ?? [];
+  const last = groupLastUp(
+    state.groups,
+    listed.filter((each) => each !== group),
+  );
+  const tab = last === undefined ? undefined : selectedTabIn(state, last);
   return tab && chatOfTab(tab);
 }
 
@@ -174,6 +194,8 @@ function AskBox() {
   const groupTab = useGroupTab();
   const appWindow = useContext(WindowContext);
   const createDraft = useSetAtom(createDraftAtom);
+  const input = useRef<PromptInputRef>(null);
+  const staging = useDraftStaging({ input });
   const ask = (sending: Parameters<typeof shell.startChat>[1]) => {
     if (!groupTab) {
       appWindow?.ask(sending.prompt, { isTyped: true });
@@ -201,14 +223,18 @@ function AskBox() {
           id: `help:${groupTab?.id ?? "window"}`,
           scope: "transient",
         }}
-        isLoading={false}
+        isLoading={groupTab !== null && shell.waitingTabIds.has(groupTab.id)}
         keyboardHome
         modelChoice={shell.defaultModelChoice}
         modelURI={shell.defaultModelURI}
         onModelChange={shell.setDefaultModelURI}
+        onItemsChange={staging.keepItems}
         onModelChoiceChange={shell.setDefaultModelChoice}
-        onSubmit={ask}
+        onSubmit={(sending) => {
+          ask({ ...sending, files: staging.filesOf(sending.files) });
+        }}
         placeholder={`Ask about ${APP_NAME}`}
+        ref={input}
       />
       <div
         aria-label="Suggested questions"

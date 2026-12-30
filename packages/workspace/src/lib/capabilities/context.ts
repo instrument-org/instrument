@@ -7,7 +7,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { chatModelURI } from "../chat-settings";
 import { readModelWindow } from "../model-window";
 import { type CommandShell } from "./argv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceServices } from "../workspace-services";
 import { statReached } from "../reached-fs";
 import {
   type ReachedPath,
@@ -21,6 +21,9 @@ import {
   type Role,
   type ShellPath,
 } from "./define";
+import { recordWindowPicture } from "../shell-commands/window-pictures";
+import { report } from "../reporter";
+import { type ModelAccess } from "../model-access/model-access";
 
 /** What a shell knows about the bash call it runs, from which each call's context is made. */
 export interface CapabilityScope {
@@ -42,6 +45,7 @@ export interface CapabilityScope {
    * browser.
    */
   runBrowser?: (call: BrowserCall) => Promise<CommandEnd>;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }
 
@@ -172,19 +176,21 @@ async function shellPath(
 }
 
 /** The model the chat's picker is on, which every session of the chat runs on. */
-async function chatsModel(chatId: ChatId): Promise<AIGatewayModel.Type> {
-  const modelURI = await chatModelURI(chatId);
+async function chatsModel(
+  models: ModelAccess,
+  chatId: ChatId,
+): Promise<AIGatewayModel.Type> {
+  const modelURI = await chatModelURI(models, chatId);
   if (!modelURI) {
     throw new CapabilityFailure(
       "this conversation has not chosen a model yet, so there is none to work on.",
     );
   }
-  const config = getWorkspaceConfig();
   const result = await fetchModel({
-    captureException: config.captureException,
-    configs: config.getAIProviderConfigs(),
-    modelCache: config.modelCache,
-    modelRoutes: config.modelRoutes,
+    captureException: report,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI,
   });
   if (!result.ok) {
@@ -208,6 +214,7 @@ export function capabilityContexts(
     remainingYieldMs = () => Number.POSITIVE_INFINITY,
     role,
     runBrowser,
+    services,
     sessionId,
   }: CapabilityScope,
   surface: CapabilityContext["surface"],
@@ -222,7 +229,7 @@ export function capabilityContexts(
   const modelWindow = () =>
     (window ??= readModelWindow({ chatId, model, sessionId }));
   const callingModel = () =>
-    (calling ??= chatsModel(chatId).catch((error: unknown) => {
+    (calling ??= chatsModel(services.models, chatId).catch((error: unknown) => {
       calling = undefined;
       throw error;
     }));
@@ -254,6 +261,7 @@ export function capabilityContexts(
     ...(readShellFile === undefined ? {} : { readShellFile }),
     remainingYieldMs,
     role,
+    services,
     sessionId,
     ...(shell === undefined
       ? {}
@@ -264,5 +272,6 @@ export function capabilityContexts(
         }),
     ...(signal === undefined ? {} : { signal }),
     surface,
+    windowPicture: recordWindowPicture,
   });
 }

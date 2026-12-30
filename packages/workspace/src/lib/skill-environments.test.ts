@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { SKILLS_FOLDER_NAME } from "../constants";
-import { ChatIdSchema } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTempDir } from "../test/helpers/temp-dir";
@@ -18,7 +18,7 @@ import {
   trustedSkillFolder,
 } from "./skill-environments";
 import { venvPython, venvSitePackages } from "./uv";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 vi.mock(import("./run-uv"));
 vi.mock(import("./run-pnpm"));
@@ -63,13 +63,14 @@ const PYTHON_SKILL = {
   "uv.lock": "version = 1\n",
 };
 
-let chatId: ReturnType<typeof createMockChatConfig>;
+let chatId: ChatId;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  chatId = createMockChatConfig(ChatIdSchema.parse("skill-environments"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  chatId = createMockChatConfig(
+    ChatIdSchema.parse("skill-environments"),
+  ).chatId;
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(root.path, "workspace")),
     runtimeDir: AbsolutePathSchema.parse(path.join(root.path, "runtime")),
   });
@@ -583,8 +584,7 @@ describe("skillPythonToRun", () => {
   const environment = (skillDir: string) => pythonEnvironmentOf(skillDir);
 
   beforeEach(() => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       workFoldersDir: AbsolutePathSchema.parse(path.dirname(cwd())),
     });
   });
@@ -712,7 +712,7 @@ describe("pythonLayerEnv", () => {
       path.join(root.path, "work", ".venv"),
     );
 
-    const env = pythonLayerEnv(layer, "/mine");
+    const env = pythonLayerEnv(venvSitePackages(layer), "/mine");
     const [siteDir, ...rest] = (env.PYTHONPATH ?? "").split(path.delimiter);
 
     expect(rest).toEqual(["/mine"]);
@@ -724,6 +724,8 @@ describe("pythonLayerEnv", () => {
     expect(source).toContain("INSTRUMENT_EXTRA_SITE_PACKAGES");
     expect(source).toContain("site.addsitedir(extra)");
     expect(env.INSTRUMENT_EXTRA_SITE_PACKAGES).toBe(venvSitePackages(layer));
-    expect(pythonLayerEnv(layer, undefined).PYTHONPATH).toBe(siteDir);
+    expect(pythonLayerEnv(venvSitePackages(layer), undefined).PYTHONPATH).toBe(
+      siteDir,
+    );
   });
 });

@@ -19,6 +19,8 @@ import {
 } from "../../lib/chat/computer";
 import { computerFileTitles } from "../../lib/chat/computer-titles";
 import { iCloudAppOf } from "../../lib/chat/icloud-drive";
+import { outputFolderPath } from "../../lib/chat/output-folder";
+import { workspacePlaces } from "../../lib/workspace-places";
 import {
   LocatedPathSchema,
   locateComputerPath,
@@ -55,9 +57,13 @@ const ListInputSchema = z.object({ id: ChatIdSchema, path: z.string() });
 const list = listErrors
   .input(ListInputSchema)
   .output(ComputerFolderSchema)
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     try {
-      return await listComputerFolder({ path: input.path, chatId: input.id });
+      return await listComputerFolder({
+        files: context.services.files,
+        path: input.path,
+        chatId: input.id,
+      });
     } catch (error) {
       throw listError(error, errors, input.path);
     }
@@ -72,10 +78,11 @@ const list = listErrors
 const liveList = listErrors
   .input(ListInputSchema)
   .output(eventIterator(ComputerFolderEventSchema))
-  .handler(async function* ({ errors, input, signal }) {
+  .handler(async function* ({ context, errors, input, signal }) {
     try {
       yield* liveComputerFolder({
         chatId: input.id,
+        files: context.services.files,
         path: input.path,
         signal: signal ?? new AbortController().signal,
       });
@@ -115,12 +122,24 @@ function errorCode(error: unknown) {
 const locate = base
   .input(z.object({ path: z.string() }))
   .output(LocatedPathSchema)
-  .handler(({ input }) => locateComputerPath(input.path));
+  .handler(({ context, input }) =>
+    locateComputerPath(context.services.files, input.path),
+  );
 
-/** The folders the computer is entered from, and its volumes. */
-const places = base
-  .output(ComputerPlacesSchema)
-  .handler(() => computerPlaces());
+/**
+ * The folders the computer is entered from, and its volumes. A window can
+ * ask before the workspace has started, whose own word on the drives and the
+ * known folders is then left out.
+ */
+const places = base.output(ComputerPlacesSchema).handler(({ context }) =>
+  computerPlaces({
+    ...(context.hasStarted && {
+      driveNames: context.services.files.driveNames,
+      knownFolders: workspacePlaces().knownFolders,
+    }),
+    outputDir: outputFolderPath(),
+  }),
+);
 
 /**
  * Says each time the disks or cloud folders `places` lists may have changed,
@@ -145,7 +164,11 @@ const iCloudApp = base
 /** The disks, with how much of each is free. */
 const drives = base
   .output(ComputerDriveSchema.array())
-  .handler(() => computerDrives());
+  .handler(({ context }) =>
+    computerDrives(
+      context.hasStarted ? context.services.files.driveNames : undefined,
+    ),
+  );
 
 /**
  * How many bytes are free on the disk a folder is on, as a file manager's

@@ -1,3 +1,11 @@
+import {
+  readRegistry,
+  readWorkspaceIdentity,
+  updateRegistry,
+  WORKSPACE_FORMAT_VERSION,
+  workspaceMachineDirOf,
+  writeWorkspaceIdentity,
+} from "@instrument-org/workspace/launch";
 import { call, os } from "@orpc/server";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveLaunchWorkspace } from "../../lib/open-workspace";
 import * as run from "../../lib/workspace-run";
-import * as lib from "../../lib/workspaces";
 import { type InitialRPCContext } from "../context";
 import * as route from "./workspaces";
 
@@ -37,9 +44,10 @@ vi.mock("@/electron-main/rpc/base", () => {
 vi.mock("@/electron-main/auth/client", () => ({
   revokeSession: mocks.revokeSession,
 }));
-vi.mock("@/electron-main/lib/electron-logger", () => ({
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("@/electron-main/lib/electron-logger", () => {
+  const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+  return { logger: { ...logger, scope: () => logger } };
+});
 vi.mock(
   import("@/electron-main/lib/get-workspace-folder"),
   async (importOriginal) => ({
@@ -94,7 +102,6 @@ beforeEach(() => {
   // the one the test before left.
   const launched = resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     userDataDir: mocks.userDataDir,
   });
@@ -128,8 +135,8 @@ describe("workspaces.place", () => {
       id: "default",
       path: dir,
     });
-    expect(lib.readWorkspaceIdentity(dir).name).toBe("Instrument");
-    expect(lib.readRegistry(mocks.userDataDir)).toMatchObject({
+    expect(readWorkspaceIdentity(dir).name).toBe("Instrument");
+    expect(readRegistry(mocks.userDataDir)).toMatchObject({
       active: "default",
       workspaces: [{ id: "default", path: dir }],
     });
@@ -222,34 +229,34 @@ describe("workspaces.open, from Settings", () => {
     const mine = path.join(home, "Documents", "Instrument");
     await placedAt(mine);
     const other = path.join(home, "Other");
-    lib.writeWorkspaceIdentity(other, {
-      ...lib.readWorkspaceIdentity(other),
-      formatVersion: lib.WORKSPACE_FORMAT_VERSION,
+    writeWorkspaceIdentity(other, {
+      ...readWorkspaceIdentity(other),
+      formatVersion: WORKSPACE_FORMAT_VERSION,
       id: "01OTHER",
       settingsVersion: 2,
     });
 
     expect(await open(other)).toEqual({ outcome: "relaunching" });
-    expect(lib.readRegistry(mocks.userDataDir)).toMatchObject({
+    expect(readRegistry(mocks.userDataDir)).toMatchObject({
       active: "other",
       workspaces: [
         { id: "default", path: mine },
         { id: "other", path: other },
       ],
     });
-    expect(lib.readWorkspaceIdentity(mine).id).toBeDefined();
+    expect(readWorkspaceIdentity(mine).id).toBeDefined();
     expect(mocks.answerSetupIn).not.toHaveBeenCalled();
   });
 
   it("re-points the same workspace found where it moved, keeping its local id", async () => {
     const lab = path.join(home, "Lab");
-    lib.writeWorkspaceIdentity(lab, {
-      ...lib.readWorkspaceIdentity(lab),
-      formatVersion: lib.WORKSPACE_FORMAT_VERSION,
+    writeWorkspaceIdentity(lab, {
+      ...readWorkspaceIdentity(lab),
+      formatVersion: WORKSPACE_FORMAT_VERSION,
       id: "01LAB",
       settingsVersion: 2,
     });
-    lib.updateRegistry(mocks.userDataDir, (registry) => ({
+    updateRegistry(mocks.userDataDir, (registry) => ({
       ...registry,
       workspaces: [
         ...registry.workspaces,
@@ -261,24 +268,24 @@ describe("workspaces.open, from Settings", () => {
     fs.renameSync(lab, moved);
 
     expect(await open(moved)).toEqual({ outcome: "relaunching" });
-    expect(lib.readRegistry(mocks.userDataDir)).toMatchObject({
+    expect(readRegistry(mocks.userDataDir)).toMatchObject({
       active: "lab",
     });
     expect(
-      lib
-        .readRegistry(mocks.userDataDir)
-        .workspaces.find((entry) => entry.id === "lab"),
+      readRegistry(mocks.userDataDir).workspaces.find(
+        (entry) => entry.id === "lab",
+      ),
     ).toMatchObject({ path: moved, workspaceId: "01LAB" });
   });
 
   it("answers setup's folder step in the workspace it opens from setup", async () => {
     await placedAt(path.join(home, "Documents", "Instrument"));
     const other = path.join(home, "Other");
-    lib.writeWorkspaceIdentity(other, lib.readWorkspaceIdentity(other));
+    writeWorkspaceIdentity(other, readWorkspaceIdentity(other));
     mocks.setupUp = true;
     expect(await open(other)).toEqual({ outcome: "relaunching" });
     expect(mocks.answerSetupIn).toHaveBeenCalledWith(
-      lib.workspaceMachineDirOf(mocks.userDataDir, "other"),
+      workspaceMachineDirOf(mocks.userDataDir, "other"),
     );
   });
 
@@ -306,7 +313,9 @@ describe("workspaces.remove", () => {
       userDataDir: mocks.userDataDir,
     });
     mocks.tokens = {
-      [keysDirOf(mocks.userDataDir, made)]: { "https://api.example": "token" },
+      [String(keysDirOf(mocks.userDataDir, made))]: {
+        "https://api.example": "token",
+      },
     };
     const { shell } = await import("electron");
     // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
@@ -314,7 +323,7 @@ describe("workspaces.remove", () => {
     const remove = () =>
       call(route.workspaces.remove, { path: made.path }, { context });
     const ids = () =>
-      lib.readRegistry(mocks.userDataDir).workspaces.map((entry) => entry.id);
+      readRegistry(mocks.userDataDir).workspaces.map((entry) => entry.id);
 
     mocks.trashAndLocate.mockRejectedValueOnce(new Error("refused"));
     await expect(remove()).rejects.toThrow("refused");
@@ -330,6 +339,34 @@ describe("workspaces.remove", () => {
       "https://api.example",
     );
     expect(ids()).toEqual(["default"]);
+  });
+
+  it("takes a workspace whose .instrument folder is gone off the list", async () => {
+    expect(
+      await place({
+        create: true,
+        path: path.join(home, "Documents", "Instrument"),
+      }),
+    ).toEqual({ kind: "placed" });
+    const other = path.join(home, "Other");
+    writeWorkspaceIdentity(other, {
+      ...readWorkspaceIdentity(other),
+      formatVersion: WORKSPACE_FORMAT_VERSION,
+      id: "01OTHER",
+      settingsVersion: 2,
+    });
+    await call(route.workspaces.open, { path: other }, { context });
+    fs.rmSync(path.join(other, ".instrument"), { recursive: true });
+    // As the Trash does, which refuses a path that is not there.
+    mocks.trashAndLocate.mockImplementation((at) =>
+      fs.promises.rm(at, { recursive: true }),
+    );
+
+    await call(route.workspaces.remove, { path: other }, { context });
+
+    expect(
+      readRegistry(mocks.userDataDir).workspaces.map(({ id }) => id),
+    ).toEqual(["default"]);
   });
 });
 

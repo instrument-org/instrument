@@ -8,7 +8,10 @@ import {
   setAccountLook,
 } from "./account-look";
 import { AppSlugSchema } from "./manifest";
+import { createMemoryAppsConfig } from "./memory-config";
 import { appKey, appsStore, listApps, loadApp, removeApp } from "./store";
+
+const apps = createMemoryAppsConfig();
 
 const MAIL = AppSlugSchema.parse("gmail");
 const SECOND_MAIL = AppSlugSchema.parse("gmail-2");
@@ -46,24 +49,26 @@ async function seedSlack() {
 }
 
 async function looks() {
-  const { apps } = await listApps();
-  return Object.fromEntries(await accountLooks(apps));
+  const { apps: present } = await listApps();
+  return Object.fromEntries(await accountLooks(apps, present));
 }
 
 describe("setAccountLook", () => {
   it("keeps the mark through a rename, and the name through a new mark", async () => {
     await seedSlack();
-    await setAccountLook(SLACK, { mark: { bytes: picture, type: "picture" } });
-    await setAccountLook(SLACK, { name: " Harbor  Desk " });
+    await setAccountLook(apps, SLACK, {
+      mark: { bytes: picture, type: "picture" },
+    });
+    await setAccountLook(apps, SLACK, { name: " Harbor  Desk " });
 
     const renamed = (await looks()).slack;
     expect(renamed).toMatchObject({
       mark: { type: "picture" },
       name: "Harbor Desk",
     });
-    expect(renamed?.picture?.bytes.equals(picture)).toBe(true);
+    expect(renamed?.picture?.bytes).toEqual(Buffer.from(picture));
 
-    await setAccountLook(SLACK, { mark: { emoji: "🏡", type: "emoji" } });
+    await setAccountLook(apps, SLACK, { mark: { emoji: "🏡", type: "emoji" } });
     expect((await looks()).slack).toEqual({
       mark: { emoji: "🏡", type: "emoji" },
       name: "Harbor Desk",
@@ -74,7 +79,7 @@ describe("setAccountLook", () => {
   it("leaves the app's own record as it was, for the builds that know nothing of looks", async () => {
     await seedSlack();
     const before = (await appsStore()).get(appKey(SLACK));
-    await setAccountLook(SLACK, { mark: { type: "none" }, name: "Work" });
+    await setAccountLook(apps, SLACK, { mark: { type: "none" }, name: "Work" });
 
     expect((await appsStore()).get(appKey(SLACK))).toEqual(before);
   });
@@ -82,8 +87,10 @@ describe("setAccountLook", () => {
   it("gives each account's icon a color of its own", async () => {
     await seedGoogle("gmail", "sam@harbordesk.example");
     await seedGoogle("gmail-2", "sam@northwind.example");
-    await setAccountLook(MAIL, { mark: { icon: "briefcase", type: "icon" } });
-    await setAccountLook(SECOND_MAIL, {
+    await setAccountLook(apps, MAIL, {
+      mark: { icon: "briefcase", type: "icon" },
+    });
+    await setAccountLook(apps, SECOND_MAIL, {
       mark: { icon: "house", type: "icon" },
     });
 
@@ -96,7 +103,7 @@ describe("setAccountLook", () => {
   it("refuses an icon it does not have", async () => {
     await seedSlack();
     await expect(
-      setAccountLook(SLACK, { mark: { icon: "no-such", type: "icon" } }),
+      setAccountLook(apps, SLACK, { mark: { icon: "no-such", type: "icon" } }),
     ).rejects.toThrow("no-such");
   });
 });
@@ -106,7 +113,7 @@ describe("a Google account", () => {
     await seedGoogle("gmail", "sam@harbordesk.example");
     await seedGoogle("gmail-2", "sam@northwind.example");
     await seedGoogle("google-calendar", "Sam@HarborDesk.example");
-    await setAccountLook(MAIL, { name: "Harbor Desk" });
+    await setAccountLook(apps, MAIL, { name: "Harbor Desk" });
 
     expect(await looks()).toEqual({
       gmail: { name: "Harbor Desk" },
@@ -117,15 +124,15 @@ describe("a Google account", () => {
   it("is forgotten with the last app of it", async () => {
     await seedGoogle("gmail", "sam@harbordesk.example");
     await seedGoogle("google-calendar", "sam@harbordesk.example");
-    await setAccountLook(MAIL, { name: "Harbor Desk" });
+    await setAccountLook(apps, MAIL, { name: "Harbor Desk" });
 
-    await forgetSharedLook(MAIL);
+    await forgetSharedLook(apps, MAIL);
     await removeApp(MAIL);
     expect(await looks()).toEqual({
       "google-calendar": { name: "Harbor Desk" },
     });
 
-    await forgetSharedLook(CALENDAR);
+    await forgetSharedLook(apps, CALENDAR);
     await removeApp(CALENDAR);
     await seedGoogle("gmail", "sam@harbordesk.example");
     expect(await looks()).toEqual({});
@@ -134,7 +141,7 @@ describe("a Google account", () => {
 
 it("is not taken up by an app set up again after a build that knew nothing of it removed the app", async () => {
   await seedSlack();
-  await setAccountLook(SLACK, { name: "Harbor Desk" });
+  await setAccountLook(apps, SLACK, { name: "Harbor Desk" });
   // That build deletes the app's record and leaves the look beside it.
   const store = await appsStore();
   await store.apply([{ key: appKey(SLACK), t: "del" }]);
@@ -142,7 +149,7 @@ it("is not taken up by an app set up again after a build that knew nothing of it
 
   expect(await looks()).toEqual({});
 
-  await setAccountLook(SLACK, { name: "Northwind" });
+  await setAccountLook(apps, SLACK, { name: "Northwind" });
   expect(await looks()).toEqual({ slack: { name: "Northwind" } });
 });
 

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "./memory-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   localDevicesDir,
   settleRecordsCopies,
@@ -23,6 +24,7 @@ import {
   appFingerprint,
   appKey,
   appsStore,
+  dropNumbersFromNames,
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
@@ -31,12 +33,15 @@ import {
   readAppGuide,
   readAppSetup,
   removeApp,
+  removedApps,
   setAppAccount,
   signInsElsewhere,
   writeApp,
   writeAppGuide,
   writeAppSetup,
 } from "./store";
+
+const apps = createMemoryAppsConfig();
 
 const svgIcon = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
@@ -113,13 +118,13 @@ describe("a web app's connection at launch", () => {
 
   async function connectedOn(manifestHash: string) {
     await seedApp(inbox, { name: "Inbox", setup });
-    await getWorkspaceConfig().apps.connections.set(inbox, {
+    await apps.connections.change(inbox, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 0,
-    });
-    await publishAppSignIns();
-    const connection = await getWorkspaceConfig().apps.connections.get(inbox);
+    }));
+    await publishAppSignIns(apps);
+    const connection = await apps.connections.get(inbox);
     return connection?.manifestHash;
   }
 
@@ -150,16 +155,16 @@ describe("a command's connection at launch", () => {
       },
     });
     // What builds before 3.0.8 recorded for this setup.
-    await getWorkspaceConfig().apps.connections.set(obsidian, {
+    await apps.connections.change(obsidian, () => ({
       manifestHash: "ba82dff5bd725e6b3e120041e9257a21",
       status: "connected",
       updatedAt: 0,
-    });
-    await publishAppSignIns();
+    }));
+    await publishAppSignIns(apps);
 
-    expect(
-      (await getWorkspaceConfig().apps.connections.get(obsidian))?.manifestHash,
-    ).toBe((await loadApp(obsidian))._unsafeUnwrap().manifestHash);
+    expect((await apps.connections.get(obsidian))?.manifestHash).toBe(
+      (await loadApp(obsidian))._unsafeUnwrap().manifestHash,
+    );
   });
 });
 
@@ -176,9 +181,9 @@ describe("listing the apps", () => {
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await seedApp("broken", { name: "Broken", setup: { type: "telepathy" } });
 
-    const { apps, invalid } = await listApps();
+    const { apps: present, invalid } = await listApps();
 
-    expect(apps.map((app) => `${app.slug} (${app.name})`)).toEqual([
+    expect(present.map((app) => `${app.slug} (${app.name})`)).toEqual([
       "drafts (Drafts)",
       "linear (Linear)",
     ]);
@@ -201,7 +206,7 @@ describe("writing an app", () => {
       name: "Drafts",
       slug,
     });
-    const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+    const { deviceId, workspaceMachineDir } = workspacePlaces();
     // The last line naming the app: an icon can follow it.
     const lastLine = async (file: string) =>
       (await fs.readFile(file, "utf8"))
@@ -229,7 +234,7 @@ describe("writing an app", () => {
     expect((await appsStore()).get(appKey(slug))).toBeUndefined();
     expect((await loadApp(slug))._unsafeUnwrap().local).toBe(true);
 
-    await recordConnection(slug, { status: "connected" });
+    await recordConnection(apps, slug, { status: "connected" });
 
     expect(await lastLine(shared)).toMatchObject(line);
     expect(await lastLine(local)).toMatchObject({
@@ -257,9 +262,7 @@ describe("writing an app", () => {
     const added = (await loadApp(web))._unsafeUnwrap();
     expect(added.local).toBeUndefined();
     expect(added.neverConnected).toBeUndefined();
-    expect(await getWorkspaceConfig().apps.connections.get(web)).toBe(
-      undefined,
-    );
+    expect(await apps.connections.get(web)).toBe(undefined);
   });
 
   it("tells an app shared before it ever connected from one whose sign-in lapsed", async () => {
@@ -282,8 +285,8 @@ describe("writing an app", () => {
       name: "Lapsed",
       setup: { type: "web", url: "https://lapsed.example.com" },
     });
-    await recordConnection("lapsed", { status: "connected" });
-    await recordConnection("lapsed", { status: "needs-sign-in" });
+    await recordConnection(apps, "lapsed", { status: "connected" });
+    await recordConnection(apps, "lapsed", { status: "needs-sign-in" });
 
     const never = (await listApps()).apps
       .filter((app) => app.neverConnected === true)
@@ -303,13 +306,13 @@ describe("writing an app", () => {
       name: "Notion",
       setup: { type: "web", url: "https://www.notion.so" },
     });
-    await recordConnection("notion", { status: "connected" });
+    await recordConnection(apps, "notion", { status: "connected" });
     await dropServiceToSetUp("figma");
 
     expect(await listServicesToSetUp()).toEqual(["linear"]);
   });
 
-  it("numbers the name when another app already has it", async () => {
+  it("gives each account of a service the service's own name", async () => {
     await seedApp("gmail", {
       name: "Gmail",
       setup: { type: "web", url: "https://mail.google.com" },
@@ -317,13 +320,57 @@ describe("writing an app", () => {
     const named = await writeApp({
       guide: "",
       manifest: AppManifestSchema.parse({
+        service: "gmail",
         type: "web",
         url: "https://mail.google.com/mail/u/1/",
       }),
       name: "Gmail",
       slug: AppSlugSchema.parse("gmail-2"),
     });
-    expect(named).toBe("Gmail 2");
+    expect(named).toBe("Gmail");
+  });
+
+  it("numbers the name of an app with no account when another has it", async () => {
+    await seedApp("drafts", { name: "Drafts", setup: drafts });
+    const named = await writeApp({
+      guide: "",
+      manifest: AppManifestSchema.parse({ ...drafts, package: "other-server" }),
+      name: "Drafts",
+      slug: AppSlugSchema.parse("drafts-2"),
+    });
+    expect(named).toBe("Drafts 2");
+  });
+
+  it("reads and rewrites a numbered account as the service's name, and leaves a chosen one", async () => {
+    const setup = {
+      service: "gmail",
+      type: "web",
+      url: "https://mail.google.com/mail/u/1/",
+    };
+    await seedApp("gmail-2", { name: "Gmail 2", setup });
+    await seedApp("gmail-3", { name: "Gmail (personal)", setup });
+    await seedApp("drafts-2", { name: "Drafts 2", setup: drafts });
+    const store = await appsStore();
+    const storedName = (key: string) =>
+      store.get(appKey(AppSlugSchema.parse(key)));
+
+    const names = async () =>
+      Object.fromEntries(
+        (await listApps()).apps.map(({ name, slug: at }) => [at, name]),
+      );
+    const plain = {
+      "drafts-2": "Drafts 2",
+      "gmail-2": "Gmail",
+      "gmail-3": "Gmail (personal)",
+    };
+    expect(await names()).toEqual(plain);
+    expect(storedName("gmail-2")).toMatchObject({ name: "Gmail 2" });
+
+    expect(await dropNumbersFromNames()).toEqual(["gmail-2"]);
+
+    expect(storedName("gmail-2")).toEqual({ guide: "", name: "Gmail", setup });
+    expect(await names()).toEqual(plain);
+    expect(await dropNumbersFromNames()).toEqual([]);
   });
 
   it("keeps the name the person gave it, the guide, and keys this build does not read", async () => {
@@ -362,7 +409,7 @@ describe("writing an app", () => {
   });
 
   it("is seen by another device once it reads the store again", async () => {
-    const { rootDir } = getWorkspaceConfig();
+    const { rootDir } = workspacePlaces();
     // The other device reads only what this one has sent to the workspace
     // folder. Unsent, the delete the last test's cleanup wrote here can be
     // stamped no earlier than the other device's write a millisecond later,
@@ -443,6 +490,25 @@ describe("an app's icon", () => {
 
     expect(await findAppIcon(slug)).toBeUndefined();
     expect((await loadApp(slug)).isErr()).toBe(true);
+  });
+});
+
+describe("removedApps", () => {
+  it("says whose account an app was until it is set up again", async () => {
+    const setup = { type: "web", url: "https://mail.google.com" };
+    const gmail = AppSlugSchema.parse("gmail");
+    const was = { account: "sam@example.com", name: "Gmail" };
+    await seedApp(gmail, { name: "Gmail", setup });
+
+    await removeApp(gmail, was);
+    expect([...(await removedApps())]).toEqual([["gmail", was]]);
+
+    await seedApp(gmail, { name: "Gmail", setup });
+    expect([...(await removedApps())]).toEqual([]);
+
+    // Removed again with nothing known of its account.
+    await removeApp(gmail);
+    expect([...(await removedApps())]).toEqual([]);
   });
 });
 
@@ -556,29 +622,32 @@ describe("each computer's sign-ins", () => {
   });
 
   it("go from this computer when it disconnects the app, leaving the others'", async () => {
-    const { deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
-    await recordConnection("drafts", { status: "connected" });
+    await recordConnection(apps, "drafts", { status: "connected" });
     await publishSignIn(other, "drafts", standing);
     expect(await publishedOn(deviceId)).toMatchObject({ status: "connected" });
 
-    await disconnectApp("drafts");
+    await disconnectApp(apps, "drafts");
 
     expect(await publishedOn(deviceId)).toBeUndefined();
     expect(await publishedOn(other)).toMatchObject({ status: "connected" });
   });
 
   it("are taken back at launch where an earlier build's disconnect left them, keeping the app listed", async () => {
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     // Connected under a build before the `connected/` mark.
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await publishSignIn(deviceId, "drafts", standing);
     await publishSignIn(other, "drafts", { ...standing, status: "failed" });
     // One this computer still has a record for.
     await publishSignIn(deviceId, "held", standing);
-    await apps.connections.set("held", { ...standing, status: "connected" });
+    await apps.connections.change("held", () => ({
+      ...standing,
+      status: "connected",
+    }));
 
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
     await apps.connections.remove("held");
 
     expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
@@ -590,7 +659,7 @@ describe("each computer's sign-ins", () => {
   });
 
   it("are written at launch for each of an app's connections", async () => {
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await seedApp("drafts.api", {
       name: "Drafts",
@@ -603,10 +672,13 @@ describe("each computer's sign-ins", () => {
     });
     // Recorded by a build that published neither.
     for (const name of ["drafts", "drafts.api"]) {
-      await apps.connections.set(name, { ...standing, status: "connected" });
+      await apps.connections.change(name, () => ({
+        ...standing,
+        status: "connected",
+      }));
     }
 
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
 
     expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
       `sign-in/${deviceId}/drafts`,

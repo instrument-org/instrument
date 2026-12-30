@@ -1,13 +1,14 @@
+import { type AppListItem } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Destination } from "@/client/components/window/connect-destination";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
-export type AppKey = RPCOutput["apps"]["list"]["apps"][number]["keys"][number];
+export type AppKey = AppListItem["keys"][number];
 
 /**
  * The keys an app asks for: one field alone beside its Save, or a labeled
@@ -47,7 +48,7 @@ export function KeyForm({
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = useRef(new Map<string, HTMLInputElement>());
   const setCredential = useMutation(
-    rpcClient.apps.setCredential.mutationOptions({
+    rpcClient.workspace.apps.setCredential.mutationOptions({
       onError: (error) => {
         toast.error(
           keys.length > 1 ? "Couldn’t save the keys" : "Couldn’t save the key",

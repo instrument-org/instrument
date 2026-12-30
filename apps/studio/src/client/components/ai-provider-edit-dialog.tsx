@@ -1,6 +1,6 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { Field } from "@/client/components/add-provider/fields";
 import {
-  DefaultButton,
   PROVIDER_DIALOG_WIDTH,
   ProviderTile,
   SheetFrame,
@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
-import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import { isDefinedError } from "@orpc/client";
@@ -54,7 +53,7 @@ export function AIProviderEditDialog({
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const updateMutation = useMutation(
-    rpcClient.providerConfig.update.mutationOptions(),
+    rpcClient.workspace.providerConfig.update.mutationOptions(),
   );
 
   const handleOpenChange = (newOpen: boolean) => {
@@ -122,7 +121,6 @@ export function AIProviderEditDialog({
             : undefined
         }
         maxWidth={PROVIDER_DIALOG_WIDTH}
-        onKeyDown={pressDefaultOnReturn}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           if (event.currentTarget instanceof HTMLElement) {

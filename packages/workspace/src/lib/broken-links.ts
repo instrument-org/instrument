@@ -3,9 +3,11 @@ import {
   instrumentLinkOf,
   isInstrumentAddress,
   outsideLinkOf,
+  pathOfFileLink,
   projectOfLink,
 } from "@instrument-org/shared";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { ChatIdSchema, type ChatId } from "../schemas/chat-id";
@@ -13,14 +15,14 @@ import { getAppCatalog } from "./apps/catalog";
 import { listProjects } from "./chat/projects";
 import { listApps, withWays } from "./apps/store";
 import { chatFilePathFromHref, isChatFileHref } from "./chat-file-href";
-import { MemoryNotAtHand, memoryDir, readMemory } from "./memory/store";
+import { memoryDir, readMemory } from "./memory/store";
 import { linkTargetsIn } from "./link-targets";
 import { filesNamedIn } from "./parse-files-block";
 import { resolveChat } from "./record-folders";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { SKILL_NAMES } from "./skill-names";
 import { findSkill } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** A link in a reply that opens nothing, as the reply wrote it, and why. */
 interface BrokenLink {
@@ -98,7 +100,10 @@ function readTarget(
   if (isInstrumentAddress(href)) {
     const filePath = filePathOfInstrumentLink(href);
     if (filePath !== undefined) {
-      return { opens: "file", path: filePath };
+      return {
+        opens: "file",
+        path: pathOfFileLink(filePath, os.homedir(), path),
+      };
     }
     const link = instrumentLinkOf(href);
     if (link) {
@@ -206,7 +211,6 @@ async function missingThing({
   name: string;
   noun: string;
 }): Promise<string | undefined> {
-  const config = getWorkspaceConfig();
   switch (noun) {
     case "app": {
       const { apps } = await listApps();
@@ -224,13 +228,8 @@ async function missingThing({
       return resolveChat(name) ? undefined : "no chat by that id";
     }
     case "memory": {
-      // A memory not on this computer to read yet is still there.
-      return (await readMemory(memoryDir(), name).catch((error: unknown) => {
-        if (error instanceof MemoryNotAtHand) {
-          return true;
-        }
-        throw error;
-      }))
+      // A memory that can't be read just now is still there.
+      return (await readMemory(memoryDir(), name).catch(() => true))
         ? undefined
         : "no memory by that name";
     }
@@ -247,7 +246,7 @@ async function missingThing({
         : `no ${noun === "screen" ? "screen" : "setting"} by that name`;
     }
     case "skill": {
-      return (await findSkill(config, name)).skill
+      return (await findSkill(workspacePlaces(), name)).skill
         ? undefined
         : "no skill by that name";
     }
@@ -271,7 +270,7 @@ async function guideNames(
   const reference = await fs
     .readFile(
       path.join(
-        getWorkspaceConfig().systemSkillsDir,
+        workspacePlaces().systemSkillsDir,
         SKILL_NAMES.instrumentGuide,
         "reference.md",
       ),

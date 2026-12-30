@@ -21,6 +21,7 @@ export const SYNCED_DOMAINS = {
   onboarding: { unshown: true },
   projects: { event: "project.changed" },
   purged: { unshown: true },
+  settings: { event: "setting.changed" },
 } as const satisfies Record<
   string,
   { event: LiveEvent } | { host: true } | { unshown: true }

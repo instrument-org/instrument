@@ -21,8 +21,8 @@ function afterProject(state: WindowTabs, project: string | undefined) {
     kind: "setGroupProject",
     ...(project === undefined ? {} : { project }),
   });
-  if ("error" in change) {
-    throw new Error(change.error);
+  if ("refused" in change) {
+    throw new Error(change.refused);
   }
   const wells = [{ id: "project_other" }];
   return {

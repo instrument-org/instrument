@@ -8,6 +8,7 @@ import {
 } from "@/shared/constants";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { noteChatListRead } from "@/electron-main/lib/launch-list-read";
 import { logBootMark } from "@/electron-main/lib/boot-timing";
 import { createContextMenu } from "@/electron-main/lib/context-menu";
 import { guardNavigation } from "@/electron-main/lib/guard-navigation";
@@ -38,6 +39,7 @@ import {
   keptLinkGroupNames,
   KeptTabGroupSchema,
   listCarriedGroup,
+  listStrandedTabGroups,
   PHONE_CHATS_KEY,
   setKeptState,
   setWindowKeptState,
@@ -53,6 +55,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+import { type WindowGroups } from "@/shared/window/agent-tab-ask";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
@@ -129,11 +132,16 @@ import {
   otherStripShowing,
   type StripOf,
   stripShowing,
+  windowListingAny,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
+import {
+  type WindowForChats,
+  windowForChatAmong,
+} from "@/electron-main/windows/chat-windows";
 import { windowOnActiveSpace } from "@/electron-main/windows/window-on-space";
 import { macIsOnActiveSpace } from "@/electron-main/lib/mac-native";
 import { createWaitingSpare } from "@/electron-main/windows/waiting-spare";
@@ -152,8 +160,8 @@ import {
   type BrowserTargetId,
   browserTargetOrNull,
   type ChatId,
-} from "@instrument-org/workspace/electron";
-import { app, BrowserWindow, powerMonitor } from "electron";
+} from "@instrument-org/workspace/schemas";
+import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
 import { statSync } from "node:fs";
 
 /** How far a new window stands off the one in front of it, so both show. */
@@ -480,13 +488,13 @@ function groupListsOf(among: readonly BrowserWindow[]) {
   });
 }
 
-/** The tab groups the open windows other than this one have open. */
-export function tabGroupsInOtherWindows(webContentsId: number): string[] {
+/** The tab groups the open windows other than this one have open, each window's by itself. */
+export function tabGroupsInOtherWindows(webContentsId: number): string[][] {
   return getAppWindows()
     .filter((window) => window.webContents.id !== webContentsId)
     .flatMap((window) => {
       const id = appWindowIdOfWindow(window);
-      return id === undefined ? [] : keptTabGroupsOfWindow(id);
+      return id === undefined ? [] : [keptTabGroupsOfWindow(id)];
     });
 }
 
@@ -497,7 +505,7 @@ export function tabGroupsInOtherWindows(webContentsId: number): string[] {
  * (`outOfSight`): its groups are still the person's, and a chat names them
  * by id.
  */
-export function tabGroupsByWindow(webContentsId: number) {
+export function tabGroupsByWindow(webContentsId: number): WindowGroups[] {
   return getAppWindows().flatMap((window) => {
     const id = appWindowIdOfWindow(window);
     if (id === undefined) {
@@ -587,17 +595,44 @@ function stripsOf(among: readonly BrowserWindow[]) {
  * with none hearing, or a spare, which hears everything named to no one, would
  * host it out of sight.
  */
-export function appWindowForChat(chatId: string | undefined) {
-  const hearing = getAppWindows().filter((window) =>
-    listening.has(window.webContents.id),
-  );
-  const window =
-    (chatId === undefined
-      ? null
-      : appWindowShowing(`/chats/${chatId}`, hearing)) ??
-    hearing[0] ??
-    getAppWindow();
-  return window?.webContents.id;
+function appWindowForChat(chatId: string | undefined) {
+  return windowForChatAmong(
+    chatId,
+    windowsForChats(),
+    keptGroupedTabs,
+    homedir(),
+  )?.webContents.id;
+}
+
+/**
+ * The page that hears what an agent asks of a chat's tabs (`appWindowForChat`),
+ * or of a window's by its web contents; none while that window's page is not
+ * up to hear it.
+ */
+export function pageHearingAgents(
+  asked: { chatId: string } | { window: number },
+): undefined | WebContents {
+  const id = "window" in asked ? asked.window : appWindowForChat(asked.chatId);
+  return id === undefined || !listening.has(id)
+    ? undefined
+    : getAppWindows().find(({ webContents }) => webContents.id === id)
+        ?.webContents;
+}
+
+/** The open windows, the one last in front first, as `appWindowForChat` reads them. */
+function windowsForChats(): WindowForChats<BrowserWindow>[] {
+  return getAppWindows().map((window) => {
+    const id = appWindowIdOfWindow(window);
+    return {
+      hears: listening.has(window.webContents.id),
+      listed: () => (id === undefined ? [] : keptTabGroupsOfWindow(id)),
+      strip: () =>
+        id === undefined
+          ? { recentlyClosed: [], selectedId: null, tabs: [] }
+          : keptTabsOf(id),
+      window,
+    };
+  });
 }
 
 /**
@@ -801,6 +836,26 @@ function bringForward(window: BrowserWindow) {
   }
 }
 
+/**
+ * Brings forward another open window with any of these tab groups open, for
+ * the window asking: the one last in front, as it stands, whichever group it
+ * has up. Nothing where none has one any more.
+ */
+export function bringForwardOtherWindow(
+  groups: readonly string[],
+  asking: number,
+) {
+  const window = windowListingAny(
+    groups,
+    groupListsOf(
+      getAppWindows().filter((each) => each.webContents.id !== asking),
+    ),
+  );
+  if (window) {
+    bringForward(window);
+  }
+}
+
 /** How long a window has to say whether it has the tab another asked for. */
 const SHOW_TAB_WAIT_MS = 2000;
 const tabShownReplies = new Map<string, (shown: boolean) => void>();
@@ -883,10 +938,11 @@ export function restoreAppWindows({
   personAsked = false,
 }: { personAsked?: boolean } = {}) {
   const ids = launchWindowIds();
+  const frontId = ids.at(-1) ?? FIRST_APP_WINDOW_ID;
+  listStrandedTabGroups(frontId);
   if (isSetupUp()) {
-    const front = ids.at(-1) ?? FIRST_APP_WINDOW_ID;
-    waitingForSetup = ids.filter((id) => id !== front);
-    createAppWindow(front);
+    waitingForSetup = ids.filter((id) => id !== frontId);
+    createAppWindow(frontId);
     dropEarlyWindow();
     return;
   }
@@ -894,6 +950,12 @@ export function restoreAppWindows({
   // whatever the person is doing.
   const takesFocus = !isComingBackAsLeft();
   expectRestoredWindows(ids.length);
+  // Each comes up as its page is ready, in no particular order, so the one
+  // that was in front goes back there once they all have (`settle`). One
+  // that closes first is done waiting for, and the early window came up
+  // before boot. On Linux a window is put on screen as it is made.
+  let waiting = ids.length;
+  let settle: (() => void) | null = null;
   // Ready to show is the window's first paint: past here a slow launch is
   // the renderer's.
   const windows = ids.map((id) => {
@@ -903,13 +965,29 @@ export function restoreAppWindows({
     if (early && personAsked && !isHeldOffScreen(early)) {
       early.focus();
     }
+    let up = false;
+    const cameUp = () => {
+      if (up) {
+        return;
+      }
+      up = true;
+      waiting -= 1;
+      if (waiting === 0) {
+        settle?.();
+      }
+    };
     const window = createAppWindow(id, {
       early,
       // When it comes up, or would: a driven instance holds it off screen.
       onScreen: () => {
         logBootMark(`window ${id} on screen`);
+        cameUp();
       },
     });
+    if (early) {
+      cameUp();
+    }
+    window.once("closed", cameUp);
     window.once("ready-to-show", () => {
       logBootMark(`window ${id} ready-to-show`);
     });
@@ -921,22 +999,18 @@ export function restoreAppWindows({
       if (BOOT_MARKS.some((known) => known === mark) && !marked.has(mark)) {
         marked.add(mark);
         logBootMark(`window ${id} ${String(mark)}`);
+        if (mark === "chat list read") {
+          noteChatListRead();
+        }
       }
     });
     return window;
   });
   dropEarlyWindow();
-  // Each comes up as its page is ready, in no particular order, so the one
-  // that was in front goes back there once they all have.
   const front = windows.at(-1);
   if (front && windows.length > 1) {
     comingToFront = front;
-    let waiting = windows.length;
-    const onUp = () => {
-      waiting -= 1;
-      if (waiting > 0) {
-        return;
-      }
+    settle = () => {
       comingToFront = null;
       if (takesFocus && !front.isDestroyed() && !isHeldOffScreen(front)) {
         front.moveTop();
@@ -949,8 +1023,8 @@ export function restoreAppWindows({
         goBackToFullScreen(focused);
       }
     };
-    for (const window of windows) {
-      window.once("ready-to-show", onUp);
+    if (waiting === 0) {
+      settle();
     }
   } else if (front) {
     // Focused since before boot, where it came up early.

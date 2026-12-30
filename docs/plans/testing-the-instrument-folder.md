@@ -1,6 +1,6 @@
 # Testing the Instrument folder
 
-Status: open. Under way. Section 1 (the migration rehearsal) is built and passes. Section 2 passes all eight steps on Windows; Linux has the migration and renames checked and waits on credentials for live turns; the Mac pass is not recorded. Section 3 (two computers) is not started. Section 4's eval cases were updated for the chat's own folder (`1d61e95f7`, `10cf632fa`); no run is recorded here. Written 2026-10-16, after F1 landed and F3 and F4 began.
+Status: open. Under way. Section 1 (the migration rehearsal) was built and passed, and is removed with the migration it ran. Section 2 passes all eight steps on Windows; Linux has the migration and renames checked and waits on credentials for live turns; the Mac pass is not recorded. Section 3 (two computers) is not started. Section 4's eval cases were updated for the chat's own folder (`1d61e95f7`, `10cf632fa`); no run is recorded here. Written 2026-10-16, after F1 landed and F3 and F4 began.
 
 What changed is where a person's data lives and what moves it there. The unit tests cover the pieces; they cannot cover a real install's data, a second computer, or an agent actually using a folder. This is what to do before any of it reaches a build.
 
@@ -25,15 +25,9 @@ What to assert, in this order, because the first failure makes the rest meaningl
 
 Run it against a copy of the real dev workspace (688 chats) and against a seeded fixture, so a failure can be told apart from a quirk of one install.
 
-Built, as `apps/studio/src/electron-main/lib/migration-rehearsal.test.ts`: skipped unless `REHEARSE_WORKSPACE` names a workspace, which it clones and runs the launch steps over.
+Built as a test, `migration-rehearsal.test.ts`, that cloned the workspace `REHEARSE_WORKSPACE` named and ran the launch steps over the clone, and removed with those steps.
 
-```
-REHEARSE_WORKSPACE="$HOME/Library/Application Support/Instrument/workspace" \
-  pnpm --filter @instrument-org/studio exec vitest run \
-  src/electron-main/lib/migration-rehearsal.test.ts
-```
-
-It passes whole on the 1.x install here: 393 chats, 157,437 files, two and a half minutes. Nothing lost, one folder per chat and one chat per folder, a `CHAT.md` in each naming its chat, what was sent in the chat's own folder and not in the records too, the hidden folders out, each topic down to one `TOPIC.md` and each app to one `APP.md`, every store set aside with none left where a chat is read, and a second run that changes nothing at all.
+It passed whole on the 1.x install here: 393 chats, 157,437 files, two and a half minutes. Nothing lost, one folder per chat and one chat per folder, a `CHAT.md` in each naming its chat, what was sent in the chat's own folder and not in the records too, the hidden folders out, each topic down to one `TOPIC.md` and each app to one `APP.md`, every store set aside with none left where a chat is read, and a second run that changes nothing at all.
 
 Two things it found on the way, both fixed:
 

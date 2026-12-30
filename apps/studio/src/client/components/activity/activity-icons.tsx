@@ -1,4 +1,5 @@
 import {
+  chatOfTurn,
   makerOfTurn,
   type ShownAction,
   type TimelineEntry,
@@ -8,6 +9,7 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
 import { type IconsByName } from "@/client/components/activity/icons-by-name";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import {
   AIProviderIcon,
   readsInColor,
@@ -21,7 +23,7 @@ import { ExtensionIcon } from "@/client/components/window/browser-extensions";
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { FilePicture } from "@/client/components/window/file-picture";
 import { joinHostPath } from "@/shared/window/host-path";
-import { PlaceIcon } from "@/client/components/window/place-icons";
+import { ChatGlyph } from "@/client/components/window/chat-glyph";
 import { useScreenTheme } from "@/client/lib/favicon-url";
 import { cn } from "@/client/lib/utils";
 import {
@@ -38,7 +40,6 @@ import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
@@ -56,19 +57,18 @@ const BOX = { lg: "size-7", md: "size-4", sm: "size-3.5" };
 
 type IconSize = keyof typeof BOX;
 
-/** The glyph of a change to one of the app's own things, by the thing. */
+/** The glyph of a change to one of the app's own things but a chat, whose own is its type icon, by the thing. */
 const CHANGE_GLYPHS = {
   bookmark: BookmarkSimpleIcon,
   bookmarks: BookmarkSimpleIcon,
   "browsing data": BroomIcon,
-  chat: ChatCircleIcon,
   extension: PuzzlePieceIcon,
   folder: FolderSimpleIcon,
   memory: BrainIcon,
   project: FolderSimpleIcon,
   workspace: StackIcon,
 } as const satisfies Record<
-  Extract<ShownAction, { kind: "change" }>["thing"],
+  Exclude<Extract<ShownAction, { kind: "change" }>["thing"], "chat">,
   unknown
 >;
 
@@ -94,7 +94,7 @@ export function EntryIcon({
   if (entry.kind === "turn") {
     const maker = isMixed ? makerOfTurn(entry.turn) : undefined;
     return maker === undefined ? (
-      <PlaceIcon className={glyphClass(size)} place="chat" />
+      <ChatGlyph chat={chatOfTurn(entry.turn)} className={glyphClass(size)} />
     ) : (
       <MakerMark className={BOX[size]} maker={maker} />
     );
@@ -191,7 +191,7 @@ export function ActionIcon({
       );
     }
     case "chat": {
-      return <ChatCircleIcon className={glyph} />;
+      return <ChatGlyph chat={action.id} className={glyph} />;
     }
     case "permission": {
       const shield = <ShieldCheckIcon className={glyph} />;
@@ -206,16 +206,18 @@ export function ActionIcon({
     }
     case "app": {
       const plugs = <PlugsIcon className={glyph} />;
-      const app = iconsByName.apps.get(action.name);
+      const app = iconsByName.appOf(action);
       return app ? (
-        <AppIcon
-          className={box}
-          fallback={plugs}
-          icon={app.icon}
-          name={app.name}
-          site={app.site}
-          size="sm"
-        />
+        <AccountIcon face={app.face}>
+          <AppIcon
+            className={box}
+            fallback={plugs}
+            icon={app.icon}
+            name={app.name}
+            site={app.site}
+            size="sm"
+          />
+        </AccountIcon>
       ) : (
         plugs
       );
@@ -264,6 +266,14 @@ export function ActionIcon({
             className={cn(size === "lg" && "size-7 rounded-[7px] text-[17px]")}
             project={project}
             size={size === "sm" ? "sm" : "md"}
+          />
+        );
+      }
+      if (action.thing === "chat") {
+        return (
+          <ChatGlyph
+            chat={"id" in action ? action.id : undefined}
+            className={glyph}
           />
         );
       }

@@ -30,6 +30,7 @@ export namespace SessionMessageDataPart {
   export const NameSchema = z.enum([
     "actions",
     "adminAskOpen",
+    "closedCards",
     "openQuestions",
     "appEvent",
     "asks",
@@ -73,6 +74,7 @@ export namespace SessionMessageDataPart {
     "memory",
     "messageGap",
     "movedFrom",
+    "messageAction",
     "messageSend",
     "modelAnswered",
     "modelChange",
@@ -90,6 +92,7 @@ export namespace SessionMessageDataPart {
     "startedFromChat",
     "unknown",
     "viewContext",
+    "replyQuestion",
     "workSummary",
     "workspaceInstructions",
   ]);
@@ -160,6 +163,7 @@ export namespace SessionMessageDataPart {
     // The card to run a command as an administrator was still up when the
     // person wrote: the card is theirs to see, the note the agent's.
     adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
+    closedCards: { author: "any", cadence: "event", shown: "dev" },
     appEvent: { author: "app", cadence: "event", shown: "always" },
     // The chat's questions still open as a wake reached it: the card is the
     // person's to see, the note the agent's.
@@ -249,6 +253,7 @@ export namespace SessionMessageDataPart {
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
+    messageAction: { author: "person", cadence: "event", shown: "hidden" },
     messageSend: { author: "person", cadence: "event", shown: "hidden" },
     // Which model wrote the last reply, which the reply's own footer shows.
     modelAnswered: { author: "any", cadence: "diff", shown: "dev" },
@@ -297,6 +302,9 @@ export namespace SessionMessageDataPart {
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
     stepFacts: { author: "any", cadence: "event", shown: "hidden" },
+    // What a finished reply waits on the person for, which the chat's row and
+    // its notification say.
+    replyQuestion: { author: "any", cadence: "event", shown: "hidden" },
     // The next messages suggested under the reply when the person sent theirs,
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
@@ -486,11 +494,9 @@ export namespace SessionMessageDataPart {
 
   /**
    * The tabs of the user's chat, every session's to drive, each by the id
-   * `agent-browser tab` takes, with where each stands, who opened and works
-   * in it, and what it costs. The figures are coarse (memory to 100 MB, CPU
-   * to 10 percent and left out under 10) and kept for the developer card;
-   * the model is not told them. Earlier builds wrote finer ones and the time
-   * left.
+   * `agent-browser tab` takes, with where each stands and who opened and
+   * works in it. Earlier builds also wrote what each page cost (`cpuPercent`,
+   * `memoryMb`, `sharedWith`), which is dropped as the part is read.
    */
   const BrowserStatusDataPartSchema = z.object({
     /** Tabs the app closed since the session was last told, and why. */
@@ -509,17 +515,13 @@ export namespace SessionMessageDataPart {
       z.object({
         /** Its page stopped drawing until the next command or the user looking. */
         asleep: z.boolean().optional(),
-        cpuPercent: z.number().optional(),
         id: z.string(),
-        memoryMb: z.number().optional(),
         /** Whether the user's window draws it now. */
         onScreen: z.boolean().optional(),
         /** `task` for a tab an agent of the chat opened; `handed` only in notes earlier builds wrote. */
         openedBy: z.enum(["handed", "task"]).optional(),
         /** With `openedBy`: the session that opened it, by its task's handle (`t1`); without one, the chat's own. */
         openedIn: SessionRefSchema.optional(),
-        /** The other tabs its process draws too, whose cost this is as well. */
-        sharedWith: z.array(z.string()).optional(),
         /** A page an agent opened with no tab in the window, out of the user's sight until it gets one. */
         tabless: z.literal(true).optional(),
         title: z.string().optional(),
@@ -558,14 +560,18 @@ export namespace SessionMessageDataPart {
    * per request and never persisted, and the boundary itself is a single id on
    * the session that nothing else records.
    *
-   * `retainedUserMessages` is what carried across verbatim; `droppedMessages`
-   * is everything before the boundary that did not, all of which is still on
-   * disk. Both are counts of what the request carries, so they belong to
+   * `retainedUserMessages` is how many of the user's messages carried across;
+   * `droppedMessages` is everything before the boundary that did not, all of
+   * which is still on disk. Both are counts of what the request carries, so they belong to
    * developer mode and to a recorded session rather than to the transcript: a
    * rollover is not a compaction, nothing is summarized, and there is no
    * faithful way to describe it to a reader mid-task that is not a description
    * of our request assembly. That treatment waits for the summarizing
    * compaction it would actually be about.
+   *
+   * `carriedReplyCharacters` is how much of the model's own replies the
+   * window is sent beside them (`carriedReply`). Absent on a mark from a build
+   * that carried none, whose window goes on without them.
    *
    * `summary` is the model's own account of the conversation before the
    * boundary, on a rollover taken to keep a request under its model's price
@@ -575,6 +581,7 @@ export namespace SessionMessageDataPart {
    * because the window was full.
    */
   const ContextRolloverDataPartSchema = z.object({
+    carriedReplyCharacters: z.number().int().nonnegative().optional(),
     droppedMessages: z.number().int().nonnegative(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),
@@ -668,11 +675,15 @@ export namespace SessionMessageDataPart {
    * message after, and only when it differs from the last one recorded since
    * the model was switched.
    */
+  const ToldTickSchema = z.object({
+    checked: z.boolean(),
+    item: z.string(),
+    part: z.string(),
+  });
+
   const ChecklistTicksDataPartSchema = z.object({
     /** Each item whose state moved since the session was last told, as it stands now. */
-    items: z
-      .object({ checked: z.boolean(), item: z.string(), part: z.string() })
-      .array(),
+    items: ToldTickSchema.array(),
   });
 
   /**
@@ -829,7 +840,7 @@ export namespace SessionMessageDataPart {
               removed: z.array(z.string()),
             })
             .optional(),
-          /** A project's id. Absent in a part from before it was recorded. */
+          /** A project's id, or an app's slug. Absent in a part from before it was recorded. */
           id: z.string().optional(),
           /** Set where the turn wrote to a project's instructions file. */
           instructions: z.literal(true).optional(),
@@ -967,7 +978,7 @@ export namespace SessionMessageDataPart {
    */
   export const SettingChangesDataPartSchema = z.object({
     changes: z.array(SettingChangeSchema).min(1),
-    /** The computer whose settings these are, the only one that can undo them. */
+    /** The computer they were set on, the only one that can undo those the workspace's computers don't share. */
     device: DeviceIdSchema.optional(),
     /** Set once the person took the changes back with the card's Undo. */
     undone: CardUndoneSchema.optional(),
@@ -1045,8 +1056,9 @@ export namespace SessionMessageDataPart {
   export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
 
   /**
-   * The message card in a reply the person pressed Send on, for the agent to
-   * send for them: the card by its reply's part and its place among that
+   * The message card in a reply the person pressed Send on, written before a
+   * card's buttons were the agent's to name (`messageAction`), for the agent
+   * to send for them: the card by its reply's part and its place among that
    * part's message fences, and its words as the card showed them at the
    * press, which is what the agent sends. `kind` is the card's, among the
    * kinds the agent can send; `via` where the card says it goes; `cc` and
@@ -1055,6 +1067,8 @@ export namespace SessionMessageDataPart {
   export const MessageSendDataPartSchema = z.object({
     bcc: z.string().optional(),
     body: z.string(),
+    /** What the agent calls it, where that is more than its kind. */
+    called: z.string().optional(),
     card: z.object({
       fence: z.number().int().nonnegative(),
       messageId: StoreId.MessageSchema,
@@ -1068,6 +1082,22 @@ export namespace SessionMessageDataPart {
   });
 
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
+
+  /**
+   * A button the person pressed on a message card in a reply, for the agent
+   * to do what it says: `action` is the button's words, and `messages` each
+   * message it is for, by its card and with its words as the card showed them
+   * at the press. A button for a whole set has every message of the set the
+   * agent has not already done, in order.
+   */
+  export const MessageActionDataPartSchema = z.object({
+    action: z.string().min(1),
+    messages: z.array(MessageSendDataPartSchema).min(1),
+  });
+
+  export type MessageActionDataPart = z.output<
+    typeof MessageActionDataPartSchema
+  >;
 
   /**
    * A message card in a reply as the person edited it: the card by its
@@ -1252,6 +1282,19 @@ export namespace SessionMessageDataPart {
   export type WorkSummaryDataPart = z.output<typeof WorkSummaryDataPartSchema>;
 
   /**
+   * The question a finished reply put to the person in its own words, with the
+   * work they asked for waiting on the answer, as a side call read it
+   * (`reply-check.ts`). Kept on that reply. Never sent to the model.
+   */
+  export const ReplyQuestionDataPartSchema = z.object({
+    question: z.string().trim().min(1).max(300),
+  });
+
+  export type ReplyQuestionDataPart = z.output<
+    typeof ReplyQuestionDataPartSchema
+  >;
+
+  /**
    * A summary of the conversation being written before the next request
    * (`summarizeBeforePriceStep`), on the session's newest message. Held in
    * the running turn's memory and never written: it marks that the turn is
@@ -1273,6 +1316,12 @@ export namespace SessionMessageDataPart {
     device: DeviceIdSchema,
     files: z.array(
       z.object({
+        /**
+         * Set as the chat is read for the screen, never stored: `device` is
+         * another computer and has the copy, which `copy` then leaves out
+         * (`withCopiesHere`).
+         */
+        away: z.boolean().optional(),
         /** Where the copy is, on `device`; absent for a file too big to keep. */
         copy: AbsolutePathSchema.optional(),
         /** For a `restored` version, the number of the version it put back. */
@@ -1356,14 +1405,22 @@ export namespace SessionMessageDataPart {
     /**
      * On the note that wakes the chat once a box of tasks is through, the
      * handles of those that finished before it, each told in a quiet note the
-     * chat has not been woken for: the answer to give covers them too.
+     * chat has not been woken for: the answer to give covers them too. On a
+     * launch's note (`foundAtLaunch`) as well, which is answered in its place.
      */
     earlier: z.array(z.string()).optional(),
     /**
+     * Written as the app launched, for tasks that ended just before it
+     * closed, which kept the chat from being told. Such a note is `quiet`
+     * too, which is all an earlier build reads of it: it starts no turn. The
+     * transcript shows it, since no reply says what it does.
+     */
+    foundAtLaunch: z.literal(true).optional(),
+    /**
      * Written without waking the chat: others in the task's box are still
-     * working (`stillWorking`), or the task ended on a folder card, which
-     * tells the person itself. It starts no turn; any turn begun meanwhile
-     * reads it.
+     * working (`stillWorking`), the task ended on a folder card, which
+     * tells the person itself, or a launch found it (`foundAtLaunch`). It
+     * starts no turn; any turn begun meanwhile reads it.
      */
     quiet: z.literal(true).optional(),
     /** The handles of the tasks in the same box still working as it was written. */
@@ -1495,6 +1552,14 @@ export namespace SessionMessageDataPart {
            */
           stoppedBy: StopperSchema.exclude(["agent"]).optional(),
           /**
+           * With `stoppedBy` `app`, what ended the turn was a run of the
+           * workspace's host process ending while the app stayed open. An
+           * earlier build reads `app` alone, as the app quitting. On a
+           * launch's note (`foundAtLaunch`), what kept the chat from being
+           * told was such a run ending, once the turn had.
+           */
+          restarted: z.literal(true).optional(),
+          /**
            * The activities the child's agent set this turn, oldest first and
            * capped to the latest few. On an overdue event, so the conversation
            * reads where the task has been going rather than one snapshot.
@@ -1577,9 +1642,10 @@ export namespace SessionMessageDataPart {
   export type JobEventDataPart = z.output<typeof JobEventDataPartSchema>;
 
   /**
-   * Words the chat's agent wrote to one of its tasks, rather than the user's:
-   * the assignment a fork starts on (`assignment`), and what `instrument task send`
-   * passes on later (`message`). Written on a user message with no text, so
+   * Words a chat's agent wrote to one of its tasks, or to another chat
+   * (`from`), rather than the user's: the assignment a fork starts on
+   * (`assignment`), and what `instrument task send` or `instrument chats
+   * send` passes on later (`message`). Written on a user message with no text, so
    * the record says who spoke, and the transcript can draw it as one agent
    * writing to another. The model reads it as the text it carries, with the
    * fork's standing note ahead of an assignment.
@@ -1596,6 +1662,12 @@ export namespace SessionMessageDataPart {
     call: z
       .object({ handle: z.string(), partId: StoreId.PartSchema })
       .optional(),
+    /**
+     * On a message `instrument chats send` brought, the user's other chat
+     * whose agent wrote it, and its title then. Absent on words a chat wrote
+     * to its own task.
+     */
+    from: z.object({ chat: ChatIdSchema, title: z.string() }).optional(),
     kind: z.enum(["assignment", "message"]),
     /**
      * On a message sent with `--answer`, the chat's card the person last
@@ -1658,6 +1730,11 @@ export namespace SessionMessageDataPart {
       z.object({
         account: z.string().optional(),
         /**
+         * Set as the card was asked: one more account of a service that has
+         * one connected here, with nothing yet to say whose (`AskedApp`).
+         */
+        another: z.literal(true).optional(),
+        /**
          * For a row asking whether an app's saved key may go to further
          * addresses of its service, those addresses, each an origin: it
          * stands by where the key may go, the app being connected already.
@@ -1671,6 +1748,8 @@ export namespace SessionMessageDataPart {
         plan: z.literal("grok").optional(),
         slug: z.string(),
         standing: z.enum(["connected", "declined", "failed", "waiting"]),
+        /** What tells the app from another account of its service, where that was known as the card was asked (`appTitle`). */
+        title: z.string().optional(),
       }),
     )
     .min(1);
@@ -1735,6 +1814,11 @@ export namespace SessionMessageDataPart {
            * addresses of its service, never the app's connection.
            */
           hosts: z.array(z.string()).optional(),
+          /**
+           * For a web app that connected, that its page looked signed in,
+           * which closed its card with nobody pressing Done.
+           */
+          looksSignedIn: z.literal(true).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:
@@ -1848,6 +1932,12 @@ export namespace SessionMessageDataPart {
      * reads it as Done.
      */
     checkPassed: z.literal(true).optional(),
+    /**
+     * With `allowed` on a page: nobody pressed Done, and the app closed the
+     * card once the page showed the person had done what it asked. An older
+     * build reads it as Done.
+     */
+    pageFinished: z.literal(true).optional(),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**
@@ -1974,7 +2064,7 @@ export namespace SessionMessageDataPart {
     name: z.string(),
     /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
     nudge: z.number().int().positive().optional(),
-    /** Run times passed by since the last run because that run was still going, in epoch ms. */
+    /** Run times that passed without a run since the last one, in epoch ms. */
     skipped: z.array(z.number()).optional(),
     /** The schedule's time zone, which its times read in. */
     timeZone: z.string(),
@@ -2294,6 +2384,11 @@ export namespace SessionMessageDataPart {
      * part's message fences, as it now reads.
      */
     editedMessages: z.array(EditedMessageSchema).optional(),
+    /**
+     * The checklist items the person moved and took out of the message, as
+     * they stood: the agent is not told of them.
+     */
+    ticksLeftOut: ToldTickSchema.array().optional(),
     page: ViewedPageSchema.optional(),
     /**
      * The question on show on the chat's card over the reply box, which the
@@ -2450,6 +2545,26 @@ export namespace SessionMessageDataPart {
   export type AdminAskOpenDataPart = z.output<
     typeof AdminAskOpenDataPartSchema
   >;
+
+  /**
+   * The chat's own cards this message closed unanswered, since a card goes
+   * once the person writes instead of pressing its buttons: what each was
+   * for, with the title of one that handed them a page.
+   */
+  const ClosedCardsDataPartSchema = z.object({
+    cards: z
+      .array(
+        z.object({
+          for: z.enum(["app", "files", "folder", "location", "page"]),
+          /** The app's name, the folder's path, the page's tab id, or what they were asked to choose. */
+          target: z.string(),
+          title: z.string().optional(),
+        }),
+      )
+      .min(1),
+  });
+
+  export type ClosedCardsDataPart = z.output<typeof ClosedCardsDataPartSchema>;
 
   /**
    * The questions on the chat's own cards the person had not answered as a
@@ -2789,13 +2904,16 @@ export namespace SessionMessageDataPart {
    * that request produced. Every later request says it again just before
    * that reply, so what was sent stays sent; a developer reads it as what
    * steered the step. A rollover notice is added again only under a new
-   * boundary, and a time notice when its status changes. `budget` is a note
-   * earlier builds sent when the window was filling: read, never written.
+   * boundary, and a time notice, or a late run's note, when its status
+   * changes. `budget` is a note earlier builds sent when the window was
+   * filling: read, never written.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([
       "budget",
       "correction",
+      "cut-off",
+      "late-run",
       "output-limit",
       "repeated-steps",
       "rollover",
@@ -2805,7 +2923,8 @@ export namespace SessionMessageDataPart {
     ]),
     /**
      * Which of its kind the note is, which says when to record the next: a
-     * time notice's wait and since when.
+     * time notice's wait and since when, or how late a late run was and for
+     * which run time.
      */
     status: z.string().optional(),
     text: z.string(),
@@ -2821,6 +2940,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.folderSkills]: FolderSkillsDataPartSchema,
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
+    [NameSchema.enum.closedCards]: ClosedCardsDataPartSchema,
     [NameSchema.enum.openQuestions]: OpenQuestionsDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
     [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,
@@ -2856,6 +2976,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.memory]: MemoryDataPartSchema,
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
     [NameSchema.enum.movedFrom]: MovedFromDataPartSchema,
+    [NameSchema.enum.messageAction]: MessageActionDataPartSchema,
     [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
     [NameSchema.enum.checklistTicks]: ChecklistTicksDataPartSchema,
@@ -2876,6 +2997,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.toolResultsCleared]: ToolResultsClearedDataPartSchema,
     [NameSchema.enum.unknown]: UnknownDataPartSchema,
     [NameSchema.enum.viewContext]: ViewContextDataPartSchema,
+    [NameSchema.enum.replyQuestion]: ReplyQuestionDataPartSchema,
     [NameSchema.enum.workSummary]: WorkSummaryDataPartSchema,
     [NameSchema.enum.workspaceInstructions]:
       WorkspaceInstructionsDataPartSchema,

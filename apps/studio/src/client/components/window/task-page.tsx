@@ -115,7 +115,7 @@ function TaskHead({
       className={cn(
         "@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5",
         top?.lead ? "pl-0" : "pl-4",
-        top && PANE_TOP_ROW,
+        PANE_TOP_ROW,
       )}
     >
       {top?.lead}
@@ -145,7 +145,7 @@ function TaskHead({
           onClick={() => {
             const tab = windowTabs.chatTab(chatId);
             if (tab !== undefined && tab.group === groupTab?.group) {
-              windowTabs.select(tab.id);
+              windowTabs.arriveAt(tab.id);
             } else {
               openScreen(chatHref(chatId));
             }

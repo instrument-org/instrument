@@ -57,26 +57,34 @@ export interface WindowShell {
   ) => void;
   setDefaultModelChoice: (choice: ModelChoice | undefined) => void;
   setDefaultModelURI: (modelURI: AIGatewayModelURI.Type) => void;
-  /** Starts the chat a draft is for, from what its composer sends, in the tab it was written in; `fromPage` keeps the page the box was on for back, and `withPage` sends it as where the chat was asked. */
+  /** Starts the chat a draft is for, from what its composer sends, in the tab it was written in; `fromPage` keeps the page the box was on for back, `ready` is waited for before the message goes, which fails with it, and `withPage` sends the page as where the chat was asked. */
   startChat: (
     id: string,
     send: DraftSend,
     tabId: string,
-    options?: { fromPage?: boolean; withPage?: boolean },
+    options?: {
+      fromPage?: boolean;
+      ready?: Promise<unknown>;
+      withPage?: boolean;
+    },
   ) => void;
   /** The drafts this window is sending, until each is its chat. */
   startingIds: ReadonlySet<string>;
+  /** The tabs whose box sent a new chat's first words that is taking a moment to be made. */
+  waitingTabIds: ReadonlySet<string>;
   /**
    * Starts a chat with the words, as a new tab's box starts one: in a tab
    * group of its own, sent on the default model. With no default model yet,
-   * the words wait in the new chat's box.
+   * the words wait in the new chat's box. `from`, the group it was asked in,
+   * closes behind it when that is only a blank new tab.
    */
-  startChatWith: (words: string) => void;
+  startChatWith: (words: string, options?: { from?: string }) => void;
   /**
    * Brings up a project's page, by its id: a new tab whose new chat is filed
    * under it, in its well where it is pinned. One already open comes up.
+   * `from` is as in `startChatWith`.
    */
-  openProject: (projectId: string) => void;
+  openProject: (projectId: string, options?: { from?: string }) => void;
   /** Opens a project's folder in Files. */
   openProjectInFiles: (project: Project) => void;
   /** Says a chat's transcript has what it was started with, so `sentWords` can let go of it. */
@@ -98,9 +106,13 @@ export interface WindowShell {
    * Brings a tab group up, in this window or the one that has it open. With
    * `from`, the group the pick was made in, that group closes behind it when
    * it is one new tab nobody wrote in, or a tab on the chat list's address
-   * alone.
+   * alone. `at` names the tab a pick by name came up at, whose close goes
+   * back to the group up before.
    */
-  showGroup: (group: string, options?: { from?: string }) => void;
+  showGroup: (
+    group: string,
+    options?: { at?: readonly string[]; from?: string },
+  ) => void;
   /** Closes a tab, asking first when that stops its chat; `chord` is the close chord pressed. */
   requestClose: (
     id: string,

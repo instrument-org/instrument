@@ -1,0 +1,1498 @@
+diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
+index 111add7..8695c8d 100644
+--- a/packages/just-bash/src/Bash.ts
++++ b/packages/just-bash/src/Bash.ts
+@@ -392,6 +392,8 @@ export interface ExecOptions {
+    * `run.sh: line 2: ...` given `run.sh`.
+    */
+   scriptName?: string;
++  /** The file the script was read from, which `BASH_SOURCE` names. */
++  scriptFile?: string;
+   /**
+    * Return what the script writes to its own stdout and stderr as one
+    * stream, in the order its statements wrote it, as a terminal shows it.
+@@ -482,7 +484,8 @@ export class Bash {
+ 
+     // Store sleep function if provided (for mock clocks in testing)
+     this.sleepFn = options.sleep;
+-    this.redirectCreatesDirectories = options.redirectCreatesDirectories ?? true;
++    this.redirectCreatesDirectories =
++      options.redirectCreatesDirectories ?? true;
+     this.commandsCreateDirectories = options.commandsCreateDirectories ?? true;
+ 
+     // Store trace callback if provided (for performance profiling)
+@@ -536,6 +539,8 @@ export class Bash {
+         noclobber: false,
+         noglob: false,
+         noexec: false,
++        errtrace: false,
++        functrace: false,
+         vi: false,
+         emacs: false,
+       },
+@@ -949,6 +954,9 @@ export class Bash {
+         signal: effectiveOptions.signal,
+         // Extra arguments injected directly into first command's arg list
+         extraArgs: effectiveOptions.args,
++        // The file this shell reads, for BASH_SOURCE.
++        scriptFile: effectiveOptions.scriptFile,
++        currentSource: effectiveOptions.scriptFile,
+       };
+ 
+       // Normalize indented multi-line scripts (unless rawScript is true)
+@@ -1022,7 +1030,7 @@ export class Bash {
+ 
+           const interpreter = new Interpreter(interpreterOptions, execState);
+           const result = await interpreter
+-            .executeScript(ast)
++            .executeShell(ast)
+             .finally(() => interpreter.removeProcessSubstitutionDir());
+           // Interpreter always sets env, assert it for type safety
+           const execResult = result as BashExecResult;
+diff --git a/packages/just-bash/src/commands/bash/bash.ts b/packages/just-bash/src/commands/bash/bash.ts
+index 377c390..3afcccd 100644
+--- a/packages/just-bash/src/commands/bash/bash.ts
++++ b/packages/just-bash/src/commands/bash/bash.ts
+@@ -243,6 +243,7 @@ async function runShell(
+       ctx,
+       setup,
+       scriptPath,
++      scriptPath,
+     );
+   } catch {
+     return {
+@@ -261,6 +262,8 @@ async function executeScript(
+   setup: string[],
+   /** What a syntax error is reported under: `bash: -c`, the script's path. */
+   reportAs: string,
++  /** The file the script was read from. */
++  scriptFile?: string,
+ ): Promise<ExecResult> {
+   if (!ctx.exec) {
+     return {
+@@ -321,6 +324,7 @@ async function executeScript(
+         cwd: ctx.cwd,
+         signal: ctx.signal,
+         scriptName: reportAs,
++        scriptFile,
+       })
+     : await ctx.exec(scriptToRun, {
+         env: positionalEnv,
+@@ -330,6 +334,7 @@ async function executeScript(
+         stdinKind: "bytes",
+         signal: ctx.signal,
+         scriptName: reportAs,
++        scriptFile,
+       });
+   return result;
+ }
+diff --git a/packages/just-bash/src/interpreter/builtin-dispatch.ts b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+index 507d27a..9f87e67 100644
+--- a/packages/just-bash/src/interpreter/builtin-dispatch.ts
++++ b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+@@ -51,6 +51,7 @@ import {
+   handleSet,
+   handleShift,
+   handleSource,
++  handleTrap,
+   handleUnset,
+ } from "./builtins/index.js";
+ import { handleShopt } from "./builtins/shopt.js";
+@@ -66,13 +67,13 @@ import {
+   ExitError,
+ } from "./errors.js";
+ import { callFunction } from "./functions.js";
+-import { settleHandoffAsStdin } from "./pipeline-execution.js";
+ import { setArrayElement } from "./helpers/array.js";
+ import { getErrorMessage } from "./helpers/errors.js";
+ import { resolveNamerefForAssignment } from "./helpers/nameref.js";
+ import { isReadonly } from "./helpers/readonly.js";
+ import { failure, OK, testResult } from "./helpers/result.js";
+ import { SHELL_BUILTINS } from "./helpers/shell-constants.js";
++import { settleHandoffAsStdin } from "./pipeline-execution.js";
+ import { computeIndexedArrayIndex } from "./simple-command-assignments.js";
+ import {
+   findFirstInPath as findFirstInPathHelper,
+@@ -647,6 +648,8 @@ export async function dispatchBuiltin(
+       return OK;
+     }
+     const [cmd, ...rest] = args;
++    // The command takes the shell's place, so the shell never gets to exit.
++    ctx.state.traps?.delete("EXIT");
+     // Re-dispatch with the same stdin, so the wrapped command inherits fd-0
+     // ownership too (`exec cmd < empty-file` is EOF, not "no redirection").
+     const result = await runCommand(
+@@ -664,6 +667,9 @@ export async function dispatchBuiltin(
+     );
+     return { ...result, internalProducerOmitsShellPrefix: true };
+   }
++  if (commandName === "trap") {
++    return handleTrap(ctx, args);
++  }
+   if (commandName === "wait") {
+     // wait - wait for background jobs (stub: no-op in this context)
+     return OK;
+diff --git a/packages/just-bash/src/interpreter/builtins/complete.test.ts b/packages/just-bash/src/interpreter/builtins/complete.test.ts
+index 5cd62fa..327a26a 100644
+--- a/packages/just-bash/src/interpreter/builtins/complete.test.ts
++++ b/packages/just-bash/src/interpreter/builtins/complete.test.ts
+@@ -38,6 +38,8 @@ function createMockCtx(): InterpreterContext {
+       noclobber: false,
+       noglob: false,
+       noexec: false,
++      errtrace: false,
++      functrace: false,
+       vi: false,
+       emacs: false,
+     },
+diff --git a/packages/just-bash/src/interpreter/builtins/compopt.test.ts b/packages/just-bash/src/interpreter/builtins/compopt.test.ts
+index 573c1f4..bfc840d 100644
+--- a/packages/just-bash/src/interpreter/builtins/compopt.test.ts
++++ b/packages/just-bash/src/interpreter/builtins/compopt.test.ts
+@@ -39,6 +39,8 @@ function createMockCtx(): InterpreterContext {
+       noclobber: false,
+       noglob: false,
+       noexec: false,
++      errtrace: false,
++      functrace: false,
+       vi: false,
+       emacs: false,
+     },
+diff --git a/packages/just-bash/src/interpreter/builtins/exit.ts b/packages/just-bash/src/interpreter/builtins/exit.ts
+index 214a8f3..57f74dd 100644
+--- a/packages/just-bash/src/interpreter/builtins/exit.ts
++++ b/packages/just-bash/src/interpreter/builtins/exit.ts
+@@ -11,7 +11,8 @@ export function handleExit(ctx: InterpreterContext, args: string[]): never {
+ 
+   if (args.length === 0) {
+     // Use last command's exit code when no argument given
+-    exitCode = ctx.state.lastExitCode;
++    // Inside a trap's action, that is the status the shell had before it.
++    exitCode = ctx.state.trapStatus ?? ctx.state.lastExitCode;
+   } else {
+     const arg = args[0];
+     // Empty string or non-numeric is an error
+diff --git a/packages/just-bash/src/interpreter/builtins/index.ts b/packages/just-bash/src/interpreter/builtins/index.ts
+index c7d9b07..a759413 100644
+--- a/packages/just-bash/src/interpreter/builtins/index.ts
++++ b/packages/just-bash/src/interpreter/builtins/index.ts
+@@ -47,4 +47,5 @@ export { handleReturn } from "./return.js";
+ export { handleSet } from "./set.js";
+ export { handleShift } from "./shift.js";
+ export { handleSource } from "./source.js";
++export { handleTrap } from "./trap.js";
+ export { handleUnset } from "./unset.js";
+diff --git a/packages/just-bash/src/interpreter/builtins/set.ts b/packages/just-bash/src/interpreter/builtins/set.ts
+index df274e6..b1147b7 100644
+--- a/packages/just-bash/src/interpreter/builtins/set.ts
++++ b/packages/just-bash/src/interpreter/builtins/set.ts
+@@ -60,8 +60,8 @@ const SHORT_OPTION_MAP = new Map<string, keyof ShellOptions | null>([
+   ["B", null],
+   ["H", null],
+   ["P", null],
+-  ["T", null],
+-  ["E", null],
++  ["T", "functrace"],
++  ["E", "errtrace"],
+   ["p", null],
+ ]);
+ 
+@@ -87,8 +87,8 @@ const LONG_OPTION_MAP = new Map<string, keyof ShellOptions | null>([
+   ["braceexpand", null],
+   ["histexpand", null],
+   ["physical", null],
+-  ["functrace", null],
+-  ["errtrace", null],
++  ["functrace", "functrace"],
++  ["errtrace", "errtrace"],
+   ["privileged", null],
+   ["hashall", null],
+   ["ignoreeof", null],
+@@ -109,6 +109,8 @@ const DISPLAY_OPTIONS: (keyof ShellOptions)[] = [
+   "noclobber",
+   "noglob",
+   "noexec",
++  "errtrace",
++  "functrace",
+   "vi",
+   "emacs",
+ ];
+@@ -116,8 +118,6 @@ const DISPLAY_OPTIONS: (keyof ShellOptions)[] = [
+ // List of no-op options to display (always off, for compatibility)
+ const NOOP_DISPLAY_OPTIONS: string[] = [
+   "braceexpand",
+-  "errtrace",
+-  "functrace",
+   "hashall",
+   "histexpand",
+   "history",
+diff --git a/packages/just-bash/src/interpreter/builtins/shopt.ts b/packages/just-bash/src/interpreter/builtins/shopt.ts
+index c429838..ac384dd 100644
+--- a/packages/just-bash/src/interpreter/builtins/shopt.ts
++++ b/packages/just-bash/src/interpreter/builtins/shopt.ts
+@@ -346,6 +346,8 @@ function handleSetOptions(
+     ["noclobber", "noclobber"],
+     ["noglob", "noglob"],
+     ["noexec", "noexec"],
++    ["errtrace", "errtrace"],
++    ["functrace", "functrace"],
+     ["vi", "vi"],
+     ["emacs", "emacs"],
+   ]);
+@@ -353,8 +355,6 @@ function handleSetOptions(
+   // No-op options (recognized but always off, for compatibility with set -o)
+   const NOOP_OPTIONS = [
+     "braceexpand",
+-    "errtrace",
+-    "functrace",
+     "hashall",
+     "histexpand",
+     "history",
+diff --git a/packages/just-bash/src/interpreter/builtins/source.ts b/packages/just-bash/src/interpreter/builtins/source.ts
+index 33c0594..152eda2 100644
+--- a/packages/just-bash/src/interpreter/builtins/source.ts
++++ b/packages/just-bash/src/interpreter/builtins/source.ts
+@@ -7,6 +7,7 @@ import { describeParseError } from "../../parser/types.js";
+ import type { ExecResult } from "../../types.js";
+ import { ExecutionLimitError, ExitError, ReturnError } from "../errors.js";
+ import { failure, result } from "../helpers/result.js";
++import { runWithReturnTrap } from "../traps.js";
+ import type { InterpreterContext } from "../types.js";
+ 
+ export async function handleSource(
+@@ -125,6 +126,9 @@ export async function handleSource(
+     }
+     ctx.state.sourceDepth--;
+     ctx.state.currentSource = savedSource;
++    ctx.state.funcNameStack?.shift();
++    ctx.state.callLineStack?.shift();
++    ctx.state.sourceStack?.shift();
+     // Restore positional parameters if we changed them
+     if (sourceArgs.length > 1) {
+       for (const [key, value] of savedPositional) {
+@@ -147,13 +151,22 @@ export async function handleSource(
+   }
+   // Set current source to the file being sourced (for function definitions)
+   ctx.state.currentSource = filename;
++  // `source` is a frame of its own in FUNCNAME, BASH_LINENO and BASH_SOURCE
++  ctx.state.funcNameStack ??= [];
++  ctx.state.funcNameStack.unshift("source");
++  ctx.state.callLineStack ??= [];
++  ctx.state.callLineStack.unshift(ctx.state.currentLine);
++  ctx.state.sourceStack ??= [];
++  ctx.state.sourceStack.unshift(filename);
+   if (ownsStdin) {
+     ctx.state.groupStdin = stdin;
+     ctx.state.groupStdinClosed = stdin === "" && stdinClosed;
+   }
+   try {
+     const ast = parse(content);
+-    const result = await ctx.executeScript(ast);
++    const result = await runWithReturnTrap(ctx, "source", () =>
++      ctx.executeScript(ast),
++    );
+     cleanup();
+     return result;
+   } catch (error) {
+diff --git a/packages/just-bash/src/interpreter/builtins/trap.ts b/packages/just-bash/src/interpreter/builtins/trap.ts
+new file mode 100644
+index 0000000..a7a8573
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/builtins/trap.ts
+@@ -0,0 +1,145 @@
++/**
++ * trap - Set, reset and list the commands the shell runs on EXIT, ERR,
++ * RETURN and signals
++ */
++
++import type { ExecResult } from "../../types.js";
++import { failure, OK, result, success } from "../helpers/result.js";
++import type { InterpreterContext } from "../types.js";
++
++const SIGNALS = [
++  "HUP",
++  "INT",
++  "QUIT",
++  "ILL",
++  "TRAP",
++  "ABRT",
++  "BUS",
++  "FPE",
++  "KILL",
++  "USR1",
++  "SEGV",
++  "USR2",
++  "PIPE",
++  "ALRM",
++  "TERM",
++  "STKFLT",
++  "CHLD",
++  "CONT",
++  "STOP",
++  "TSTP",
++  "TTIN",
++  "TTOU",
++  "URG",
++  "XCPU",
++  "XFSZ",
++  "VTALRM",
++  "PROF",
++  "WINCH",
++  "IO",
++  "PWR",
++  "SYS",
++];
++
++/** Every name `trap` lists, in the order bash lists them. */
++const LISTED = [
++  "EXIT",
++  ...SIGNALS.map((name) => `SIG${name}`),
++  "ERR",
++  "RETURN",
++];
++
++const USAGE = "trap: usage: trap [-lp] [[arg] signal_spec ...]\n";
++
++/** The one name for a signal however it is given: `INT`, `sigint`, `2`. */
++function trapName(spec: string): string | undefined {
++  const trimmed = spec.trim();
++  if (/^\d+$/.test(trimmed)) {
++    const number = Number(trimmed);
++    if (number === 0) return "EXIT";
++    // Real-time signals have numbers and no name here.
++    return number <= 64
++      ? (LISTED[number <= SIGNALS.length ? number : -1] ?? `SIG${number}`)
++      : undefined;
++  }
++  const upper = spec.toUpperCase();
++  if (upper === "DEBUG") return upper;
++  return LISTED.find((name) => name === upper || name === `SIG${upper}`);
++}
++
++function describe(name: string, action: string): string {
++  return `trap -- '${action.replaceAll("'", "'\\''")}' ${name}\n`;
++}
++
++export function handleTrap(
++  ctx: InterpreterContext,
++  args: string[],
++): ExecResult {
++  let print = false;
++  let i = 0;
++  for (; i < args.length; i++) {
++    const arg = args[i];
++    if (arg === "--") {
++      i++;
++      break;
++    }
++    if (arg.length < 2 || !arg.startsWith("-")) break;
++    for (const flag of arg.slice(1)) {
++      if (flag === "l") {
++        return success(
++          SIGNALS.map((name, index) => `${index + 1}) SIG${name}\n`).join(""),
++        );
++      }
++      if (flag !== "p") {
++        return failure(`bash: trap: -${flag}: invalid option\n${USAGE}`, 2);
++      }
++      print = true;
++    }
++  }
++  const operands = args.slice(i);
++
++  if (print || operands.length === 0) {
++    const traps = ctx.state.traps?.size
++      ? ctx.state.traps
++      : ctx.state.parentTraps;
++    return eachName(operands.length > 0 ? operands : LISTED, (name) => {
++      const action = traps?.get(name);
++      return action === undefined ? "" : describe(name, action);
++    });
++  }
++
++  // One name alone, or a number first, resets every name given.
++  const [first, ...rest] = operands;
++  const resets =
++    trapName(first) !== undefined &&
++    (rest.length === 0 || /^\s*\d+\s*$/.test(first));
++  if (!resets && rest.length === 0) {
++    return failure(USAGE, 2);
++  }
++  const action = resets || first === "-" ? undefined : first;
++  ctx.state.traps ??= new Map();
++  const { traps } = ctx.state;
++  if (ctx.state.parentTraps) ctx.state.parentTraps = undefined;
++  return eachName(resets ? operands : rest, (name) => {
++    if (action === undefined) traps.delete(name);
++    else traps.set(name, action);
++    return "";
++  });
++}
++
++/** Do `act` for each name given, reporting the ones that name nothing. */
++function eachName(specs: string[], act: (name: string) => string): ExecResult {
++  let stdout = "";
++  let stderr = "";
++  for (const spec of specs) {
++    const name = trapName(spec);
++    if (name === undefined) {
++      stderr += `bash: trap: ${spec}: invalid signal specification\n`;
++    } else if (name === "DEBUG") {
++      stderr += "bash: trap: DEBUG: not supported by this shell\n";
++    } else {
++      stdout += act(name);
++    }
++  }
++  return stdout || stderr ? result(stdout, stderr, stderr ? 1 : 0) : OK;
++}
+diff --git a/packages/just-bash/src/interpreter/expansion.ts b/packages/just-bash/src/interpreter/expansion.ts
+index 77c0c32..57e1e25 100644
+--- a/packages/just-bash/src/interpreter/expansion.ts
++++ b/packages/just-bash/src/interpreter/expansion.ts
+@@ -26,6 +26,7 @@ import {
+   ExitError,
+ } from "./errors.js";
+ import { cloneArrays } from "./helpers/array.js";
++import { beginSubshellTraps, runWithExitTrap } from "./traps.js";
+ 
+ /**
+  * Check if a string exceeds the maximum allowed length.
+@@ -896,8 +897,12 @@ async function expandPart(
+         stdout: false,
+         stderr: savedCallOutput.stderr,
+       };
++      const restoreTraps = beginSubshellTraps(ctx.state);
+       try {
+-        const result = await ctx.executeScript(part.body);
++        const result = await runWithExitTrap(ctx, () =>
++          ctx.executeScript(part.body),
++        );
++        restoreTraps();
+         // Restore environment but preserve exit code
+         const exitCode = result.exitCode;
+         ctx.state.env = savedEnv;
+@@ -926,6 +931,7 @@ async function expandPart(
+         return output;
+       } catch (error) {
+         // Restore environment on error as well
++        restoreTraps();
+         ctx.state.env = savedEnv;
+         ctx.state.arrays = savedArrays;
+         ctx.state.cwd = savedCwd;
+diff --git a/packages/just-bash/src/interpreter/expansion/parameter-ops.ts b/packages/just-bash/src/interpreter/expansion/parameter-ops.ts
+index edf25f2..6ae6117 100644
+--- a/packages/just-bash/src/interpreter/expansion/parameter-ops.ts
++++ b/packages/just-bash/src/interpreter/expansion/parameter-ops.ts
+@@ -44,7 +44,12 @@ import {
+ import { applyPatternReplacementBounded } from "./pattern-replacement.js";
+ import { expandPrompt } from "./prompt.js";
+ import { quoteValue } from "./quoting.js";
+-import { getArrayElements, getVariable, isArray } from "./variable.js";
++import {
++  callStackArray,
++  getArrayElements,
++  getVariable,
++  isArray,
++} from "./variable.js";
+ import { getVariableAttributes } from "./variable-attrs.js";
+ 
+ /**
+@@ -352,18 +357,9 @@ export function handleLength(
+   }
+   // Check if this is just the array name (decays to ${#a[0]})
+   if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(parameter) && isArray(ctx, parameter)) {
+-    // Special handling for FUNCNAME and BASH_LINENO
+-    if (parameter === "FUNCNAME") {
+-      const firstElement = ctx.state.funcNameStack?.[0] || "";
+-      return String([...firstElement].length);
+-    }
+-    if (parameter === "BASH_LINENO") {
+-      const firstElement = ctx.state.callLineStack?.[0];
+-      return String(
+-        firstElement !== undefined ? [...String(firstElement)].length : 0,
+-      );
+-    }
+-    const firstElement = getArrayElement(ctx, parameter, 0) || "";
++    const firstElement =
++      callStackArray(ctx, parameter)?.[0] ??
++      (getArrayElement(ctx, parameter, 0) || "");
+     return String([...firstElement].length);
+   }
+   // Use spread to count Unicode code points, not UTF-16 code units
+diff --git a/packages/just-bash/src/interpreter/expansion/variable.ts b/packages/just-bash/src/interpreter/expansion/variable.ts
+index 14ffeac..ca934d1 100644
+--- a/packages/just-bash/src/interpreter/expansion/variable.ts
++++ b/packages/just-bash/src/interpreter/expansion/variable.ts
+@@ -53,6 +53,51 @@ function normalizeAssociativeSubscript(
+   return result;
+ }
+ 
++/**
++ * FUNCNAME, BASH_LINENO and BASH_SOURCE: a frame for each function call and
++ * `source`, innermost first, then one for the script file itself, whose name
++ * is `main`. FUNCNAME is empty unless a function is running.
++ * Undefined for any other name.
++ */
++export function callStackArray(
++  { state }: InterpreterContext,
++  name: string,
++): string[] | undefined {
++  const file = state.scriptFile;
++  switch (name) {
++    case "FUNCNAME": {
++      const names = state.funcNameStack ?? [];
++      if (names.every((frame) => frame === "source")) return [];
++      return file === undefined ? names : [...names, "main"];
++    }
++    case "BASH_LINENO": {
++      const lines = (state.callLineStack ?? []).map(String);
++      return file === undefined ? lines : [...lines, "0"];
++    }
++    case "BASH_SOURCE": {
++      const sources = state.sourceStack ?? [];
++      return file === undefined ? sources : [...sources, file];
++    }
++    default:
++      return undefined;
++  }
++}
++
++/** The frame a subscript names, counting back from the last when negative. */
++async function callStackElement(
++  ctx: InterpreterContext,
++  frames: string[],
++  subscript: string,
++): Promise<string | undefined> {
++  const index = /^-?\d+$/.test(subscript)
++    ? Number.parseInt(subscript, 10)
++    : await evaluateArithmetic(
++        ctx,
++        parseArithmeticExpression(new Parser(), subscript).expression,
++      );
++  return frames[index < 0 ? frames.length + index : index];
++}
++
+ /**
+  * Get all elements of an array stored as arrayName_0, arrayName_1, etc.
+  * Returns an array of [index/key, value] tuples, sorted by index/key.
+@@ -63,19 +108,8 @@ export function getArrayElements(
+   ctx: InterpreterContext,
+   arrayName: string,
+ ): Array<[number | string, string]> {
+-  // Handle special call stack arrays
+-  if (arrayName === "FUNCNAME") {
+-    const stack = ctx.state.funcNameStack ?? [];
+-    return stack.map((name, i) => [i, name]);
+-  }
+-  if (arrayName === "BASH_LINENO") {
+-    const stack = ctx.state.callLineStack ?? [];
+-    return stack.map((line, i) => [i, String(line)]);
+-  }
+-  if (arrayName === "BASH_SOURCE") {
+-    const stack = ctx.state.sourceStack ?? [];
+-    return stack.map((source, i) => [i, source]);
+-  }
++  const frames = callStackArray(ctx, arrayName);
++  if (frames) return frames.map((frame, i) => [i, frame]);
+ 
+   const isAssoc = ctx.state.associativeArrays?.has(arrayName);
+ 
+@@ -97,16 +131,9 @@ export function getArrayElements(
+  * Check if a variable is an array (has elements stored as name_0, name_1, etc.)
+  */
+ export function isArray(ctx: InterpreterContext, name: string): boolean {
+-  // Handle special call stack arrays - they're only arrays when inside functions
+-  if (name === "FUNCNAME") {
+-    return (ctx.state.funcNameStack?.length ?? 0) > 0;
+-  }
+-  if (name === "BASH_LINENO") {
+-    return (ctx.state.callLineStack?.length ?? 0) > 0;
+-  }
+-  if (name === "BASH_SOURCE") {
+-    return (ctx.state.sourceStack?.length ?? 0) > 0;
+-  }
++  // The call stack arrays are only arrays while they have a frame
++  const frames = callStackArray(ctx, name);
++  if (frames) return frames.length > 0;
+   // Check if it's an associative array
+   if (ctx.state.associativeArrays?.has(name)) {
+     return hasArray(ctx, name);
+@@ -154,6 +181,8 @@ export async function getVariable(
+       // B = braceexpand (always on in our implementation)
+       flags += "B";
+       if (ctx.state.options.noclobber) flags += "C";
++      if (ctx.state.options.errtrace) flags += "E";
++      if (ctx.state.options.functrace) flags += "T";
+       // s = stdin reading (always on since we execute scripts passed as strings,
+       // which is conceptually equivalent to reading from stdin like `bash < script.sh`)
+       flags += "s";
+@@ -208,7 +237,7 @@ export async function getVariable(
+       return String(ctx.state.currentLine);
+     case "FUNCNAME": {
+       // Return the first element (current function name) or handle unset
+-      const funcName = ctx.state.funcNameStack?.[0];
++      const funcName = callStackArray(ctx, "FUNCNAME")?.[0];
+       if (funcName !== undefined) {
+         return funcName;
+       }
+@@ -220,7 +249,7 @@ export async function getVariable(
+     }
+     case "BASH_LINENO": {
+       // Return the first element (line where current function was called) or handle unset
+-      const line = ctx.state.callLineStack?.[0];
++      const line = callStackArray(ctx, "BASH_LINENO")?.[0];
+       if (line !== undefined) {
+         return String(line);
+       }
+@@ -232,7 +261,7 @@ export async function getVariable(
+     }
+     case "BASH_SOURCE": {
+       // Return the first element (source file where current function was defined) or handle unset
+-      const source = ctx.state.sourceStack?.[0];
++      const source = callStackArray(ctx, "BASH_SOURCE")?.[0];
+       if (source !== undefined) {
+         return source;
+       }
+@@ -299,29 +328,8 @@ export async function getVariable(
+       return "";
+     }
+ 
+-    // Handle special call stack arrays with numeric subscript
+-    if (arrayName === "FUNCNAME") {
+-      const index = Number.parseInt(subscript, 10);
+-      if (!Number.isNaN(index) && index >= 0) {
+-        return ctx.state.funcNameStack?.[index] ?? "";
+-      }
+-      return "";
+-    }
+-    if (arrayName === "BASH_LINENO") {
+-      const index = Number.parseInt(subscript, 10);
+-      if (!Number.isNaN(index) && index >= 0) {
+-        const line = ctx.state.callLineStack?.[index];
+-        return line !== undefined ? String(line) : "";
+-      }
+-      return "";
+-    }
+-    if (arrayName === "BASH_SOURCE") {
+-      const index = Number.parseInt(subscript, 10);
+-      if (!Number.isNaN(index) && index >= 0) {
+-        return ctx.state.sourceStack?.[index] ?? "";
+-      }
+-      return "";
+-    }
++    const frames = callStackArray(ctx, arrayName);
++    if (frames) return (await callStackElement(ctx, frames, subscript)) ?? "";
+ 
+     const isAssoc = ctx.state.associativeArrays?.has(arrayName);
+ 
+@@ -551,6 +559,11 @@ export async function isVariableSet(
+       return ctx.state.env.has(arrayName);
+     }
+ 
++    const frames = callStackArray(ctx, arrayName);
++    if (frames) {
++      return (await callStackElement(ctx, frames, subscript)) !== undefined;
++    }
++
+     const isAssoc = ctx.state.associativeArrays?.has(arrayName);
+ 
+     if (isAssoc) {
+@@ -601,6 +614,9 @@ export async function isVariableSet(
+     return isVariableSet(ctx, resolved);
+   }
+ 
++  const frames = callStackArray(ctx, name);
++  if (frames) return frames.length > 0;
++
+   // Regular variable - check if scalar value exists
+   if (ctx.state.env.has(name)) {
+     return true;
+diff --git a/packages/just-bash/src/interpreter/functions.ts b/packages/just-bash/src/interpreter/functions.ts
+index 35c8807..b6eba79 100644
+--- a/packages/just-bash/src/interpreter/functions.ts
++++ b/packages/just-bash/src/interpreter/functions.ts
+@@ -23,6 +23,7 @@ import {
+   SIMPLE_REDIRECTION_POLICY,
+   withStderrJoinFor,
+ } from "./redirections.js";
++import { runWithReturnTrap } from "./traps.js";
+ import type { InterpreterContext } from "./types.js";
+ 
+ export function executeFunctionDef(
+@@ -202,11 +203,13 @@ export async function callFunction(
+       stdinRedirected || prepared.stdin !== undefined || stdin !== "";
+     const ready = prepared;
+     const execResult = await withStderrJoinFor(ctx, ready.outputRoutes, () =>
+-      ctx.executeCommand(
+-        func.body,
+-        effectiveStdin,
+-        stdinOwned,
+-        ownedStdinClosed(ready, stdin, stdinClosed),
++      runWithReturnTrap(ctx, "function", () =>
++        ctx.executeCommand(
++          func.body,
++          effectiveStdin,
++          stdinOwned,
++          ownedStdinClosed(ready, stdin, stdinClosed),
++        ),
+       ),
+     );
+     // Apply output redirections from the function definition using pre-expanded targets
+diff --git a/packages/just-bash/src/interpreter/helpers/shellopts.ts b/packages/just-bash/src/interpreter/helpers/shellopts.ts
+index 2ab520b..8986fa7 100644
+--- a/packages/just-bash/src/interpreter/helpers/shellopts.ts
++++ b/packages/just-bash/src/interpreter/helpers/shellopts.ts
+@@ -18,6 +18,8 @@ import type {
+ const SHELLOPTS_OPTIONS: (keyof ShellOptions)[] = [
+   "allexport",
+   "errexit",
++  "errtrace",
++  "functrace",
+   "noglob",
+   "noclobber",
+   "noexec",
+diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
+index a1802d7..1587e11 100644
+--- a/packages/just-bash/src/interpreter/interpreter.ts
++++ b/packages/just-bash/src/interpreter/interpreter.ts
+@@ -123,15 +123,67 @@ function redirectsStdin(redirection: RedirectionNode): boolean {
+   return input ? (redirection.fd ?? 0) === 0 : redirection.fd === 0;
+ }
+ 
++/**
++ * Whether a failed pipeline is itself what failed, for the ERR trap: a group,
++ * a loop or an `if` fails through a command inside it, which ran the trap.
++ */
++function failsAsCommand(pipeline: PipelineNode): boolean {
++  const [command] = pipeline.commands;
++  return (
++    pipeline.commands.length > 1 ||
++    command.type === "SimpleCommand" ||
++    command.type === "Subshell" ||
++    command.type === "ArithmeticCommand" ||
++    command.type === "ConditionalCommand"
++  );
++}
++
+ /** Names `dispatchBuiltin` answers itself, whatever is registered. */
+ const SHELL_DISPATCHED = new Set([
+-  "__just_bash_tee_restore", ":", ".", "[", "break", "builtin", "cd",
+-  "command", "compgen", "complete", "compopt", "continue", "declare", "dirs",
+-  "eval", "exec", "exit", "export", "false", "getopts", "hash", "help", "let",
+-  "local", "mapfile", "popd", "pushd", "read", "readarray", "readonly",
+-  "return", "set", "shift", "shopt", "source", "test", "true", "type",
+-  "typeset", "unset", "wait",
++  "__just_bash_tee_restore",
++  ":",
++  ".",
++  "[",
++  "break",
++  "builtin",
++  "cd",
++  "command",
++  "compgen",
++  "complete",
++  "compopt",
++  "continue",
++  "declare",
++  "dirs",
++  "eval",
++  "exec",
++  "exit",
++  "export",
++  "false",
++  "getopts",
++  "hash",
++  "help",
++  "let",
++  "local",
++  "mapfile",
++  "popd",
++  "pushd",
++  "read",
++  "readarray",
++  "readonly",
++  "return",
++  "set",
++  "shift",
++  "shopt",
++  "source",
++  "test",
++  "trap",
++  "true",
++  "type",
++  "typeset",
++  "unset",
++  "wait",
+ ]);
++
+ import {
+   markProcessSubstitutions,
+   releaseProcessSubstitutions,
+@@ -154,6 +206,7 @@ import {
+   executeSubshell as executeSubshellHelper,
+   executeUserScript as executeUserScriptHelper,
+ } from "./subshell-group.js";
++import { runTrap, runWithExitTrap } from "./traps.js";
+ import type {
+   InterpreterContext,
+   InterpreterExecOptions,
+@@ -306,6 +359,11 @@ export class Interpreter {
+     return env;
+   }
+ 
++  /** Run a script as a whole shell, its EXIT trap included. */
++  executeShell(node: ScriptNode): Promise<ExecResult> {
++    return runWithExitTrap(this.ctx, () => this.executeScript(node));
++  }
++
+   async executeScript(node: ScriptNode): Promise<ExecResult> {
+     this.assertDefenseContext("execution");
+ 
+@@ -625,17 +683,40 @@ export class Interpreter {
+     // - Command was negated with !
+     // - Command is part of a condition in if/while/until
+     // - Exit code came from a compound command where inner execution was errexit-safe
++    // The ERR trap runs under the same conditions, before the shell exits.
+     if (
+-      this.ctx.state.options.errexit &&
+       exitCode !== 0 &&
+       lastExecutedIndex === node.pipelines.length - 1 &&
+       !lastPipelineNegated &&
+       !this.ctx.state.inCondition &&
+       !innerWasSafe
+     ) {
+-      const error = new ErrexitError(exitCode);
+-      error.prependOutput(statementOutput.stdout, statementOutput.stderr);
+-      throw error;
++      const failed = node.pipelines[lastExecutedIndex];
++      if (!node.background && failsAsCommand(failed)) {
++        try {
++          // A function's body moved the line on from the call that failed.
++          const trapped = await runTrap(
++            this.ctx,
++            "ERR",
++            exitCode,
++            failed.commands[failed.commands.length - 1].line ?? node.line,
++          );
++          if (trapped) {
++            statementOutput.appendResult(
++              trapped,
++              decodedTextFromResult(trapped),
++            );
++          }
++        } catch (error) {
++          statementOutput.prependTo(error);
++          throw error;
++        }
++      }
++      if (this.ctx.state.options.errexit) {
++        const error = new ErrexitError(exitCode);
++        error.prependOutput(statementOutput.stdout, statementOutput.stderr);
++        throw error;
++      }
+     }
+ 
+     return statementOutput.build(exitCode);
+diff --git a/packages/just-bash/src/interpreter/pipeline-execution.ts b/packages/just-bash/src/interpreter/pipeline-execution.ts
+index 2c8cacd..be8b8e6 100644
+--- a/packages/just-bash/src/interpreter/pipeline-execution.ts
++++ b/packages/just-bash/src/interpreter/pipeline-execution.ts
+@@ -17,6 +17,7 @@ import type { ExecResult, PipeHandoff } from "../types.js";
+ import { BadSubstitutionError, ErrexitError, ExitError } from "./errors.js";
+ import { clearArray, cloneArrays, setArrayElement } from "./helpers/array.js";
+ import { OK } from "./helpers/result.js";
++import { beginSubshellTraps, runWithExitTrap } from "./traps.js";
+ import type { InterpreterContext } from "./types.js";
+ 
+ /**
+@@ -137,6 +138,9 @@ export async function executePipeline(
+     // This prevents variable assignments (e.g., ${cmd=echo}) from leaking to parent
+     const savedEnv = runsInSubshell ? new Map(ctx.state.env) : null;
+     const savedArrays = runsInSubshell ? cloneArrays(ctx.state.arrays) : null;
++    const restoreTraps = runsInSubshell
++      ? beginSubshellTraps(ctx.state)
++      : undefined;
+ 
+     let result: ExecResult;
+     const outputCheckpoint = ctx.executionScope.outputBytesUsed;
+@@ -158,7 +162,10 @@ export async function executePipeline(
+       // stdout is its stdin even when that output is empty, the same way a
+       // redirection from an empty file is. Passing the bytes alone loses
+       // that, since `""` also means "no pipe, inherit the shell's stdin".
+-      result = await executeCommand(command, stdin, !isFirst);
++      const runStage = () => executeCommand(command, stdin, !isFirst);
++      result = runsInSubshell
++        ? await runWithExitTrap(ctx, runStage)
++        : await runStage();
+     } catch (error) {
+       // BadSubstitutionError should fail the command but not abort the script
+       if (error instanceof BadSubstitutionError) {
+@@ -194,6 +201,7 @@ export async function executePipeline(
+         throw error;
+       }
+     } finally {
++      restoreTraps?.();
+       ctx.state.pipeOutputOffer = false;
+       ctx.state.pendingStdinHandoff = undefined;
+       ctx.state.stderrJoinsStdout = scopeJoinsStderr;
+diff --git a/packages/just-bash/src/interpreter/process-substitution.ts b/packages/just-bash/src/interpreter/process-substitution.ts
+index cfb9436..38ae098 100644
+--- a/packages/just-bash/src/interpreter/process-substitution.ts
++++ b/packages/just-bash/src/interpreter/process-substitution.ts
+@@ -40,6 +40,7 @@ import { MountableFs } from "../fs/mountable-fs/index.js";
+ import type { ExecResult } from "../types.js";
+ import { ExecutionLimitError, ExitError } from "./errors.js";
+ import { cloneArrays } from "./helpers/array.js";
++import { beginSubshellTraps, runWithExitTrap } from "./traps.js";
+ import type { InterpreterContext } from "./types.js";
+ 
+ /**
+@@ -321,9 +322,10 @@ async function runBody(
+     stderr: savedCallOutput.stderr,
+   };
+ 
++  const restoreTraps = beginSubshellTraps(ctx.state);
+   let result: ExecResult;
+   try {
+-    result = await ctx.executeScript(body);
++    result = await runWithExitTrap(ctx, () => ctx.executeScript(body));
+   } catch (error) {
+     // Safety limits always propagate.
+     if (error instanceof ExecutionLimitError) throw error;
+@@ -338,6 +340,7 @@ async function runBody(
+     }
+     throw error;
+   } finally {
++    restoreTraps();
+     ctx.substitutionDepth = savedDepth;
+     ctx.state.env = savedEnv;
+     ctx.state.arrays = savedArrays;
+diff --git a/packages/just-bash/src/interpreter/state-transaction.ts b/packages/just-bash/src/interpreter/state-transaction.ts
+index ce129f5..2059f77 100644
+--- a/packages/just-bash/src/interpreter/state-transaction.ts
++++ b/packages/just-bash/src/interpreter/state-transaction.ts
+@@ -1,4 +1,5 @@
+ import { cloneArrays } from "./helpers/array.js";
++import { beginSubshellTraps } from "./traps.js";
+ import type { CompletionSpec, InterpreterState, ShellArray } from "./types.js";
+ 
+ function cloneCompletionSpec(
+@@ -128,6 +129,7 @@ export function beginIsolatedShellState(state: InterpreterState): () => void {
+     funcNameStack: state.funcNameStack,
+     sourceStack: state.sourceStack,
+     currentSource: state.currentSource,
++    scriptFile: state.scriptFile,
+     inCondition: state.inCondition,
+     loopDepth: state.loopDepth,
+     parentHasLoopContext: state.parentHasLoopContext,
+@@ -209,10 +211,13 @@ export function beginIsolatedShellState(state: InterpreterState): () => void {
+   );
+   state.emptyCompletionSpec = cloneCompletionSpec(state.emptyCompletionSpec);
+ 
++  const restoreTraps = beginSubshellTraps(state);
++
+   let restored = false;
+   return () => {
+     if (restored) return;
+     restored = true;
+     Object.assign(state, saved);
++    restoreTraps();
+   };
+ }
+diff --git a/packages/just-bash/src/interpreter/subshell-group.ts b/packages/just-bash/src/interpreter/subshell-group.ts
+index f6d7a65..19017eb 100644
+--- a/packages/just-bash/src/interpreter/subshell-group.ts
++++ b/packages/just-bash/src/interpreter/subshell-group.ts
+@@ -38,6 +38,7 @@ import {
+   withPreparedRedirections,
+ } from "./redirections.js";
+ import { beginIsolatedShellState } from "./state-transaction.js";
++import { runWithExitTrap } from "./traps.js";
+ import type { InterpreterContext } from "./types.js";
+ 
+ /**
+@@ -75,13 +76,15 @@ export async function executeSubshell(
+       node.redirections,
+       stdin,
+       (prepared) =>
+-        executeSubshellBody(
+-          ctx,
+-          node,
+-          prepared.stdin ?? stdin,
+-          executeStatement,
+-          stdinOwned || prepared.stdin !== undefined,
+-          ownedStdinClosed(prepared, stdin, stdinClosed),
++        runWithExitTrap(ctx, () =>
++          executeSubshellBody(
++            ctx,
++            node,
++            prepared.stdin ?? stdin,
++            executeStatement,
++            stdinOwned || prepared.stdin !== undefined,
++            ownedStdinClosed(prepared, stdin, stdinClosed),
++          ),
+         ),
+     );
+   } finally {
+@@ -392,6 +395,10 @@ export async function executeUserScript(
+     ctx.state.groupStdinClosed = stdin === "" && stdinClosed;
+   }
+   ctx.state.currentSource = scriptPath;
++  ctx.state.scriptFile = scriptPath;
++  ctx.state.funcNameStack = undefined;
++  ctx.state.callLineStack = undefined;
++  ctx.state.sourceStack = undefined;
+ 
+   // Set positional parameters ($1, $2, etc.) from args
+   // $0 should be the script path
+@@ -410,7 +417,7 @@ export async function executeUserScript(
+   try {
+     const parser = new Parser();
+     const ast = parser.parse(content);
+-    const execResult = await executeScript(ast);
++    const execResult = await runWithExitTrap(ctx, () => executeScript(ast));
+     cleanup();
+     return execResult;
+   } catch (error) {
+diff --git a/packages/just-bash/src/interpreter/traps.test.ts b/packages/just-bash/src/interpreter/traps.test.ts
+new file mode 100644
+index 0000000..a69f120
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/traps.test.ts
+@@ -0,0 +1,129 @@
++import { describe, expect, it } from "vitest";
++import { Bash } from "../Bash.js";
++
++/** Runs `script` as the file /repo/scripts/run.sh, from /repo's parent. */
++async function runFile(script: string) {
++  const bash = new Bash({
++    cwd: "/",
++    files: {
++      "/repo/scripts/run.sh": script,
++      "/repo/scripts/lib.sh":
++        'echo "lib ${BASH_SOURCE[*]}"\nlibf() { echo "libf ${BASH_SOURCE[*]} | ${FUNCNAME[*]}"; }\n',
++      "/repo/scripts/child.sh": "trap 'echo child' EXIT\nexit 2\n",
++    },
++  });
++  return bash.exec("bash repo/scripts/run.sh");
++}
++
++// Each expected output is what GNU bash 5.3 prints for the same file.
++describe("trap", () => {
++  it.each([
++    ["runs at the end", "trap 'echo bye $?' EXIT\nfalse", "bye 1\n", 1],
++    ["runs on exit", "trap 'echo bye $?' EXIT\nexit 3", "bye 3\n", 3],
++    [
++      "keeps the status over a bare exit",
++      "trap 'true; exit' EXIT\nexit 3",
++      "",
++      3,
++    ],
++    ["takes the status its exit gives", "trap 'exit 9' EXIT\nexit 3", "", 9],
++    [
++      "runs when set -e ends the shell",
++      "set -e\ntrap 'echo $?' EXIT\nfalse\necho no",
++      "1\n",
++      1,
++    ],
++    [
++      "runs when set -u ends the shell",
++      "set -u\ntrap 'echo $?' EXIT\necho $nope\necho no",
++      "1\n",
++      1,
++    ],
++    ["is held to set -e itself", "set -e\ntrap 'false; echo no' EXIT", "", 1],
++    ["does not run after exec", "trap 'echo no' EXIT\nexec echo hi", "hi\n", 0],
++    [
++      "belongs to the shell that set it",
++      "trap 'echo outer' EXIT\n( trap 'echo inner' EXIT; echo in )\nx=$(trap 'echo cap' EXIT; echo c)\necho $x\n( echo none )\n{ trap 'echo stage' EXIT; echo s; } | cat\ncat <(trap 'echo ps' EXIT)\nbash /repo/scripts/child.sh",
++      "in\ninner\nc cap\nnone\ns\nstage\nps\nchild\nouter\n",
++      2,
++    ],
++  ])("EXIT %s", async (_name, script, stdout, exitCode) => {
++    expect(await runFile(script)).toMatchObject({ stdout, exitCode });
++  });
++
++  it.each([
++    [
++      "runs for a failed command and not for a tested one",
++      "trap 'echo \"$? line $LINENO\"' ERR\nfalse\nfalse || true\nif false; then :; fi\n! true\n{ false; }\nfalse | false\necho $?",
++      "1 line 2\n1 line 6\n1 line 7\n1\n",
++    ],
++    [
++      "names the call when a function fails",
++      "trap 'echo \"line $LINENO\"' ERR\nf() {\n  false\n}\nf\necho k",
++      "line 5\nk\n",
++    ],
++    [
++      "reaches functions and substitutions with set -E",
++      "set -E\ntrap 'echo e' ERR\nf() { false; true; }\nf\nx=$(false; echo hi)\necho $x",
++      "e\ne hi\n",
++    ],
++    [
++      "does not run inside itself",
++      "trap 'echo e; false' ERR\nfalse\necho k",
++      "e\nk\n",
++    ],
++  ])("ERR %s", async (_name, script, stdout) => {
++    expect((await runFile(script)).stdout).toBe(stdout);
++  });
++
++  it("ERR and EXIT both run when set -e ends the shell", async () => {
++    const script =
++      "set -Eeuo pipefail\nfail() { echo \"line $1\"; exit 7; }\ntrap 'fail $LINENO' ERR\ntrap 'echo clean' EXIT\necho a | grep b\necho no";
++    expect(await runFile(script)).toMatchObject({
++      stdout: "line 5\nclean\n",
++      exitCode: 7,
++    });
++  });
++
++  it("RETURN runs with the function's locals and status", async () => {
++    const script =
++      "f() { local t=tmp; trap 'echo \"r $t\"' RETURN; return 3; }\nf\necho $?";
++    expect((await runFile(script)).stdout).toBe("r tmp\n3\n");
++  });
++
++  it("lists, resets and hands on what is set", async () => {
++    const script =
++      "trap 'echo a' EXIT\ntrap 'x' int 15\ns=$(trap -p EXIT)\necho \"$s\"\ntrap - EXIT TERM\ntrap\ntrap x NOPE\necho $?\ntrap x DEBUG\necho $?\neval \"$s\"";
++    const result = await runFile(script);
++    expect(result.stdout).toBe(
++      "trap -- 'echo a' EXIT\ntrap -- 'x' SIGINT\n1\n1\na\n",
++    );
++    expect(result.stderr).toBe(
++      "bash: trap: NOPE: invalid signal specification\nbash: trap: DEBUG: not supported by this shell\n",
++    );
++  });
++});
++
++describe("BASH_SOURCE", () => {
++  it("names the script file, so a script finds its own folder", async () => {
++    const script =
++      'cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd\necho "$BASH_SOURCE ${BASH_SOURCE%/*} ${BASH_SOURCE[-1]} ${BASH_SOURCE[1]:-none} ${#BASH_SOURCE[@]} ${FUNCNAME[0]:-top}"\n[[ "${BASH_SOURCE[0]}" == "$0" ]] && echo main';
++    expect((await runFile(script)).stdout).toBe(
++      "/repo\nrepo/scripts/run.sh repo/scripts repo/scripts/run.sh none 1 top\nmain\n",
++    );
++  });
++
++  it("has a frame for each function and sourced file", async () => {
++    const script = "source /repo/scripts/lib.sh\nlibf\nf() { libf; }\nf";
++    expect((await runFile(script)).stdout).toBe(
++      "lib /repo/scripts/lib.sh repo/scripts/run.sh\nlibf /repo/scripts/lib.sh repo/scripts/run.sh | libf main\nlibf /repo/scripts/lib.sh repo/scripts/run.sh repo/scripts/run.sh | libf f main\n",
++    );
++  });
++
++  it("stays unset in a shell that reads no file", async () => {
++    const result = await new Bash().exec(
++      "bash -c 'echo \"[${BASH_SOURCE[0]:-$0}]\"'",
++    );
++    expect(result.stdout).toBe("[bash]\n");
++  });
++});
+diff --git a/packages/just-bash/src/interpreter/traps.ts b/packages/just-bash/src/interpreter/traps.ts
+new file mode 100644
+index 0000000..fe0eebd
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/traps.ts
+@@ -0,0 +1,248 @@
++/**
++ * Traps: commands the shell runs when it exits (EXIT), when a command fails
++ * (ERR), and when a function or a sourced file returns (RETURN).
++ *
++ * Nothing sends this shell a signal, so a trap on one (INT, TERM, HUP) is
++ * kept and listed but has no occasion to run.
++ */
++
++import type { ScriptNode } from "../ast/types.js";
++import { decodedTextFromResult } from "../encoding.js";
++import { ExecutionOutputAccumulator } from "../execution-output.js";
++import { type ParseException, parse } from "../parser/parser.js";
++import { describeParseError } from "../parser/types.js";
++import type { ExecResult } from "../types.js";
++import {
++  ErrexitError,
++  ExitError,
++  PosixFatalError,
++  ReturnError,
++} from "./errors.js";
++import { failure } from "./helpers/result.js";
++import type { InterpreterContext, InterpreterState } from "./types.js";
++
++export type RunnableTrap = "ERR" | "EXIT" | "RETURN";
++
++/**
++ * Give a subshell its own traps: none but the signals its parent ignores,
++ * and ERR and RETURN when the shell passes those on (`set -E`, `set -T`).
++ * `trap` with nothing set there still lists the parent's, so
++ * `saved=$(trap -p EXIT)` works. Returns what gives the parent its own back.
++ */
++export function beginSubshellTraps(state: InterpreterState): () => void {
++  const { traps, parentTraps } = state;
++  const inherited = new Map<string, string>();
++  for (const [name, action] of traps ?? []) {
++    if (
++      (action === "" && name !== "EXIT") ||
++      (name === "ERR" && state.options.errtrace) ||
++      (name === "RETURN" && state.options.functrace)
++    ) {
++      inherited.set(name, action);
++    }
++  }
++  state.parentTraps = traps?.size ? new Map(traps) : parentTraps;
++  state.traps = inherited;
++  return () => {
++    state.traps = traps;
++    state.parentTraps = parentTraps;
++  };
++}
++
++/** Give every node of a trap's action the line the shell is on. */
++function atLine(node: unknown, line: number): void {
++  if (typeof node !== "object" || node === null) return;
++  for (const [key, value] of Object.entries(node)) {
++    if (key === "line") Object.assign(node, { line });
++    else atLine(value, line);
++  }
++}
++
++/**
++ * Run what is trapped on `name`, if anything is and it is not running
++ * already. `$?` is the status the shell had, inside the action and again
++ * once it is done.
++ */
++export async function runTrap(
++  ctx: InterpreterContext,
++  name: RunnableTrap,
++  status: number,
++  /** The line of the command that set it off, where the shell has moved on. */
++  line: number = ctx.state.currentLine,
++): Promise<ExecResult | undefined> {
++  const { state } = ctx;
++  const action = state.traps?.get(name);
++  if (!action || state.runningTraps?.has(name)) return undefined;
++
++  const savedLine = state.currentLine;
++  const savedStatus = state.trapStatus;
++  const savedRunning = state.runningTraps;
++  const savedLastArg = state.lastArg;
++  const savedErrexitSafe = state.errexitSafe;
++  const savedPipeStatus = state.arrays?.get("PIPESTATUS");
++  state.runningTraps = new Set([...(savedRunning ?? []), name]);
++  state.trapStatus = status;
++  setStatus(state, status);
++  try {
++    let ast: ScriptNode;
++    try {
++      ast = parse(action);
++    } catch (error) {
++      if ((error as ParseException).name !== "ParseException") throw error;
++      return failure(
++        `bash: ${name.toLowerCase()} trap: ${describeParseError(error as ParseException)}\n`,
++      );
++    }
++    if (name !== "EXIT") atLine(ast, line);
++    const trapped = await ctx.executeScript(ast);
++    // `set -e` holds inside the action too, and there it ends the shell.
++    if (
++      name === "EXIT" &&
++      state.options.errexit &&
++      trapped.exitCode !== 0 &&
++      !state.errexitSafe
++    ) {
++      const error = new ExitError(
++        trapped.exitCode,
++        trapped.stdout,
++        trapped.stderr,
++      );
++      if (trapped.internalOutputAccounting) {
++        error.internalOutputAccounting = trapped.internalOutputAccounting;
++      }
++      throw error;
++    }
++    return trapped;
++  } finally {
++    state.runningTraps = savedRunning;
++    state.trapStatus = savedStatus;
++    state.currentLine = savedLine;
++    state.lastArg = savedLastArg;
++    state.errexitSafe = savedErrexitSafe;
++    if (savedPipeStatus) state.arrays?.set("PIPESTATUS", savedPipeStatus);
++    setStatus(state, status);
++  }
++}
++
++function setStatus(state: InterpreterState, status: number): void {
++  state.lastExitCode = status;
++  state.env.set("?", String(status));
++}
++
++/**
++ * Run a whole shell (a script, a subshell, a command substitution), then its
++ * EXIT trap, whichever way the shell ended. The status stays the shell's own
++ * unless the trap calls `exit` with another. A shell stopped from outside, by
++ * a timeout or an execution limit, runs nothing more, its trap included.
++ */
++export async function runWithExitTrap(
++  ctx: InterpreterContext,
++  run: () => Promise<ExecResult>,
++): Promise<ExecResult> {
++  let ended: ExecResult;
++  try {
++    ended = await run();
++  } catch (error) {
++    if (
++      !(
++        error instanceof ExitError ||
++        error instanceof ErrexitError ||
++        error instanceof PosixFatalError
++      ) ||
++      !ctx.state.traps?.get("EXIT")
++    ) {
++      throw error;
++    }
++    ended = {
++      stdout: error.stdout,
++      stderr: error.stderr,
++      exitCode: error.exitCode,
++      internalOutputAccounting: error.internalOutputAccounting,
++    };
++  }
++  if (!ctx.state.traps?.get("EXIT")) return ended;
++
++  const output = new ExecutionOutputAccumulator(ctx.executionScope, "trap");
++  output.appendResult(ended, decodedTextFromResult(ended));
++  let exitCode = ended.exitCode;
++  try {
++    const trapped = await runTrap(ctx, "EXIT", exitCode);
++    if (trapped) output.appendResult(trapped, decodedTextFromResult(trapped));
++  } catch (error) {
++    if (!(error instanceof ExitError)) {
++      output.prependTo(error);
++      throw error;
++    }
++    output.append(
++      "stdout",
++      error.stdout,
++      error.internalOutputAccounting.stdout,
++    );
++    output.append(
++      "stderr",
++      error.stderr,
++      error.internalOutputAccounting.stderr,
++    );
++    exitCode = error.exitCode;
++  } finally {
++    ctx.state.traps?.delete("EXIT");
++  }
++  return output.build(exitCode, ended.env ? { env: ended.env } : undefined);
++}
++
++/**
++ * Run a function's body, or a file `source` reads, then the RETURN trap.
++ * ERR and RETURN traps set outside a function don't reach into it without
++ * `set -E` and `set -T`, and come back after it unless it set its own. A
++ * sourced file is part of the shell that reads it, so they reach that.
++ */
++export async function runWithReturnTrap(
++  ctx: InterpreterContext,
++  scope: "function" | "source",
++  run: () => Promise<ExecResult>,
++): Promise<ExecResult> {
++  const { state } = ctx;
++  const hidden = new Map<string, string>();
++  const hide = (name: string, inherits: boolean): void => {
++    const action = state.traps?.get(name);
++    if (inherits || action === undefined) return;
++    hidden.set(name, action);
++    state.traps?.delete(name);
++  };
++  hide("ERR", scope === "source" || state.options.errtrace);
++  hide("RETURN", scope === "source" || state.options.functrace);
++  try {
++    let returned: ExecResult;
++    try {
++      returned = await run();
++    } catch (error) {
++      if (!(error instanceof ReturnError) || !state.traps?.get("RETURN")) {
++        throw error;
++      }
++      returned = {
++        stdout: error.stdout,
++        stderr: error.stderr,
++        exitCode: error.exitCode,
++        internalOutputAccounting: error.internalOutputAccounting,
++      };
++    }
++    if (!state.traps?.get("RETURN")) return returned;
++    const output = new ExecutionOutputAccumulator(ctx.executionScope, "trap");
++    output.appendResult(returned, decodedTextFromResult(returned));
++    try {
++      const trapped = await runTrap(ctx, "RETURN", returned.exitCode);
++      if (trapped) output.appendResult(trapped, decodedTextFromResult(trapped));
++    } catch (error) {
++      output.prependTo(error);
++      throw error;
++    }
++    return output.build(returned.exitCode);
++  } finally {
++    for (const [name, action] of hidden) {
++      if (!state.traps?.has(name)) {
++        state.traps ??= new Map();
++        state.traps.set(name, action);
++      }
++    }
++  }
++}
+diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
+index 8689d0a..e8c30b8 100644
+--- a/packages/just-bash/src/interpreter/types.ts
++++ b/packages/just-bash/src/interpreter/types.ts
+@@ -68,6 +68,10 @@ export interface ShellOptions {
+   noglob: boolean;
+   /** set -n: Read commands but do not execute them (syntax check mode) */
+   noexec: boolean;
++  /** set -E: Functions and subshells inherit the ERR trap */
++  errtrace: boolean;
++  /** set -T: Functions and subshells inherit the RETURN trap */
++  functrace: boolean;
+   /** set -o vi: Use vi-style line editing (mutually exclusive with emacs) */
+   vi: boolean;
+   /** set -o emacs: Use emacs-style line editing (mutually exclusive with vi) */
+@@ -245,6 +249,8 @@ export interface CallStackState {
+   sourceStack?: string[];
+   /** Current source file context (for function definitions) */
+   currentSource?: string;
++  /** The script file this shell runs, the outermost BASH_SOURCE */
++  scriptFile?: string;
+ }
+ 
+ // ============================================================================
+@@ -270,6 +276,14 @@ export interface ControlFlowState {
+   /** True when the last executed statement's exit code is "safe" for errexit purposes
+    *  (e.g., from a &&/|| chain where the failure wasn't the final command) */
+   errexitSafe?: boolean;
++  /** What `trap` set, by name (EXIT, ERR, RETURN, SIGINT); "" ignores a signal */
++  traps?: Map<string, string>;
++  /** In a subshell that set no trap of its own, its parent's, for `trap` to list */
++  parentTraps?: Map<string, string>;
++  /** The traps whose actions are running, which don't start again inside themselves */
++  runningTraps?: Set<string>;
++  /** Inside a trap's action, the status the shell had, which a bare `exit` keeps */
++  trapStatus?: number;
+ }
+ 
+ // ============================================================================
+diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
+index c04c120..7fa39dd 100644
+--- a/packages/just-bash/src/types.ts
++++ b/packages/just-bash/src/types.ts
+@@ -167,6 +167,8 @@ export interface CommandExecOptions {
+    * `run.sh`); `bash` when omitted.
+    */
+   scriptName?: string;
++  /** The file the script was read from, which `BASH_SOURCE` names. */
++  scriptFile?: string;
+ }
+ 
+ /**

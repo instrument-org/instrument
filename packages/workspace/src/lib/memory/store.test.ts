@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { stuckFile } from "../../test/helpers/stuck-file";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import {
   forgetMemories,
   forgetMemory,
@@ -20,13 +21,17 @@ import {
   readMemory,
   saveMemory,
 } from "./store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { installFileChecks } from "../workspace-files";
+import { workspacePlaces } from "../workspace-places";
+import { workspaceLayout } from "../workspace-layout";
 import { heldStore } from "../synced-store/held-stores";
 import {
   readMemoryCleanUpSince,
   readMemoryRecords,
   writeMemoryCleanUpSince,
 } from "./memory-records";
+import { type WorkspaceTrash } from "../workspace-trash";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 /** The workspace, whose `.instrument/devices/` holds the memory store. */
 let root: string;
@@ -36,6 +41,7 @@ let dir: AbsolutePath;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-store-test-"));
   dir = AbsolutePathSchema.parse(path.join(root, "Memory"));
+  await writeWorkspaceRecord(root);
   await fs.mkdir(dir);
 });
 
@@ -159,10 +165,9 @@ describe("saveMemory", () => {
 });
 
 describe("listMemories", () => {
-  it("is empty for a folder that does not exist yet", async () => {
-    expect(
-      await listMemories(AbsolutePathSchema.parse(path.join(dir, "missing"))),
-    ).toEqual([]);
+  it("is empty where the workspace has no memory folder yet", async () => {
+    await fs.rmdir(dir);
+    expect(await listMemories(dir)).toEqual([]);
   });
 
   it("reads a file the user wrote by hand, with no frontmatter", async () => {
@@ -203,12 +208,14 @@ describe("forgetMemory", () => {
   it("deletes the file and its record, and hands back what it held", async () => {
     await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
 
-    const forgotten = await forgetMemory(dir, "roofer");
+    const forgotten = await forgetMemory(dir, "roofer", { trash: STUB_TRASH });
 
     expect(forgotten?.text).toBe("Your roofer is Dave.");
     expect(await listMemories(dir)).toEqual([]);
     expect((await readMemoryRecords(dir)).has("roofer.md")).toBe(false);
-    expect(await forgetMemory(dir, "roofer")).toBeUndefined();
+    expect(
+      await forgetMemory(dir, "roofer", { trash: STUB_TRASH }),
+    ).toBeUndefined();
   });
 });
 
@@ -218,7 +225,9 @@ describe("forgetMemories", () => {
     await saveMemory(dir, { name: "two", text: "Two." });
     await saveMemory(dir, { name: "three", text: "Three." });
 
-    const forgotten = await forgetMemories(dir, ["one", "three", "missing"]);
+    const forgotten = await forgetMemories(dir, ["one", "three", "missing"], {
+      trash: STUB_TRASH,
+    });
 
     expect(forgotten.map((memory) => memory.name)).toEqual(["one", "three"]);
     const left = await listMemories(dir);
@@ -228,7 +237,9 @@ describe("forgetMemories", () => {
   it("does nothing for names it does not hold", async () => {
     await saveMemory(dir, { name: "one", text: "One." });
 
-    expect(await forgetMemories(dir, ["nope"])).toEqual([]);
+    expect(await forgetMemories(dir, ["nope"], { trash: STUB_TRASH })).toEqual(
+      [],
+    );
     const left = await listMemories(dir);
     expect(left).toHaveLength(1);
   });
@@ -238,7 +249,9 @@ describe("forgetMemories", () => {
     await fs.writeFile(path.join(dir, `${name}.md`), "Mornings are best.\n");
 
     expect((await readMemory(dir, name))?.text).toBe("Mornings are best.");
-    expect(await forgetMemories(dir, [name])).toMatchObject([{ name }]);
+    expect(
+      await forgetMemories(dir, [name], { trash: STUB_TRASH }),
+    ).toMatchObject([{ name }]);
     expect(await listMemories(dir)).toEqual([]);
   });
 
@@ -251,8 +264,12 @@ describe("forgetMemories", () => {
     try {
       const escaped = `../outside-${path.basename(dir)}`;
       expect(await readMemory(dir, escaped)).toBeUndefined();
-      expect(await forgetMemories(dir, [escaped])).toEqual([]);
-      expect(await forgetMemory(dir, escaped)).toBeUndefined();
+      expect(
+        await forgetMemories(dir, [escaped], { trash: STUB_TRASH }),
+      ).toEqual([]);
+      expect(
+        await forgetMemory(dir, escaped, { trash: STUB_TRASH }),
+      ).toBeUndefined();
       expect(await fs.readFile(outside, "utf8")).toBe("Not a memory.\n");
     } finally {
       await fs.rm(outside, { force: true });
@@ -264,49 +281,44 @@ describe("forgetting or putting back some of several", () => {
   it("tells of each one that went, then throws for the one that did not", async () => {
     await saveMemory(dir, { name: "one", text: "One." });
     await saveMemory(dir, { name: "two", text: "Two." });
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      putBackFromTrash: async (id) => {
+    const trash: WorkspaceTrash = {
+      putBack: async (id) => {
         if (id === "two") {
           throw new Error("No longer in the Trash");
         }
       },
-      trashItem: async (item) => {
+      move: async (item) => {
         if (item.endsWith("two.md")) {
           throw new Error("The Trash is full");
         }
         await fs.rm(item);
+        return null;
       },
-      trashItemUndoably: undefined,
-    });
-    try {
-      const forgotten: string[] = [];
-      await expect(
-        forgetMemories(dir, ["one", "two"], {
-          onForgotten: (name) => forgotten.push(name),
-        }),
-      ).rejects.toThrow("The Trash is full");
-      expect(forgotten).toEqual(["one"]);
-      expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
-        "two",
-      ]);
+    };
+    const forgotten: string[] = [];
+    await expect(
+      forgetMemories(dir, ["one", "two"], {
+        onForgotten: (name) => forgotten.push(name),
+        trash,
+      }),
+    ).rejects.toThrow("The Trash is full");
+    expect(forgotten).toEqual(["one"]);
+    expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
+      "two",
+    ]);
 
-      const back: string[] = [];
-      await expect(
-        putBackMemories(
-          dir,
-          [
-            { at: 0, name: "one", putBack: "one" },
-            { at: 0, name: "two", putBack: "two" },
-          ],
-          { onPutBack: (name) => back.push(name) },
-        ),
-      ).rejects.toThrow("No longer in the Trash");
-      expect(back).toEqual(["one"]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const back: string[] = [];
+    await expect(
+      putBackMemories(
+        dir,
+        [
+          { at: 0, name: "one", putBack: "one" },
+          { at: 0, name: "two", putBack: "two" },
+        ],
+        { onPutBack: (name) => back.push(name), trash },
+      ),
+    ).rejects.toThrow("No longer in the Trash");
+    expect(back).toEqual(["one"]);
   });
 });
 
@@ -322,37 +334,32 @@ describe("putBackMemories", () => {
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      putBackFromTrash: async (id) => {
+    const trash: WorkspaceTrash = {
+      putBack: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
-      trashItemUndoably: async (item) => {
+      move: async (item) => {
         inBin.set("roofer", item);
         await fs.rename(item, path.join(bin, "roofer"));
         return "roofer";
       },
-    });
-    try {
-      const forgotten = await forgetMemories(dir, ["roofer"]);
-      expect(forgotten.map((memory) => memory.putBack)).toEqual(["roofer"]);
-      expect(await listMemories(dir)).toEqual([]);
+    };
+    const forgotten = await forgetMemories(dir, ["roofer"], { trash });
+    expect(forgotten.map((memory) => memory.putBack)).toEqual(["roofer"]);
+    expect(await listMemories(dir)).toEqual([]);
 
-      await putBackMemories(
-        dir,
-        forgotten.map(({ at, chat: from, name, putBack }) => ({
-          at,
-          ...(from ? { chat: from } : {}),
-          name,
-          putBack: putBack ?? "",
-        })),
-      );
+    await putBackMemories(
+      dir,
+      forgotten.map(({ at, chat: from, name, putBack }) => ({
+        at,
+        ...(from ? { chat: from } : {}),
+        name,
+        putBack: putBack ?? "",
+      })),
+      { trash },
+    );
 
-      expect(await listMemories(dir)).toEqual([before]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(await listMemories(dir)).toEqual([before]);
   });
 });
 
@@ -370,7 +377,7 @@ describe("memoryDigests", () => {
     expect(second.one).not.toBe(first.one);
     expect(second.two).toBe(first.two);
 
-    await forgetMemory(dir, "one");
+    await forgetMemory(dir, "one", { trash: STUB_TRASH });
     expect(memoryDigests(await listMemories(dir))).toEqual({ two: first.two });
   });
 });
@@ -379,7 +386,7 @@ describe("a memory's record", () => {
   it("keeps a field a newer build added through a save", async () => {
     await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
     const store = await heldStore("memory", {
-      device: getWorkspaceConfig().deviceId,
+      device: workspacePlaces().deviceId,
       rootDir: root,
     });
     await store.apply([
@@ -437,8 +444,9 @@ describe("listMemoriesAtHand", () => {
           return this.name === "pacific-time.md" || isFile.call(this);
         },
       );
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
+      const restoreChecks = installFileChecks({
+        cloudServiceOf: () => "icloud-drive",
+      });
       try {
         const listed = await listMemoriesAtHand(dir, { withinMs: 50 });
         expect(listed.memories.map((memory) => memory.name)).toEqual([
@@ -452,7 +460,7 @@ describe("listMemoriesAtHand", () => {
         );
         expect(Date.now() - started).toBeLessThan(50);
       } finally {
-        setWorkspaceConfig(config);
+        restoreChecks();
         vi.restoreAllMocks();
         await stuck.releaseRead();
       }
@@ -462,9 +470,8 @@ describe("listMemoriesAtHand", () => {
   it("asks for a memory iCloud keeps as a placeholder without reading it", async () => {
     await fs.writeFile(path.join(dir, "roofer.md"), "Your roofer is Dave.\n");
     await fs.writeFile(path.join(dir, ".pacific-time.md.icloud"), "bplist00");
-    const config = getWorkspaceConfig();
     const requestDownload = vi.fn(async () => undefined);
-    setWorkspaceConfig({ ...config, requestDownload });
+    const restoreChecks = installFileChecks({ requestDownload });
     try {
       const listed = await listMemoriesAtHand(dir);
       expect(listed.memories.map((memory) => memory.name)).toEqual(["roofer"]);
@@ -473,7 +480,7 @@ describe("listMemoriesAtHand", () => {
         path.join(dir, "pacific-time.md"),
       );
     } finally {
-      setWorkspaceConfig(config);
+      restoreChecks();
     }
   });
 
@@ -492,20 +499,69 @@ describe("listMemoriesAtHand", () => {
         return stats;
       });
       const readFile = vi.spyOn(fs, "readFile");
-      const config = getWorkspaceConfig();
       const requestDownload = vi.fn(async () => undefined);
-      setWorkspaceConfig({ ...config, requestDownload });
+      const restoreChecks = installFileChecks({ requestDownload });
       try {
         expect(await listMemoriesAtHand(dir)).toEqual({
           memories: [],
           notAtHand: ["pacific-time"],
+          unreadable: [],
         });
         expect(readFile).not.toHaveBeenCalled();
         expect(requestDownload).toHaveBeenCalledWith(file);
       } finally {
         vi.restoreAllMocks();
-        setWorkspaceConfig(config);
+        restoreChecks();
       }
+    },
+  );
+});
+
+describe("memory that can't be looked at", () => {
+  beforeEach(async () => {
+    await saveMemory(dir, { name: "address", text: "Portland." });
+    await saveMemory(dir, { name: "roofer", text: "Dale." });
+  });
+
+  it("throws while the workspace is away, which says nothing of what it has", async () => {
+    // Its record and `Memory/`, as neither is there on a disk unplugged: Windows
+    // renames no folder with a file open in it.
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(dir, { recursive: true });
+
+    await expect(listMemories(dir)).rejects.toThrow("ENOENT");
+    await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
+  });
+
+  it("throws where a sync service took the workspace's files and left its folders", async () => {
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(path.join(dir, "roofer.md"));
+
+    await expect(listMemories(dir)).rejects.toThrow("away");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "throws where the folder can't be listed",
+    async () => {
+      await fs.chmod(dir, 0o000);
+      try {
+        await expect(listMemories(dir)).rejects.toThrow("EACCES");
+      } finally {
+        await fs.chmod(dir, 0o755);
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "names a memory whose file can't be read, and lists the others",
+    async () => {
+      await fs.chmod(path.join(dir, "roofer.md"), 0o000);
+
+      const listed = await listMemoriesAtHand(dir);
+
+      expect(listed.memories.map((memory) => memory.name)).toEqual(["address"]);
+      expect(listed).toMatchObject({ notAtHand: [], unreadable: ["roofer"] });
+      await expect(readMemory(dir, "roofer")).rejects.toThrow("EACCES");
     },
   );
 });

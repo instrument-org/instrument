@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import {
   SURFACE_COMMANDS,
   type SurfaceCommand,
@@ -24,12 +25,27 @@ export function isShown(element: Element, { opacity = false } = {}) {
   if (element.closest("[inert]") !== null) {
     return false;
   }
-  return element.tagName === "WEBVIEW"
+  return isPageElement(element)
     ? element.hasAttribute(PAGE_ON_SCREEN)
     : element.checkVisibility({
         opacityProperty: opacity,
         visibilityProperty: true,
       });
+}
+
+/**
+ * The dialog open in front of the screen, if one is. It keeps the keyboard
+ * from everything behind it. Its own focus trap can't: the window hears no
+ * event as a page takes the keyboard.
+ */
+export function dialogInFront(): HTMLElement | null {
+  return (
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"]',
+      ),
+    ].findLast((dialog) => isShown(dialog)) ?? null
+  );
 }
 
 /**
@@ -177,6 +193,8 @@ export type CommandAnswers = {
   /** Cmd+G and Shift+Cmd+G: the next or previous match, for a search that has matches to step through. */
   findAgain?: (forward: boolean) => void;
   findInPage?: () => void;
+  /** The page again past its cache, which answers wherever Save Page As… does. */
+  hardReload?: () => void;
   printPage?: () => void;
   reloadPage?: () => void;
   savePage?: () => void;

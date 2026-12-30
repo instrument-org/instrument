@@ -1,0 +1,203 @@
+import path from "node:path";
+import { MessageChannel } from "node:worker_threads";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+  browserTargetOf,
+} from "../../../types";
+import { ChatIdSchema } from "../../../schemas/chat-id";
+import { type AbsolutePath } from "../../../schemas/paths";
+import { StoreId } from "../../../schemas/store-id";
+import { createSnapshot } from "../../snapshot";
+import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
+import { inbox } from "../internal/inbox";
+import { overPort, serveOnPort } from "../link";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
+import {
+  mainClientOver,
+  mainLinkOver,
+  servicesFromMain,
+} from "../main-contract";
+import { serveMain } from "../main-contract/serve-main";
+import { mainState, mainStateOf } from ".";
+import { browserReads, browserStateOf } from "./browser";
+import { type InboxBatch } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
+
+const channels: MessageChannel[] = [];
+afterEach(() => {
+  for (const { port1, port2 } of channels.splice(0)) {
+    port1.close();
+    port2.close();
+  }
+});
+
+function channel(): MessageChannel {
+  const made = new MessageChannel();
+  channels.push(made);
+  return made;
+}
+
+const awake = BrowserTargetIdSchema.parse("tab_00000000018888888888888888");
+const asleep = BrowserTargetIdSchema.parse("tab_00000000019999999999999999");
+const spare = BrowserTargetIdSchema.parse("tab_00000000017777777777777777");
+const gone = BrowserTargetIdSchema.parse("tab_00000000016666666666666666");
+const partitionDir = path.resolve("/profiles/one") as AbsolutePath;
+
+/**
+ * Main's browser views, as main answers for them: a page awake, drawn and
+ * making sound, one asleep out of sight, and a spare with no page yet.
+ */
+function managerLike(): {
+  browser: BrowserConfig;
+  targets: BrowserTargetId[];
+} {
+  const kept = new Set([awake, asleep, spare]);
+  return {
+    browser: {
+      ...createStubBrowserConfig(),
+      getTargetAddress: (targetId) =>
+        targetId === awake
+          ? "https://example.com/page#moved"
+          : targetId === asleep
+            ? "https://example.com/other"
+            : undefined,
+      getTargetMeta: (targetId) =>
+        kept.has(targetId) ? { partitionDir } : null,
+      isGuestAsleep: (targetId) => targetId === asleep,
+      pageSight: (targetId) =>
+        targetId === awake
+          ? { drawn: true }
+          : targetId === asleep
+            ? { drawn: false, leftAloneAt: 1_600_000 }
+            : undefined,
+      personInputAt: (targetId) => (targetId === awake ? 1_700_000 : undefined),
+      tabsWithSoundNews: () => [awake],
+    },
+    targets: [awake, asleep, spare],
+  };
+}
+
+describe("the host's copy of main's browser views", () => {
+  it("answers each synchronous read as main does", () => {
+    const main = managerLike();
+    const state =
+      createSnapshot<ReturnType<typeof browserStateOf>>("Main's state");
+    // Sent over a port, as main's inbox does.
+    state.set(structuredClone(browserStateOf(main, main.targets)));
+    const host = browserReads(state);
+
+    for (const targetId of [awake, asleep, spare, gone]) {
+      expect({
+        address: host.getTargetAddress(targetId),
+        asleep: host.isGuestAsleep(targetId),
+        meta: host.getTargetMeta(targetId),
+        personInputAt: host.personInputAt(targetId),
+        sight: host.pageSight(targetId),
+      }).toEqual({
+        address: main.browser.getTargetAddress(targetId),
+        asleep: main.browser.isGuestAsleep(targetId),
+        meta: main.browser.getTargetMeta(targetId),
+        personInputAt: main.browser.personInputAt(targetId),
+        sight: main.browser.pageSight(targetId),
+      });
+    }
+    expect(host.tabsWithSoundNews()).toEqual(main.browser.tabsWithSoundNews());
+  });
+
+  it("has a guest main made in the host's copy once main's answer to opening its page resolves", async () => {
+    // Main's state and the guests main keeps, which `pages.open` adds to.
+    const kept = new Set<BrowserTargetId>();
+    const browser = {
+      ...createStubBrowserConfig(),
+      getTargetMeta: (targetId: BrowserTargetId) =>
+        kept.has(targetId) ? { partitionDir } : null,
+    };
+    let seq = 0;
+    const posted: Promise<void>[] = [];
+
+    // The host's inbox, as main posts it on the run's host port.
+    const toHost = channel();
+    // Nothing of the context is read as main's state arrives.
+    serveOnPort({ inbox }, toHost.port1, {} as WorkspaceRPCContext);
+    const hostInbox = overPort<{
+      inbox: { post: (batch: InboxBatch) => Promise<void> };
+    }>(toHost.port2).client;
+    const post = (messages: InboxBatch["messages"]) => {
+      seq += 1;
+      posted.push(hostInbox.inbox.post({ messages, seq }));
+    };
+
+    const main = standInMain({
+      browser,
+      tabHost: {
+        pages: {
+          close: () => Promise.resolve(),
+          open: ({ tabId }) => {
+            kept.add(browserTargetOf(tabId));
+            // Pushed as the guest is made, before the answer.
+            post([
+              {
+                changed: browserStateOf({ browser }, [...kept]),
+                type: "mainStateChanged",
+              },
+            ]);
+            return Promise.resolve({ address: "about:blank" });
+          },
+        },
+      },
+      telemetry: {
+        captureException: (error) => {
+          throw error;
+        },
+      },
+    });
+    post([{ state: mainStateOf(main), type: "mainState" }]);
+    await Promise.all(posted);
+
+    const toMain = channel();
+    serveOnPort(
+      serveMain(mainServicesOf(main)),
+      toMain.port1,
+      {},
+      {
+        interceptors: [stampInboxSeq(() => seq)],
+      },
+    );
+    const { client } = overPort(toMain.port2, {
+      interceptors: [awaitInboxSeq],
+    });
+    const host = servicesFromMain({
+      main: mainClientOver(mainLinkOver(client, () => undefined)),
+      modelCaches: NOOP_MODEL_CACHES,
+      start: {
+        canAnswerTabAsks: true,
+        hasCamera: true,
+        hasPersonHistory: true,
+        hasWindow: true,
+      },
+      state: mainState,
+    });
+    const tabId = StoreId.newTabId();
+    const targetId = browserTargetOf(tabId);
+
+    expect(host.browser.getTargetMeta(targetId)).toBeNull();
+    await host.tabHost.pages?.open({
+      by: {
+        chatId: ChatIdSchema.parse("read-the-menu"),
+        sessionId: StoreId.newSessionId(),
+      },
+      tabId,
+    });
+    expect(host.browser.getTargetMeta(targetId)).toEqual({ partitionDir });
+    await Promise.all(posted);
+  });
+});

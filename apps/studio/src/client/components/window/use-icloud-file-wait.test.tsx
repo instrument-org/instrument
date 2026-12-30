@@ -105,6 +105,27 @@ describe("useICloudFileWait", () => {
     expect(result.current.stage).toBe("not-synced");
   });
 
+  it.each([
+    { here: null, name: "a file on this computer" },
+    { here: "in-cloud" as const, name: "a file here by name only" },
+  ])(
+    "leaves $name that goes while it is open to Can't find",
+    async ({ here }) => {
+      main.state = here;
+      const { rerender, result } = renderWait({ isMissing: false });
+      await wait(0);
+      main.state = "waiting";
+      rerender({ isMissing: true });
+      await wait(0);
+      expect(result.current.stage).toBeUndefined();
+      act(() => {
+        result.current.tryAgain();
+      });
+      await wait(SYNC_WAIT_MS);
+      expect(result.current.stage).toBeUndefined();
+    },
+  );
+
   it("leaves a missing file outside iCloud Drive to Can't find", async () => {
     const { result } = renderWait({ isMissing: true });
     await wait(SYNC_WAIT_MS);

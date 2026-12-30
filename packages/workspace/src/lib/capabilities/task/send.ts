@@ -11,6 +11,7 @@ import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { defineCapability } from "../define";
 import { requireChild, requireHere } from "./children";
 import { deliver } from "./delivery";
+import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 
 export const taskSend = defineCapability({
@@ -41,7 +42,7 @@ export const taskSend = defineCapability({
   }),
   async run({ answer: withAnswer, message, now, task: named }, ctx) {
     const task = await requireChild(named, ctx);
-    await requireHere(task, "send");
+    await requireHere(ctx.services.workspace, task, "send");
     const prompt = message.trim();
     if (!prompt) {
       throw new Error(
@@ -56,11 +57,14 @@ export const taskSend = defineCapability({
     const answer = withAnswer ? await lastAnsweredCard(ctx.chatId) : undefined;
     const { message: sent, running } = await deliver({
       answer,
-      command: "send",
-      context: ctx,
       interrupt: now,
+      modelChoice: await chatModel("send", {
+        chatId: ctx.chatId,
+        models: ctx.services.models,
+      }),
       prompt,
-      task,
+      services: ctx.services,
+      to: task,
     });
     recordHandOff({ kind: "sent", messageId: sent.id, sessionId: task.id });
     const cards = running

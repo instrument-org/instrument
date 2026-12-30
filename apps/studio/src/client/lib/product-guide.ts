@@ -4,7 +4,8 @@ import {
   SETTINGS_PAGES,
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
-import { AGENT_SETTINGS } from "@/shared/agent-settings";
+import { SETTINGS_FOR_CHATS } from "@/client/components/settings/settings-for-chats";
+import { FEATURE_METADATA, LABS_FEATURES } from "@/shared/features";
 import { formatAcceleratorFor } from "@/shared/format-accelerator";
 import { SCREENS } from "@/shared/instrument-screens";
 import {
@@ -64,13 +65,21 @@ function settingsSection() {
       );
     }
     lines.push("");
-    const rows = rowLines(tab, "- ");
+    const rows = tab === "Labs" ? labsLines() : rowLines(tab, "- ");
     lines.push(...rows);
     if (rows.length > 0) {
       lines.push("");
     }
   }
   return lines.join("\n");
+}
+
+/** The features Labs switches on, one line each. */
+function labsLines() {
+  return LABS_FEATURES.flatMap((name) => {
+    const { labs } = FEATURE_METADATA[name];
+    return labs ? [`- **${labs.title}**: ${labs.description}`] : [];
+  });
 }
 
 /** A settings page's rows, one line each, with the labels on each. */
@@ -166,7 +175,7 @@ function shortcutsSection() {
 
 /** Whether a chat can change the row's setting with `instrument settings`. */
 function isChangeable(id: string) {
-  return Object.entries(AGENT_SETTINGS).some(
+  return Object.entries(SETTINGS_FOR_CHATS).some(
     ([setting, { changeable }]) => setting === id && changeable,
   );
 }

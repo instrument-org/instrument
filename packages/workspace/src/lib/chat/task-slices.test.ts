@@ -273,6 +273,60 @@ describe("taskSlices", () => {
     ]);
   });
 
+  it("starts a slice where the first of those handed on to it did, and a later one at its own send", () => {
+    const [first, second, third, fourth] = [
+      fromChat("assignment", "Compare the three pricing pages.", 0),
+      fromChat("message", "Include Freshdesk's add-ons.", 2),
+      fromChat("message", "And Intercom's.", 6),
+      fromChat("message", "Check last year's prices too.", 40),
+    ];
+    const slices = taskSlices([
+      first,
+      withParts(
+        step(0, 5, { activity: "Reading pricing pages" }),
+        fetched("https://zendesk.com", 0, 1),
+      ),
+      second,
+      step(5, 7, { activity: "Reading add-ons" }),
+      third,
+      step(7, 8, { activity: "Comparing", said: "Compared." }),
+      fourth,
+    ]);
+    expect(
+      slices.map(({ from, handedOn, sites, startedAt }) => ({
+        from,
+        handedOn,
+        sites,
+        startedAt,
+      })),
+    ).toStrictEqual([
+      {
+        from: first.id,
+        handedOn: true,
+        sites: ["zendesk.com"],
+        startedAt: at(0),
+      },
+      {
+        from: second.id,
+        handedOn: true,
+        sites: ["zendesk.com"],
+        startedAt: at(0),
+      },
+      {
+        from: third.id,
+        handedOn: undefined,
+        sites: ["zendesk.com"],
+        startedAt: at(0),
+      },
+      {
+        from: fourth.id,
+        handedOn: undefined,
+        sites: undefined,
+        startedAt: at(40),
+      },
+    ]);
+  });
+
   it("marks no slice handed on when its run finished before the send", () => {
     const slices = taskSlices([
       ...firstRun,
@@ -362,26 +416,25 @@ describe("taskSlices", () => {
     ]);
   });
 
-  it("counts a call still running at a send in both slices, and one it made after the send in the later", () => {
+  it("gives the slice a busy one is handed on to all its sites, and leaves a call made after the send out of the earlier", () => {
     const reading = step(0, 1, { activity: "Reading pricing pages" });
     const slices = taskSlices([
       fromChat("assignment", "Compare the pricing pages.", 0),
       withParts(
         reading,
         fetched("https://zendesk.com", 0, 1),
-        fetched("https://front.com", 1, 5),
         fetched("https://g2.com", 1, undefined),
         fetched("https://zoho.com", 5, 6),
       ),
       fromChat("message", "Include add-ons.", 2),
     ]);
     expect(slices.map(({ sites }) => sites)).toStrictEqual([
-      ["zendesk.com", "front.com", "g2.com"],
-      ["front.com", "g2.com", "zoho.com"],
+      ["zendesk.com", "g2.com"],
+      ["zendesk.com", "g2.com", "zoho.com"],
     ]);
   });
 
-  it("names the first sites of a long search and counts the rest", () => {
+  it("names the first few sites of a long search", () => {
     const [slice] = taskSlices([
       fromChat("assignment", "Read every review.", 0),
       withParts(
@@ -391,6 +444,10 @@ describe("taskSlices", () => {
         ),
       ),
     ]);
-    expect([slice?.sites?.length, slice?.moreSites]).toStrictEqual([24, 6]);
+    expect(slice?.sites).toStrictEqual([
+      "reviews-0.com",
+      "reviews-1.com",
+      "reviews-2.com",
+    ]);
   });
 });

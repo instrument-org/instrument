@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +10,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -25,15 +27,17 @@ import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { publisher } from "../../rpc/publisher";
 import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
+import { installMacosAccess } from "../permissions/macos-access";
+import { updatePermissionSettings } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { readConnection } from "./connection";
+import { createMemoryAppsConfig } from "./memory-config";
 import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide } from "./store";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // These are about where a call goes; the guide before a first call is the
 // app-call and app-request-guide tests' to cover.
@@ -47,7 +51,7 @@ const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
 
 let scratch: string;
 let standIn: ReturnType<typeof macAppsStandIn>;
-let config: ReturnType<typeof getWorkspaceConfig>;
+let apps: WorkspaceAppsConfig;
 
 beforeAll(async () => {
   scratch = await mkdtemp(path.join(os.tmpdir(), "mac-apps-"));
@@ -58,12 +62,12 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  config = getWorkspaceConfig();
+  apps = createMemoryAppsConfig();
   standIn = macAppsStandIn(path.join(scratch, String(Date.now())));
 });
 
-afterEach(() => {
-  setWorkspaceConfig(config);
+afterEach(async () => {
+  await updatePermissionSettings((rules) => ({ ...rules, apps: [] }));
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -71,25 +75,25 @@ afterEach(() => {
 /**
  * A chat with the Mac apps' stand-in server for the workspace and `server`
  * connected, and what `exec` answers in its shell, with the cards its
- * commands raised. The chat's config is a workspace of its own, so the app
+ * commands raised. The chat's places are a workspace of its own, so the app
  * is connected once it is made.
  */
 async function chatWith(
   name: string,
   server: string,
-  more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
+  access: Parameters<typeof installMacosAccess>[0] = {},
 ) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+  ({ apps } = services);
+  usePlaces({
     // The stand-in answers for the helper, which is only named here.
     macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
     macAppsServer: standIn.launch,
-    ...more,
   });
+  onTestFinished(installMacosAccess(access));
   await mkdir(chatDir(chatId), { recursive: true });
   await mkdir(workDir(chatId), { recursive: true });
-  await connectMacApp(server);
+  await connectMacApp(apps, server);
   // The chat's own session, whose log a card is written to.
   const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
   await ChatWrites.startSession(chatId, {
@@ -102,6 +106,7 @@ async function chatWith(
       const bash = await createLocalBashEnv({
         chatId,
         role: "chat",
+        services,
         sessionId,
       });
       const asks: string[] = [];
@@ -111,7 +116,51 @@ async function chatWith(
   };
 }
 
+// The Mac's own program, which only a Mac has.
+describe.runIf(process.platform === "darwin")(
+  "the shortcuts command beside the connected Shortcuts app",
+  () => {
+    it("points to the app's tools, unless Settings never allows Shortcuts", async () => {
+      const chat = await chatWith("mac-app-shortcuts-command", "shortcuts");
+      const connected = await chat.exec("shortcuts list");
+      expect(connected.result.exitCode).toBe(1);
+      expect(connected.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is connected, so use its tools and don't ask again: \`instrument app tools shortcuts\` lists them. Only work they can't do, like handing over a file, needs \`shortcuts\` itself: ask for Shortcuts with ask_permission then.
+        "
+      `);
+
+      await updatePermissionSettings((rules) => ({
+        ...rules,
+        apps: [{ addedAt: new Date(), level: "never", name: "Shortcuts" }],
+      }));
+      const never = await chat.exec("shortcuts list");
+      expect(never.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.
+        "
+      `);
+    }, 30_000);
+  },
+);
+
 describe("a call to a Mac app", () => {
+  it("is refused once Settings marks the app Not allowed", async () => {
+    const chat = await chatWith("mac-app-never", "apple-reminders");
+    await updatePermissionSettings((rules) => ({
+      ...rules,
+      apps: [{ addedAt: new Date(), level: "never", name: "Reminders" }],
+    }));
+    const { asks, result } = await chat.exec(
+      `instrument app call apple-reminders add_reminder '{"title": "Call the roofer"}'`,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument app: Reminders is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.
+      "
+    `);
+    expect(asks).toEqual([]);
+    expect(standIn.calls()).toEqual([]);
+  });
+
   it("goes to the app's own server and answers its tool's text", async () => {
     const chat = await chatWith("mac-app-reminder", "apple-reminders");
     const { asks, result } = await chat.exec(
@@ -520,12 +569,13 @@ describe("a call to a Mac app", () => {
 describe("connecting a Mac app from the directory", () => {
   it("writes its folder under the Mac app's name, waiting on the go-ahead", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    createMockChatConfig(ChatIdSchema.parse("mac-app-set-up"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    ({
+      services: { apps },
+    } = createMockChatConfig(ChatIdSchema.parse("mac-app-set-up")));
+    usePlaces({
       macAppsServer: standIn.launch,
     });
-    const set = await setUpFromDirectory({ slug: "apple-notes" });
+    const set = await setUpFromDirectory({ apps, slug: "apple-notes" });
     expect(set).toEqual({ kind: "set-up", slug: "apple-notes" });
     const app = (await loadApp("apple-notes"))._unsafeUnwrap();
     expect(app.name).toBe("Notes");
@@ -535,7 +585,7 @@ describe("connecting a Mac app from the directory", () => {
       runtime: "bundled",
       type: "mcp-local",
     });
-    expect((await readConnection("apple-notes"))?.status).toBe(
+    expect((await apps.connections.get("apple-notes"))?.status).toBe(
       "needs-approval",
     );
     const guide = await readAppGuide(app.slug);
@@ -546,23 +596,24 @@ describe("connecting a Mac app from the directory", () => {
       "`instrument app call apple-notes <tool> '<json>'`",
     );
     // A second Connect finds the one already there.
-    expect(await setUpFromDirectory({ slug: "apple-notes" })).toEqual(set);
+    expect(await setUpFromDirectory({ apps, slug: "apple-notes" })).toEqual(
+      set,
+    );
   });
 
   it("hands the agent a Mac app this computer can't run", async () => {
     vi.stubGlobal("process", { ...process, platform: "linux" });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       macAppsServer: standIn.launch,
     });
-    expect(await setUpFromDirectory({ slug: "apple-messages" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "apple-messages" })).toEqual({
       kind: "agent",
     });
   });
 
   it("sets up Apple's own app as its iCloud page off the Mac", async () => {
     vi.stubGlobal("process", { ...process, platform: "linux" });
-    expect(await setUpFromDirectory({ slug: "apple-mail" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "apple-mail" })).toEqual({
       kind: "set-up",
       slug: "apple-mail",
     });
@@ -592,10 +643,9 @@ describe("a Mac app's connection as macOS says", () => {
   async function macosSays(
     answer: "allowed" | "denied" | "not-asked" | "unknown",
   ) {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      macAppAccess: () => Promise.resolve(answer),
-    });
+    onTestFinished(
+      installMacosAccess({ macAppAccess: () => Promise.resolve(answer) }),
+    );
     await lookAgainAtMacApps();
   }
 
@@ -637,10 +687,11 @@ describe("a Mac app's connection as macOS says", () => {
     try {
       await lookAgainAtBundledMacApps();
       expect(reads).not.toHaveBeenCalled();
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        macAppAccess: () => Promise.resolve("not-asked"),
-      });
+      onTestFinished(
+        installMacosAccess({
+          macAppAccess: () => Promise.resolve("not-asked"),
+        }),
+      );
       await lookAgainAtBundledMacApps();
       expect(reads).toHaveBeenCalledOnce();
     } finally {

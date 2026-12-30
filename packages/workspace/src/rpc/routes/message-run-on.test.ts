@@ -1,25 +1,31 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
+import { errAsync } from "neverthrow";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { onAgentNews } from "../../lib/agent-news";
 import { ChatReads } from "../../lib/chat-reads";
 import { getChatInfo } from "../../lib/chat-info";
+import { ChatWrites } from "../../lib/chat-writes";
+import { markChatUnread } from "../../lib/chat/chats";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
+import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { TypedError } from "../../lib/errors";
 import { chatFor } from "../../test/helpers/chat-record";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const reached = vi.hoisted(() => ({ models: 0 }));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -49,18 +55,16 @@ const sent: unknown[] = [];
 
 function context(): WorkspaceRPCContext {
   return {
-    workspaceConfig: getWorkspaceConfig(),
-    // Only `send` is read, which a send for another computer never calls.
-    workspaceRef: {
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services: createMockServices({
+      workspace: recordingWorkspace({ onCall: (event) => sent.push(event) }),
+    }),
   };
 }
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "message-run-on-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });
@@ -108,7 +112,9 @@ it("writes the message and asks the other computer, running nothing here", async
   expect(sent).toEqual([]);
   expect(reached.models).toBe(0);
   // The chat's next message goes there too, until the person picks again.
-  expect((await getChatInfo(chatId))._unsafeUnwrap().computer).toBe(DEVICE_B);
+  expect((await getChatInfo(NO_MODELS, chatId))._unsafeUnwrap().computer).toBe(
+    DEVICE_B,
+  );
   const messages = (
     await ChatReads.history({ chatId, sessionId })
   )._unsafeUnwrap().messages;
@@ -171,6 +177,28 @@ it("refuses a file outside the Instrument folder, writing nothing", async () => 
   await fs.rm(outside, { force: true, recursive: true });
 });
 
+it("takes the unread mark off a chat the person sends in, and leaves it on when the send is refused", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const unreadAt = async () =>
+    (await ChatReads.chatSession({ chatId, sessionId }))._unsafeUnwrap()
+      .unreadAt;
+  const send = (device: typeof DEVICE_B) =>
+    call(
+      message.create,
+      { id: chatId, modelURI, prompt: "Sort these.", runOn: { device } },
+      { context: context() },
+    );
+  await send(DEVICE_B);
+  await markChatUnread(chatId, { byUser: true });
+
+  await expect(send(DEVICE_C)).rejects.toThrow("runs on another computer");
+  expect(await unreadAt()).toBeDefined();
+
+  await send(DEVICE_B);
+  expect(await unreadAt()).toBeUndefined();
+});
+
 it("sends to the computer the chat's turn is on, and refuses one for a third", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
@@ -199,6 +227,62 @@ it("sends to the computer the chat's turn is on, and refuses one for a third", a
   ]);
 });
 
+it.each([
+  [
+    "asks the other computer for a message stored by a send that failed to ask it",
+    async (send: () => Promise<unknown>) => {
+      const asking = vi
+        .spyOn(ChatWrites, "deviceAsk")
+        .mockReturnValueOnce(
+          errAsync(new TypedError.Storage("The disk is full")),
+        );
+      await expect(send()).rejects.toThrow();
+      asking.mockRestore();
+    },
+  ],
+  [
+    "asks the other computer once for a message whose send a run ended under after asking",
+    async (send: () => Promise<unknown>) => {
+      await send();
+      // What is under way goes with the run.
+      forgetDraft("draft-1");
+    },
+  ],
+])("%s, sent again from its draft", async (_name, sendFirst) => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const send = () =>
+    call(
+      message.create,
+      {
+        fromDraft: "draft-1",
+        id: chatId,
+        modelURI,
+        prompt: "Sort the receipts.",
+        runOn: { device: DEVICE_B, model: SONNET },
+      },
+      { context: context() },
+    );
+  await sendFirst(send);
+
+  expect(await send()).toEqual({ sessionId });
+
+  const { messages } = (
+    await ChatReads.history({ chatId, sessionId })
+  )._unsafeUnwrap();
+  expect(messages).toHaveLength(1);
+  const asks = (
+    await ChatReads.deviceAsks({ chatId, sessionId })
+  )._unsafeUnwrap();
+  expect(asks.map(({ ask }) => [ask.device, ask.turn])).toEqual([
+    [DEVICE_B, { message: messages[0]?.id, model: SONNET }],
+  ]);
+  // Its draft is kept until the turn there ends, for Undo send to give back.
+  expect(draftsUnderWayIn(chatId)).toEqual(["draft-1"]);
+  expect(sent).toEqual([]);
+  forgetDraft("draft-1");
+});
+
 it("carries folders in the Instrument folder and in the draft's folder, and refuses one outside", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
@@ -213,9 +297,10 @@ it("carries folders in the Instrument folder and in the draft's folder, and refu
   await fs.mkdir(path.join(dir, "Photos"));
   await fs.writeFile(path.join(dir, "Photos", "a.jpg"), "jpg");
   const carried: unknown[] = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    draftSent: (draft) => carried.push(draft.carried),
+  const stop = onAgentNews((news) => {
+    if (news.type === "messageWritten") {
+      carried.push(news.draft?.carried);
+    }
   });
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
   const send = (folder: string, fromDraft?: string) =>
@@ -236,6 +321,7 @@ it("carries folders in the Instrument folder and in the draft's folder, and refu
     "Only files in the Instrument folder",
   );
   await send(recipes, "d1");
+  stop();
 
   const messages = (
     await ChatReads.history({ chatId, sessionId })

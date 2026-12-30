@@ -1,0 +1,20 @@
+{
+  "slug": "optum-rx",
+  "name": "Optum Rx",
+  "tagline": "Prescriptions, orders, and coverage.",
+  "benefit": "check prescriptions and home delivery orders",
+  "description": "Optum Rx's pharmacy benefit account: prescriptions, home delivery orders and refills, drug prices, coverage, and prior authorizations. Reached on the web: the user signs in to optumrx.com in Instrument's browser.",
+  "domain": "optumrx.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.optumrx.com",
+  "signIn": "https://new.optumrx.com/login?type=direct",
+  "category": "health",
+  "aliases": ["optumrx"],
+  "tier": "listed",
+  "rank": 44,
+  "examples": [
+    "Where is my medicine order?",
+    "Which prescriptions can I refill?"
+  ]
+}

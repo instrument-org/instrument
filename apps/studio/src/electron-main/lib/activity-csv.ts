@@ -1,4 +1,4 @@
-import { type Action } from "@instrument-org/workspace/electron";
+import { type Action } from "@instrument-org/workspace/actions";
 
 /**
  * The fields of the person's actions a CSV has a column for, by heading:

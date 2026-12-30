@@ -6,12 +6,11 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { forgetDraft } from "../drafts/under-way";
 import { type TypedError } from "../errors";
-import { type WorkspaceActorRef } from "../../machines/workspace";
-import { isToolPart } from "../is-tool-part";
-import { isTypedByUser } from "../typed-by-user";
+import { type Workspace } from "../workspace";
 import { isWorking } from "./activity";
-import { joinedMidTurn } from "./mid-turn";
+import { unansweredMessages } from "./unanswered-messages";
 
 /** How long a take-back waits for the turn its Stop ended to wind down. */
 const WIND_DOWN_MS = 15_000;
@@ -23,61 +22,6 @@ const WIND_DOWN_MS = 15_000;
  */
 export interface TakenBack {
   draftIds: string[];
-}
-
-/**
- * The messages a Stop pressed now would take back, oldest first, with what
- * goes with them: those the person typed since the model last answered.
- *
- * Answered is any words or any tool call in a reply; reasoning alone is not,
- * since nothing of it stays on screen. That is the message that started the
- * turn, when nothing answered it yet, and the ones queued behind it. A
- * message that joined a turn already at work stays, since the agent read it
- * and its Stop ends more than that message. A note the app wrote (a task
- * finishing, a sign-in) is no answer and stays where it is, and so does what
- * the app told the agent as the chat began.
- */
-export function unansweredMessages(
-  history: readonly SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-):
-  | undefined
-  | {
-      messages: SessionMessage.UserWithParts[];
-      takesOut: StoreId.Message[];
-    } {
-  const own = history.filter(
-    (message) => message.metadata.sessionId === sessionId,
-  );
-  const answeredAt = own.findLastIndex(
-    (message) =>
-      message.role === "assistant" &&
-      message.parts.some(
-        (part) =>
-          isToolPart(part) || (part.type === "text" && part.text.trim() !== ""),
-      ),
-  );
-  const since = own.slice(answeredAt + 1);
-  const typed = since.filter(
-    (message): message is SessionMessage.UserWithParts =>
-      message.role === "user" && isTypedByUser(message),
-  );
-  const messages = typed.filter((message) => !joinedMidTurn(message));
-  const [first] = messages;
-  if (first === undefined) {
-    return undefined;
-  }
-  return {
-    messages,
-    takesOut: since
-      .slice(since.indexOf(first))
-      .filter(
-        (each) =>
-          each.role === "assistant" ||
-          messages.some((message) => message === each),
-      )
-      .map(({ id }) => id),
-  };
 }
 
 /**
@@ -94,12 +38,14 @@ export function unansweredMessages(
 export async function takeBackUnanswered({
   chatId,
   sessionId,
+  workspace,
 }: {
   chatId: ChatId;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<(TakenBack & { leavesWork: boolean }) | undefined> {
   const until = Date.now() + WIND_DOWN_MS;
-  while (isWorking(chatId, sessionId)) {
+  while (isWorking(workspace, chatId, sessionId)) {
     if (Date.now() > until) {
       return undefined;
     }
@@ -129,21 +75,26 @@ export async function takeBackUnanswered({
     messageIds,
     sessionId,
   });
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  const draftIds = fromDrafts.flatMap(({ metadata }) =>
+    metadata.fromDraft === undefined ? [] : [metadata.fromDraft],
+  );
+  for (const draftId of draftIds) {
+    forgetDraft(draftId);
+  }
   const left = history.findLast(
     (message) =>
       message.metadata.sessionId === sessionId &&
       !messageIds.includes(message.id) &&
       (message.role === "assistant" || message.role === "user"),
   );
-  return retracted.isOk()
-    ? {
-        draftIds: fromDrafts.flatMap(({ metadata }) =>
-          metadata.fromDraft === undefined ? [] : [metadata.fromDraft],
-        ),
-        leavesWork:
-          left?.role === "assistant" && left.metadata.finishReason !== "stop",
-      }
-    : undefined;
+  return {
+    draftIds,
+    leavesWork:
+      left?.role === "assistant" && left.metadata.finishReason !== "stop",
+  };
 }
 
 /**
@@ -223,14 +174,13 @@ export async function retractKeepingRollover({
 export async function takeBackQueued({
   chatId,
   messageId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   messageId: StoreId.Message;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): Promise<TakenBack | "sent" | undefined> {
-  const sessions =
-    workspaceRef.getSnapshot().context.sessionRefsByChatId.get(chatId) ?? [];
+  const sessions = workspace.sessionRefsByChatId.get(chatId) ?? [];
   const queuedIn = (ref: (typeof sessions)[number]) =>
     ref
       .getSnapshot()
@@ -249,5 +199,9 @@ export async function takeBackQueued({
     sessionRef.getSnapshot().context.sessionId,
     [messageId],
   );
-  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  forgetDraft(draftId);
+  return { draftIds: [draftId] };
 }

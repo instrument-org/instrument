@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  announcementBody,
   buildPost,
   mrkdwn,
   post,
@@ -434,6 +435,51 @@ describe("updateBodies", () => {
           },
         ]
       `);
+  });
+
+  it.each([
+    {
+      published: true,
+      rollout: "Rollout: stopped, offered to no more copies",
+      tag: { color: "red", text: "Rollout stopped", type: "tag" },
+    },
+    {
+      published: false,
+      rollout: "Rollout: stopped, offered to no more copies",
+      tag: { color: "red", text: "Rollout stopped", type: "tag" },
+    },
+    {
+      published: true,
+      rollout: "Rollout: paused at 25% of copies",
+      tag: { color: "yellow", text: "Rollout paused", type: "tag" },
+    },
+  ])(
+    "tags the card $tag.text when published is $published",
+    ({ published, rollout, tag }) => {
+      const [card, thread] = updateBodies(
+        { channel: "C1", release, threadTs: "1.1", ts: "1.0" },
+        { published, rollout },
+      );
+      expect(card?.blocks?.[0]).toMatchObject({
+        elements: [{ elements: [{}, {}, tag] }],
+      });
+      expect(card?.blocks?.at(-1)).toMatchObject({ type: "context" });
+      expect(thread?.text).not.toContain("are a draft");
+    },
+  );
+
+  it("shows an announcement in the card's thread and in the channel", () => {
+    expect(
+      announcementBody(
+        { channel: "C1", ts: "1.0" },
+        "**3.1.7** was stopped. <why>",
+      ),
+    ).toMatchObject({
+      channel: "C1",
+      reply_broadcast: true,
+      text: "*3.1.7* was stopped. &lt;why&gt;",
+      thread_ts: "1.0",
+    });
   });
 
   it("keeps the stored address when the update names none", () => {

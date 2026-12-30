@@ -1,8 +1,9 @@
-// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, apps/studio/src/client/lib/plan-usage.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
+// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/window/chats-stopped.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, apps/studio/src/client/lib/plan-usage.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
 import { useChatNote } from "@/client/components/billing/chat-note";
 import { MessageError } from "@/client/components/message-error";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
 import { TaskEventNote } from "@/client/components/task-event-note";
+import { ChatsStopped } from "@/client/components/window/chats-stopped";
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
 import { SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
 import { renderWithProviders } from "@/tests/render";
@@ -366,6 +367,11 @@ const MODEL_NOTICES = [
   ["Provider removed", "provider removed, same model elsewhere"],
   ["Model no longer offered", "withdrawn, nothing continues it"],
   ["Model not on the Instrument plan", "restricted on Instrument, by the plan"],
+  ["A provider refused the key", "its provider refused the key"],
+  [
+    "A provider or local server couldn't be reached",
+    "its provider couldn’t be reached, trying again",
+  ],
   ["A provider's models didn't load", "its provider failed to load"],
   ["No models loaded at all", "the list failed"],
   ["No model chosen", "none chosen"],
@@ -496,7 +502,7 @@ function planLimitsAndReturns() {
 
 async function signedOut() {
   const savedKey = "saved-key";
-  rpc.answers["providerConfig.live.list"] = [
+  rpc.answers["workspace.providerConfig.live.list"] = [
     { id: savedKey, maskedApiKey: "sk-…3kQ9", type: OWN_KEY },
   ];
   return [
@@ -730,6 +736,21 @@ async function modelErrors() {
         "cut-off",
       ),
     )}`,
+    `- The process that runs chats crashed and restarted mid-reply, the window open throughout: ${await seen(
+      card(
+        reply(
+          {
+            appClosed: true,
+            kind: "aborted",
+            message: "closed",
+            reason: "unknown",
+            restarted: true,
+          },
+          OURS,
+        ),
+        "cut-off",
+      ),
+    )}`,
     `- Instrument quit or crashed while a task was running: ${await seen(
       <TaskEventNote
         data={{
@@ -745,6 +766,42 @@ async function modelErrors() {
         onContinue={none}
       />,
     )}`,
+    `- Instrument quit or crashed just as a task finished, before the chat answered: ${await seen(
+      <TaskEventNote
+        data={{
+          events: [
+            {
+              sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
+              status: "done",
+              title: "<task>",
+            },
+          ],
+          foundAtLaunch: true,
+          quiet: true,
+        }}
+        onContinue={none}
+      />,
+    )}`,
+    `- The process that runs chats crashed and restarted while a task was running, the window open throughout: ${await seen(
+      <TaskEventNote
+        data={{
+          events: [
+            {
+              restarted: true,
+              sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
+              status: "done",
+              stoppedBy: "app",
+              title: "<task>",
+            },
+          ],
+        }}
+        onContinue={none}
+      />,
+    )}`,
+  );
+  rpc.answers["notices.live.list"] = [{ action: { restart: true } }];
+  lines.push(
+    `- The process that runs chats can't start again, in place of every chat and a notice in Help: ${await seen(<ChatsStopped />)}`,
   );
   return lines;
 }
@@ -824,7 +881,7 @@ describe("the product guide's troubles", () => {
     rpc.answers["workspace.dismissals.live.list"] = {};
     // Only Auto, which a model Instrument no longer offers switches to and a
     // stopped chat is moved to, named as the guide stands in for any model.
-    rpc.answers["gateway.models.live.list"] = {
+    rpc.answers["workspace.models.live.list"] = {
       models: [
         {
           name: "<another model>",

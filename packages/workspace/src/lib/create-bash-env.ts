@@ -1,3 +1,5 @@
+import { TREE_STOP_MS } from "./subprocess-tree";
+import ms from "ms";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +9,7 @@ import {
   type CommandName,
   type CommandNode,
   defineCommand,
+  type ExecOptions,
   getCommandNames,
   getNetworkCommandNames,
   type ScriptNode,
@@ -20,6 +23,7 @@ import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../constants";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
+import { appCommandGate, type AskAppCommandGate } from "./apps/command-gate";
 import { bashWorkerEnabled, createRemoteBash } from "./bash-worker/client";
 import { shellPathReady } from "./login-shell-path";
 import { recordSetupTouch } from "./setup-changes";
@@ -57,6 +61,7 @@ import { computersList } from "./capabilities/computers";
 import { COMPUTERS_COMMAND } from "../model-text/commands/computers-command";
 import { createComputersCommand } from "./shell-commands/computers";
 import { locationGet } from "./capabilities/location";
+import { mapsSearch } from "./capabilities/maps";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
 import {
@@ -73,7 +78,9 @@ import { createInstrumentCommand } from "./shell-commands/instrument";
 import { INSTRUMENT_COMMAND } from "../model-text/commands/instrument-command";
 import { createActivityCommand } from "./shell-commands/activity";
 import { createLocationCommand } from "./shell-commands/location";
+import { createMapsCommand } from "./shell-commands/maps";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
+import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { DOCUMENTS_COMMAND } from "../model-text/commands/documents-command";
 import { createDocumentsCommand } from "./shell-commands/documents";
@@ -134,7 +141,7 @@ import {
   protectionBlocks,
   reportBlocks,
 } from "./permissions/windows-protection";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import {
   createPip3Command,
@@ -176,12 +183,17 @@ import {
   createValidateSkillCommand,
   VALIDATE_SKILL_COMMAND,
 } from "./shell-commands/validate-skill";
+import { runFailed } from "./shell-commands/hidden-errors";
 import {
   type CommandRun,
   currentCommandRuns,
   recordCommandRun,
   runDispatched,
 } from "./shell-commands/command-runs";
+import {
+  createScriptShellCommand,
+  SCRIPT_SHELLS,
+} from "./shell-commands/script-shell";
 import { createPathProgramResolver } from "./shell-commands/path-program";
 import { createWhichCommand } from "./shell-commands/which";
 import { agentBrowserPath } from "./agent-browser";
@@ -199,10 +211,14 @@ import { type ChatId } from "../schemas/chat-id";
 import { type WalkBudget } from "./walk-budget";
 import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
+import { type ShellExecResult } from "./shell-output-spill";
 import { grantMadeFolder } from "./chat/grants";
 import { keepOriginal } from "./chat/turn-originals";
 import { WINDOW_ID } from "../schemas/window-id";
 import { type KeepOriginal } from "./original-keeping-fs";
+import { appExecPath } from "./app-exec-path";
+import { type WorkspaceServices } from "./workspace-services";
+import { type AvailabilityServices } from "./capabilities/define";
 
 /**
  * Lines, records, and JSON values one command may hold, against just-bash's
@@ -267,7 +283,7 @@ const BROKEN_COMMANDS: ReadonlySet<string> = new Set<CommandName>([
  * Apps, reached through the server the app ships for each.
  */
 function osascriptRefusal(): string {
-  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected, and so is any other app the directory lists (\`${APP_COMMAND.name} catalog <its name>\`). An app it doesn't list has no way in from here, so tell the person what you couldn't do in it.`;
+  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected, and so is any other app the directory lists (\`${APP_COMMAND.name} catalog <its name>\`). An app it doesn't list has no way in from here.`;
 }
 
 /**
@@ -295,7 +311,7 @@ export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
 
 /** What the agent hears for a scheduling command it tries to run. */
 function schedulingRefusal(name: string): string {
-  return `${name} doesn't run here: a job it schedules would run later, outside this conversation's sandbox. Do the work in this turn instead, and if something genuinely needs to run on a schedule, tell the person to set it up themselves.`;
+  return `${name} doesn't run here: a job it registers would run outside the sandbox. To run work later or again, schedule a chat: \`instrument chats schedule --help\`. In a task, say in your report what should run and when, and the chat can schedule it.`;
 }
 
 /**
@@ -472,11 +488,13 @@ const DESCRIBED_COMMANDS: Record<string, string> = {
 
 /**
  * What a custom command is built from: the task, the layout of the shell
- * it runs in, which says what each folder it reaches is, and what answers a
- * script's `instrument` calls.
+ * it runs in, which says what each folder it reaches is, what answers a
+ * script's `instrument` calls, and what says whether an app's command line
+ * may run.
  */
 interface CustomCommandContext {
   answerScript: ChannelAnswer;
+  askAppCommandGate: AskAppCommandGate;
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }
@@ -609,7 +627,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
   // profile deny.
   ...SCHEDULING_COMMANDS.map(
     (name): CustomCommandDef => ({
-      description: `Refuses ${name}: scheduled or background jobs don't run here.`,
+      description: `Refuses ${name}: scheduled chats run work later.`,
       factory: () => stubCommand(name, schedulingRefusal(name)),
       listInDescription: false,
       name,
@@ -711,8 +729,8 @@ const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),
-    [NODE_COMMAND.name]: () => process.execPath,
-    [PNPM_COMMAND.name]: () => getWorkspaceConfig().pnpmBinPath,
+    [NODE_COMMAND.name]: () => appExecPath(),
+    [PNPM_COMMAND.name]: () => workspacePlaces().pnpmBinPath,
     [PYTHON_COMMAND.name]: pythonProgram,
     [PYTHON3_COMMAND.name]: pythonProgram,
     [RG_COMMAND.name]: () => RG_DISK_PATH,
@@ -803,6 +821,7 @@ export interface BashEnvOptions {
    */
   callPartId?: StoreId.Part;
   remainingYieldMs?: () => number;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   chatId: ChatId;
   /**
@@ -817,8 +836,17 @@ export interface BashEnvOptions {
   model?: string;
 }
 
-/** What callers of `createBashEnv` get, wherever the interpreter runs. */
-export type BashRunner = Pick<Bash, "exec">;
+/**
+ * What callers of `createBashEnv` get, wherever the interpreter runs. A
+ * shell in a process of its own writes output too large to send whole to
+ * `spillTo` (`spillLargeOutput`); one on the calling thread ignores it.
+ */
+export interface BashRunner {
+  exec(
+    command: string,
+    options?: ExecOptions & { spillTo?: string },
+  ): Promise<ShellExecResult>;
+}
 
 /**
  * The chat's own commands, listed in every shell's description: it is the
@@ -852,13 +880,14 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`), `instrument printers` where this computer prints, and
- * `instrument location` where the app can look the place up. Told
+ * `tasklist`), `instrument printers` where this computer prints,
+ * `instrument location` where the app can look the place up, and
+ * `instrument maps` on a Mac. Told
  * in the session's system information and in a note when it changes, so
  * the tool definition stays the same on every computer.
  * Empty when there are none.
  */
-export function computerCommandsText(): string {
+export function computerCommandsText(services: AvailabilityServices): string {
   const listed = new Set(describedCommandNames());
   const added = [
     ...new Set(
@@ -871,16 +900,17 @@ export function computerCommandsText(): string {
     added.length > 0
       ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
       : "",
-    unavailableReason(printersList, "chat") === undefined
+    unavailableReason(printersList, "chat", services) === undefined
       ? PRINTERS_COMMAND.computerLine
       : "",
-    unavailableReason(locationGet, "chat") === undefined
+    unavailableReason(locationGet, "chat", services) === undefined
       ? LOCATION_COMMAND.computerLine
       : "",
-    getWorkspaceConfig().mayScheduleChats?.() === true
-      ? SCHEDULED_CHATS_LINE
+    unavailableReason(mapsSearch, "chat", services) === undefined
+      ? MAPS_COMMAND.computerLine
       : "",
-    unavailableReason(computersList, "chat") === undefined
+    SCHEDULED_CHATS_LINE,
+    unavailableReason(computersList, "chat", services) === undefined
       ? COMPUTERS_COMMAND.computerLine
       : "",
   ]
@@ -975,11 +1005,11 @@ function folderVariables(
 }
 
 /**
- * Commands that act on state only the main thread holds: the background
+ * Commands that act on state only the host's thread holds: the background
  * process registry, the task store and its events, the browser, and app
- * credentials. When the interpreter runs in the bash worker, these are
- * stand-ins that send the call back to the main thread; every other command
- * runs where the interpreter does.
+ * credentials. When the interpreter runs in the shell's process, these are
+ * stand-ins that send the call back to the host's thread; every other
+ * command runs where the interpreter does.
  */
 const MAIN_THREAD_COMMANDS: ReadonlySet<string> = new Set([
   AGENT_BROWSER_COMMAND.name,
@@ -1004,6 +1034,30 @@ export async function createBashEnv(
     : await createLocalBashEnv(options);
 }
 
+/** A shell on the host's thread, whose commands run there on the services. */
+interface HostShell {
+  /** Answers what a script's `instrument` asks, where not the services' own. */
+  answerScript?: ChannelAnswer;
+  askAppCommandGate?: undefined;
+  /** Read already, for a shell built from another's options. */
+  projects?: ShellProjects;
+  services: WorkspaceServices;
+  standIn?: undefined;
+}
+
+/** A shell in the bash worker, which has none of the services. */
+interface WorkerShell {
+  /** Answers what a script's `instrument` asks on the main thread, where credentials are. */
+  answerScript: ChannelAnswer;
+  /** Asks the host, whose apps say whether a command line of one may run. */
+  askAppCommandGate: AskAppCommandGate;
+  /** The projects as main read them: the worker has no projects store. */
+  projects: ShellProjects;
+  services?: undefined;
+  /** Stands in for each of `MAIN_THREAD_COMMANDS`. */
+  standIn: (name: string) => Command;
+}
+
 export async function createLocalBashEnv({
   folders,
   callPartId,
@@ -1017,18 +1071,10 @@ export async function createLocalBashEnv({
   chatId,
   model,
   answerScript,
+  askAppCommandGate: askHost,
   projects: given,
-}: BashEnvOptions & {
-  /**
-   * Answers what a script's `instrument` asks; the bash worker sets one
-   * that answers on the main thread, where credentials are.
-   */
-  answerScript?: ChannelAnswer;
-  /** Replaces each of `MAIN_THREAD_COMMANDS`; set by the bash worker. */
-  standIn?: (name: string) => Command;
-  /** The projects as main read them; set by the bash worker, which has no projects store. */
-  projects?: ShellProjects;
-}) {
+  services,
+}: Omit<BashEnvOptions, "services"> & (HostShell | WorkerShell)) {
   const projects = given ?? (await shellProjects(chatId));
   // Read as they stand when the shell is made, which is once per bash call.
   const rules = await chatRules({
@@ -1083,7 +1129,7 @@ export async function createLocalBashEnv({
   // built at the first one, as the bash worker's commands of the main thread
   // do: this one is in the middle of the script's own command.
   let browserShell: Promise<BashRunner> | undefined;
-  const scope: CapabilityScope = {
+  const scopeOf = (hostServices: WorkspaceServices): CapabilityScope => ({
     chatId,
     layout,
     ...(model === undefined ? {} : { model }),
@@ -1101,99 +1147,133 @@ export async function createLocalBashEnv({
           projects,
           remainingYieldMs,
           role,
+          services: hostServices,
           sessionId,
         })),
     ),
+    services: hostServices,
     sessionId,
-  };
+  });
+  const askAppCommandGate: AskAppCommandGate =
+    services === undefined
+      ? askHost
+      : (name) => appCommandGate(services.apps, name);
   const nativeCommands = customCommandDefs().map((cmd) =>
     cmd.factory({
-      answerScript: answerScript ?? answerChannel(scope),
+      answerScript:
+        services === undefined
+          ? answerScript
+          : (answerScript ?? answerChannel(scopeOf(services))),
+      askAppCommandGate,
       chatId,
       layout,
     }),
   );
-  const instrumentCommand = createInstrumentCommand({
-    subcommands: [
-      { ...ACTIVITY_COMMAND, command: createActivityCommand(scope) },
-      {
-        ...APP_COMMAND,
-        command: createAppCommand(scope),
-      },
-      { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
-      { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
-      { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
-      { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
-      { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
-      { ...CHATS_COMMAND, command: createChatsCommand(scope) },
-      { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
-      {
-        ...MEMORY_COMMAND,
-        command: createMemoryCommand(scope),
-      },
-      {
-        ...WINDOW_COMMAND,
-        command: createWindowCommand(scope),
-      },
-      { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
-      { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
-      { ...TASK_COMMAND, command: createTaskCommand(scope) },
-    ]
-      // A command with nothing this role may run (a task's `computers`) is left
-      // out of the listing, and says why when it is called anyway.
-      .map((each) => ({
-        ...each,
-        listed: commandRefusal(each.word, role) === undefined,
-      }))
-      .toSorted((a, b) => a.word.localeCompare(b.word)),
-  });
-  const specializedCommands = [instrumentCommand, ...nativeCommands];
+  const instrumentCommandOf = (hostServices: WorkspaceServices) => {
+    const scope = scopeOf(hostServices);
+    return createInstrumentCommand({
+      subcommands: [
+        { ...ACTIVITY_COMMAND, command: createActivityCommand(scope) },
+        {
+          ...APP_COMMAND,
+          command: createAppCommand(scope),
+        },
+        { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
+        { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
+        { ...MAPS_COMMAND, command: createMapsCommand(scope) },
+        { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
+        { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
+        { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
+        { ...CHATS_COMMAND, command: createChatsCommand(scope) },
+        { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
+        {
+          ...MEMORY_COMMAND,
+          command: createMemoryCommand(scope),
+        },
+        {
+          ...WINDOW_COMMAND,
+          command: createWindowCommand(scope),
+        },
+        { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
+        { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
+        { ...TASK_COMMAND, command: createTaskCommand(scope) },
+      ]
+        // A command with nothing this role may run (a task's `computers`) is left
+        // out of the listing, and says why when it is called anyway.
+        .map((each) => ({
+          ...each,
+          listed: commandRefusal(each.word, role, hostServices) === undefined,
+        }))
+        .toSorted((a, b) => a.word.localeCompare(b.word)),
+    });
+  };
+  // One of `MAIN_THREAD_COMMANDS`: itself where the services are, a stand-in
+  // in the bash worker.
+  const mainThreadCommand = (
+    name: string,
+    create: (services: WorkspaceServices) => Command,
+  ) => (services === undefined ? standIn(name) : create(services));
   const routes = nativeTextRoutes();
   const runSource = (name: string): CommandRun["source"] => {
     const route = routes.find((each) => each.name === name);
     if (route) {
       return routeSource(route);
     }
+    if (SCRIPT_SHELLS.some((shell) => shell === name)) {
+      return "path";
+    }
     return BUNDLED_PROGRAM_COMMANDS.has(name) ? "bundled" : "instrument";
   };
-  const resolvePathProgram = createPathProgramResolver(
+  const resolvePathProgram = createPathProgramResolver({
+    askAppCommandGate,
+    asker: layout.rules.asker,
     chatId,
-    layout.rules.asker,
-  );
+  });
   const bash = new Bash({
     commands: allowedCommands,
     customCommands: [
       // The tabs the chat or task holds, opening its own behind whatever the
       // user has up.
-      createAgentBrowserCommand({
-        callPartId,
-        chatId,
-        layout,
-        role,
-        sessionId,
-      }),
+      mainThreadCommand(AGENT_BROWSER_COMMAND.name, (hostServices) =>
+        createAgentBrowserCommand({
+          callPartId,
+          chatId,
+          layout,
+          role,
+          services: hostServices,
+          sessionId,
+        }),
+      ),
       // Registered after the bundled commands, which is what lets it shadow
       // just-bash's own `rg`. The built-in is a TypeScript reimplementation;
       // the real binary is orders of magnitude faster on a large tree and does
       // not carry its `(?i)` and root-level-glob bugs.
       createRgCommand({ layout, chatId }),
       createDuCommand({ layout }),
+      // `bash script.sh`: the computer's own shell for the person's scripts,
+      // just-bash for the agent's.
+      ...SCRIPT_SHELLS.map((name) =>
+        createScriptShellCommand(name, { layout, resolvePathProgram }),
+      ),
       // After the bundled commands, so the uutils programs shadow the
       // builtins they answer for.
       ...routes.map((route) =>
         createNativeTextCommand(route, { chatId, layout }),
       ),
-      ...specializedCommands,
+      mainThreadCommand(INSTRUMENT_COMMAND.name, instrumentCommandOf),
+      ...nativeCommands,
       // After the bundled commands so these shadow just-bash's own `kill` and
       // `wait`, which act on host pids this sandbox deliberately cannot name.
       ...SESSION_COMMAND_DEFS.map((cmd) =>
-        cmd.factory({ remainingYieldMs, sessionId }),
+        mainThreadCommand(cmd.name, () =>
+          cmd.factory({ remainingYieldMs, sessionId }),
+        ),
       ),
       createWhichCommand(chatId),
     ].map((command) =>
       // A stand-in's run is recorded on the main thread, where it runs.
       standIn && MAIN_THREAD_COMMANDS.has(command.name)
-        ? standIn(command.name)
+        ? command
         : recordingRuns(command, runSource(command.name)),
     ),
     cwd: layout.chat.shellRoot,
@@ -1201,6 +1281,10 @@ export async function createLocalBashEnv({
       maxArrayElements: SANDBOX_MAX_RECORDS,
       maxAwkIterations: SANDBOX_MAX_RECORDS,
       maxCommandCount: SANDBOX_MAX_COMMANDS,
+      // How long a command that `timeout` or a stop ends has to finish. One
+      // that runs past it takes the whole script with it, what it printed
+      // included, so it covers a program that has to be killed.
+      maxExtensionCleanupTimeMs: TREE_STOP_MS + ms("1 second"),
       maxLoopIterations: SANDBOX_MAX_COMMANDS,
       maxOutputSize: SANDBOX_MAX_BYTES,
       maxQueryElements: SANDBOX_MAX_RECORDS,
@@ -1312,7 +1396,7 @@ export async function createLocalBashEnv({
       result = await (programRefusals
         ? withSeatbeltRefusals(programRefusals, run)
         : run());
-      if (result.exitCode !== 0) {
+      if (result.exitCode !== 0 || failedHeldPrograms().length > 0) {
         await programRefusals?.settle(settleCommand);
       }
     } catch (error) {
@@ -1330,26 +1414,49 @@ export async function createLocalBashEnv({
         projects.folders,
       );
     }
-    // A program's refusals are told only when the call failed: a successful
-    // one got past them on its own, as a program does looking for optional
-    // settings. What Seatbelt's log reported, and what the call's output
-    // names, since the log can drop a report and bubblewrap reports nothing
-    // (a closed folder is missing to the program); a note the output already
-    // has is not said again.
+    // A program's refusals are told only when it failed, or the call did: one
+    // that succeeded got past them on its own, as a program does looking for
+    // optional settings. A script goes on after a failure, so a call can end
+    // well with a failed program in it (`git commit; git log`). What Seatbelt's
+    // log reported, and what the call's output names, since the log can drop a
+    // report and bubblewrap reports nothing (a closed folder is missing to the
+    // program); a note the output already has is not said again. A program that
+    // ended well while its output names a path the log reported refused did not
+    // get past it: it passed on the error of something it ran (a script around
+    // `git commit`).
+    const failedPrograms = failedHeldPrograms();
     const heldBySandbox =
-      result.exitCode !== 0 &&
-      (programRefusals?.ranTagged === true ||
-        (currentCommandRuns()?.rows() ?? []).some(
-          (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
-        ));
+      failedPrograms.length > 0 ||
+      (result.exitCode !== 0 &&
+        (programRefusals?.ranTagged === true ||
+          (currentCommandRuns()?.rows() ?? []).some(isHeld)));
     if (heldBySandbox) {
       const errors = `${result.joinedStderr ?? ""}${result.stderr}`;
+      const refused =
+        programRefusals?.refused(
+          result.exitCode === 0 ? failedPrograms : undefined,
+        ) ?? [];
       for (const note of seatbeltRefusalNotes(
-        [...(programRefusals?.refused ?? []), ...pathsNamedIn(errors)],
+        [...refused, ...pathsNamedIn(errors)],
         layout.rules,
         shellPath,
       )) {
         if (!errors.includes(note)) {
+          refusals.add(note);
+        }
+      }
+    }
+    if (result.exitCode === 0) {
+      const printed = `${result.stdout}${result.joinedStderr ?? ""}${result.stderr}`;
+      const passedOn = (programRefusals?.refused() ?? []).filter((refusal) =>
+        printed.includes(refusal.path),
+      );
+      for (const note of seatbeltRefusalNotes(
+        passedOn,
+        layout.rules,
+        shellPath,
+      )) {
+        if (!printed.includes(note)) {
           refusals.add(note);
         }
       }
@@ -1361,7 +1468,11 @@ export async function createLocalBashEnv({
       const ran = (currentCommandRuns()?.rows() ?? []).flatMap((run) =>
         run.program === undefined ? [] : [run.program],
       );
-      const blocks = await awaitOurBlocks({ ran, since: startedAt });
+      const blocks = await awaitOurBlocks({
+        ran,
+        runtimeDir: workspacePlaces().runtimeDir,
+        since: startedAt,
+      });
       if (blocks.length > 0) {
         refusals.add(
           await reportBlocks(
@@ -1387,6 +1498,20 @@ export async function createLocalBashEnv({
   };
 
   return bash;
+}
+
+/** Whether a sandbox that refuses files held a run's program. */
+function isHeld(run: CommandRun): boolean {
+  return run.sandbox === "seatbelt" || run.sandbox === "bwrap";
+}
+
+/** The programs a sandbox held that failed in the calling bash call. */
+function failedHeldPrograms(): string[] {
+  return (currentCommandRuns()?.rows() ?? []).flatMap((run) =>
+    isHeld(run) && runFailed(run) && run.program !== undefined
+      ? [run.program]
+      : [],
+  );
 }
 
 /**

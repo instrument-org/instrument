@@ -35,7 +35,7 @@ export const ChooseQuestionSchema = z.object({
   }),
   question: z.string().meta({
     description:
-      "One sentence ending in a question mark, which the card shows as plain text. What the user needs to know to answer (what you found, prices, what was refused) goes in your message before the card",
+      "One sentence ending in a question mark, which the card shows as plain text. What the user needs to know to answer (what you found, prices, what was refused) goes in a send_to_user call just before the card",
   }),
 });
 

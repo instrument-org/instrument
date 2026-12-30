@@ -13,7 +13,8 @@ import { pythonBaseDir } from "./python-base";
 import { runtimeLayout } from "./runtime-dir";
 import { runNative } from "./shell-commands/pipe-stage";
 import { nodeToolsEnv } from "./tool-isolation";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./python-base"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -53,12 +54,11 @@ const printsItself = (name: string) =>
 
 // The script itself rather than its launcher, so it runs on every platform.
 describe("npm in bin/ where the sandbox refuses dlx's links", () => {
-  const config = getWorkspaceConfig();
   let root: string;
   let personsNode: string;
 
   const npm = (...args: string[]) => {
-    const { bin } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    const { bin } = runtimeLayout(workspacePlaces().runtimeDir);
     return spawnSync(
       process.execPath,
       [path.join(bin, ".programs.mjs"), "npm", ...args],
@@ -79,8 +79,7 @@ describe("npm in bin/ where the sandbox refuses dlx's links", () => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bin-npm-")));
     personsNode = path.join(root, "persons-node");
     fs.writeFileSync(path.join(root, "pnpm.mjs"), printsItself("pnpm"));
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       pnpmBinPath: AbsolutePathSchema.parse(path.join(root, "pnpm.mjs")),
       runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
     });
@@ -90,7 +89,6 @@ describe("npm in bin/ where the sandbox refuses dlx's links", () => {
 
   afterEach(() => {
     vi.mocked(mxcState).mockReset();
-    setWorkspaceConfig(config);
     fs.rmSync(root, { force: true, recursive: true });
   });
 
@@ -118,7 +116,6 @@ describe("npm in bin/ where the sandbox refuses dlx's links", () => {
 });
 
 describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
-  const config = getWorkspaceConfig();
   let root: string;
   let bin: string;
   let work: string;
@@ -147,19 +144,17 @@ describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
     fs.mkdirSync(path.join(work, "sub"), { recursive: true });
     fs.writeFileSync(path.join(root, "pnpm.mjs"), FAKE_PNPM);
     fs.writeFileSync(path.join(root, "uv"), FAKE_UV, { mode: 0o755 });
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       pnpmBinPath: AbsolutePathSchema.parse(path.join(root, "pnpm.mjs")),
       runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
       uvBinPath: AbsolutePathSchema.parse(path.join(root, "uv")),
     });
-    bin = runtimeLayout(getWorkspaceConfig().runtimeDir).bin;
+    bin = runtimeLayout(workspacePlaces().runtimeDir).bin;
     vi.mocked(pythonBaseDir).mockReturnValue(path.join(root, "base"));
     await ensureBinPrograms();
   });
 
   afterEach(() => {
-    setWorkspaceConfig(config);
     fs.rmSync(root, { force: true, recursive: true });
   });
 

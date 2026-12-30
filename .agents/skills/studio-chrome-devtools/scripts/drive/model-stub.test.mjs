@@ -26,3 +26,48 @@ test("an agent turn takes the next reply, a side call does not", async () => {
     await stub.close();
   }
 });
+
+test("a marked conversation follows its script by how many replies it has had, and a held reply waits", async () => {
+  const stub = await startModelStub([], {
+    scripts: {
+      shell: [{ tools: [{ input: { command: "ls" }, tool: "bash" }] }, { hold: "last", text: "Listed." }],
+    },
+  });
+  try {
+    const tools = [{ function: { name: "bash" }, type: "function" }];
+    const ask = (messages) =>
+      fetch(`${stub.baseURL}/chat/completions`, {
+        body: JSON.stringify({ messages, stream: true, tools }),
+        method: "POST",
+      }).then((response) => response.text());
+    const opening = [{ content: "[sb:shell] List the folder.", role: "user" }];
+    const first = await ask(opening);
+    assert.match(first, /"id":"call_shell_0_0"/);
+    const second = ask([
+      ...opening,
+      { content: null, role: "assistant", tool_calls: [] },
+      { content: "a.txt", role: "tool" },
+    ]);
+    await Promise.race([
+      stub.reached("last"),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("The held reply was never reached.")), 2000)),
+    ]);
+    let answered = false;
+    void second.then(() => {
+      answered = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(answered, false);
+    stub.release("last");
+    assert.match(await second, /"content":"Listed\."/);
+    assert.deepEqual(
+      stub.requests.map(({ script, step }) => ({ script, step })),
+      [
+        { script: "shell", step: 0 },
+        { script: "shell", step: 1 },
+      ],
+    );
+  } finally {
+    await stub.close();
+  }
+});

@@ -14,6 +14,7 @@ import {
 
 import { type AnyAgent } from "../agents/types";
 import { createAssignEventError } from "../lib/assign-event-error";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { MID_TURN_NOTE } from "../lib/chat/mid-turn";
@@ -28,7 +29,8 @@ import {
   sentWithFirst,
   type WhenDoneSend,
 } from "../lib/chat/when-done";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { letGoOfDraft } from "../lib/drafts/under-way";
+import { report } from "../lib/reporter";
 import { publisher } from "../rpc/publisher";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -38,20 +40,10 @@ import {
   agentMachine,
   type AgentMachineActorRef,
   type AgentParentEvent,
-  REQUEST_ABORT_BACKSTOP_MS,
 } from "./agent";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StopReason } from "./execute-tool-call";
-
-/**
- * How long a stop waits for the agent to wind down on its own before it is
- * stopped outright, from the first stop. A request that ignores its abort
- * holds the agent for `REQUEST_ABORT_BACKSTOP_MS`, and the turn still has
- * its finish to run after that (`onFinish`, the sweep of calls left open,
- * its writes landing), which takes well under a second on a working disk, so
- * the margin is the second it gets plus one for a disk that is slow.
- */
-export const STOP_FAILSAFE_MS = REQUEST_ABORT_BACKSTOP_MS + 2000;
+import { STOP_FAILSAFE_MS } from "../lib/chat/stop-failsafe";
 
 export type SessionMachineParentEvent = {
   type: "session.done";
@@ -62,7 +54,10 @@ export type SessionMachineParentEvent = {
   };
 };
 
-type ParentActorRef = ActorRef<AnyMachineSnapshot, SessionMachineParentEvent>;
+type ParentActorRef = Pick<
+  ActorRef<AnyMachineSnapshot, SessionMachineParentEvent>,
+  "send"
+>;
 
 type SessionMachineEvent =
   | AgentParentEvent
@@ -97,7 +92,11 @@ type SessionMachineEvent =
   | { ids: string[]; type: "dropWhenDone" }
   | { type: "done" }
   | { type: "error"; value: { message: string } }
-  | { type: "runTurn" };
+  | {
+      /** The model the turn runs on, as `addMessage`'s. */
+      model: AIGatewayModel.Type;
+      type: "runTurn";
+    };
 
 export const sessionMachine = setup({
   actions: {
@@ -176,6 +175,7 @@ export const sessionMachine = setup({
             model: context.model,
             parentMessageId,
             parentRef: self,
+            services: context.services,
             sessionId: context.sessionId,
             chatId: context.chatId,
           },
@@ -357,6 +357,7 @@ export const sessionMachine = setup({
       runRequested: boolean;
       /** Queued messages the sender wrote to the store on arrival; see `addMessage`. */
       savedMessageIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       /** Whose stop ended a turn of this session; goes out with `session.done`. */
       stopNotice?: StopNotice;
@@ -385,6 +386,7 @@ export const sessionMachine = setup({
       runRequested?: boolean;
       /** Those of `queuedMessages` the sender wrote to the store on arrival. */
       savedMessageIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -415,6 +417,7 @@ export const sessionMachine = setup({
       queuedMessages: input.queuedMessages,
       runRequested: input.runRequested ?? false,
       savedMessageIds: input.savedMessageIds,
+      services: input.services,
       sessionId: input.sessionId,
       subscription,
       chatId: input.chatId,
@@ -427,7 +430,7 @@ export const sessionMachine = setup({
     "*": {
       actions: ({ event, self }) => {
         logUnhandledEvent({
-          captureException: getWorkspaceConfig().captureException,
+          captureException: report,
           event,
           self,
         });
@@ -543,7 +546,10 @@ export const sessionMachine = setup({
       }),
     },
     runTurn: {
-      actions: assign({ runRequested: true }),
+      actions: assign({
+        model: ({ event }) => event.model,
+        runRequested: true,
+      }),
     },
     // Taken only while the agent runs (`Agent.Running`); anywhere else the
     // sender finds it not taken and sends it as any other message.
@@ -579,12 +585,18 @@ export const sessionMachine = setup({
       initial: "Running",
 
       on: {
+        // The agent stays up after its turn, so it is stopped here: a message
+        // sent before the next turn starts is not for it.
         "agent.done": {
-          actions: ({ event }) => {
-            if (event.value.error) {
-              getWorkspaceConfig().captureException(event.value.error);
-            }
-          },
+          actions: [
+            ({ event }) => {
+              if (event.value.error) {
+                report(event.value.error);
+              }
+            },
+            "forceStopAgent",
+            "clearAgentRef",
+          ],
           target: ".AgentDone",
         },
         // A stop of a running turn, the person's, the agent's `task stop` or
@@ -880,7 +892,12 @@ export const sessionMachine = setup({
               event.output !== undefined && context.runRequested,
             target: "Agent",
           },
-          { target: "Done" },
+          // Nothing to run over, or a stop called the run off; a message sent
+          // meanwhile is still queued.
+          {
+            actions: assign({ runRequested: false }),
+            target: "ProcessingQueuedMessages",
+          },
         ],
         onError: {
           actions: "assignEventError",
@@ -942,10 +959,9 @@ function letGoWhenDone(context: {
   if (context.whenDone.length === 0) {
     return;
   }
-  const config = getWorkspaceConfig();
   for (const send of context.whenDone) {
     if (send.fromDraft !== undefined) {
-      config.draftReleased?.(send.fromDraft);
+      letGoOfDraft(send.fromDraft, context.chatId);
     }
   }
   recordChanged(context.chatId, "agent");

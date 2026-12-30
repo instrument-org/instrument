@@ -1,6 +1,6 @@
 # The workspace as a host every client attaches to
 
-Status: open. Proposed. Only the `hello` envelope is built, between main and the workspace's host process behind a Developer flag (the off-main-thread plan's step 3); there is no protocol router and no command line. The research and the direction are below. The desktop process split this depends on, a utility child per workspace, is [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), which owns the transport, the handshake, crash handling and quit. This plan owns everything a client sees across that boundary: the protocol, the command line, several workspaces at once, and a host that runs somewhere other than this computer.
+Status: open. Proposed. Only the `hello` envelope is built, between main and the workspace's host process; there is no protocol router and no command line. The research and the direction are below. The desktop process split this depends on, a utility child per workspace, is [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), which owns the transport, the handshake, crash handling and quit. This plan owns everything a client sees across that boundary: the protocol, the command line, several workspaces at once, and a host that runs somewhere other than this computer.
 
 ## Goals
 

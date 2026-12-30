@@ -235,6 +235,23 @@ describe("linkMenuRows over a file or folder", () => {
     `);
   });
 
+  it("saves a copy after showing the file, before sharing it", () => {
+    expect(
+      menuOf(
+        "file",
+        {
+          ...FILE_SURFACES.tab,
+          ...ON_MAC,
+          savesAs: true,
+          showsInFileManager: true,
+        },
+        { noun: "item" },
+      ),
+    ).toMatchInlineSnapshot(
+      `"Open With, | Copy, Info, | Copy Path, Show in Files, Show in Finder, Save a Copy…, Share…"`,
+    );
+  });
+
   it.each<["add" | "remove", string]>([
     ["add", "Add to Favorites"],
     ["remove", "Remove from Favorites"],

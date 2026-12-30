@@ -71,7 +71,7 @@ const runBash = base
       truncated: z.boolean(),
     }),
   )
-  .handler(async ({ input, signal }) => {
+  .handler(async ({ context, input, signal }) => {
     // A chat's own shell, with the commands the chat runs, for the chat's
     // agent; a task's otherwise, the way the bash tool builds it.
     const chatId = resolveChat(input.chatId);
@@ -83,6 +83,7 @@ const runBash = base
         sessionId: input.sessionId,
       }),
       role: chatId ? "chat" : "task",
+      services: context.services,
       sessionId: input.sessionId,
       chatId: input.chatId,
     });

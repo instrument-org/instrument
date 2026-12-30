@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
@@ -12,16 +13,22 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { canonicalizeThroughMissing } from "../../lib/host-path";
 import { sessionOfChat } from "../../lib/record-folders";
 import { workDir } from "../../lib/work-dir";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { printing } from "./printing";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
 
 // What the printer does with a job, which a test sets: no paper is sent.
 const printer = vi.hoisted(() => ({
@@ -51,8 +58,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 
 beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "printing-route-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });
@@ -67,18 +73,21 @@ beforeEach(() => {
 const CARRIED_OUT = { timeout: 4000 };
 
 describe("the print card", () => {
-  const sent: {
-    type: string;
-    value: { message?: SessionMessage.UserWithParts; sessionId?: string };
-  }[] = [];
+  const sent: WorkspaceCall[] = [];
   const context = () => ({
-    workspaceConfig: getWorkspaceConfig(),
-    // A wake reads only `send`, which hands a session its note.
-    workspaceRef: {
-      send: (event: (typeof sent)[number]) => {
-        sent.push(event);
-      },
-    } as unknown as WorkspaceActorRef,
+    hasStarted: true,
+    services: createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      printing: undefined,
+      workspace: recordingWorkspace({
+        onCall: (event) => {
+          sent.push(event);
+        },
+      }),
+    }),
   });
 
   /** The print answers the chat's session was woken with since the `before`th event. */
@@ -228,7 +237,16 @@ describe("the print card", () => {
         : undefined,
     );
 
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(
+      chatId,
+      createMockServices({
+        models: NO_MODELS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace: context().services.workspace,
+      }),
+    );
 
     expect(printer.sent).toEqual([]);
     expect(printAnswersSince(before)[0]?.result).toBe("interrupted");

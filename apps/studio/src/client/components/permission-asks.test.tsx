@@ -207,9 +207,7 @@ describe("PermissionAsksFoot", () => {
     ).toBeDefined();
     // An ask with no reason says why in general terms.
     expect(
-      screen.getByText(
-        "Instrument needs access to “Desktop” to finish your task.",
-      ),
+      screen.getByText("Instrument needs access to “Desktop” to continue."),
     ).toBeDefined();
     // The test window has no Files view, so the folder's own button names
     // the Finder.
@@ -320,7 +318,7 @@ describe("PermissionAsksFoot", () => {
 
     expect(
       await screen.findByText(
-        "Error applying your answer on Studio Mac. Please try again.",
+        "Couldn’t apply your answer on Studio Mac. Please try again.",
       ),
     ).toBeDefined();
     expect(buttons()).toContain("Allow");
@@ -439,6 +437,7 @@ describe("the page wait card, clicked", () => {
   function waitOn(
     named: WindowTab,
     hosted: WindowTab[] = [],
+    count = 1,
   ): Pick<ReturnType<typeof renderWithProviders>, "queryClient" | "store"> {
     const { queryClient, store } = renderWithProviders(
       <PermissionAsksFoot chatId={chatId} />,
@@ -456,21 +455,19 @@ describe("the page wait card, clicked", () => {
       rpcClient.workspace.chats.live.asks.experimental_liveOptions({
         input: { id: chatId },
       }).queryKey,
-      [
-        {
-          answerable: true,
-          askedAt: new Date(0),
-          askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
-          computer: "Studio Mac",
-          device,
-          here: true,
-          id: "ask-0",
-          kind: "page",
-          page: { title: "Sign in", url: "https://shop.example/" },
-          status: "open",
-          target: "tab_agent",
-        },
-      ],
+      Array.from({ length: count }, (_ask, index) => ({
+        answerable: true,
+        askedAt: new Date(0),
+        askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
+        computer: "Studio Mac",
+        device,
+        here: true,
+        id: `ask-${index}`,
+        kind: "page" as const,
+        page: { title: "Sign in", url: "https://shop.example/" },
+        status: "open" as const,
+        target: "tab_agent",
+      })),
     );
     return { queryClient, store };
   }
@@ -537,6 +534,12 @@ describe("the page wait card, clicked", () => {
       expect(selectedTabIn(store.get(windowTabsAtom), "g")?.id).toBe(named.id);
     },
   );
+
+  it("counts the pages left to go through", async () => {
+    waitOn({ group: "g", id: "tab_agent", kind: "page", openedAt: 1 }, [], 5);
+
+    expect(await screen.findByText("1 of 5")).toBeDefined();
+  });
 
   it("asks for a tab beside the chat for a page kept in no group", async () => {
     const { queryClient } = waitOn({

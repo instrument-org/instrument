@@ -30,7 +30,11 @@ export function gapBetween(above: RowKind, below: RowKind): number {
   if (above === "message") {
     return 24;
   }
-  if (above === "worked" || above === "foot") {
+  // As much under the Worked row as it has over it after words.
+  if (above === "worked") {
+    return 14;
+  }
+  if (above === "foot") {
     return 8;
   }
   if (above === "divider" || below === "divider") {

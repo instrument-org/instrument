@@ -1,9 +1,12 @@
 import { type BrowserWindow, type Input, type Menu } from "electron";
+import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const native = vi.hoisted(() => ({
   appMenu: undefined as Menu | undefined,
   blur: () => {},
+  focused: null as unknown,
+  windowPage: null as unknown,
 }));
 const commandWindow = vi.hoisted(() => vi.fn());
 
@@ -14,12 +17,16 @@ vi.mock("electron", () => ({
     },
   },
   Menu: { getApplicationMenu: () => native.appMenu },
-  webContents: {},
+  webContents: {
+    fromId: () => native.windowPage,
+    getFocusedWebContents: () => native.focused,
+  },
 }));
 vi.mock("@/electron-main/windows/window-command", () => ({ commandWindow }));
 
-const { menuBarRowsOf, noteDrawsMenuBar, pressMenuBarKey } =
+const { menuBarRowsOf, noteDrawsMenuBar, pressMenuBarKey, pressMenuBarRow } =
   await import("./menu-bar");
+const { guests } = await import("@/electron-main/browser-view/guest-registry");
 
 /** A built menu's items as Electron gives them, as far as the rows read. */
 function menu(items: Record<string, unknown>[]): Menu {
@@ -139,4 +146,21 @@ describe("Alt in a window that draws its own menu bar", () => {
     expect(key("keyDown", "f", { alt: true })).toBe(false);
     expect(commandWindow).not.toHaveBeenCalled();
   });
+});
+
+it("runs an editing row on the popup in the window that has the keyboard", () => {
+  const windowPage = { copy: vi.fn(), id: 7, isDestroyed: () => false };
+  const popup = Object.assign(new EventEmitter(), { copy: vi.fn(), id: 9 });
+  // The fields a record and a row read; a real `WebContents` needs Electron.
+  guests.track(popup as unknown as Electron.WebContents, "popup").entry = {
+    hostId: 7,
+  } as never;
+  native.windowPage = windowPage;
+  native.focused = popup;
+  native.appMenu = menu([{ commandId: 5, label: "Copy", role: "copy" }]);
+  pressMenuBarRow(5, {
+    webContents: windowPage,
+  } as unknown as BrowserWindow);
+  expect(popup.copy).toHaveBeenCalledOnce();
+  expect(windowPage.copy).not.toHaveBeenCalled();
 });

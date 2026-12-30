@@ -354,7 +354,7 @@ print(done == list(range(40)))`,
 // sandbox, so a link the agent leaves there must not aim that write.
 describe.skipIf(process.platform === "win32")("linkPythonRuntime", () => {
   it("replaces a link at the .pth rather than writing through it", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("link-runtime"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("link-runtime"));
     const venv = workVenvDir(chatId);
     const sitePackages = venvSitePackages(venv);
     await mkdir(sitePackages, { recursive: true });
@@ -370,7 +370,7 @@ describe.skipIf(process.platform === "win32")("linkPythonRuntime", () => {
   });
 
   it("writes nothing through a site-packages linked to a folder the chat may not write", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("link-closed"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("link-closed"));
     const venv = workVenvDir(chatId);
     const sitePackages = venvSitePackages(venv);
     const closed = path.join(

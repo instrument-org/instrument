@@ -167,6 +167,16 @@
       "name": "command directories",
       "diff": "command-directories-3.6.4.diff",
       "ports": [691, 398]
+    },
+    { "name": "Windows roots", "diff": "windows-roots-3.6.4.diff" },
+    {
+      "name": "accented names",
+      "diff": "accented-names-3.6.4.diff",
+      "ports": [812]
+    },
+    {
+      "name": "traps and script file",
+      "diff": "traps-and-script-file-3.6.4.diff"
     }
   ]
 }

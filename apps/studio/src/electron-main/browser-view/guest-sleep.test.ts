@@ -1,7 +1,10 @@
-import type { AbsolutePath } from "@instrument-org/workspace/electron";
+import {
+  type AbsolutePath,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type BrowserEntry, createEntry } from "./entry";
@@ -46,12 +49,6 @@ describe("mayGuestSleep", () => {
 
   it.each([
     ["shown", (entry: BrowserEntry) => (entry.shown = true), idle],
-    [
-      "recorded",
-      (entry: BrowserEntry) =>
-        (entry.screencastInterval = setInterval(() => {}, 1e6)),
-      idle,
-    ],
     ["busy", () => {}, { busy: true, fullScreen: false }],
     ["in full screen", () => {}, { busy: false, fullScreen: true }],
     [
@@ -63,9 +60,16 @@ describe("mayGuestSleep", () => {
     const entry = makeEntry(makeGuest().guest);
     change(entry);
     expect(mayGuestSleep(entry, state)).toBe(false);
-    if (entry.screencastInterval) {
-      clearInterval(entry.screencastInterval);
-    }
+  });
+
+  it("keeps a page awake until the page that opened it is gone", () => {
+    const { guest } = makeGuest();
+    const entry = makeEntry(guest);
+    Object.assign(guest, { opener: {} });
+    expect(mayGuestSleep(entry, idle)).toBe(false);
+
+    Object.assign(guest, { opener: null });
+    expect(mayGuestSleep(entry, idle)).toBe(true);
   });
 });
 

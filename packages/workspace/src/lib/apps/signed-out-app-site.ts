@@ -1,9 +1,8 @@
 import { signedOutAppSiteModelNote } from "../../model-text/notes/signed-out-app-site-model-text";
 import { type Role } from "../capabilities/define";
 import { type StoreId } from "../../schemas/store-id";
-import { type BrowserConfig } from "../../types";
+import { type WorkspaceAppsConfig, type BrowserConfig } from "../../types";
 import { pageOfTab, tabsActedInBy } from "../tab-activity";
-import { getWorkspaceConfig } from "../workspace-config";
 import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
 import { type AppConnection } from "./connection";
@@ -62,10 +61,12 @@ export function signedOutAppAt(
  * ({@link signedOutAppNoteFor}).
  */
 export async function signedOutAppSiteNote({
+  apps,
   browser,
   role,
   sessionId,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   browser: Pick<BrowserConfig, "getTargetAddress">;
   role: Role;
   sessionId: StoreId.Session;
@@ -73,6 +74,7 @@ export async function signedOutAppSiteNote({
   const [tab] = tabsActedInBy(sessionId);
   const targetId = tab === undefined ? undefined : pageOfTab(tab);
   return signedOutAppNoteFor({
+    apps,
     address:
       targetId === undefined ? undefined : browser.getTargetAddress(targetId),
     role,
@@ -87,10 +89,12 @@ export async function signedOutAppSiteNote({
  * chat asks for.
  */
 export async function signedOutAppNoteFor({
+  apps,
   address,
   role,
   sessionId,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   address: string | undefined;
   role: Role;
   sessionId: StoreId.Session;
@@ -99,7 +103,7 @@ export async function signedOutAppNoteFor({
   if (page === null || !/^https?:$/.test(page.protocol)) {
     return undefined;
   }
-  const connections = await getWorkspaceConfig().apps.connections.list();
+  const connections = await apps.connections.list();
   // Most commands find nothing signed out, and skip reading the apps.
   if (
     !Object.values(connections).some(
@@ -108,8 +112,12 @@ export async function signedOutAppNoteFor({
   ) {
     return undefined;
   }
-  const { apps } = await listApps();
-  const app = signedOutAppAt(page.hostname, await withWays(apps), connections);
+  const { apps: present } = await listApps();
+  const app = signedOutAppAt(
+    page.hostname,
+    await withWays(present),
+    connections,
+  );
   if (app === undefined) {
     return undefined;
   }

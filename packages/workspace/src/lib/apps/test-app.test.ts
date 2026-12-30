@@ -1,24 +1,24 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-import { err } from "neverthrow";
+import { err, ok as answered } from "neverthrow";
 import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceAppsConfig } from "../../types";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
 import { type AppManifest, AppSlugSchema } from "./manifest";
-import { createMemoryAppsConfig } from "./memory-config";
-import { beginMcpOAuth } from "./mcp/oauth-flow";
-import { withAppMcpClient } from "./mcp/run";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { type OriginBound } from "./origin-bound";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
+import { disconnectApp } from "./connection";
+import { startSignIn } from "./mcp/oauth-flow";
+import { withAppMcpClient } from "./mcp/run";
 import { loadApp, writeApp } from "./store";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { runAppTest } from "./test-app";
 
 // Every server here is on loopback, which the request guard answers without a
@@ -45,10 +45,10 @@ interface Recorder {
 }
 
 const servers: Recorder[] = [];
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 
@@ -119,48 +119,8 @@ async function serve(kind: "api" | "mcp"): Promise<Recorder> {
   return recorder;
 }
 
-function inMemoryOAuthStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const transient = new Map<string, { state?: string; verifier?: string }>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      transient.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(transient.get(slug)?.verifier),
-    getState: (slug) => Promise.resolve(transient.get(slug)?.state),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      transient.set(slug, { ...transient.get(slug), verifier });
-      return Promise.resolve();
-    },
-    saveState: (slug, state) => {
-      transient.set(slug, { ...transient.get(slug), state });
-      return Promise.resolve();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return Promise.resolve();
-    },
-  };
-}
-
-function useApps(apps: WorkspaceAppsConfig) {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+function useApps(given: WorkspaceAppsConfig) {
+  apps = given;
 }
 
 async function putApp(slug: string, name: string, manifest: AppManifest) {
@@ -172,8 +132,10 @@ async function putApp(slug: string, name: string, manifest: AppManifest) {
   });
 }
 
-function testApp(slug: string) {
+function testApp(slug: string, personData: PersonData = {}) {
   return runAppTest({
+    apps,
+    personData,
     signal: AbortSignal.timeout(10_000),
     slug,
   });
@@ -216,7 +178,7 @@ describe("an API app's key", () => {
     };
     useApps(createMemoryAppsConfig({ credentials }));
     await putApp(slug, "Keyed", manifestAt(approved.origin));
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
 
     const refused = await testApp(slug);
 
@@ -242,18 +204,75 @@ describe("an API app's key", () => {
   it("stays connected on the stored key when one tried in its place is refused", async () => {
     await putApp(slug, "Keyed", manifestAt(approved.origin));
     await testApp(slug);
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
     const before = await connections.get(slug);
 
     const report = await runAppTest({
+      apps,
+      personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
-      trying: [{ value: "wrong-key" }],
+      trying: { keys: [{ value: "wrong-key" }], origin: approved.origin },
     });
 
     expect(report).toMatchObject({ keyRefused: true, passed: false });
     expect(approved.authorizations.at(-1)).toBe("Bearer wrong-key");
     expect(await connections.get(slug)).toEqual(before);
+  });
+
+  it("connects nothing when the app is disconnected while its test runs", async () => {
+    const manifest: AppManifest = {
+      auth: { kind: "bearer" },
+      type: "mcp",
+      url: `${approved.origin}/mcp`,
+    };
+    await putApp(slug, "Keyed", manifest);
+    vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
+      await disconnectApp(apps, slug);
+      return answered([]);
+    });
+
+    const report = await testApp(slug);
+
+    expect(report.passed).toBe(false);
+    expect(await apps.connections.list()).toEqual({});
+  });
+
+  it("fails when the app is disconnected while a key is tried in its place", async () => {
+    await putApp(slug, "Keyed", {
+      auth: { kind: "bearer" },
+      type: "mcp",
+      url: `${approved.origin}/mcp`,
+    });
+    vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
+      await disconnectApp(apps, slug);
+      return answered([]);
+    });
+
+    const report = await runAppTest({
+      apps,
+      personData: {},
+      signal: AbortSignal.timeout(10_000),
+      slug,
+      trying: { keys: [{ value: "n3w" }], origin: approved.origin },
+    });
+
+    expect(report.passed).toBe(false);
+  });
+
+  it("goes only to the address it was given for while it is tried", async () => {
+    await putApp(slug, "Keyed", manifestAt(elsewhere.origin));
+
+    const report = await runAppTest({
+      apps,
+      personData: {},
+      signal: AbortSignal.timeout(10_000),
+      slug,
+      trying: { keys: [{ value: "n3w" }], origin: approved.origin },
+    });
+
+    expect(report.passed).toBe(false);
+    expect(elsewhere.authorizations).toEqual([]);
   });
 
   it("is not sent once the manifest points at another origin", async () => {
@@ -268,9 +287,9 @@ describe("an API app's key", () => {
       status: "fail",
     });
     expect(elsewhere.authorizations).toEqual([]);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-key" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "needs-key",
+    });
   });
 });
 
@@ -329,35 +348,45 @@ describe("the account an API's test names", () => {
       account: "sam@example.com",
       passed: true,
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { account: "sam@example.com" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      account: "sam@example.com",
+    });
     expect(
       (await loadApp(slug))._unsafeUnwrap().manifest.account,
     ).toBeUndefined();
   });
 
   it("leaves a name already given", async () => {
-    await getWorkspaceConfig().apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       account: "The garden's",
       status: "needs-key",
       updatedAt: 1,
-    });
+    }));
     await testApp(slug);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { account: "The garden's", status: "connected" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      account: "The garden's",
+      status: "connected",
+    });
   });
 
-  it("is told but not recorded for a key only being tried", async () => {
+  it("is told, with nothing recorded, for a key only being tried", async () => {
+    const { connections } = apps;
+    const refused = await connections.change(slug, () => ({
+      keyRefused: true,
+      status: "failed",
+      updatedAt: 1,
+    }));
+
     const report = await runAppTest({
+      apps,
+      personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
-      trying: [{ value: KEY }],
+      trying: { keys: [{ value: KEY }], origin: service.origin },
     });
-    expect(report.account).toBe("sam@example.com");
-    const connection = await getWorkspaceConfig().apps.connections.get(slug);
-    expect(connection?.account).toBeUndefined();
+
+    expect(report).toMatchObject({ account: "sam@example.com", passed: true });
+    expect(await connections.get(slug)).toEqual(refused);
   });
 });
 
@@ -370,21 +399,14 @@ describe("an MCP app's sign-in", () => {
   beforeEach(async () => {
     approved = await serve("mcp");
     elsewhere = await serve("mcp");
-    store = inMemoryOAuthStore();
+    store = createMemoryOAuthStore();
     await store.saveTokens(slug, {
       origin: approved.origin,
       value: { access_token: ACCESS_TOKEN, token_type: "Bearer" },
     });
     useApps({
       ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: (service) =>
-          `https://api.example/oauth/${service}/callback`,
-        relayTokenUrl: (service) =>
-          `https://api.example/oauth/${service}/token`,
-        store,
-      },
+      oauth: memoryOAuth(undefined, store),
     });
   });
 
@@ -398,17 +420,15 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(approved.origin));
 
     const report = await testApp(slug);
-    const begun = await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
+    const begun = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: approved.origin,
       slug,
-      store,
     });
 
     expect(report.passed).toBe(true);
-    expect(begun._unsafeUnwrap()).toEqual({ alreadyConnected: true });
+    expect(begun._unsafeUnwrap()).toEqual({ kind: "connected" });
     expect(approved.authorizations).toContain(`Bearer ${ACCESS_TOKEN}`);
   });
 
@@ -416,13 +436,11 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(elsewhere.origin));
 
     const report = await testApp(slug);
-    const begun = await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
+    const begun = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: elsewhere.origin,
       slug,
-      store,
     });
 
     expect(report.checks.find((check) => check.name === "credential")).toEqual({
@@ -430,11 +448,11 @@ describe("an MCP app's sign-in", () => {
       name: "credential",
       status: "fail",
     });
-    expect(begun.isOk() && begun.value.alreadyConnected).toBe(false);
+    expect(begun.isOk() && begun.value.kind).not.toBe("connected");
     expect(elsewhere.authorizations).not.toContain(`Bearer ${ACCESS_TOKEN}`);
-    expect(
-      await getWorkspaceConfig().apps.connections.get(slug),
-    ).not.toMatchObject({ status: "connected" });
+    expect(await apps.connections.get(slug)).not.toMatchObject({
+      status: "connected",
+    });
   });
 });
 
@@ -497,40 +515,30 @@ describe("a web app", () => {
       name: "credential",
       status: "skip",
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toBe(
-      undefined,
-    );
+    expect(await apps.connections.get(slug)).toBe(undefined);
   });
 
   it("says to ask at once where the browser keeps nothing for the site", async () => {
     await putApp(slug, "Google Drive", manifest);
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    const report = await testApp(slug, {
       browserHasSiteData: () => Promise.resolve(false),
     });
-    try {
-      const report = await testApp(slug);
-      expect(
-        report.checks.find((check) => check.name === "credential")?.detail,
-      ).toMatchInlineSnapshot(
-        `"Instrument's browser has no cookies or site data for drive.google.com yet, so the user is not signed in there: ask with connect_app now, without opening the site to check; the card opens https://drive.google.com in Instrument's browser."`,
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(
+      report.checks.find((check) => check.name === "credential")?.detail,
+    ).toMatchInlineSnapshot(
+      `"Instrument's browser has no cookies or site data for drive.google.com yet, so the user is not signed in there: ask with connect_app now, without opening the site to check; the card opens https://drive.google.com in Instrument's browser."`,
+    );
   });
 
   it("passes once the sign-in is recorded, saying it cannot check the session and how to work the site", async () => {
-    const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
     const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-    await apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       connectedAt: 1,
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const report = await testApp(slug);
 
@@ -550,13 +558,12 @@ describe("a web app", () => {
   });
 
   it("asks again once the manifest moves to another site", async () => {
-    const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
-    await apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       manifestHash: "an-older-manifest",
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const report = await testApp(slug);
 

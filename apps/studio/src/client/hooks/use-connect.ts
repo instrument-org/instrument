@@ -4,7 +4,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   type ConnectOutcome,
   type ConnectProvider,
-} from "@/shared/connect-outcome";
+} from "@instrument-org/shared";
 import {
   type SignInPurpose,
   type WebsiteWaitPlace,
@@ -196,12 +196,12 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
   onCancel: (phase) => {
     void (phase === "checking"
       ? rpcClient.accountCheck.cancel.call({ provider: "chatgpt" })
-      : rpcClient.chatgptAccount.cancelSignIn.call());
+      : rpcClient.workspace.chatgptAccount.cancelSignIn.call());
   },
   onUntaken: toWindow("chatgpt", () => chatgptConnect),
   run: async (input, { onPhase, signal }) => {
     const accountId = input?.accountId ?? chatgptDeclinedAccount;
-    const result = await rpcClient.chatgptAccount.signIn
+    const result = await rpcClient.workspace.chatgptAccount.signIn
       .call({ accountId, opensIn: input?.opensIn }, { signal })
       .catch((error: unknown) => ({
         error: error instanceof Error ? error.message : String(error),
@@ -320,11 +320,11 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
   onCancel: (phase) => {
     void (phase === "checking"
       ? rpcClient.accountCheck.cancel.call({ provider: "grok" })
-      : rpcClient.grokAccount.cancelSignIn.call());
+      : rpcClient.workspace.grokAccount.cancelSignIn.call());
   },
   onUntaken: toWindow("grok", () => grokConnect),
   run: async (input, { onPhase, signal }) => {
-    const result = await rpcClient.grokAccount.signIn
+    const result = await rpcClient.workspace.grokAccount.signIn
       .call(
         {
           chatId: input?.chatId,
@@ -363,7 +363,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
 export function useGrokConnect(options?: FlowOptions) {
   const flow = useConnectFlow(grokConnect, options);
   const { data: status } = useQuery({
-    ...rpcClient.grokAccount.live.status.experimental_liveOptions(),
+    ...rpcClient.workspace.grokAccount.live.status.experimental_liveOptions(),
     enabled: flow.phase === "signing-in",
   });
   return {

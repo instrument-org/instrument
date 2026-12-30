@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { FOLDER_VARIABLES } from "../constants";
 import { AbsolutePathSchema } from "../schemas/paths";
+import { appExecPath } from "./app-exec-path";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { dlxFolder } from "./dlx-folder";
 import { mxcState } from "./native-sandbox/mxc";
@@ -14,7 +15,7 @@ import {
   venvPython,
   venvSitePackages,
 } from "./uv";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** The names the shell answers with `pnpm dlx`. */
 const DLX_PROGRAMS = ["npm", "npx", "pnpx", "pnx"] as const;
@@ -77,8 +78,7 @@ interface ProgramSettings {
  * differs, and never failing the command they are written for.
  */
 export async function ensureBinPrograms(): Promise<void> {
-  const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } =
-    getWorkspaceConfig();
+  const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } = workspacePlaces();
   const { bin } = runtimeLayout(runtimeDir);
   const script = path.join(bin, SCRIPT_FILE);
   const venv = AbsolutePathSchema.parse(path.resolve("venv"));
@@ -86,7 +86,7 @@ export async function ensureBinPrograms(): Promise<void> {
     base: pythonBaseDir(),
     basePth: PYTHON_BASE_PTH_FILE,
     bin,
-    node: process.execPath,
+    node: appExecPath(),
     nodeEnv: nodeExecEnv,
     npmCli: NPM_CLI,
     npmInstalled: mxcState() === "works" ? dlxFolder([NPM_PACKAGE]) : undefined,
@@ -142,7 +142,7 @@ function posixLauncher(
     ...Object.entries(nodeEnv).map(
       ([key, value]) => `export ${key}=${quote(value)}`,
     ),
-    `exec ${quote(process.execPath)} ${quote(script)} ${name} "$@"`,
+    `exec ${quote(appExecPath())} ${quote(script)} ${name} "$@"`,
     "",
   ].join("\n");
 }
@@ -160,7 +160,7 @@ function windowsLauncher(
     ...Object.entries(nodeEnv).map(
       ([key, value]) => `SET "${key}=${literal(value)}"`,
     ),
-    `"${literal(process.execPath)}" "${literal(script)}" ${name} %*`,
+    `"${literal(appExecPath())}" "${literal(script)}" ${name} %*`,
     "EXIT /B %ERRORLEVEL%",
     "",
   ].join("\r\n");

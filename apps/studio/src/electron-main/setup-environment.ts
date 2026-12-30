@@ -1,8 +1,14 @@
 import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
-import { installAISDKWarningLogger } from "@instrument-org/workspace/launch";
-import { testCopy } from "@instrument-org/workspace/test-copy";
+import {
+  installAISDKWarningLogger,
+  defaultWorkspacePath,
+  markWorkspaceOpen,
+  releaseOpenMark,
+} from "@instrument-org/workspace/launch";
 import { trustSystemCertificates } from "@instrument-org/workspace/system-certificates";
+import { testCopy } from "@instrument-org/workspace/test-copy";
+import { installWatcherWorker } from "@instrument-org/workspace/watcher-worker";
 import { app, systemPreferences } from "electron";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
@@ -20,12 +26,11 @@ import {
   settleMachineFolders,
 } from "./lib/open-workspace";
 import { setupDBusEnvironment } from "./lib/setup-dbus-env";
-import { defaultWorkspacePath } from "./lib/workspaces";
 import { settlePlatformApiServer } from "./platform-api/base-url";
 import { getMachinePreferences } from "./stores/machine/preferences";
 import { setWorkspaceRefusal } from "./lib/workspace-refusal";
 import { beginWorkspaceRun } from "./lib/workspace-run";
-import { markWorkspaceOpen, releaseOpenMark } from "./lib/workspaces";
+import { keepsOffScreen } from "./windows/on-screen";
 
 // V8 keeps 10 frames by default, which an async call through the workspace
 // uses up before reaching the code that started it. As many as an event keeps.
@@ -103,6 +108,13 @@ if (is.dev && fakeMicrophone) {
   }
 }
 
+// A run an agent drives off screen plays no sound, which nobody at the computer
+// could place. Its pages never count as audible either, so a run that checks
+// tab sound or the now-playing card starts with STUDIO_DRIVE_SOUND=1.
+if (keepsOffScreen() && process.env.STUDIO_DRIVE_SOUND !== "1") {
+  app.commandLine.appendSwitch("mute-audio");
+}
+
 // A development run started with PROXY_SERVER (`socks5://127.0.0.1:25344`)
 // sends all its traffic through that proxy, pages included, so a run can come
 // from another address while the computer's own stays as it is.
@@ -116,6 +128,9 @@ initializeElectronLogging();
 installAISDKWarningLogger();
 noteStage("trust-system-certificates");
 trustSystemCertificates(logger);
+// Folder watchers open and close in a thread of their own, where a slow
+// close holds no window.
+installWatcherWorker();
 
 /**
  * Turns a Chromium feature off, beside any already off: appending the switch
@@ -131,15 +146,14 @@ function disableFeature(feature: string) {
 
 /**
  * Settles which workspace this process runs, makes a move to a folder the
- * person picked, brings its settings up to this build, and moves what is
- * this computer's own into its machine folder, before any store opens:
+ * person picked, and settles its machine folder, before any store opens:
  * every workspace store reads its folder from the resolved workspace when it
  * is first asked for. A first launch settles only the machine folder, and
  * setup's first step places the workspace.
  */
 function openWorkspace() {
-  // First, before a move, a launch migration or a folder found moved by hand
-  // writes a stored path where it went: each of those writes every store
+  // First, before a move or a folder found moved by hand writes a stored path
+  // where it went: each of those writes every store
   // registered here.
   noteStage("register-stored-paths");
   registerAppStoredPaths();
@@ -163,7 +177,6 @@ function openWorkspace() {
   noteStage("resolve-workspace");
   const launch = resolveLaunchWorkspace({
     log: logger,
-    packaged: app.isPackaged,
     pin,
     userDataDir,
   });
@@ -180,8 +193,7 @@ function openWorkspace() {
     logger.error(message);
     process.exit(1);
   }
-  // After the machine settings migration, which writes the store this reads,
-  // and before anything asks the platform API: the server stays the same for
+  // Before anything asks the platform API: the server stays the same for
   // the life of the process. A launch for one server names it in
   // `INSTRUMENT_PLATFORM_API` (`studio-drive.mjs boot --account`), over the
   // choice in Settings, which it leaves as it was; only a development build
@@ -222,12 +234,6 @@ function openWorkspace() {
 noteStage("open-workspace");
 openWorkspace();
 noteStage("finish-environment");
-
-// Suppress Unstorage dB0 experimental warning
-// Remove when stable https://github.com/unjs/unstorage/blob/main/src/drivers/db0.ts
-(
-  globalThis as unknown as Record<string, boolean>
-).__unstorage_db0_experimental_warning__ = true;
 
 const passwordStore = setupDBusEnvironment();
 

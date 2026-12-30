@@ -198,3 +198,34 @@ test.each([
   );
   fetchFile.mockRestore();
 });
+
+test("has a drawing's name and controls under it, and nothing over it", async () => {
+  await renderInBrowser(
+    <div style={{ width: 320 }}>
+      <FilePreviewCard
+        file={{
+          filename: "board.excalidraw",
+          hostPath: "/Users/casey/board.excalidraw",
+          url: "data:application/json,{}",
+        }}
+        onClick={vi.fn()}
+      />
+    </div>,
+  );
+
+  const tile = page.getByRole("button", { name: "Open board.excalidraw" });
+  await userEvent.hover(tile);
+  await expect
+    .element(page.getByRole("button", { name: "Copy" }))
+    .toBeVisible();
+  const copy = page.getByRole("button", { name: "Copy" }).element();
+  const box = copy.getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(
+    tile.element().getBoundingClientRect().bottom,
+  );
+  // Reached by the pointer, rather than cut off by the tile's own edge.
+  expect(
+    document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+  ).toSatisfy((hit: Element | null) => copy.contains(hit));
+  await expect.element(page.getByText("board.excalidraw")).toBeVisible();
+});

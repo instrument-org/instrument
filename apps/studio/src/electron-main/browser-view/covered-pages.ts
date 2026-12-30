@@ -2,7 +2,7 @@ import {
   DRIVEN_SLEEP_AFTER_MS,
   SLEEP_AFTER_MS,
   SLEEP_RECHECK_MS,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
 
 import type { BrowserEntry } from "./entry";
 import { restGuest, unrestGuest } from "./guest-sleep";

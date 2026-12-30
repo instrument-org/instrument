@@ -1,4 +1,5 @@
-import { appChanged } from "./changed";
+import { type WorkspaceAppsConfig } from "../../types";
+import { appChanged, appListChanged } from "./changed";
 import { AppSlugSchema, type WebAppManifest } from "./manifest";
 import { guideSkeleton, listApps, loadApp, writeApp } from "./store";
 import { isXApp } from "./x-site";
@@ -16,8 +17,10 @@ const X_APP = {
  * here is told the plan is in, which answers a card waiting on it. Answers
  * the id of the app it set up, if it set one up.
  */
-export async function grokPlanSignedInHere(): Promise<string | undefined> {
-  if ((await tellXAppsThePlanIsIn()) > 0) {
+export async function grokPlanSignedInHere(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<string | undefined> {
+  if ((await tellXAppsThePlanIsIn(apps)) > 0) {
     return undefined;
   }
   const slug = await unusedSlug(X_APP.slug);
@@ -27,7 +30,7 @@ export async function grokPlanSignedInHere(): Promise<string | undefined> {
     name: X_APP.name,
     slug,
   });
-  await appChanged(slug);
+  appListChanged();
   return slug;
 }
 
@@ -37,16 +40,20 @@ export async function grokPlanSignedInHere(): Promise<string | undefined> {
  * waiting on it. Sets up no app, since switching an account on is no
  * sign-in.
  */
-export async function grokPlanSwitchedOnHere(): Promise<void> {
-  await tellXAppsThePlanIsIn();
+export async function grokPlanSwitchedOnHere(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<void> {
+  await tellXAppsThePlanIsIn(apps);
 }
 
 /** Tells every X app here the Grok plan is in; answers how many there are. */
-async function tellXAppsThePlanIsIn(): Promise<number> {
-  const { apps } = await listApps();
-  const xApps = apps.filter((app) => isXApp(app.manifest));
+async function tellXAppsThePlanIsIn(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<number> {
+  const { apps: present } = await listApps();
+  const xApps = present.filter((app) => isXApp(app.manifest));
   for (const app of xApps) {
-    await appChanged(app.slug, { event: "connected", plan: "grok" });
+    await appChanged(apps, app.slug, { event: "connected", plan: "grok" });
   }
   return xApps.length;
 }

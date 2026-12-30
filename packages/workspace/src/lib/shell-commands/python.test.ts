@@ -12,8 +12,9 @@ import { FFMPEG_PATH } from "../ffmpeg";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { runtimeLayout } from "../runtime-dir";
-import { venvPython } from "../uv";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { venvPython, venvSitePackages } from "../uv";
+import { usePlaces } from "../../test/helpers/use-places";
+import { workspacePlaces } from "../workspace-places";
 import { shellPath } from "../workspace-fs-layout";
 import {
   createPythonCommand,
@@ -30,8 +31,8 @@ vi.mock(import("../python-base"), async (importOriginal) => ({
 }));
 vi.mock(import("../skill-environments"), () => ({
   environmentBinDir: (venv: string) => path.join(venv, "bin"),
-  pythonLayerEnv: (layer: string, pythonPath: string | undefined) => ({
-    INSTRUMENT_EXTRA_SITE_PACKAGES: path.join(layer, "site-packages"),
+  pythonLayerEnv: (sitePackages: string, pythonPath: string | undefined) => ({
+    INSTRUMENT_EXTRA_SITE_PACKAGES: sitePackages,
     PYTHONPATH: ["/runtime/environments/site", pythonPath]
       .filter(Boolean)
       .join(path.delimiter),
@@ -42,7 +43,7 @@ vi.mock(import("../skill-environments"), () => ({
 const realFs = new InMemoryFs();
 
 describe("python", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const layout = chatLayout(chatId);
   const command = createPythonCommand(chatId, layout);
   const chatRoot = layout.chat.shellRoot;
@@ -94,9 +95,7 @@ describe("python", () => {
 
   it("starts Python with what has the app's `node` run as Node", async () => {
     const { execa } = await import("execa");
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
     });
     vi.mocked(execa).mockResolvedValueOnce({
@@ -104,11 +103,7 @@ describe("python", () => {
       exitCode: 0,
     } as never);
 
-    try {
-      await command.execute(["-c", "print(1)"], mockCtx);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    await command.execute(["-c", "print(1)"], mockCtx);
 
     expect(vi.mocked(execa)).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -160,7 +155,7 @@ describe("python", () => {
 
     await command.execute(["-c", "import matplotlib"], mockCtx);
 
-    const { preload } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    const { preload } = runtimeLayout(workspacePlaces().runtimeDir);
     expect(vi.mocked(execa)).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.anything(),
@@ -252,7 +247,7 @@ describe("python", () => {
     {
       absent: [],
       env: {
-        INSTRUMENT_EXTRA_SITE_PACKAGES: path.join(workVenv, "site-packages"),
+        INSTRUMENT_EXTRA_SITE_PACKAGES: venvSitePackages(workVenv),
         PATH: expect.stringMatching(skillEnvBin),
         PYTHONPATH: ["/runtime/environments/site", "/mine"].join(
           path.delimiter,
@@ -266,7 +261,7 @@ describe("python", () => {
     {
       absent: ["PYTHONNOUSERSITE", "VIRTUAL_ENV"],
       env: {
-        INSTRUMENT_EXTRA_SITE_PACKAGES: path.join(skillEnv, "site-packages"),
+        INSTRUMENT_EXTRA_SITE_PACKAGES: venvSitePackages(skillEnv),
         PYTHONPATH: ["/runtime/environments/site", "/mine"].join(
           path.delimiter,
         ),
@@ -383,7 +378,7 @@ describe("python", () => {
       const call = vi.mocked(execa).mock.lastCall as unknown as
         | [string, string[], { env?: Record<string, string> }]
         | undefined;
-      const { preload } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+      const { preload } = runtimeLayout(workspacePlaces().runtimeDir);
       expect(call?.[1]).toEqual([
         ...(flag === "-I" ? ["-sP"] : []),
         "-c",
@@ -396,6 +391,31 @@ describe("python", () => {
       );
       expect(call?.[2].env?.PYTHONWARNINGS).toBeUndefined();
       expect(call?.[2].env?.PYTHONNOUSERSITE).toBe("1");
+    },
+  );
+
+  it.each([[[]], [["-I"]]])(
+    "puts the base packages behind a skill's environment with no .venv near, run with %j",
+    async (flags) => {
+      const { execa } = await import("execa");
+      const { pythonBaseDir } = await import("../python-base");
+      const { skillPythonToRun } = await import("../skill-environments");
+      vi.mocked(pythonBaseDir).mockReturnValue("/runtime/python-base/abc");
+      vi.mocked(skillPythonToRun).mockResolvedValueOnce({ venv: skillEnv });
+      vi.mocked(execa).mockResolvedValueOnce({ all: "", exitCode: 0 } as never);
+
+      await command.execute([...flags, "-c", "import bs4"], mockCtx);
+
+      expect(vi.mocked(execa)).toHaveBeenLastCalledWith(
+        venvPython(skillEnv),
+        [...(flags.length > 0 ? ["-sP"] : []), "-c", "import bs4"],
+        expect.objectContaining({
+          env: expect.objectContaining({
+            INSTRUMENT_EXTRA_SITE_PACKAGES: "/runtime/python-base/abc",
+            PYTHONPATH: "/runtime/environments/site",
+          }),
+        }),
+      );
     },
   );
 

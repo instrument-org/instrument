@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { type Session } from "electron";
 import { type ElectronChromeExtensions } from "electron-chrome-extensions";
 import { beforeEach, describe, expect, it, vi } from "vitest";

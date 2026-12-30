@@ -253,8 +253,14 @@ describe("a reply the app closed on", () => {
     message: "Aborted",
   } as const;
 
-  it("goes when it holds only words", () => {
+  it("stays when it holds words, whatever failed after it", () => {
     const cut = createAssistantMessage({ error: closed, text: "Sending i" });
+    const failed = createAssistantMessage({ error: apiCallError, text: "" });
+    expect(dropTrailingFailedMessages([cut, failed])).toEqual([cut]);
+  });
+
+  it("goes when it holds nothing", () => {
+    const cut = createAssistantMessage({ error: closed, text: "" });
     expect(dropTrailingFailedMessages([cut])).toEqual([]);
   });
 

@@ -50,7 +50,7 @@ export const NoticesResponseSchema = z.object({
  * Settings (lighting one row of it, by its setting name) or restarts the
  * app, a request it offers to start a chat with (`ask`), the `account` kind,
  * for an account that was signed out, and the `slowdown` kind, for a run that
- * stays slow until the app restarts.
+ * stays slow, or runs no chat, until the app restarts.
  */
 export type BellNotice = Omit<Notice, "action" | "kind"> & {
   action?:

@@ -271,14 +271,12 @@ describe("PaneTabs", () => {
     expect(finished?.querySelector("[data-chat-working]")).toBeNull();
   });
 
-  // As a window's tab on the earlier strip wears its chat's state: the
-  // shimmer and the asking bubble wherever the tab stands, the dot only on a
-  // tab behind.
+  // The same mark whether the tab is up or behind.
   it.each<[string, Partial<Chat>, boolean, ReturnType<typeof lookOf>]>([
     ["at work, behind", { status: "working", working: true }, false, "shimmer"],
     ["at work, up", { status: "working", working: true }, true, "shimmer"],
     ["unread, behind", { unread: true }, false, "unread"],
-    ["unread, up", { unread: true }, true, "plain"],
+    ["unread, up", { unread: true }, true, "unread"],
     ["asking, behind", { status: "waiting", working: true }, false, "asking"],
     ["asking, up", { status: "waiting", working: true }, true, "asking"],
     [
@@ -291,9 +289,9 @@ describe("PaneTabs", () => {
       "asking and unread, up",
       { status: "waiting", unread: true },
       true,
-      "asking",
+      "asking, unread",
     ],
-    ["failed, behind", { status: "failed" }, false, "plain"],
+    ["failed, behind", { status: "failed" }, false, "stopped"],
     ["idle, behind", {}, false, "plain"],
   ])("draws a chat's tab %s as its state says", (_label, state, isUp, look) => {
     LISTED.chats = [listedChat(state)];
@@ -366,10 +364,8 @@ function listedChat(state: Partial<Chat>): Chat {
   };
 }
 
-/** What a tab wears for where its chat or task stands: a shimmer, the asking bubble, the unread dot, or none of them. */
-function lookOf(
-  drawn: HTMLElement,
-): "plain" | "shimmer" | "unread" | "asking" | "asking, unread" | "both" {
+/** What a tab wears for where its chat or task stands: a shimmer, a badge, the unread dot, or none of them. */
+function lookOf(drawn: HTMLElement): string {
   const isShimmering =
     drawn.querySelector(".shiny-text") !== null &&
     drawn.querySelector("[data-chat-working]") !== null;
@@ -378,11 +374,9 @@ function lookOf(
   if (isShimmering) {
     return dot === undefined ? "shimmer" : "both";
   }
-  const asks = drawn.querySelector("[data-chat-asks]") !== null;
-  if (dot === "unread") {
-    return asks ? "asking, unread" : "unread";
-  }
-  return asks ? "asking" : "plain";
+  const badge =
+    drawn.querySelector<HTMLElement>("[data-chat-badge]")?.dataset.chatBadge;
+  return [badge, dot].filter(Boolean).join(", ") || "plain";
 }
 
 function panes(tabs: ReturnType<typeof tab>[]) {

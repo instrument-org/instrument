@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
@@ -7,21 +5,28 @@ import {
   FeatureNameSchema,
   type Features,
   FeaturesSchema,
+  RETIRED_FEATURE_NAMES,
+  type RetiredFeatureName,
 } from "@/shared/features";
 import {
   AIGatewayModelURI,
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway/schemas";
 import { APP_FLAVOR } from "@instrument-org/shared";
+import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
+import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
+import { omit } from "radashi";
 import { z } from "zod";
 
 // "unfocused" notifies only when Instrument is not the active window, and
-// "needs-you" then only of a chat that waits on the person or broke off.
+// "needs-you" then only of a chat that waits on the person or broke off. A
+// scheduled run with news notifies under both with the window active too, and
+// one with none only under "always" (`tellsOfFinished`).
 export const AgentCompletionNotificationModeSchema = z.enum([
   "always",
   "unfocused",
@@ -43,6 +48,20 @@ function featuresAllOff(): Features {
   return FeaturesSchema.parse(
     Object.fromEntries(FeatureNameSchema.options.map((name) => [name, false])),
   );
+}
+
+/** The retired flags a stored `features` has, as they were stored. */
+function retiredFeaturesOf(
+  stored: Record<string, unknown>,
+): Partial<Record<RetiredFeatureName, boolean>> {
+  const kept: Partial<Record<RetiredFeatureName, boolean>> = {};
+  for (const name of RETIRED_FEATURE_NAMES) {
+    const value = stored[name];
+    if (typeof value === "boolean") {
+      kept[name] = value;
+    }
+  }
+  return kept;
 }
 
 /**
@@ -70,10 +89,11 @@ export const WorkspacePreferencesSchema = z.object({
   adBlockingPinned: z.boolean().catch(true),
   // Ads and trackers blocked in the in-app browser; see content-blocking.ts.
   blockAds: z.boolean().catch(true),
-  // What was chosen for the model below when it was last started with.
+  // The model new chats started on, what was chosen for it, and the
+  // Instrument model it stood in for until a plan started: read once by the
+  // workspace, which keeps them itself (`lib/settings/model-picks.ts`), and
+  // kept as they were for a build from before that.
   defaultModelChoice: ModelChoiceSchema.optional().catch(undefined),
-  // The Instrument model the one below took the place of because the free
-  // trial ended, which is the default again once a plan starts.
   defaultModelStandsInFor: AIGatewayModelURI.Schema.optional().catch(undefined),
   defaultModelURI: AIGatewayModelURI.Schema.optional().catch(undefined),
   // On from the start in a development run and in a preview, which are both
@@ -87,13 +107,14 @@ export const WorkspacePreferencesSchema = z.object({
    * for the workspace like the rest of these, and one file is one read, one
    * write and one event. Read flag by flag, so a file from a build with
    * fewer flags keeps the ones it has, and one this build does not know is
-   * dropped.
+   * dropped, except a retired one an earlier build still reads
+   * (`RETIRED_FEATURE_NAMES`), which every write keeps as it was stored.
    */
   features: z
     .record(z.string(), z.unknown())
     .catch({})
-    .transform((stored) =>
-      FeaturesSchema.parse({
+    .transform((stored) => ({
+      ...FeaturesSchema.parse({
         ...featuresAllOff(),
         ...Object.fromEntries(
           Object.entries(stored).filter(
@@ -103,16 +124,17 @@ export const WorkspacePreferencesSchema = z.object({
           ),
         ),
       }),
-    ),
+      ...retiredFeaturesOf(stored),
+    })),
   // Whether the app keeps a history of what the person does in it: the
   // action log, the browser history's visits and the files opened, and the
-  // AI requests; see `mayKeepHistory` in the workspace's config.
+  // AI requests; see `PreferenceReads.mayKeepHistory`.
   keepHistory: z.boolean().catch(true),
   // Chats may read what the person did in the app, from the action log in
-  // the machine folder; see `mayShareActions` in the workspace's config.
+  // the machine folder; see `PreferenceReads.mayShareActions`.
   shareActionsWithChats: z.boolean().catch(true),
   // Chats are told the country the computer's region setting names; see
-  // `systemCountry` in the workspace's config.
+  // `PreferenceReads.systemCountry`.
   shareRegionWithChats: z.boolean().catch(true),
   // The bookmarks bar under a web page's address row, in every window,
   // brought out and put away from the View menu or the bar's own menu. Off,
@@ -120,9 +142,10 @@ export const WorkspacePreferencesSchema = z.object({
   showBookmarksBar: z.boolean().catch(false),
   // Where words typed into the address field are searched.
   searchEngine: SearchEngineIdSchema.catch(DEFAULT_SEARCH_ENGINE),
-  // A next message offered in a chat's empty box once it settles; see
-  // next-message.ts in the workspace package.
-  suggestNextMessage: z.boolean().catch(true),
+  // Read once by the workspace, which keeps the choice in its own store
+  // (`lib/settings/suggest-next-message.ts`), and kept as it was for a build
+  // from before that. No default, which would read as a choice.
+  suggestNextMessage: z.boolean().optional().catch(undefined),
   // A banner over a page on the web app of a service the directory lists,
   // offering to connect it; see `connect-banner.ts`.
   suggestApps: z.boolean().catch(true),
@@ -138,51 +161,51 @@ export const WorkspacePreferencesSchema = z.object({
   extensionsWithoutDesktopApp: z.array(z.string()).catch([]),
 });
 
-type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;
+const unread = createUnreadChoices<z.output<typeof WorkspacePreferencesSchema>>(
+  ["keepHistory", "shareActionsWithChats", "shareRegionWithChats"],
+);
 
-let STORE: null | Store<WorkspacePreferences> = null;
-
-export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
-  if (STORE === null) {
-    const defaults = WorkspacePreferencesSchema.parse({});
-    STORE = new Store<WorkspacePreferences>({
-      cwd: workspaceMachineDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = WorkspacePreferencesSchema.safeParse(storeJson(value));
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse workspace preferences", parsed.error);
-
-        return defaults;
-      },
-      name: "preferences",
-    });
-
-    STORE.onDidAnyChange(() => {
+export const getWorkspacePreferences = defineStore(
+  () => ({
+    cwd: workspaceMachineDir(),
+    name: "preferences",
+    schema: z.preprocess((stored) => {
+      unread.noteStored(stored);
+      return stored;
+    }, WorkspacePreferencesSchema),
+  }),
+  (store) => {
+    store.onDidAnyChange((now, before) => {
+      unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
-  }
+  },
+);
 
-  return STORE;
-};
-
-export function getDefaultModelURI(): AIGatewayModelURI.Type | undefined {
-  return getWorkspacePreferences().get("defaultModelURI");
+/**
+ * Whether the app may add to a history of what the person does in it: only
+ * where their choice was read, and is yes.
+ */
+export function keepsHistory(): boolean {
+  return workspaceChoice("keepHistory") === true;
 }
 
 /**
- * Whether the app keeps a history of what the person does in it, as the
- * workspace's preferences say; on before a workspace is open.
+ * Whether the person turned history off, so what is kept goes too. Not where
+ * their choice was not read: nothing is added then, and nothing goes.
  */
-export function keepsHistory(): boolean {
+export function isHistoryOff(): boolean {
+  return workspaceChoice("keepHistory") === false;
+}
+
+/** A switch the host acts on, as the person left it, or that it was not read: its file can't be, or no workspace is open. */
+export function workspaceChoice(
+  key: "keepHistory" | "shareActionsWithChats" | "shareRegionWithChats",
+): PersonChoice {
   try {
-    return getWorkspacePreferences().get("keepHistory");
+    return unread.choice(getWorkspacePreferences(), key);
   } catch {
-    return true;
+    return "not read";
   }
 }
 
@@ -200,44 +223,23 @@ export function isDeveloperMode() {
   return getWorkspacePreferences().get("developerMode");
 }
 
-/** The model the default stands in for until a plan starts, if it does. */
-export function getDefaultModelStandsInFor():
-  | AIGatewayModelURI.Type
-  | undefined {
-  return getWorkspacePreferences().get("defaultModelStandsInFor");
-}
-
-/**
- * Every change of the default, whoever makes it. One made without
- * `standsInFor` stays when a plan starts.
- */
-export function setDefaultModelURI(
-  modelURI: AIGatewayModelURI.Type,
-  { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
-): void {
-  const preferencesStore = getWorkspacePreferences();
-  preferencesStore.set("defaultModelURI", modelURI);
-  if (standsInFor) {
-    preferencesStore.set("defaultModelStandsInFor", standsInFor);
-  } else {
-    preferencesStore.delete("defaultModelStandsInFor");
-  }
-}
-
 /** Every experimental feature and whether it is on, each by name. */
 export function getWorkspaceFeatures(): Features {
   return FeaturesSchema.parse({
     ...featuresAllOff(),
-    ...getWorkspacePreferences().get("features"),
+    ...omit(getWorkspacePreferences().get("features"), RETIRED_FEATURE_NAMES),
   });
 }
 
+/** Turns one flag on or off, keeping the retired ones as they were stored. */
 export function setWorkspaceFeature(
   feature: FeatureName,
   enabled: boolean,
 ): void {
-  getWorkspacePreferences().set("features", {
+  const preferences = getWorkspacePreferences();
+  preferences.set("features", {
     ...getWorkspaceFeatures(),
+    ...retiredFeaturesOf(preferences.get("features")),
     [feature]: enabled,
   });
 }

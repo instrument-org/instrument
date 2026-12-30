@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   isProjectIconName,
   PROJECT_COLORS,
@@ -7,7 +8,6 @@ import { z } from "zod";
 
 import { type SyncedOp } from "../synced-store/synced-record";
 import { type SyncedStore } from "../synced-store/synced-store";
-import { getWorkspaceConfig } from "../workspace-config";
 import { accountLabel } from "./account";
 import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
@@ -70,7 +70,7 @@ export interface AccountLook {
   /** What the person chose; with none, the app shows what it can find. */
   mark?: AccountMark;
   name?: string;
-  picture?: { bytes: Buffer; fileName: IconFileName };
+  picture?: { bytes: Uint8Array; fileName: IconFileName };
 }
 
 /** What a change to an account's look says; a field left out stays as it was. */
@@ -152,12 +152,13 @@ function readLook(stores: AppStores, id: string): AccountLook | undefined {
 
 /** Every app's look that has one, by slug. */
 export async function accountLooks(
-  apps: readonly AppInfo[],
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  present: readonly AppInfo[],
 ): Promise<Map<string, AccountLook>> {
   const stores = await appStores();
-  const connections = await getWorkspaceConfig().apps.connections.list();
+  const connections = await apps.connections.list();
   return new Map(
-    apps.flatMap((app) => {
+    present.flatMap((app) => {
       const ids = lookIds(app, accountLabel(app, connections[app.slug]));
       for (const id of ids) {
         const look = readLook(stores, id);
@@ -187,16 +188,17 @@ export function nextIconColor(looks: Iterable<AccountLook>): string {
 
 /** Changes how the account an app is signed in to looks, everywhere it is named. */
 export async function setAccountLook(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: AppSlug,
   change: AccountLookChange,
 ): Promise<void> {
-  const { apps } = await listApps();
-  const app = apps.find((each) => each.slug === splitWay(slug).app);
+  const { apps: present } = await listApps();
+  const app = present.find((each) => each.slug === splitWay(slug).app);
   if (app === undefined) {
     throw new AccountLookRefused(`No app is "${slug}".`);
   }
-  const looks = await accountLooks(apps);
-  const { connections } = getWorkspaceConfig().apps;
+  const looks = await accountLooks(apps, present);
+  const { connections } = apps;
   const label = accountLabel(app, await connections.get(app.slug));
   const id = lookIds(app, label)[0] ?? app.slug;
   const current = looks.get(app.slug);
@@ -235,7 +237,7 @@ export async function setAccountLook(
               key: pictureKey,
               t: "set" as const,
               value: {
-                data: picture.bytes.toString("base64"),
+                data: Buffer.from(picture.bytes).toString("base64"),
                 fileName: picture.fileName,
               },
             },
@@ -259,18 +261,21 @@ export async function setAccountLook(
  * Forgets the look an app about to be removed shares with the account's
  * other apps, where it is the last of them. Its own goes with it (`removeApp`).
  */
-export async function forgetSharedLook(slug: AppSlug): Promise<void> {
-  const { apps } = await listApps();
-  const connections = await getWorkspaceConfig().apps.connections.list();
+export async function forgetSharedLook(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: AppSlug,
+): Promise<void> {
+  const { apps: present } = await listApps();
+  const connections = await apps.connections.list();
   const sharedBy = (app: AppInfo) =>
     lookIds(app, accountLabel(app, connections[app.slug])).find((id) =>
       id.startsWith("google:"),
     );
-  const app = apps.find((each) => each.slug === slug);
+  const app = present.find((each) => each.slug === slug);
   const shared = app && sharedBy(app);
   if (
     shared === undefined ||
-    apps.some((each) => each.slug !== slug && sharedBy(each) === shared)
+    present.some((each) => each.slug !== slug && sharedBy(each) === shared)
   ) {
     return;
   }

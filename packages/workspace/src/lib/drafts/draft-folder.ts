@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { unique } from "radashi";
@@ -312,15 +313,25 @@ export function writeDraftFile(file: string, draft: DraftFile): void {
 /** How {@link unfinishedPath} names a file. */
 const UNFINISHED = /^\.~.+\.tmp$/;
 
+/** Whether a name in a draft's folder is one a file is written under before it is whole ({@link unfinishedPath}). */
+export function isUnfinishedName(name: string): boolean {
+  return UNFINISHED.test(name);
+}
+
 /**
  * The temp name a file going into a draft's folder is written under before
  * it is renamed into place: one no sync engine carries, and which goes with
- * no message.
+ * no message. The file's own name is in it as a hash, so it is short however
+ * long that name is, and is another for each file in the folder.
  */
 export function unfinishedPath(file: string): string {
+  const name = createHash("sha256")
+    .update(path.basename(file))
+    .digest("hex")
+    .slice(0, 16);
   return path.join(
     path.dirname(file),
-    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
+    `.~${name}.${process.pid.toString()}.tmp`,
   );
 }
 
@@ -340,7 +351,7 @@ export async function removeUnfinished(rootDir: string): Promise<void> {
         const dir = path.join(drafts, folder);
         const names = await fs.promises.readdir(dir).catch(() => []);
         for (const name of names) {
-          if (UNFINISHED.test(name)) {
+          if (isUnfinishedName(name)) {
             await fs.promises
               .rm(path.join(dir, name), { force: true })
               .catch(() => undefined);
@@ -422,7 +433,9 @@ export function ownsDraftFolder(dir: string, id: string): boolean {
  * beside its `DRAFT*.md` but the system's clutter, in a folder the draft owns
  * ({@link ownsDraftFolder}), and otherwise what its lines name there. The
  * folder is the record of what was attached, so a file dropped in from a
- * file manager is attached and one taken out is not.
+ * file manager is attached and one taken out is not. A file the person gave
+ * the draft whose name reads as clutter (`.env`) goes too, by the line that
+ * names it.
  */
 export function draftFolderItems({
   dir,
@@ -451,10 +464,12 @@ export function draftFolderItems({
   const kept = new Set(
     names.flatMap((name) => nameBehindPlaceholder(name) ?? []),
   );
+  const lines = new Set((draft.context ?? []).map(pastedPathOf));
   return [...new Set([...names, ...kept])]
     .filter(
       (name) =>
-        !isDraftFileName(name) && (kept.has(name) || !isSystemClutter(name)),
+        !isDraftFileName(name) &&
+        (kept.has(name) || lines.has(name) || !isSystemClutter(name)),
     )
     .toSorted()
     .flatMap((name) => {

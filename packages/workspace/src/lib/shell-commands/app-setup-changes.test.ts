@@ -6,16 +6,18 @@ import {
 } from "just-bash";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { knowChat } from "../../test/helpers/mock-chat-config";
+import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import {
   beginSetupChangeTracking,
   consumeSetupChanges,
 } from "../setup-changes";
 import { withTurnContext } from "../turn-context";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /**
  * Each `app` command that rewrites an app credits the turn with it, so the
@@ -27,11 +29,14 @@ let chats = 0;
 describe("app commands and the turn's setup changes", () => {
   let chatId: ReturnType<typeof ChatIdSchema.parse>;
   let sessionId: StoreId.Session;
+  let apps: WorkspaceAppsConfig;
 
   beforeEach(async () => {
     chatId = ChatIdSchema.parse(`app-setup-changes-${++chats}`);
     sessionId = StoreId.newSessionId();
-    knowChat(chatId);
+    ({
+      services: { apps },
+    } = createMockChatConfig(chatId));
     await chatFor(sessionId, chatId);
   });
 
@@ -39,6 +44,7 @@ describe("app commands and the turn's setup changes", () => {
     const result = await createAppCommand({
       chatId,
       role: "chat",
+      services: createMockServices({ apps, personData: {} }),
       sessionId,
     }).execute(
       args,
@@ -58,7 +64,7 @@ describe("app commands and the turn's setup changes", () => {
     const turn = { id: chatId, sessionId };
     beginSetupChangeTracking(turn);
     await withTurnContext(turn, () => app(args, stdin));
-    return consumeSetupChanges(turn);
+    return consumeSetupChanges(apps, turn);
   }
 
   it.each([
@@ -87,7 +93,7 @@ describe("app commands and the turn's setup changes", () => {
           text === undefined ? EMPTY_BYTES : encodeUtf8ToBytes(text),
         ),
       ).resolves.toEqual([
-        { change: "changed", kind: "app", name: `Setup ${chats}` },
+        { change: "changed", id: slug, kind: "app", name: `Setup ${chats}` },
       ]);
     },
   );

@@ -1,9 +1,7 @@
 import { WINDOW_CARD_GAP } from "@/shared/constants";
-import {
-  workDir,
-  ChatIdSchema,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { getMimeType } from "@instrument-org/workspace/files";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
@@ -21,9 +19,8 @@ import {
 } from "@/electron-main/lib/file-open-target";
 import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolve-darwin";
 import { openExternal } from "@/electron-main/lib/open-external";
-import { isOtherAppLink } from "@/shared/app-links";
+import { isMapsLink, isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
-import { isTooLargeToReadWhole } from "@/electron-main/lib/whole-read-limit";
 import { openedAppEnv } from "@/electron-main/lib/opened-app-env";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
@@ -43,24 +40,19 @@ import {
 import { publisher } from "@/electron-main/rpc/publisher";
 import { isOnlyAppWindow } from "@/electron-main/windows/app-window";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
+import { hasKeyboard } from "@/electron-main/windows/on-screen";
 import { setTrafficLightsShown } from "@/electron-main/windows/traffic-lights";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
-import { getMimeType } from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
-import {
-  app,
-  clipboard,
-  ClipboardItem,
-  dialog,
-  nativeImage,
-  ShareMenu,
-  shell,
-} from "electron";
-import { isBinaryFile } from "isbinaryfile";
+import { app, dialog, ShareMenu, shell } from "electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -90,26 +82,10 @@ const openExternalLink = base
     }
   });
 
-const SendTargetSchema = z.object({
+const OpeningAppSchema = z.object({
   iconUrl: z.string().nullable(),
   name: z.string(),
 });
-
-/**
- * The app a message card's Send menu hands a `mailto:` link to, with its name
- * and icon, so the menu says where a draft will land. On macOS it is found the
- * way the default browser is for Open With, so the two read alike; null where
- * the platform cannot say (Linux). The browser row asks for the browser the
- * way every Open With does.
- */
-const sendTargets = base
-  .output(z.object({ mail: SendTargetSchema.nullable() }))
-  .handler(async () => ({ mail: await mailTarget() }));
-
-async function mailTarget() {
-  const target = await appForUrl("mailto:someone@example.com");
-  return target && { iconUrl: target.iconUrl, name: target.name };
-}
 
 /**
  * The app the system hands `url` to, with its name and icon, or null when
@@ -139,12 +115,20 @@ async function appForUrl(
 
 /**
  * The app a reply's link to another app opens (`slack://open`), for its chip
- * to wear that app's name and icon; null when no app here opens it.
+ * to wear that app's name and icon; null when no app here opens it. A Maps
+ * link's app is found by Maps' own scheme, since its web address is the
+ * browser's.
  */
 const appForLink = base
-  .input(z.object({ url: z.string().refine(isOtherAppLink) }))
-  .output(SendTargetSchema.nullable())
-  .handler(({ input }) => appForUrl(input.url));
+  .input(
+    z.object({
+      url: z.string().refine((url) => isOtherAppLink(url) || isMapsLink(url)),
+    }),
+  )
+  .output(OpeningAppSchema.nullable())
+  .handler(({ input }) =>
+    appForUrl(isMapsLink(input.url) ? "maps://" : input.url),
+  );
 
 /**
  * Hands text to the OS's share menu, drawn where the pointer is, so it goes to
@@ -205,7 +189,7 @@ const HostPathSchema = z
 const openFileWith = base
   .errors({
     ERROR_OPENING_FILE: {
-      message: "Error opening file",
+      message: "Couldn’t open the file",
     },
     FILE_NOT_FOUND: {
       message: "File not found",
@@ -316,7 +300,7 @@ const fileOpenCandidates = base
 const openPath = base
   .errors({
     ERROR_OPENING_FILE: {
-      message: "Error opening file",
+      message: "Couldn’t open the file",
     },
     FILE_NOT_FOUND: {
       message: "File not found",
@@ -562,13 +546,15 @@ const live = {
       });
     }),
   // What the renderer needs to draw window chrome for itself: the Linux window
-  // border hides when an edge sits against the screen. Re-yields on OS-driven transitions too (snap,
+  // border hides when an edge sits against the screen, and the controls fade
+  // in a window without the keyboard. Re-yields on OS-driven transitions too (snap,
   // double-click, Win+Up) and after a resize, which is when a move between
   // displays can have changed the scale the border insets itself for.
   windowState: base
     .output(
       eventIterator(
         z.object({
+          focused: z.boolean(),
           fullScreen: z.boolean(),
           maximized: z.boolean(),
         }),
@@ -587,6 +573,7 @@ const live = {
 function readWindowState(webContentsId: number) {
   const window = getCallingWindow(webContentsId);
   return {
+    focused: !window || hasKeyboard(window),
     fullScreen: window?.isFullScreen() ?? false,
     maximized: window?.isMaximized() ?? false,
   };
@@ -632,60 +619,11 @@ const saveTextFile = base
 const chatWorkFolderPath = base
   .input(z.object({ id: ChatIdSchema }))
   .handler(async ({ input }) => {
-    const dir = workDir(input.id);
+    const dir = await againOnNextRun(() =>
+      hostClient().internal.chats.workDir({ chatId: input.id }),
+    );
     await fs.mkdir(dir, { recursive: true });
     return dir;
-  });
-
-const copyFileToClipboard = base
-  .errors({
-    FILE_NOT_FOUND: { message: "File not found" },
-    UNSUPPORTED_TYPE: { message: "Unsupported file type" },
-  })
-  .input(
-    z.object({
-      filePath: HostPathSchema,
-      isImage: z.boolean(),
-    }),
-  )
-  .handler(async ({ errors, input }) => {
-    if (await isTooLargeToReadWhole(input.filePath)) {
-      // Copy then puts the file itself on the clipboard.
-      throw errors.UNSUPPORTED_TYPE();
-    }
-    let buffer: Buffer;
-    try {
-      buffer = await fs.readFile(input.filePath);
-    } catch {
-      throw errors.FILE_NOT_FOUND();
-    }
-
-    const isBinary = await isBinaryFile(buffer);
-
-    if (input.isImage && !isBinary) {
-      // An SVG, whose bytes are its source code. Copy then puts the file
-      // itself on the clipboard, as the Finder's does.
-      throw errors.UNSUPPORTED_TYPE();
-    }
-    if (input.isImage) {
-      const image = nativeImage.createFromBuffer(buffer);
-      if (image.isEmpty()) {
-        // Electron decodes only PNG and JPEG here, and gives an empty image
-        // for a GIF, WebP or HEIC. Copy then puts the file itself on the
-        // clipboard, which keeps a GIF moving.
-        throw errors.UNSUPPORTED_TYPE();
-      }
-      const png = image.toPNG();
-      await clipboard.write([
-        new ClipboardItem({
-          "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }),
-        }),
-      ]);
-    } else if (isBinary) {
-      throw errors.UNSUPPORTED_TYPE();
-    } else {
-      await clipboard.writeText(buffer.toString("utf8"));
-    }
   });
 
 // Warms what a native drag of this file will need. Separate from starting the
@@ -827,7 +765,6 @@ export const utils = {
   restoreClearedExceptions,
   closeWindow,
   computerFileBase,
-  copyFileToClipboard,
   events,
   exceptionEvents,
   fileManagerApp,
@@ -847,7 +784,6 @@ export const utils = {
   readDiagnosticLog,
   saveDiagnosticLog,
   saveTextFile,
-  sendTargets,
   shareFiles,
   shareText,
   printFile,

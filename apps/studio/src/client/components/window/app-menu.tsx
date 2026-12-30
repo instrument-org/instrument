@@ -1,9 +1,15 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { AccountDialog } from "@/client/components/window/account-dialog";
 import { AppLead } from "@/client/components/toast-leads";
 import {
   connectionsToCheck,
   isSetUp,
-  savedWithApp,
+  removalLine,
+  savedKeys,
 } from "@/client/components/window/app-connection-words";
 import { useAppTest } from "@/client/components/window/use-app-test";
 import {
@@ -16,7 +22,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
-import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -44,11 +49,12 @@ import {
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
-import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -60,20 +66,21 @@ import {
   useState,
 } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-
 type AppMenuProps = {
   app: App;
   name: string;
+  /** Opens the account's connections, for a row whose account has some to show. */
+  onConnections?: (() => void) | undefined;
   onRemoved?: () => void;
 };
 
 /**
  * Which items the menu has: `account` on one account's row (editing and
  * disconnecting it), `page` by the name of a page whose accounts have rows
- * of their own, `all` where the app has no rows (one account, or a tile).
+ * of their own, `all` where the app has no rows, `service` on a tile that
+ * stands for several accounts, which has nothing that acts on one of them.
  */
-type MenuScope = "account" | "all" | "page";
+type MenuScope = "account" | "all" | "page" | "service";
 
 /**
  * The dots by an app's name on its front, opening the app's own menu; at the
@@ -115,14 +122,17 @@ export function AppContextMenu({
   children,
   onManage,
   opens,
+  scope,
   ...props
 }: AppMenuProps & {
   children: ReactElement;
   /** Its page in Instrument, where a press on it goes to its site instead. */
   onManage?: (() => void) | undefined;
   opens: OpenDestination[];
+  scope?: "all" | "service";
 }) {
-  const { dialog, items, onCloseAutoFocus } = useAppMenu(props);
+  const { dialog, items, onCloseAutoFocus } = useAppMenu({ ...props, scope });
+  const ownItems = items(contextMenuComponents);
   return (
     <>
       {/* Not modal, so a click elsewhere while it is up lands where it was aimed. */}
@@ -146,8 +156,10 @@ export function AppContextMenu({
               <ContextMenuItem onSelect={onManage}>Manage</ContextMenuItem>
             </>
           ) : null}
-          {opens.length > 0 || onManage ? <ContextMenuSeparator /> : null}
-          {items(contextMenuComponents)}
+          {ownItems.length > 0 && (opens.length > 0 || onManage) ? (
+            <ContextMenuSeparator />
+          ) : null}
+          {ownItems}
         </ContextMenuContent>
       </ContextMenu>
       {dialog}
@@ -158,15 +170,16 @@ export function AppContextMenu({
 /**
  * An app's own menu, authored once for both menu packages: `items` renders
  * the rows under either, and `dialog` is the dialogs they open (renaming the
- * app, editing the account, and the question before Remove, which takes the app's sign-in
- * for good), mounted beside the menu so they outlive the menu closing.
+ * app, editing the account, and the questions before Remove and before a
+ * Disconnect that deletes a key), mounted beside the menu so they outlive the menu closing.
  */
 function useAppMenu({
   app,
   name,
+  onConnections,
   onRemoved,
   scope = "all",
-}: AppMenuProps & { scope?: MenuScope }) {
+}: AppMenuProps & { scope?: MenuScope | undefined }) {
   const { slug } = app;
   // Every app row mounts a menu, so it reads the directory's marks, which
   // the window's shell keeps open anyway, rather than the whole directory.
@@ -181,10 +194,13 @@ function useAppMenu({
   const [isEditing, setIsEditing] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isConfirmingRemove, setConfirmingRemove] = useState(false);
+  const [isConfirmingDisconnect, setConfirmingDisconnect] = useState(false);
   // Asked for in the menu, opened once the menu has let go of the
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
-  const wantsDialog = useRef<"edit" | "remove" | "rename" | null>(null);
+  const wantsDialog = useRef<
+    "connections" | "disconnect" | "edit" | "remove" | "rename" | null
+  >(null);
   const onCloseAutoFocus = (event: Event) => {
     const wanted = wantsDialog.current;
     if (wanted !== null) {
@@ -192,16 +208,20 @@ function useAppMenu({
       event.preventDefault();
       if (wanted === "edit") {
         setIsEditing(true);
+      } else if (wanted === "connections") {
+        onConnections?.();
       } else if (wanted === "rename") {
         setIsRenaming(true);
+      } else if (wanted === "disconnect") {
+        setConfirmingDisconnect(true);
       } else {
         setConfirmingRemove(true);
       }
     }
   };
 
-  const saved = savedWithApp(app);
   const connections = connectionsToCheck(app);
+  const hasKeys = savedKeys(app) > 0;
   // One of the Mac's own apps, of which a Mac has one, reaching every
   // account added to it: there is no account of its own to name or add.
   const isMacApp = app.type === "mcp-local" && app.bundled;
@@ -210,14 +230,16 @@ function useAppMenu({
   const canRename = app.service === undefined;
 
   const rename = useMutation(
-    rpcClient.apps.rename.mutationOptions({
+    rpcClient.workspace.apps.rename.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t rename ${name}`, { cause: error });
       },
     }),
   );
+  const face = useAppsBySlug().get(slug)?.face;
   const picture = (
     <AppLead
+      face={face}
       icon={app.icon ?? entry?.icon}
       name={name}
       site={app.site ?? (entry && `https://${entry.domain}`)}
@@ -230,26 +252,25 @@ function useAppMenu({
     },
   });
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },
     }),
   );
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t remove ${name}`, { cause: error });
-      },
-      onSuccess: () => {
-        onRemoved?.();
-      },
-    }),
-  );
+  const remove = useMutation({
+    mutationFn: removeApp,
+    onError: (error) => {
+      toast.error(`Couldn’t remove ${name}`, { cause: error });
+    },
+    onSuccess: () => {
+      onRemoved?.();
+    },
+  });
 
   const items = ({ Item, Separator }: MenuComponents) => {
     const check = [
-      scope === "account" ? null : (
+      scope === "account" || scope === "service" ? null : (
         <Item
           disabled={test.isPending}
           key="check"
@@ -272,7 +293,7 @@ function useAppMenu({
           Rename App…
         </Item>
       ),
-      scope === "page" || isMacApp ? null : (
+      scope === "page" || scope === "service" || isMacApp ? null : (
         <Item
           key="edit"
           onSelect={() => {
@@ -282,7 +303,19 @@ function useAppMenu({
           Edit Account…
         </Item>
       ),
-      entry?.offersAnotherAccount === true && scope === "all" && !isMacApp ? (
+      onConnections === undefined ? null : (
+        <Item
+          key="connections"
+          onSelect={() => {
+            wantsDialog.current = "connections";
+          }}
+        >
+          Connections…
+        </Item>
+      ),
+      entry?.offersAnotherAccount === true &&
+      (scope === "all" || scope === "service") &&
+      !isMacApp ? (
         <Item
           key="another"
           onSelect={() => {
@@ -295,27 +328,35 @@ function useAppMenu({
       ) : null,
     ];
     const leave = [
-      scope !== "page" && [app, ...app.ways].some(isSetUp) ? (
+      scope !== "page" &&
+      scope !== "service" &&
+      [app, ...app.ways].some(isSetUp) ? (
         <Item
           disabled={disconnect.isPending}
           key="disconnect"
           onSelect={() => {
-            disconnect.mutate({ slug });
+            if (hasKeys) {
+              wantsDialog.current = "disconnect";
+            } else {
+              disconnect.mutate({ slug });
+            }
           }}
         >
-          Disconnect
+          {hasKeys ? "Disconnect…" : "Disconnect"}
         </Item>
       ) : null,
-      <Item
-        disabled={remove.isPending}
-        key="remove"
-        onSelect={() => {
-          wantsDialog.current = "remove";
-        }}
-        variant="destructive"
-      >
-        {scope === "all" ? `Remove ${name}…` : "Remove…"}
-      </Item>,
+      scope === "service" ? null : (
+        <Item
+          disabled={remove.isPending}
+          key="remove"
+          onSelect={() => {
+            wantsDialog.current = "remove";
+          }}
+          variant="destructive"
+        >
+          {scope === "all" ? `Remove ${name}…` : "Remove…"}
+        </Item>
+      ),
     ];
     // A line goes only between groups that show something, so a menu with
     // nothing above Disconnect opens on it.
@@ -350,14 +391,36 @@ function useAppMenu({
         }}
         open={isRenaming}
       />
+      <AlertDialog
+        onOpenChange={setConfirmingDisconnect}
+        open={isConfirmingDisconnect}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader lead={picture}>
+            <AlertDialogTitle>{`Disconnect ${name}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removalLine(app, name, "connect")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                disconnect.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog onOpenChange={setConfirmingRemove} open={isConfirmingRemove}>
         <AlertDialogContent>
           <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {saved === undefined
-                ? "You can add it again any time."
-                : `${APP_NAME} forgets ${saved}. You can add it again any time.`}
+              {removalLine(app, name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -452,12 +515,16 @@ function AppNameForm({
         value={value}
       />
       <DialogFooter>
-        <Button onClick={onCancel} type="button" variant="ghost">
+        <CancelButton onClick={onCancel} variant="ghost">
           Cancel
-        </Button>
-        <Button disabled={value.trim() === ""} type="submit">
+        </CancelButton>
+        <DefaultButton
+          variant="default"
+          disabled={value.trim() === ""}
+          type="submit"
+        >
           Save
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </form>
   );

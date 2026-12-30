@@ -31,7 +31,7 @@ beforeEach(async () => {
   );
   const dir = path.join(root, TASKS_DIR_NAME, `disk-space-${++chats}`);
   await fs.mkdir(dir, { recursive: true });
-  chatId = createMockChatConfigForDir(dir);
+  chatId = createMockChatConfigForDir(dir).chatId;
   await chatFor(sessionId, chatId);
 });
 

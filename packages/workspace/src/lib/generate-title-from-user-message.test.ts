@@ -2,7 +2,7 @@ import { MAX_TITLE_WORDS } from "@instrument-org/shared";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import os from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -16,7 +16,7 @@ import {
   withoutUnaskedYears,
 } from "./generate-title-from-user-message";
 import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
-import { getWorkspaceConfig } from "./workspace-config";
+import { installReporter } from "./reporter";
 
 function createMockLanguageModel(
   text: string,
@@ -87,17 +87,14 @@ function setupTest(
 ) {
   const mockLanguageModel = createMockLanguageModel(generatedText, options);
   const model = createMockAIGatewayModel();
-  createMockChatConfig(ChatIdSchema.parse("mock"), {
+  const { services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
     aiSDKModel: mockLanguageModel,
     model,
   });
 
-  const workspaceConfig = options.captureException
-    ? {
-        ...getWorkspaceConfig(),
-        captureException: options.captureException,
-      }
-    : getWorkspaceConfig();
+  if (options.captureException) {
+    onTestFinished(installReporter(options.captureException));
+  }
 
   return {
     generate: (message: SessionMessage.UserWithParts = mockMessage) =>
@@ -105,7 +102,7 @@ function setupTest(
         message,
         model,
         chatId: ChatIdSchema.parse("mock"),
-        workspaceConfig,
+        models: services.models,
       }),
     mockLanguageModel,
   };
@@ -116,17 +113,14 @@ function setupTestWithModel(
   options: { captureException?: (...args: unknown[]) => void } = {},
 ) {
   const model = createMockAIGatewayModel();
-  createMockChatConfig(ChatIdSchema.parse("mock"), {
+  const { services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
     aiSDKModel: languageModel,
     model,
   });
 
-  const workspaceConfig = options.captureException
-    ? {
-        ...getWorkspaceConfig(),
-        captureException: options.captureException,
-      }
-    : getWorkspaceConfig();
+  if (options.captureException) {
+    onTestFinished(installReporter(options.captureException));
+  }
 
   return {
     generate: (message: SessionMessage.UserWithParts = mockMessage) =>
@@ -134,7 +128,7 @@ function setupTestWithModel(
         message,
         model,
         chatId: ChatIdSchema.parse("mock"),
-        workspaceConfig,
+        models: services.models,
       }),
   };
 }
@@ -524,7 +518,7 @@ describe("generateTitleFromUserMessage with a current title", () => {
   ) {
     const mockLanguageModel = createMockLanguageModel(answer);
     const model = createMockAIGatewayModel();
-    createMockChatConfig(ChatIdSchema.parse("mock"), {
+    const { services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
       aiSDKModel: mockLanguageModel,
       model,
     });
@@ -534,7 +528,7 @@ describe("generateTitleFromUserMessage with a current title", () => {
       model,
       reply: "Here is a lentil soup recipe.",
       chatId: ChatIdSchema.parse("mock"),
-      workspaceConfig: getWorkspaceConfig(),
+      models: services.models,
     });
     const prompt = mockLanguageModel.doGenerateCalls[0]?.prompt ?? [];
     const system = prompt.find((entry) => entry.role === "system");
@@ -673,7 +667,7 @@ describe("generateTitleFromUserMessage beside other chats", () => {
   ) {
     const mockLanguageModel = createMockLanguageModel("Weather for Friday");
     const model = createMockAIGatewayModel();
-    createMockChatConfig(ChatIdSchema.parse("mock"), {
+    const { services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
       aiSDKModel: mockLanguageModel,
       model,
     });
@@ -682,7 +676,7 @@ describe("generateTitleFromUserMessage beside other chats", () => {
       message: createMockMessage("What's the weather?"),
       model,
       chatId: ChatIdSchema.parse("mock"),
-      workspaceConfig: getWorkspaceConfig(),
+      models: services.models,
     });
     const prompt = mockLanguageModel.doGenerateCalls[0]?.prompt ?? [];
     const system = prompt.find((entry) => entry.role === "system");

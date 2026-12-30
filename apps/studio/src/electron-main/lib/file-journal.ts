@@ -1,7 +1,7 @@
 import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { shownName, APP_NAME } from "@instrument-org/shared";
-import { type ActionInput } from "@instrument-org/workspace/electron";
+import { type ActionInput } from "@instrument-org/workspace/actions";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -484,8 +484,11 @@ async function isStillTrashed(
 export class UndoRefusedError extends Error {
   readonly permanent: boolean;
 
-  constructor(message: string, { permanent }: { permanent: boolean }) {
-    super(message);
+  constructor(
+    message: string,
+    { permanent, ...options }: { cause?: unknown; permanent: boolean },
+  ) {
+    super(message, options);
     this.permanent = permanent;
   }
 }
@@ -515,7 +518,7 @@ async function refuseTrashedBack(item: Trashed, platform: NodeJS.Platform) {
   const conventions = osConventionsFor(platform);
   if (item.trashed === null) {
     throw new UndoRefusedError(
-      `${APP_NAME} couldn't find ${nameOf(item.from)} in the ${conventions.trash}. You can put it back from there in ${conventions.inFileManager}.`,
+      `${APP_NAME} couldn’t find ${nameOf(item.from)}. Look for it in the ${conventions.trash}.`,
       { permanent: true },
     );
   }
@@ -546,7 +549,7 @@ export function trashedNotBack(
   item: Pick<Trashed, "from">,
   platform: NodeJS.Platform = process.platform,
 ) {
-  return `${APP_NAME} couldn't put ${nameOf(item.from)} back. ${stillInTrash(platform)}`;
+  return `${APP_NAME} couldn’t restore ${nameOf(item.from)}. ${stillInTrash(platform)}`;
 }
 
 /** Moves something back out of the Trash, once `refuseTrashedBack` has passed it. */
@@ -661,12 +664,11 @@ async function undoPlacing(
         leftovers?.remove(item.aside);
       }
     }
-    const why = error instanceof Error ? error.message : String(error);
     throw new UndoRefusedError(
       stuck.length === 0
-        ? `Undo stopped partway, so nothing changed: ${why}`
-        : `Undo stopped partway, and ${stuck.map(nameOf).join(", ")} couldn’t be restored: ${why}`,
-      { permanent: false },
+        ? "Undo couldn’t finish, so nothing changed."
+        : `Undo couldn’t finish, and ${stuck.map(nameOf).join(", ")} couldn’t be restored.`,
+      { cause: error, permanent: false },
     );
   }
   const notTrashed: string[] = [];

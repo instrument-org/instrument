@@ -1,4 +1,4 @@
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { createPhoneChatGroups } from "./phone-chat-groups";

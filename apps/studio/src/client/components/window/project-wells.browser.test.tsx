@@ -20,7 +20,11 @@ import {
   unpinnedWellsAtom,
 } from "./project-wells";
 import { runWindowCommand } from "./use-window-commands";
-import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+import {
+  groupOnScreenAtom,
+  seedWindowTabsAtom,
+  windowTabsAtom,
+} from "./window-tabs";
 
 const TRAVEL: Project = {
   color: "#0f9d6e",
@@ -181,6 +185,71 @@ it("shows the group up in a folded well under its head", async () => {
   await withProjects([{ folded: true, id: "travel" }]);
   const trip = await newIn(TRAVEL);
   expect(rowsIn("travel")).toEqual([trip]);
+});
+
+it("keeps a group with a chat asking out of a folded well, and once answered until another group is up", async () => {
+  await withProjects([{ id: "travel" }]);
+  await newIn(TRAVEL);
+  const id = ChatIdSchema.parse("2026-12-02-lisbon");
+  const say = async (change: Partial<Chat>) => {
+    sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+      {
+        archived: false,
+        firstAsk: "",
+        holds: { apps: [], files: [], sites: [] },
+        id,
+        lastUserMessageAt: 0,
+        messageCount: 0,
+        sessionId: StoreId.newSessionId(),
+        starred: false,
+        status: "idle",
+        title: "Lisbon",
+        titleByApp: true,
+        unread: false,
+        unreadByUser: false,
+        working: false,
+        ...change,
+      },
+    ]);
+    await settled();
+  };
+  await say({});
+  window.__studioDrive?.goto(`/chats/${id}`);
+  await settled();
+  const asking = up();
+  await userEvent.click(
+    page.elementLocator(
+      document.querySelector(`[data-group-row="${asking}"]`) ?? document.body,
+    ),
+    { button: "right" },
+  );
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Move to Project" }),
+  );
+  await userEvent.click(
+    page
+      .getByRole("menu")
+      .last()
+      .getByRole("menuitem", { name: /Travel$/ }),
+  );
+  await settled();
+  expect(rowsIn("travel")).toHaveLength(2);
+
+  // Folded with the group up, which goes away with the rest until it asks.
+  await userEvent.click(travelHead());
+  await settled();
+  expect(rowsIn("travel")).toEqual([]);
+  await say({ status: "waiting" });
+  expect(rowsIn("travel")).toEqual([asking]);
+  await expect.element(travelHead()).toMatchTextContent("Travel2");
+  await say({ status: "working", working: true });
+  expect(rowsIn("travel")).toEqual([asking]);
+
+  runWindowCommand("newChat");
+  await settled();
+  await expect.poll(() => rowsIn("travel")).toEqual([]);
+  await say({ status: "failed" });
+  expect(rowsIn("travel")).toEqual([asking]);
 });
 
 it("numbers the rows it shows, a folded well's head standing for the group last up in it", async () => {
@@ -724,6 +793,81 @@ it("shows where a group held would be pinned only once it is held there, and pin
   ).not.toBeNull();
   expect(itemOf(":pinned").textContent).toBe("Pinned");
   expect(pinPlace()).toBeUndefined();
+});
+
+/** Gives Travel two tab groups in another open window, and one in a window that is closed. */
+async function openTravelElsewhere() {
+  const store = getDefaultStore();
+  const tabs = store.get(windowTabsAtom);
+  const groups = ["ferry", "hotel", "closed"];
+  store.set(seedWindowTabsAtom, {
+    ...tabs,
+    groups: {
+      ...tabs.groups,
+      ...Object.fromEntries(
+        groups.map((group) => [group, { project: "travel" }]),
+      ),
+    },
+    tabs: [
+      ...tabs.tabs,
+      ...groups.map((group) => ({
+        group,
+        href: "/apps",
+        id: `tab_${group}`,
+        kind: "screen" as const,
+      })),
+    ],
+  });
+  sharedQueryClient.setQueryData(
+    rpcClient.window.live.tabGroupsElsewhere.experimental_liveKey(),
+    [["ferry", "hotel"]],
+  );
+  await settled();
+}
+
+/** The number of Travel's tab groups in the other open window, on its head. */
+function numberElsewhere() {
+  return page
+    .getByRole("button", {
+      exact: true,
+      name: "2 tab groups in another window",
+    })
+    .element();
+}
+
+it("counts a project's tab groups in the other open windows after its name, which is cut short before the number is", async () => {
+  await withProjects([{ id: "travel" }]);
+  const name = "Travel to the islands with everyone next summer";
+  sharedQueryClient.setQueryData(rpcClient.workspace.projects.list.queryKey(), [
+    { ...TRAVEL, name },
+  ]);
+  await openTravelElsewhere();
+
+  const cut = page.getByText(name).element();
+  const number = document.createRange();
+  number.selectNodeContents(numberElsewhere());
+  const plus = page.getByRole("button", { name: /^New chat in/ }).element();
+  expect(cut.scrollWidth).toBeGreaterThan(cut.clientWidth);
+  expect(number.toString()).toBe("2");
+  expect(number.getBoundingClientRect().left).toBeGreaterThan(
+    cut.getBoundingClientRect().right,
+  );
+  expect(number.getBoundingClientRect().right).toBeLessThanOrEqual(
+    plus.getBoundingClientRect().left,
+  );
+});
+
+it("lifts no well by a press on its number of tab groups in other windows", async () => {
+  await withProjects([{ id: "travel" }]);
+  await openTravelElsewhere();
+
+  await carry(
+    numberElsewhere(),
+    () => ({ x: 40, y: 300 }),
+    () => {
+      expect(document.querySelector("[data-held-well]")).toBeNull();
+    },
+  );
 });
 
 it("moves a group into another well the sidebar shows, and out of its well, from its menu", async () => {

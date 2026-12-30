@@ -3,12 +3,12 @@ import {
   PAGE_DIALOG_CHANNEL,
   PAGE_LEAVING_CHANNEL,
 } from "@/shared/browser-guest-channels";
-import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
 import { ipcMain, type NavigationEntry, type WebContents } from "electron";
 import { z } from "zod";
 
 import { type BrowserEntry } from "./entry";
 import { log } from "./log";
+import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 import { publisher } from "@/electron-main/rpc/publisher";
 
 /** The most of a page's message a dialog shows, about what Chromium's own shows, since a page can send any amount. */
@@ -643,7 +643,7 @@ export function isDebuggerDialogEvent(method: string): boolean {
  * browser's own dialog would be (`Page.javascriptDialogOpening`). Settles
  * with the first answer.
  */
-async function ask({
+function ask({
   dialog,
   dialogs,
   entry,
@@ -661,9 +661,7 @@ async function ask({
 }): Promise<PageDialogAnswer> {
   const byPerson =
     personUsedAt !== undefined && Date.now() - personUsedAt < PERSON_ASKED_MS;
-  const toAgent =
-    !byPerson &&
-    (await isDrivenByWorkingAgent(entry.targetId).catch(() => false));
+  const toAgent = !byPerson && isAgentAtWorkIn(entry.targetId);
   return new Promise((resolve) => {
     const id = dialogs.add(dialog, guest.id, (answer) => {
       if (toAgent) {

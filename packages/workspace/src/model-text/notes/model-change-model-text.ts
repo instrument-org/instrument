@@ -1,8 +1,8 @@
 import {
-  type AIGatewayModel,
   isRouterModel,
   modelDisplayName,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
+import { type AIGatewayModel } from "@instrument-org/ai-gateway/schemas";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { modelSide } from "../../lib/model-change";

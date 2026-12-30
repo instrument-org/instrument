@@ -9,6 +9,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the local patch to just-bash's `cp`: without `-R`, a source operand
@@ -27,9 +28,10 @@ let tmpDir: string;
 let outside: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   const result = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -57,9 +59,12 @@ beforeEach(async () => {
     path.join(outside, "absolute"),
   );
   await fs.symlink("gone.txt", path.join(outside, "dangling"));
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), {
-    model,
-  });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
 });
 
 afterEach(async () => {

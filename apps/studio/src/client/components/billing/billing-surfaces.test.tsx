@@ -130,30 +130,10 @@ const { dismissed } = vi.hoisted(() => ({
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    apps: {
-      live: {
-        list: {
-          experimental_liveOptions: query("apps", () => ({
-            apps: platform.apps,
-          })),
-        },
-      },
-    },
     auth: {
       live: {
         hasToken: {
           experimental_liveOptions: query("hasToken", () => platform.signedIn),
-        },
-      },
-    },
-    gateway: {
-      models: {
-        live: {
-          list: {
-            experimental_liveOptions: query("models", () => ({
-              models: platform.models,
-            })),
-          },
         },
       },
     },
@@ -164,17 +144,6 @@ vi.mock("@/client/rpc/client", async () => ({
         key: () => ["status"],
         queryOptions: query("status", () => platform.status),
       },
-    },
-    preferences: {
-      live: {
-        defaultModelURI: {
-          experimental_liveOptions: query(
-            "defaultModel",
-            () => platform.defaultModel,
-          ),
-        },
-      },
-      setDefaultModelURI: { mutationOptions: mutation(saveDefaultModel) },
     },
     user: {
       live: {
@@ -188,6 +157,31 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      apps: {
+        live: {
+          list: {
+            experimental_liveOptions: query("apps", () => ({
+              apps: platform.apps,
+            })),
+          },
+        },
+      },
+      models: {
+        setDefaultModelURI: { mutationOptions: mutation(saveDefaultModel) },
+        live: {
+          defaultModelURI: {
+            experimental_liveOptions: query(
+              "defaultModel",
+              () => platform.defaultModel,
+            ),
+          },
+          list: {
+            experimental_liveOptions: query("models", () => ({
+              models: platform.models,
+            })),
+          },
+        },
+      },
       decision: { available: { queryKey: () => ["decision-available"] } },
       dismissals: {
         live: {
@@ -1832,4 +1826,35 @@ describe("the chat's billing notice", () => {
       ]);
     },
   );
+
+  it("says so where the model picked from Change model was not saved as the default", async () => {
+    platform.status = onBasic({}, 100);
+    platform.models = [{ params: { provider: "claude-account" } }];
+    toastError.mockClear();
+    saveDefaultModel.mockRejectedValueOnce(new Error("not saved"));
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={refusedTurn(
+          {
+            code: "usage-limit-exceeded",
+            next: UPGRADE,
+            outcome: "limit-reached",
+            resetsAt: SOON,
+          },
+          429,
+        )}
+        picks={CLAUDE}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change model" }),
+    );
+    await vi.waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith(
+        "Couldn’t change the default model",
+        expect.anything(),
+      );
+    });
+  });
 });

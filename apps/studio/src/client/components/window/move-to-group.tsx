@@ -129,7 +129,6 @@ export function GroupToMoveToRow({
       shownProject={shownProject}
       chatTitles={chatTitles}
       held={own?.lead}
-      isOnScreen={false}
       name={own?.name}
       sides={row.sides}
       titleRanges={titleRanges}

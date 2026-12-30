@@ -1,10 +1,11 @@
-import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 import {
   app,
   type InputEvent,
   type Session,
   type WebContents,
+  webContents,
   webFrameMain,
 } from "electron";
 
@@ -126,6 +127,8 @@ export interface GuestRecord {
     status: number;
     url: string;
   };
+  /** A person has clicked, tapped, typed or scrolled in it (`isPersonUse`). */
+  usedByPerson: boolean;
   /** The kind of input `userInputAt` is from, for the log line that says what counted as the person. */
   userInputType?: InputEvent["type"];
   /** A person has scrolled it, which leaves a place a reload can lose. It lets a page do nothing, unlike a click or a key. */
@@ -154,6 +157,44 @@ export function isHeldForMedia(
       (record.soundChangedAt > 0 &&
         now - record.soundChangedAt < RECENT_SOUND_MS))
   );
+}
+
+/**
+ * Whether a record is a tab's guest: a `webview`, or a page's popup shown as
+ * a tab (`adoptPopup` in manager.ts), which is bound to its tab's entry. A
+ * popup left a window of its own is no tab's.
+ */
+export function isTabGuest(
+  record: (Pick<GuestRecord, "role"> & { entry?: null | object }) | undefined,
+): boolean {
+  return (
+    record?.role === "webview" ||
+    (record?.role === "popup" && record.entry != null)
+  );
+}
+
+/**
+ * Whether a contents is one of the app's own windows. A page's popup is a
+ * `window` to Electron as well, and is a site's.
+ */
+export function isAppWindow(contents: WebContents): boolean {
+  return (
+    contents.getType() === "window" && guests.get(contents.id) === undefined
+  );
+}
+
+/**
+ * The page of the app window a tab's guest is in: a `webview`'s embedder,
+ * and for a popup shown as a tab, which has none, its tab's window. Null
+ * for any other contents, and once that window has gone.
+ */
+export function hostOfGuest(contents: WebContents): null | WebContents {
+  const hostId = guests.get(contents.id)?.entry?.hostId;
+  // Typed as always there, and null for a contents that is no `webview`.
+  const embedder = contents.hostWebContents as null | WebContents;
+  const host =
+    embedder ?? (hostId == null ? null : (webContents.fromId(hostId) ?? null));
+  return host && !host.isDestroyed() ? host : null;
 }
 
 const keyOf = ({ processId, routingId }: FrameId) =>
@@ -209,6 +250,7 @@ export function createGuestRegistry() {
       pictureInPicture: false,
       role,
       soundChangedAt: 0,
+      usedByPerson: false,
       userInputAt: 0,
       wasScrolled: false,
     };

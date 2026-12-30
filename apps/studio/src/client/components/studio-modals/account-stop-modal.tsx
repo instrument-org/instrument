@@ -1,4 +1,8 @@
 import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
+import {
   accountStopModalAtom,
   openAccountStop,
 } from "@/client/atoms/account-stop-modal";
@@ -104,22 +108,19 @@ export function AccountStopModal() {
               </Button>
             )}
             <div className="flex gap-2">
-              <Button onClick={close} variant="outline">
-                Not now
-              </Button>
+              <CancelButton onClick={close}>Not now</CancelButton>
               {outcome === "payment-failed" && (
-                <Button
+                <DefaultButton
                   onClick={() => {
                     close();
                     openAccount();
                   }}
-                  variant="brand"
                 >
                   Update card
-                </Button>
+                </DefaultButton>
               )}
               {outcome === "access-revoked" && (
-                <Button
+                <DefaultButton
                   onClick={() => {
                     openReportDialog(
                       feedbackReport({
@@ -129,10 +130,9 @@ export function AccountStopModal() {
                       }),
                     );
                   }}
-                  variant="brand"
                 >
                   Contact support
-                </Button>
+                </DefaultButton>
               )}
             </div>
           </div>

@@ -1,3 +1,7 @@
+import {
+  EventContextsSchema,
+  SerializedErrorSchema,
+} from "@instrument-org/shared/exceptions";
 import { z } from "zod";
 
 /**
@@ -37,8 +41,21 @@ const CallSchema = z.discriminatedUnion("op", [
   /** Sends what this device wrote and the copier has not, for at most `waitMs`: the quit's last word. */
   z.object({ op: z.literal("flush"), waitMs: z.number() }),
   z.object({ op: z.literal("settled") }),
+  /** Takes in what the workspace folder has of one chat, by the purges as they are now. */
+  z.object({ chat: z.string(), op: z.literal("lookAt") }),
+  /** Takes a chat with a `removing/` note out of the workspace folder for good; answers a `Removed`. */
+  z.object({ chat: z.string(), op: z.literal("removeForGood") }),
 ]);
 export type CopierCall = z.output<typeof CallSchema>;
+
+/**
+ * What came of taking a chat out of the workspace folder for good: `gone`
+ * from there; `changed`, for a log or setting there with more in it than was
+ * taken in, so all of it is as it was; or `later`, for a folder that is not
+ * there or not answering, or a file whose download it waits on.
+ */
+export const RemovedSchema = z.enum(["gone", "changed", "later"]);
+export type Removed = z.output<typeof RemovedSchema>;
 
 export const ToCopierSchema = z.discriminatedUnion("t", [
   z.object({ call: CallSchema, id: z.number(), t: z.literal("call") }),
@@ -87,6 +104,16 @@ const CopyStatusSchema = z.object({
 });
 export type CopyStatus = z.output<typeof CopyStatusSchema>;
 
+/** An error nothing in the copier caught, as main records it. */
+const UncaughtSchema = z.object({
+  error: SerializedErrorSchema,
+  /** How many more of it went unsent since the last one sent. */
+  heldBack: z.number(),
+  mechanism: z.enum(["uncaughtException", "unhandledRejection"]),
+  process: EventContextsSchema.shape.process,
+});
+export type CopierUncaught = z.output<typeof UncaughtSchema>;
+
 export const FromCopierSchema = z.discriminatedUnion("t", [
   /** The answer to a call: its value, or why it failed. */
   z.object({
@@ -101,14 +128,18 @@ export const FromCopierSchema = z.discriminatedUnion("t", [
   z.object({ files: z.array(z.string()), t: z.literal("chatFiles") }),
   /**
    * Chats some computer purged that this one has a copy of, taken in and
-   * neither placed, sent nor followed until main has judged each.
+   * neither placed, sent nor followed until the workspace has judged each.
    */
   z.object({ chats: z.array(z.string()), t: z.literal("held") }),
   z.object({ status: CopyStatusSchema, t: z.literal("status") }),
   /** What the copier has to say of its work, for main's log. */
   z.object({ message: z.string(), t: z.literal("note") }),
-  /** A failure the copier met, for main's log. */
-  z.object({ message: z.string(), t: z.literal("error") }),
+  /** A failure the copier met, for main's log; `uncaught` for one nothing in it caught, which main records. */
+  z.object({
+    message: z.string(),
+    t: z.literal("error"),
+    uncaught: UncaughtSchema.optional(),
+  }),
 ]);
 export type FromCopier = z.output<typeof FromCopierSchema>;
 

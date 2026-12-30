@@ -15,8 +15,7 @@ import {
   setChatStarred,
   unarchiveChat,
 } from "./chats";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceServices } from "../workspace-services";
 import { stopChat, whatStopEnds } from "./stop-chat";
 import { closeChatTabs } from "./tab-cap";
 
@@ -39,16 +38,17 @@ export type ArchivedChat = {
  */
 export async function archiveChatAndTabs(
   chatId: ChatId,
+  services: WorkspaceServices,
 ): Promise<ArchivedChat> {
-  const ends = await whatStopEnds(chatId);
+  const ends = await whatStopEnds(services.workspace, chatId);
   if (ends.working || ends.asks > 0) {
     await stopChat(chatId, {
-      captureException: getWorkspaceConfig().captureException,
-      workspaceRef: getWorkspaceActorRef(),
+      services,
     });
   }
   const archived = await archiveChat(chatId);
-  const tabs = closeChatTabs(chatId, { trashed: false });
+  const { browser, tabHost } = services;
+  const tabs = closeChatTabs({ browser, chatId, tabHost, trashed: false });
   void tabs.done.catch(() => undefined);
   return {
     archived,
@@ -63,7 +63,10 @@ export async function archiveChatAndTabs(
  * that no longer holds what the change set: the person, or another device,
  * has changed it since, and theirs stands. Answers how many went back.
  */
-export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
+export async function undoChatChanges(
+  changes: readonly ChatChange[],
+  services: WorkspaceServices,
+): Promise<{
   skipped: number;
   undone: number;
   /** The changes that went back. */
@@ -71,7 +74,7 @@ export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
 }> {
   const undoneChanges: ChatChange[] = [];
   for (const change of changes) {
-    if (await undoChatChange(change)) {
+    if (await undoChatChange(change, services)) {
       undoneChanges.push(change);
     }
   }
@@ -82,7 +85,10 @@ export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
   };
 }
 
-async function undoChatChange(change: ChatChange): Promise<boolean> {
+async function undoChatChange(
+  change: ChatChange,
+  services: WorkspaceServices,
+): Promise<boolean> {
   const chatId = resolveChat(change.chat);
   if (!chatId) {
     return false;
@@ -98,21 +104,27 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
       return renameChat(chatId, change.before);
     }
     case "archived": {
-      if ((await chatById(chatId))?.archived !== change.after) {
+      if (
+        (await chatById(services.workspace, chatId))?.archived !== change.after
+      ) {
         return false;
       }
       return change.before
-        ? (await archiveChatAndTabs(chatId)).archived
+        ? (await archiveChatAndTabs(chatId, services)).archived
         : unarchiveChat(chatId);
     }
     case "starred": {
-      if ((await chatById(chatId))?.starred !== change.after) {
+      if (
+        (await chatById(services.workspace, chatId))?.starred !== change.after
+      ) {
         return false;
       }
       return setChatStarred(chatId, change.before);
     }
     case "unread": {
-      if ((await chatById(chatId))?.unread !== change.after) {
+      if (
+        (await chatById(services.workspace, chatId))?.unread !== change.after
+      ) {
         return false;
       }
       // The person's own press puts the mark back, so it holds as one they
@@ -122,7 +134,10 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
         : markChatRead(chatId);
     }
     case "project": {
-      if (((await chatById(chatId))?.project ?? null) !== change.after) {
+      if (
+        ((await chatById(services.workspace, chatId))?.project ?? null) !==
+        change.after
+      ) {
         return false;
       }
       return setChatProject(chatId, change.before);
@@ -130,9 +145,10 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
     case "created": {
       // Put away rather than deleted, so nothing said in it since is lost;
       // an archived chat runs no schedule.
-      const made = await chatById(chatId);
+      const made = await chatById(services.workspace, chatId);
       return (
-        made?.archived === false && (await archiveChatAndTabs(chatId)).archived
+        made?.archived === false &&
+        (await archiveChatAndTabs(chatId, services)).archived
       );
     }
     case "schedule": {

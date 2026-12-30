@@ -142,6 +142,7 @@ describe("versionLabel", () => {
   it.each([
     ["2.0.0-beta.115", "2.0.0 beta 115"],
     ["2.0.1-beta.0", "2.0.1 beta 0"],
+    ["3.2.0-alpha.6", "3.2.0 alpha 6"],
     ["1.6.15", "Version 1.6.15"],
   ])("%s reads as %s", (version, label) => {
     expect(versionLabel(version)).toBe(label);

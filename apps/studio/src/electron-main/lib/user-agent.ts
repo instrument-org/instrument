@@ -169,6 +169,7 @@ export function applyStandardUserAgent(
     originOf,
   }: {
     identityOf?: (details: {
+      initiatorOrigin?: string;
       resourceType: string;
       url: string;
       webContentsId?: number;

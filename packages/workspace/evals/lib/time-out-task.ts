@@ -1,4 +1,4 @@
-import { type WorkspaceActorRef } from "../../src/machines/workspace";
+import { type Workspace } from "../../src/lib/workspace";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type StoreId } from "../../src/schemas/store-id";
 
@@ -21,16 +21,15 @@ const POLL_MS = 50;
  * it. Resolves once the turn's agent is gone, or at `deadline`.
  */
 export async function timeOutTaskTurn(
-  workspaceRef: WorkspaceActorRef,
+  workspace: Workspace,
   { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
   deadline: number,
 ): Promise<{ timeouts: number }> {
   let timeouts = 0;
   let seen = false;
   while (Date.now() < deadline) {
-    const session = workspaceRef
-      .getSnapshot()
-      .context.sessionRefsByChatId.get(chatId)
+    const session = workspace.sessionRefsByChatId
+      .get(chatId)
       ?.find(
         (ref) =>
           ref.getSnapshot().context.sessionId === sessionId &&

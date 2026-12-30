@@ -20,7 +20,7 @@ export const ADMIN_REFUSED_AGAIN =
 
 /** The call's result where no system prompt can run it. */
 export const ADMIN_UNAVAILABLE =
-  "Nothing ran: this computer has no way to run a command as an administrator. Give the user the steps in words, with the command to run themselves if one does it.";
+  "Nothing ran: this computer has no way to run a command as an administrator. Changing it is the user's to do, in the system's settings or with a command they run themselves.";
 
 /** The call's result for a command with sudo in it. */
 export const ADMIN_NO_SUDO =
@@ -40,11 +40,11 @@ export const ADMIN_NO_CARD = "Nothing ran: nobody can answer a card here.";
 
 /** What the person's no to an admin card, or a canceled system prompt, tells the agent. */
 export const ADMIN_NOT_ALLOWED =
-  "The user didn't allow this command, and nothing ran. Don't run it another way: give them a Markdown link that opens its page of the system's settings, as your system information shows, and say what to change there.";
+  "The user didn't allow this command, and nothing ran. Don't run it another way. They can make the change themselves on its page of the system's settings, which a Markdown link opens, as your system information shows.";
 
 /** What Try without administrator on an admin card tells the agent. */
 export const ADMIN_WITHOUT =
-  "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, say so in a line and link its page of the system's settings.";
+  "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, they can change it themselves on its page of the system's settings, which a Markdown link opens.";
 
 /** What Done after I'll run it myself on an admin card tells the agent. */
 export const ADMIN_RAN_BY_HAND = `The user says they ran this command themselves, outside ${APP_NAME}. Check that it took effect without running it again, then go on.`;

@@ -1,7 +1,7 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { chatFor } from "../test/helpers/chat-record";
 import {
@@ -14,14 +14,18 @@ import { ChatWrites } from "./chat-writes";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { chatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { DeviceIdSchema } from "../schemas/device-id";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "./model-access/model-access";
 
 const GLM = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
 );
 const OPUS = AIGatewayModelURI.Schema.parse(
   "anthropic/claude-opus-5.5?provider=openrouter&providerConfigId=mock-provider-config-id",
+);
+const CLAUDE = AIGatewayModelURI.Schema.parse(
+  "anthropic/claude-opus-5.5?provider=claude-account&providerConfigId=claude-account",
 );
 
 /** Every line of the chat's settings files. */
@@ -37,7 +41,7 @@ async function settingsLines(chatId: Parameters<typeof chatDir>[0]) {
 
 describe("the chat's model", () => {
   it("is none until the composer sends with one", async () => {
-    expect(await chatModelURI(await chatFor())).toBeUndefined();
+    expect(await chatModelURI(NO_MODELS, await chatFor())).toBeUndefined();
   });
 
   it("is the newest pick, and the same pick again writes nothing", async () => {
@@ -47,7 +51,7 @@ describe("the chat's model", () => {
     (await setChatModel(chatId, OPUS))._unsafeUnwrap();
     (await setChatModel(chatId, OPUS))._unsafeUnwrap();
 
-    expect(await chatModelURI(chatId)).toBe(OPUS);
+    expect(await chatModelURI(NO_MODELS, chatId)).toBe(OPUS);
     expect(await settingsLines(chatId)).toHaveLength(2);
   });
 
@@ -65,12 +69,12 @@ describe("the chat's model", () => {
       })
     )._unsafeUnwrap();
 
-    expect(await chatModelURI(chatId)).toBeUndefined();
+    expect(await chatModelURI(NO_MODELS, chatId)).toBeUndefined();
   });
 
   describe("chosen on another computer", () => {
     /** The chat's model, chosen for a connection of another computer's. */
-    async function chosenThere() {
+    async function chosenThere(value = OPUS) {
       const chatId = await chatFor();
       const sessionId = sessionOfChat(chatId);
       if (!sessionId) {
@@ -84,7 +88,7 @@ describe("the chat's model", () => {
         seq: 0,
         session: sessionId,
         t: "set",
-        value: OPUS,
+        value,
       };
       await fs.writeFile(
         path.join(chatDir(chatId), `settings.${device}.jsonl`),
@@ -99,13 +103,7 @@ describe("the chat's model", () => {
       cacheIdentifier: "here",
       id: "here",
       type: "openrouter",
-    } as unknown as ReturnType<
-      ReturnType<typeof getWorkspaceConfig>["getAIProviderConfigs"]
-    >[number];
-    const config = getWorkspaceConfig();
-    afterEach(() => {
-      setWorkspaceConfig(config);
-    });
+    } as unknown as ReturnType<ModelAccess["getAIProviderConfigs"]>[number];
 
     it.each([
       { cached: [], reads: GLM },
@@ -114,20 +112,36 @@ describe("the chat's model", () => {
     ])(
       "reads as $reads with its kind of connection here listing $cached",
       async ({ cached, reads }) => {
-        setWorkspaceConfig({
-          ...config,
+        const models: ModelAccess = {
           defaultModelURI: () => Promise.resolve(GLM),
           getAIProviderConfigs: () => [OPENROUTER_HERE],
-          modelCache: { ...config.modelCache, read: () => cached },
-        });
+          modelCache: { ...NO_MODELS.modelCache, read: () => cached },
+        };
         const chatId = await chosenThere();
 
-        expect(await chatModelURI(chatId)).toBe(reads);
-        expect(await chatModelURIElsewhere(chatId)).toBe(
+        expect(await chatModelURI(models, chatId)).toBe(reads);
+        expect(await chatModelURIElsewhere(models, chatId)).toBe(
           reads === OPUS ? undefined : OPUS,
         );
       },
     );
+
+    it("stays the model chosen there while Claude Code can't be read", async () => {
+      const models: ModelAccess = {
+        ...NO_MODELS,
+        claudeAccount: {
+          isRead: () => false,
+          status: () => Promise.reject(new Error("timed out")),
+          statusKnown: () => Promise.resolve(),
+          usage: () => Promise.resolve(null),
+        },
+        defaultModelURI: () => Promise.resolve(GLM),
+      };
+
+      expect(await chatModelURI(models, await chosenThere(CLAUDE))).toBe(
+        CLAUDE,
+      );
+    });
   });
 });
 

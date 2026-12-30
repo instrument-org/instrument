@@ -1,13 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { noteTabCommand, noteTabPages, takePopups } from "../tab-activity";
-import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { notePageDownload, pageDownloadsNote } from "./page-downloads";
 import { notePageOpenedTab } from "./popup-tabs";
-import { tablessPagesOf } from "./window-tab";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
 vi.mock(import("./chat-tabs"), async (importOriginal) => ({
@@ -22,7 +21,14 @@ vi.mock(import("./tab-cap"), async (importOriginal) => ({
   closeTabsOverCap: () => Promise.resolve(),
 }));
 
+const browser = createStubBrowserConfig();
+const services = { browser, tabHost: {} };
+
 const CHAT = ChatIdSchema.parse("2026-11-27-popups");
+
+beforeEach(() => {
+  opened.length = 0;
+});
 
 describe("a popup a page opened", () => {
   it("is the work of the session that drove its tab, from the page that draws the tab now", () => {
@@ -33,13 +39,19 @@ describe("a popup a page opened", () => {
     const next = browserTargetOf(StoreId.newTabId());
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: session },
     );
     noteTabPages([{ id: tabId, targetId: next }]);
     const popup = StoreId.newTabId();
 
-    notePageOpenedTab(next, { tabId: popup, url: "https://example.com/" });
+    notePageOpenedTab({
+      ...services,
+      from: next,
+      tabId: popup,
+      url: "https://example.com/",
+    });
 
     expect(takePopups(session)).toEqual([
       { from: tabId, tabId: popup, url: "https://example.com/" },
@@ -47,32 +59,51 @@ describe("a popup a page opened", () => {
     expect(opened).toEqual([{ id: popup, session }]);
   });
 
-  // With a tab of the chat's in a group, the window opens the popup behind it.
-  it.each([
-    { chatTab: undefined, kept: true },
-    { chatTab: "tab_chat", kept: false },
-  ])(
-    "from a page with no tab is kept with none while the chat is in no group ($kept)",
-    ({ chatTab, kept }) => {
-      const before = getWorkspaceConfig();
-      const { tablessPages } = createTablessPagesHost();
-      setWorkspaceConfig({ ...before, chatTabOf: () => chatTab, tablessPages });
-      const opener = StoreId.newTabId();
-      tablessPages.keep({ chatId: CHAT, tabId: opener, url: "" });
-      noteTabCommand(
-        { tabId: opener, targetId: browserTargetOf(opener) },
-        { chatId: CHAT, sessionId: StoreId.newSessionId() },
-      );
-      const popup = StoreId.newTabId();
+  it("is the work of the session its page was opened for, while none has acted there", () => {
+    const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+    const from = browserTargetOf(StoreId.newTabId());
+    const popup = StoreId.newTabId();
+    const url = "https://example.com/";
 
-      notePageOpenedTab(browserTargetOf(opener), {
-        tabId: popup,
-        url: "https://example.com/",
-      });
+    notePageOpenedTab({ ...services, by, from, tabId: popup, url });
 
-      const pages = tablessPagesOf(CHAT).map((page) => page.tabId);
-      setWorkspaceConfig(before);
-      expect(pages).toEqual(kept ? [opener, popup] : [opener]);
-    },
-  );
+    expect(takePopups(by.sessionId).map(({ tabId }) => tabId)).toEqual([popup]);
+    expect(opened.map(({ id }) => id)).toEqual([popup]);
+  });
+
+  it("has its downloads told to the session that opened it from the person's tab", () => {
+    const tabId = browserTargetOf(StoreId.newTabId());
+    const session = StoreId.newSessionId();
+    noteTabCommand(
+      browser,
+      { tabId, targetId: tabId },
+      { chatId: CHAT, sessionId: session },
+    );
+    const popup = StoreId.newTabId();
+    notePageOpenedTab({
+      ...services,
+      from: tabId,
+      tabId: popup,
+      url: "https://example.com/a",
+    });
+
+    // Main names no session with it, the person's tab having been opened for none.
+    notePageDownload(browserTargetOf(popup), "d1", {
+      path: "/w/downloads/a.csv",
+      state: "completed",
+    });
+
+    expect(pageDownloadsNote({ sessionId: session })).toContain("a.csv");
+  });
+
+  it("is the person's where its page is no session's", () => {
+    notePageOpenedTab({
+      ...services,
+      from: browserTargetOf(StoreId.newTabId()),
+      tabId: StoreId.newTabId(),
+      url: "https://example.com/",
+    });
+
+    expect(opened).toEqual([]);
+  });
 });

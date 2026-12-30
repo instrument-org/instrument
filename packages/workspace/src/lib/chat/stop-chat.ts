@@ -1,10 +1,9 @@
 import { stopRunningProcesses } from "../background-processes";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { forgetDraft, letGoOfDraft } from "../drafts/under-way";
+import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { type WorkspaceConfig } from "../../types";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
 import { markChatStopped } from "./chats";
@@ -19,20 +18,29 @@ import {
 import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
+import { type Workspace } from "../workspace";
+import { report } from "../reporter";
 
 /**
  * What the person's Stop of a whole chat would end: whether an agent of it
  * is at work, and how many cards it waits on the person's answer to.
  */
 export async function whatStopEnds(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<{ asks: number; working: boolean }> {
-  return { asks: (await openAsks(chatId)).length, working: isWorking(chatId) };
+  return {
+    asks: (await openAsks(chatId)).length,
+    working: isWorking(workspace, chatId),
+  };
 }
 
 /** Whether the person's Stop of a whole chat has something to end. */
-export async function hasSomethingToStop(chatId: ChatId): Promise<boolean> {
-  const ends = await whatStopEnds(chatId);
+export async function hasSomethingToStop(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<boolean> {
+  const ends = await whatStopEnds(workspace, chatId);
   return ends.working || ends.asks > 0;
 }
 
@@ -56,17 +64,16 @@ export async function hasSomethingToStop(chatId: ChatId): Promise<boolean> {
 export async function stopChat(
   chatId: ChatId,
   {
-    captureException,
     onlyHere = false,
+    services,
     sessionId,
     takeBack = false,
-    workspaceRef,
-  }: Pick<WorkspaceConfig, "captureException"> & {
+  }: {
     /** Leaves the chat's own turn alone where another computer runs it, as when that one took it over. */
     onlyHere?: boolean;
+    services: WorkspaceServices;
     sessionId?: StoreId.Session;
     takeBack?: boolean;
-    workspaceRef: WorkspaceActorRef;
   },
 ): Promise<{ takenBack?: TakenBack }> {
   // When the user pressed Stop, on the clock a message is dated by, and
@@ -77,7 +84,8 @@ export async function stopChat(
   const reachesChat =
     chatSessionId !== undefined &&
     (sessionId === undefined || sessionId === chatSessionId);
-  const stopsOwnTurn = reachesChat && isWorking(chatId, chatSessionId);
+  const stopsOwnTurn =
+    reachesChat && isWorking(services.workspace, chatId, chatSessionId);
   // A question the chat asked closes with the Stop, which its record says,
   // so a chat waiting on one is marked stopped even with no turn to end.
   const closesQuestions =
@@ -89,9 +97,7 @@ export async function stopChat(
       ? [
           ...new Set([
             ...(await listChildTasks(chatId)).map((task) => task.id),
-            ...(
-              await elsewhereRead(taskAsks(chatId), [], captureException)
-            ).map((ask) => ask.id),
+            ...(await elsewhereRead(taskAsks(chatId), [])).map((ask) => ask.id),
           ]),
         ]
       : sessionId === chatSessionId
@@ -104,9 +110,8 @@ export async function stopChat(
       await Promise.all(
         stopsTasks.map(async (task) =>
           (await elsewhereRead(
-            taskComputerElsewhere(chatId, task),
+            taskComputerElsewhere(services.workspace, chatId, task),
             undefined,
-            captureException,
           ))
             ? [task]
             : [],
@@ -120,7 +125,7 @@ export async function stopChat(
     await Promise.all(
       stopsTasks.map(async (task) =>
         !elsewhere.has(task) &&
-        !isWorking(chatId, task) &&
+        !isWorking(services.workspace, chatId, task) &&
         (await openAsksOf(chatId, task)).length > 0
           ? task
           : undefined,
@@ -130,18 +135,13 @@ export async function stopChat(
   await Promise.all([
     ...[...elsewhere].map((task) =>
       elsewhereRead(
-        askStopElsewhere(chatId, task, "person"),
+        askStopElsewhere(services.workspace, chatId, task, "person"),
         undefined,
-        captureException,
       ),
     ),
     // The chat's own turn running on another computer stops there.
     reachesChat && !onlyHere
-      ? elsewhereRead(
-          askTurnStopElsewhere(chatId, "person"),
-          false,
-          captureException,
-        )
+      ? elsewhereRead(askTurnStopElsewhere(chatId, "person"), false)
       : undefined,
   ]);
   // A task the person stops ends what it runs in the background too, as
@@ -150,20 +150,22 @@ export async function stopChat(
   // turn is not kept waiting on it; the note the stop leaves the chat waits
   // instead (`wake.ts`), so it names nothing as still running.
   if (sessionId !== undefined && sessionId !== chatSessionId) {
-    stopRunningProcesses({ by: "user", sessionId }).catch(captureException);
+    stopRunningProcesses({ by: "user", sessionId }).catch(report);
   }
   // Taken before the stop lands, which would let them go on its own.
   const whenDone = takeWhenDone({
     chatId,
     ...(sessionId ? { sessionId } : {}),
-    workspaceRef,
+    workspace: services.workspace,
   });
   const whenDoneDrafts = whenDone.flatMap(({ fromDraft }) =>
     fromDraft === undefined ? [] : [fromDraft],
   );
-  if (!takeBack) {
-    for (const draftId of whenDoneDrafts) {
-      getWorkspaceConfig().draftReleased?.(draftId);
+  for (const draftId of whenDoneDrafts) {
+    if (takeBack) {
+      forgetDraft(draftId);
+    } else {
+      letGoOfDraft(draftId, chatId);
     }
   }
   // The user's stop, which the task's page ends on. Every task it ends,
@@ -171,18 +173,15 @@ export async function stopChat(
   // the chat as a note that starts no turn, so its agent does not wait on a
   // task nobody is running; the chat's own session tells it nothing, since
   // only a task reports to its chat.
-  workspaceRef.send({
-    type: "stopSessions",
-    value: {
-      id: chatId,
-      notice: {
-        by: "person",
-        ...(takeBack ? { takesBack: true } : {}),
-        ...(sessionId === undefined ? { wholeChat: true } : {}),
-        wakesChat: true,
-      },
-      ...(sessionId ? { sessionId } : {}),
+  services.workspace.stopSessions({
+    id: chatId,
+    notice: {
+      by: "person",
+      ...(takeBack ? { takesBack: true } : {}),
+      ...(sessionId === undefined ? { wholeChat: true } : {}),
+      wakesChat: true,
     },
+    ...(sessionId ? { sessionId } : {}),
   });
   // What the stopped sessions were waiting on the person to allow goes
   // with them, unanswered, so it neither keeps the chat waiting nor
@@ -190,7 +189,11 @@ export async function stopChat(
   const closing = closeAsksOf(chatId, sessionId);
   const taken =
     takeBack && stopsOwnTurn
-      ? await takeBackUnanswered({ chatId, sessionId: chatSessionId })
+      ? await takeBackUnanswered({
+          chatId,
+          sessionId: chatSessionId,
+          workspace: services.workspace,
+        })
       : undefined;
   await Promise.all([
     closing,
@@ -203,9 +206,9 @@ export async function stopChat(
   // Not waited on, as a turn's end is not: its note waits out the
   // processes the stop ends.
   for (const task of waitingOnCard) {
-    noteTaskStoppedOnCard(chatId, task, workspaceRef, "person", {
+    noteTaskStoppedOnCard(chatId, task, services, "person", {
       wholeChat: sessionId === undefined,
-    }).catch(captureException);
+    }).catch(report);
   }
   const draftIds = [
     ...(taken?.draftIds ?? []),
@@ -219,15 +222,11 @@ export async function stopChat(
  * fallback when that fails, so a failure there never keeps this computer's
  * own turns and tasks from stopping.
  */
-async function elsewhereRead<T>(
-  read: Promise<T>,
-  fallback: T,
-  captureException: WorkspaceConfig["captureException"],
-): Promise<T> {
+async function elsewhereRead<T>(read: Promise<T>, fallback: T): Promise<T> {
   try {
     return await read;
   } catch (error) {
-    captureException(error);
+    report(error);
     return fallback;
   }
 }

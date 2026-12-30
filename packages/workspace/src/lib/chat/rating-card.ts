@@ -12,7 +12,9 @@ import { ChatWrites } from "../chat-writes";
 import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import { openAsksUntil } from "./open-asks";
 
 /** The messages the person has to have written for a chat to get the card. */
@@ -26,7 +28,7 @@ export const RATING_CARD_GAP_MS = ms("3 days");
 
 function cardsFile() {
   return path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.ratingCards,
   );
 }
@@ -159,24 +161,25 @@ export async function addCardIfDue(
  * settle at a time, so two chats settling together can't both pass the gap.
  * A turn the person stopped isn't a finished reply, so it adds none.
  */
-export function startRatingCards(): void {
+export function startRatingCards({
+  preferences,
+}: {
+  preferences: Pick<PreferenceReads, "mayAskForRating">;
+}): void {
   void (async () => {
     for await (const settle of publisher.subscribe("chat.settled")) {
-      if (
-        settle.by !== undefined ||
-        getWorkspaceConfig().mayOfferFeedback?.() === false
-      ) {
+      if (settle.by !== undefined || !preferences.mayAskForRating()) {
         continue;
       }
       try {
         const added = await addCardIfDue(settle.id, settle.sessionId);
         if (added.isErr()) {
-          getWorkspaceConfig().captureException(added.error, {
+          report(added.error, {
             area: "rating-card",
           });
         }
       } catch (error) {
-        getWorkspaceConfig().captureException(error, { area: "rating-card" });
+        report(error, { area: "rating-card" });
       }
     }
   })();

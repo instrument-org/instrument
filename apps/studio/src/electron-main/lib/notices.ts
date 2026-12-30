@@ -1,7 +1,6 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
   getNoticesStore,
   type NoticesStore,
@@ -22,10 +21,8 @@ import {
   SANDBOX_OFF_COPY,
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
-import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
 import {
   shownName,
-  APP_FLAVOR,
   APP_NAME,
   BROWSER_SANDBOX_OFF_URL,
 } from "@instrument-org/shared";
@@ -36,22 +33,23 @@ import {
   isLowOnSpace,
   isOutOfSpace,
 } from "@instrument-org/workspace/disk-space";
-import {
-  nativeSandboxOff,
-  type SandboxOff,
-} from "@instrument-org/workspace/electron";
+import { type SandboxOff } from "@instrument-org/workspace/permissions";
 import { app } from "electron";
 import fs from "node:fs";
 
+import { hostConnections } from "./agent-facts";
 import { createScopedLogger } from "./electron-logger";
+import { hostClientNow, isWorkspaceNotStarted } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
 import { canRelaunch } from "./relaunch";
 import {
   getWorkspaceFolder,
+  workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { testSource } from "./test-source";
 import { getWorkspaceRun } from "./workspace-run";
-import { testCopy } from "@instrument-org/workspace/test-copy";
+import { workspaceProcessStoppedAt } from "./workspace-host";
 
 const log = createScopedLogger("Notices");
 
@@ -152,20 +150,6 @@ function usageParams(
   };
 }
 
-function noticesTestSource() {
-  if (testCopy()) {
-    return "test";
-  }
-  switch (APP_FLAVOR.kind) {
-    case "development":
-      return "dev";
-    case "preview":
-      return "preview";
-    case "release":
-      return undefined;
-  }
-}
-
 /**
  * Asks the reports service for this build's notices and keeps the answer.
  * A 304 keeps what's there; a failure is logged and the last answer stays,
@@ -180,13 +164,12 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("arch", process.arch);
     url.searchParams.set("channel", currentChannel());
     const today = new Date().toISOString().slice(0, 10);
-    const testSource = noticesTestSource();
+    const source = testSource();
     // Switched off in Settings › About, the check still runs for its
     // notices but adds no flags and leaves the counted day where it was.
-    const counting =
-      !testSource && getMachinePreferences().get("countActiveUsers");
-    const params = testSource
-      ? { test_source: testSource }
+    const counting = !source && getMachinePreferences().get("countActiveUsers");
+    const params = source
+      ? { test_source: source }
       : counting
         ? usageParams(store.store, today)
         : {};
@@ -243,21 +226,28 @@ const LOW_DISK_CHECK_MS = 30 * 1000;
 let diskTimer: NodeJS.Timeout | undefined;
 
 /**
- * Measures the disks holding the workspace and its chats' work folders for
- * the notice that one is almost full or full (`noteDiskSpace`), and again
- * later. Called as well when a save to the workspace finds no room
- * (`saveFailed`), which can be minutes before the next look and with space
- * still shown as free.
+ * Measures the disks holding the workspace, its chats' work folders and its
+ * machine folder for the notice that one is almost full or full
+ * (`noteDiskSpace`), and again later. Called as well when a save finds no
+ * room in a folder (`saveFailedIn`), which can be minutes before the next
+ * look and with space still shown as free.
  */
-export async function checkDisks({ saveFailed = false } = {}): Promise<void> {
+export async function checkDisks({
+  saveFailedIn,
+}: { saveFailedIn?: string } = {}): Promise<void> {
   clearTimeout(diskTimer);
   // A first launch has no workspace folder until setup's folder step
   // places it; the next check measures it.
   if (getWorkspaceRun().kind !== "unplaced") {
     try {
       noteDiskSpace(
-        await diskSpaceOf([getWorkspaceFolder(), workspaceWorkFoldersDir()]),
-        { saveFailed },
+        await diskSpaceOf([
+          ...(saveFailedIn === undefined ? [] : [saveFailedIn]),
+          getWorkspaceFolder(),
+          workspaceWorkFoldersDir(),
+          workspaceMachineDir(),
+        ]),
+        { saveFailed: saveFailedIn !== undefined },
       );
     } catch (error) {
       log.warn("Could not measure the disks", error);
@@ -298,8 +288,39 @@ export function startNotices() {
   });
 }
 
+/** How long Help waits for the workspace to say whether a sandbox holds the agent's programs. */
+const SANDBOX_OFF_WAIT_MS = 2000;
+
+/**
+ * Why no system sandbox holds the agent's programs, if none does. Where no
+ * workspace answers now (`isWorkspaceNotStarted`) nothing is reported:
+ * before it starts, nothing has run a command, and between two runs of the
+ * host process Help does not wait for the next. Nor does it wait past
+ * `SANDBOX_OFF_WAIT_MS` on a run that answers nothing, as one whose
+ * thread is held does until the heartbeat ends it.
+ */
+async function sandboxOff(): Promise<SandboxOff | undefined> {
+  const wait = new AbortController();
+  const timer = setTimeout(() => {
+    wait.abort();
+  }, SANDBOX_OFF_WAIT_MS);
+  try {
+    return await hostClientNow().internal.settings.sandboxOff(undefined, {
+      signal: wait.signal,
+    });
+  } catch (error) {
+    if (isWorkspaceNotStarted(error) || wait.signal.aborted) {
+      return undefined;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The notices Help shows: not dismissed and not past their end. */
-export function listNotices(now = Date.now()): BellNotice[] {
+export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
+  const off = await sandboxOff();
   const { installFailed, marks, notices } = getNoticesStore().store;
   const all: Omit<BellNotice, "seen">[] = notices
     .filter((notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX))
@@ -307,7 +328,6 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (installFailed && installFailed.from === app.getVersion()) {
     all.push(installFailedNotice(installFailed));
   }
-  const off = nativeSandboxOff();
   if (off === "windows") {
     all.push(windowsSandboxOffNotice());
   } else if (off) {
@@ -320,16 +340,17 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (slowSince) {
     all.push(runningSlowlyNotice(slowSince));
   }
-  const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
+  const chatsStoppedAt = workspaceProcessStoppedAt();
+  if (chatsStoppedAt) {
+    all.push(chatsStoppedNotice(chatsStoppedAt));
+  }
+  const { diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
     all.push(
       diskLow.full === undefined
         ? diskLowNotice(diskLow)
         : diskFullNotice(diskLow.full.at),
     );
-  }
-  if (chatsLeftBehind) {
-    all.push(chatsLeftBehindNotice(chatsLeftBehind));
   }
   if (startedOver) {
     all.push(startedOverNotice(startedOver));
@@ -478,18 +499,36 @@ function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
 }
 
 /**
+ * The notice for a workspace host process that stopped for good this run
+ * (`workspaceProcessStoppedAt`): no chat runs until the app restarts.
+ * Critical, so it toasts and stays until closed. Its report, if the host
+ * crashed, waits in Help (`recordHostCrash`).
+ */
+function chatsStoppedNotice(since: string): Omit<BellNotice, "seen"> {
+  return {
+    ...(canRelaunch() && { action: { label: "Restart", restart: true } }),
+    body: `${APP_NAME} ran into a problem and can’t continue your chats until it restarts.`,
+    id: `chats-stopped-${since}`,
+    kind: "slowdown",
+    publishedAt: since,
+    severity: "critical",
+    title: `${APP_NAME} needs to restart`,
+  };
+}
+
+/**
  * What a report about a condition says the app found, read here at the time
  * of the report, and the fingerprint that makes every report of the same
  * cause one problem.
  */
-export function describeCondition(condition: Condition): {
+export async function describeCondition(condition: Condition): Promise<{
   fingerprint: string;
   found: string[];
-} {
+}> {
   switch (condition) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- one condition so far; the switch takes the next
     case "sandbox-off": {
-      const off = nativeSandboxOff() ?? "none";
+      const off = (await sandboxOff()) ?? "none";
       return {
         fingerprint: `condition:sandbox-off:${off}`,
         found: [
@@ -522,16 +561,13 @@ function signedOutNotice({
   type,
 }: SignedOutAccount): Omit<BellNotice, "seen"> {
   const name = SIGN_IN_ACCOUNT_NAMES[type];
-  const defaultURI = getDefaultModelURI();
-  const isDefault =
-    defaultURI !== undefined &&
-    readModelURI(defaultURI)?.providerConfigId === id;
-  const model = isDefault ? modelNameFromURI(defaultURI) : null;
+  const newChatsRunOn = hostConnections()?.newChatsRunOn;
+  const isDefault = newChatsRunOn?.id === id;
   const signIn = label ? `Sign in to ${label} again` : "Sign in again";
   return {
     action: { label: "Sign in again", setting: type, settings: "Providers" },
     body: isDefault
-      ? `${signIn} to keep using ${model ?? `${name}’s models`}.`
+      ? `${signIn} to keep using ${newChatsRunOn.model ?? `${name}’s models`}.`
       : `${signIn} to use ${label ? "its" : `${name}’s`} models.`,
     id: `signed-out-${id}-${at.toString()}`,
     kind: "account",
@@ -598,35 +634,6 @@ function browserSandboxOffNotice(): Omit<BellNotice, "seen"> {
 }
 
 /**
- * The notice for chats the conversion left on their database, which stay out
- * of the list until a later launch brings them over. The app makes it itself.
- *
- * It says how many rather than which: a chat's title comes from its records,
- * and a chat with none has only its id, which says nothing to anyone.
- * Its id carries the count and when, so a chat that is left behind after the
- * person dismissed the last notice is a notice of its own.
- */
-function chatsLeftBehindNotice({
-  at,
-  count,
-}: NonNullable<NoticesStore["chatsLeftBehind"]>): Omit<BellNotice, "seen"> {
-  return {
-    body:
-      count > 1
-        ? `${count.toString()} chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
-        : `One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
-    id: `chats-left-behind-${count.toString()}-${at}`,
-    kind: "announcement",
-    publishedAt: new Date(at).toISOString(),
-    severity: "important",
-    title:
-      count > 1
-        ? "Some chats couldn’t be upgraded"
-        : "One chat couldn’t be upgraded",
-  };
-}
-
-/**
  * The notice for a workspace folder a launch found with no `.instrument/` in
  * it, which started as a new workspace there. Its id carries when, so a
  * later one is new rather than already dismissed.
@@ -637,20 +644,14 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn’t find your chats in “${shownName(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
+    body: `${APP_NAME} couldn’t find your chats in “${shownName(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, restore the folder from the ${trash}, and open ${APP_NAME} again.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: "Your chats weren’t in your folder",
+    title: `Your chats weren’t in your ${APP_NAME} folder`,
   };
 }
-
-/** The page of the system's settings that frees up space, where there is one. */
-const STORAGE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: "x-apple.systempreferences:com.apple.settings.Storage",
-  win32: "ms-settings:storagesense",
-};
 
 /**
  * A disk the app writes to is low on space. Only a dot on the ?, never a
@@ -663,9 +664,9 @@ function diskLowNotice({
   free,
   total,
 }: NonNullable<NoticesStore["diskLow"]>): Omit<BellNotice, "seen"> {
-  const storage = STORAGE_SETTINGS[process.platform];
+  const storage = osConventionsFor(process.platform).storageSettings;
   return {
-    ...(storage && { action: { label: "Manage Storage", url: storage } }),
+    ...(storage && { action: storage }),
     ask: {
       label: "Find what’s taking up space",
       prompt:
@@ -687,9 +688,9 @@ function diskLowNotice({
  * to find what is taking up space, since that chat could not be saved.
  */
 function diskFullNotice(fullAt: number): Omit<BellNotice, "seen"> {
-  const storage = STORAGE_SETTINGS[process.platform];
+  const storage = osConventionsFor(process.platform).storageSettings;
   return {
-    ...(storage && { action: { label: "Manage Storage", url: storage } }),
+    ...(storage && { action: storage }),
     body: `${APP_NAME} can’t save your work until you free up space. If you quit before then, you could lose what you just wrote.`,
     id: `disk-full-${fullAt}`,
     kind: "announcement",
@@ -704,7 +705,8 @@ function diskFullNotice(fullAt: number): Omit<BellNotice, "seen"> {
  * is low on space, or none once every one has room again. A disk counted
  * low stays low until it has twice the line free (`isLowOnSpace`), and one
  * counted full until it has clearly more than then (`isOutOfSpace`). With
- * `saveFailed`, the first disk, the workspace's, is full whatever it says.
+ * `saveFailed`, the first disk, the one a save just failed on, is full
+ * whatever it says.
  */
 export function noteDiskSpace(
   disks: readonly DiskSpace[],
@@ -745,27 +747,6 @@ export function noteDiskSpace(
 /** Records that the launch opened `dir` with no `.instrument/` in it. */
 export function noteStartedOver(dir: string): void {
   getNoticesStore().set("startedOver", { at: Date.now(), path: dir });
-}
-
-/**
- * Records how many chats the conversion left on their database, or clears the
- * record when it left none.
- *
- * Writing the same count again changes nothing, so a launch that leaves the
- * same chats behind does not remake a notice the person dismissed.
- */
-export function noteChatsLeftBehind(count: number): void {
-  const held = getNoticesStore().store.chatsLeftBehind;
-  if (count <= 0) {
-    if (held) {
-      getNoticesStore().delete("chatsLeftBehind");
-    }
-    return;
-  }
-  if (held?.count === count) {
-    return;
-  }
-  getNoticesStore().set("chatsLeftBehind", { at: Date.now(), count });
 }
 
 /**
@@ -848,9 +829,9 @@ export function markNoticesSeen(ids: string[]) {
  * as the service's do. Saying yes records it, so each notice toasts once,
  * ever.
  */
-export function claimNoticeToast(id: string): boolean {
+export async function claimNoticeToast(id: string): Promise<boolean> {
+  const notice = (await listNotices()).find((n) => n.id === id);
   const { marks } = getNoticesStore().store;
-  const notice = listNotices().find((n) => n.id === id);
   if (
     !notice ||
     notice.severity === "info" ||

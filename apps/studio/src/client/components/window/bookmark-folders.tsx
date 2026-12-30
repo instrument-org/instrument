@@ -1,10 +1,13 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksToOpen,
   useOpenAllBookmarks,
 } from "@/client/bookmarks/open-address";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
-import { Button } from "@/client/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -56,6 +59,7 @@ import {
   folderClicks,
   OpenAllItems,
   useAddressOutside,
+  useAfterMenu,
 } from "./bookmark-menu";
 import { DROP_TONE } from "./drag/tone";
 import { pressBookmark, pressFolder } from "./drag/press-bookmark";
@@ -166,25 +170,19 @@ export function FolderContextMenu({
   onRename: () => void;
 }) {
   const edits = useBookmarkFolders();
-  const renaming = useRef(false);
+  const afterMenu = useAfterMenu();
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent
         className="min-w-52"
-        onCloseAutoFocus={(event) => {
-          if (renaming.current) {
-            renaming.current = false;
-            event.preventDefault();
-            onRename();
-          }
-        }}
+        onCloseAutoFocus={afterMenu.onCloseAutoFocus}
       >
         <OpenAllItems of={folder.id} />
         <ContextMenuSeparator />
         <ContextMenuItem
           onClick={() => {
-            renaming.current = true;
+            afterMenu.open(onRename);
           }}
         >
           <PencilSimpleIcon className="size-4" />
@@ -199,7 +197,11 @@ export function FolderContextMenu({
           <span>Delete</span>
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <NewFolderItem onSelect={onNewFolder} />
+        <NewFolderItem
+          onSelect={() => {
+            afterMenu.open(onNewFolder);
+          }}
+        />
         <ManageBookmarksItem />
         <ContextMenuSeparator />
         <ShowBookmarksBarItem />
@@ -457,12 +459,14 @@ export function BookmarkNameDialog({
             value={value}
           />
           <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={!value.trim()} type="submit">
+            <CancelButton onClick={onClose}>Cancel</CancelButton>
+            <DefaultButton
+              variant="default"
+              disabled={!value.trim()}
+              type="submit"
+            >
               {action}
-            </Button>
+            </DefaultButton>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -21,7 +21,7 @@ describe("getCurrentFileInfo", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "file-info-"));
     const chatRoot = path.join(root, "tasks", "file-info-task");
     const photosRoot = path.join(root, "Photos");
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
 
     await fs.mkdir(chatRoot, { recursive: true });
     await fs.mkdir(photosRoot);

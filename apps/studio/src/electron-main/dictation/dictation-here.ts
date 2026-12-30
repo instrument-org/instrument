@@ -18,7 +18,7 @@ import {
   type DictationPress,
   offeredLanguage,
 } from "@/shared/dictation";
-import { runtimeLayout } from "@instrument-org/workspace/electron";
+import { runtimeLayout } from "@instrument-org/workspace/launch";
 import {
   SPEECH_MODEL_IDS,
   type SpeechModelId,

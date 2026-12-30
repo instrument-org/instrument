@@ -11,7 +11,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { type Fault, mxcVerdict, runMxcCanary } from "./mxc-canary";
 import { mxcCanaryLaunch, type NativeReach, wrapNativeCommand } from "./index";
 
@@ -92,9 +92,7 @@ describe.skipIf(process.platform === "win32")(
   () => {
     it("holds when an app update installs the same launcher anew", () => {
       const root = mkdtempSync(path.join(os.tmpdir(), "mxc-verdict-"));
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
+      usePlaces({
         runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
       });
       try {
@@ -118,7 +116,6 @@ describe.skipIf(process.platform === "win32")(
         expect(mxcVerdict(launcher, launch).kind).toBe("fails");
         expect(readFileSync(runs, "utf8").trim().split("\n")).toHaveLength(1);
       } finally {
-        setWorkspaceConfig(config);
         rmSync(root, { force: true, recursive: true });
       }
     });

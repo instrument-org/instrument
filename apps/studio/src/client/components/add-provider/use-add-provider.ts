@@ -58,7 +58,9 @@ export function useAddProvider({
   // "Paste a key instead".
   const [isPasting, setIsPasting] = useState(type !== "openrouter");
   const [isFinishing, setIsFinishing] = useState(false);
-  const create = useMutation(rpcClient.providerConfig.create.mutationOptions());
+  const create = useMutation(
+    rpcClient.workspace.providerConfig.create.mutationOptions(),
+  );
 
   const isShown = useRef(false);
   useEffect(() => {

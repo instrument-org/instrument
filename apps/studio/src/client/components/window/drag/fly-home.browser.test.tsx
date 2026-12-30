@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { runWindowCommand } from "../use-window-commands";
-import { currentDrag } from "./session";
+import { currentDrag, pressToDrag } from "./session";
 
 const pointer = (
   target: EventTarget,
@@ -52,6 +52,27 @@ async function carry(element: Element, to: { x: number; y: number }) {
 
 const flying = () =>
   document.querySelector<HTMLElement>("[data-flying-home] > *");
+
+/** How the drag lands in the sidebar's list, if it does. */
+const sidebarDrop = () => {
+  const at = currentDrag()?.landing;
+  return at?.kind === "sidebar" ? at.drop.kind : undefined;
+};
+
+/** Every place a flight was at, frame by frame. */
+async function flight() {
+  const seen: DOMRect[] = [];
+  while (flying()) {
+    const picture = document.querySelector("[data-flying-home] > :last-child");
+    if (picture) {
+      seen.push(picture.getBoundingClientRect());
+    }
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+  }
+  return seen;
+}
 
 /** Follows what flies until it has landed: where it was last, and whether its place was ever in sight before that. */
 async function landing(place: () => Element | null | undefined) {
@@ -140,7 +161,108 @@ it("flies a tab let go where nothing takes it back to its place in the strip, an
     throw new Error("Another group is listed");
   }
   await carry(again, middleOf(row));
-  await expect.poll(() => currentDrag()?.landing?.kind).toBe("sidebar");
+  // Between two rows until it has rested on this one.
+  await expect.poll(sidebarDrop).toBe("into");
   pointer(window, "pointerup", middleOf(row));
   expect(flying()).toBeNull();
+});
+
+it("flies a tab let go between sidebar rows into the row of the group it makes there", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  const before = rows().map((row) => row.dataset.groupRow);
+  const tab = document.querySelector("[data-group-up] [data-tab-key]");
+  const [top, next] = rows();
+  if (!tab || !top || !next) {
+    throw new Error("Two tabs and two rows are drawn");
+  }
+  const between = {
+    x: middleOf(top).x,
+    y:
+      (top.getBoundingClientRect().bottom + next.getBoundingClientRect().top) /
+      2,
+  };
+  await carry(tab, between);
+  await expect.poll(sidebarDrop).toBe("between");
+  pointer(window, "pointerup", between);
+  expect(flying()).not.toBeNull();
+  const last = (await flight()).at(-1);
+  const made = rows().find((row) => !before.includes(row.dataset.groupRow));
+  const at = made?.getBoundingClientRect();
+  expect(at && last && Math.abs(last.left - at.left)).toBeLessThanOrEqual(1);
+  expect(
+    at &&
+      last &&
+      Math.abs(last.top + last.height / 2 - (at.top + at.height / 2)),
+  ).toBeLessThanOrEqual(1);
+});
+
+it("grows a tab let go at a lone page's edge from the pointer into the side it makes", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  const tab = document.querySelector("[data-group-up] [data-tab-key]");
+  const page = document.querySelector("[data-group-up] [data-side-page]");
+  if (!tab || !page) {
+    throw new Error("Two tabs are drawn");
+  }
+  const rect = page.getBoundingClientRect();
+  const edge = { x: rect.right - 10, y: rect.top + rect.height / 2 };
+  await carry(tab, edge);
+  await expect
+    .poll(() => document.querySelector("[data-side-slot]"))
+    .not.toBeNull();
+  pointer(window, "pointerup", edge);
+  const seen = await flight();
+  const side = document
+    .querySelector('[data-group-up] [data-group-side="1"]')
+    ?.getBoundingClientRect();
+  const [first] = seen;
+  const last = seen.at(-1);
+  if (!side || !first || !last) {
+    throw new Error("A second side is drawn, and something grew into it");
+  }
+  expect(first.width).toBeLessThan(side.width / 2);
+  expect(Math.abs(last.width - side.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(last.left - side.left)).toBeLessThanOrEqual(1);
+});
+
+it("flies a link held back to what was pressed for it on Escape", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  const page = document.querySelector("[data-group-up] [data-side-page]");
+  if (!page) {
+    throw new Error("A page is drawn");
+  }
+  const mark = document.createElement("button");
+  mark.style.cssText =
+    "position:fixed;left:300px;top:60px;width:80px;height:24px";
+  mark.addEventListener("pointerdown", (event) => {
+    pressToDrag(event, () => ({
+      grab: { x: 0, y: 0 },
+      held: {
+        id: "l",
+        kind: "link",
+        shortcut: true,
+        title: "Apps",
+        url: "instrument://screen/apps",
+      },
+    }));
+  });
+  document.body.append(mark);
+  await carry(mark, middleOf(page));
+  await userEvent.keyboard("{Escape}");
+  const last = (await flight()).at(-1);
+  const at = mark.getBoundingClientRect();
+  mark.remove();
+  expect(last && Math.abs(last.left - at.left)).toBeLessThanOrEqual(1);
+  expect(
+    last && Math.abs(last.top + last.height / 2 - (at.top + at.height / 2)),
+  ).toBeLessThanOrEqual(1);
 });

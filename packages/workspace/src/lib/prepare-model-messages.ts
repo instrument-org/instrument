@@ -1,4 +1,5 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { thisDevice } from "./chat/asks";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
 import path from "node:path";
@@ -16,15 +17,16 @@ import { addCacheControlToMessages } from "./add-cache-control";
 import { ChatReads } from "./chat-reads";
 import { listComputers } from "./computers";
 import { isToolPart } from "./is-tool-part";
-import { chatRecords } from "./records/chat-records";
 import { chatAttachmentsDir } from "./chat-dir-utils";
 import { sessionRole } from "./chat/children";
 import {
   applyContextRollover,
+  carriedReplyCharacters,
   carriedStepId,
   contextRolloverWouldReclaim,
+  messagesSinceRollover,
   rolloverWindowDecision,
-  sendsSomething,
+  sentPartCount,
 } from "./apply-context-rollover";
 import {
   contextOccupancyFromMessages,
@@ -80,10 +82,12 @@ import {
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
+import { lateRunNoteDue } from "./schedule/late-run";
 import { timeNoticeDue } from "./time-check";
 import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * The session with a verdict for `model` on its rollover boundary, recorded
@@ -154,7 +158,7 @@ function occupancyOf(
   return contextOccupancyFromMessages(
     messages,
     removeCrossModelReasoningDetails({
-      messages: dropUnsent(alphabetical(messages, (message) => message.id)),
+      messages: dropUnsent(messages),
       model,
     }).messages,
   );
@@ -286,12 +290,24 @@ function rolloverSummary(
     : undefined;
 }
 
+/** The history a boundary at its newest message would leave. */
+function narrowedAt(
+  history: readonly SessionMessage.WithParts[],
+  replyCharacters: number,
+): SessionMessage.WithParts[] {
+  return applyContextRollover({
+    messages: history,
+    replyCharacters,
+    rolledOverAfterMessageId: history.at(-1)?.id,
+  });
+}
+
 /**
- * A rollover recorded at the newest message the session has: everything
- * before it stops being sent, the user's own messages are carried across,
+ * A rollover recorded at the newest message the session has: everything before
+ * it stops being sent but the user's messages and the model's newest replies,
  * and a `data-contextRollover` part marks the cut, with the summary when one
- * was written. Returns the boundary and the history sent from it, or
- * undefined when nothing was recorded, which leaves the session as it was.
+ * was written. Returns the boundary and the history sent from it, or undefined
+ * when nothing was recorded, which leaves the session as it was.
  */
 async function recordRollover({
   chatId,
@@ -324,29 +340,25 @@ async function recordRollover({
   // have. A boundary that drops nothing is not a smaller request by any
   // amount; recording it would leave the session marked as having reset while
   // sending exactly what it sent before, and the mark is what stops the next
-  // turn trying again.
-  const narrowed =
-    newest === undefined
-      ? undefined
-      : applyContextRollover({
-          messages: history,
-          rolledOverAfterMessageId: newest.id,
-        });
-  if (
-    !newest ||
-    !narrowed ||
-    narrowed.filter(sendsSomething).length >=
-      history.filter(sendsSomething).length
-  ) {
+  // turn trying again. Where carrying the model's replies is what would leave
+  // nothing to drop, a chat of short answers in a full window, they go too.
+  const replyCharacters = [carriedReplyCharacters(usable), 0].find(
+    (characters) =>
+      sentPartCount(narrowedAt(history, characters)) < sentPartCount(history),
+  );
+  if (!newest || replyCharacters === undefined) {
     return undefined;
   }
+  const narrowed = narrowedAt(history, replyCharacters);
 
   const mark = () =>
     ChatWrites.savePart(
       {
         data: {
+          carriedReplyCharacters: replyCharacters,
           droppedMessages: history.length - narrowed.length,
-          retainedUserMessages: narrowed.length,
+          retainedUserMessages: narrowed.filter(({ role }) => role === "user")
+            .length,
           ...(summary !== undefined && {
             summary: summary.summary,
             summaryUsage: summary.usage,
@@ -485,6 +497,7 @@ export async function prepareModelMessages({
   model,
   onNote,
   onRead,
+  services,
   sessionId,
   signal,
   chatId,
@@ -501,6 +514,7 @@ export async function prepareModelMessages({
    * after a summary that took a while to write.
    */
   onRead?: (ids: ReadonlySet<StoreId.Message>) => void;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -720,7 +734,15 @@ export async function prepareModelMessages({
   const rolloverIsWarranted =
     filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
 
-  if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
+  if (
+    rolloverIsWarranted &&
+    contextRolloverWouldReclaim(
+      messagesSinceRollover({
+        messages: allNonContextMessages,
+        rolledOverAfterMessageId,
+      }),
+    )
+  ) {
     if (readOnly) {
       return err(new WouldRecord("rollover"));
     }
@@ -766,6 +788,7 @@ export async function prepareModelMessages({
     history,
     model,
     rolledOverAfterMessageId,
+    services,
     sessionId,
   });
   if (baselineResult.isErr()) {
@@ -777,9 +800,9 @@ export async function prepareModelMessages({
   const orderedMessages = dropUnsent([
     // ulid sorts oldest to newest
     ...alphabetical(contextMessages, (message) => message.id),
-    ...withSwitchesOnUserTurns(
-      alphabetical(nonContextMessages, (message) => message.id),
-    ),
+    // In the history's own order, which is not the ids' where a message was
+    // asked of two computers (`inRunOrder`).
+    ...withSwitchesOnUserTurns(nonContextMessages),
   ]);
 
   const portableMessagesResult = removeCrossModelReasoningDetails({
@@ -807,7 +830,7 @@ export async function prepareModelMessages({
         model: modelHere,
       }),
       shellPath,
-      workspaceRoot: getWorkspaceConfig().rootDir,
+      workspaceRoot: workspacePlaces().rootDir,
     },
   );
 
@@ -837,6 +860,7 @@ export async function prepareModelMessages({
       model,
       onNote,
       onRead,
+      services,
       sessionId,
       signal,
       summarize,
@@ -912,7 +936,7 @@ export async function prepareModelMessages({
   // before that reply on every later request, so the prefix a provider caches
   // and a thinking block is signed over never loses it.
   //
-  // Any history narrower than what the task holds is one a boundary was placed
+  // A history with messages before the boundary in force is one it was placed
   // in, which is the same test whether the boundary was recorded a moment ago
   // in this call or on an earlier turn. A boundary naming a message this
   // session no longer has drops nothing, and correctly says nothing here.
@@ -923,8 +947,12 @@ export async function prepareModelMessages({
   // ones there when the window began; the agent's later edits to them are
   // its own and already in front of it, and every copy said stays in the
   // window, so one per edit would fill it again.
+  const sinceRollover = messagesSinceRollover({
+    messages: allNonContextMessages,
+    rolledOverAfterMessageId,
+  });
   if (
-    nonContextMessages.length < allNonContextMessages.length &&
+    sinceRollover.length < allNonContextMessages.length &&
     lastSaid(orderedMessages, "rollover", ownIds) === undefined
   ) {
     await makeHandoffNotesFolder(chatId);
@@ -935,7 +963,15 @@ export async function prepareModelMessages({
           await readHandoffNotes(chatId, sessionId),
           agentHandoffNotesPath(chatId, sessionId),
           rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
-          carried !== undefined,
+          {
+            replies: nonContextMessages.some(
+              (message) =>
+                message.role === "assistant" &&
+                message.id !== carriedId &&
+                !sinceRollover.some(({ id }) => id === message.id),
+            ),
+            step: carried !== undefined,
+          },
         ),
       ),
     );
@@ -948,13 +984,13 @@ export async function prepareModelMessages({
   // crosses the step. The request is then built again, from the boundary.
   // After the rollover notice, so a summary written after an earlier one is
   // written from it.
-  const turns = nonContextMessages.filter(
+  const turns = sinceRollover.filter(
     (message) => message.role === "assistant",
   ).length;
   if (
     summarize !== undefined &&
     cleared.summaryDue &&
-    contextRolloverWouldReclaim(nonContextMessages) &&
+    contextRolloverWouldReclaim(sinceRollover) &&
     turns >= (failedSummaryAt.get(sessionId) ?? 0) + SUMMARY_RETRY_TURNS
   ) {
     // Marked from the moment the summary is asked for until the rollover is
@@ -984,6 +1020,7 @@ export async function prepareModelMessages({
         model,
         onNote,
         onRead,
+        services,
         sessionId,
         signal,
       });
@@ -995,10 +1032,21 @@ export async function prepareModelMessages({
     }
   }
 
+  const now = getCurrentDate();
+  const lateRun = await lateRunNoteDue({ chatId, now, own: history.own });
+  if (
+    lateRun !== undefined &&
+    lastSaid(orderedMessages, "late-run", ownIds)?.status !== lateRun.status
+  ) {
+    preparedMessages.push(
+      requestNote("late-run", lateRun.text, lateRun.status),
+    );
+  }
+
   const time = await timeNoticeDue({
     chatId,
     messages: allNonContextMessages,
-    now: getCurrentDate(),
+    now,
     own: history.own,
   });
   if (
@@ -1107,7 +1155,7 @@ async function callsLeftElsewhere(
     return new Map();
   }
   const writers = await ChatReads.writers({ chatId });
-  const here = chatRecords().device;
+  const here = thisDevice();
   const elsewhere = left.flatMap(({ id }) => {
     const device = writers.isOk() ? writers.value.get(id) : undefined;
     return device === undefined || device === here ? [] : [{ device, id }];

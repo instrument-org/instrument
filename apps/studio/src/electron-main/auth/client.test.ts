@@ -1,8 +1,4 @@
-import {
-  accountSignedIn,
-  ChatIdSchema,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ base: "https://api.instrument.work" }));
@@ -40,9 +36,6 @@ vi.mock("@/electron-main/lib/open-external", () => ({
     return Promise.resolve(true);
   },
 }));
-vi.mock("@/electron-main/lib/set-default-model", () => ({
-  setDefaultModel: vi.fn(),
-}));
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   forgetSessionToken: vi.fn(),
   readBearerTokensIn: (keysDir: string) => machine.tokens[keysDir] ?? {},
@@ -79,10 +72,7 @@ vi.mock("better-auth/client", () => ({
     },
   }),
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  accountSignedIn: vi.fn(),
-}));
+vi.mock("../lib/tell-host", () => ({ postToHost: vi.fn() }));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
@@ -93,6 +83,7 @@ import {
   signInSocial,
   signOut,
 } from "./client";
+import { postToHost } from "../lib/tell-host";
 
 describe("signInSocial", () => {
   it.each([
@@ -130,7 +121,10 @@ describe("signInSocial", () => {
       vi.unstubAllGlobals();
       expect(await signIn).toBe(outcome);
       // What wakes the session whose card for an image was pressed.
-      expect(accountSignedIn).toHaveBeenLastCalledWith(forImage);
+      expect(postToHost).toHaveBeenLastCalledWith({
+        forImage,
+        type: "accountSignedIn",
+      });
       expect(page).toEqual({
         email: "sam@example.com",
         ...(next && { next }),

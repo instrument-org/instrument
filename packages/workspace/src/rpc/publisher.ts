@@ -1,13 +1,10 @@
 import { type AppEvent } from "../lib/apps/changed";
 import { type SignInEnd } from "../lib/apps/connection";
-import { type RecordChanged } from "../lib/record-changes";
+import { type ChatDeletion, type RecordChanged } from "../lib/record-changes";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { type MediaModelReset } from "../schemas/media-model-reset";
 import { type StopNotice, type Stopper } from "../schemas/stop-notice";
-import {
-  type WindowTabAnswer,
-  type WindowTabRequest,
-} from "../schemas/window-tab";
 import { type BrowserTargetId } from "../types";
 import { EventPublisherWithDropAlarm } from "./event-publisher-with-drop-alarm";
 
@@ -20,6 +17,7 @@ export type LiveEvent =
   | "dismissal.changed"
   | "memory.changed"
   | "project.changed"
+  | "setting.changed"
   | "skill.changed";
 
 export const publisher = new EventPublisherWithDropAlarm<{
@@ -59,7 +57,7 @@ export const publisher = new EventPublisherWithDropAlarm<{
   };
   /**
    * An app's folder or connection record changed. Carries no payload because
-   * every listener re-reads the list. Published by `appChanged`, and
+   * every listener re-reads the list. Published by `appListChanged`, and
    * for a change to the apps store while anything listens (`changesTo`).
    */
   "app.updated": null;
@@ -107,6 +105,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
     byTask: boolean;
     id: ChatId;
   };
+  /** A step in a chat's deletion (`ChatDeletion`). */
+  "chat.deletion": ChatDeletion;
   /**
    * What this computer suggests the chat's person send next came or went, or
    * the setting for it changed (`next-message.ts`). Kept in memory, so no
@@ -151,6 +151,14 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * sweep has settled them. A clean quit settles its turns itself.
    */
   "sessions.cutOff": {
+    /** When the sweep found them so. */
+    at: Date;
+    /**
+     * The turn of the chat's own session, where that is one of them and was
+     * under way since the app launched: when it was last seen to go on, and
+     * whether it was a scheduled run's.
+     */
+    chatTurn?: { at: Date; scheduledRun: boolean };
     id: ChatId;
     sessionIds: StoreId.Session[];
   };
@@ -182,6 +190,37 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "videoProvider.connected": {
     forSession: undefined | { chatId: ChatId; sessionId: StoreId.Session };
   };
+  /** A ChatGPT account signed in, out, refreshed, or a sign-in started or ended. */
+  "chatgptAccount.changed": null;
+  /** A Grok account signed in, out, refreshed or checked, or a sign-in started or ended. */
+  "grokAccount.changed": null;
+  /** The saved keys, the accounts or the connections turned off changed in the host. */
+  "connections.changed": null;
+  /**
+   * What a model list reads may have changed: the connections, the routes,
+   * or what a person may choose about a model. Carries no payload because
+   * every listener re-reads the list.
+   */
+  "models.changed": null;
+  /**
+   * What the default model a new chat starts on is worked out from may have
+   * changed: the default stored, the connections, or the account's state.
+   * Carries no payload because every listener reads the default again.
+   */
+  "defaultModel.changed": null;
+  /** Another image model is set, or none is. */
+  "imageModel.changed": null;
+  /** Another video model is set, or none is. */
+  "videoModel.changed": null;
+  /** The image model was cleared with the connection it was on. */
+  "imageModel.reset": MediaModelReset;
+  /** The video model was. */
+  "videoModel.reset": MediaModelReset;
+  /**
+   * A connection's chat models were listed and written to the cache, which
+   * this computer's `models.json` is written from.
+   */
+  "models.listed": null;
   /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
@@ -193,25 +232,18 @@ export const publisher = new EventPublisherWithDropAlarm<{
    */
   "project.changed": null;
   /**
-   * An agent asking the window to act on its tabs: open one (on screen, or
-   * behind whatever is up), point one at something else, close one, or bring
-   * one forward. Each ask carries a request id, which the window's answer
-   * comes back under.
+   * A choice of how the agent works changed, here or on another computer
+   * (`lib/settings/`). Carries no payload because every listener reads it
+   * again.
    */
-  "window.tab": WindowTabRequest & { id: ChatId; window?: number };
-  /**
-   * The window answering an ask: the tab it acted on or made, by the id the
-   * conversation names it with and a task can be handed, or why it did
-   * nothing.
-   */
-  "window.tabDone": WindowTabAnswer & { id: ChatId };
+  "setting.changed": null;
 }>({
   // Per subscription, starting empty when it subscribes: what a subscriber
   // that is still busy with one event holds of the ones after it. Many of
-  // these carry something that cannot be read back later (a tab ask, a
-  // tool call starting), so they queue rather than leave only the newest. A
-  // live route re-reading state on them collapses a burst into one read
-  // (`liveRead`), so queuing costs it nothing.
+  // these carry something that cannot be read back later (a tool call
+  // starting), so they queue rather than leave only the newest. A live route
+  // re-reading state on them collapses a burst into one read (`liveRead`),
+  // so queuing costs it nothing.
   maxBufferedEvents: 100,
   name: "workspace publisher",
 });

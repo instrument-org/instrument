@@ -15,7 +15,7 @@ const ACTIVITY_INTERVAL_MS = 1000;
  */
 export function fetchWithActivity(
   onActivity: () => void,
-  fetchImpl: Fetch = globalThis.fetch,
+  fetchImpl: Fetch,
   now: () => number = Date.now,
 ): Fetch {
   return async (input, init) => {

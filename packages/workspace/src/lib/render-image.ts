@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
 import { type ImageSize } from "./image-view-size";
+import { isTiffReadBlack } from "./tiff-read-black";
 
 export interface ImageRegion {
   height: number;
@@ -180,6 +181,9 @@ export async function renderImage({
     return { state: "unavailable" };
   }
   try {
+    if (await isTiffReadBlack(staged.file, bytes)) {
+      return { state: "failed" };
+    }
     const input = await pictureInput(staged.file, source?.format);
     let attempt = target;
 
@@ -303,15 +307,45 @@ async function runFfmpeg({
     "pipe:1",
   ];
 
+  return pictureFromFfmpeg(args, { signal });
+}
+
+/**
+ * The picture ffmpeg writes to stdout for `args`: nothing where it read the
+ * image and got no picture from it, and `unavailable` where it never ran, or
+ * was stopped, which says nothing about the image.
+ */
+export async function pictureFromFfmpeg(
+  args: string[],
+  {
+    maxBuffer,
+    signal,
+    timeoutMs,
+  }: {
+    maxBuffer?: number;
+    signal?: AbortSignal | undefined;
+    timeoutMs?: number;
+  } = {},
+): Promise<"unavailable" | Buffer | undefined> {
   const result = await execa(FFMPEG_PATH, args, {
     cancelSignal: signal,
     encoding: "buffer",
+    ...(maxBuffer === undefined ? {} : { maxBuffer }),
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     // Nothing arrives on stdin now that the input is a file, and ffmpeg reads
     // whatever is there as interactive keystrokes -- a `q` among them aborts
     // the encode midway.
     reject: false,
     stdin: "ignore",
   });
+
+  // A run stopped for its time, or for more output than its caller allows,
+  // says nothing about the image, though it ends with an exit code of ffmpeg's
+  // own. Past execa's own limit is left to the code below: `renderImage`, which
+  // sets none, then tries a smaller encoding.
+  if (result.timedOut || (maxBuffer !== undefined && result.isMaxBuffer)) {
+    return "unavailable";
+  }
 
   // Only a run that reached ffmpeg says anything about the image. No exit code
   // means the process never got one: it failed to spawn, or a signal took it
@@ -347,7 +381,7 @@ const HEIF_FORMATS = new Set(["avif", "heic", "heif"]);
  * a file the header names as one of these is probed, and a probe that fails
  * leaves `[0:v]`.
  */
-async function pictureInput(file: string, format: string | undefined) {
+export async function pictureInput(file: string, format: string | undefined) {
   if (format === "ico") {
     return largestIcon(file);
   }

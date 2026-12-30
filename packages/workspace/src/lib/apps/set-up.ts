@@ -1,8 +1,6 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   type AppCatalogEntry,
-  type AppWay,
-  type CatalogApi,
-  catalogApi,
   catalogEndpointNeedsClient,
   catalogEntryAppProgram,
   catalogEntryForApp,
@@ -11,9 +9,15 @@ import {
   knownAddressAt,
   serviceManifestFields,
 } from "./catalog";
-import { appChanged } from "./changed";
-import { readConnection, recordConnection } from "./connection";
-import { isEqual, omit } from "radashi";
+import {
+  atOwnAddress,
+  listedWay,
+  manifestFor,
+  serviceFields,
+} from "./catalog-setups";
+import { appListChanged } from "./changed";
+import { recordConnection } from "./connection";
+import { isEqual } from "radashi";
 import {
   type AppManifest,
   AppManifestSchema,
@@ -41,7 +45,6 @@ import {
 } from "../../model-text/commands/app-ways-model-text";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
-import { describeLocalLaunch } from "./mcp/local-server";
 import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
 import { type CommandSignIn } from "./command-sign-ins";
@@ -52,7 +55,6 @@ import {
   catalogSignInKind,
   catalogWayIn,
   type CatalogWayIn,
-  parseAuth,
 } from "./way-in";
 
 const OPEN_TEST_TIMEOUT_MS = 30_000;
@@ -88,12 +90,14 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * way's steps, and connected on the spot when they are already done.
  */
 export async function setUpFromDirectory({
+  apps,
   address,
   replacing,
   signal,
   slug: entrySlug,
   way: wayId,
 }: {
+  apps: WorkspaceAppsConfig;
   /** The page the person adds the service from, saved in place of the directory's `home` where it is their own address of it (`knownAddressAt`). */
   address?: string | undefined;
   /** An app of the service to write the directory's way over, connected or not, in place of one that never connected. */
@@ -200,7 +204,7 @@ export async function setUpFromDirectory({
     slug,
   });
 
-  await startConnecting({ manifest, name, signal, slug });
+  await startConnecting({ apps, manifest, name, signal, slug });
   return { kind: "set-up", slug };
 }
 
@@ -210,11 +214,13 @@ export async function setUpFromDirectory({
  * connecting.
  */
 async function startConnecting({
+  apps,
   manifest,
   name,
   signal,
   slug,
 }: {
+  apps: WorkspaceAppsConfig;
   manifest: AppManifest;
   name: string;
   signal?: AbortSignal | undefined;
@@ -229,6 +235,8 @@ async function startConnecting({
     // connecting, or leaves the app waiting on the steps not yet done, or
     // on what it needs once they are.
     await runAppTest({
+      apps,
+      personData: {},
       signal: AbortSignal.any([
         AbortSignal.timeout(OPEN_TEST_TIMEOUT_MS),
         ...(signal ? [signal] : []),
@@ -236,7 +244,7 @@ async function startConnecting({
       slug,
     });
   } else {
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       status:
         manifest.type === "mcp-local"
           ? "needs-approval"
@@ -245,7 +253,7 @@ async function startConnecting({
             : "needs-key",
     });
   }
-  await appChanged(slug);
+  appListChanged();
 }
 
 /**
@@ -290,38 +298,6 @@ export function setUpWayIn(
         : directWay;
 }
 
-/**
- * The server on this computer that Connect on a service's own way in sets up
- * and, once allowed, runs: what runs in the words the go-ahead is asked with
- * (`describeLocalLaunch`), and whether it is a program inside the service's
- * app, which nothing installs. Undefined for a service reached any other way,
- * one of the Mac's own apps among them.
- */
-export function catalogEntryLocalServer(
-  entry: AppCatalogEntry,
-): { inApp: boolean; runs: string } | undefined {
-  // The setup Connect writes, but for one of the Mac's own apps, which is
-  // written only with the app this computer runs. Nothing is said for a
-  // setup this build cannot read or build, which Connect cannot write either.
-  let candidate: ReturnType<typeof manifestFor>;
-  try {
-    candidate = manifestFor(
-      entry,
-      catalogWayIn(entry),
-      serviceManifestFields(entry, { anotherAccount: false, web: false }),
-    );
-  } catch {
-    return undefined;
-  }
-  const { data: manifest } = AppManifestSchema.safeParse(candidate);
-  return manifest?.type === "mcp-local"
-    ? {
-        inApp: manifest.runtime === "app",
-        runs: describeLocalLaunch(manifest, entry.name),
-      }
-    : undefined;
-}
-
 /** Whether a service can be set up from its name alone (`setUpFromDirectory`), so asking for it is all there is to do. */
 export function directorySetsUp(entry: AppCatalogEntry): boolean {
   const way = catalogWayIn(entry);
@@ -356,11 +332,12 @@ export function directorySetsUp(entry: AppCatalogEntry): boolean {
  * it was set up again, under the same slug.
  */
 export async function setUpAgainIfUnreachable(
+  apps: WorkspaceAppsConfig,
   slug: AppSlug,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const { apps } = await listApps();
-  const app = apps.find((candidate) => candidate.slug === slug);
+  const { apps: present } = await listApps();
+  const app = present.find((candidate) => candidate.slug === slug);
   if (
     app === undefined ||
     app.manifest.type !== "mcp" ||
@@ -373,137 +350,12 @@ export async function setUpAgainIfUnreachable(
     return false;
   }
   const result = await setUpFromDirectory({
+    apps,
     replacing: slug,
     signal,
     slug: entry.slug,
   });
   return result.kind === "set-up" && result.slug === slug;
-}
-
-/**
- * What the service calls the key it can be set up on instead of the sign-in
- * the directory reaches it by (`catalogKeyWayIn`), where the directory can
- * set that up with no agent; undefined where it cannot.
- */
-export function directoryKeyWay(
-  entry: AppCatalogEntry,
-): undefined | { keyName: string } {
-  const keyWay = catalogKeyWayIn(entry);
-  const candidate =
-    keyWay &&
-    manifestFor(
-      entry,
-      keyWay.way,
-      serviceManifestFields(entry, { anotherAccount: false, web: false }),
-    );
-  const manifest = AppManifestSchema.safeParse(candidate).data;
-  return keyWay !== undefined &&
-    manifest !== undefined &&
-    guidePlaceholdersLeft(manifest, guideSkeleton(manifest, entry)).length === 0
-    ? { keyName: keyWay.keyName }
-    : undefined;
-}
-
-/**
- * The ways to connect a service besides the sign-in it is first reached by,
- * its own or its site's, as its page lists them under that sign-in: the key
- * the directory lists for it, its app on this computer, its site, and then
- * a chat. Empty for a service first reached any other way, or with nothing
- * but a chat beside its sign-in.
- */
-export function catalogOtherWays(
-  entry: AppCatalogEntry,
-): Pick<AppWay, "id" | "label" | "line">[] {
-  const [first, ...rest] = catalogWays(entry);
-  if (first?.id !== "sign-in" && first?.id !== "site") {
-    return [];
-  }
-  const others = rest.filter(
-    (way) =>
-      (way.id === "token" && directoryKeyWay(entry) !== undefined) ||
-      way.id === "app" ||
-      way.id === "site",
-  );
-  const agent = rest.find((way) => way.id === "agent");
-  return others.length === 0 || agent === undefined
-    ? []
-    : [...others, agent].map(({ id, label, line }) => ({ id, label, line }));
-}
-
-/** A way the directory lists for an app's service, ready to be set up. */
-export interface ListedWay {
-  /** What the service calls the key it takes, where it takes one. */
-  keyName?: string;
-  manifest: AppManifest;
-}
-
-/**
- * The way the directory lists for the app's service beside the one it is set
- * up on, complete enough to connect with nothing looked up: its API
- * (`catalogApi`), or its server's tools. It keeps the person's own address of
- * the service (`home`), which the app has or its site is at.
- */
-export function listedWay(
-  { manifest, slug }: Pick<AppInfo, "manifest" | "slug">,
-  id: string,
-): ListedWay | undefined {
-  const entry = catalogEntryForApp(slug, manifest);
-  if (entry === undefined || ownWayId(manifest) === id) {
-    return undefined;
-  }
-  const api = id === "api" ? catalogApi(entry) : undefined;
-  const way = id === "tools" ? catalogWayIn(entry) : undefined;
-  const setup = api
-    ? apiManifest(entry, api)
-    : way?.kind === "mcp" || way?.kind === "local"
-      ? manifestFor(entry, way, serviceFields(entry))
-      : undefined;
-  const address =
-    manifest.type === "web"
-      ? knownAddressAt(entry, manifest.url)
-      : "home" in manifest
-        ? manifest.home
-        : undefined;
-  const candidate = AppManifestSchema.safeParse(
-    setup && address !== undefined ? atOwnAddress(setup, address) : setup,
-  );
-  return candidate.success
-    ? {
-        ...(api?.keyName !== undefined && { keyName: api.keyName }),
-        manifest: candidate.data,
-      }
-    : undefined;
-}
-
-/** The setup of a service's API as the directory gives it whole; undefined where it names no place this build can put its key. */
-function apiManifest(entry: AppCatalogEntry, api: CatalogApi) {
-  const auth = catalogKeyPlacement(api.auth);
-  if (auth === undefined) {
-    return undefined;
-  }
-  return {
-    ...serviceFields(entry),
-    auth: parseAuth(auth, "api"),
-    ...(api.headers && { headers: api.headers }),
-    test: apiTest(api),
-    type: "api",
-    url: api.endpoint,
-  };
-}
-
-/** The request that proves a key for a listed API, as a setup has it. */
-export function apiTest({ test: { body, method, path } }: CatalogApi) {
-  return {
-    ...(body !== undefined && {
-      body: typeof body === "string" ? body : JSON.stringify(body),
-    }),
-    ...(method && { method }),
-    path,
-  };
-}
-
-function serviceFields(entry: AppCatalogEntry) {
-  return serviceManifestFields(entry, { anotherAccount: false, web: false });
 }
 
 /** What adding a way to an app came to (`addWay`). */
@@ -529,6 +381,7 @@ export type AddedWay =
  * and an API can share one.
  */
 export async function addWay(
+  apps: WorkspaceAppsConfig,
   slug: string,
   id: string,
   {
@@ -564,11 +417,15 @@ export async function addWay(
         }
       : { kind: "not-listed" };
   }
-  if (!beside && ownWayId(manifest) === id && (await isUnconnected(app))) {
+  if (
+    !beside &&
+    ownWayId(manifest) === id &&
+    (await isUnconnected(apps, app))
+  ) {
     if (reachedSameWay(app.manifest, manifest)) {
       return { kind: "ready", slug: app.slug, wrote: false };
     }
-    await setUpAgainOn(app, manifest, signal);
+    await setUpAgainOn(apps, app, manifest, signal);
     return { kind: "ready", slug: app.slug, wrote: true };
   }
   if (own === id) {
@@ -600,7 +457,7 @@ export async function addWay(
     replacesGuide: true,
     slug: name,
   });
-  await startConnecting({ manifest, name: app.name, signal, slug: name });
+  await startConnecting({ apps, manifest, name: app.name, signal, slug: name });
   return { kind: "ready", slug: name, wrote: true };
 }
 
@@ -623,6 +480,7 @@ export function sameAddress(
 
 /** Puts an app that has connected nowhere on another setup, under the same slug, name and account, waiting on what that one needs. */
 async function setUpAgainOn(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   setup: AppManifest,
   signal: AbortSignal | undefined,
@@ -644,7 +502,7 @@ async function setUpAgainOn(
     replacesGuide: true,
     slug,
   });
-  await startConnecting({ manifest, name, signal, slug });
+  await startConnecting({ apps, manifest, name, signal, slug });
 }
 
 /**
@@ -690,18 +548,22 @@ export async function siteSetup(
 
 /** Moves an app that has connected nowhere to its service's site (`siteSetup`). */
 export async function moveToSite(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   site: WebAppManifest,
   signal?: AbortSignal,
 ): Promise<void> {
-  await setUpAgainOn(app, site, signal);
+  await setUpAgainOn(apps, app, site, signal);
 }
 
 /** Whether an app has connected nowhere: on no computer that has said so, and not on this one. */
-export async function isUnconnected(app: AppInfo): Promise<boolean> {
+export async function isUnconnected(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+): Promise<boolean> {
   return (
     app.neverConnected === true &&
-    (await readConnection(app.slug))?.status !== "connected"
+    (await apps.connections.get(app.slug))?.status !== "connected"
   );
 }
 
@@ -713,11 +575,12 @@ export async function isUnconnected(app: AppInfo): Promise<boolean> {
  * or that is on that way already.
  */
 export async function switchWayIn(
+  apps: WorkspaceAppsConfig,
   slug: AppSlug,
   to: "sign-in" | "token",
 ): Promise<boolean> {
   const loaded = await loadApp(slug);
-  if (loaded.isErr() || !(await isUnconnected(loaded.value))) {
+  if (loaded.isErr() || !(await isUnconnected(apps, loaded.value))) {
     return false;
   }
   const entry = catalogEntryForApp(slug, loaded.value.manifest);
@@ -733,7 +596,7 @@ export async function switchWayIn(
     ),
   );
   const id = ownWayId(manifest);
-  const added = id && (await addWay(slug, id, { manifest }));
+  const added = id && (await addWay(apps, slug, id, { manifest }));
   return added?.kind === "ready" && added.wrote;
 }
 
@@ -763,96 +626,6 @@ function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
         endpoint: reach.endpoint,
         kind: "mcp",
       };
-}
-
-/**
- * The setup a way in writes, before it is checked, or undefined for one the
- * directory cannot set up alone (a Mac app this computer does not run, an
- * API whose way in names no test).
- */
-export function manifestFor(
-  entry: AppCatalogEntry,
-  way: CatalogWayIn,
-  fields: ReturnType<typeof serviceManifestFields>,
-  macApp?: ReturnType<typeof bundledMacAppHere>,
-): Record<string, unknown> | undefined {
-  return way.kind === "mcp"
-    ? {
-        auth: parseAuth(way.auth, "mcp"),
-        ...fields,
-        type: "mcp",
-        url: way.endpoint,
-      }
-    : way.kind === "local"
-      ? {
-          ...(way.args.length > 0 && { args: way.args }),
-          auth: serverAuth(way),
-          ...(way.macApp !== undefined && { macApp: way.macApp }),
-          package: way.package,
-          runtime: way.runtime,
-          ...fields,
-          type: "mcp-local",
-        }
-      : way.kind === "app-program"
-        ? {
-            auth: serverAuth(way),
-            macApp: way.bundleId,
-            package: way.program,
-            runtime: "app",
-            ...fields,
-            type: "mcp-local",
-          }
-        : way.kind === "api" && way.test !== undefined
-          ? {
-              auth: parseAuth(way.auth, "api"),
-              ...fields,
-              test: { path: way.test },
-              type: "api",
-              url: way.endpoint,
-            }
-          : way.kind === "web"
-            ? {
-                ...fields,
-                type: "web",
-                url: way.url,
-              }
-            : way.kind === "cli"
-              ? {
-                  command: way.command,
-                  ...(entry.macBundleIds?.[0] && {
-                    macApp: entry.macBundleIds[0],
-                  }),
-                  ...fields,
-                  type: "cli",
-                }
-              : macApp
-                ? {
-                    auth: { kind: "none" },
-                    macApp: macApp.bundleId,
-                    package: macApp.server,
-                    runtime: "bundled",
-                    ...fields,
-                    type: "mcp-local",
-                  }
-                : undefined;
-}
-
-/** A setup from the directory moved to the person's own address of the service: where a web app is, and what a hosted one opens. */
-function atOwnAddress(
-  setup: Record<string, unknown>,
-  address: string,
-): Record<string, unknown> {
-  return setup.type === "web"
-    ? // The vendor's sign-in page signs in to nothing at the person's own address.
-      { ...omit(setup, ["signIn"]), url: address }
-    : setup.type === "mcp" || setup.type === "api"
-      ? { ...setup, home: address }
-      : setup;
-}
-
-/** What a server that runs on this machine takes: a key in the variable its way in names, or nothing. */
-function serverAuth({ envVar }: { envVar?: string }) {
-  return envVar === undefined ? { kind: "none" } : { envVar, kind: "env" };
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */
@@ -890,9 +663,11 @@ function nextFreeSlug(base: string, taken: Set<string>): string {
  * its services.
  */
 export async function setUpSite({
+  apps,
   name,
   url,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   name: string;
   url: string;
 }): Promise<{ slug: AppSlug }> {
@@ -904,9 +679,9 @@ export async function setUpSite({
       URL.parse(app.manifest.url)?.origin === origin,
   );
   if (already) {
-    if ((await readConnection(already.slug))?.status === "declined") {
-      await recordConnection(already.slug, { status: "needs-sign-in" });
-      await appChanged(already.slug);
+    if ((await apps.connections.get(already.slug))?.status === "declined") {
+      await recordConnection(apps, already.slug, { status: "needs-sign-in" });
+      appListChanged();
     }
     return { slug: already.slug };
   }
@@ -923,8 +698,8 @@ export async function setUpSite({
     name,
     slug,
   });
-  await recordConnection(slug, { status: "needs-sign-in" });
-  await appChanged(slug);
+  await recordConnection(apps, slug, { status: "needs-sign-in" });
+  appListChanged();
   return { slug };
 }
 

@@ -98,15 +98,18 @@ export function useFolderPaste({
     // the computer's own list comes first where there is one.
     void rpcClient.files.clipboardFiles
       .call()
-      .catch(() => ({ files: [] }))
-      .then(({ files }) => {
+      .catch(() => ({ files: [], isCut: false }))
+      .then(({ files, isCut }) => {
         const sources = filesToPaste(files, pasted);
         const cut = store.get(filesCutAtom);
         store.set(filesCutAtom, []);
-        return isSamePathSet(
-          cut,
-          sources.map((source) => source.hostPath),
-        )
+        // The clipboard is asked too: the same files copied since, here or in
+        // another app, are copied.
+        return isCut &&
+          isSamePathSet(
+            cut,
+            sources.map((source) => source.hostPath),
+          )
           ? dropHandlers.moveInto(movableInto(sources, into.hostPath), into)
           : dropHandlers.copyInto(sources, into);
       });

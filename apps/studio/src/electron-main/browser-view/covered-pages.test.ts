@@ -1,13 +1,12 @@
-import type { AbsolutePath } from "@instrument-org/workspace/electron";
+import type { AbsolutePath } from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
 import {
-  browserTargetOf,
   DRIVEN_SLEEP_AFTER_MS,
   SLEEP_AFTER_MS,
   SLEEP_RECHECK_MS,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCoveredPages } from "./covered-pages";

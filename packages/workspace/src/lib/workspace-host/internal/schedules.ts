@@ -1,0 +1,59 @@
+import { type } from "@orpc/server";
+
+import { base } from "../../../rpc/base";
+import { type ChatId } from "../../../schemas/chat-id";
+import { type DeviceId } from "../../../schemas/device-id";
+import { listChats } from "../../chat/chats";
+import { startScheduler } from "../../schedule/run-schedules";
+import { scheduledRunEnd } from "../../schedule/run-verdict";
+import { type RunUnderWay } from "../../schedule/scheduler";
+
+/** What a scheduled run has for the person. */
+interface RunNews {
+  /** Absent for a run that stopped short or still works. */
+  hasNews?: boolean;
+  question?: string;
+}
+
+/** This computer's scheduled chats, which the workspace runs, as main starts and follows them. */
+export const schedules = {
+  /** Every chat's row (`listChats`), for main's count of the scheduled chats a quit stops. */
+  listChats: base.handler(({ context }) =>
+    listChats(context.services.workspace),
+  ),
+  /**
+   * What the person is told of the chat's scheduled run that just settled,
+   * once its check has answered (`scheduledRunEnd`): whether it has news,
+   * which a run that waits on them and one whose check can't be read have,
+   * and what its reply asks them.
+   */
+  runNews: base
+    .input(type<{ chatId: ChatId }>())
+    .handler(async ({ context, input: { chatId } }): Promise<RunNews> => {
+      const end = await scheduledRunEnd(context.services.models, chatId).catch(
+        () => undefined,
+      );
+      const hasNews =
+        end === undefined || end.verdict === "waiting" ? true : end.hasNews;
+      return {
+        ...(hasNews === undefined ? {} : { hasNews }),
+        ...(end?.question === undefined ? {} : { question: end.question }),
+      };
+    }),
+  /**
+   * Starts running this computer's scheduled chats as `deviceId`
+   * (`startScheduler`), once in each run of the workspace, taking up the
+   * runs of `cutOff`, the runs under way in a run that ended. Answers once
+   * they are taken up, so main keeps them for the run after one that ends
+   * before then.
+   */
+  start: base
+    .input(type<{ cutOff: RunUnderWay[]; deviceId: DeviceId }>())
+    .handler(({ context, input }) =>
+      startScheduler({
+        cutOff: input.cutOff,
+        deviceId: input.deviceId,
+        services: context.services,
+      }),
+    ),
+};

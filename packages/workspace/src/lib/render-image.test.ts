@@ -7,10 +7,12 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { withTempDir } from "../test/helpers/temp-dir";
+import { tiffFile } from "../test/helpers/tiff-file";
 import { FFMPEG_PATH } from "./ffmpeg";
 import {
   exceedsDecodeBudget,
   measureImage,
+  pictureFromFfmpeg,
   renderImage,
   type RenderImageResult,
 } from "./render-image";
@@ -252,6 +254,16 @@ describe("renderImage", () => {
     });
   }, 30_000);
 
+  // ffmpeg answers for it with a black picture and no error, which the model
+  // would be shown as the page.
+  it("fails on a TIFF ffmpeg would show as black, and reads any other", async () => {
+    const target = { height: 10, width: 400 };
+    const read = (bytes: Buffer) =>
+      renderImage({ bytes, maxBytes: MAX_BYTES, target });
+    expect((await read(tiffFile({ compression: 7 }))).state).toBe("failed");
+    expect((await read(tiffFile({}))).state).toBe("rendered");
+  });
+
   it("reads a container that only decodes from a seekable input", async () => {
     const result = await renderImage({
       bytes: await fs.readFile(HEIC_FIXTURE),
@@ -462,6 +474,29 @@ describe("renderImage", () => {
 
     expect(result).toEqual({ state: "failed" });
   }, 30_000);
+});
+
+// ffmpeg ends a run it is told to stop with an exit code of its own, the
+// kind a picture it can't read ends with too.
+describe("pictureFromFfmpeg", () => {
+  const endless = ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64"];
+
+  it("says nothing of a picture it ran out of time on", async () => {
+    expect(
+      await pictureFromFfmpeg([...endless, "-f", "null", "-"], {
+        timeoutMs: 500,
+      }),
+    ).toBe("unavailable");
+  });
+
+  it("says nothing of a picture that comes out past the bytes allowed", async () => {
+    expect(
+      await pictureFromFfmpeg(
+        [...endless, "-frames:v", "1", "-f", "image2", "-c:v", "png", "pipe:1"],
+        { maxBuffer: 100 },
+      ),
+    ).toBe("unavailable");
+  });
 });
 
 function renderedImage(result: RenderImageResult) {

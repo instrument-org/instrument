@@ -7,7 +7,6 @@ import {
 } from "@/electron-main/stores/workspace/kept-state";
 import {
   AgentCompletionNotificationModeSchema,
-  getWorkspaceFeatures,
   getWorkspacePreferences,
   WorkspacePreferencesSchema,
 } from "@/electron-main/stores/workspace/preferences";
@@ -27,7 +26,7 @@ import { APP_NAME_SLUG } from "@instrument-org/shared";
 import {
   type AppSetting,
   type AppSettings,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-main";
 
 type Value = AppSetting["value"];
 
@@ -55,8 +54,8 @@ const THEMES = [
 
 const NOTIFICATIONS = [
   { label: "Always", value: "always" },
-  { label: "Not focused", value: "unfocused" },
-  { label: "Needs you", value: "needs-you" },
+  { label: "Using another app", value: "unfocused" },
+  { label: "Needs you or has an update", value: "needs-you" },
   { label: "Never", value: "never" },
 ];
 
@@ -256,12 +255,6 @@ const ACCESS: Record<AgentSettingId, Access> = {
   "share-region": onOff(() =>
     getWorkspacePreferences().get("shareRegionWithChats"),
   ),
-  "suggest-next-message": onOff(
-    () => getWorkspacePreferences().get("suggestNextMessage"),
-    (on) => {
-      getWorkspacePreferences().set("suggestNextMessage", on);
-    },
-  ),
   "suggest-apps": onOff(
     () => getWorkspacePreferences().get("suggestApps"),
     (on) => {
@@ -331,15 +324,7 @@ async function settingOf(id: AgentSettingId): Promise<AppSetting> {
 
 /** The app's settings as `instrument settings` reads and sets them. */
 export const agentSettings: AppSettings = {
-  list: () => {
-    const features = getWorkspaceFeatures();
-    return Promise.all(
-      IDS.filter((id) => {
-        const setting = AGENT_SETTINGS[id];
-        return !("feature" in setting) || features[setting.feature];
-      }).map(settingOf),
-    );
-  },
+  list: () => Promise.all(IDS.map(settingOf)),
   set: async (id, value) => {
     if (!isId(id)) {
       throw new Error(`no setting "${id}".`);

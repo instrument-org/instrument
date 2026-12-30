@@ -5,6 +5,10 @@ import {
   READ_PAGE_TEXT,
 } from "@instrument-org/shared/page-text";
 import {
+  pageStandingOf,
+  READ_PAGE_STANDING,
+} from "@instrument-org/shared/page-standing";
+import {
   historyStandingOn,
   wholeHistory,
 } from "@/electron-main/browser-view/guest-history";
@@ -12,8 +16,12 @@ import { createKeptHistories } from "@/electron-main/browser-view/kept-histories
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
-import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
+import {
+  isHistoryOff,
+  keepsHistory,
+} from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
+import { movedHostAddress } from "@/shared/file-url";
 import {
   type BrowserGuestTarget,
   type GuestLastLoad,
@@ -21,38 +29,48 @@ import {
   targetIdFromPartition,
 } from "@/shared/browser";
 import {
+  createEventStream,
+  DocumentChangedError,
+  isPageWork,
+  sendNoting,
+  type PageReads,
+  takeWhatIsLeft,
+  USE_MARK_RETRY_MS,
+} from "@instrument-org/workspace/browser";
+import {
   type AbsolutePath,
-  type BrowserConfig,
-  type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  lastBrowserAgentActivity,
-  notePageOpenedTab,
-  notePersonUsedTab,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTarget,
+  type JudgedDocument,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type PageWords,
   pageWordsOfFrames,
   READ_PAGE_WORDS,
 } from "@/shared/page-words";
 import {
+  app,
   BrowserWindow,
   type BrowserWindowConstructorOptions,
+  type Event as ElectronEvent,
   type InputEvent,
   type NavigationEntry,
   net,
   type WebContents,
+  type WebContentsDidStartNavigationEventParams,
   WebContentsView,
   type WindowOpenHandlerResponse,
 } from "electron";
 import { noop, sleep, throttle } from "radashi";
 
 import { isDrivenInstance } from "../windows/on-screen";
-import {
-  runGuestCommandMenuChord,
-  runGuestChordAheadOfPage,
-} from "../menus/app-window";
+import { runGuestChordAheadOfPage } from "../menus/app-window";
 import { pressMenuBarKey } from "../menus/menu-bar";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
@@ -62,12 +80,20 @@ import {
   releasePickersToPerson,
   takesRefusedPicker,
 } from "./agent-pickers";
+import { hasUnsavedInput } from "./extension-open-tabs";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
 import { readEveryFrame } from "./frame-reads";
-import { sendCommand } from "./dispatch-command";
+import {
+  captureViewportFrame,
+  holdCapture,
+  releaseCapture,
+  sendCommand,
+} from "./dispatch-command";
+import { printPageToPDF } from "./print-to-pdf";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
   activateExtensionTab,
+  movePopupTab,
   registerExtensionTab,
   registerPopupTab,
   selectExtensionTab,
@@ -108,7 +134,6 @@ import {
   createSignInRequests,
   guardGuestSecurity,
 } from "./guest-security";
-import { guestCost } from "./guest-cost";
 import { configureGuestSession } from "./guest-session";
 import {
   mayGuestRest,
@@ -153,6 +178,14 @@ import {
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
 import { isAgentInput, isAgentKey } from "./agent-input";
+import { lastAgentWork, noteAgentWork } from "./agent-work";
+import {
+  notePageOpening,
+  notePageSentTo,
+  notePageSession,
+  notePageShown,
+  sessionOfPage,
+} from "./page-sessions";
 import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
@@ -164,7 +197,14 @@ import {
 import { createFailedLoadRetry } from "./failed-load-retry";
 import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
+import { pageShownChanged } from "./now-playing";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
+import {
+  agentDownloadsFolderNamed,
+  followAgentDownloadsFolders,
+  notePageOpenedTab,
+  notePersonUsedTab,
+} from "./workspace-browser";
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
@@ -183,6 +223,7 @@ import {
 } from "@/electron-main/drafts/serve-drafts";
 import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
+import { followScriptOpens } from "./script-opens";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
 import { describeStack, readPageStack } from "./page-stack";
@@ -201,7 +242,10 @@ import {
 } from "./popup-agent-overlay";
 import {
   forwardPopupEvents,
+  leavePopupFullScreen,
   placePopupView,
+  takeKeyboardFromNothing,
+  movePopupKeyboard,
   popupState,
   publishPopupState,
 } from "./popup-tabs";
@@ -213,19 +257,28 @@ import {
   zoomPageAlone,
   zoomPageForPerson,
 } from "./site-zoom";
-import { followGuestState, publishGuestState } from "./guest-state";
+import {
+  followGuestState,
+  forgetGuestMoved,
+  movedGuestUrl,
+  noteGuestMoved,
+  publishGuestState,
+} from "./guest-state";
 import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
   allowSoundForPerson,
+  allowSoundOnceShown,
+  carrySound,
   hasSoundNews,
   setMutedByAgent,
   setMutedByPerson,
+  soundShown,
   soundState,
-  startMuted,
+  startSound,
   takeSoundNews,
 } from "./tab-sound";
-import { stopScreencast } from "./screencast";
+import { noteCommandMenuKey } from "./command-menu-in-page";
 import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
@@ -294,15 +347,49 @@ const SPARE_TAKEN_WAIT_MS = 10_000;
 // How long a spare has stood, its guest up, before what it costs is logged.
 const SPARE_COST_AFTER_MS = 30_000;
 
-/**
- * The commands sent to a page asleep without waking it, none of which needs
- * it to draw: which frames the debugger attaches to, and the end of the
- * accessibility tree, both sent as an agent leaves every tab it was in.
- */
-const SENT_ASLEEP: ReadonlySet<string> = new Set([
-  "Accessibility.disable",
-  "Target.setAutoAttach",
-]);
+const GUEST_PRELOAD = path.join(
+  import.meta.dirname,
+  "../browser-guest/preload.cjs",
+);
+
+/** Puts a popup where it goes: `isLoaded` for one whose page is up already, and the rest, whose page is still to be made at `url`. */
+export type PopupPlace = (popup: {
+  isLoaded: boolean;
+  tabId: StoreId.Tab;
+  url: string;
+}) => void;
+
+/** Making a page's guest, putting it to sleep, and ending it. */
+interface GuestsMade {
+  closeTarget: (targetId: BrowserTargetId) => Promise<void>;
+  /** Closes a tab's guest while its tab stays, to come back as it is next shown. A page a window shows is kept. */
+  discardTarget: (targetId: BrowserTargetId) => Promise<void>;
+  /**
+   * Stops a guest drawing while no slot shows it: no frames, no animation
+   * frames, throttled timers, its page kept as it is. The next command sent to
+   * it, or the window showing it, wakes it. Ignored for a guest the window
+   * shows, in HTML full screen, or busy (`isGuestBusy`).
+   */
+  sleepGuest: (targetId: BrowserTargetId) => void;
+  createTarget: (
+    targetId: BrowserTargetId,
+    partitionDir: AbsolutePath,
+    /**
+     * The window the call came from, whose renderer mounts a guest made for
+     * it, and whether that window takes a guest another window has: `parked`
+     * unless the other window is showing it, `always` either way.
+     */
+    host?: { take?: "always" | "parked"; webContentsId: number },
+    /**
+     * Where the tab stands. A guest discarded there comes back with the pages
+     * behind it.
+     */
+    restoreUrl?: string,
+  ) => Promise<void>;
+}
+
+/** What an agent reaches of the browser. Which pages a window draws is the page clocks' to say (`page-clocks.ts`). */
+type AgentsBrowser = Omit<BrowserConfig, "pageSight">;
 
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
@@ -327,9 +414,55 @@ export interface BrowserViewManager {
       url: string;
     }) => void,
   ) => void;
+  // Has `placeOf` asked, as a page opens another, where what it opens goes
+  // when main places it, which is always an agent's: the manager hands it
+  // there in place of the window's word of it. `byAgent` is whether an agent
+  // was the last to use the page.
+  whenAgentPageOpens: (
+    placeOf: (
+      opener: BrowserTargetId,
+      use: { byAgent: boolean },
+    ) => PopupPlace | undefined,
+  ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
-  browser: BrowserConfig;
+  // Whether a person has clicked, tapped, typed or scrolled in the page since
+  // its guest was made.
+  isPageUsedByPerson: (target: BrowserTargetId) => boolean;
+  // What an agent reaches of the browser, and what only main does with it:
+  // it makes each page's guest, reads what keeps it, puts it to sleep and
+  // ends it.
+  browser: AgentsBrowser & GuestsMade & PageReads;
+  // Sends a guest to an address on the app's own behalf: a page the person
+  // opened, or one brought back to where its tab was. Unlike
+  // `browser.sendCommand`, it does not count as an agent working in the
+  // page, so another window may still take it. Resolves as the page commits
+  // or fails.
+  loadPage: (targetId: BrowserTargetId, url: string) => Promise<void>;
+  // `browser` as one link to the workspace's host process reaches it, until
+  // `closed` fires as the link closes: then the streams it reads of the
+  // guests end, so its agents leave the pages they were attached to as they
+  // do when they end themselves (`BrowserConfig.attach`).
+  browserOverLink: (closed: AbortSignal) => AgentsBrowser;
+  // Every target a guest is kept for, a spare's included: each one
+  // `browser.getTargetMeta` answers for.
+  targetIds: () => BrowserTargetId[];
+  // Every target whose guest is up, its first load settled: what a
+  // `browser.createTarget` of it has resolved for. A spare is none yet.
+  guestsUp: () => BrowserTargetId[];
+  // Has `changed` called as what `browser`'s synchronous reads answer may
+  // have changed: a guest made, gone, put to sleep or woken; a page
+  // committing, moving within itself or failing to load; its sound starting
+  // or stopping; DevTools opening or closing on it; a person's input in it;
+  // and the answer to each call through `browserOverLink` that can change
+  // them. Answers what stops it.
+  onGuestsChanged: (changed: () => void) => () => void;
+  // Calls `listener` once the target's guest is destroyed, at once for a
+  // target with none; answers what stops it.
+  onTargetDestroyed: (
+    targetId: BrowserTargetId,
+    listener: () => void,
+  ) => () => void;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -402,6 +535,9 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     bounds: null | { height: number; width: number; x: number; y: number },
   ) => void;
+  // Move the keyboard into a popup's page a slot shows, or from it back to
+  // its window's page; nothing for a target that is not a popup.
+  movePopupKeyboard: (targetId: BrowserTargetId, intoPage: boolean) => void;
   // Lay the agent's overlay over a popup's view (`popup-agent-overlay.ts`)
   // until the returned close; null for a target that is not a popup.
   overlayPopup: (
@@ -430,6 +566,11 @@ export interface BrowserViewManager {
   }) => Promise<void>;
   // Forget a guest's history but for the page it is on.
   clearHistoryOf: (targetId: BrowserTargetId) => void;
+  // Load each page on a file `where` puts somewhere else from there. Its
+  // earlier pages may name files that are gone, so its history goes. One
+  // with unsaved input stays as it is until it is next loaded, by a reload
+  // say, which goes to where the file is.
+  movePages: (where: (hostPath: string) => string) => void;
   // Zoom a guest for the agent's side, keeping its zoom to its own tab from
   // then on rather than to every page of its site, so it never reaches the
   // person's own tabs on the same site. One call, so the zoom is never set
@@ -444,7 +585,7 @@ export interface BrowserViewManager {
   // browser does, and is remembered for the site (`site-zoom.ts`).
   zoomGuest: (targetId: BrowserTargetId, factor: number) => void;
   // Let a guest play sound, as a page the person opened from the window
-  // does (every guest starts muted).
+  // does (every guest starts muted), from when a slot first shows it.
   allowSound: (targetId: BrowserTargetId) => void;
   // Mute or unmute guests for the person, from a speaker they clicked: only
   // they can unmute a page they muted (`tab-sound.ts`).
@@ -566,11 +707,20 @@ const describeTabScript = (guestId: number) => `(() => {
 
 function createBrowserViewManager(): BrowserViewManager {
   const entries = new Map<BrowserTargetId, BrowserEntry>();
+  /**
+   * When the workspace was last told the person used each page, so input in
+   * a page already told of reads no opener and tells nothing, as the
+   * workspace read the opener only for a tab whose use was not on record.
+   * Told again once `USE_MARK_RETRY_MS` has passed, when the workspace tries
+   * a mark that failed again, and forgotten as the page goes.
+   */
+  const personUseToldAt = new Map<BrowserTargetId, number>();
   // The agent's overlay over each popup that has one, placed with it.
   const popupOverlays = new Map<
     BrowserTargetId,
     ReturnType<typeof openPopupAgentOverlay>
   >();
+  followAgentDownloadsFolders();
   servePageDialogs({
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
@@ -612,11 +762,16 @@ function createBrowserViewManager(): BrowserViewManager {
   // (`page-host.ts`): the front host only while no other is live, and any
   // window showing one of its pages takes it without asking.
   const hiddenHosts = new Set<number>();
-  // Windows whose pages are closing as the window does (`closePagesOfWindow`),
-  // which mount no page again before they go.
+  // Windows whose pages are closing as the window does (`closePagesOfWindow`)
+  // or the app quits (`closePagesForQuit`), which mount no page again before
+  // they go.
   const closingHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
+  // Where what an agent's page opens goes, when main places it (`whenAgentPageOpens`).
+  let agentPopupPlace:
+    | Parameters<BrowserViewManager["whenAgentPageOpens"]>[0]
+    | undefined;
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
@@ -651,6 +806,24 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
+  // A popup's page ended by itself, or a page did in a window an extension
+  // opened (`closedItself`), for its window to close the tab. One that ended
+  // with its window, or as the window's pages close ahead of it, keeps its
+  // tab for when the window comes back.
+  const tellClosedItself = (entry: BrowserEntry, openerId: BrowserTargetId) => {
+    const { hostId, targetId } = entry;
+    if (
+      hostId !== null &&
+      !closingHosts.has(hostId) &&
+      [...liveHosts].some((host) => host.id === hostId)
+    ) {
+      publisher.publish("browser.popup-closed", { hostId, openerId, targetId });
+    }
+  };
+  const registerPageTab = (entry: BrowserEntry, guest: WebContents) =>
+    registerExtensionTab(guest, entry.targetId, (besideId) => {
+      tellClosedItself(entry, besideId);
+    });
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -663,9 +836,10 @@ function createBrowserViewManager(): BrowserViewManager {
   // The histories kept on this computer for the next launch: every live
   // guest's and every one kept above, read back into those as the first tab
   // comes back.
-  const savedHistories = createSavedHistories(() =>
-    path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
-  );
+  const savedHistories = createSavedHistories({
+    fileOf: () => path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
+    keepsHistory,
+  });
   // Each tab's `sessionStorage`, for the guest that next comes up on its
   // history: read from its live page, and kept beside the histories above.
   const keptSessionStorage = createKeptSessionStorage(() =>
@@ -681,7 +855,9 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose histories are kept for the next launch, each with how to
   // read its history. Which they are is told by the page each stands on, since
-  // reading a live guest's whole history takes in every page's state.
+  // reading a live guest's whole history takes in every page's state. None at
+  // all where the person's choice to keep a history was not read, which leaves
+  // what is on disk as it is.
   const tabsToSave = () => {
     readSavedHistories();
     type ReadHistory =
@@ -690,8 +866,11 @@ function createBrowserViewManager(): BrowserViewManager {
       | { entries: NavigationEntry[]; index: number };
     const saved = new Map<BrowserTargetId, () => ReadHistory>();
     // A person who keeps no history keeps no tab's pages behind it either.
-    if (!keepsHistory()) {
+    if (isHistoryOff()) {
       return saved;
+    }
+    if (!keepsHistory()) {
+      return undefined;
     }
     const save = (
       targetId: BrowserTargetId,
@@ -719,14 +898,19 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return saved;
   };
-  const historiesToSave = () =>
-    [...tabsToSave()].flatMap(
-      ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
-        const history = read();
-        const kept = history && historyToSave(history.entries, history.index);
-        return kept ? [[targetId, kept]] : [];
-      },
+  const historiesToSave = () => {
+    const tabs = tabsToSave();
+    return (
+      tabs &&
+      [...tabs].flatMap(
+        ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
+          const history = read();
+          const kept = history && historyToSave(history.entries, history.index);
+          return kept ? [[targetId, kept]] : [];
+        },
+      )
     );
+  };
   // Set once a quit has saved them, so the guests closing after it save
   // nothing over what they had.
   let isQuitting = false;
@@ -737,7 +921,7 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose `sessionStorage` is kept for the next launch: those whose
   // histories are.
-  const sessionStorageToSave = () => tabsToSave().keys();
+  const sessionStorageToSave = () => tabsToSave()?.keys();
   /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
   const readSessionStorageOf = async (targetId: BrowserTargetId) => {
     const guest = liveGuestOf(targetId);
@@ -976,7 +1160,7 @@ function createBrowserViewManager(): BrowserViewManager {
       const from = pageDocument();
       return (
         (!isFileUrl(url) || (from !== undefined && isFileUrl(from))) &&
-        mayPageNavigateTo(entry.agentFileRoots, from, url)
+        mayPageNavigateTo(entry.agentFileRoots.values(), from, url)
       );
     };
 
@@ -986,7 +1170,11 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("will-frame-navigate", (details) => {
       if (
         details.isMainFrame &&
-        !mayPageNavigateTo(entry.agentFileRoots, pageDocument(), details.url)
+        !mayPageNavigateTo(
+          entry.agentFileRoots.values(),
+          pageDocument(),
+          details.url,
+        )
       ) {
         log.warn(
           `refused a page taking its tab outside the agent's folders targetId=${targetId}`,
@@ -1006,25 +1194,62 @@ function createBrowserViewManager(): BrowserViewManager {
     // guestWindowOpenHandler), so the opener/postMessage channel that
     // "Continue with Google" and similar flows complete through stays intact
     // instead of hanging.
-    guest.setWindowOpenHandler((asked) => {
-      // A link to a file in the app's own scheme opens as the page's link to
-      // that file would, rather than going to the system.
-      const details = { ...asked, url: pageAddressOfLink(asked.url) };
-      const byAgent = agentUsedPageLast({
+    const isAgentLast = () =>
+      agentUsedPageLast({
         guarded: focusGuard.isGuarded(targetId),
         lastAgentCommandAt: entry.lastAgentCommandAt,
         userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
       });
+    const scriptOpens = followScriptOpens(guest, (name) => {
+      // The tab the page last opened under that name comes up for the person,
+      // as a browser brings it up.
+      const reused = [...entries.values()].findLast(
+        ({ openedAs }) =>
+          openedAs?.opener === targetId && openedAs.name === name,
+      );
+      if (reused && !isAgentLast()) {
+        publisher.publish("browser.show-page", { targetId: reused.targetId });
+      }
+    });
+    guest.setWindowOpenHandler((asked) => {
+      const byScript = scriptOpens.wasAsked();
+      // A link to a file in the app's own scheme opens as the page's link to
+      // that file would, rather than going to the system.
+      const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      const agentLast = isAgentLast();
+      // No person has a page with no tab in front of them, so what it opens
+      // is its agent's.
+      const place = agentPopupPlace?.(targetId, { byAgent: agentLast });
+      const byAgent = place !== undefined || agentLast;
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
-        guestWindowOpenHandler(details).action === "allow" &&
-        (isBlankPopup(details) || mayOpenFromPage(details.url))
+        guestWindowOpenHandler(details, { byScript }).action === "allow" &&
+        (isBlankPopup(details, { byScript }) || mayOpenFromPage(details.url))
       ) {
         return {
           action: "allow",
           createWindow: (options) =>
-            adoptPopup(entry, options, { byAgent, url: details.url }),
+            adoptPopup(entry, options, {
+              byAgent,
+              name: details.frameName,
+              place,
+              url: details.url,
+            }),
+          // As in Chrome: closing the page that opened it, or moving that
+          // page to another window, which loads it again, leaves it open.
+          outlivesOpener: true,
+          overrideBrowserWindowOptions: {
+            webPreferences: {
+              // The window says which page has the keyboard. A view's page
+              // takes it by default each time it goes somewhere, one opened
+              // behind included.
+              focusOnNavigation: false,
+              nodeIntegrationInSubFrames: true,
+              preload: GUEST_PRELOAD,
+              scrollBounce: true,
+            },
+          },
         };
       }
       const response: WindowOpenHandlerResponse = { action: "deny" };
@@ -1050,6 +1275,11 @@ function createBrowserViewManager(): BrowserViewManager {
       if (newTab && byAgent && mayOpenFromPage(newTab.url)) {
         const { url } = newTab;
         const { tabId = StoreId.newTabId() } = signInTab(url);
+        opensForAgent(targetId, { tabId, url });
+        if (place) {
+          place({ isLoaded: false, tabId, url });
+          return response;
+        }
         publisher.publish("browser.open-in-new-tab", {
           background: true,
           byAgent: true,
@@ -1114,9 +1344,9 @@ function createBrowserViewManager(): BrowserViewManager {
       mayPageGoTo: mayOpenFromPage,
     });
     askBeforeSendingFormAgain(guest, entry, pageDialogsOf);
-    // Muted until a person uses the page or an agent unmutes it on purpose
-    // (`tab-sound.ts`).
-    startMuted(guest);
+    // Muted until a person uses the page or an agent unmutes it on purpose,
+    // unless the person just went back to its tab (`tab-sound.ts`).
+    startSound(guest, targetId);
     startPageZoom(guest);
     // Keep the guest's timers and animations running while the Studio window
     // is minimized or occluded (e.g. the agent works while the user is in
@@ -1186,6 +1416,14 @@ function createBrowserViewManager(): BrowserViewManager {
         closeIfPlaying(targetId);
       }
     });
+    // What the guest's synchronous reads answer (`onGuestsChanged`): its
+    // address, whether it is edited, busy or has sound news.
+    guest.on("audio-state-changed", tellGuestsChanged);
+    guest.on("did-frame-navigate", tellGuestsChanged);
+    guest.on("did-navigate-in-page", tellGuestsChanged);
+    guest.on("did-fail-load", tellGuestsChanged);
+    guest.on("devtools-opened", tellGuestsChanged);
+    guest.on("devtools-closed", tellGuestsChanged);
     const failedLoadRetry = createFailedLoadRetry({
       clearTimer: clearTimeout,
       isOnline: () => net.isOnline(),
@@ -1263,6 +1501,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (url !== "about:blank") {
         dropBlankStart(guest);
+        notePageShown(targetId);
       }
       history.settle(navigationSnapshot(guest));
       tellIfHidden(true);
@@ -1334,7 +1573,10 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       if (isPersonUse(type, byAgent)) {
-        notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
+        if (record) {
+          record.usedByPerson = true;
+        }
+        notePersonUsedPage(targetId);
       }
       if (byPerson && type === "mouseDown") {
         // A press takes the page's keyboard even where the window fires no
@@ -1344,7 +1586,9 @@ function createBrowserViewManager(): BrowserViewManager {
         publisher.publish("browser.page-pressed", { targetId });
       }
       if (byPerson) {
+        notePageShown(targetId);
         allowSoundForPerson(guest);
+        tellGuestsChanged();
       }
     };
     guest.on("before-mouse-event", (_event, mouse) => {
@@ -1380,9 +1624,12 @@ function createBrowserViewManager(): BrowserViewManager {
       if (pageKey) {
         commandWindow(window, { key: pageKey, type: "pageKey" });
       }
-      if (runGuestCommandMenuChord(window, guest, input)) {
-        event.preventDefault();
-        keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+      const opensCommandMenu = noteCommandMenuKey(window, guest, input, {
+        holdKeys: () => {
+          keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+        },
+      });
+      if (opensCommandMenu) {
         return;
       }
       const pageFullScreen = guests.get(guest.id)?.htmlFullScreen ?? false;
@@ -1650,8 +1897,8 @@ function createBrowserViewManager(): BrowserViewManager {
     if (!entry.spare) {
       entry.disposers.add(
         popupWindow
-          ? registerPopupTab(guest, popupWindow)
-          : registerExtensionTab(guest, targetId),
+          ? registerPopupTab(guest, popupWindow, targetId)
+          : registerPageTab(entry, guest),
       );
     }
     // A tab shown before its guest came is the active one in its window, and
@@ -1666,9 +1913,6 @@ function createBrowserViewManager(): BrowserViewManager {
         activateExtensionTab(guest);
       }
     }
-    entry.disposers.add(() => {
-      stopScreencast(entry);
-    });
     entry.disposers.add(() => {
       const wc = entry.webContents;
       if (wc && !wc.isDestroyed() && wc.debugger.isAttached()) {
@@ -1730,19 +1974,48 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * A page an agent's click, or its page, opens as `tabId` belongs to the
+   * session that page does (`sessionOfPage`), its downloads going where that
+   * page's go, and is opening at `url` until it shows something
+   * (`notePageOpening`).
+   */
+  function opensForAgent(
+    opener: BrowserTargetId,
+    { tabId, url }: { tabId: StoreId.Tab; url: string },
+  ) {
+    const targetId = BrowserTargetIdSchema.parse(tabId);
+    const downloadsTo = agentDownloadsFolderNamed(opener);
+    notePageSession(targetId, {
+      ...sessionOfPage(opener),
+      ...(downloadsTo === undefined ? {} : { downloadsTo }),
+    });
+    notePageOpening(targetId, { address: url });
+  }
+
+  /**
    * A page's popup as a tab of its own beside the page that opened it. The
    * popup's page is Chromium's own, handed over by `createWindow`, so the page
    * keeps its link to it (`window.opener`, `postMessage`, `window.close()`);
    * only where it is drawn is ours. It goes in a view in the opener's window,
    * hidden until a slot shows its tab (`placePopup`), and is bound as an entry
    * with no `<webview>` to attach, so an agent reaches it as any tab. An
-   * agent's popup opens behind, named in its next result; a person's opens in
-   * front, as a browser's does.
+   * agent's popup opens behind, or where `place` puts one that main places,
+   * named in its next result; a person's opens in front, as a browser's does.
    */
   function adoptPopup(
     opener: BrowserEntry,
     options: BrowserWindowConstructorOptions,
-    { byAgent, url }: { byAgent: boolean; url: string },
+    {
+      byAgent,
+      name,
+      place,
+      url,
+    }: {
+      byAgent: boolean;
+      name: string;
+      place: PopupPlace | undefined;
+      url: string;
+    },
   ): WebContents {
     // Electron puts the popup's page in the options it hands `createWindow`,
     // a key its typings leave out of the window options.
@@ -1770,12 +2043,27 @@ function createBrowserViewManager(): BrowserViewManager {
       partitionDir: opener.partitionDir,
       targetId,
     });
+    entry.openedAs = { name, opener: opener.targetId };
     entry.popupView = view;
     entry.shown = !byAgent;
+    if (byAgent) {
+      opensForAgent(opener.targetId, { tabId, url });
+      // The work of the command its opener last had, so what it does before
+      // its agent reaches it is no person's.
+      entry.lastAgentCommandAt = opener.lastAgentCommandAt;
+    }
     entry.disposers.add(() => {
-      window?.contentView.removeChildView(view);
-      if (!popup.isDestroyed()) {
-        popup.close();
+      // The window it is in now, which a move may have changed.
+      const now = windowOfEntry(entry);
+      try {
+        now?.contentView.removeChildView(view);
+      } finally {
+        if (!popup.isDestroyed()) {
+          popup.close();
+        }
+      }
+      if (now) {
+        takeKeyboardFromNothing(now);
       }
     });
     entries.set(targetId, entry);
@@ -1784,18 +2072,37 @@ function createBrowserViewManager(): BrowserViewManager {
     // Before its events are heard, since its page may already be on its way.
     noteSignInOpened(opener.targetId, targetId, url);
     pageIdentities.goingTo(popup, url);
+    // A crash ends the popup's page with no word from it, and its tab stays,
+    // as any tab whose page crashed does, to load its address again. Heard
+    // ahead of `bindGuest`'s own listener, which closes the page.
+    let hasCrashed = false;
+    popup.once("render-process-gone", () => {
+      hasCrashed = true;
+    });
     bindGuest(entry, popup, { adopted: true });
+    if (!byAgent) {
+      allowSoundForPerson(popup);
+    }
     // Attached before its page commits, so the page reads the identity its
     // request carried (`page-identity.ts`) rather than the default.
     ensureDebuggerAttached(entry);
     forwardPopupEvents(targetId, popup);
+    popup.on("enter-html-full-screen", () => {
+      settlePopup(entry);
+    });
+    popup.on("leave-html-full-screen", () => {
+      settlePopup(entry);
+    });
     popup.once("destroyed", () => {
-      publisher.publish("browser.popup-closed", {
-        openerId: opener.targetId,
-        targetId,
-      });
+      if (!hasCrashed) {
+        tellClosedItself(entry, opener.targetId);
+      }
     });
     notifyEntriesChanged();
+    if (place) {
+      place({ isLoaded: true, tabId, url });
+      return popup;
+    }
     publisher.publish("browser.open-in-new-tab", {
       background: byAgent,
       byAgent,
@@ -1840,6 +2147,17 @@ function createBrowserViewManager(): BrowserViewManager {
     const hostWindow = BrowserWindow.fromWebContents(host);
     if (hostWindow) {
       resyncPagesAfterFullScreen(hostWindow);
+      hostWindow.on("resize", () => {
+        for (const entry of entries.values()) {
+          if (
+            entry.popupView &&
+            entry.hostId === host.id &&
+            isInFullScreen(entry)
+          ) {
+            settlePopup(entry);
+          }
+        }
+      });
       hostWindow.on("focus", () => {
         frontHost = host;
       });
@@ -1867,9 +2185,10 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
-      // A spare was its window's alone, and goes with it either way.
+      // A spare was its window's alone, and goes with it either way, as does
+      // a popup, whose page no tab can load again.
       for (const entry of entries.values()) {
-        if (entry.hostId === host.id && entry.spare) {
+        if (entry.hostId === host.id && (entry.spare || entry.popupView)) {
           destroyEntry(entries, entry.targetId);
         } else if (entry.hostId === host.id && !hasGuest(entry)) {
           entry.hostId = null;
@@ -1930,8 +2249,9 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       if (closingHosts.has(host.id)) {
-        // The window is closing, its pages already gone the way a closed
-        // tab's go; one mounted now would go with the window unasked.
+        // The window is closing or the app quitting, its pages already gone
+        // the way a closed tab's go; one mounted now would go with the window
+        // unasked.
         log.info(
           `rejected browser webview attach (window closing) targetId=${targetId}`,
         );
@@ -1981,10 +2301,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // sites included: what it reports of a page (capture, a floating video,
       // entries) happens in an embedded player or call as often as in the
       // page itself. Each of its jobs says which frames it runs in.
-      webPreferences.preload = path.join(
-        import.meta.dirname,
-        "../browser-guest/preload.cjs",
-      );
+      webPreferences.preload = GUEST_PRELOAD;
       webPreferences.nodeIntegrationInSubFrames = true;
 
       // Electron loads the element's address as it attaches, over whatever
@@ -2116,6 +2433,51 @@ function createBrowserViewManager(): BrowserViewManager {
       : null;
   }
 
+  /** Loads the page at `url` from where its file moved to, if it did. */
+  function loadWhereMoved(guest: WebContents, url: string) {
+    const moved = movedGuestUrl(guest, url);
+    if (guest.isDestroyed() || moved === url) {
+      return;
+    }
+    void guest
+      .loadURL(moved)
+      .catch(noop)
+      .then(() => {
+        if (!guest.isDestroyed()) {
+          guest.navigationHistory.clear();
+          publishGuestState(guest);
+        }
+      });
+  }
+
+  /**
+   * Sends each load a guest starts where its page's file was, a reload say, to
+   * where the file is, until it loads a page from anywhere else.
+   */
+  function sendLoadsWhereMoved(guest: WebContents) {
+    const onStart = ({
+      isMainFrame,
+      isSameDocument,
+      url,
+    }: ElectronEvent<WebContentsDidStartNavigationEventParams>) => {
+      if (isMainFrame && !isSameDocument) {
+        // Once the event is over: a load started in it is lost.
+        setImmediate(() => {
+          loadWhereMoved(guest, url);
+        });
+      }
+    };
+    const onNavigate = (_event: unknown, url: string) => {
+      if (movedGuestUrl(guest, url) === url) {
+        forgetGuestMoved(guest);
+        guest.off("did-start-navigation", onStart);
+        guest.off("did-navigate", onNavigate);
+      }
+    };
+    guest.on("did-start-navigation", onStart);
+    guest.on("did-navigate", onNavigate);
+  }
+
   /**
    * Keeps a guest's history, standing on its page at `url`, for the page that
    * comes back at that address as `as`: a guest about to close, or with
@@ -2156,6 +2518,54 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * Puts a popup's view over the slot showing its tab, or over its whole
+   * window while its page is in HTML full screen: Electron stands a
+   * `<webview>` over the window then, and leaves a view where it is.
+   */
+  function settlePopup(entry: BrowserEntry) {
+    const { popupSlot: slot, popupView: view } = entry;
+    // The entry's page, which is the view's while both are there: a
+    // destroyed view's own can be gone.
+    const page = entry.webContents;
+    if (!view || !page || page.isDestroyed()) {
+      return;
+    }
+    const window = windowOfEntry(entry);
+    const hadKeyboard = page.isFocused();
+    if (slot && window && isInFullScreen(entry)) {
+      const [width = 0, height = 0] = window.getContentSize();
+      placePopupView(view, { height, width, x: 0, y: 0 });
+    } else {
+      placePopupView(view, slot);
+    }
+    popupOverlays
+      .get(entry.targetId)
+      ?.place(view.getVisible() ? view.getBounds() : null);
+    // A view gives the keyboard up as it hides. Behind something of the
+    // window's its tab is still the one in use, and a hidden view takes keys.
+    if (window && hadKeyboard && !page.isFocused()) {
+      if (entry.shown) {
+        movePopupKeyboard(page, window, true);
+      } else {
+        takeKeyboardFromNothing(window);
+      }
+    }
+  }
+
+  /** The window an entry's page is in. */
+  function windowOfEntry({ targetId }: BrowserEntry) {
+    const host = hostOf(targetId);
+    return host && !host.isDestroyed()
+      ? BrowserWindow.fromWebContents(host)
+      : null;
+  }
+
+  function isInFullScreen(entry: BrowserEntry) {
+    const page = entry.webContents;
+    return page !== null && (guests.get(page.id)?.htmlFullScreen ?? false);
+  }
+
+  /**
    * A guest of another window's, brought to this one. A guest cannot change
    * the renderer it is attached to, so this is a fresh guest that reloads its
    * page, with its history, in place of the one that goes.
@@ -2175,9 +2585,17 @@ function createBrowserViewManager(): BrowserViewManager {
     const fromWindow =
       from && !from.isDestroyed() ? BrowserWindow.fromWebContents(from) : null;
     fromWindow?.contentView.removeChildView(view);
+    // The overlay is the old window's; the new one lays its own.
+    const overlay = popupOverlays.get(entry.targetId);
+    popupOverlays.delete(entry.targetId);
+    overlay?.close();
     view.setVisible(false);
+    entry.popupSlot = null;
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
+    if (entry.webContents && !entry.webContents.isDestroyed()) {
+      movePopupTab(entry.webContents, window);
+    }
     notifyEntriesChanged();
   }
 
@@ -2187,6 +2605,9 @@ function createBrowserViewManager(): BrowserViewManager {
     hostId: number,
   ) {
     const returnTo = historyOfGuest(existing.targetId);
+    if (existing.webContents && !existing.webContents.isDestroyed()) {
+      carrySound(existing.webContents, existing.targetId);
+    }
     // The page goes on: what waits for it to go waits on, and its reload is no visit.
     const { destructionListeners } = existing;
     existing.destructionListeners = new Set();
@@ -2275,9 +2696,10 @@ function createBrowserViewManager(): BrowserViewManager {
         if (entries.get(targetId) !== entry || !entry.spare) {
           return;
         }
-        const cost = guestCost(entries, targetId);
+        const pid = entry.webContents?.getOSProcessId();
+        const metric = app.getAppMetrics().find((each) => each.pid === pid);
         log.info(
-          `spare guest idle targetId=${targetId} pid=${entry.webContents?.getOSProcessId() ?? "none"} memoryMB=${cost ? (cost.memoryBytes / (1024 * 1024)).toFixed(1) : "unread"} cpuPercent=${cost ? cost.cpuPercent.toFixed(1) : "unread"}`,
+          `spare guest idle targetId=${targetId} pid=${pid ?? "none"} memoryMB=${metric ? (metric.memory.workingSetSize / 1024).toFixed(1) : "unread"} cpuSeconds=${metric?.cpu.cumulativeCPUUsage?.toFixed(2) ?? "unread"}`,
         );
       }, SPARE_COST_AFTER_MS);
     }, noop);
@@ -2291,7 +2713,7 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.spare = false;
     const guest = entry.webContents;
     if (guest && !guest.isDestroyed()) {
-      entry.disposers.add(registerExtensionTab(guest, entry.targetId));
+      entry.disposers.add(registerPageTab(entry, guest));
       if (entry.shown) {
         selectExtensionTab(guest);
       }
@@ -2412,6 +2834,21 @@ function createBrowserViewManager(): BrowserViewManager {
     return Promise.resolve(targets);
   }
 
+  /** Tells the workspace the person used the page `targetId`, unless it was told lately (`personUseToldAt`). */
+  function notePersonUsedPage(targetId: BrowserTargetId) {
+    const toldAt = personUseToldAt.get(targetId);
+    if (toldAt !== undefined && Date.now() - toldAt < USE_MARK_RETRY_MS) {
+      return;
+    }
+    personUseToldAt.set(targetId, Date.now());
+    if (toldAt === undefined) {
+      onTargetDestroyed(targetId, () => {
+        personUseToldAt.delete(targetId);
+      });
+    }
+    notePersonUsedTab(targetId, keptOpenerOfTab(targetId));
+  }
+
   function onTargetDestroyed(
     targetId: BrowserTargetId,
     listener: () => void,
@@ -2430,11 +2867,50 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * The guest a command or a capture is for, once it can be sent one: not
+   * being taken down, with the document `judged` names still loaded, and
+   * woken, and drawing, when asleep, unless `asleep` says it may stay so.
+   * Undefined for a target with no guest.
+   */
+  async function readyGuest(
+    targetId: BrowserTargetId,
+    judged: JudgedDocument | undefined,
+    { asleep = false }: { asleep?: boolean } = {},
+  ): Promise<BrowserEntry | undefined> {
+    const entry = entries.get(targetId);
+    if (entry?.closing) {
+      throw new Error(`Browser target closing: ${targetId}`);
+    }
+    if (judged) {
+      const loaded = loadedDocumentOf(targetId);
+      if (judged.url !== loaded) {
+        throw new DocumentChangedError(loaded);
+      }
+    }
+    if (entry && !asleep) {
+      await wakeGuest(entry, notifyEntriesChanged);
+    }
+    return entry;
+  }
+
+  /** The guest a capture is for, ready as a command's (`readyGuest`); throws for a target with none. */
+  async function guestToCapture(
+    targetId: BrowserTargetId,
+    judged?: JudgedDocument,
+  ): Promise<BrowserEntry> {
+    const entry = await readyGuest(targetId, judged);
+    if (!entry) {
+      throw new Error(`Browser target not found: ${targetId}`);
+    }
+    return entry;
+  }
+
+  /**
    * Every command reaches the page through here, so a sleeping guest is
-   * woken, and has drawn a frame, before any of them is sent, except those in
-   * `SENT_ASLEEP`. Only an agent's commands keep the page in its window
-   * (`isInUse`): the app's own load of a page opened or brought back is no
-   * one's work in it. A guest being taken down is neither woken nor sent
+   * woken, and has drawn a frame, before any of them is sent, except one sent
+   * `asleep`, which needs nothing drawn. Only an agent's commands keep the
+   * page in its window (`isInUse`): the app's own load of a page opened or
+   * brought back is no one's work in it. A guest being taken down is neither woken nor sent
    * anything: the commands that reach it then are what its watchers send as
    * they hear it go.
    */
@@ -2443,18 +2919,26 @@ function createBrowserViewManager(): BrowserViewManager {
     method: string,
     params: unknown,
     frameSession: string | undefined,
-    { byAgent }: { byAgent: boolean },
+    {
+      asleep = false,
+      byAgent,
+      judged,
+    }: { asleep?: boolean; byAgent: boolean; judged?: JudgedDocument },
   ) {
-    const entry = entries.get(targetId);
-    if (entry?.closing) {
-      throw new Error(`Browser target closing: ${targetId}`);
+    if (byAgent && entries.has(targetId) && isPageWork(method, params)) {
+      noteAgentWork(targetId);
     }
-    if (entry && !SENT_ASLEEP.has(method)) {
-      if (byAgent) {
-        entry.lastSentByAgentAt = Date.now();
-      }
-      await wakeGuest(entry, notifyEntriesChanged);
+    if (byAgent && method.startsWith("Input.")) {
+      notePageShown(targetId);
     }
+    if (method === "Page.navigate" && frameSession === undefined) {
+      notePageSentTo(targetId, (params as { url: string }).url);
+    }
+    const sentTo = entries.get(targetId);
+    if (byAgent && sentTo) {
+      sentTo.lastSentByAgentAt = Date.now();
+    }
+    await readyGuest(targetId, judged, { asleep });
     const dispatch = () =>
       sendCommand({
         byAgent,
@@ -2505,7 +2989,7 @@ function createBrowserViewManager(): BrowserViewManager {
     saveHistoriesLater();
     const entry = entries.get(targetId);
     // Beside the sleep and wake lines, so a tab unloaded while hidden
-    // (`window-browser.ts`) is told apart in the log from one asleep.
+    // (`page-clocks.ts`) is told apart in the log from one asleep.
     log.info(
       `guest closed targetId=${targetId} asleep=${String(entry?.asleep ?? false)}`,
     );
@@ -2531,10 +3015,142 @@ function createBrowserViewManager(): BrowserViewManager {
     return gone;
   }
 
-  const browser: BrowserConfig = {
+  const capture: NonNullable<BrowserConfig["capture"]> = {
+    frame: async (targetId, judged) =>
+      captureViewportFrame(await guestToCapture(targetId, judged)),
+    hold: async (targetId, attachment) => {
+      const entry = await guestToCapture(targetId);
+      const held = await holdCapture(entry, attachment);
+      putBackLeftPage(entry, attachment);
+      return held;
+    },
+    printToPDF: async (targetId, params, judged) =>
+      printPageToPDF(await guestToCapture(targetId, judged), params),
+    release: (targetId, hold) => {
+      const entry = entries.get(targetId);
+      if (entry) {
+        releaseCapture(entry, hold);
+      }
+    },
+  };
+
+  /**
+   * Puts back what an agent left on a page once its `attachment` has ended,
+   * the one place anything agents left on a page is undone: as it leaves,
+   * however it does, and as a command or hold of its that was still under
+   * way then is answered (one naming no attachment is put back as it is).
+   * What an agent still attached has set too stays (`takeWhatIsLeft`), and a
+   * frame that has gone took what was left on it along.
+   * Nothing here is waited for, so a page that answers nothing keeps no agent
+   * from attaching, and nothing wakes a page asleep.
+   */
+  function putBackLeftPage(
+    entry: BrowserEntry,
+    attachment: string | undefined,
+  ) {
+    const { agents, targetId } = entry;
+    if (
+      (attachment !== undefined && agents.attached.has(attachment)) ||
+      entry.closing ||
+      entries.get(targetId) !== entry
+    ) {
+      return;
+    }
+    if (attachment !== undefined) {
+      entry.agentFileRoots.delete(attachment);
+    }
+    const held = [...entry.captureHolds].filter(([, by]) => by === attachment);
+    if (held.length > 0) {
+      for (const [hold] of held) {
+        releaseCapture(entry, hold);
+      }
+      tellGuestsChanged();
+    }
+    const attachedFrames = new Set(entry.frameSessions.values());
+    const left = takeWhatIsLeft(agents, attachment).filter(
+      ({ frameSession }) =>
+        frameSession === undefined || attachedFrames.has(frameSession),
+    );
+    for (const { frameSession, method, params } of left) {
+      void sendToGuest(targetId, method, params, frameSession, {
+        asleep: true,
+        byAgent: false,
+      }).catch(noop);
+    }
+    if (left.length > 0) {
+      log.info(
+        `page put back targetId=${targetId} sent=${left.map(({ method }) => method).join(",")}`,
+      );
+    }
+  }
+
+  /** Streams what a guest tells until `signal` aborts: to an agent attached to it as `attachment`, or to one only listening (`BrowserConfig.attach` and `events`). */
+  function streamGuest(
+    targetId: BrowserTargetId,
+    signal: AbortSignal,
+    attachment?: string,
+  ): Promise<AsyncIterable<BrowserEvent>> {
+    const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+    const stops: (() => void)[] = [];
+    const stop = () => {
+      for (const each of stops.splice(0)) {
+        each();
+      }
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    stops.push(
+      subscribeEvents({
+        ensureDebuggerAttached,
+        entries,
+        onDetach: () => {
+          stop();
+          push({ type: "detached" });
+          end();
+        },
+        onEvent: (method, params, frameSession) => {
+          push({
+            ...(attachment !== undefined && {
+              document: judgedDocumentOf(targetId),
+            }),
+            ...(frameSession !== undefined && { frameSession }),
+            method,
+            params,
+            type: "cdp",
+          });
+        },
+        targetId,
+      }),
+    );
+    const entry = entries.get(targetId);
+    if (attachment !== undefined && entry) {
+      entry.agents.attached.add(attachment);
+      stops.push(
+        subscribeTitle(targetId, () => {
+          push({ type: "title" });
+        }),
+        () => {
+          entry.agents.attached.delete(attachment);
+          putBackLeftPage(entry, attachment);
+        },
+      );
+    }
+    if (signal.aborted) {
+      stop();
+    }
+    return Promise.resolve(stream);
+  }
+
+  const browser: BrowserViewManager["browser"] = {
+    attach: (targetId, attachment, signal) =>
+      streamGuest(targetId, signal, attachment),
+    capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
       keptSessionStorage.forget(targetId);
+      const entry = entries.get(targetId);
+      if (entry) {
+        entry.closeAsked = true;
+      }
       return endTarget(targetId, { unload: true });
     },
     createTarget,
@@ -2544,10 +3160,16 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entries.get(targetId)?.popupView) {
         return;
       }
+      // Whoever asks decided a moment ago, and the person may have brought
+      // the page up since.
+      const isShown = () => entries.get(targetId)?.shown === true;
+      if (isShown()) {
+        return;
+      }
       const entry = entries.get(targetId);
       await readSessionStorageOf(targetId);
-      // Closed, or discarded already, while the page answered.
-      if (entries.get(targetId) !== entry) {
+      // Closed, discarded already, or shown while the page answered.
+      if (entries.get(targetId) !== entry || isShown()) {
         return;
       }
       const history = historyOfGuest(targetId);
@@ -2565,11 +3187,11 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       return { partitionDir: entry.partitionDir };
     },
-    guestCost: (targetId) => guestCost(entries, targetId),
     isGuestAsleep: (targetId) => entries.get(targetId)?.asleep ?? false,
     memoryLevel: readMemoryLevel,
     pageTabCount,
     isGuestEdited: (targetId) => isEdited(liveGuestOf(targetId)),
+    isGuestPopup: (targetId) => entries.get(targetId)?.popupView != null,
     personInputAt: (targetId) => {
       const guestId = entries.get(targetId)?.webContents?.id;
       const record = guestId === undefined ? undefined : guests.get(guestId);
@@ -2622,13 +3244,19 @@ function createBrowserViewManager(): BrowserViewManager {
         (await humanCheckPassed(guest, check))
       );
     },
+    pageStanding: async (targetId) => {
+      const guest = liveGuestOf(targetId);
+      return guest
+        ? pageStandingOf(await readEveryFrame(guest, READ_PAGE_STANDING))
+        : undefined;
+    },
     isGuestBusy: (targetId) => {
       const entry = entries.get(targetId);
       const guest = entry?.webContents;
       return (
         entry !== undefined &&
         (entry.downloadsRunning > 0 ||
-          entry.capturesRunning > 0 ||
+          entry.captureHolds.size > 0 ||
           (guest !== null &&
             guest !== undefined &&
             !guest.isDestroyed() &&
@@ -2647,29 +3275,26 @@ function createBrowserViewManager(): BrowserViewManager {
         ? guests.addressOf(guest.id, guest.mainFrame)
         : undefined;
     },
-    getLoadedDocumentUrl: (targetId) => {
-      const entry = entries.get(targetId);
-      const guest = entry?.webContents;
-      return guest && !guest.isDestroyed()
-        ? guests.documentOf(guest.id, guest.mainFrame)
-        : undefined;
-    },
+    getLoadedDocumentUrl: (targetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
     contentBlocking: (targets, blocking) => {
       const task = guests.setAdBlocking(targets, blocking);
       if (blocking !== undefined) {
         adBlockingChanged();
       }
-      return { task, workspace: isBlocking() };
+      return Promise.resolve({ task, workspace: isBlocking() });
     },
     listTargets,
     tabSound: (targetId, muted) => {
       const guest = liveGuestOf(targetId);
       if (!guest) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return muted === undefined
-        ? { state: soundState(guest) }
-        : setMutedByAgent(guest, muted);
+      return Promise.resolve(
+        muted === undefined
+          ? { state: soundState(guest) }
+          : setMutedByAgent(guest, muted),
+      );
     },
     tabsWithSoundNews: () =>
       [...entries].flatMap(([targetId, entry]) =>
@@ -2682,24 +3307,61 @@ function createBrowserViewManager(): BrowserViewManager {
       ),
     takeTabSoundNews: (targetId) => {
       const guest = liveGuestOf(targetId);
-      return guest ? takeSoundNews(guest) : [];
+      return Promise.resolve(guest ? takeSoundNews(guest) : []);
     },
-    loadPage: async (targetId, url) => {
-      await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
-        byAgent: false,
-      });
-    },
-    noteRestore: noteRestored,
-    onTargetDestroyed,
+    whenTargetDestroyed: (targetId, signal) =>
+      new Promise((resolve, reject) => {
+        // Ended, so the call the host made of it and what wraps it end too.
+        const end = () => {
+          reject(
+            new Error("The watch for the target's end was stopped", {
+              cause: signal.reason,
+            }),
+          );
+        };
+        // Stopped before main got to the call, whose abort is over.
+        if (signal.aborted) {
+          end();
+          return;
+        }
+        const stop = onTargetDestroyed(targetId, resolve);
+        signal.addEventListener(
+          "abort",
+          () => {
+            stop();
+            end();
+          },
+          { once: true },
+        );
+      }),
     sendCommand: ((
       targetId: BrowserTargetId,
       method: string,
       params?: unknown,
       frameSession?: string,
-    ) =>
-      sendToGuest(targetId, method, params, frameSession, {
-        byAgent: true,
-      })) satisfies BrowserConfig["sendCommand"],
+      judged?: JudgedDocument,
+      attachment?: string,
+    ) => {
+      const entry = entries.get(targetId);
+      const send = () =>
+        sendToGuest(targetId, method, params, frameSession, {
+          byAgent: true,
+          ...(judged === undefined ? {} : { judged }),
+        });
+      return entry
+        ? sendNoting(
+            entry.agents,
+            attachment,
+            { frameSession, method, params },
+            {
+              send,
+              settled: () => {
+                putBackLeftPage(entry, attachment);
+              },
+            },
+          )
+        : send();
+    }) satisfies BrowserConfig["sendCommand"],
     sleepGuest: (targetId) => {
       const entry = entries.get(targetId);
       const guest = entry?.webContents;
@@ -2712,39 +3374,107 @@ function createBrowserViewManager(): BrowserViewManager {
       sleepGuest(entry, guest);
       notifyEntriesChanged();
     },
-    setAgentFileRoots: (targetId, roots) => {
+    setAgentFileRoots: (targetId, attachment, roots) => {
       const entry = entries.get(targetId);
-      if (entry) {
-        entry.agentFileRoots = roots;
+      if (entry?.agents.attached.has(attachment)) {
+        entry.agentFileRoots.set(attachment, roots);
       }
+      return Promise.resolve();
     },
-    stopScreencast: (targetId) => {
-      const entry = entries.get(targetId);
-      if (entry) {
-        stopScreencast(entry);
-      }
-    },
-    subscribeEvents: (targetId, onDetach, onEvent) =>
-      subscribeEvents({
-        ensureDebuggerAttached,
-        entries,
-        onDetach,
-        onEvent,
-        targetId,
-      }),
-    subscribeTitle: (targetId, onTitle) => {
-      const guest = entries.get(targetId)?.webContents;
-      if (!guest || guest.isDestroyed()) {
-        return noop;
-      }
-      guest.on("page-title-updated", onTitle);
-      return () => {
-        if (!guest.isDestroyed()) {
-          guest.off("page-title-updated", onTitle);
-        }
-      };
-    },
+    events: (targetId, signal) => streamGuest(targetId, signal),
   };
+
+  function browserOverLink(closed: AbortSignal): AgentsBrowser {
+    // Each answer goes back once the guests' reads that follow it are told
+    // to whoever reads them again, so a read right after it sees them.
+    const answered = <T>(answer: Promise<T>): Promise<T> =>
+      answer.finally(tellGuestsChanged);
+    return {
+      ...browser,
+      attach: (targetId, attachment, signal) =>
+        browser.attach(targetId, attachment, AbortSignal.any([signal, closed])),
+      // A held page reads as busy (`isGuestBusy`) until its last release,
+      // so each hold and release is told as an answer is.
+      capture: {
+        ...capture,
+        hold: (targetId, attachment) =>
+          answered(capture.hold(targetId, attachment)),
+        release: (targetId, hold) => {
+          capture.release(targetId, hold);
+          tellGuestsChanged();
+        },
+      },
+      contentBlocking: (targets, blocking) =>
+        answered(browser.contentBlocking(targets, blocking)),
+      events: (targetId, signal) =>
+        browser.events(targetId, AbortSignal.any([signal, closed])),
+      sendCommand: ((
+        targetId: BrowserTargetId,
+        method: string,
+        params?: unknown,
+        frameSession?: string,
+        judged?: JudgedDocument,
+        attachment?: string,
+      ) => {
+        const answer = browser.sendCommand(
+          targetId,
+          method,
+          params,
+          frameSession,
+          judged,
+          attachment,
+        );
+        // Only a navigation changes what the guests' reads say without an
+        // event main hears first: the rest are told as their events come.
+        return NAVIGATIONS.has(method) ? answered(answer) : answer;
+      }) satisfies BrowserConfig["sendCommand"],
+      setAgentFileRoots: (targetId, attachment, roots) =>
+        answered(browser.setAgentFileRoots(targetId, attachment, roots)),
+      tabSound: (targetId, muted) =>
+        answered(browser.tabSound(targetId, muted)),
+      takeTabSoundNews: (targetId) =>
+        answered(browser.takeTabSoundNews(targetId)),
+      whenTargetDestroyed: (targetId, signal) =>
+        browser.whenTargetDestroyed(
+          targetId,
+          AbortSignal.any([signal, closed]),
+        ),
+    };
+  }
+
+  /**
+   * The address of the document in the guest's main frame, as main saw it
+   * arrive; undefined for a target with no live guest.
+   */
+  function loadedDocumentOf(targetId: BrowserTargetId) {
+    const guest = entries.get(targetId)?.webContents;
+    return guest && !guest.isDestroyed()
+      ? guests.documentOf(guest.id, guest.mainFrame)
+      : undefined;
+  }
+
+  /** The document a command is judged against (`loadedDocumentOf`). */
+  function judgedDocumentOf(targetId: BrowserTargetId): JudgedDocument {
+    const url = loadedDocumentOf(targetId);
+    return url === undefined ? {} : { url };
+  }
+
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  function subscribeTitle(targetId: BrowserTargetId, onTitle: () => void) {
+    const guest = entries.get(targetId)?.webContents;
+    if (!guest || guest.isDestroyed()) {
+      return noop;
+    }
+    guest.on("page-title-updated", onTitle);
+    return () => {
+      if (!guest.isDestroyed()) {
+        guest.off("page-title-updated", onTitle);
+      }
+    };
+  }
 
   // The panel calls this to reconcile a guest's device emulation to the
   // currently-desired state every time it shows the guest (and whenever the
@@ -2849,14 +3579,54 @@ function createBrowserViewManager(): BrowserViewManager {
         publishGuestState(guest);
       }
     },
+    movePages: (where) => {
+      for (const { targetId } of entries.values()) {
+        const guest = liveGuestOf(targetId);
+        const url = guest && movedGuestUrl(guest, guest.getURL());
+        if (!guest || !url || movedHostAddress(url, where) === url) {
+          continue;
+        }
+        if (
+          noteGuestMoved(guest, (address) => movedHostAddress(address, where))
+        ) {
+          sendLoadsWhereMoved(guest);
+        }
+        void hasUnsavedInput(guest).then((isUnsaved) => {
+          if (!isUnsaved && !guest.isDestroyed()) {
+            loadWhereMoved(guest, guest.getURL());
+          }
+        });
+      }
+    },
     bindHost,
     whenNoHost: (open) => {
       openHost = open;
+    },
+    whenAgentPageOpens: (placeOf) => {
+      agentPopupPlace = placeOf;
     },
     whenHiddenPageChanges: (changed) => {
       hiddenPageChanged = changed;
     },
     browser,
+    loadPage: async (targetId, url) => {
+      await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
+        byAgent: false,
+      });
+    },
+    browserOverLink,
+    targetIds: () => [...entries.keys()],
+    guestsUp: () =>
+      [...entries.values()].flatMap((entry) =>
+        entry.phase === "live" && !entry.spare ? [entry.targetId] : [],
+      ),
+    onGuestsChanged: (changed) => {
+      guestsChanged.add(changed);
+      return () => {
+        guestsChanged.delete(changed);
+      };
+    },
+    onTargetDestroyed,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {
@@ -2900,6 +3670,12 @@ function createBrowserViewManager(): BrowserViewManager {
         const entry = entries.get(target);
         return entry !== undefined && isUsed(entry);
       }),
+    isPageUsedByPerson: (target) => {
+      const guestId = entries.get(target)?.webContents?.id;
+      return (
+        guestId !== undefined && guests.get(guestId)?.usedByPerson === true
+      );
+    },
     askBeforeClosingPages: async (closing) => {
       const asked = [...entries.values()].filter(
         (entry) =>
@@ -2956,12 +3732,21 @@ function createBrowserViewManager(): BrowserViewManager {
         : null;
     },
     placePopup: (targetId, bounds) => {
-      const view = entries.get(targetId)?.popupView;
-      if (view && !view.webContents.isDestroyed()) {
-        placePopupView(view, bounds);
-        popupOverlays
-          .get(targetId)
-          ?.place(view.getVisible() ? view.getBounds() : null);
+      const entry = entries.get(targetId);
+      if (entry?.popupView) {
+        entry.popupSlot = bounds;
+        settlePopup(entry);
+      }
+    },
+    movePopupKeyboard: (targetId, intoPage) => {
+      const entry = entries.get(targetId);
+      const page = entry?.webContents;
+      const window = entry && windowOfEntry(entry);
+      if (!entry?.popupView || !page || page.isDestroyed() || !window) {
+        return;
+      }
+      if (entry.shown || !intoPage) {
+        movePopupKeyboard(page, window, intoPage);
       }
     },
     overlayPopup: (targetId, look, onDismiss) => {
@@ -3058,6 +3843,10 @@ function createBrowserViewManager(): BrowserViewManager {
           } else {
             entry.parkedAt = Date.now();
             keysForWindow.letGo(targetId);
+            // As the pool does for a `<webview>` it parks.
+            if (entry.popupView && entry.webContents && isInFullScreen(entry)) {
+              leavePopupFullScreen(entry.webContents);
+            }
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,
@@ -3070,6 +3859,12 @@ function createBrowserViewManager(): BrowserViewManager {
           if (entry.webContents && !entry.spare) {
             selectExtensionTab(entry.webContents);
           }
+          if (entry.webContents && !entry.webContents.isDestroyed()) {
+            soundShown(entry.webContents);
+          }
+        }
+        if (changed && entry.webContents) {
+          pageShownChanged(entry.webContents, shown);
         }
         // Another window showing this tab says so only while this one shows it.
         if (changed) {
@@ -3107,7 +3902,7 @@ function createBrowserViewManager(): BrowserViewManager {
     allowSound: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {
-        allowSoundForPerson(guest);
+        allowSoundOnceShown(guest, entries.get(targetId)?.shown === true);
       }
     },
     setSoundMutedByPerson: (targetIds, muted) => {
@@ -3176,9 +3971,16 @@ function createBrowserViewManager(): BrowserViewManager {
         }),
       );
       keptSessionStorage.forgetOrigins(isForgotten);
-      await keptSessionStorage.writeNow(sessionStorageToSave());
+      const kept = sessionStorageToSave();
+      await (kept
+        ? keptSessionStorage.writeNow(kept)
+        : keptSessionStorage.rewriteSaved());
     },
     closePagesForQuit: async () => {
+      // A window still up asks for its page again as it goes.
+      for (const { id } of liveHosts) {
+        closingHosts.add(id);
+      }
       // A popup left in a window of its own has no entry, and closes too.
       const popupWindows = [...guests.records()].flatMap((record) =>
         record.role === "popup" &&
@@ -3260,7 +4062,7 @@ function recordHistory(entry: BrowserEntry, guest: WebContents): TabRecorder {
     try {
       recorder ??= createTabRecorder({
         actorSince: (startedAt) =>
-          (lastBrowserAgentActivity(targetId) ?? Number.NEGATIVE_INFINITY) >=
+          (lastAgentWork(targetId) ?? Number.NEGATIVE_INFINITY) >=
           startedAt - AGENT_NAVIGATION_TAIL_MS
             ? "agent"
             : "user",
@@ -3376,6 +4178,27 @@ function markNavigated(entry: BrowserEntry, url: string) {
 function notifyEntriesChanged() {
   publisher.publish("browser.targets-changed", null);
   noteLoad();
+  tellGuestsChanged();
+}
+
+/**
+ * The commands an agent sends that change what the guests' reads say
+ * (`browserStateOf`) before any event main hears says so.
+ */
+const NAVIGATIONS: ReadonlySet<string> = new Set([
+  "Page.navigate",
+  "Page.navigateToHistoryEntry",
+  "Page.reload",
+]);
+
+/** What `onGuestsChanged` calls. */
+const guestsChanged = new Set<() => void>();
+
+/** Tells each `onGuestsChanged` listener that what the guests answer may have changed. */
+function tellGuestsChanged() {
+  for (const changed of guestsChanged) {
+    changed();
+  }
 }
 
 /**

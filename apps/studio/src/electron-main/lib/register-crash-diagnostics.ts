@@ -1,10 +1,13 @@
 import { isExpectedNetworkError } from "@instrument-org/shared";
 import {
+  createFaultGate,
+  type FaultGate,
+} from "@instrument-org/shared/fault-gate";
+import {
   type ExceptionEvent,
   ExceptionEventSchema,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,9 +17,11 @@ import {
   buildMainExceptionEvent,
   recordExceptionEvent,
 } from "./capture-server-exception";
+import { isAppWindow } from "../browser-view/guest-registry";
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
 import { gpuExitCause, isSessionGone, watchGpuDrawing } from "./gpu-drawing";
+import { HOST_SERVICE_NAME, takeEndByApp } from "./process-ends-by-app";
 import { describeGpuStatus } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
@@ -31,7 +36,7 @@ import {
   type MinidumpFacts,
   readMinidump,
 } from "./minidump";
-import { createRepeatLimiter } from "./repeat-limiter";
+import { keyringAnswered } from "./key-file";
 import {
   asWindowRenderer,
   createWindowCrashDiagnosis,
@@ -51,6 +56,18 @@ const MAX_CRASH_RECORD_BYTES = 2_000_000;
 // itself throw and Node would promote that into another uncaught exception,
 // re-entering the handler that is mid-write.
 let isWritingCrashRecord = false;
+
+/** How the last session ended being put among the waiting problems. */
+let endedSession: Promise<void> = Promise.resolve();
+
+/**
+ * Settles, never failing, once how the last session ended is among the
+ * waiting problems or was found to be none, so a send of those after it has
+ * a crash of the last session to send.
+ */
+export function endedSessionRecorded(): Promise<void> {
+  return endedSession;
+}
 
 /**
  * Write down the ways a process can die, from the one process still running.
@@ -118,15 +135,14 @@ export function registerCrashDiagnostics(app: Electron.App) {
     exit.unclean && !neverOpened(exit.previousPid, launches, context);
   // Once the keyring has answered, because the report is redacted with the
   // accounts signed in, and the stores naming them read as empty until then.
-  // Imported once ready, since problem reports read the workspace, which loads
-  // after the first window.
-  void app
+  // Problem reports load only then too, since they read the workspace, which
+  // loads after the first window.
+  endedSession = app
     .whenReady()
     .then(async () => {
-      const { keyringAnswered } = await import("./key-file");
       await keyringAnswered;
       const { recordEndedSession } = await import("./problem-reports");
-      recordEndedSession({
+      await recordEndedSession({
         crashRecord,
         dumps,
         endedAt,
@@ -140,7 +156,12 @@ export function registerCrashDiagnostics(app: Electron.App) {
       log.error("Could not record how the last session ended", error);
     });
 
-  const gate = createFaultGate();
+  const gate = createFaultGate({
+    onBrokenStream: stopConsoleLogging,
+    warn: (...args) => {
+      log.warn(...args);
+    },
+  });
   // The event the monitor built for the throw the listener is about to get,
   // none when the gate held it back.
   let monitored:
@@ -158,7 +179,8 @@ export function registerCrashDiagnostics(app: Electron.App) {
         return;
       }
       monitored = { error, event: undefined };
-      const event = gate.admit(
+      const event = admitted(
+        gate,
         buildMainExceptionEvent(error, { handled: false, mechanism: origin }),
       );
       monitored.event = event;
@@ -195,7 +217,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
     }
     if (
       !webContents.isDestroyed() &&
-      webContents.getType() === "window" &&
+      isAppWindow(webContents) &&
       WINDOW_CRASH_REASONS.has(details.reason)
     ) {
       diagnoseWindowCrash(details, identifyWebContents(webContents));
@@ -218,27 +240,34 @@ export function registerCrashDiagnostics(app: Electron.App) {
   });
 
   app.on("child-process-gone", (_event, details) => {
+    const byApp = details.name !== undefined && takeEndByApp(details.name);
     if (details.reason === "clean-exit") {
       return;
     }
     const name = details.name ?? details.serviceName ?? "unknown";
     const cause = details.type === "GPU" ? gpuExitCause(details) : undefined;
     const line = `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}${cause ? ` (${cause})` : ""}`;
-    // A logout, which the app quits on (`unattended-quit.ts`), and not a fault.
-    if (isSessionGone(details)) {
+    // A logout, which the app quits on (`unattended-quit.ts`), and not a
+    // fault, or a process the app ended itself, which says why where it does.
+    if (byApp || isSessionGone(details)) {
       log.info(line);
       return;
     }
+    // The rest of the host's name is the workspace's local id, made from the
+    // person's name for it, and its run, and the same crash is one in any.
+    const reportedName = name.startsWith(`${HOST_SERVICE_NAME} `)
+      ? HOST_SERVICE_NAME
+      : name;
     logProcessGone(gate, details, line, {
       data: {
         ...(cause && { cause }),
         exitCode: details.exitCode,
-        name,
+        name: reportedName,
         reason: details.reason,
         type: details.type,
       },
       type: "ChildProcessGone",
-      value: `The ${name} ${details.type} process ended: ${cause ?? details.reason}`,
+      value: `The ${reportedName} ${details.type} process ended: ${cause ?? details.reason}`,
     });
   });
 
@@ -268,7 +297,9 @@ function watchUnresponsive(gate: FaultGate, contents: Electron.WebContents) {
     hung = false;
   });
   contents.on("unresponsive", () => {
-    if (hung) {
+    // Asked as it hangs: a page's popup is known for one only once it is
+    // being made.
+    if (hung || !isAppWindow(contents)) {
       return;
     }
     hung = true;
@@ -283,7 +314,8 @@ function watchUnresponsive(gate: FaultGate, contents: Electron.WebContents) {
           ? `RendererUnresponsive: ${value} (no JavaScript stack)`
           : `RendererUnresponsive: ${value}\n${stack}`;
       gate.handle(error, () => {
-        const event = gate.admit(
+        const event = admitted(
+          gate,
           buildMainExceptionEvent(error, {
             data: {
               stackMs: Date.now() - startedAt,
@@ -324,115 +356,17 @@ async function readCallStack(
   }
 }
 
-/** How long the limits below count over. */
-const FAULT_INTERVAL_MS = 60_000;
-
-/** How often one problem, by fingerprint, is recorded per interval. */
-const RECORDS_PER_FAULT = 5;
-
-/** How many records of any problem are made per interval. */
-const RECORDS_PER_INTERVAL = 30;
-
-// A failed write to a stream: stdout or stderr gone (EPIPE), a terminal that
-// closed under a running process (EIO), a descriptor no longer open (EBADF),
-// a full disk (ENOSPC).
-const WRITE_FAILURE_CODES = new Set(["EBADF", "EIO", "ENOSPC", "EPIPE"]);
-const BROKEN_STREAM_CODES = new Set(["EBADF", "EIO", "EPIPE"]);
-
-function writeFailureCode(error: unknown): string | undefined {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    "syscall" in error &&
-    error.syscall === "write" &&
-    typeof error.code === "string" &&
-    WRITE_FAILURE_CODES.has(error.code)
-  ) {
-    return error.code;
-  }
-  return undefined;
-}
-
-type FaultGate = ReturnType<typeof createFaultGate>;
-
 /**
- * What stands between an error and its report: the reentrancy guard, the
- * write-failure check, and the repeat limits. One per registration.
+ * The event to record, or none when its problem has been recorded enough for
+ * now (`FaultGate.admit`). The first one through after a quiet spell counts
+ * the ones held back.
  */
-function createFaultGate() {
-  // Set for the whole of a report, and inherited by every timer, tick and
-  // promise the report starts, so an error any of them raises is known to
-  // come from reporting. Node delivers an uncaught throw and a rejection in
-  // the async context of the code that raised it.
-  const reporting = new AsyncLocalStorage<true>();
-  const sameFault = createRepeatLimiter({
-    intervalMs: FAULT_INTERVAL_MS,
-    limit: RECORDS_PER_FAULT,
-  });
-  const anyFault = createRepeatLimiter({
-    intervalMs: FAULT_INTERVAL_MS,
-    limit: RECORDS_PER_INTERVAL,
-  });
-  let raisedWhileReporting = 0;
-  let writeFailures = 0;
-
-  /** Run `report` for `error`, unless reporting or the environment raised it. */
-  const handle = (error: unknown, report: () => void) => {
-    try {
-      if (reporting.getStore()) {
-        raisedWhileReporting += 1;
-        if (raisedWhileReporting === 1) {
-          reporting.run(true, () => {
-            log.warn(
-              "Reporting an error raised another; it and any more like it are left out",
-              error,
-            );
-          });
-        }
-        return;
-      }
-      const code = writeFailureCode(error);
-      if (code) {
-        if (BROKEN_STREAM_CODES.has(code)) {
-          stopConsoleLogging();
-        }
-        writeFailures += 1;
-        if (writeFailures === 1) {
-          reporting.run(true, () => {
-            log.warn(`A write failed with ${code}; later ones are left out`);
-          });
-        }
-        return;
-      }
-      reporting.run(true, report);
-    } catch {
-      // An `uncaughtException` listener that throws ends the process, which
-      // is worse than losing one report.
-    }
-  };
-
-  /**
-   * The event to record, or none when its problem has been recorded enough
-   * for now. The first one through after a quiet spell counts the ones held
-   * back.
-   */
-  const admit = (event: ExceptionEvent): ExceptionEvent | undefined => {
-    const now = Date.now();
-    const same = sameFault(event.fingerprint, now);
-    if (!same.allowed) {
-      return undefined;
-    }
-    const any = anyFault("", now);
-    if (!any.allowed) {
-      return undefined;
-    }
-    return same.suppressed > 0
-      ? { ...event, count: event.count + same.suppressed }
-      : event;
-  };
-
-  return { admit, handle };
+function admitted(
+  gate: FaultGate,
+  event: ExceptionEvent,
+): ExceptionEvent | undefined {
+  const admission = gate.admit(event.fingerprint);
+  return admission && { ...event, count: event.count + admission.heldBack };
 }
 
 // SIGTERM is how a quit, and a dev relaunch, ends every child process, so a
@@ -521,13 +455,13 @@ function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
         );
         if (event) {
           void import("./problem-reports")
-            .then(({ recordWindowCrash }) => {
+            .then(({ recordWindowCrash }) =>
               recordWindowCrash({
                 dump: facts.dump && asWindowRenderer(facts.dump),
                 event,
                 reason: details.reason,
-              });
-            })
+              }),
+            )
             .catch((error: unknown) => {
               log.error("Could not put a window crash in Help", error);
             });
@@ -564,7 +498,8 @@ function logProcessGone(
       level: "fatal",
       mechanism: "process-gone",
     });
-    const event = gate.admit(
+    const event = admitted(
+      gate,
       gone.fingerprint ? { ...built, fingerprint: gone.fingerprint } : built,
     );
     if (event) {
@@ -601,9 +536,7 @@ function recordGpuFallback(app: Electron.App, gate: FaultGate) {
       });
       recordExceptionEvent(event);
       void import("./problem-reports")
-        .then(({ recordSlowdown }) => {
-          recordSlowdown(event);
-        })
+        .then(({ recordSlowdown }) => recordSlowdown(event))
         .catch((importError: unknown) => {
           log.error("Could not put a slowdown in Help", importError);
         });
@@ -1046,7 +979,8 @@ function reportProcessError(
     log.warn(`${origin} from a network failure`, error);
     return;
   }
-  const event = gate.admit(
+  const event = admitted(
+    gate,
     buildMainExceptionEvent(error, { handled: false, mechanism: origin }),
   );
   if (event) {

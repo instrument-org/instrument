@@ -1,5 +1,5 @@
 import { showConnectToast } from "@/client/lib/connect-toast";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { type SignInAccountType } from "@/shared/notices";
 
 import {

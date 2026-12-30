@@ -18,12 +18,12 @@ import os from "node:os";
 import path from "node:path";
 import { dedent } from "radashi";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type LayoutTab } from "../schemas/group-layout";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type ChatId } from "../schemas/chat-id";
-import { type WorkspaceConfig } from "../types";
+import { type ModelAccess } from "./model-access/model-access";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import { TypedError } from "./errors";
 import { withoutInlineThinking } from "./without-inline-thinking";
@@ -34,6 +34,7 @@ import {
 import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
+import { report } from "./reporter";
 
 /**
  * Where an answer past the words it was asked to keep to is cut. A title a
@@ -106,7 +107,7 @@ export function generateTitleFromUserMessage({
   rejected,
   reply,
   chatId,
-  workspaceConfig,
+  models,
 }: {
   /**
    * The name the agent already gave the work, which the call keeps unless the
@@ -135,7 +136,7 @@ export function generateTitleFromUserMessage({
   reply?: string;
   /** The chat being named, which its record of model requests files the call under. */
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
+  models: ModelAccess;
 }) {
   return ResultAsync.fromPromise(
     (async () => {
@@ -170,12 +171,12 @@ export function generateTitleFromUserMessage({
       const userMessage = sections.join("\n\n");
 
       const aiSDKModelResult = await fetchAISDKModel({
-        captureException: workspaceConfig.captureException,
-        configs: workspaceConfig.getAIProviderConfigs(),
-        modelCache: workspaceConfig.modelCache,
-        modelRoutes: workspaceConfig.modelRoutes,
+        captureException: report,
+        configs: models.getAIProviderConfigs(),
+        modelCache: models.modelCache,
+        modelRoutes: models.modelRoutes,
         modelURI: model.uri,
-        workspaceServerURL: getWorkspaceServerURL(),
+        gatewayFetch: aiGatewayFetch,
       });
 
       if (!aiSDKModelResult.ok) {
@@ -210,7 +211,7 @@ export function generateTitleFromUserMessage({
         }),
         telemetry: activityTelemetry({
           connection: connectionFor(
-            workspaceConfig.getAIProviderConfigs(),
+            models.getAIProviderConfigs(),
             model.params.providerConfigId,
           ),
           purpose: "chat-title",
@@ -305,7 +306,7 @@ export function generateTitleFromUserMessage({
     ) {
       return;
     }
-    workspaceConfig.captureException(originalError);
+    report(originalError);
   });
 }
 

@@ -7,6 +7,7 @@ import { cn } from "@/client/lib/utils";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
+import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
@@ -46,23 +47,80 @@ const TOGGLE_ROW_CLASS =
 // The brand's tint is rebuilt light and soft from its hue since no token of
 // the scale sits there.
 const TONES = {
-  chat: { fade: "from-muted to-muted/0", fill: "bg-muted" },
+  chat: {
+    fade: "from-gray-200 to-gray-200/0 dark:from-gray-800 dark:to-gray-800/0",
+    fill: "bg-gray-200 dark:bg-gray-800",
+  },
   you: {
     fade: "from-[oklch(from_var(--color-brand-500)_0.85_0.05_h)] to-[oklch(from_var(--color-brand-500)_0.85_0.05_h/0)] dark:from-[oklch(from_var(--color-brand-500)_0.36_0.06_h)] dark:to-[oklch(from_var(--color-brand-500)_0.36_0.06_h/0)]",
     fill: "bg-[oklch(from_var(--color-brand-500)_0.85_0.05_h)] dark:bg-[oklch(from_var(--color-brand-500)_0.36_0.06_h)]",
   },
 };
 
+/**
+ * What a message the agent has not read offers beside it: Undo send, which
+ * takes it back into the reply box, and Stop and send, which ends the step it
+ * waits on. Nothing when it offers neither.
+ */
+export function WaitingMessageButtons({
+  onSendNow,
+  onUndoSend,
+}: {
+  onSendNow?: () => void;
+  onUndoSend?: () => void;
+}) {
+  return (
+    <>
+      {onUndoSend && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              aria-label="Undo send"
+              className={SHARED.messageFooterButton}
+              onClick={onUndoSend}
+              type="button"
+            >
+              <ArrowUUpLeftIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Undo send</TooltipContent>
+        </Tooltip>
+      )}
+      {onSendNow && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              aria-label="Stop and send"
+              className={SHARED.messageFooterButton}
+              onClick={onSendNow}
+              type="button"
+            >
+              <ArrowUpIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Stop and send</TooltipContent>
+        </Tooltip>
+      )}
+    </>
+  );
+}
+
 export const UserMessage = memo(function UserMessage({
+  isOverMessage = false,
   isQueued = false,
   onEdit,
+  onSendNow,
   onUndoSend,
   part,
 }: {
+  /** Another message of its stack stands right under it. */
+  isOverMessage?: boolean;
   /** The agent has yet to read it. */
   isQueued?: boolean;
   /** Opens the message for editing; none where it can't be edited. */
   onEdit?: () => void;
+  /** Stops the step the message waits on and sends it; only while it is queued. */
+  onSendNow?: () => void;
   /** Takes the message back into the reply box; only while it is queued. */
   onUndoSend?: () => void;
   part: SessionMessagePart.TextPart;
@@ -70,8 +128,10 @@ export const UserMessage = memo(function UserMessage({
   return (
     <div className="group flex w-full flex-col items-end">
       <MessageBubble
+        isOverMessage={isOverMessage}
         isQueued={isQueued}
         onEdit={onEdit}
+        onSendNow={onSendNow}
         onUndoSend={onUndoSend}
         text={part.text}
         tone="you"
@@ -92,15 +152,20 @@ export const UserMessage = memo(function UserMessage({
  * composer, and a long message clips with Show more.
  */
 export function MessageBubble({
+  isOverMessage = false,
   isQueued = false,
   onEdit,
+  onSendNow,
   onUndoSend,
   text: messageText,
   tone,
 }: {
+  /** Another message of its stack stands right under it, so its last corner is round. */
+  isOverMessage?: boolean;
   /** Faded until the agent reads it, and brightens as it does. */
   isQueued?: boolean;
   onEdit?: () => void;
+  onSendNow?: () => void;
   onUndoSend?: () => void;
   text: string;
   tone: keyof typeof TONES;
@@ -158,7 +223,7 @@ export function MessageBubble({
   return (
     <>
       {/* The bubble's row, full width so the bubble's share is of the column,
-          with Copy in the room beside it, showing while the pointer is on the
+          with its buttons in the room beside it, showing while the pointer is on the
           row and holding its place either way, so the bubble never moves. */}
       <div className="group/bubble-row flex w-full items-end justify-end gap-1">
         <div className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
@@ -177,34 +242,26 @@ export function MessageBubble({
               <TooltipContent>Edit message</TooltipContent>
             </Tooltip>
           )}
-          {onUndoSend && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label="Undo send"
-                  className={SHARED.messageFooterButton}
-                  onClick={onUndoSend}
-                  type="button"
-                >
-                  <ArrowUUpLeftIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Undo send</TooltipContent>
-            </Tooltip>
-          )}
-          <CopyButton
-            className={SHARED.messageFooterButton}
-            data-copy-message=""
-            iconSize={MESSAGE_FOOTER_ICON_SIZE}
-            label="Copy message"
-            onCopy={handleCopy}
-            tooltip="Copy message"
+          <WaitingMessageButtons
+            onSendNow={onSendNow}
+            onUndoSend={onUndoSend}
           />
+          {!isQueued && (
+            <CopyButton
+              className={SHARED.messageFooterButton}
+              data-copy-message=""
+              iconSize={MESSAGE_FOOTER_ICON_SIZE}
+              label="Copy message"
+              onCopy={handleCopy}
+              tooltip="Copy message"
+            />
+          )}
         </div>
         <div
           className={cn(
-            "relative max-w-[80%] rounded-2xl rounded-br-md px-3.5 py-2 text-foreground transition-opacity",
+            "relative max-w-[80%] rounded-2xl px-3.5 py-2 text-foreground transition-opacity",
             TONES[tone].fill,
+            !isOverMessage && "rounded-br-md",
             isQueued && "opacity-60",
           )}
         >

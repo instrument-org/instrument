@@ -1,38 +1,18 @@
+import { type WorkspaceAppsConfig } from "../../../types";
 import { TOOL_NAMES } from "../../../tools/name";
-import {
-  type OAuthClientProvider,
-  UnauthorizedError,
-} from "@modelcontextprotocol/sdk/client/auth.js";
+import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 
-import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
 import { credentialOrigin } from "../origin-bound";
 import { webInsteadUrl } from "../site";
 import { signInAgain } from "../../../model-text/commands/app-ways-model-text";
 import {
-  type AuthorizationWhy,
   createMcpOAuthProvider,
   mcpSignInClient,
   type McpOAuthStore,
+  storeForRefresh,
 } from "./oauth-provider";
-
-/**
- * What a command meets when an MCP app's sign-in is gone and only the user can
- * give it again: its message says how, and where to go when that sign-in will
- * not take.
- */
-export class SignInAgainError extends UnauthorizedError {
-  constructor(
-    message: string,
-    /** What left the app without a sign-in it can use. */
-    readonly why: Exclude<
-      AuthorizationWhy,
-      "refresh-unanswered"
-    > = "no-sign-in",
-  ) {
-    super(message);
-  }
-}
+import { SignInAgainError } from "./sign-in-again-error";
 
 /**
  * What a command meets when the stored sign-in's refresh failed without the
@@ -41,6 +21,9 @@ export class SignInAgainError extends UnauthorizedError {
  */
 class RefreshFailedError extends Error {}
 
+/** The loopback address a command's provider gives, which no browser is ever sent to. */
+const NOWHERE = "http://127.0.0.1/";
+
 /**
  * The OAuth provider an `app` command uses to reach an OAuth MCP app. It reads
  * (and lets the SDK refresh) tokens the interactive sign-in obtained; it
@@ -48,28 +31,28 @@ class RefreshFailedError extends Error {}
  * `redirectToAuthorization` throws, which surfaces as an unauthorized error
  * that tells the agent to ask the user to sign in again.
  *
- * It never finishes an authorization either, so the PKCE state and verifier
- * the SDK writes on the way to that throw stay with this provider rather than
- * in the store's slot for the app, where a sign-in the user has open keeps
- * the verifier its callback needs.
+ * It never finishes an authorization either, so nowhere has to be listening
+ * at the address it gives (`NOWHERE`). The tokens it saves are a refresh's,
+ * kept only over the ones the refresh spent.
  *
  * Undefined for non-OAuth apps and when no OAuth store is configured
  * (headless and test contexts); callers treat the latter as "sign-in is not
  * available here".
  */
 export function mcpAuthProviderForCommand(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
   slug: string,
   manifest: McpAppManifest,
 ): OAuthClientProvider | undefined {
   if (manifest.auth.kind !== "oauth") {
     return undefined;
   }
-  const oauth = getWorkspaceConfig().apps.oauth;
+  const oauth = apps.oauth;
   if (!oauth) {
     return undefined;
   }
-  const signIn = mcpSignInClient({
-    loopbackRedirectUrl: oauth.redirectUrl(),
+  const { relayedToPort: _port, ...signIn } = mcpSignInClient({
+    loopbackRedirectUrl: NOWHERE,
     relayRedirectUrl: oauth.relayRedirectUrl,
     relayTokenUrl: oauth.relayTokenUrl,
     serverUrl: manifest.url,
@@ -90,29 +73,18 @@ export function mcpAuthProviderForCommand(
     origin: credentialOrigin(manifest),
     scope: manifest.auth.scope ?? signIn.scope,
     slug,
-    store: withOwnTransient(oauth.store),
+    store: forCommand(oauth.store),
   });
 }
 
-/** The store, with PKCE material kept in memory for one provider alone. */
-function withOwnTransient(store: McpOAuthStore): McpOAuthStore {
-  const own: { state?: string; verifier?: string } = {};
+/**
+ * The store as one command's provider has it: tokens saved only over the
+ * ones it last read (`storeForRefresh`), and a client the SDK registers on
+ * its way to `openAuthorization` dropped, since no sign-in finishes with it.
+ */
+function forCommand(store: McpOAuthStore): McpOAuthStore {
   return {
-    ...store,
-    clearTransient: () => {
-      delete own.state;
-      delete own.verifier;
-      return Promise.resolve();
-    },
-    getCodeVerifier: () => Promise.resolve(own.verifier),
-    getState: () => Promise.resolve(own.state),
-    saveCodeVerifier: (_slug, verifier) => {
-      own.verifier = verifier;
-      return Promise.resolve();
-    },
-    saveState: (_slug, state) => {
-      own.state = state;
-      return Promise.resolve();
-    },
+    ...storeForRefresh(store),
+    saveClientInformation: () => Promise.resolve(),
   };
 }

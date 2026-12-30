@@ -52,7 +52,7 @@ const box = (selector: string) => {
 };
 
 const menuBox = () => box('[data-slot="dropdown-menu-content"]');
-const plusBox = () => box('[aria-label="Add to this prompt"]');
+const plusBox = () => box('[aria-label="Add to this message"]');
 
 // floating-ui rounds what it places onto the device pixel grid, so a number
 // asked for lands within half a device px of it. Anything the
@@ -130,7 +130,7 @@ describe("a chat's plus", () => {
   }
 
   const open = () =>
-    userEvent.click(page.getByRole("button", { name: "Add to this prompt" }));
+    userEvent.click(page.getByRole("button", { name: "Add to this message" }));
 
   it("lists what it opens beside the chat, then attaching, then the apps and skills behind rows", async () => {
     const onOpenWeb = vi.fn();

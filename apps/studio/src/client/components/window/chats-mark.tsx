@@ -4,7 +4,6 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { rpcClient } from "@/client/rpc/client";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ChatsCircleIcon } from "@phosphor-icons/react/ChatsCircle";
 import { useQuery } from "@tanstack/react-query";
@@ -16,14 +15,12 @@ import { type OpenAddress } from "./bookmark-menu";
 import { useChatActionsFor } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
 import { chatListOptions } from "./chat-list-query";
-import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
 import { ChatRow } from "./chat-row";
 import { showChatsInPanel } from "./chats-ask";
 import { byLastUserMessage, type Chat } from "./chats";
 import { useShowChatGroup } from "./chat-group";
 import { useDeleteChat } from "./delete-chat";
 import { pressShortcut } from "./drag/press-bookmark";
-import { ScreenMark } from "./screen-mark";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { useSetChatProject } from "./use-set-chat-project";
@@ -112,7 +109,7 @@ export function ChatsMark({ open }: { open: OpenAddress }) {
   );
 }
 
-/** One chat of the menu: the chat list's row at one line, with no controls, led by the chat's mark. */
+/** One chat of the menu: the chat list's row at one line, with no controls. */
 export function RecentChatRow({
   chat,
   density = "one",
@@ -160,24 +157,6 @@ export function RecentChatRow({
       isOpen={false}
       isPlain
       isProjectShown={isProjectShown}
-      mark={
-        <ChatMarkIcon
-          isUnread={chat.unread}
-          isWorking={isAtWork(chat)}
-          icon={
-            <span className="grid h-3.5 w-4 shrink-0 place-items-center [&_svg]:size-3.5">
-              {chatStateIcon(chat) ?? (
-                <ScreenMark
-                  appsBySlug={appsBySlug}
-                  chatId={undefined}
-                  chatTitles={NO_TITLES}
-                  href={chatHref(chat.id)}
-                />
-              )}
-            </span>
-          }
-        />
-      }
       now={now}
       onDelete={onDelete}
       onNewProject={(name) => {
@@ -193,6 +172,3 @@ export function RecentChatRow({
     />
   );
 }
-
-/** The menu's marks name no chat: a chat's mark is the same whatever its title. */
-const NO_TITLES = new Map<ChatId, string>();

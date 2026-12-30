@@ -191,7 +191,10 @@ export function useFinderFileActions({
       return;
     }
     try {
-      await rpcClient.files.copyToClipboard.call({ paths: hostPaths });
+      await rpcClient.files.copyToClipboard.call({
+        isCut: true,
+        paths: hostPaths,
+      });
       store.set(filesCutAtom, hostPaths);
       focusBrowser();
     } catch (error) {

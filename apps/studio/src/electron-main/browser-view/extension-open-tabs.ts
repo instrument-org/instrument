@@ -1,6 +1,7 @@
-import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
 import type { WebContents, WebFrameMain } from "electron";
 import { z } from "zod";
+
+import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 
 import { guests } from "./guest-registry";
 import { log } from "./log";
@@ -172,7 +173,7 @@ async function frameHasUnsavedInput(frame: WebFrameMain): Promise<boolean> {
 }
 
 /** Whether any frame of a tab's page has input a reload would lose. */
-async function hasUnsavedInput(contents: WebContents): Promise<boolean> {
+export async function hasUnsavedInput(contents: WebContents): Promise<boolean> {
   const answers = await Promise.all(
     contents.mainFrame.framesInSubtree.map(frameHasUnsavedInput),
   );
@@ -216,9 +217,7 @@ export async function reloadOpenTabsFor(extension: {
         {
           agentCommandAt: entry.lastAgentCommandAt,
           capturing: isCapturing(contents),
-          driven: await isDrivenByWorkingAgent(entry.targetId).catch(
-            () => true,
-          ),
+          driven: isAgentAtWorkIn(entry.targetId),
           fullScreen: record.htmlFullScreen,
           playing: contents.isCurrentlyAudible(),
           url: contents.getURL(),

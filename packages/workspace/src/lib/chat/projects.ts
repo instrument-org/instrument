@@ -11,12 +11,21 @@ import {
   instructionsFileIn,
   readInstructionsFile,
 } from "../instructions-file";
+import { realHostPath } from "../host-path";
 import { pathIsWithin } from "../path-is-within";
+import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
+import { forgetMovesAhead, noteMovesAhead } from "../rewrite-stored-paths";
 import { replaceTextFile } from "../rewrite-file";
-import { type SyncedStore } from "../synced-store/synced-store";
+import {
+  type SyncedStore,
+  SyncedStoreBehindError,
+} from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { tellApp } from "../agent-news";
+import { report } from "../reporter";
+import { movedProjectFolders } from "./moved-project-folders";
 import {
   parseProjectFile,
   PROJECT_FILE_NAME,
@@ -24,7 +33,11 @@ import {
   PROJECTS_FOLDER_NAME,
   toTheSecond,
 } from "./project-file";
-import { readProjectFolders, setProjectFolders } from "./project-folders-file";
+import {
+  readProjectFolders,
+  rewriteProjectFolderPaths,
+  setProjectFolders,
+} from "./project-folders-file";
 import {
   type ProjectRecord,
   projectRecords,
@@ -32,7 +45,7 @@ import {
   writeProjectRecords,
 } from "./project-records";
 
-/** How every project's id starts, a 1.x project's included, which the migration keeps. */
+/** How every project's id starts, that of one made from a 1.x project included. */
 const PROJECT_ID_PREFIX = "prj_";
 
 /** Crockford's base 32, which a ULID is written in. */
@@ -202,8 +215,12 @@ export async function createProject(
  * under its own id, retired, with `legacyId` naming the project, as its
  * record does, so a chat filed under it reads as that project and no menu
  * offers it twice.
+ *
+ * A folder moved outside the app, as in Finder, is followed first
+ * (`followMovedFolders`).
  */
 export async function listProjects(): Promise<ListedProject[]> {
+  await followMovedFolders();
   const store = await projectsStore();
   const projects = await namedProjects(store);
   const aliases = [...projectAliases(projectRecords(store))].flatMap(
@@ -326,7 +343,7 @@ type NamedRecord = ProjectRecord & { name: string };
 
 /** Every project with a name, in list order, each with its instructions and other folders. */
 async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const folders = await readProjectFolders();
   const projects = await Promise.all(
     [...projectRecords(store)].flatMap(([id, record]) => {
@@ -348,7 +365,7 @@ async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
  * follows, read without opening any project's files.
  */
 export async function projectPrimaryFolders(): Promise<Map<string, string>> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const [store, folders] = await Promise.all([
     projectsStore(),
     readProjectFolders(),
@@ -504,7 +521,7 @@ export function projectName(raw: string): string {
  * Instrument folder in their home folder.
  */
 export function projectsDir(): AbsolutePath {
-  const { outputDir, rootDir } = getWorkspaceConfig();
+  const { outputDir, rootDir } = workspacePlaces();
   return AbsolutePathSchema.parse(
     path.join(outputDir ?? rootDir, PROJECTS_FOLDER_NAME),
   );
@@ -655,7 +672,7 @@ async function createProjectNow(
     name: string;
   },
 ): Promise<MadeProject> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const wanted = checkedProjectName(name);
   const instructions = asked?.trim();
   await store.caughtUp();
@@ -921,7 +938,7 @@ async function updateProjectNow(
   change: ProjectChange,
 ): Promise<{ head: string | undefined; id: string } | undefined> {
   await store.caughtUp();
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir, workspaceMachineDir } = workspacePlaces();
   const records = projectRecords(store);
   const projectId = projectAliases(records).get(asked) ?? asked;
   const record = records.get(projectId);
@@ -983,6 +1000,16 @@ async function updateProjectNow(
       ? undefined
       : await moveDefaultFolder(madeIn, record.name, name);
   if (moved) {
+    // Before anything else can be asked of the folder: a rule closing one
+    // inside it holds only at the path it names.
+    const areRulesWritten = await movePermissionPaths([moved]).then(
+      () => true,
+      (error: unknown) => {
+        report(error);
+        return false;
+      },
+    );
+    tellApp({ ...moved, type: "projectFolderMoved" });
     primary = moved.to;
     if (home === undefined) {
       hints = hintsOf(moved.to);
@@ -994,6 +1021,9 @@ async function updateProjectNow(
       if (folders.length > 0) {
         await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
       }
+    }
+    if (areRulesWritten) {
+      logProblems(forgetMovesAhead(workspaceMachineDir, [moved]));
     }
   }
   const nextRetired = change.retired ?? record.retired;
@@ -1037,6 +1067,124 @@ async function updateProjectNow(
 }
 
 /**
+ * Keeps each project, retired ones included, on its folders on this computer
+ * after moves, made in Files or outside the app, `where` answering where a
+ * path is now.
+ *
+ * A folder in the workspace is every computer's, so its record's `home`
+ * follows it, and goes once the folder leaves the workspace. One that comes
+ * into the workspace is made a `home` only where the app made the folder:
+ * another computer can have a folder of its own for any other project, which
+ * a `home` would take that computer off.
+ */
+export async function moveProjectFolders(
+  where: (hostPath: string) => string,
+): Promise<void> {
+  const { rootDir } = workspacePlaces();
+  await alone(async (store) => {
+    const before = await readProjectFolders();
+    await rewriteProjectFolderPaths(where);
+    // A project whose folder here moved while its record has yet to arrive
+    // from another computer: the record's `home` would name the old place.
+    const known = projectRecords(store);
+    if (
+      [...before].some(
+        ([id, paths]) =>
+          !known.has(id) && paths.some((each) => where(each) !== each),
+      )
+    ) {
+      await store.caughtUp();
+    }
+    const moved = [...projectRecords(store)].flatMap(([id, record]) => {
+      const primary =
+        record.name === undefined
+          ? undefined
+          : primaryFolder(
+              { ...record, name: record.name },
+              before.get(id) ?? [],
+              rootDir,
+            );
+      if (primary === undefined || where(primary) === primary) {
+        return [];
+      }
+      const folder = where(primary);
+      const home =
+        record.home !== undefined || record.madeFolder
+          ? (homeOf(folder, rootDir) ??
+            homeOf(realHostPath(folder), realHostPath(rootDir)))
+          : undefined;
+      return home === record.home
+        ? []
+        : [{ folder, home, id, was: record.home }];
+    });
+    if (moved.length === 0) {
+      return;
+    }
+    const folders = await readProjectFolders();
+    for (const { folder, home, id } of moved) {
+      if (home === undefined && folders.get(id)?.[0] !== folder) {
+        await setProjectFolders(id, [
+          folder,
+          ...(folders.get(id) ?? []).slice(1),
+        ]);
+      }
+    }
+    await store.caughtUp();
+    const records = projectRecords(store);
+    await writeProjectRecords(
+      store,
+      moved.flatMap(({ folder, home, id, was }) => {
+        const record = records.get(id);
+        // Another computer has pointed it at another folder since.
+        if (!record || record.home !== was) {
+          return [];
+        }
+        const { hints: _hints, home: _home, ...rest } = record;
+        return [
+          {
+            id,
+            record: {
+              ...rest,
+              ...(home === undefined ? { hints: hintsOf(folder) } : { home }),
+            },
+          },
+        ];
+      }),
+    );
+  });
+}
+
+/** The look for moved folders under way, which every list asked for meanwhile waits on. */
+let followingMoved: Promise<void> | undefined;
+
+/**
+ * Keeps each project on its folders where they were moved outside the app,
+ * as `moveProjectFolders` does for a move made in Files. Nothing else kept
+ * by path follows, the folder rules and the chats' grants above all. A look
+ * that fails leaves the folders as not found, for the next to try again.
+ */
+async function followMovedFolders(): Promise<void> {
+  followingMoved ??= (async () => {
+    try {
+      const moved = await movedProjectFolders();
+      if (moved.size > 0) {
+        // Before the folder lists are written: where the records can't be
+        // yet, a list that went ahead would leave `home` on the old place.
+        await (await projectsStore()).caughtUp();
+        await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath);
+      }
+    } catch (error) {
+      if (!(error instanceof SyncedStoreBehindError)) {
+        report(error);
+      }
+    } finally {
+      followingMoved = undefined;
+    }
+  })();
+  await followingMoved;
+}
+
+/**
  * The `Projects/` a project's primary folder is in, named for the project:
  * the one in the Instrument folder (`projectsDir`), or the workspace's,
  * where builds before 3.0 made every project's folder. Nothing for any
@@ -1056,7 +1204,9 @@ function defaultFolderParent(
  * Renames the folder the app made for a project in `dir`, a `Projects/`,
  * along with the project. Nothing where that folder is not on this
  * computer, and a `ProjectNameError` where `dir` has another folder by the
- * new name.
+ * new name. The move is noted on this computer first (`noteMovesAhead`), so
+ * where the host ends before the rules and the project's folders say where it
+ * went, its next run writes them (`followMovesAhead`).
  */
 async function moveDefaultFolder(
   dir: string,
@@ -1080,6 +1230,20 @@ async function moveDefaultFolder(
       `${PROJECTS_FOLDER_NAME} already has a folder called “${to}”`,
     );
   }
-  await fs.promises.rename(source, target);
-  return { from: source, to: target };
+  const move = { from: source, to: target };
+  const { workspaceMachineDir } = workspacePlaces();
+  logProblems(noteMovesAhead(workspaceMachineDir, [move]));
+  try {
+    await fs.promises.rename(source, target);
+  } catch (error) {
+    logProblems(forgetMovesAhead(workspaceMachineDir, [move]));
+    throw error;
+  }
+  return move;
+}
+
+function logProblems(problems: readonly string[]) {
+  for (const problem of problems) {
+    console.error(`Project folder's move: ${problem}`);
+  }
 }

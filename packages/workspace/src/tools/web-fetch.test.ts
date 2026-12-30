@@ -14,14 +14,11 @@ import {
 import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { runTool } from "../test/helpers/run-tool";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { WebFetch } from "./web-fetch";
 
 const model = createMockAIGatewayModel();
-const chatId = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
   model,
 });
 
@@ -89,9 +86,12 @@ describe("WebFetch model output", () => {
   });
 
   it("asks for pages in the person's languages", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      acceptLanguage: () => "de-DE,de;q=0.9",
+    const services = createMockServices({
+      ...NO_APP,
+      preferences: {
+        ...NO_APP.preferences,
+        acceptLanguage: () => "de-DE,de;q=0.9",
+      },
     });
     const fetchPage = vi.fn<typeof fetch>(() =>
       Promise.resolve(
@@ -99,13 +99,17 @@ describe("WebFetch model output", () => {
       ),
     );
     vi.stubGlobal("fetch", fetchPage);
-    await runTool(WebFetch, {
-      chatId,
-      input: { url: "https://93.184.216.34/hallo" },
-      model,
-      partId: StoreId.newPartId(),
-      signal: AbortSignal.timeout(10_000),
-    });
+    await runTool(
+      WebFetch,
+      {
+        chatId,
+        input: { url: "https://93.184.216.34/hallo" },
+        model,
+        partId: StoreId.newPartId(),
+        signal: AbortSignal.timeout(10_000),
+      },
+      services,
+    );
     expect(
       new Headers(fetchPage.mock.calls[0]?.[1]?.headers).get("accept-language"),
     ).toBe("de-DE,de;q=0.9");
@@ -272,7 +276,7 @@ describe("WebFetch failures", () => {
         }),
       ),
     ).toMatchInlineSnapshot(
-      `"Request failed with status 429. The site said: {"message":"Too Many Requests (CDN PX)"} There is no Retry-After header, so this is more likely a block on automated requests than a limit that lifts. Such a host refuses the great majority of requests whatever the client or the headers, and answers inconsistently rather than predictably: one more attempt is reasonable, a third is not, and changing HTTP client or copying a browser's headers does not help. The browser is the better bet and not a guarantee, since these sites refuse a real browser too: open the page there, and ask the user to clear any human check it shows. If the browser is refused as well, a browser the user already uses is a different client and may not be, so offer that where this environment has one before telling the user the site is refusing rather than working down a list of clients. Either way, if you carry on without this page, say so in your reply rather than leaving the gap unmentioned."`,
+      `"Request failed with status 429. The site said: {"message":"Too Many Requests (CDN PX)"} There is no Retry-After header, so this is more likely a block on automated requests than a limit that lifts. Such a host refuses the great majority of requests whatever the client or the headers, and answers inconsistently rather than predictably: one more attempt is reasonable, a third is not, and changing HTTP client or copying a browser's headers does not help. The browser is the better bet and not a guarantee, since these sites refuse a real browser too: open the page there, and ask the user to clear any human check it shows. If the browser is refused as well, a browser the user already uses is a different client and may not be, so offer that where this environment has one rather than working down a list of clients. The user doesn't know this page could not be read."`,
     );
   });
 

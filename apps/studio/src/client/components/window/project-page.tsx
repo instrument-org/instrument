@@ -1,8 +1,11 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { shownName, displayHostPath } from "@instrument-org/shared";
 import { fileLine } from "@/client/components/toast-leads";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { FolderTrail } from "@/client/components/folder-trail";
+import { Markdown } from "@/client/components/markdown";
+import { Prose } from "@/client/components/prose";
 import { Button } from "@/client/components/ui/button";
 import { WindowContext } from "@/client/components/window/context";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
@@ -24,7 +27,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { useContext, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { chatListOptions } from "./chat-list-query";
@@ -238,9 +241,7 @@ function Instructions({
       aria-label="Instructions"
       className="flex min-w-0 flex-col items-start gap-2.5 border-l-2 border-(--project-tint-ink)/20 pl-4"
     >
-      <p className="line-clamp-4 w-full text-[15px] leading-relaxed wrap-break-word whitespace-pre-line text-foreground/85">
-        {words}
-      </p>
+      <InstructionsPreview words={words} />
       <Button
         onClick={() => {
           void onEdit();
@@ -252,6 +253,58 @@ function Instructions({
         Edit Instructions
       </Button>
     </section>
+  );
+}
+
+/** The most of the instructions the preview draws, past what it has room for. */
+const PREVIEW_CHARS = 2000;
+const PREVIEW_MAX_HEIGHT_PX = 160;
+
+/**
+ * The start of the instructions as they read, fading out where they go on. A
+ * picture of the file, so nothing in it answers a press: a link in it can be
+ * to a file by its path from the folder, which only the file itself opens.
+ */
+function InstructionsPreview({ words }: { words: string }) {
+  const [isCut, setIsCut] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const start = words.slice(0, PREVIEW_CHARS);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const measure = () => {
+      setIsCut(element.offsetHeight > PREVIEW_MAX_HEIGHT_PX);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div
+      aria-label={stripMarkdown(start)}
+      className={cn(
+        "w-full overflow-clip",
+        isCut && "mask-b-from-[calc(100%-2.5rem)]",
+      )}
+      role="img"
+      style={{ maxHeight: PREVIEW_MAX_HEIGHT_PX }}
+    >
+      <div className="flow-root" ref={ref}>
+        <Prose
+          className="max-w-none text-foreground/85 *:first:mt-0 *:last:mb-0"
+          headings="card"
+          inert
+          size="xs"
+        >
+          <Markdown hideImages markdown={start} />
+        </Prose>
+      </div>
+    </div>
   );
 }
 

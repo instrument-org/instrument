@@ -4,7 +4,7 @@ pnpm monorepo for the Instrument desktop app platform. The public website is htt
 
 - `apps/studio`: Electron desktop app (main product)
 - `packages/workspace`: Core AI agents, workflow logic, and workspace management
-- `packages/ai-gateway`: Model proxy (Hono app the workspace server mounts) plus the model discovery/identity library
+- `packages/ai-gateway`: Model proxy (Hono app the workspace runs in process) plus the model discovery/identity library
 - `packages/shared`: Types, constants, and utilities used everywhere
 - `packages/directory`: The app directory's data (one folder per service) and the script that assembles it into the document the app ships and the API serves
 - `packages/electron-chrome-extensions`, `packages/electron-chrome-web-store`: Our copies of the libraries that run Chrome extensions in the in-app browser; edit them here, not through a patch
@@ -54,12 +54,19 @@ Before writing a line, in this order:
 
 Before you commit copy, read every line you wrote or moved once more, on its own, against "What to avoid" below. Then read the rest of the copy on that screen. Agents wrote much of it, so a line being in the app doesn't make it good, and a new line should never copy its style from an unmarked one. List the lines that fail, with a rewrite for each, for the person you work for, even when they asked about only one of them.
 
+A line that asks before something is deleted, removed or stopped, or that says it happened, gets three more checks:
+
+- **Compare it with the code that runs on the press.** Say what is lost, what stays that the person would expect to go, and whether it can be restored. "You can add it again any time" left out that the saved key is deleted and has to be entered again.
+- **Read it as someone skimming who fears the worst.** "Also delete its 5 chats. 2 are archived." reads as two chats being archived and not deleted, so it is "Also delete its 5 chats, including 2 archived".
+- **When it has to explain an exception, question the behavior first.** A dialog that needs a clause for the case the app treats differently usually means the app should treat it the same. Ask the person you work for, with the simpler behavior as the proposal.
+
 Then, for the words themselves:
 
 - **Trust the reader with the ordinary word**: "Scale the app" over "Make the app larger or smaller". Data is stored, and a folder the app won't open is protected.
 - **Keep the app a tool.** It has no "we" or "us" and doesn't keep, want or hear, and a thing in it has no possessions ("model limits" over "the model's limit"). The product's own name takes one: "Instrument's AI models". The people behind it are "the Instrument team".
 - **Echo the button.** A line beside Send again says "try sending again", and a link to Send feedback says "send feedback". Strings that belong together change together: retitling "Save history" also changes "Stop saving history?" and "Couldn't stop saving history".
 - **Name a concept as familiar software does**: tab, window, tab group, chat, folder, page, with that convention's shortcut (⌘T a tab, ⌘N a window). Never coin a noun people haven't met in software.
+- **Leave out the comma before the last "and" or "or" of a list**: "chats, projects and memories", unless the line could be misread without it.
 - **Put warmth in a word**: "Thanks!", "Please check your edits", "enjoy".
 
 ### Terms
@@ -73,7 +80,7 @@ Then, for the words themselves:
 - **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
 - **Instrument** does things in a chat. Never "the agent".
 - **Restore**, **restored**: bringing back something deleted, removed or changed, where the button isn't **Undo**. Never "put back", except when naming Finder's own command.
-- **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task".
+- **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task". A person starts a chat, and only a chat starts a task: "Try again, or start a new chat", "when a chat finishes".
 
 When a person corrects a name, add it here in the same change. One that is wrong wherever a person reads it goes in `SETTLED_TERMS` (`apps/studio/oxlint-rules.ts`) too, which lint refuses.
 
@@ -117,9 +124,11 @@ A person who misread or missed something is not helped by a longer line, since p
 - **Vague nouns** standing in for the real one: "what kind of thing you did", "something like". Name it, or cut the clause.
 - **A switch row's description that changes with the switch**: it reads true on or off, and the switch alone shows the state.
 - **A clause another screen already says**: a caveat the send dialog or the report already covers makes this line longer and no clearer.
+- **"Forgets"** for deleting: "Instrument forgets this key" is "The saved key will be deleted."
+- **An error that opens with "Error" or "Failed to"**: "Failed to save the file" is "Couldn’t save the file".
 - **A failure of something the person never saw start.** Show nothing, or the plain result ("Nothing matches").
 
-The `studio/settled-terms` lint rule refuses the phrases above it can match ("from there", "kept on", "do not keep", "talks to", "lives in") where the app shows them. It catches exact phrases only, so a line that passes still needs the read aloud. When it refuses a line, rewrite the line. When you find another phrase that agents overuse, add it to `AVOIDED_PHRASES` (`apps/studio/oxlint-rules.ts`).
+The `studio/settled-terms` lint rule refuses the phrases above it can match ("from there", "kept on", "do not keep", "talks to", "lives in") where the app shows them. It finds those places by name: props and fields such as `title` and `description`, constants ending in `_COPY`, `_LABELS`, `_LINES`, `_TITLES` or `_WORDS`, and functions ending in `Label`, `Line`, `Sentence`, `Title` or `Words`, so name what holds copy that way. It catches exact phrases only, so a line that passes still needs the read aloud. When it refuses a line, rewrite the line. When you find another phrase that agents overuse, add it to `AVOIDED_PHRASES` (`apps/studio/oxlint-rules.ts`).
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 
@@ -179,7 +188,7 @@ Run lint/types from **repo root** through Turbo for caching. Avoid package-loop 
 - `pnpm check-and-test` — full local check (includes spelling, format, etc.)
 - `pnpm check-and-test:ci` — what CI runs (drops format/spelling and adds the startup budget, so it is not a strict subset; CI reports spelling and `check:packages:dedupe` without failing on them). Formatting is deliberately not a merge gate: `pnpm fix` applies it unattended, so holding types, lint, build, and tests red behind a blank line costs more than the blank line does
 - `pnpm turbo:fix:lint` — fix lint
-- `pnpm fix` — regenerates derived files a test pins (the product guide reference), then format over the whole repo and a list of spelling suggestions it leaves for you (`pnpm fix:spelling` writes them), in ~7s. The Stop hook regenerates those for files you edited, so run it after a script or generator writes files the hook never saw. `pnpm fix --lint` adds a type-aware oxlint fix across every package at full CPU, so run that one deliberately rather than in a checkout other agents are working in
+- `pnpm fix` — regenerates derived files a test pins (the product guide reference), then format over the whole repo and a list of spelling suggestions it leaves for you (`pnpm fix:spelling` writes them), in ~7s. The Stop hook regenerates those for files you edited, all but the guide's `places.md` after a component edit, whose test is too slow for the end of a turn. Run it when that test fails, or after a script or generator writes files the hook never saw. `pnpm fix --lint` adds a type-aware oxlint fix across every package at full CPU, so run that one deliberately rather than in a checkout other agents are working in
 
 `check:lint` / `fix:lint` run `oxlint --type-aware` alone, with no ESLint. The rules are deliberately few: oxlint's correctness category, the type-aware rules that catch real bugs (floating and misused promises, the `no-unsafe-*` family that keeps `any` out), import cycles, the React hook and React Compiler checks, Tailwind's unknown and conflicting classes, and the repo's own guardrails as a local plugin (`apps/studio/oxlint-rules.ts`). Nothing checks ordering or naming style; do not add rules that only ask for a different spelling of working code.
 

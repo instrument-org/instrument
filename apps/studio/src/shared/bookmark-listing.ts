@@ -10,11 +10,9 @@ import {
   rootItems,
   rootOf,
 } from "@/shared/bookmarks";
-import { type WindowTabAnswer } from "@instrument-org/workspace/client";
+import { type ListedBookmark } from "@instrument-org/workspace/client";
 
 import { folderPath, listedRoot } from "./bookmark-agent-changes";
-
-type ListedBookmark = NonNullable<WindowTabAnswer["bookmarks"]>[number];
 
 /** A bookmark as `instrument bookmarks` tells the agent of it: where it is, its name and its address. */
 export function listedBookmark(

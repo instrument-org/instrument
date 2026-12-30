@@ -1,6 +1,6 @@
 import { cloudServiceFolders } from "../chat/computer-places";
 import { type Level } from "./places";
-import { reachOf, readPermissionSettings, rulesFor } from "./rules";
+import { reachOf, readablePermissionSettings, rulesFor } from "./rules";
 
 /** A folder a cloud service keeps in step on this computer, and what every chat may do in it. */
 export interface CloudFolder {
@@ -15,7 +15,7 @@ export interface CloudFolder {
 export async function cloudFolders(): Promise<CloudFolder[]> {
   const [folders, settings] = await Promise.all([
     cloudServiceFolders(),
-    readPermissionSettings(),
+    readablePermissionSettings(),
   ]);
   const rules = rulesFor({ settings });
   return folders.map((folder) => ({

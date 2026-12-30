@@ -6,8 +6,9 @@
  *
  * Every case runs the real path: stored session -> `prepareModelMessages` ->
  * `fetchAISDKModel` -> the provider's own SDK -> `streamText` with the full
- * tool set and our provider options. Only `fetch` is replaced: it records the
- * request and answers with a minimal stream in that provider's format.
+ * tool set and our provider options. Only the gateway's fetch (and `fetch`)
+ * is replaced: it records the request and answers with a minimal stream in
+ * that provider's format.
  *
  * Skipped unless WIRE_CAPTURE_DIR is set. To compare two checkouts, run it in
  * each and diff the output:
@@ -30,7 +31,6 @@ import { type AnyActorRef, createActor, waitFor } from "xstate";
 
 import { ChatWrites } from "../lib/chat-writes";
 import { generateTitleFromUserMessage } from "../lib/generate-title-from-user-message";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -38,7 +38,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { TOOLS } from "../tools/all";
 import { llmRequestLogic } from "./llm-request";
-import { setWorkspaceServerPort } from "./server/url";
+import { setAIGatewayFetch } from "./ai-gateway-fetch";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -652,11 +652,12 @@ const SCENARIOS: Record<string, Scenario> = {
 describe.skipIf(!captureDir)("llm request wire capture", () => {
   beforeEach(() => {
     recorded = [];
-    setWorkspaceServerPort(4555);
+    setAIGatewayFetch(recordingFetch);
     vi.stubGlobal("fetch", recordingFetch);
   });
 
   afterEach(() => {
+    setAIGatewayFetch(undefined);
     vi.unstubAllGlobals();
   });
 
@@ -672,10 +673,13 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
   describe.each(TARGETS)("$name", (target) => {
     it.each(Object.keys(SCENARIOS))("%s", async (scenario) => {
       const model = modelFor(target);
-      const chatId = createMockChatConfig(ChatIdSchema.parse("wire"), {
-        catalog: [model],
-        model,
-      });
+      const { chatId, services } = createMockChatConfig(
+        ChatIdSchema.parse("wire"),
+        {
+          catalog: [model],
+          model,
+        },
+      );
       const sessionId = StoreId.newSessionId();
       await ChatWrites.startSession(chatId, {
         createdAt: new Date(0),
@@ -729,6 +733,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
           },
           model,
           self: { send: vi.fn() } as unknown as AnyActorRef,
+          services,
           sessionId,
           stepCount: 1,
           chatId,
@@ -751,7 +756,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
 
     it("title", async () => {
       const model = modelFor(target);
-      createMockChatConfig(ChatIdSchema.parse("wire"), {
+      const { services } = createMockChatConfig(ChatIdSchema.parse("wire"), {
         catalog: [model],
         model,
       });
@@ -766,7 +771,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
         message,
         model,
         chatId: ChatIdSchema.parse("wire"),
-        workspaceConfig: getWorkspaceConfig(),
+        models: services.models,
       });
       write(target, "title", {
         // Titles are generated without streaming, so the canned stream cannot

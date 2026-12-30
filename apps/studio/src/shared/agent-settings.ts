@@ -1,9 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
 
-import { type FeatureName } from "./features";
-
 /**
- * The settings a chat reads and changes with `instrument settings`, by id.
+ * The app's settings a chat reads and changes with `instrument settings`, by
+ * id, beside the workspace's own (`WORKSPACE_SETTINGS`).
  * One with a row in Settings has that row's id (`settings-index.ts`), which a
  * test holds, so its link lands there; `row: false` is for one set elsewhere
  * in the app, and `row` names the row for one drawn inside another.
@@ -11,8 +10,7 @@ import { type FeatureName } from "./features";
  * `changeable: false` is the person's to change: a chat says what it is and
  * links it. Permissions, sign-ins, keys, the plan, the models chats run on
  * (which decide what the person is billed) and anything that deletes are not
- * here at all, and never become changeable here. One with a `feature` is
- * listed only while that flag is on.
+ * here at all, and never become changeable here.
  */
 export const AGENT_SETTINGS = {
   theme: {
@@ -27,8 +25,8 @@ export const AGENT_SETTINGS = {
   },
   notifications: {
     changeable: true,
-    detail: `Whether a desktop notification shows when a task finishes: always, only while ${APP_NAME} is not the window in front (unfocused), or never. The computer's own notification permission for ${APP_NAME} also has to be on.`,
-    title: "Notify when tasks finish",
+    detail: `When this computer shows a desktop notification of a chat: always, every run of a scheduled chat included; while the user is in another app (unfocused), and of a scheduled run with news or a question wherever they are; only of a chat that needs them or a scheduled run with news (needs-you); or never. The computer's own notification permission for ${APP_NAME} also has to be on.`,
+    title: "Notify me",
   },
   "app-icon-alert": {
     changeable: true,
@@ -56,12 +54,6 @@ export const AGENT_SETTINGS = {
     changeable: true,
     detail: "A short sound when dictation starts and when it stops.",
     title: "Dictation sounds",
-  },
-  "suggest-next-message": {
-    changeable: true,
-    detail:
-      "After each reply, a few next messages the user might send are offered under it, which adds a little to their AI usage.",
-    title: "Suggest a next message",
   },
   "suggest-apps": {
     changeable: true,
@@ -106,15 +98,13 @@ export const AGENT_SETTINGS = {
     title: "Save history",
   },
   "keep-running": {
-    feature: "scheduled_chats",
     changeable: false,
-    detail: `${APP_NAME} keeps running behind its icon in the menu bar or system tray with every window closed, and quitting from the app menu on a Mac only closes the windows. Quit from that icon stops it.`,
+    detail: `While a chat is scheduled, ${APP_NAME} keeps running behind its icon in the menu bar or system tray with every window closed, and quitting from the app menu on a Mac only closes the windows. Quit from that icon stops it.`,
     title: "Keep running in the menu bar",
   },
   "open-at-login": {
-    feature: "scheduled_chats",
     changeable: false,
-    detail: `The computer opens ${APP_NAME} when the user logs in, with no window up.`,
+    detail: `The computer opens ${APP_NAME} when the user logs in, with no window up while a chat is scheduled. Turned off when the last scheduled chat goes.`,
     title: "Open at login",
   },
   "share-activity": {
@@ -144,8 +134,6 @@ export const AGENT_SETTINGS = {
     afterChange?: string;
     changeable: boolean;
     detail: string;
-    /** The flag it comes with, listed only while that is on. */
-    feature?: FeatureName;
     row?: false | string;
     title: string;
   }

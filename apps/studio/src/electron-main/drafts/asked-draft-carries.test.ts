@@ -1,5 +1,5 @@
 import { type Draft } from "@/shared/drafts";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -1,3 +1,4 @@
+import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { openLogin } from "@/client/atoms/login-modal";
@@ -24,11 +25,19 @@ import {
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
-import { reachModel } from "@/client/lib/model-status";
+import { ActionLabel } from "@/client/components/action-label";
+import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
+import { useModelActions } from "@/client/hooks/use-model-actions";
+import {
+  noticeFor,
+  reachModel,
+  readModelStatus,
+} from "@/client/lib/model-status";
 import { rpcClient } from "@/client/rpc/client";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import { useState } from "react";
 
 /**
  * Settings › AI providers: the model new chats start with, then the paid
@@ -37,7 +46,7 @@ import { useAtomValue } from "jotai";
  */
 export function ProvidersSection() {
   const { data: providerConfigs } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerSwitch = useProviderSwitch();
@@ -111,46 +120,101 @@ export function ProvidersSection() {
 function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
     useDefaultModelURI();
-  const {
-    data: modelsData,
-    isError,
-    isLoading,
-    refetch,
-  } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const isWorkspaceUp = useIsWorkspaceUp();
+  const { data: modelsData, isError, isLoading, refetch } = useModelList();
   const { data: disabledProviders = [] } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
   );
   const { data: signedOutAccounts = [] } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),
   );
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  const disabled = new Set(disabledProviders);
+  const signedOut = new Set(signedOutAccounts.map((account) => account.id));
   // The default as a new chat reaches it, which its composer shows.
   const reached = reachModel(
-    {
-      ...modelsData,
-      unavailable: new Set([
-        ...disabledProviders,
-        ...signedOutAccounts.map((account) => account.id),
-      ]),
-    },
+    { ...modelsData, unavailable: new Set([...disabled, ...signedOut]) },
     modelURI,
   );
+  const retry = () => {
+    void refetch();
+  };
+  const modelActions = useModelActions({
+    onChoose: () => {
+      setPickerOpen(true);
+    },
+    onRetry: retry,
+    onSwitch: ({ model }) => {
+      setModelURI(model.uri);
+      setChoice(undefined);
+      saveModelURI(model.uri, undefined);
+    },
+  });
+  const status = readModelStatus({
+    connections: modelsData?.connections,
+    disabled,
+    // The offers are the composer's to make.
+    dismissedOffers: new Set(),
+    errors: modelsData?.errors,
+    isError,
+    isLoading,
+    models: modelsData?.models,
+    modelURI,
+    providerNames: new Map(
+      [...providerMetadataMap].map(([type, metadata]) => [type, metadata.name]),
+    ),
+    routes: modelsData?.routes,
+    signedOut,
+  });
+  const said = noticeFor(status);
+  // A default that works, or none yet, is what the picker already shows.
+  const problem =
+    said?.tone === "problem" && status.kind !== "none-chosen"
+      ? modelActions.withCancel(said)
+      : undefined;
+  const fix = problem?.action?.kind === "choose" ? undefined : problem?.action;
 
   return (
     <SettingsRow
-      description="New chats start with this model."
+      description={
+        <>
+          New chats start with this model.
+          {problem && (
+            <span className="mt-0.5 block text-yellow-700 dark:text-yellow-300">
+              {problem.text}
+            </span>
+          )}
+        </>
+      }
       title="Default model"
       {...settingAnchor("default-model")}
     >
+      {fix && (
+        <Button
+          onClick={() => {
+            modelActions.act(fix);
+          }}
+          size="sm"
+          variant="outline"
+        >
+          <ActionLabel action={fix} />
+        </Button>
+      )}
       <ModelPicker
         align="end"
         choice={choice}
         className="max-w-72"
+        connections={modelsData?.connections}
+        disabled={!isWorkspaceUp}
         errors={modelsData?.errors}
         isError={isError}
         isLoading={isLoading}
         look="select"
         models={modelsData?.models}
         modelURI={reached.uri}
+        notice={problem}
+        onAction={modelActions.act}
         onAddProvider={() => {
           openLogin();
         }}
@@ -161,9 +225,13 @@ function DefaultModelRow() {
           }
         }}
         onOpenChange={(open) => {
-          if (open && modelsData?.errors.length) {
-            void refetch();
+          setPickerOpen(open);
+          if (open && worthAskingAgain(modelsData)) {
+            retry();
           }
+        }}
+        onClose={() => {
+          setPickerOpen(false);
         }}
         onValueChange={(uri, picked) => {
           // A model's choices go with it: another starts on its defaults,
@@ -177,7 +245,9 @@ function DefaultModelRow() {
           setChoice(nextChoice);
           saveModelURI(uri, nextChoice);
         }}
+        open={pickerOpen}
         selectedModel={reached.model}
+        signedOut={signedOutAccounts}
       />
     </SettingsRow>
   );

@@ -19,6 +19,7 @@ import {
   repliesOf,
   turnsOf,
   type TurnsCache,
+  firstSearched,
 } from "./turns-of";
 
 const sessionId = StoreId.newSessionId();
@@ -524,6 +525,39 @@ describe("turnsOf", () => {
     `);
   });
 
+  it("gives a message to another chat a line of its own, in view once the work folds", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Tell the fares chat"),
+        message("assistant", (id) => [
+          call(id, "bash", { command: "ls" }, { exitCode: 0 }),
+          call(
+            id,
+            "bash",
+            { command: "instrument chats send fares" },
+            {
+              chatMessagesSent: [
+                { chat: "fares", text: "They went up.", title: "Fare watch" },
+              ],
+              exitCode: 0,
+            },
+          ),
+          call(id, "bash", { command: "pwd" }, { exitCode: 0 }),
+          said(id, "Told it."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(
+      turn?.rows.map((row) => [row.kind, turn.foldedRowIds.has(row.id)]),
+    ).toEqual([
+      ["activity", true],
+      ["chat-message", false],
+      ["activity", true],
+      ["text", false],
+    ]);
+  });
+
   it("draws a card for a send that names its message, and none for one that does not", () => {
     const task = StoreId.newSessionId();
     const delivered = StoreId.newMessageId();
@@ -662,6 +696,37 @@ describe("turnsOf", () => {
         row.kind === "activity" ? [row.endsBlocked] : [],
       ),
     ).toEqual([undefined]);
+  });
+
+  it("keeps words sent whole in view when the work around them folds", () => {
+    const labels = "| Shelf | Labels |\n|---|---|\n| A | 12 |";
+    let sentId: string | undefined;
+    const [turn] = turnsOf(
+      [
+        typed("Count the labels, then print them."),
+        message("assistant", (id) => {
+          const send = call(id, "send_to_user", { message: labels });
+          const words = {
+            ...said(id, labels),
+            metadata: { ...meta(id), sentBy: send.metadata.id },
+          } as SessionMessagePart.Type;
+          sentId = words.metadata.id;
+          return [call(id, "bash", { command: "ls" }), send, words];
+        }),
+        message("assistant", (id) => [
+          said(id, "Printing them."),
+          call(id, "bash", { command: "lp labels.pdf" }),
+        ]),
+        message("assistant", (id) => [said(id, "Printed.")]),
+      ],
+      { isRunning: false },
+    );
+    const steps = turn?.rows.flatMap((row) =>
+      row.kind === "activity" ? row.steps.map(({ tool }) => tool) : [],
+    );
+    expect(steps).toEqual(["tool-bash", "tool-bash"]);
+    expect(turn?.foldedRowIds.size).toBe(3);
+    expect(sentId && turn?.foldedRowIds.has(sentId)).toBe(false);
   });
 
   it("folds the work between what the agent said first and the words it ended on", () => {
@@ -1665,6 +1730,27 @@ describe("the work card", () => {
     },
   );
 
+  it("puts what the turn did above the card it ended on", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Do the thing"),
+        message("assistant", (id) => [
+          said(id, "Saved. A few questions."),
+          call(id, "choose", { questions: [] }, {}),
+          {
+            data: {
+              changes: [{ change: "changed", kind: "project", name: "Garden" }],
+            },
+            metadata: meta(id),
+            type: "data-setupChanges",
+          } as SessionMessagePart.Type,
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.rows.map((row) => row.kind)).toEqual(["text", "note", "ask"]);
+  });
+
   it.each([
     ["a task started before any step", "task"],
     ["a note before any step", "note"],
@@ -2373,6 +2459,68 @@ describe("the work card", () => {
     expect(turns[0]?.live?.kind).toBe("thinking");
   });
 
+  it("queues messages behind a reply that has nothing in it yet, with Thinking only there", () => {
+    const opened = message(
+      "assistant",
+      (id) => [
+        { metadata: meta(id), type: "step-start" } as SessionMessagePart.Type,
+      ],
+      { finishedAt: undefined },
+    );
+    const turns = turnsOf([typed("One"), opened, typed("Also this")], {
+      isRunning: true,
+    });
+    expect(waitingOf(turns)).toEqual(["working", "queued"]);
+    expect(turns[0]?.live?.kind).toBe("thinking");
+  });
+
+  describe("a wake that lands while a reply's request is out", () => {
+    const wake = () =>
+      message("user", (id) => [
+        {
+          data: { changes: [] },
+          metadata: meta(id),
+          type: "data-layoutChanges",
+        } as unknown as SessionMessagePart.Type,
+      ]);
+    const open = (build: (id: StoreId.Message) => SessionMessagePart.Type[]) =>
+      message("assistant", build, { finishedAt: undefined });
+
+    it("stays in the turn between its words and its next call", () => {
+      const turns = turnsOf(
+        [typed("One"), open((id) => [said(id, "Checking now.")]), wake()],
+        { isRunning: true },
+      );
+      expect(waitingOf(turns)).toEqual(["working"]);
+    });
+
+    it("leaves a message sent before it queued", () => {
+      const turns = turnsOf(
+        [typed("One"), open(() => []), typed("Also this"), wake()],
+        { isRunning: true },
+      );
+      expect(waitingOf(turns)).toEqual(["working", "queued"]);
+    });
+
+    it("leaves the thought going on open to read", () => {
+      const thinking = open((id) => [
+        {
+          metadata: meta(id),
+          state: "streaming",
+          text: "Let me think.",
+          type: "reasoning",
+        } as SessionMessagePart.Type,
+      ]);
+      const [turn] = turnsOf([typed("One"), thinking, wake()], {
+        isRunning: true,
+      });
+      expect(turn?.live).toMatchObject({
+        kind: "thinking",
+        thought: { tool: "reasoning" },
+      });
+    });
+  });
+
   it("puts the agent on the first message when nothing above it is going, the rest queued", () => {
     const finished = message("assistant", (id) => [
       call(id, "bash", { command: "sleep 9" }, { exitCode: 0 }),
@@ -2697,6 +2845,57 @@ describe("the work card", () => {
   });
 });
 
+describe("the sites a turn shows", () => {
+  it.each([
+    ["those its browser was on", ["shop.example"], ["shop.example"]],
+    ["those its searches read, with none opened", [], ["a.example"]],
+  ])("are %s", (_name, hosts, shown) => {
+    const step = StoreId.newPartId();
+    const [turn] = turnsOf(
+      [
+        typed("Find a planter"),
+        message("assistant", (id) => {
+          const browse = call(
+            id,
+            "bash",
+            { activity: "Looking at planters", command: "agent-browser open" },
+            { exitCode: 0 },
+          );
+          return [
+            call(
+              id,
+              "web_search",
+              { query: "planter" },
+              {
+                results: { sources: [{ url: "https://a.example/1" }] },
+                state: "success",
+              },
+            ),
+            {
+              ...browse,
+              metadata: { ...browse.metadata, id: step },
+            } as SessionMessagePart.Type,
+            {
+              data: {
+                apps: [],
+                counts: [],
+                files: [],
+                hosts,
+                settled: true,
+                step,
+              },
+              metadata: meta(id),
+              type: "data-stepFacts",
+            } as SessionMessagePart.Type,
+          ];
+        }),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.sites).toEqual(shown);
+  });
+});
+
 describe("what a step carries", () => {
   const stepOf = (
     input: Record<string, unknown>,
@@ -2870,7 +3069,10 @@ describe("a chat the app closed on", () => {
     expect(turn?.phase).toBe("interrupted");
   });
 
-  const tasksNote = (stoppedBy: "app" | "person" | null = "app") =>
+  const tasksNote = (
+    stoppedBy: "app" | "person" | null = "app",
+    more: { foundAtLaunch?: true; quiet?: true } = {},
+  ) =>
     message("user", (id) => [
       {
         data: {
@@ -2882,6 +3084,7 @@ describe("a chat the app closed on", () => {
               title: "Audit the vault",
             },
           ],
+          ...more,
         },
         metadata: meta(id),
         type: "data-taskEvent",
@@ -2957,6 +3160,21 @@ describe("a chat the app closed on", () => {
 
   it("offers to go on from a message nothing answered", () => {
     expect(offersIn([question(), tasksNote()])).toEqual(["note"]);
+  });
+
+  it("offers to go on from a task a launch found had ended, and keeps its line once the person writes", () => {
+    const found = tasksNote(null, { foundAtLaunch: true, quiet: true });
+    const messages = [question(), finishedReply(), found];
+    expect(offersIn(messages)).toEqual(["note"]);
+    expect(offersIn([question(), cutOffReply(), found])).toEqual(["reply"]);
+
+    const goneOn = [...messages, question(), finishedReply()];
+    expect(offersIn(goneOn)).toEqual([]);
+    expect(
+      turnsOf(goneOn, { isRunning: false, sessionId })
+        .flatMap(({ rows }) => rows)
+        .map(({ kind }) => kind),
+    ).toEqual(["text", "note", "text"]);
   });
 
   it("offers nothing after tasks the person stopped", () => {
@@ -3098,4 +3316,23 @@ describe("imageCardOf", () => {
       cardIn(typed("Draw a cat"), refused(), typed("Now?"), made()),
     ).toBeUndefined();
   });
+});
+
+it("shows the first few sites a search came back from, each once", () => {
+  expect(
+    firstSearched([
+      "docs.zendesk.com",
+      "zendesk.com",
+      "front.com",
+      "g2.com",
+      "zoho.com",
+    ]),
+  ).toEqual(["docs.zendesk.com", "front.com", "g2.com"]);
+});
+
+it("takes two people's pages on one host's domain for two sites", () => {
+  expect(firstSearched(["ana.github.io", "ben.github.io"])).toEqual([
+    "ana.github.io",
+    "ben.github.io",
+  ]);
 });

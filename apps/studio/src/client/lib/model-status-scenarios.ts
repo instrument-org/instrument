@@ -8,11 +8,8 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 
-import {
-  type ModelListError,
-  offerKeyOf,
-  type readModelStatus,
-} from "./model-status";
+import { type ListFailure } from "./list-failure-words";
+import { offerKeyOf, type readModelStatus } from "./model-status";
 
 /**
  * What each kind of connection is called when the person gave it no name of
@@ -125,10 +122,15 @@ const listed = [auto, sonnet55, sonnet5, opus, viaOpenRouter];
 const goneURI = (canonicalId: string, config = "anthropic-key") =>
   model({ canonicalId, config, name: canonicalId }).uri;
 
-const openRouterDown: ModelListError[] = [
+const openRouterFailed = (reason: ListFailure["reason"]): ListFailure[] => [
   {
-    config: { displayName: "OpenRouter", id: "openrouter-key" },
-    message: "401 Unauthorized",
+    config: {
+      displayName: "OpenRouter",
+      id: AIProviderConfigIdSchema.parse("openrouter-key"),
+      type: "openrouter",
+    },
+    message: "no list",
+    reason,
   },
 ];
 
@@ -286,7 +288,32 @@ export const modelStatusScenarios = {
   },
   "its provider failed to load": {
     dismissedOffers: none,
-    errors: openRouterDown,
+    errors: openRouterFailed("unknown"),
+    models: [auto, sonnet55],
+    modelURI: viaOpenRouter.uri,
+  },
+  "its provider refused the key": {
+    dismissedOffers: none,
+    errors: openRouterFailed("refused"),
+    models: [auto, sonnet55],
+    modelURI: viaOpenRouter.uri,
+  },
+  "its provider couldn’t be reached, trying again": {
+    connections: here.map((connection) => ({
+      ...connection,
+      isLoading: connection.type === "openrouter",
+    })),
+    dismissedOffers: none,
+    errors: openRouterFailed("unreachable"),
+    models: [auto, sonnet55],
+    modelURI: viaOpenRouter.uri,
+  },
+  "its provider is still being asked": {
+    connections: here.map((connection) => ({
+      ...connection,
+      isLoading: connection.type === "openrouter",
+    })),
+    dismissedOffers: none,
     models: [auto, sonnet55],
     modelURI: viaOpenRouter.uri,
   },

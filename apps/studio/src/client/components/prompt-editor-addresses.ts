@@ -1,7 +1,7 @@
 import { isWebPage } from "@/shared/open-target";
 import { findPaths } from "@/client/lib/path-text";
 import { tidyLink } from "@/client/lib/tidy-link";
-import { splitLinks } from "@/shared/link-text";
+import { splitLinks } from "@instrument-org/shared/link-text";
 import {
   type Node as ProseMirrorNode,
   Fragment,
@@ -9,7 +9,12 @@ import {
 } from "prosemirror-model";
 
 import { codeLinesIn } from "./prompt-editor-code";
-import { addressNode, linkOfNode, promptSchema } from "./prompt-editor-model";
+import {
+  addressNode,
+  addressOfNode,
+  linkOfNode,
+  promptSchema,
+} from "./prompt-editor-model";
 
 // Words that come into the box whole (a paste, a draft, a message put back)
 // with an address or a path in them become address nodes there: one token,
@@ -115,6 +120,96 @@ export function withAddresses(
         to,
         new Slice(Fragment.from(addressNode(line.slice(from, to))), 0, 0),
       );
+    }
+    children.push(paragraph);
+  });
+  return doc.copy(Fragment.from(children));
+}
+
+/** A paragraph's line with each address written out, and where one of its nodes starts in it. */
+function writtenLine(paragraph: ProseMirrorNode, offset: number) {
+  let line = "";
+  let start = 0;
+  paragraph.forEach((node, nodeOffset) => {
+    if (nodeOffset === offset) {
+      start = line.length;
+    }
+    line +=
+      addressOfNode(node) ??
+      (node.isText && linkOfNode(node) === undefined
+        ? (node.text ?? "")
+        : STAND_IN.repeat(node.nodeSize));
+  });
+  return { line, start };
+}
+
+/** The paragraph with the address at `offset` set apart so that it reads back as itself, and how much wider that made it. */
+function withAddressApart(
+  paragraph: ProseMirrorNode,
+  offset: number,
+  text: string,
+  platform: string,
+) {
+  const space = promptSchema.text(" ");
+  const node = addressNode(text);
+  const shapes = [
+    { lead: 0, nodes: [node] },
+    { lead: 0, nodes: [node, space] },
+    { lead: 1, nodes: [space, node] },
+    { lead: 1, nodes: [space, node, space] },
+    // A path's folder can take the words after a space for more of its name.
+    ...(isWebPage(text) || /^["'`]|"/u.test(text)
+      ? []
+      : [
+          { lead: 0, nodes: [addressNode(`"${text}"`)] },
+          { lead: 1, nodes: [space, addressNode(`"${text}"`), space] },
+        ]),
+  ].map(({ lead, nodes }) => {
+    const apart = paragraph.replace(
+      offset,
+      offset + 1,
+      new Slice(Fragment.from(nodes), 0, 0),
+    );
+    const { line, start } = writtenLine(apart, offset + lead);
+    const { length } = addressOfNode(nodes[lead] ?? node) ?? text;
+    return {
+      apart,
+      reads: addressRanges(line, platform).some(
+        ({ from, to }) => from === start && to === start + length,
+      ),
+      wider: nodes.length - 1,
+    };
+  });
+  return shapes.find(({ reads }) => reads) ?? shapes[3];
+}
+
+/**
+ * The document as it is written out: a token with words or another token
+ * right against it that would read back as part of it set apart by a space,
+ * or in quotes. One that reads back as it stands is left alone, so pasted
+ * words are never changed.
+ */
+export function withAddressesApart(
+  doc: ProseMirrorNode,
+  platform: string,
+): ProseMirrorNode {
+  const children: ProseMirrorNode[] = [];
+  const code = codeLinesIn(doc);
+  doc.forEach((child, _offset, index) => {
+    let paragraph = child;
+    if (child.type === promptSchema.nodes.paragraph && !code[index]) {
+      let wider = 0;
+      child.forEach((node, offset) => {
+        const text = addressOfNode(node);
+        const shape =
+          text === undefined
+            ? undefined
+            : withAddressApart(paragraph, offset + wider, text, platform);
+        if (shape) {
+          paragraph = shape.apart;
+          wider += shape.wider;
+        }
+      });
     }
     children.push(paragraph);
   });

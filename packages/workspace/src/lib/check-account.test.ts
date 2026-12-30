@@ -16,9 +16,6 @@ vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
   fetchAISDKModel: () => Promise.resolve({ ok: true, value: {} }),
 }));
-vi.mock("../logic/server/url", () => ({
-  getWorkspaceServerURL: () => "http://localhost:1",
-}));
 
 function refusal(
   statusCode: number,
@@ -125,13 +122,10 @@ describe("readAccountCheckFailure", () => {
 });
 
 describe("checkAccountWithRequest", () => {
-  const workspaceConfig = {
-    captureException: vi.fn(),
+  const models = {
     getAIProviderConfigs: () => [],
     modelCache: { get: vi.fn(), set: vi.fn() },
-  } as unknown as Parameters<
-    typeof checkAccountWithRequest
-  >[0]["workspaceConfig"];
+  } as unknown as Parameters<typeof checkAccountWithRequest>[0]["models"];
   const modelURI = "ours/test" as Parameters<
     typeof checkAccountWithRequest
   >[0]["modelURI"];
@@ -139,7 +133,7 @@ describe("checkAccountWithRequest", () => {
   it("answers ready for any reply", async () => {
     generateText.mockResolvedValue({ text: "OK" });
     await expect(
-      checkAccountWithRequest({ modelURI, workspaceConfig }),
+      checkAccountWithRequest({ modelURI, models }),
     ).resolves.toEqual({ state: "ready" });
     expect(generateText).toHaveBeenCalledWith(
       expect.objectContaining({ maxRetries: 0 }),
@@ -158,8 +152,8 @@ describe("checkAccountWithRequest", () => {
     const controller = new AbortController();
     const check = checkAccountWithRequest({
       modelURI,
+      models,
       signal: controller.signal,
-      workspaceConfig,
     });
     await vi.waitFor(() => {
       expect(generateText).toHaveBeenCalled();

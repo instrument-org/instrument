@@ -577,13 +577,11 @@ describe("the rail's Chat dot", () => {
       archived: boolean;
       status: Filterable["status"];
       unread: boolean;
-      working: boolean;
     }> = {},
   ) => ({
     archived: false,
     status: "idle" as const,
     unread: false,
-    working: false,
     ...overrides,
   });
 
@@ -593,19 +591,17 @@ describe("the rail's Chat dot", () => {
     ["one unread", [at(), at({ unread: true })], "unread"],
     [
       "one working",
-      [at({ unread: true }), at({ status: "working", working: true })],
+      [at({ unread: true }), at({ status: "working" })],
       "working",
     ],
-    // A card can wait on the user while a task of the chat works.
-    ["a task working under a settled chat", [at({ working: true })], "working"],
     [
       "one waiting beside one working",
-      [at({ status: "working", working: true }), at({ status: "waiting" })],
+      [at({ status: "working" }), at({ status: "waiting" })],
       "waiting",
     ],
     [
       "only put away chats",
-      [at({ archived: true, status: "waiting", unread: true, working: true })],
+      [at({ archived: true, status: "waiting", unread: true })],
       undefined,
     ],
   ])("%s: %j", (_label, chats, mark) => {

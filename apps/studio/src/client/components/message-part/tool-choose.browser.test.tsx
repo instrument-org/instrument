@@ -31,31 +31,58 @@ const SEVERAL: ChooseQuestion[] = [
   },
 ];
 
-it("shows one step at a time and keeps the card's height as the person moves between them", async () => {
+/** Past the slide to another step, and the moment after it when no key or click is taken. */
+const slid = async (container: HTMLElement) => {
+  await Promise.all(
+    container.getAnimations({ subtree: true }).map((each) => each.finished),
+  );
+};
+
+it("fits the card to the question on show, with the arrows level with its title", async () => {
+  // Sitting on the reply box, as the card does in a chat, it grows upward.
   const screen = await renderInBrowser(
-    <div style={{ width: 480 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: 600,
+        justifyContent: "flex-end",
+        width: 480,
+      }}
+    >
       <QuestionCard onAnswer={noop} questions={SEVERAL} status="open" />
     </div>,
   );
-  const card = screen.container.firstElementChild;
-  if (!card) {
-    throw new Error("no card rendered");
-  }
-  const heights = [card.getBoundingClientRect().height];
-  for (let at = 1; at < SEVERAL.length; at += 1) {
-    await screen.getByRole("button", { name: "Next question" }).click();
-    heights.push(card.getBoundingClientRect().height);
-  }
+  const next = screen.getByRole("button", { name: "Next question" });
+  const previous = screen.getByRole("button", { name: "Previous question" });
+  const height = () =>
+    screen.container.querySelector(".chat-box")!.getBoundingClientRect().height;
+  const short = height();
+  const middle = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
 
-  expect(new Set(heights).size).toBe(1);
+  await screen
+    .getByRole("textbox", { name: "Your own answer" })
+    .fill("One\ntwo\nthree\nfour\nfive\nsix");
+  const typed = height();
+  expect(typed).toBeGreaterThan(short);
+
+  await next.click();
+  await next.click();
   await expect.element(screen.getByText("Any pets?")).toBeVisible();
-  await expect
-    .element(screen.getByText("What does a good weekend look like?"))
-    .not.toBeVisible();
-  await screen.getByRole("button", { name: "Previous question" }).click();
-  await expect
-    .element(screen.getByText("What does a good weekend look like?"))
-    .toBeVisible();
+  await slid(screen.container);
+  expect(height()).toBeLessThan(short);
+  expect(middle(next.element())).toBeCloseTo(
+    middle(screen.getByText("Any pets?").element()),
+    0,
+  );
+
+  await previous.click();
+  await previous.click();
+  await slid(screen.container);
+  expect(height()).toBe(typed);
 });
 
 const COMPETITORS: ChooseQuestion = {
@@ -82,8 +109,10 @@ it("sends the choice the keyboard is on with Enter", async () => {
     .focus();
 
   await userEvent.keyboard("{Tab}{Tab}{Enter}");
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
-    replies: [{ picked: ["Freshdesk"] }],
+  await vi.waitFor(() => {
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
+      replies: [{ picked: ["Freshdesk"] }],
+    });
   });
 });
 
@@ -204,7 +233,7 @@ it("moves the keyboard on to the next step's first choice as a pick answers a st
   expect(document.activeElement?.textContent).toContain("Hiking");
 });
 
-it("answers every step from the keyboard, sending with the last", async () => {
+it("answers every step from the keyboard, sending from the review", async () => {
   const onAnswer = vi.fn();
   const screen = await renderInBrowser(
     <QuestionCard onAnswer={onAnswer} questions={SEVERAL} status="open" />,
@@ -214,10 +243,29 @@ it("answers every step from the keyboard, sending with the last", async () => {
     .element()
     .focus();
 
-  await userEvent.keyboard("{Enter}");
-  await userEvent.keyboard("{Tab}{Enter}");
+  // Each Return is pressed until it is taken: one that lands as a step slides
+  // in is ignored.
+  const answersWith = async (keys: string, next: string) => {
+    await vi.waitFor(async () => {
+      await userEvent.keyboard(keys);
+      await expect
+        .element(screen.getByText(next), { timeout: 500 })
+        .toBeVisible();
+    }, 5000);
+  };
+  await answersWith("{Enter}", "What does a good weekend look like?");
+  screen
+    .getByRole("radio", { name: /Reading/ })
+    .element()
+    .focus();
+  await answersWith("{Enter}", "Any pets?");
+  await answersWith("{Enter}", "Review your answers");
   expect(onAnswer).not.toHaveBeenCalled();
-  await userEvent.keyboard("{Enter}");
+  expect(document.activeElement?.textContent).toContain("Send");
+  await vi.waitFor(async () => {
+    await userEvent.keyboard("{Enter}");
+    expect(onAnswer).toHaveBeenCalled();
+  });
 
   expect(onAnswer).toHaveBeenCalledWith({
     replies: [
@@ -347,8 +395,8 @@ it("follows the pointer only once it rests on a choice, and the keyboard at once
     .element()
     .focus();
   await expect
-    .poll(() => shown().querySelector("[data-restated]")?.textContent)
-    .toBe("A short write-up with the numbers in it");
+    .poll(() => shown().textContent)
+    .toBe("3One-page summaryA short write-up with the numbers in it");
 });
 
 it("starts a detail's code unwrapped, so its indentation reads as written", async () => {
@@ -387,18 +435,39 @@ it("drops a choice the pointer only crosses before it rests", async () => {
 });
 
 it.each([800, 420])(
-  "stands the detail against the choice on show in a card %i px wide",
+  "sets a detail's name level with the first choice's label, at the panel's top, in a card %i px wide",
   async (width) => {
-    const { area, screen } = await renderDetail(width);
-    const row = screen
-      .getByRole("radio", { name: /Table/ })
-      .element()
-      .getBoundingClientRect();
-    const detail = area().getBoundingClientRect();
-    expect(detail.left).toBeCloseTo(row.right, 0);
-    expect(detail.top).toBeCloseTo(row.top, 0);
+    const { area, screen, shown } = await renderDetail(width);
+    const row = screen.getByRole("radio", { name: /Table/ }).element();
+    expect(area().getBoundingClientRect().top).toBeCloseTo(
+      row.getBoundingClientRect().top,
+      0,
+    );
+    const middleOfName = (within: Element) => {
+      const named = [...within.querySelectorAll("span")].find(
+        (each) => each.textContent === "Table",
+      )!;
+      const box = named.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    expect(middleOfName(shown())).toBeCloseTo(middleOfName(row), 0);
   },
 );
+
+it("leaves the same room at both sides of a card's choices and detail", async () => {
+  const { area, screen } = await renderDetail(800);
+  const card = screen.container
+    .querySelector(".chat-box")!
+    .getBoundingClientRect();
+  const row = screen
+    .getByRole("radio", { name: /Table/ })
+    .element()
+    .getBoundingClientRect();
+  expect(card.right - area().getBoundingClientRect().right).toBeCloseTo(
+    row.left - card.left,
+    0,
+  );
+});
 
 it("keeps a narrow chat's detail the same height with the pointer on it", async () => {
   const { area } = await renderDetail(420);

@@ -1,4 +1,4 @@
-import { useAppTabs } from "@/client/components/window/app-tabs";
+import { useAppTabs } from "@/client/components/window/use-app-tabs";
 import { WindowContext } from "@/client/components/window/context";
 import {
   openClickGestures,

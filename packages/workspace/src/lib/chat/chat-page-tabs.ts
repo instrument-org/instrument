@@ -1,12 +1,16 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { type WindowTabAnswer } from "../../schemas/window-tab";
-import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "../../types";
 import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import { liveTabTitles } from "./tab-page";
-import { askWindow, tablessPagesOf } from "./window-tab";
+import { readTabs, tablessPagesOf } from "./window-tab";
 
 /**
  * A page tab of the chat's, as the window lists it: by the id agents name it
@@ -19,15 +23,22 @@ export type ChatPageTab = NonNullable<WindowTabAnswer["pages"]>[number] & {
   targetId: BrowserTargetId;
 };
 
+/** A chat, and what its tabs are read from. */
+export interface ChatTabsOptions {
+  browser: Pick<BrowserConfig, "getTargetAddress" | "listTargets">;
+  chatId: ChatId;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+}
+
 /**
  * The chat's page tabs, as the window has them now, in the strip's order,
  * then the pages its agents opened with no tab (`tabless`): every one is
- * every session's to see and drive. Undefined when no window answered.
+ * every session's to see and drive. Undefined where the tabs could not be read.
  */
 export async function chatPageTabs(
-  chatId: ChatId,
+  options: ChatTabsOptions,
 ): Promise<ChatPageTab[] | undefined> {
-  return (await chatTabs(chatId))?.pages;
+  return (await chatTabs(options))?.pages;
 }
 
 /** The chat's tabs as the window lists them (`chatTabs`). */
@@ -50,17 +61,23 @@ export interface ChatTabs {
  * group, the one the pages are listed from. A chat in no group (one the
  * person drives from another computer, or whose tab they closed) has the
  * page tabs its agents opened, whichever group each is in, and its pages
- * with no tab. Undefined when no window answered.
+ * with no tab. Undefined where the tabs could not be read.
  */
-export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
-  const answer = await askWindow({
+export async function chatTabs({
+  browser,
+  chatId,
+  tabHost,
+}: ChatTabsOptions): Promise<ChatTabs | undefined> {
+  const listing = await readTabs({
     action: { kind: "list" },
     askedBy: chatId,
     group: resolveChat(chatId),
+    tabHost,
   });
-  if (answer === undefined || answer.error !== undefined) {
+  if ("refused" in listing) {
     return undefined;
   }
+  const { answer } = listing;
   const isInGroup = answer.pages !== undefined;
   const listed: ChatPageTab[] = (answer.pages ?? answer.opened ?? []).flatMap(
     (tab) => {
@@ -69,8 +86,7 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     },
   );
   // The chat's pages with no tab come after its tabs, each until it has one.
-  const { browser } = getWorkspaceConfig();
-  const tabless = tablessPagesOf(chatId).filter(
+  const tabless = tablessPagesOf(tabHost, chatId).filter(
     (page) => !listed.some((tab) => tab.id === page.tabId),
   );
   const titles =
@@ -136,17 +152,6 @@ export function pageTabNamed(
     tabs?.find((tab) => tab.id === id) ??
     tabs?.find((tab) => tab.targetId === id)
   );
-}
-
-/**
- * The id agents name the tab a page draws by: the tab's, for a page the
- * window lists, else the page's own.
- */
-export function agentTabIdOf(
-  tabs: readonly ChatPageTab[] | undefined,
-  targetId: string,
-): string {
-  return tabs?.find((tab) => tab.targetId === targetId)?.id ?? targetId;
 }
 
 /**

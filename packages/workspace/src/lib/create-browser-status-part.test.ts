@@ -1,9 +1,16 @@
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
-import { type BrowserTargetId, type WorkspaceConfig } from "../types";
+import { AbsolutePathSchema } from "../schemas/paths";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { type BrowserConfig, type BrowserTargetId } from "../types";
 import { createBrowserStatusPart } from "./create-browser-status-part";
+import { installReporter } from "./reporter";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const CHAT_ID = ChatIdSchema.parse("2026-11-23-find-the-order");
 const SESSION_ID = StoreId.newSessionId();
@@ -41,9 +48,11 @@ vi.mock("./chat/chat-tabs", () => ({
           }
         : undefined,
     ),
-  isWorkingNow: ({ sessionId }: { sessionId: string }) =>
-    tasks.some((task) => task.id === sessionId && task.working === true),
   takeClosedTabs: () => Promise.resolve([]),
+}));
+vi.mock("./chat/activity", () => ({
+  isWorking: (_workspace: unknown, _chatId: string, sessionId: string) =>
+    tasks.some((task) => task.id === sessionId && task.working === true),
 }));
 vi.mock("./chat/children", () => ({
   listChildTasks: () => Promise.resolve(tasks),
@@ -61,6 +70,7 @@ vi.mock("./chat-record", () => ({
 }));
 vi.mock("./record-folders", () => ({
   chatDir: (id: string) => `/tmp/chats/${id}`,
+  recordsDir: (id: string) => `/tmp/chats/${id}`,
 }));
 vi.mock("./session-layout", () => ({
   sessionLayout: () => Promise.resolve({}),
@@ -68,37 +78,34 @@ vi.mock("./session-layout", () => ({
 vi.mock("./local-page-address", () => ({
   agentSpellingOfFileUrls: (url: string) => url,
 }));
-vi.mock("./workspace-config", () => ({
-  getWorkspaceConfig: () =>
-    // Only the browser's reads of its tabs are asked for here.
-    ({
-      answerTabAsk: () => Promise.resolve(undefined),
-      browser: {
-        getTargetMeta: (id: string) =>
-          loaded.has(id) ? { partitionDir: "/tmp/profile" } : null,
-        getTargetAddress: (id: string) => loaded.get(id)?.url,
-        getLoadedDocumentUrl: (id: string) => loaded.get(id)?.url,
-        guestCost: () => null,
-        hasNoWindow: false,
-        isGuestAsleep: () => false,
-        listTargets: () =>
-          Promise.resolve(
-            [...loaded].map(([id, page]) => ({ id, type: "page", ...page })),
-          ),
-      },
-      captureException: (error: unknown) => {
-        throw error;
-      },
-    }) as unknown as WorkspaceConfig,
-}));
+const browser: BrowserConfig = {
+  ...createStubBrowserConfig(),
+  getTargetAddress: (id) => loaded.get(id)?.url,
+  getTargetMeta: (id) =>
+    loaded.has(id)
+      ? { partitionDir: AbsolutePathSchema.parse(path.resolve("/tmp/profile")) }
+      : null,
+  listTargets: () =>
+    Promise.resolve(
+      [...loaded].map(([id, page]) => ({
+        // The test's short ids, which are no ULIDs.
+        id: id as BrowserTargetId,
+        type: "page",
+        ...page,
+      })),
+    ),
+};
 
 async function statusTold({ withGroup = false } = {}) {
   const part = await createBrowserStatusPart({
+    browser,
     chatId: CHAT_ID,
     createdAt: new Date(0),
     messageId: StoreId.newMessageId(),
     sessionId: SESSION_ID,
+    tabHost: {},
     withGroup,
+    workspace,
   });
   return part?.type === "data-browserStatus" ? part.data : undefined;
 }
@@ -108,6 +115,10 @@ async function tabsTold() {
 }
 
 beforeEach(() => {
+  // A report here is a failure of the test.
+  installReporter((error) => {
+    throw error;
+  });
   windowList = [];
   loaded = new Map();
   openedTabs = [];

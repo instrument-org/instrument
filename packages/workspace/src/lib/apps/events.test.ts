@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   afterEach,
   beforeAll,
@@ -5,10 +6,10 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -18,23 +19,33 @@ import { writeMessage } from "../../test/helpers/told-history";
 import { ChatWrites } from "../chat-writes";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { openAsks } from "../chat/open-asks";
 import { recordSignIn, waitInChat } from "../chat/asks";
 import { driveAsks, driveOwedAsks, openSignInsOf } from "../chat/drive-asks";
 import { chatDir } from "../record-folders";
-import { ChatRecords, writingChatRecords } from "../records/chat-records";
+import {
+  ChatRecords,
+  chatRecords,
+  writingChatRecords,
+} from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
 import { appEventOf } from "./changed";
-import {
-  type AppConnectionStatus,
-  disconnectWholeApp,
-  readConnection,
-} from "./connection";
+import { type AppConnectionStatus, disconnectWholeApp } from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { writeApp } from "./store";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
+let preferences: PreferenceReads = PERSON_ALLOWS;
+
+const workspace = recordingWorkspace();
 
 const woken = vi.hoisted(() =>
   vi.fn(
@@ -57,7 +68,18 @@ async function answer(event: "connected" | "declined" | "failed") {
 
 beforeAll(() => {
   // A subscriber for the file's life, as the workspace starts one.
-  startAppEvents({} as WorkspaceActorRef);
+  startAppEvents(
+    createMockServices({
+      models: NO_MODELS,
+      get apps() {
+        return apps;
+      },
+      get preferences() {
+        return preferences;
+      },
+      workspace,
+    }),
+  );
 });
 
 describe("startAppEvents", () => {
@@ -130,7 +152,7 @@ let ours = new Set<ChatId>();
 
 /** Writes the chat's own session with one card asking for every Google app, or for `apps`. */
 async function chatWithCard({
-  apps = GOOGLE,
+  apps: asked = GOOGLE,
   keepApps = false,
   notAsked = [],
 }: {
@@ -143,7 +165,7 @@ async function chatWithCard({
   chatId: ChatId;
   sessionId: StoreId.Session;
 }> {
-  const chatId = createMockChatConfig(
+  const { chatId } = createMockChatConfig(
     ChatIdSchema.parse(`2026-10-27-google-${++chats}`),
   );
   const sessionId = sessionOfChat(chatId);
@@ -159,12 +181,9 @@ async function chatWithCard({
     id: sessionId,
   });
   if (!keepApps) {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
-    });
+    apps = createMemoryAppsConfig();
   }
-  for (const [slug, name] of apps) {
+  for (const [slug, name] of asked) {
     await writeApp({
       guide: "",
       manifest: {
@@ -185,7 +204,7 @@ async function chatWithCard({
       input: {
         reason: "So I can read your files, calendar and email.",
         slugs: [
-          ...apps.map(([slug]) => slug),
+          ...asked.map(([slug]) => slug),
           ...notAsked.map(({ slug }) => slug),
         ],
       },
@@ -198,7 +217,7 @@ async function chatWithCard({
       },
       output: {
         apps: [
-          ...apps.map(([slug, name]) => ({
+          ...asked.map(([slug, name]) => ({
             kind: "sign-in" as const,
             name,
             slug,
@@ -218,8 +237,9 @@ async function chatWithCard({
   ]);
   // What the call's own run records.
   await recordSignIn(
+    apps,
     { chatId, messageId, partId, sessionId, signal: undefined },
-    apps.map(([slug, name]) => ({ name, slug })),
+    asked.map(([slug, name]) => ({ name, slug })),
     notAsked.length === 0
       ? undefined
       : notAsked.map(({ message, slug }) => ({ reason: message, slug })),
@@ -227,14 +247,19 @@ async function chatWithCard({
   return { chatId, sessionId };
 }
 
-async function setStatus(slug: string, status: AppConnectionStatus) {
-  const was = await readConnection(slug);
-  await getWorkspaceConfig().apps.connections.set(slug, {
+async function setStatus(
+  slug: string,
+  status: AppConnectionStatus,
+  more: { connectedAt?: number } = {},
+) {
+  const was = await apps.connections.get(slug);
+  await apps.connections.change(slug, () => ({
     ...was,
     ...(status === "connected" ? { account: "you@example.com" } : {}),
+    ...more,
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** The user answers one row, the way the host app records and then says it. */
@@ -243,7 +268,7 @@ async function answerRow(
   event: "connected" | "declined" | "failed",
 ) {
   await setStatus(slug, event);
-  publisher.publish("app.event", await appEventOf(slug, { event }));
+  publisher.publish("app.event", await appEventOf(apps, slug, { event }));
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
@@ -266,6 +291,7 @@ function wakes() {
 
 describe("a card asking for several apps", () => {
   beforeEach(() => {
+    preferences = PERSON_ALLOWS;
     woken.mockClear();
   });
 
@@ -304,6 +330,35 @@ describe("a card asking for several apps", () => {
       },
     ]);
     expect(await openAsks(chatId)).toEqual([]);
+  });
+
+  it("says of an app the directory leaves out that the chat may suggest it, while offers are on", async () => {
+    const suggested = () =>
+      woken.mock.calls.flatMap(([events]) =>
+        (events as { slug: string; suggest?: true }[])
+          .filter(({ suggest }) => suggest)
+          .map(({ slug }) => slug),
+      );
+    const connectAll = async () => {
+      await chatWithCard({
+        apps: [
+          ["seedbank", "Seedbank"],
+          ["drive", "Google Drive"],
+          ["kiln", "Kiln Club"],
+        ],
+      });
+      for (const slug of ["seedbank", "drive", "kiln"]) {
+        await answerRow(slug, "connected");
+      }
+      await vi.waitFor(() => expect(woken).toHaveBeenCalled());
+    };
+    await connectAll();
+    expect(suggested()).toEqual(["kiln", "seedbank"]);
+
+    woken.mockClear();
+    preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
+    await connectAll();
+    expect(suggested()).toEqual([]);
   });
 
   it("wakes once when Skip the rest declines several apps at once", async () => {
@@ -363,7 +418,7 @@ describe("a card asking for several apps", () => {
     await answerRow("drive", "connected");
     await answerRow("docs", "declined");
 
-    const signIns = await openSignInsOf(chatId);
+    const signIns = await openSignInsOf(chatId, { apps, models: NO_MODELS });
 
     expect(
       questionAnswerModelNote({
@@ -376,12 +431,14 @@ describe("a card asking for several apps", () => {
       "
       <instrument-system-note>
       The user answered your question "Which Google account should I use?": you@example.com
-      Your sign-in card still waits on the user: connected: Google Drive (drive) as you@example.com; skipped by the user: Google Docs (docs); not answered yet: Gmail (gmail). The card shows them the count, so leave it out; you are woken when every app on it is answered.
+      Your sign-in card still waits on the user: connected: Google Drive (drive) as you@example.com; skipped by the user: Google Docs (docs); not answered yet: Gmail (gmail). The card shows them the count. You are woken when every app on it is answered.
       </instrument-system-note>"
     `);
 
     await answerRow("gmail", "connected");
-    expect(await openSignInsOf(chatId)).toBeUndefined();
+    expect(
+      await openSignInsOf(chatId, { apps, models: NO_MODELS }),
+    ).toBeUndefined();
   });
 
   it("wakes once more, with that one app, for a sign-in to a skipped app after the card settled", async () => {
@@ -393,7 +450,7 @@ describe("a card asking for several apps", () => {
     woken.mockClear();
 
     // Sign in on the folded card's row for the skipped app.
-    await waitInChat("docs", chatId);
+    await waitInChat(apps, "docs", chatId);
     await answerRow("docs", "connected");
 
     await vi.waitFor(() =>
@@ -420,7 +477,7 @@ describe("a card asking for several apps", () => {
     woken.mockClear();
 
     // Then signs in on that card's row after all.
-    await waitInChat("gmail", chatId);
+    await waitInChat(apps, "gmail", chatId);
     await answerRow("gmail", "connected");
 
     await vi.waitFor(() =>
@@ -437,11 +494,11 @@ describe("a card asking for several apps", () => {
   it("names the cookie sites of sign-ins made on the card, and none from before it asked", async () => {
     const { chatId } = await chatWithCard();
     const signIn = async (slug: string, updatedAt: number) => {
-      await getWorkspaceConfig().apps.connections.set(slug, {
+      await apps.connections.change(slug, () => ({
         signInCookieSites: [{ cookies: 7, site: `${slug}-other.example` }],
         status: "connected",
         updatedAt,
-      });
+      }));
       publisher.publish("app.event", { event: "connected", name: slug, slug });
       await new Promise((resolve) => setTimeout(resolve, 20));
     };
@@ -530,11 +587,14 @@ describe("Not now from another computer", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
-    expect((await readConnection("docs"))?.status).toBe("declined");
-    expect((await readConnection("gmail"))?.status).toBe("declined");
+    expect((await apps.connections.get("docs"))?.status).toBe("declined");
+    expect((await apps.connections.get("gmail"))?.status).toBe("declined");
     expect(
       wakes()
         .filter((wake) => wake.chatId === chatId)
@@ -587,28 +647,78 @@ describe("Not now from another computer", () => {
     });
 
     try {
-      await driveAsks(chatId, {} as WorkspaceActorRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+      );
       await new Promise((resolve) => setTimeout(resolve, 40));
     } finally {
       stop();
     }
 
-    expect((await readConnection("drive"))?.status).toBe("declined");
-    expect((await readConnection("gmail"))?.status).toBe("connected");
+    expect((await apps.connections.get("drive"))?.status).toBe("declined");
+    expect((await apps.connections.get("gmail"))?.status).toBe("connected");
     expect(await openAsks(chatId)).toEqual([]);
     expect(wakes().filter((wake) => wake.chatId === chatId)).toHaveLength(1);
     expect(writes).toBeLessThan(8);
   });
 });
 
-describe("a launch after a sign-in finished as the app quit", () => {
-  it("settles the card the connection already answers, quietly", async () => {
+describe("a sign-in whose app was saved as connected with its event never told", () => {
+  it("settles its card aloud where the person connects as the launch's pass reads it", async () => {
     woken.mockClear();
     const { chatId } = await chatWithCard({ apps: [["linear", "Linear"]] });
-    // Saved as connected, with the app gone before its event went out.
-    await setStatus("linear", "connected");
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date(Date.now() - 1000));
+    const { get } = apps.connections;
+    const reads = vi
+      .spyOn(apps.connections, "get")
+      .mockImplementationOnce(async (slug) => {
+        const before = await get(slug);
+        await setStatus("linear", "connected", { connectedAt: Date.now() });
+        return before;
+      });
+    onTestFinished(() => {
+      launched.mockRestore();
+      reads.mockRestore();
+    });
+    const services = createMockServices({
+      apps,
+      models: NO_MODELS,
+      preferences,
+      workspace,
+    });
 
-    await driveOwedAsks({} as WorkspaceActorRef);
+    await driveOwedAsks(services);
+    // What the pass left open, its event or the next pass settles.
+    await driveOwedAsks(services);
+
+    expect(
+      woken.mock.calls
+        .filter((call) => call[2] === chatId)
+        .map(([, , , how]) => how),
+    ).toEqual([expect.objectContaining({ quiet: false })]);
+  });
+
+  it.each([
+    { quiet: true, settles: "quietly at the launch after a quit", since: 1000 },
+    { quiet: false, settles: "aloud where the app stayed open", since: -1000 },
+  ])("settles its card $settles", async ({ quiet, since }) => {
+    woken.mockClear();
+    const { chatId } = await chatWithCard({ apps: [["linear", "Linear"]] });
+    const connectedAt = Date.now();
+    await setStatus("linear", "connected", { connectedAt });
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date(connectedAt + since));
+    onTestFinished(() => {
+      launched.mockRestore();
+    });
+
+    await driveOwedAsks(
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
 
     expect(await openAsks(chatId)).toEqual([]);
     expect(
@@ -618,7 +728,7 @@ describe("a launch after a sign-in finished as the app quit", () => {
     ).toEqual([
       [
         [expect.objectContaining({ event: "connected", slug: "linear" })],
-        expect.objectContaining({ quiet: true }),
+        expect.objectContaining({ quiet }),
       ],
     ]);
   });
@@ -643,6 +753,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
     await setStatus("x", "connected");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -687,7 +798,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     expect(await openAsks(chatId)).toEqual([]);
-    expect((await readConnection("x"))?.status).toBe("connected");
+    expect((await apps.connections.get("x"))?.status).toBe("connected");
   });
 
   it("waits again for the plan signed in from the folded card's row", async () => {
@@ -703,9 +814,9 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     // A sign-in to X's site is no answer to the plan's row.
-    await waitInChat("x", chatId);
+    await waitInChat(apps, "x", chatId);
     expect(await openAsks(chatId)).toEqual([]);
-    await waitInChat("x", chatId, { plan: "grok" });
+    await waitInChat(apps, "x", chatId, { plan: "grok" });
     expect(await openAsks(chatId)).toEqual([
       expect.objectContaining({
         apps: [{ name: "X", plan: "grok", slug: "x", standing: "waiting" }],
@@ -734,10 +845,13 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
-    expect((await readConnection("x"))?.status).toBe("connected");
+    expect((await apps.connections.get("x"))?.status).toBe("connected");
     expect(await openAsks(chatId)).toEqual([]);
     expect(xEvents(chatId)).toEqual([
       { event: "declined", plan: "grok", slug: "x" },
@@ -757,11 +871,8 @@ describe("a card's row asking for an app's saved key to go further", () => {
   /** A chat with a card up for each address, over an app connected by its key. */
   async function chatAskingFor(...addresses: string[]) {
     const { chatId, sessionId } = await chatWithCard({ apps: [] });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: { shelfmark: { origin: OWN, value: "k3y" } },
-      }),
+    apps = createMemoryAppsConfig({
+      credentials: { shelfmark: { origin: OWN, value: "k3y" } },
     });
     await writeApp({
       guide: "GET /items",
@@ -777,6 +888,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await setStatus("shelfmark", "connected");
     for (const address of addresses) {
       await recordSignIn(
+        apps,
         {
           chatId,
           messageId: StoreId.newMessageId(),
@@ -788,22 +900,18 @@ describe("a card's row asking for an app's saved key to go further", () => {
         undefined,
       );
     }
-    const connection = await readConnection("shelfmark");
+    const connection = await apps.connections.get("shelfmark");
     woken.mockClear();
     return { chatId, connection, sessionId };
   }
 
   /** The user allows the address, the way the host app keeps it and then says it. */
   function allow(address: string) {
-    const { apps } = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: {
-        ...apps,
-        getCredentials: () =>
-          Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
-      },
-    });
+    apps = {
+      ...apps,
+      getCredentials: () =>
+        Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
+    };
   }
 
   const say = async (
@@ -812,7 +920,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
   ) => {
     publisher.publish(
       "app.event",
-      await appEventOf("shelfmark", { event, ...(hosts && { hosts }) }),
+      await appEventOf(apps, "shelfmark", { event, ...(hosts && { hosts }) }),
     );
   };
 
@@ -854,7 +962,10 @@ describe("a card's row asking for an app's saved key to go further", () => {
     // News of the app itself is no answer to the row.
     await say("failed");
     await say("connected");
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
     await say("declined", [UPLOADS]);
@@ -864,12 +975,12 @@ describe("a card's row asking for an app's saved key to go further", () => {
       ]);
     });
     expect(await asked(chatId)).toEqual([]);
-    expect(await readConnection("shelfmark")).toEqual(connection);
+    expect(await apps.connections.get("shelfmark")).toEqual(connection);
 
     // Allow, pressed later on the card left in the chat, is one it waits on.
-    await waitInChat("shelfmark", chatId);
+    await waitInChat(apps, "shelfmark", chatId);
     expect(await asked(chatId)).toEqual([]);
-    await waitInChat("shelfmark", chatId, { hosts: [UPLOADS] });
+    await waitInChat(apps, "shelfmark", chatId, { hosts: [UPLOADS] });
     expect(await asked(chatId)).toEqual([UPLOADS]);
   });
 
@@ -894,7 +1005,10 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
 
     await vi.waitFor(() => {
       expect(told(chatId)).toEqual([
@@ -902,7 +1016,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
       ]);
     });
     expect(await asked(chatId)).toEqual([]);
-    expect(await readConnection("shelfmark")).toEqual({
+    expect(await apps.connections.get("shelfmark")).toEqual({
       ...connection,
       declinedHosts: [UPLOADS],
     });
@@ -914,12 +1028,15 @@ describe("a card's row asking for an app's saved key to go further", () => {
   ] as const)("closes once %s, waking nobody", async (_, event) => {
     const { chatId } = await chatAskingFor(UPLOADS);
 
-    await disconnectWholeApp("shelfmark", { event });
+    await disconnectWholeApp(apps, "shelfmark", { event });
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
     });
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
     expect(told(chatId)).toEqual([]);
   });
 
@@ -933,6 +1050,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
     await setStatus("linear", "connected");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -947,7 +1065,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
       undefined,
     );
 
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(() => {
       expect(told(chatId)).toEqual([
@@ -961,6 +1079,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId, sessionId } = await chatAskingFor(UPLOADS);
     await setStatus("linear", "needs-sign-in");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -972,9 +1091,9 @@ describe("a card's row asking for an app's saved key to go further", () => {
       undefined,
     );
 
-    await disconnectWholeApp("linear");
+    await disconnectWholeApp(apps, "linear");
     // One at a time, so the first was dealt with once this one is.
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
@@ -987,6 +1106,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
   it("closes once the app whose API sends the key is disconnected whole", async () => {
     const { chatId, sessionId } = await chatAskingFor();
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -999,7 +1119,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     );
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
@@ -1010,7 +1130,9 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId } = await chatAskingFor(UPLOADS);
     allow(UPLOADS);
 
-    await driveOwedAsks({} as WorkspaceActorRef);
+    await driveOwedAsks(
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
 
     expect(await asked(chatId)).toEqual([]);
     expect(told(chatId)).toEqual([

@@ -106,6 +106,7 @@
         "src/lib/chat/legacy-projects.ts",
         "src/lib/chat/live-computer-folder.ts",
         "src/lib/chat/locate-computer-path.ts",
+        "src/lib/chat/moved-project-folders.ts",
         "src/lib/chat/projects.ts",
         "src/lib/chat/restore-project-names.ts",
         // Only whether a path is there or is a folder, to word a refusal or
@@ -125,7 +126,7 @@
         // copies in the work folder.
         "src/lib/chat/file-version-history.ts",
         "src/lib/skills.ts",
-        "src/lib/memory/store.ts",
+        "src/lib/memory/memory-files.ts",
         "src/lib/shell-commands/unsandboxed-uutils-operand.ts"
       ],
       "rules": {
@@ -143,10 +144,222 @@
       }
     },
     {
+      // What Studio's main process may import of the package, by the part of
+      // the workspace it belongs to.
+      "files": ["src/entries/**"],
+      "rules": {
+        "studio/named-re-exports": "error"
+      }
+    },
+    {
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
         "studio/native-command-helper": "error",
+        // The files that take WorkspaceServices whole: what starts work (the
+        // calls' context, tools, capabilities, shells, machines, the listeners
+        // behind the chats), what builds the services and lists how they cross
+        // from main, and the few functions whose work reaches every part of the
+        // workspace. Everything else takes the areas it uses.
+        "studio/no-services-below-entries": [
+          "error",
+          [
+            "src/agents/types.ts",
+            "src/lib/apps/events.ts",
+            "src/lib/capabilities/chats.ts",
+            "src/lib/capabilities/context.ts",
+            "src/lib/capabilities/define.ts",
+            "src/lib/capabilities/task/delivery.ts",
+            "src/lib/capabilities/task/fork.ts",
+            "src/lib/chat/ask-actions.ts",
+            "src/lib/chat/attach.ts",
+            "src/lib/chat/chat-list-file.ts",
+            "src/lib/chat/drive-asks.ts",
+            "src/lib/chat/handed-file-open.ts",
+            "src/lib/chat/job-wake.ts",
+            "src/lib/chat/next-message.ts",
+            "src/lib/chat/organize.ts",
+            "src/lib/chat/reply-check.ts",
+            "src/lib/chat/retitle.ts",
+            "src/lib/chat/sign-in-wake.ts",
+            "src/lib/chat/stop-chat.ts",
+            "src/lib/chat/turns-elsewhere.ts",
+            "src/lib/chat/video-jobs.ts",
+            "src/lib/chat/wake-queue.ts",
+            "src/lib/chat/wake.ts",
+            "src/lib/chat/work-summary.ts",
+            "src/lib/context-breakdown.ts",
+            "src/lib/create-bash-env.ts",
+            "src/lib/new-message.ts",
+            "src/lib/prepare-model-messages.ts",
+            "src/lib/run-tool-call.ts",
+            "src/lib/schedule/run-schedules.ts",
+            "src/lib/session-baseline.ts",
+            "src/lib/shell-commands/agent-browser.ts",
+            "src/lib/stream-tool.ts",
+            "src/lib/tell-app-of-chats.ts",
+            "src/lib/workspace-host/boot.ts",
+            "src/lib/workspace-host/main-contract/index.ts",
+            "src/lib/workspace-host/main-state/index.ts",
+            "src/lib/workspace-host/protocol.ts",
+            "src/lib/workspace-host/window-ports.ts",
+            "src/lib/workspace.ts",
+            "src/logic/llm-request.ts",
+            "src/logic/server/index.ts",
+            "src/machines/agent.ts",
+            "src/machines/execute-tool-call.ts",
+            "src/machines/session.ts",
+            "src/rpc/base.ts",
+            "src/tools/generate-video.ts",
+            "src/tools/types.ts"
+          ]
+        ],
+        // Exported functions that keep what they are handed in their module, by
+        // file and name, each with the reason it is rightly one for the
+        // whole process.
+        "studio/no-installed-value": [
+          "error",
+          {
+            "src/lib/app-exec-path.ts": {
+              "setAppExecPath": "The app's own program, the same for the whole process."
+            },
+            "src/lib/apps/catalog.ts": {
+              "setAppCatalogCountry": "The country this computer is set to, which the module's one directory is listed for."
+            },
+            "src/lib/apps/step-probes.ts": {
+              "registerInstalledApps": "How this computer's installed apps are found, which only the app can ask."
+            },
+            "src/lib/awake-clock.ts": {
+              "noteTick": "When the clock last ticked, the module's own state."
+            },
+            "src/lib/bash-worker/client.ts": {
+              "setBashWorkerFactory": "How this process starts its one bash worker."
+            },
+            "src/lib/chat/grants.ts": {
+              "setMadeFolderForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/chat/moved-project-folders.ts": {
+              "findProjectFoldersWith": "How this computer finds a folder by its id, which only the app can ask."
+            },
+            "src/lib/chat/turn-originals.ts": {
+              "setOriginalForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/chat/video-jobs.ts": {
+              "startVideoJobs": "How often the module's jobs are polled, which a test shortens."
+            },
+            "src/lib/chat/wake.ts": {
+              "startChatWake": "The one queue this computer answers other devices' asks in, the module's own state."
+            },
+            "src/lib/guarded-skill-folders.ts": {
+              "noteSkippedSkillFolders": "What the last pass skipped, the module's own state."
+            },
+            "src/lib/html-to-markdown/convert.ts": {
+              "setHtmlToMarkdownWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/in-front.ts": {
+              "setWorkspaceInFront": "Whether the app is in front, which every timed look in the process follows."
+            },
+            "src/lib/local-records/held-copies.ts": {
+              "installRecordsCopier": "The one copier of the workspace this process runs."
+            },
+            "src/lib/may-keep-history.ts": {
+              "installMayKeepHistory": "Whether the person keeps a history, read for every line logged."
+            },
+            "src/lib/model-access/chatgpt-account.ts": {
+              "signInWithChatGPT": "Where the one sign-in under way opens, the module's own state."
+            },
+            "src/lib/model-access/model-routes.ts": {
+              "loadModelRoutes": "Where the module's own routes are read and saved."
+            },
+            "src/lib/model-access/provider-connections.ts": {
+              "loadProviderConnections": "Where the module's own connections are read and saved."
+            },
+            "src/lib/native-sandbox/index.ts": {
+              "simulateSandboxOff": "A developer's switch for what the app's warnings report, never for what holds a command."
+            },
+            "src/lib/native-sandbox/programs-without-sandbox.ts": {
+              "installProgramsWithoutSandbox": "Whether programs may run with no sandbox, read for every one a command starts."
+            },
+            "src/lib/office-text/office-text.ts": {
+              "setOfficeTextWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/pdf-pages/pdf-pages.ts": {
+              "setPdfWorker": "How this process starts the worker the module runs."
+            },
+            "src/lib/permissions/macos-access.ts": {
+              "installMacosAccess": "How this process asks macOS about its permissions, whichever command meets them."
+            },
+            "src/lib/permissions/macos.ts": {
+              "setMacosForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/permissions/run-as-admin.ts": {
+              "setAdminRunner": "Keeps the system's password prompt off the screen in tests and evals."
+            },
+            "src/lib/permissions/windows-protection.ts": {
+              "setProtectionForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/pictures/run-job.ts": {
+              "setPictureWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/program-runner.ts": {
+              "setProgramRunnerObserver": "Told of every program this process starts, whoever starts it."
+            },
+            "src/lib/program-search-path.ts": {
+              "setProgramSearchPath": "The PATH of the person's login shell, the same for the whole process."
+            },
+            "src/lib/python-base.ts": {
+              "setPythonBaseRefresher": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/record-folders.ts": {
+              "handDeletedChats": "The chat index as the host has it, for the bash worker."
+            },
+            "src/lib/records/installed-records.ts": {
+              "installChatRecords": "The one set of chat records this process writes."
+            },
+            "src/lib/reporter.ts": {
+              "installReporter": "Any code may report an error, and no caller has to know that it does."
+            },
+            "src/lib/setup-changes.ts": {
+              "setSetupTouchForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/skill-environments.ts": {
+              "setPythonEnvironmentBuilder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/subprocess-tree.ts": {
+              "setSubprocessTreeObserver": "Told of every program this process starts, whoever starts it."
+            },
+            "src/lib/system-proxy.ts": {
+              "installProxyDispatcher": "The routes the thread's own fetch takes, one per thread as fetch is."
+            },
+            "src/lib/venv.ts": {
+              "setVenvCreator": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/watcher-worker/client.ts": {
+              "setWatcherWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/workspace-files.ts": {
+              "installFileChecks": "How this process tells of the person's files, one set of checks per process."
+            },
+            "src/lib/workspace-host/host-context.ts": {
+              "setHostContext": "The workspace this host process started, for the ports that serve it."
+            },
+            "src/lib/workspace-host/host-start.ts": {
+              "setHostStart": "What this host process was started with."
+            },
+            "src/lib/workspace-host/main-client.ts": {
+              "setMainClient": "This host process's one link to main."
+            },
+            "src/lib/workspace-places.ts": {
+              "installPlaces": "The workspace's places: frozen, data only, one set per process."
+            },
+            "src/logic/ai-gateway-fetch.ts": {
+              "setAIGatewayFetch": "The one gateway every model call of the process goes through."
+            },
+            "src/logic/server/url.ts": {
+              "setWorkspaceServerPort": "The port this process's one server listens on."
+            }
+          }
+        ],
         "studio/no-unbounded-workspace-read": [
           "error",
           {
@@ -154,10 +367,9 @@
             // falls: read with readPromptly, or say in a disable comment
             // why nothing waits on the read, then lower the file's count.
             "src/lib/activity/store.ts": 1,
-            "src/lib/chat/legacy-projects.ts": 4,
+            "src/lib/chat/legacy-projects.ts": 3,
             "src/lib/folder-fingerprint.ts": 1,
-            "src/lib/permissions/move-project-folders.ts": 1,
-            "src/lib/record-folders.ts": 2,
+            "src/lib/record-folders.ts": 1,
             "src/lib/skill-runtime.ts": 1,
             "src/lib/synced-store/synced-store.ts": 1
           }
@@ -171,6 +383,7 @@
             // has nothing better, then lower the file's count.
             "src/constants.ts": 1,
             "src/lib/apps/command-sign-ins.ts": 1,
+            "src/lib/apps/mcp/oauth-flow.ts": 2,
             "src/lib/chat-disk-space.ts": 1,
             "src/lib/classify-provider-error.ts": 36,
             "src/lib/command-line-tools-env.ts": 1,
@@ -179,6 +392,7 @@
             "src/lib/get-error-action.ts": 1,
             "src/lib/keyless-web-search.ts": 1,
             "src/lib/mac-apps/tool.ts": 2,
+            "src/lib/model-access/grok-account.ts": 1,
             "src/lib/native-sandbox/mxc-canary.ts": 1,
             "src/lib/native-sandbox/seatbelt.ts": 1,
             "src/lib/permissions/account-can-write.ts": 1,
@@ -205,53 +419,86 @@
         "studio/no-read-error-as-missing": [
           "error",
           {
-            // Reads from before the rule whose every error reads as a
-            // missing file. A count only falls: fix one by answering the
-            // default for ENOENT alone, or mark a best-effort read with a
-            // disable comment and its reason, then lower the file's count.
+            // Reads from before the rule whose every error reads as a missing
+            // file, and listings from before it covered them whose every
+            // error reads as an empty folder. A count only falls: fix one by
+            // answering the default for ENOENT alone, or mark a best-effort
+            // one with a disable comment and its reason, then lower the
+            // file's count.
             "src/lib/actions/log.ts": 2,
-            "src/lib/activity/store.ts": 2,
-            "src/lib/agent-browser-cleanup.ts": 1,
+            "src/lib/activity/log-file.ts": 1,
+            "src/lib/agent-browser-cleanup.ts": 2,
             "src/lib/apps/directory-icon.ts": 1,
-            "src/lib/apps/mcp/local-server.ts": 1,
+            "src/lib/apps/mcp/local-server.ts": 2,
+            "src/lib/background-processes.ts": 1,
             "src/lib/broken-links.ts": 1,
             "src/lib/capabilities/runtime-file.ts": 1,
+            "src/lib/chat-deletion.ts": 1,
+            "src/lib/chat/computer-places.ts": 3,
             "src/lib/chat/legacy-projects.ts": 2,
-            "src/lib/chat/restore-project-names.ts": 1,
-            "src/lib/chats-folder/folder-moves.ts": 1,
+            "src/lib/chat/locate-computer-path.ts": 1,
+            "src/lib/chat/restore-project-names.ts": 2,
+            "src/lib/chat/work-dir-reap.ts": 2,
+            "src/lib/chats-folder/folder-moves.ts": 2,
             "src/lib/data-dir-readme.ts": 1,
+            "src/lib/dependency-folder-sync.ts": 1,
             "src/lib/dlx-outside.ts": 1,
-            "src/lib/drafts/draft-folder.ts": 2,
-            "src/lib/drafts/send-from-folder.ts": 1,
-            "src/lib/fold-task-state-file.ts": 1,
-            "src/lib/fold-task-work-dir.ts": 1,
+            "src/lib/drafts/draft-folder.ts": 10,
+            "src/lib/drafts/move-in.ts": 2,
+            "src/lib/drafts/send-from-folder.ts": 2,
+            "src/lib/file-versions.ts": 1,
+            "src/lib/folder-fingerprint.ts": 1,
+            "src/lib/folder-watch.ts": 1,
             "src/lib/get-system-info.ts": 2,
-            "src/lib/handoff-notes.ts": 2,
+            "src/lib/handoff-notes.ts": 3,
+            "src/lib/invalid-chat-folders.ts": 1,
+            "src/lib/local-records/chat-files.ts": 2,
+            "src/lib/local-records/copier.ts": 3,
+            "src/lib/local-records/held-chats.ts": 1,
+            "src/lib/launch/workspaces.ts": 6,
             "src/lib/mac-apps/backend.ts": 1,
-            "src/lib/migrate-legacy-tasks.ts": 2,
-            "src/lib/migrate-workspace-layout.ts": 1,
+            "src/lib/memory/sources.ts": 1,
+            "src/lib/move-entry.ts": 3,
             "src/lib/native-sandbox/bwrap.ts": 1,
+            "src/lib/native-sandbox/disk.ts": 2,
             "src/lib/native-sandbox/mxc-canary.ts": 2,
-            "src/lib/office/install.ts": 4,
+            "src/lib/office/install.ts": 9,
             "src/lib/office/profile.ts": 1,
-            "src/lib/own-processes.ts": 1,
-            "src/lib/permissions/move-project-folders.ts": 1,
+            "src/lib/office/unpack.ts": 1,
+            "src/lib/own-processes.ts": 2,
+            "src/lib/permissions/chat-rules.ts": 1,
+            "src/lib/permissions/rules-fs.ts": 1,
             "src/lib/permissions/run-as-admin.ts": 1,
-            "src/lib/pnpm-outside.ts": 2,
+            "src/lib/pnpm-outside.ts": 3,
+            "src/lib/prepare-bundled-skills.ts": 1,
             "src/lib/printing/printers.ts": 1,
-            "src/lib/projects-move.ts": 1,
-            "src/lib/python-base.ts": 1,
+            "src/lib/purged-chats.ts": 1,
+            "src/lib/python-base.ts": 2,
             "src/lib/reached-fs.ts": 1,
-            "src/lib/record-folders.ts": 2,
+            "src/lib/record-folders.ts": 5,
+            "src/lib/records/arrivals.ts": 2,
+            "src/lib/records/device-file.ts": 2,
+            "src/lib/records/device-places.ts": 1,
             "src/lib/run-uv.ts": 1,
-            "src/lib/setup-snapshot.ts": 1,
+            "src/lib/setup-changes.ts": 1,
+            "src/lib/setup-snapshot.ts": 2,
+            "src/lib/shell-commands/rg.ts": 1,
             "src/lib/shell-commands/unsandboxed-uutils-integrity.ts": 1,
-            "src/lib/site-guides.ts": 2,
+            "src/lib/shell-commands/validate-skill.ts": 1,
+            "src/lib/site-guides.ts": 3,
             "src/lib/skill-environments.ts": 1,
             "src/lib/skill-runtime.ts": 1,
+            "src/lib/skills.ts": 2,
             "src/lib/subprocess-tree.ts": 1,
+            "src/lib/synced-store/watch-devices.ts": 1,
+            "src/lib/system-clutter.ts": 1,
+            "src/lib/tool-fs.ts": 1,
+            "src/lib/transcript/file-changes.ts": 1,
             "src/lib/validate-skill.ts": 1,
-            "src/lib/work-folders.ts": 1
+            "src/lib/work-folders.ts": 1,
+            "src/lib/working-files.ts": 3,
+            "src/lib/workspace-index.ts": 1,
+            "src/lib/write-uploaded-attachments.ts": 1
           }
         ],
         // Listings and copies from before the rule covered them. A count only falls.
@@ -266,17 +513,11 @@
             "src/lib/drafts/move-in.ts": 1,
             "src/lib/drafts/send-from-folder.ts": 1,
             "src/lib/folder-watch.ts": 1,
-            "src/lib/key-folder-case.ts": 1,
-            "src/lib/legacy-outputs.ts": 1,
-            "src/lib/move-app-folders.ts": 2,
             "src/lib/move-entry.ts": 4,
             "src/lib/native-sandbox/disk.ts": 2,
             "src/lib/permissions/chat-rules.ts": 1,
-            "src/lib/read-store-copy.ts": 2,
             "src/lib/record-folders.ts": 2,
-            "src/lib/settle-workspace-db.ts": 2,
             "src/lib/shell-commands/rg.ts": 1,
-            "src/lib/split-chat-records.ts": 2,
             "src/lib/synced-store/watch-devices.ts": 1,
             "src/lib/system-clutter.ts": 1
           }
@@ -304,6 +545,13 @@
       }
     },
     {
+      // Answers the channel a window reads a person's files through.
+      "files": ["src/logic/server/serve-static.ts"],
+      "rules": {
+        "studio/no-sync-file-check": "error"
+      }
+    },
+    {
       // Where a file's contents may be read synchronously. The rule cannot
       // tell a file in the synced workspace folder from one on local disk, so
       // this list carries that judgment, a file at a time. A file that reads
@@ -321,15 +569,11 @@
         // Launch only: one-time sweeps and migrations that run before the
         // window is useful, most of them never for a folder the person picked.
         "src/lib/chat/adopt-project-folders.ts",
-        "src/lib/fold-task-state-file.ts",
-        "src/lib/fold-task-work-dir.ts",
-        "src/lib/migrate-legacy-tasks.ts",
-        "src/lib/migrate-workspace-layout.ts",
-        "src/lib/permissions/move-project-folders.ts",
         "src/lib/rewrite-stored-paths.ts",
         // Local disk: the machine folder, the runtime folder, userData, the
         // app's own files and the system's.
         "src/lib/chat/project-folders-file.ts",
+        "src/lib/launch/launch-device-id.ts",
         "src/lib/login-shell-path.ts",
         "src/lib/native-sandbox/bwrap.ts",
         "src/lib/native-sandbox/mxc-canary.ts",
@@ -345,6 +589,11 @@
         "src/lib/local-records/simulation/*.ts",
         // Where the sync wrappers are defined; the rule reports their callers.
         "src/lib/json-record-file.ts",
+        // Synchronous on purpose: readWorkspaceIdentity has about fifteen
+        // synchronous callers, mostly launch and move code, and the launch
+        // reads the open workspace's workspace.json first. The rest of its
+        // reads are pid files in the machine folder.
+        "src/lib/launch/workspaces.ts",
         // Synchronous on purpose: a read, render and rename that relies on
         // running in one go (its temp name is per process), for projects and
         // memory.
@@ -352,6 +601,14 @@
       ],
       "rules": {
         "studio/no-sync-content-read": "off"
+      }
+    },
+    {
+      // A test installs, and gives whole, what it stands in for.
+      "files": ["**/*.test.*", "src/test/**", "**/__mocks__/**"],
+      "rules": {
+        "studio/no-installed-value": "off",
+        "studio/no-services-below-entries": "off"
       }
     },
     {

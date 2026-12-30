@@ -29,23 +29,20 @@ vi.mock("node:child_process", async (importOriginal) => ({
   execFileSync,
 }));
 
-// Each case reloads the module and so a fresh config holder; a config with
-// no Seatbelt launcher keeps every wrapped command on sandbox-exec. Before the
-// workspace starts there is none, and reading it throws.
+// Each case reloads the module; places with no Seatbelt launcher keep every wrapped command on sandbox-exec. Before the
+// workspace starts there are no places, and reading them throws.
 const config = vi.hoisted(() => ({
-  programsWithoutSandbox: false,
+  isAllowed: false as "not read" | boolean,
   started: true,
 }));
 
-vi.mock("../workspace-config", () => ({
-  getWorkspaceConfig: () => {
+vi.mock("../workspace-places", () => ({
+  workspacePlaces: () => {
     if (!config.started) {
-      throw new Error("No workspace config");
+      throw new Error("No workspace places");
     }
-    return config;
+    return {};
   },
-  hasWorkspaceConfig: () => config.started,
-  setWorkspaceConfig: () => undefined,
 }));
 
 const reach: NativeReach = {
@@ -59,13 +56,23 @@ function failure(fields: Record<string, unknown>): never {
   throw Object.assign(new Error("probe"), fields);
 }
 
+/** Has the module each case loads read whether programs may run with no sandbox from `config`. */
+async function answerIsAllowed(): Promise<void> {
+  const { installProgramsWithoutSandbox } =
+    await import("./programs-without-sandbox");
+  installProgramsWithoutSandbox({
+    programsWithoutSandbox: () => config.isAllowed,
+  });
+}
+
 const platform = process.platform;
 
 describe("the sandbox probe on macOS", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    await answerIsAllowed();
     execFileSync.mockReset();
-    config.programsWithoutSandbox = false;
+    config.isAllowed = false;
     config.started = true;
     vi.spyOn(console, "warn").mockImplementation(() => {});
     Object.defineProperty(process, "platform", { value: "darwin" });
@@ -112,15 +119,16 @@ describe("the sandbox probe on macOS", () => {
       NativeSandboxUnavailableError,
     );
     expect(execFileSync).toHaveBeenCalledTimes(2);
-    expect(nativeSandboxOff()).toBe("did-not-start");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("did-not-start");
   });
 });
 
 describe("the sandbox probe on Linux", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    await answerIsAllowed();
     execFileSync.mockReset();
-    config.programsWithoutSandbox = false;
+    config.isAllowed = false;
     config.started = true;
     vi.spyOn(console, "warn").mockImplementation(() => {});
     Object.defineProperty(process, "platform", { value: "linux" });
@@ -148,11 +156,13 @@ describe("the sandbox probe on Linux", () => {
       execFileSync.mockImplementation(() =>
         failure({ status: 1, stderr: "bwrap: anything at all\n" }),
       );
-      expect(nativeSandboxOff()).toBe("user-namespaces-closed");
+      expect(nativeSandboxOff({ hasStarted: true })).toBe(
+        "user-namespaces-closed",
+      );
       expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
         NativeSandboxUnavailableError,
       );
-      config.programsWithoutSandbox = true;
+      config.isAllowed = true;
       expect(wrapNativeCommand("cat", ["x"], reach).kind).toBe("unwrapped");
     },
   );
@@ -173,7 +183,7 @@ describe("the sandbox probe on Linux", () => {
     expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
       NativeSandboxUnavailableError,
     );
-    expect(nativeSandboxOff()).toBe("did-not-start");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("did-not-start");
   });
 
   it("says so where bubblewrap is not installed, and runs nothing until allowed", async () => {
@@ -187,7 +197,19 @@ describe("the sandbox probe on Linux", () => {
     expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
       NativeSandboxUnavailableError,
     );
-    expect(nativeSandboxOff()).toBe("no-bubblewrap");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("no-bubblewrap");
+  });
+
+  it("runs nothing while whether the person allows it was not read, and says that", async () => {
+    const { wrapNativeCommand } = await import("./index");
+    files.bwrap = false;
+    execFileSync.mockImplementation(() => failure({ code: "ENOENT" }));
+    config.isAllowed = "not read";
+    expect(() =>
+      wrapNativeCommand("cat", ["x"], reach),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[NativeSandboxUnavailableError: cat did not run: no sandbox holds programs to the permission settings on this computer, and Instrument could not read whether the person allows them without one, so it runs none. Settings › Permissions says why and has the switch, which only they can turn on. Don't look for another way to run it. The shell's own commands and your file tools still work.]`,
+    );
   });
 
   // Help lists its notices from the moment the window opens, before the
@@ -197,6 +219,6 @@ describe("the sandbox probe on Linux", () => {
     const { nativeSandboxOff } = await import("./index");
     files.bwrap = false;
     config.started = false;
-    expect(nativeSandboxOff()).toBeUndefined();
+    expect(nativeSandboxOff({ hasStarted: false })).toBeUndefined();
   });
 });

@@ -79,39 +79,11 @@ describe("actionsOfCall", () => {
       ],
     ],
     [
-      "preferences.setDefaultModelURI",
-      {
-        modelURI:
-          "anthropic/claude-sonnet-5?provider=anthropic&providerConfigId=pc_1",
-      },
-      { changed: true },
-      [
-        {
-          kind: "setting",
-          name: "Default model",
-          value: "anthropic/claude-sonnet-5 via Anthropic",
-        },
-      ],
-    ],
-    [
-      "preferences.setDefaultModelURI",
-      { modelURI: "anthropic/claude-sonnet-5" },
-      { changed: false },
-      [],
-    ],
-    [
       "auth.signInSocial",
       undefined,
       "on-web",
       [{ did: "signed in", kind: "account", name: "Instrument" }],
     ],
-    [
-      "grokAccount.signIn",
-      {},
-      { error: "denied", outcome: "failed" },
-      [{ did: "sign-in failed", kind: "account", name: "Grok" }],
-    ],
-    ["chatgptAccount.signIn", {}, { outcome: "canceled" }, []],
     [
       "utils.openAppLink",
       { answer: "always", url: "slack://channel?team=T1&id=C1" },

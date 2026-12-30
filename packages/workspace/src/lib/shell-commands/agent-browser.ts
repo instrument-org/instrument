@@ -38,8 +38,13 @@ import {
   getDownloadsDir,
   getScreenshotsDir,
 } from "../chat-dir-utils";
-import { chatPageTabs, pageTabNamed } from "../chat/chat-tabs";
-import { bringAcrossOnInput } from "../chat/tab-bring-across";
+import {
+  chatPageTabs,
+  type ChatTabsOptions,
+  pageTabNamed,
+} from "../chat/chat-page-tabs";
+import { endOpensWith } from "../chat/open-tabless-page";
+import { bringAcrossOnInput, followOnInput } from "../chat/tab-bring-across";
 import {
   announceChatTab,
   closeChatTab,
@@ -53,7 +58,7 @@ import {
   pageOpenedTabsNote,
   tabNewsNote,
 } from "./agent-browser-tab-news";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   hostPathOf,
   type ReachedPath,
@@ -149,6 +154,7 @@ import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
+import { type WorkspaceServices } from "../workspace-services";
 
 const AGENT_BROWSER_SKILL_NAME = "agent-browser";
 
@@ -253,6 +259,11 @@ const REDIRECTED_SUBCOMMANDS = new Map([
   [
     "device",
     `agent-browser: \`device\` is not available in this browser: it lists iOS simulators for agent-browser's iOS provider, and ${APP_NAME}'s browser is the only one here. \`set device <name>\` is a different command.\n`,
+  ],
+  // Records the page to video from a CDP screencast, which a tab has none of.
+  [
+    "record",
+    "agent-browser: `record` is not available in this browser: a page cannot be recorded to video here. Use `agent-browser screenshot` instead.\n",
   ],
   // `window new` asks the daemon for a browser window of its own, where the
   // windows are the app's and the person's.
@@ -385,8 +396,11 @@ function skills(words: string[]): {
  * the browser.
  */
 async function adblock(
-  browser: BrowserConfig,
-  chatId: ChatId,
+  {
+    browser,
+    chatId,
+    tabHost,
+  }: ChatTabsOptions & { browser: Pick<BrowserConfig, "contentBlocking"> },
   mode: string | undefined,
 ): Promise<{ exitCode: number; stderr: string; stdout: string }> {
   if (mode !== undefined && mode !== "on" && mode !== "off") {
@@ -396,9 +410,9 @@ async function adblock(
       stdout: "",
     };
   }
-  const targets = ((await chatPageTabs(chatId)) ?? []).map(
-    (tab) => tab.targetId,
-  );
+  const targets = (
+    (await chatPageTabs({ browser, chatId, tabHost })) ?? []
+  ).map((tab) => tab.targetId);
   if (targets.length === 0) {
     return {
       exitCode: 1,
@@ -407,7 +421,7 @@ async function adblock(
       stdout: "",
     };
   }
-  const { task, workspace } = browser.contentBlocking(
+  const { task, workspace } = await browser.contentBlocking(
     targets,
     mode === undefined ? undefined : mode === "on",
   );
@@ -589,7 +603,6 @@ const FILE_OPERAND_SUBCOMMANDS = new Set([
   "network",
   "pdf",
   "profiler",
-  "record",
   "screenshot",
   "trace",
   "upload",
@@ -601,7 +614,6 @@ const FLAGS_ARE_NEVER_FILES = new Set([
   "network",
   "pdf",
   "profiler",
-  "record",
   "screenshot",
   "trace",
 ]);
@@ -668,17 +680,6 @@ function fileOperandsOf(
       return first?.value === "stop"
         ? writes(positionalsOf(operands.slice(1))[0])
         : [];
-    }
-    case "record": {
-      if (first?.value !== "start" && first?.value !== "restart") {
-        return [];
-      }
-      return writes(
-        positionalsOf(operands.slice(1), {
-          bool: ["--contact-sheet", "--cursor"],
-          valued: ["--contact-sheet-threshold", "--fps"],
-        })[0],
-      );
     }
     case "screenshot": {
       const positionals = positionalsOf(operands, {
@@ -863,10 +864,10 @@ function positionalsOf(
 
 /**
  * Whether `screenshot`'s only operand is the file it writes rather than a
- * selector, by the CLI's rule (`screenshot_positional_is_path`). The CLI
- * takes a drive path (`C:\...`) or a share path (`\\server\...`) as a file
- * only on Windows; it is one here on every platform, so nothing the CLI
- * could write to passes as a selector.
+ * selector, by the CLI's rule (`screenshot_positional_is_path`), which reads
+ * the extension in either case. The CLI takes a drive path (`C:\...`) or a
+ * share path (`\\server\...`) as a file only on Windows; it is one here on
+ * every platform, so nothing the CLI could write to passes as a selector.
  */
 function isScreenshotPath(value: string): boolean {
   const relative = value.startsWith("./") || value.startsWith("../");
@@ -877,7 +878,7 @@ function isScreenshotPath(value: string): boolean {
     !selector &&
     (relative ||
       value.includes("/") ||
-      /\.(?:png|jpe?g|webp)$/.test(value) ||
+      /\.(?:png|jpe?g|webp)$/i.test(value) ||
       drive ||
       share)
   );
@@ -1153,6 +1154,7 @@ export function createAgentBrowserCommand({
   chatId,
   layout,
   role = "task",
+  services,
   sessionId,
 }: {
   /** The shell call it runs in, whose facts name the sites it reached. */
@@ -1162,6 +1164,7 @@ export function createAgentBrowserCommand({
   layout: WorkspaceFsLayout;
   /** Whether a chat or a task runs it, which says who asks for an app's sign-in. */
   role?: Role;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }) {
   const runCommand = async (
@@ -1169,16 +1172,16 @@ export function createAgentBrowserCommand({
     ctx: ResolvedCommandContext,
   ) => {
     const args = pageOpenOf(givenArgs)?.args ?? givenArgs;
-    const workspaceConfig = getWorkspaceConfig();
+    const { browser, tabHost } = services;
     const serverPort = getWorkspaceServerPort();
 
     const id = chatId;
     const invocation = classifyInvocation(args, {
-      hasNoWindow: workspaceConfig.browser.hasNoWindow,
+      hasNoWindow: browser.hasNoWindow,
     });
     switch (invocation.kind) {
       case "adblock": {
-        return adblock(workspaceConfig.browser, id, invocation.mode);
+        return adblock({ browser, chatId, tabHost }, invocation.mode);
       }
       case "help": {
         return { exitCode: 0, stderr: "", stdout: WORKSPACE_HELP_MANAGED };
@@ -1303,8 +1306,6 @@ export function createAgentBrowserCommand({
     const agentBrowserStateDir = screenshotDir;
 
     const spawnEnv = {
-      // `agent-browser record` starts `ffmpeg` by bare name, which the
-      // command env's PATH resolves to the bundled build.
       ...env,
       // Null out env-var equivalents of harness-owned and connection flags so
       // the user shell can't bypass flag policy. Connection targeting must
@@ -1354,9 +1355,10 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_SESSION_NAME: undefined,
       AGENT_BROWSER_SOCKET_DIR,
       AGENT_BROWSER_STATE: undefined,
-      // The daemon spawns the provider plugin via process.execPath. In
-      // packaged builds that is the Electron binary, which this var makes
-      // behave as plain node. Inert for the Rust CLI and for Chrome.
+      // The daemon spawns the provider plugin with the app's own program
+      // (`appExecPath`). In packaged builds that is the Electron binary,
+      // which this var makes behave as plain node. Inert for the Rust CLI
+      // and for Chrome.
       ELECTRON_RUN_AS_NODE: pluginRegistry ? "1" : undefined,
       // The workspace's own sink instead of the host home.
       HOME: homeDir,
@@ -1383,7 +1385,7 @@ export function createAgentBrowserCommand({
     if (soundMuted !== undefined) {
       const answer = await setTabSound({
         args: resolvedArgs,
-        browser: workspaceConfig.browser,
+        browser,
         chatId,
         muted: soundMuted,
         run: (runArgs) =>
@@ -1397,11 +1399,9 @@ export function createAgentBrowserCommand({
             stderr,
             stdout,
           })),
+        tabHost,
       });
-      const news = await tabSoundNote({
-        browser: workspaceConfig.browser,
-        chatId,
-      });
+      const news = await tabSoundNote({ browser, chatId, tabHost });
       return {
         exitCode: answer.exitCode ?? 1,
         stderr: answer.stderr,
@@ -1439,7 +1439,10 @@ export function createAgentBrowserCommand({
         named !== undefined &&
         !listsTab(listed.stdout, named)
       ) {
-        const tab = pageTabNamed(await chatPageTabs(chatId), named);
+        const tab = pageTabNamed(
+          await chatPageTabs({ browser, chatId, tabHost }),
+          named,
+        );
         if (tab !== undefined && tab.id !== named) {
           resolvedArgs[tabIdIndex] = tab.id;
           named = tab.id;
@@ -1523,7 +1526,7 @@ export function createAgentBrowserCommand({
     const heldRead =
       drivesChatTabs && readsWhatPageShows(resolvedArgs)
         ? await holdReadForRequests({
-            browser: workspaceConfig.browser,
+            browser,
             followUp: currentBrowserFollowUp(),
             sessionId,
             signal: ctx.signal,
@@ -1540,7 +1543,7 @@ export function createAgentBrowserCommand({
       pageEffect(resolvedArgs) !== "none" &&
       parseAgentBrowserArgs(resolvedArgs).subcommand !== "tab"
         ? await zoomOutNarrowPage({
-            browser: workspaceConfig.browser,
+            browser,
             sessionId,
           })
         : undefined;
@@ -1592,11 +1595,17 @@ export function createAgentBrowserCommand({
     const endRequestWatch = drivesChatTabs
       ? watchRequestsOf(resolvedArgs, sessionId)
       : undefined;
+    // agent-browser's daemon asks the bridge for a new tab, and goes on once
+    // the CLI is stopped.
+    const letOpensFinish =
+      drivesChatTabs && ctx.signal
+        ? endOpensWith(sessionId, ctx.signal)
+        : undefined;
     try {
       if (downloadFile !== undefined) {
         result = await downloadThroughTab({
           args: resolvedArgs,
-          browser: workspaceConfig.browser,
+          browser,
           chatId,
           fileIndex: downloadFile,
           layout,
@@ -1612,6 +1621,7 @@ export function createAgentBrowserCommand({
               stdout,
             })),
           signal: ctx.signal,
+          tabHost,
         });
       } else if (typedRuns === undefined) {
         const disarm =
@@ -1662,8 +1672,10 @@ export function createAgentBrowserCommand({
       }
     } finally {
       endRequestWatch?.();
+      letOpensFinish?.();
       if (drivesChatTabs) {
         await recordDrivenTabHosts({
+          browser,
           callPartId,
           chatId,
           sessionId,
@@ -1686,15 +1698,16 @@ export function createAgentBrowserCommand({
     // A page with no tab, or waiting behind a chat alone, comes across
     // beside it once the agent clicks or types in it, after that first act
     // has landed, so the page does not change size between the act's
-    // measuring and its press.
+    // measuring and its press. One behind another page the agent works in
+    // comes up over it.
     const actedIn =
       drivesChatTabs && exitCode === 0 && isInputAct(resolvedArgs)
         ? tabsActedInBy(sessionId)[0]
         : undefined;
     if (actedIn !== undefined) {
-      await bringAcrossOnInput(chatId, actedIn).catch(
-        workspaceConfig.captureException,
-      );
+      await bringAcrossOnInput(tabHost, chatId, actedIn)
+        .then(() => followOnInput(tabHost, chatId, sessionId, actedIn))
+        .catch(report);
     }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {
@@ -1742,7 +1755,12 @@ export function createAgentBrowserCommand({
                 const standing =
                   tab === undefined
                     ? undefined
-                    : await tabStanding(chatId, tab);
+                    : await tabStanding({
+                        chatId,
+                        tabHost,
+                        tabId: tab,
+                        workspace: services.workspace,
+                      });
                 return standing && tab !== undefined
                   ? { ...standing, tab }
                   : undefined;
@@ -1782,7 +1800,7 @@ export function createAgentBrowserCommand({
           await run(FOLLOW_UP_WAIT_ARGS);
           const held = drivesChatTabs
             ? await holdReadForRequests({
-                browser: workspaceConfig.browser,
+                browser,
                 followUp,
                 sessionId,
                 signal,
@@ -1822,8 +1840,9 @@ export function createAgentBrowserCommand({
       stdout = jsonWithTabIds(stdout);
       if (drivesChatTabs) {
         stdout = await jsonWithTabSound(stdout, {
-          browser: workspaceConfig.browser,
+          browser,
           chatId,
+          tabHost,
         });
       }
     } else if (tabOutput !== undefined) {
@@ -1846,8 +1865,9 @@ export function createAgentBrowserCommand({
       }
       if (tabOutput === "list" && drivesChatTabs) {
         stdout = await withTabSound(stdout, {
-          browser: workspaceConfig.browser,
+          browser,
           chatId,
+          tabHost,
         });
       }
     }
@@ -1862,7 +1882,7 @@ export function createAgentBrowserCommand({
         (flag) => flag.name === "--json" && flag.value !== "false",
       )
     ) {
-      const stays = (await chatPageTabs(chatId))?.some(
+      const stays = (await chatPageTabs({ browser, chatId, tabHost }))?.some(
         (tab) => tab.id === closing,
       );
       stdout = stays
@@ -1889,21 +1909,22 @@ export function createAgentBrowserCommand({
             pageRefusedPickersNote({ sessionId }),
             await tabNewsNote({ chatId, sessionId }),
             await closedTabsNote({ chatId, sessionId }),
-            await tabSoundNote({ browser: workspaceConfig.browser, chatId }),
+            await tabSoundNote({ browser, chatId, tabHost }),
             ...(pageEffect(resolvedArgs) === "none"
               ? []
               : [
                   await humanCheckNote({
-                    browser: workspaceConfig.browser,
+                    browser,
                     sessionId,
                   }),
                   zoomedOutNote,
                   await siteGuideNote({
-                    browser: workspaceConfig.browser,
+                    browser,
                     sessionId,
                   }),
                   await signedOutAppSiteNote({
-                    browser: workspaceConfig.browser,
+                    apps: services.apps,
+                    browser,
                     role,
                     sessionId,
                   }),
@@ -1970,10 +1991,10 @@ async function downloadThroughTab({
   layout,
   run,
   signal,
-}: {
+  tabHost,
+}: ChatTabsOptions & {
   args: string[];
   browser: BrowserConfig;
-  chatId: ChatId;
   fileIndex: number;
   layout: WorkspaceFsLayout;
   run: (args: string[]) => Promise<{
@@ -1994,7 +2015,8 @@ async function downloadThroughTab({
     active === undefined
       ? null
       : parseBrowserTargetId(
-          pageTabNamed(await chatPageTabs(chatId), active)?.targetId ?? active,
+          pageTabNamed(await chatPageTabs({ browser, chatId, tabHost }), active)
+            ?.targetId ?? active,
         );
   if (targetId === null) {
     return tabs.exitCode === 0
@@ -2086,40 +2108,50 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
 /**
  * The hosts of the pages in the tabs a command of a chat's session drove,
  * recorded as the sites its work used: read after the command, so a tab it
- * just opened and a page it just reached are both there.
+ * just opened and a page it just reached are both there. A page main could
+ * not read, which only a read across a link can fail, is reported and left
+ * out, and the others are still recorded.
  */
 async function recordDrivenTabHosts({
+  browser,
   callPartId,
   chatId,
   sessionId,
   since,
 }: {
+  browser: Pick<BrowserConfig, "getLoadedDocumentUrl">;
   callPartId: StoreId.Part | undefined;
   chatId: ChatId;
   sessionId: StoreId.Session;
   since: number;
 }) {
-  const { browser } = getWorkspaceConfig();
   try {
-    const urls = tabsActedInBy(sessionId)
-      .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
-      .flatMap((tabId) => {
-        const targetId = pageOfTab(tabId);
-        const url =
-          targetId === undefined
-            ? undefined
+    const loaded = await Promise.allSettled(
+      tabsActedInBy(sessionId)
+        .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
+        .map((tabId) => {
+          const targetId = pageOfTab(tabId);
+          return targetId === undefined
+            ? Promise.resolve(undefined)
             : browser.getLoadedDocumentUrl(targetId);
-        return url ? [url] : [];
-      });
+        }),
+    );
+    const urls = loaded.flatMap((read) => {
+      if (read.status === "rejected") {
+        report(read.reason);
+        return [];
+      }
+      return read.value ? [read.value] : [];
+    });
     if (callPartId !== undefined) {
       recordStepPages(callPartId, sessionId, urls);
     }
     const result = await recordVisitedHosts({ sessionId, chatId, urls });
     if (result.isErr()) {
-      getWorkspaceConfig().captureException(result.error);
+      report(result.error);
     }
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
   }
 }
 

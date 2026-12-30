@@ -145,7 +145,7 @@ async function pageRpc() {
 }
 
 /**
- * Makes a page drawn into `element` answer print, reload, save, share, view
+ * Makes a page drawn into `element` answer print, reload, hard reload, save, share, view
  * source and zoom for its side (`commandTarget`), until the returned function
  * is called.
  */
@@ -155,6 +155,9 @@ export function answerForPage(
 ): () => void {
   return answerCommands({
     answers: {
+      hardReload: () => {
+        getGuest(target)?.reload({ ignoreCache: true });
+      },
       printPage: () => {
         runPageChordOn(target, "printPage");
       },

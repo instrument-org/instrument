@@ -1,14 +1,14 @@
 import { okAsync } from "neverthrow";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { newDeviceId } from "../records/device-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { readDismissals } from "../dismissals";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   accountSignedIn,
   type MediaSession,
@@ -17,6 +17,7 @@ import {
   waitForConnection,
 } from "./sign-in-wake";
 import { enqueueWake } from "./wake-queue";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock(import("./wake-queue"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -80,13 +81,13 @@ beforeAll(() => {
       new Map([...histories.values()].flat().map(({ id }) => [id, writtenOn])),
     ),
   );
-  startSignInWake({} as WorkspaceActorRef);
+  startSignInWake(createMockServices({ workspace: {} as Workspace }));
 });
 
 beforeEach(() => {
   vi.mocked(enqueueWake).mockReset();
   vi.mocked(readDismissals).mockReset().mockResolvedValue({});
-  writtenOn = getWorkspaceConfig().deviceId;
+  writtenOn = workspacePlaces().deviceId;
 });
 
 describe("a sign-in from an image's card", () => {

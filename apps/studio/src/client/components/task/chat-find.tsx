@@ -424,10 +424,14 @@ export function ChatFind({
   });
   return (
     <>
-      <style>
-        {`::highlight(${matchName}) { background-color: ${MATCH_COLOR}; }\n` +
-          `::highlight(${activeName}) { background-color: ${ACTIVE_MATCH_COLOR}; }`}
-      </style>
+      {/* Each rule slows every restyle in the window, by how much is drawn
+          in it, matches or none. */}
+      {ranges.length > 0 && (
+        <style>
+          {`::highlight(${matchName}) { background-color: ${MATCH_COLOR}; }\n` +
+            `::highlight(${activeName}) { background-color: ${ACTIVE_MATCH_COLOR}; }`}
+        </style>
+      )}
       {open && <FindScrollMarks marks={marks} />}
       <Popover open={open}>
         <PopoverAnchor asChild>

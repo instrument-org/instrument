@@ -1,3 +1,4 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { FindRow } from "@/client/components/find-row";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -107,7 +108,7 @@ export function CodeFindCard({
         query={query.search}
       />
       {!find.readOnly && (
-        <div className="mt-1 flex items-center gap-1">
+        <div className="group/replace mt-1 flex items-center gap-1">
           <InputGroup className="h-8 rounded-lg border border-input from-transparent to-transparent shadow-none dark:bg-transparent">
             <InputGroupAddon>
               <ArrowsLeftRightIcon />
@@ -144,6 +145,13 @@ export function CodeFindCard({
             variant="ghost"
           >
             Replace
+            {/* Return in the find field above steps to the next match. */}
+            <span
+              aria-hidden
+              className="hidden group-has-[input:focus]/replace:contents"
+            >
+              <ShortcutKeys accelerator="Enter" />
+            </span>
           </Button>
           <Button
             disabled={find.matches === 0}

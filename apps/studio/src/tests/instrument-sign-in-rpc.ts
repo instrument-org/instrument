@@ -36,13 +36,13 @@ export function signedOut() {
   answers.clear();
   answers.set("auth.live.hasToken", false);
   answers.set("user.live.me", null);
-  answers.set("providerConfig.live.list", []);
-  answers.set("chatgptAccount.live.status", { accounts: [] });
+  answers.set("workspace.providerConfig.live.list", []);
+  answers.set("workspace.chatgptAccount.live.status", { accounts: [] });
   answers.set("claudeAccount.live.status", {
     accounts: [],
     kind: "signed-out",
   });
-  answers.set("grokAccount.live.status", { accounts: [] });
+  answers.set("workspace.grokAccount.live.status", { accounts: [] });
 }
 
 /**

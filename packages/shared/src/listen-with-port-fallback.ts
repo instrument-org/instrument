@@ -70,8 +70,14 @@ export async function listenWithPortFallback<T extends BindableServer>({
   throw new Error(`No port free between ${basePort} and ${lastPort}`);
 }
 
+/**
+ * In use, or kept back: Windows refuses a port it reserves for Hyper-V or WSL
+ * with EACCES.
+ */
 function isPortTaken(error: unknown) {
   return (
-    error instanceof Error && "code" in error && error.code === "EADDRINUSE"
+    error instanceof Error &&
+    "code" in error &&
+    (error.code === "EADDRINUSE" || error.code === "EACCES")
   );
 }

@@ -25,11 +25,17 @@ vi.mock("@/client/rpc/client", async () => {
           catalogMarks: live("marks", () =>
             slugs.map((slug) => ({ domain: `${slug}.com`, name: slug, slug })),
           ),
-          list: live("list", () => ({ apps: [], invalid: [], toSetUp: [] })),
         },
         onThisMac: query("onThisMac", () => slugs.map((slug) => ({ slug }))),
         openedOnThisMac: query("openedOnThisMac", () => served.opened),
         readyToSetUpClosed: query("readyToSetUpClosed", () => []),
+      },
+      workspace: {
+        apps: {
+          live: {
+            list: live("list", () => ({ apps: [], invalid: [], toSetUp: [] })),
+          },
+        },
       },
     }),
   };

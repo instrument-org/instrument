@@ -4,6 +4,7 @@ import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
 import { CHATS_COMMAND } from "../model-text/commands/chats-command";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
+import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { OFFICE_COMMAND } from "../model-text/commands/office-command";
 import { PRINTERS_COMMAND } from "../model-text/commands/printers-command";
@@ -41,6 +42,7 @@ const COMMANDS = [
   BOOKMARKS_COMMAND,
   CHATS_COMMAND,
   LOCATION_COMMAND,
+  MAPS_COMMAND,
   MEMORY_COMMAND,
   PRINTERS_COMMAND,
   PROJECTS_COMMAND,
@@ -196,12 +198,12 @@ function limitsSection(): string {
   return [
     "## Limits",
     [
-      `- **Later**: Instrument can't schedule anything to run later, and programs that schedule work (${[...everywhere, ...onSome].join(", ")}) are refused in its commands. On ${adminPlatforms}, the person can still allow one as an administrator command. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.`,
+      `- **Later**: a chat can run again by itself on a schedule, each run a new turn in that chat, on the computer it was scheduled on. Instrument sets one when the person asks for work at set times ("every weekday at 8, check these pages"), in that chat or in a new one for each job, and New Scheduled Chat starts one. Once a chat is scheduled, quitting from the app menu on a Mac only closes the windows and its runs go on: Instrument keeps running behind its icon in the menu bar or system tray with every window closed, and Quit from that icon stops it and them. It can open at login too (Keep running and Open at login in Settings › General). Programs that schedule work on the computer (${[...everywhere, ...onSome].join(", ")}) are refused in its commands. On ${adminPlatforms}, the person can still allow one as an administrator command.`,
       `- **Administrator**: on ${adminPlatforms}, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.`,
       `- **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. ${reachable} runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.`,
       `- **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.`,
       `- **git**: ${GIT_COMMAND.description}`,
-      `- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. Nothing in it captures the rest of the screen or another app's window.`,
+      `- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.`,
       `- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
     ].join("\n"),
   ].join("\n\n");

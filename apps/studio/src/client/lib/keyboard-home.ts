@@ -25,6 +25,7 @@
  *   is not heard taking it (`keyboard-loan.ts`).
  */
 
+import { isPageElement } from "@/client/lib/page-element";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   installKeyboardLoan,
@@ -33,6 +34,7 @@ import {
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isOnSideWithoutKeyboard,
   isShown,
   keyboardSide,
@@ -166,9 +168,17 @@ export function focusHomeIn(part: HTMLElement) {
 /**
  * Puts the keyboard in a home, by its own way or at its target, and takes
  * any caret left elsewhere away. Whether the home had anything to take it,
- * and it was taken.
+ * and it was taken. A home behind an open dialog takes nothing, and a
+ * keyboard on nothing goes to the dialog.
  */
 function putKeyboardIn(home: HTMLElement): boolean {
+  const dialog = dialogInFront();
+  if (dialog && !dialog.contains(home)) {
+    if (isKeyboardNowhere()) {
+      focusQuietly(dialog);
+    }
+    return false;
+  }
   const way = homeFocus.get(home);
   const target = way ? null : targetIn(home);
   if (!way && !target) {
@@ -220,11 +230,7 @@ export function isPersonInPage(guest: HTMLElement) {
  */
 export function focusPage(guest: HTMLElement) {
   const held = document.activeElement;
-  if (
-    held instanceof HTMLElement &&
-    held.tagName === "WEBVIEW" &&
-    held !== guest
-  ) {
+  if (isPageElement(held) && held !== guest) {
     held.blur();
   }
   guest.focus({ preventScroll: true });
@@ -255,11 +261,11 @@ export function returnKeyboardFromAgent({
   taken = false,
 }: { taken?: boolean } = {}) {
   const held = document.activeElement;
-  if (held?.tagName === "WEBVIEW" && held !== lastPlace) {
+  if (isPageElement(held) && held !== lastPlace) {
     // Between the person's page and the agent's the keyboard is on nothing for
     // a moment (`focusPage`), which is no place they left it.
     const isFromPersonsPage =
-      lastPlace?.tagName === "WEBVIEW" &&
+      isPageElement(lastPlace) &&
       isShown(lastPlace) &&
       !isKeyboardLentFromField();
     if (isFromPersonsPage || !returnLentKeyboard()) {
@@ -269,7 +275,7 @@ export function returnKeyboardFromAgent({
   }
   const page = lastPlace;
   if (
-    page?.tagName !== "WEBVIEW" ||
+    !isPageElement(page) ||
     !(hasPersonsPageLostKeyboard || taken) ||
     (held !== page && held !== null && held !== document.body)
   ) {
@@ -299,7 +305,7 @@ export function returnKeyboardToWindow() {
     return;
   }
   if (was?.isConnected && isShown(was)) {
-    if (was.tagName === "WEBVIEW") {
+    if (isPageElement(was)) {
       focusPage(was);
     } else {
       was.focus({ preventScroll: true });
@@ -319,7 +325,7 @@ export function returnKeyboardToWindow() {
     return;
   }
   const held = document.activeElement;
-  if (held instanceof HTMLElement && held.tagName === "WEBVIEW") {
+  if (isPageElement(held)) {
     held.blur();
   }
 }
@@ -578,7 +584,7 @@ function isInScreen(element: Element | null): element is HTMLElement {
   return (
     element instanceof HTMLElement &&
     element !== document.body &&
-    (element.closest(ACTIVE_TAB) !== null || element.tagName === "WEBVIEW") &&
+    (element.closest(ACTIVE_TAB) !== null || isPageElement(element)) &&
     isShown(element) &&
     !isOnSideWithoutKeyboard(element)
   );
@@ -843,10 +849,7 @@ export function installKeyboardHome() {
   document.addEventListener(
     "focusin",
     (event) => {
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.tagName !== "WEBVIEW"
-      ) {
+      if (event.target instanceof HTMLElement && !isPageElement(event.target)) {
         lastPlace = event.target;
       }
       if (event.target === lastPlace) {
@@ -864,7 +867,7 @@ export function installKeyboardHome() {
       if (
         event.target === lastPlace &&
         event.target instanceof HTMLElement &&
-        event.target.tagName === "WEBVIEW"
+        isPageElement(event.target)
       ) {
         hasPersonsPageLostKeyboard = true;
       }
@@ -889,7 +892,7 @@ export function installKeyboardHome() {
   // away, and one an agent types into out of sight keeps it.
   const isGone = (element: EventTarget | null) =>
     element instanceof HTMLElement &&
-    element.tagName !== "WEBVIEW" &&
+    !isPageElement(element) &&
     (!element.isConnected || !isShown(element));
   // A press that put away the part the keyboard is in, which keeps the
   // keyboard while it is out of sight, once the press has done its work.
@@ -922,7 +925,7 @@ export function installKeyboardHome() {
       pressedTab = false;
       requestAnimationFrame(() => {
         const focused = document.activeElement;
-        if ((wasButton || wasTab) && focused?.tagName === "WEBVIEW") {
+        if ((wasButton || wasTab) && isPageElement(focused)) {
           pressedFrom = { page: focused, wasButton, wasTab };
           return;
         }

@@ -8,9 +8,10 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { type Computer, listComputers } from "../computers";
 import { sessionOfChat } from "../record-folders";
-import { chatRecords } from "../records/chat-records";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
 import { isWorking } from "./activity";
+import { thisDevice } from "./asks";
+import { type Workspace } from "../workspace";
 
 /**
  * A session's turn that another of the person's computers has under way, as
@@ -52,7 +53,7 @@ export async function openTurnsElsewhere(
   if (chatSessionId === undefined) {
     return [];
   }
-  const here = chatRecords().device;
+  const here = thisDevice();
   const turns = await ChatReads.turns({ chatId, sessionId });
   const elsewhere = turns.unwrapOr([]).filter(({ device }) => device !== here);
   if (elsewhere.length === 0) {
@@ -145,6 +146,16 @@ function mayGoOn({ state }: Computer, now: Date): boolean {
   );
 }
 
+/** Whether another computer that is awake has a turn of the session under way. */
+export async function hasAwakeTurnElsewhere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  return (await openTurnsElsewhere(chatId, sessionId)).some(
+    ({ computer }) => computer.state.kind === "awake",
+  );
+}
+
 /** How often a wake looks at whether the computer on the chat's turn is done with it. */
 const LOOK_MS = ms("2 seconds");
 
@@ -154,14 +165,13 @@ const LOOK_MS = ms("2 seconds");
  * where this computer has one, which the wake joins.
  */
 export async function turnsElsewhereOver(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<void> {
   while (
-    (await openTurnsElsewhere(chatId, sessionId)).some(
-      ({ computer }) => computer.state.kind === "awake",
-    ) &&
-    !isWorking(chatId, sessionId)
+    (await hasAwakeTurnElsewhere(chatId, sessionId)) &&
+    !isWorking(workspace, chatId, sessionId)
   ) {
     await sleep(LOOK_MS, undefined, { ref: false });
   }

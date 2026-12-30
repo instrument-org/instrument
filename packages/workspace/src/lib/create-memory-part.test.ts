@@ -14,7 +14,10 @@ import { createMemoryPart, memoryToldByTurn } from "./create-memory-part";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { chatFor } from "../test/helpers/chat-record";
 import { writeMessage } from "../test/helpers/told-history";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
+import { workspaceLayout } from "./workspace-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 const sessionId = StoreId.newSessionId();
 
@@ -29,9 +32,9 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-part-test-"));
   const dir = path.join(root, TASKS_DIR_NAME, `memory-part-${++chats}`);
   await fs.mkdir(dir, { recursive: true });
-  chatId = createMockChatConfigForDir(dir);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  await writeWorkspaceRecord(root);
+  chatId = createMockChatConfigForDir(dir).chatId;
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
   // What a chat was last told of memory is read from its session's history,
@@ -154,7 +157,7 @@ describe("createMemoryPart", () => {
 
     await saveMemory(memoryDir(), { name: "roofer", text: "Dale at Summit." });
     await saveMemory(memoryDir(), { name: "pacific-time", text: "Pacific." });
-    await forgetMemory(memoryDir(), "stevia");
+    await forgetMemory(memoryDir(), "stevia", { trash: STUB_TRASH });
 
     // Two rows and no more: the address the chat already knows stays out.
     expect(await build()).toMatchObject({
@@ -175,7 +178,7 @@ describe("createMemoryPart", () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
 
-    await forgetMemory(memoryDir(), "one");
+    await forgetMemory(memoryDir(), "one", { trash: STUB_TRASH });
 
     expect(await build()).toMatchObject({
       data: { memories: [], tells: "whole" },
@@ -202,6 +205,26 @@ describe("createMemoryPart", () => {
       expect(await build()).toBeUndefined();
     },
   );
+
+  it("stays quiet while the workspace is away, and once it is back", async () => {
+    await saveMemory(memoryDir(), { name: "roofer", text: "Dale." });
+    await build();
+    // All of it but the chat, whose records this test has in the same folder.
+    const { identityFile } = workspaceLayout(root);
+    await fs.rename(memoryDir(), `${memoryDir()} away`);
+    await fs.rename(identityFile, `${identityFile} away`);
+    expect(await build()).toBeUndefined();
+    // Nor is the chat's own change told, as one the chat forgot would be.
+    expect(
+      await memoryToldByTurn([
+        { change: "changed", kind: "memory", name: "roofer" },
+      ]),
+    ).toBeUndefined();
+
+    await fs.rename(`${memoryDir()} away`, memoryDir());
+    await fs.rename(`${identityFile} away`, identityFile);
+    expect(await build()).toBeUndefined();
+  });
 
   it("stays quiet about a change the chat was told of by its own command", async () => {
     const { memory } = await saveMemory(memoryDir(), {
@@ -238,7 +261,7 @@ describe("createMemoryPart", () => {
     await saveMemory(memoryDir(), { name: "two", text: "Two." });
     await build();
 
-    await forgetMemory(memoryDir(), "one");
+    await forgetMemory(memoryDir(), "one", { trash: STUB_TRASH });
     await ownTurn("one");
 
     expect(await build()).toBeUndefined();

@@ -1,8 +1,8 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceAppsConfig } from "../../types";
 import { accountHere } from "./account";
 import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
-import { type AppManifest } from "./manifest";
+import { serviceNamesAccount } from "./manifest";
 import { type AppInfo, listApps } from "./store";
 
 /**
@@ -32,27 +32,18 @@ export async function otherAppsOfService(
 }
 
 /**
- * Whether an app is reached through its service behind a sign-in or key, so
- * the service can say who it is signed in as. A local app is not, since it
- * mostly reaches whatever this computer has.
- */
-export function serviceNamesAccount(manifest: AppManifest): boolean {
-  return (
-    (manifest.type === "mcp" || manifest.type === "api") &&
-    manifest.auth.kind !== "none"
-  );
-}
-
-/**
  * The slugs of those with no account named that a chat can name now: each
  * reached through its service behind a sign-in or key, and connected, so the
  * service can say who it is signed in as. A web app is named only from a
  * page that shows its account, and is left out.
  */
-export async function unnamedToAsk(apps: AppInfo[]): Promise<string[]> {
-  const { connections } = getWorkspaceConfig().apps;
+export async function unnamedToAsk(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  siblings: AppInfo[],
+): Promise<string[]> {
+  const { connections } = apps;
   const askable = await Promise.all(
-    apps.map(async (app) => {
+    siblings.map(async (app) => {
       if (!serviceNamesAccount(app.manifest)) {
         return false;
       }
@@ -64,5 +55,5 @@ export async function unnamedToAsk(apps: AppInfo[]): Promise<string[]> {
       );
     }),
   );
-  return apps.filter((_, index) => askable[index]).map((app) => app.slug);
+  return siblings.filter((_, index) => askable[index]).map((app) => app.slug);
 }

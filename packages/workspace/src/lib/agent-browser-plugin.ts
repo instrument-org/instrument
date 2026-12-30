@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { appExecPath } from "./app-exec-path";
 
 /**
  * Provider name the agent can pass explicitly (`--provider instrument`) to
@@ -82,7 +83,7 @@ export function instrumentPluginRegistry({
     {
       args: [pluginPath, cdpUrl],
       capabilities: ["browser.provider"],
-      command: process.execPath,
+      command: appExecPath(),
       name: INSTRUMENT_PROVIDER_NAME,
     },
   ]);

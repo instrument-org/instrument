@@ -1,10 +1,8 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NoticeSchema } from "@/shared/notices";
 import { ReportInputSchema } from "@/shared/problem-reports";
 import { app } from "electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /** How often to ask when the service doesn't say. */
@@ -27,15 +25,6 @@ const NoticeMarksSchema = z.object({
  * and what was done with each notice.
  */
 const NoticesStoreSchema = z.object({
-  /**
-   * How many chats of the workspace open now are still on a database the
-   * conversion would not replace, so they read as empty. One slot: a
-   * different count is a different notice.
-   */
-  chatsLeftBehind: z
-    .object({ at: z.number(), count: z.number().min(1) })
-    .optional()
-    .catch(undefined),
   /**
    * A disk the app writes to that is low on space, as last measured, and
    * since when. One slot: the lowest such disk, cleared once it has room
@@ -139,31 +128,17 @@ const NoticesStoreSchema = z.object({
 
 export type NoticesStore = z.output<typeof NoticesStoreSchema>;
 
-let STORE: null | Store<NoticesStore> = null;
-
-export const getNoticesStore = (): Store<NoticesStore> => {
-  if (STORE === null) {
-    const defaults = NoticesStoreSchema.parse({});
-    STORE = new Store<NoticesStore>({
-      defaults,
-      deserialize: (value) => {
-        const parsed = NoticesStoreSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse the notices", parsed.error);
-        return defaults;
-      },
-      // The userData root, which electron-store picks itself inside
-      // Electron; named so the store also opens where Electron isn't running.
-      cwd: app.getPath("userData"),
-      name: "notices",
-    });
-
-    STORE.onDidAnyChange(() => {
+export const getNoticesStore = defineStore(
+  () => ({
+    // The userData root, which electron-store picks itself inside
+    // Electron; named so the store also opens where Electron isn't running.
+    cwd: app.getPath("userData"),
+    name: "notices",
+    schema: NoticesStoreSchema,
+  }),
+  (store) => {
+    store.onDidAnyChange(() => {
       publisher.publish("notices.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);

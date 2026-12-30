@@ -11,7 +11,8 @@ import { RG_DISK_PATH } from "../ripgrep";
 import { foundManagedPython } from "../run-uv";
 import { runtimeLayout } from "../runtime-dir";
 import { uvSubprocessEnv } from "../uv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import { hostPathOf } from "../workspace-fs-layout";
 
 /**
@@ -46,7 +47,7 @@ export function firstString(
  * Parse args, separating the options the command interprets itself from the
  * unrecognized ones (returned in their original `--flag`/`--flag=value` form,
  * so a caller can forward them to the real binary). Unrecognized options are
- * reported via captureException unless the caller forwards them.
+ * reported (`report`) unless the caller forwards them.
  */
 export function parseScriptRunnerArgs<
   T extends NonNullable<ParseArgsConfig["options"]>,
@@ -72,17 +73,12 @@ export function parseScriptRunnerArgs<
   );
 
   if (captureUnknown && unknownTokens.length > 0) {
-    getWorkspaceConfig().captureException(
-      new Error("Unrecognized options ignored"),
-      {
-        data: {
-          command: commandName,
-          options: unknownTokens.map((t) =>
-            isOptionToken(t) ? t.rawName : "",
-          ),
-        },
+    report(new Error("Unrecognized options ignored"), {
+      data: {
+        command: commandName,
+        options: unknownTokens.map((t) => (isOptionToken(t) ? t.rawName : "")),
       },
-    );
+    });
   }
 
   // A value is only attached to an unrecognized option in its inline
@@ -121,7 +117,7 @@ export function resolveCommandContext(
     path.dirname(RG_DISK_PATH),
     ...(managedPython
       ? [
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           path.dirname(managedPython),
         ]
       : []),

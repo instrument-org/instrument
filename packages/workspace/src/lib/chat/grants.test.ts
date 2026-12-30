@@ -7,9 +7,9 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { chatDir } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { readChatPermissions } from "../permissions/rules";
 import { chatGrants, grantFile, grantFolder } from "./grants";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let chatId: ChatId;
 let root: string;
@@ -18,12 +18,11 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "chat-grants-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("grants-test")),
-  );
+  ).chatId;
   await fs.mkdir(chatDir(chatId), { recursive: true });
   // The grants live in this computer's permission settings now, so each case
   // needs a machine folder of its own as much as a chat folder of its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
 });
@@ -48,6 +47,24 @@ describe("grantFolder", () => {
     expect(second).toEqual(first);
     expect(await chatGrants(chatId)).toEqual([first]);
   });
+
+  it.runIf(process.platform === "darwin")(
+    "keeps one grant for a folder granted by each spelling of its accents",
+    async () => {
+      const first = await grantFolder({
+        chatId,
+        path: path.join(root, "Caf\u00E9"),
+        source: "attached",
+      });
+      await grantFolder({
+        chatId,
+        path: path.join(root, "Cafe\u0301"),
+        source: "card",
+      });
+
+      expect(await chatGrants(chatId)).toEqual([first]);
+    },
+  );
 
   // A file's grant opens its own path only, so kept for a folder now at that
   // path it would leave every later yes opening nothing.

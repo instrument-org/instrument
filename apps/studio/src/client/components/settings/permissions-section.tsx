@@ -78,6 +78,7 @@ import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { MapPinIcon } from "@phosphor-icons/react/MapPin";
+import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { MusicNotesIcon } from "@phosphor-icons/react/MusicNotes";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -155,6 +156,11 @@ export function PermissionsSection() {
     ...rpcClient.workspace.permissions.macos.queryOptions(),
     refetchOnWindowFocus: "always",
   });
+  // Asked again as the window comes back from wherever a folder was moved.
+  const { data: missingFolders = [] } = useQuery({
+    ...rpcClient.workspace.permissions.missingFolders.queryOptions(),
+    refetchOnWindowFocus: "always",
+  });
   const blockedByMacos = (path: string) =>
     (macos?.folders ?? []).some(
       (root) => isInside(path, root) || isInside(root, path),
@@ -212,12 +218,21 @@ export function PermissionsSection() {
     ),
   );
 
-  const reset = useMutation(
-    rpcClient.workspace.permissions.reset.mutationOptions({
-      onError,
-      onSuccess: refresh,
-    }),
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
   );
+  const hasAlwaysOpenLinks =
+    (preferences?.alwaysOpenAppLinkSchemes ?? []).length > 0;
+  const reset = useMutation({
+    mutationFn: async () => {
+      if (hasAlwaysOpenLinks) {
+        await rpcClient.utils.forgetAlwaysOpenAppLinks.call({});
+      }
+      return rpcClient.workspace.permissions.reset.call();
+    },
+    onError,
+    onSuccess: refresh,
+  });
 
   if (!view) {
     return null;
@@ -260,9 +275,11 @@ export function PermissionsSection() {
         }
         indent={indent}
         key={folder.path}
-        {...(folder.level === "allow" && blockedByMacos(folder.path)
-          ? { note: <BlockedByMacos pane="FilesAndFolders" /> }
-          : {})}
+        {...(missingFolders.includes(folder.path)
+          ? { note: <FolderNotFound /> }
+          : folder.level === "allow" && blockedByMacos(folder.path)
+            ? { note: <BlockedByMacos pane="FilesAndFolders" /> }
+            : {})}
         menu={[
           {
             icon: <MinusCircleIcon className="size-4" />,
@@ -283,6 +300,60 @@ export function PermissionsSection() {
       />
     );
   };
+
+  const resetDialog = (
+    <AlertDialog onOpenChange={setConfirmingReset} open={confirmingReset}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {`All permissions go back to how they were when you installed ${APP_NAME}, and chats will ask again before using anything you allowed.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              reset.mutate();
+            }}
+            variant="destructive"
+          >
+            Reset
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  if (view.unread) {
+    return (
+      <SettingsPageBody>
+        <SettingsPageHead title="Permissions" />
+        <Alert role="alert" variant="warning-note">
+          <ShieldWarningIcon />
+          <div className="flex gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Your permissions couldn’t be read</p>
+              <p className="text-muted-foreground">
+                Chats can’t use the folders or apps on this computer until you
+                reset permissions.
+              </p>
+            </div>
+            <Button
+              className="self-center"
+              onClick={() => {
+                setConfirmingReset(true);
+              }}
+              size="sm"
+              {...settingAnchor("reset-permissions")}
+            >
+              Reset permissions…
+            </Button>
+          </div>
+        </Alert>
+        {resetDialog}
+      </SettingsPageBody>
+    );
+  }
 
   return (
     <SettingsPageBody>
@@ -486,7 +557,7 @@ export function PermissionsSection() {
           output={placeById.get("output")?.paths[0]}
           places={view.alwaysOpen}
         />
-        {view.untouched ? null : (
+        {view.untouched && !hasAlwaysOpenLinks ? null : (
           <Button
             // Its words, not its box, line up with the column's left edge.
             className="-ml-3 self-start"
@@ -501,27 +572,7 @@ export function PermissionsSection() {
           </Button>
         )}
       </div>
-      <AlertDialog onOpenChange={setConfirmingReset} open={confirmingReset}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`Every folder and app goes back to how it was when you installed ${APP_NAME}, and chats will ask again before using anything you allowed in them.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                reset.mutate(undefined);
-              }}
-              variant="destructive"
-            >
-              Reset
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {resetDialog}
       <AlertDialog
         onOpenChange={setConfirmingWithoutAsking}
         open={confirmingWithoutAsking}
@@ -834,6 +885,16 @@ function LocalNetworkSection() {
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
+  );
+}
+
+/** The line under a folder no longer at the path its rule names, in the words Projects uses. */
+function FolderNotFound() {
+  return (
+    <span className="flex items-center gap-1.5 text-caption text-warning-700 dark:text-warning-300">
+      <FolderDashedIcon aria-hidden className="size-3.5 shrink-0" />
+      Folder not found
+    </span>
   );
 }
 

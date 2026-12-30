@@ -18,8 +18,10 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
 import { updatePermissionSettings } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Whether Seatbelt holds programs here and its reports can be read, which
@@ -36,6 +38,7 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let asked: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /**
  * A program that reads a file in a folder that asks first, and reports a
@@ -60,11 +63,15 @@ beforeEach(async () => {
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
   await fs.mkdir(path.join(asked, ".tool"), { recursive: true });
   await fs.writeFile(path.join(asked, ".tool", "config.toml"), "key = 1\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
   // The rules live in the workspace's machine folder, which the mock chats
   // share across test files, so this file keeps a workspace of its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });
@@ -86,8 +93,10 @@ afterEach(async () => {
 
 describe.runIf(heardHere)("a native program Seatbelt refused", () => {
   async function run(command: string) {
-    const bash = await createBashEnv({ chatId, sessionId });
-    return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
+    const bash = await createBashEnv({ chatId, services, sessionId });
+    return withCommandRuns(new CommandRuns(), () =>
+      bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
+    );
   }
 
   const told = () =>
@@ -113,8 +122,55 @@ describe.runIf(heardHere)("a native program Seatbelt refused", () => {
     },
   );
 
+  it("is told what to ask for when the script went on and ended well", async () => {
+    const result = await run(`${readInAsked(1, { named: true })}; echo done`);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("done");
+    expect(result.stderr).toContain(told());
+  });
+
+  // The log alone has the path here, as above.
+  it(
+    "is told what to ask for when a redirect dropped its error",
+    { retry: 2 },
+    async () => {
+      const result = await run(
+        `${readInAsked(1, { named: false })} 2>/dev/null; echo done`,
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toContain(told());
+    },
+  );
+
+  it("is told nothing of what another program got past", async () => {
+    const result = await run(
+      `${readInAsked(0, { named: false })}; tar -tf missing.tar; echo done`,
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toContain("missing.tar");
+    expect(result.stderr).not.toContain("needs the person's yes");
+  });
+
+  // The log alone has the refusal here, as above.
+  it(
+    "is told what to ask for when a script around it ended well",
+    { retry: 2 },
+    async () => {
+      const result = await run(
+        `node -e 'const { stderr } = require("child_process").spawnSync("/bin/sh", ["-c", process.argv[1]], { encoding: "utf8" }); console.log(stderr)' ${JSON.stringify(`cat ${settingsFile()}`)}`,
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(settingsFile());
+      expect(result.stderr).toContain(told());
+    },
+  );
+
   it("is told nothing when it got past the refusal", async () => {
-    const result = await run(readInAsked(0, { named: true }));
+    const result = await run(readInAsked(0, { named: false }));
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).not.toContain("needs the person's yes");

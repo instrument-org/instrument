@@ -5,11 +5,13 @@ import { sleep } from "radashi";
 
 import { createWriteQueue } from "./create-write-queue";
 import { TypedError } from "./errors";
+import { removeExtraCopies } from "./unreadable-copies";
+import { underWayUntilSettled } from "./writes-under-way";
 
 /**
- * The one way the workspace writes a JSON file it keeps: a task's or a chat's
- * settings, the window's state, a project's settings, and what the migrations
- * rewrite of them.
+ * The one way the workspace writes a JSON file it keeps: the
+ * permission settings, a project's folders on this computer, the agent's
+ * state, and what a move of a folder rewrites of them.
  *
  * - **Atomic.** Written to a temporary file and renamed into place, so a
  *   reader sees the old file or the new one and a crash mid-write leaves the
@@ -18,7 +20,7 @@ import { TypedError } from "./errors";
  * - **Ordered.** Updates to one path from this process queue behind each
  *   other, so a read-modify-write never builds on a file another write is
  *   about to replace. The synchronous update has no queue to join and is for
- *   code that runs before anything else writes (the boot migrations).
+ *   code that runs before anything else writes, or alone.
  * - **Carried forward.** An update returns the fields it changes and every
  *   other field stays as the file had it, so a field this build cannot read,
  *   written by a newer one, survives the next write.
@@ -110,7 +112,7 @@ export function updateJsonRecord(
   file: string,
   change: (record: JsonRecord) => JsonRecord | undefined,
 ): Promise<JsonRecord> {
-  return enqueue(file, async () => {
+  const updated = enqueue(file, async () => {
     const current = await writableRecord(file);
     const changes = change(current);
     if (changes === undefined) {
@@ -128,6 +130,7 @@ export function updateJsonRecord(
     }
     return next;
   });
+  return underWayUntilSettled(updated);
 }
 
 /**
@@ -159,6 +162,60 @@ export function updateJsonRecordSync(
     throw error;
   }
   return next;
+}
+
+/**
+ * Renames a file that is there and will not read as a JSON object to
+ * `<file>.unreadable-<ms>`, for a person who asked to start it again; a file
+ * that reads, or is not there, is left as it is.
+ */
+export function setAsideUnreadableRecord(file: string): Promise<void> {
+  return enqueue(file, async () => {
+    if ((await readJsonRecord(file)).kind === "unreadable") {
+      await renameWhenAllowed(
+        file,
+        `${file}.unreadable-${Date.now().toString()}`,
+      );
+    }
+  });
+}
+
+/**
+ * Renames a file that is not a JSON object to `<file>.unreadable-<ms>`, of
+ * which a few are kept, and answers the name it has then. One that is missing,
+ * reads, or could not be opened, and so may be whole, is left as it is.
+ */
+export function setAsideDamagedRecord(
+  file: string,
+): Promise<string | undefined> {
+  return enqueue(file, async () => {
+    if (!isDamaged(await readJsonRecord(file))) {
+      return undefined;
+    }
+    const aside = `${file}.unreadable-${Date.now().toString()}`;
+    await renameWhenAllowed(file, aside);
+    removeExtraCopies(file);
+    return aside;
+  });
+}
+
+/** `setAsideDamagedRecord` for code that cannot wait, as `updateJsonRecordSync` is. */
+export function setAsideDamagedRecordSync(file: string): string | undefined {
+  if (!isDamaged(readJsonRecordSync(file))) {
+    return undefined;
+  }
+  const aside = `${file}.unreadable-${Date.now().toString()}`;
+  syncFs.renameSync(file, aside);
+  removeExtraCopies(file);
+  return aside;
+}
+
+/** Whether a read found a file that opens and is not a JSON object. */
+function isDamaged(read: JsonRecordRead): boolean {
+  return (
+    read.kind === "unreadable" &&
+    !(read.cause instanceof Error && "code" in read.cause)
+  );
 }
 
 function isBusy(error: unknown): boolean {

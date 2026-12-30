@@ -1,6 +1,5 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { recordPersonAction } from "@/electron-main/lib/actions";
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { createORPCClient } from "@orpc/client";
 import { APP_NAME, isExpectedNetworkError } from "@instrument-org/shared";
 import { RPCLink } from "@orpc/client/fetch";
@@ -42,7 +41,6 @@ const RPC_LINK = new RPCLink({
         kind: "account",
         name: APP_NAME,
       });
-      void setDefaultModel({ replacing: "ours" });
     }
     return response;
   },

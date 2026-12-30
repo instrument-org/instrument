@@ -106,15 +106,41 @@ it("stops a chat whose agent is on a closing page, once, and no other", () => {
     .slice(0, 2)
     .map((id) => ({ chatId: LISBON, targetId: browserTargetOf(id) }));
   const chats = [chat(LISBON, { working: true })];
-  expect(chatsStoppedByPages(tabs, [chat(LISBON)], inUse)).toEqual([]);
+  expect(chatsStoppedByPages(tabs, [chat(LISBON)], inUse, tabs)).toEqual([]);
   expect(
-    chatsStoppedByPages(tabs, chats, inUse).map(({ chat: { id }, tab }) => ({
-      id,
-      tab,
-    })),
+    chatsStoppedByPages(tabs, chats, inUse, tabs).map(
+      ({ chat: { id }, tab }) => ({
+        id,
+        tab,
+      }),
+    ),
   ).toEqual([{ id: LISBON, tab: ids[0] }]);
-  expect(chatsStoppedByPages(tabs.slice(2), chats, inUse)).toEqual([]);
-  expect(chatsStoppedByPages(tabs, chats, undefined)).toEqual([]);
+  expect(chatsStoppedByPages(tabs.slice(2), chats, inUse, tabs)).toEqual([]);
+  expect(chatsStoppedByPages(tabs, chats, undefined, tabs)).toEqual([]);
+});
+
+it("stops a chat whose agent is on the page a closing file tab draws", () => {
+  const file = tabOf("file", "/files/site.html");
+  const drawnId = StoreId.newTabId();
+  const drawn: WindowTab = {
+    drawnIn: { tab: file.id },
+    id: drawnId,
+    kind: "page",
+    openedAt: 0,
+    title: "Site",
+    url: "file:///site.html",
+  };
+  const [stopped] = chatsStoppedByPages(
+    [file],
+    [chat(LISBON, { working: true })],
+    [{ chatId: LISBON, targetId: browserTargetOf(drawnId) }],
+    [file, drawn],
+  );
+  expect(stopped).toMatchObject({
+    chat: { id: LISBON },
+    page: { title: "Site", url: "file:///site.html" },
+    tab: file.id,
+  });
 });
 
 describe("the question's words", () => {

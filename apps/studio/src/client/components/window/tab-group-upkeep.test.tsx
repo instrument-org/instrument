@@ -11,21 +11,29 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
+import { groupToStepBackTo, openedGroupsAtom } from "./group-return";
 import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import {
   type TabGroup,
+  useGroupArrivals,
   useTabGroupActions,
   useTabGroupUpkeep,
 } from "./tab-groups";
+import { fileHref } from "@/shared/computer-href";
 import { groupHref, matchScreen } from "@/shared/window/window-href";
 import {
   groupLayoutOf,
   projectPageOf,
   selectedTabIn,
   tabsIn,
+  type WindowTabs,
 } from "@/shared/window/tab-model";
-import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
+import {
+  seedWindowTabsAtom,
+  useWindowTabs,
+  windowTabsAtom,
+} from "./window-tabs";
 
 vi.mock("@/client/lib/kept-state", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/client/lib/kept-state")>()),
@@ -90,8 +98,10 @@ function windowWithGroup() {
           }) satisfies TabGroup,
       );
       useTabGroupUpkeep(href, open);
+      useGroupArrivals();
       return {
         groups: useTabGroupActions(),
+        tabs: useWindowTabs(),
         seed: useSetAtom(seedWindowTabsAtom),
       };
     },
@@ -122,6 +132,7 @@ function windowWithGroup() {
       .tabs.filter((tab) => tab.kind === "screen" && tab.href === href);
   return {
     actions: () => result.current.groups,
+    tabs: () => result.current.tabs,
     seed: result.current.seed,
     history,
     store,
@@ -199,6 +210,65 @@ describe("New", () => {
     expect(before).not.toContain(made);
     expect(rest).toEqual(before);
     expect(history.location.href).toBe(groupHref(made ?? ""));
+  });
+});
+
+describe("Back from the start of a new group's one tab", () => {
+  type Actions = ReturnType<typeof useTabGroupActions>;
+  it.each<[string, (actions: Actions) => void, string | undefined]>([
+    [
+      "goes to the group up before it, for a page asked for",
+      ({ make }) => {
+        make({ href: "/files?path=/a" });
+      },
+      GROUP,
+    ],
+    [
+      "is none, for one New made in a project",
+      ({ openNew: openNewGroup }) => {
+        openNewGroup("travel");
+      },
+      undefined,
+    ],
+    [
+      "is none, for a tab that was open, taken out of its group",
+      ({ make, moveTab }) => {
+        make({
+          fill: (group) => {
+            moveTab("tab_other", group);
+          },
+        });
+      },
+      undefined,
+    ],
+  ])("%s", (_case, makes, back) => {
+    const { actions, history, seed, store } = windowWithGroup();
+    act(() => {
+      seed({
+        activeByGroup: { [GROUP]: CHAT_TAB },
+        groups: {},
+        tabs: [CHAT_TAB, "tab_other"].map((id) => ({
+          group: GROUP,
+          href: "/apps",
+          id,
+          kind: "screen",
+        })),
+      });
+      history.replace(groupHref(GROUP));
+    });
+    act(() => {
+      makes(actions());
+    });
+    const state = store.get(windowTabsAtom);
+    const [made = ""] = store.get(windowTabGroupsAtom) ?? [];
+    expect(made).not.toBe(GROUP);
+    expect(
+      groupToStepBackTo(selectedTabIn(state, made), {
+        listed: store.get(windowTabGroupsAtom) ?? [],
+        opened: store.get(openedGroupsAtom),
+        state,
+      }),
+    ).toBe(back);
   });
 });
 
@@ -372,14 +442,17 @@ describe("the group that comes up as one closes", () => {
           title: "",
         }) satisfies TabGroup,
     );
-  const windowOnGroups = (up: string) => {
+  const windowOnGroups = (up: string, groups: WindowTabs["groups"] = {}) => {
     const window = windowWithGroup();
     act(() => {
       window.seed({
         activeByGroup: {},
-        groups: Object.fromEntries(
-          PINNED.map((group) => [group, { pinned: true }]),
-        ),
+        groups: {
+          ...Object.fromEntries(
+            PINNED.map((group) => [group, { pinned: true }]),
+          ),
+          ...groups,
+        },
         tabs: LISTED.map((group) => ({
           group,
           href: "/apps",
@@ -471,42 +544,197 @@ describe("the group that comes up as one closes", () => {
     });
   };
 
-  it("is the one a new group was made in", () => {
-    const window = windowOnGroups("group:b");
-    act(() => {
-      window.actions().openNew();
+  it("is the one up before it, in another project or not, each close a step further back", () => {
+    // Every group comes up in one millisecond, and they still have an order.
+    vi.useFakeTimers({ now: 1000 });
+    onTestFinished(() => {
+      vi.useRealTimers();
     });
-    expect(closed(window)).toBe(groupHref("group:b"));
-  });
-
-  it("is a neighbor of a new group once switched away from", () => {
-    const window = windowOnGroups("group:b");
+    const window = windowOnGroups("group:c");
     act(() => {
-      window.actions().openNew();
+      window.store.set(sidebarWellGroupsAtom, [
+        ["group:a", "group:b"],
+        ["group:pin2", "group:c"],
+      ]);
     });
-    const { groupUp } = window.actions();
-    const made = groupUp() ?? "";
+    arriveAt(window, "group:pin1");
+    arriveAt(window, "group:a");
+    arriveAt(window, "group:c");
     arriveAt(window, "group:b");
-    arriveAt(window, made);
-    expect(closed(window)).not.toBe(groupHref("group:b"));
+    expect([closed(window), closed(window), closed(window)]).toEqual([
+      groupHref("group:c"),
+      groupHref("group:a"),
+      groupHref("group:pin1"),
+    ]);
   });
 
-  it.each([
-    ["the one it was opened from, looked at in between", "group:b", true],
-    ["a neighbor, once another was looked at", "group:c", false],
-  ])("for a group opened from another is %s", (_case, between, isBack) => {
+  it("is the one up before it for two groups made before a render", () => {
     const window = windowOnGroups("group:b");
     act(() => {
-      window.actions().make({
-        href: "/apps",
-        returns: "untilUnrelated",
-      });
+      const { make } = window.actions();
+      make({ href: "/files?path=/a" });
+      make({ href: "/files?path=/b" });
     });
-    const { groupUp } = window.actions();
-    const made = groupUp() ?? "";
-    arriveAt(window, between);
-    arriveAt(window, made);
-    expect(closed(window) === groupHref("group:b")).toBe(isBack);
+    const [, first = ""] = window.store.get(windowTabGroupsAtom) ?? [];
+    expect([closed(window), closed(window)]).toEqual([
+      groupHref(first),
+      groupHref("group:b"),
+    ]);
+  });
+
+  it("is the one up last before a relaunch", () => {
+    const window = windowOnGroups("group:b", {
+      "group:a": { shownAt: 20 },
+      "group:c": { shownAt: 10 },
+    });
+    expect([closed(window), closed(window)]).toEqual([
+      groupHref("group:a"),
+      groupHref("group:c"),
+    ]);
+  });
+});
+
+describe("closing what brought up a group that has other tabs", () => {
+  const file = (name: string) => fileHref(`/work/${name}`);
+  const HOME = "group:home";
+  const REPORTS = "group:reports";
+  const NOTES = "group:notes";
+  /** On HOME, with two more groups listed, each on its first of three tabs. */
+  function windowOnHome() {
+    const window = windowWithGroup();
+    const listed = [HOME, REPORTS, NOTES];
+    act(() => {
+      window.seed({
+        activeByGroup: Object.fromEntries(
+          listed.map((group) => [group, `${group}:0`]),
+        ),
+        groups: { [NOTES]: { shownAt: 2 }, [REPORTS]: { shownAt: 1 } },
+        tabs: listed.flatMap((group) =>
+          [0, 1, 2].map((at) => ({
+            group,
+            href: file(`${group.slice(6)}${at}.md`),
+            id: `${group}:${at}`,
+            kind: "screen" as const,
+          })),
+        ),
+      });
+      window.store.set(seedWindowTabGroupsAtom, listed);
+      window.history.replace(groupHref(HOME));
+    });
+    const run = (change: () => void) => {
+      act(change);
+    };
+    return {
+      ...window,
+      arrive: (group: string, at: number) => {
+        run(() => {
+          window.actions().showOrMake(file(`${group.slice(6)}${at}.md`));
+        });
+      },
+      close: (id: string) => {
+        run(() => {
+          window.tabs().close(id);
+        });
+      },
+      pick: (id: string) => {
+        run(() => {
+          window.tabs().select(id);
+        });
+      },
+      show: (group: string) => {
+        run(() => {
+          window.actions().show(group);
+        });
+      },
+      up: () =>
+        selectedTabIn(
+          window.store.get(windowTabsAtom),
+          window.actions().groupUp(),
+        )?.id,
+    };
+  }
+
+  it("goes back through the groups one at a time, each left as it was", () => {
+    const { arrive, close, store, up } = windowOnHome();
+    arrive(REPORTS, 2);
+    arrive(NOTES, 1);
+    expect(up()).toBe(`${NOTES}:1`);
+    close(`${NOTES}:1`);
+    expect(up()).toBe(`${REPORTS}:2`);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${HOME}:0`);
+    const state = store.get(windowTabsAtom);
+    expect(store.get(windowTabGroupsAtom)).toEqual([HOME, REPORTS, NOTES]);
+    expect(selectedTabIn(state, REPORTS)?.id).toBe(`${REPORTS}:0`);
+    expect(state.groups?.[NOTES]?.shownAt).toBe(2);
+  });
+
+  it("closes the tabs of several arrivals first", () => {
+    const { arrive, close, up } = windowOnHome();
+    arrive(REPORTS, 0);
+    arrive(REPORTS, 2);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${REPORTS}:0`);
+    close(`${REPORTS}:0`);
+    expect(up()).toBe(`${HOME}:0`);
+  });
+
+  it("closes one on the other side of a split first", () => {
+    const { arrive, close, tabs, up } = windowOnHome();
+    act(() => {
+      tabs().moveTo({ group: REPORTS, id: `${REPORTS}:2`, side: 1 });
+    });
+    arrive(REPORTS, 2);
+    arrive(REPORTS, 1);
+    close(`${REPORTS}:1`);
+    expect(up()).toBe(`${REPORTS}:2`);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${HOME}:0`);
+  });
+
+  it("closes what was opened from it first", () => {
+    const { arrive, close, tabs, up } = windowOnHome();
+    arrive(REPORTS, 0);
+    act(() => {
+      tabs().openIn(
+        { group: REPORTS, href: file("next.md"), id: "next", kind: "screen" },
+        {
+          from: { reason: "link", tab: `${REPORTS}:0` },
+          group: REPORTS,
+        },
+      );
+    });
+    close(`${REPORTS}:0`);
+    expect(up()).toBe("next");
+    close("next");
+    expect(up()).toBe(`${HOME}:0`);
+  });
+
+  it("stays in the group once the person goes to another of its tabs", () => {
+    const { arrive, close, pick, up } = windowOnHome();
+    arrive(REPORTS, 2);
+    pick(`${REPORTS}:0`);
+    pick(`${REPORTS}:2`);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${REPORTS}:0`);
+  });
+
+  it("stays in the group the person went to themselves", () => {
+    const { arrive, close, show, up } = windowOnHome();
+    arrive(REPORTS, 2);
+    show(NOTES);
+    show(REPORTS);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${REPORTS}:0`);
+  });
+
+  it("stays in the group as the tab moves to another", () => {
+    const { actions, arrive, up } = windowOnHome();
+    arrive(REPORTS, 2);
+    act(() => {
+      actions().moveTab(`${REPORTS}:2`, NOTES);
+    });
+    expect(up()).toBe(`${REPORTS}:0`);
   });
 });
 
@@ -876,7 +1104,7 @@ describe("an agent putting tabs in a new window", () => {
         ? group
         : "new";
     return {
-      answer: "group" in answer ? name(answer.group) : answer.error,
+      answer: "group" in answer ? name(answer.group) : answer.refused,
       asked: openNew.mock.calls.length,
       listed: store.get(windowTabGroupsAtom)?.map(name),
       on: [GROUP, OTHER].find(

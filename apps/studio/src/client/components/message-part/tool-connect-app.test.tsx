@@ -60,35 +60,8 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allow: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.allow,
-        }),
-      },
-      allowKeyHosts: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.allowKeyHosts,
-        }),
-      },
-      cancelOAuth: mutation(),
-      dismiss: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.dismiss,
-        }),
-      },
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", async () => {
-          const served = (await mocks.apps()) as
-            | { apps?: object[] }
-            | undefined;
-          return served?.apps
-            ? { ...served, apps: served.apps.map(listedApp) }
-            : served;
-        }),
       },
       markWebSignedIn: {
         mutationOptions: (options: object) => ({
@@ -96,39 +69,71 @@ vi.mock("@/client/rpc/client", async () => ({
           mutationFn: mocks.markWebSignedIn,
         }),
       },
-      packagePublished: {
-        // A skipped input is a symbol, which oRPC turns into no query.
-        queryOptions: ({ input }: { input: unknown }) => ({
-          enabled: typeof input !== "symbol",
-          queryFn: mocks.packagePublished,
-          queryKey: ["packagePublished"],
-        }),
-      },
-      setCredential: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.setCredential,
-        }),
-      },
-      startOAuth: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.startOAuth,
-        }),
-      },
       startWebSignIn: mutation(),
     },
-    grokAccount: { live: { status: query("grok", mocks.grok) } },
-    providerConfig: {
-      live: { disabled: query("disabled", mocks.disabled) },
-      setEnabled: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.setEnabled,
-        }),
-      },
-    },
     workspace: {
+      apps: {
+        cancelOAuth: mutation(),
+        packagePublished: {
+          // A skipped input is a symbol, which oRPC turns into no query.
+          queryOptions: ({ input }: { input: unknown }) => ({
+            enabled: typeof input !== "symbol",
+            queryFn: mocks.packagePublished,
+            queryKey: ["packagePublished"],
+          }),
+        },
+        startOAuth: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.startOAuth,
+          }),
+        },
+        live: {
+          list: query("apps", async () => {
+            const served = (await mocks.apps()) as
+              | { apps?: object[] }
+              | undefined;
+            return served?.apps
+              ? { ...served, apps: served.apps.map(listedApp) }
+              : served;
+          }),
+        },
+        allowKeyHosts: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.allowKeyHosts,
+          }),
+        },
+        setCredential: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.setCredential,
+          }),
+        },
+        allow: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.allow,
+          }),
+        },
+        dismiss: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.dismiss,
+          }),
+        },
+      },
+
+      grokAccount: { live: { status: query("grok", mocks.grok) } },
+      providerConfig: {
+        live: { disabled: query("disabled", mocks.disabled) },
+        setEnabled: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.setEnabled,
+          }),
+        },
+      },
       chats: {
         declineSignIn: {
           mutationOptions: (options: object) => ({
@@ -307,6 +312,17 @@ beforeEach(() => {
   showTab.mockReset();
   showTab.mockReturnValue(true);
 });
+
+/** Once the card has read the apps and the chat's sign-in. */
+async function settled() {
+  await waitFor(() => {
+    expect(mocks.apps).toHaveBeenCalled();
+    expect(mocks.signIn).toHaveBeenCalled();
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+}
 
 describe("the card for a local server that reads a key", () => {
   it.each([
@@ -527,37 +543,49 @@ describe("the card for a command line", () => {
   });
 });
 
-describe("the card for a Mac app macOS refused", () => {
-  it("says where to turn the permission on", async () => {
-    mocks.apps.mockResolvedValue({
-      apps: [
-        {
-          authKind: "none",
-          bundled: true,
-          connection: { status: "failed", updatedAt: 1 },
-          endpoint: "reminders",
-          hasCredential: false,
-          keys: [],
-          name: "Reminders",
-          slug: "outlook",
-          status: "failed",
-          type: "mcp-local",
-        },
-      ],
-    });
-    renderCard(undefined, {
-      kind: "run",
-      name: "Reminders",
-      slug: "outlook",
-      state: "asked",
-    });
+describe("the card for one of the Mac's own apps", () => {
+  const TURN_ON =
+    "Turn on Instrument in System Settings › Privacy & Security › Reminders, then connect again.";
+  const ASKS = "You’ll be asked to allow access to Reminders when you connect.";
 
-    await waitFor(() => {
-      expect(reads()).toContain(
-        "Turn on Instrument in System Settings › Privacy & Security › Reminders, then connect again.",
-      );
-    });
-  });
+  // macOS asks once, so an app it refused is only told where to turn it on.
+  it.each([
+    { left: TURN_ON, says: ASKS, status: "needs-approval" },
+    { left: ASKS, says: TURN_ON, status: "failed" },
+  ])(
+    "says how to allow an app that $status",
+    async ({ left, says, status }) => {
+      mocks.apps.mockResolvedValue({
+        apps: [
+          {
+            authKind: "none",
+            bundled: true,
+            connection: { status, updatedAt: 1 },
+            endpoint: "reminders",
+            hasCredential: false,
+            keys: [],
+            name: "Reminders",
+            runs: "Instrument's own server for Reminders",
+            slug: "outlook",
+            status,
+            type: "mcp-local",
+          },
+        ],
+      });
+      renderCard(undefined, {
+        kind: "run",
+        name: "Reminders",
+        slug: "outlook",
+        state: "asked",
+      });
+
+      await waitFor(() => {
+        expect(reads()).toContain(says);
+      });
+      expect(reads()).not.toContain(left);
+      expect(reads().join("\n")).not.toContain("own server");
+    },
+  );
 });
 
 describe("the card for an app that takes several keys", () => {
@@ -1056,7 +1084,7 @@ describe("the card asking to send an app's saved key further", () => {
     mocks.signIn.mockResolvedValue(asked({ live: false }, row));
     show();
 
-    await screen.findByText(/^Send your/);
+    await settled();
     await waitFor(() => {
       expect(screen.queryByText(/Shelfmark/)).toBeNull();
     });
@@ -1888,8 +1916,7 @@ describe("X's row asking for the Grok plan", () => {
     mocks.signIn.mockResolvedValue(asked("declined"));
     show("2026-11-27-x");
 
-    // Its card goes once the answer is read.
-    await screen.findByText(/^Connect /);
+    await settled();
     await waitFor(() => {
       expect(screen.queryByText(/^Connect /)).toBeNull();
     });
@@ -2098,4 +2125,125 @@ describe("the card for a further connection of an app", () => {
       await screen.findByText("Added your Asana personal access token"),
     ).toBeDefined();
   });
+});
+
+describe("accounts of one service", () => {
+  const gmail = (slug: string, more: object = {}) => ({
+    authKind: "oauth",
+    credentialOrigin: "https://gmail.example",
+    name: "Gmail",
+    service: "gmail",
+    slug,
+    status: "needs-sign-in",
+    type: "mcp",
+    ...more,
+  });
+  const row = (slug: string, name = "Gmail") => ({
+    kind: "sign-in" as const,
+    name,
+    slug,
+    state: "asked" as const,
+  });
+  /** The card this computer put up for `slugs`, with the apps as they stand. */
+  async function card(
+    apps: object[],
+    slugs: string[],
+    {
+      asked = {},
+      removed = {},
+    }: { asked?: object; removed?: Record<string, string> } = {},
+  ) {
+    mocks.apps.mockResolvedValue({
+      apps,
+      commandLines: [],
+      invalid: [],
+      removed,
+    });
+    mocks.signIn.mockResolvedValue({
+      apps: slugs.map((slug) => ({
+        name: "Gmail 2",
+        slug,
+        standing: "waiting",
+        ...asked,
+      })),
+      here: true,
+      live: true,
+    });
+    const { container } = renderCard("mail-chat", {
+      apps: slugs.map((slug) => row(slug, "Gmail 2")),
+    });
+    await settled();
+    await waitFor(() => {
+      expect(container.textContent).toMatch(/Gmail/);
+    });
+    return container.textContent ?? "";
+  }
+  const connected = { connection: { updatedAt: 1 }, status: "connected" };
+  const first = gmail("gmail", {
+    ...connected,
+    account: "sam@harbordesk.example",
+  });
+
+  it("asks for another account of a service that has one, without a number", async () => {
+    const text = await card(
+      [first, gmail("gmail-2", { neverConnected: true })],
+      ["gmail-2"],
+      { asked: { another: true } },
+    );
+    expect(text).toContain("Connect another Gmail account");
+    expect(text).not.toContain("Gmail 2");
+  });
+
+  it("asks for an account it knows by its name", async () => {
+    expect(
+      await card(
+        [first, gmail("gmail-2", { account: "sam@northwind.example" })],
+        ["gmail-2"],
+      ),
+    ).toContain("Connect Gmail · sam@northwind.example");
+  });
+
+  it("counts two at once and tells their rows apart", async () => {
+    const text = await card(
+      [
+        gmail("gmail", { neverConnected: true }),
+        gmail("gmail-2", { neverConnected: true }),
+      ],
+      ["gmail", "gmail-2"],
+    );
+    expect(text).toContain("Connect 2 Gmail accounts");
+    expect(text).toMatch(/Gmail account.*Another Gmail account/);
+  });
+
+  it.each([
+    ["until its account is named", {}, "Connected Gmail"],
+    [
+      "once its account is named",
+      { account: "sam@northwind.example" },
+      "Connected Gmail · sam@northwind.example",
+    ],
+  ])("says what connected %s", async (_, named, expected) => {
+    expect(
+      await card(
+        [first, gmail("gmail-2", { ...connected, ...named })],
+        ["gmail-2"],
+        { asked: { another: true } },
+      ),
+    ).toMatch(new RegExp(`${expected}$`));
+  });
+
+  it.each([
+    [
+      { "gmail-2": "Gmail · sam@northwind.example" },
+      "Gmail · sam@northwind.example was removed",
+    ],
+    [{}, "Gmail was removed"],
+  ])(
+    "says which was removed where that was kept",
+    async (removed, expected) => {
+      expect(await card([first], ["gmail-2"], { removed })).toMatch(
+        new RegExp(`${expected}$`),
+      );
+    },
+  );
 });

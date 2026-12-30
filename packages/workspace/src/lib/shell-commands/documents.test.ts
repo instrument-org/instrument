@@ -15,12 +15,14 @@ import { createBashEnv } from "../create-bash-env";
 import { zipOf } from "../office/zip";
 import { shellPath } from "../workspace-fs-layout";
 import { acrossLines } from "./documents";
+import { type WorkspaceServices } from "../workspace-services";
 
 const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
 
 let tmpDir: string;
 let docs: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
@@ -32,6 +34,7 @@ async function run(command: string) {
         path: ChatDirSchema.parse(docs),
       },
     },
+    services,
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(`cd '${shellPath(docs)}' && ${command}`, {
@@ -50,10 +53,10 @@ beforeEach(async () => {
   docs = path.join(tmpDir, "Docs");
   await fs.mkdir(path.join(tmpDir, "tasks", "test"), { recursive: true });
   await fs.mkdir(docs, { recursive: true });
-  chatId = createMockChatConfigForDir(
+  ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(path.join(tmpDir, "tasks", "test")),
     { model: createMockAIGatewayModel() },
-  );
+  ));
 });
 
 afterEach(async () => {

@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,8 +29,10 @@ import { changedFileNote } from "../model-text/notes/changed-file-model-text";
 import { shellPath } from "../lib/shell-path";
 import { WriteFile } from "./write-file";
 
+const apps = createMemoryAppsConfig();
+
 const model = createMockAIGatewayModel();
-const chatId = createMockChatConfig(ChatIdSchema.parse("test"), {
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"), {
   model,
 });
 
@@ -216,7 +219,7 @@ describe("WriteFile", () => {
     });
 
     expect(result.isOk()).toBe(true);
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "brief" },
     ]);
   });

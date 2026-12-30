@@ -34,6 +34,12 @@ vi.mock("@/client/hooks/use-computers-holding", () => ({
         .map((filePath) => [filePath, "Other Mac"]),
     ),
 }));
+// As the app window has it, whatever system the test runs on.
+vi.mock(import("@/client/lib/show-in-files"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  hasFilesView: () => true,
+  showInFolderLabel: () => "Show in Files",
+}));
 // The main process keeps no drawing's picture, so a drawing is exported here.
 vi.mock("@/client/rpc/client", async (importOriginal) => {
   const actual = await importOriginal<typeof RPCClient>();
@@ -160,8 +166,10 @@ test("names every file it draws, in the tree and not just on screen", async () =
   await expect(ariaSnapshot(locator)).resolves.toMatchInlineSnapshot(`
     "- button "Open revenue.png"
     - text: revenue.png
+    - button "Show in Files"
     - button "Open clip.mp4"
     - text: clip.mp4
+    - button "Show in Files"
     - button "Open notes.md"
     - text: notes.md Markdown
     - button "Actions for notes.md""
@@ -337,8 +345,8 @@ test("stands videos in the pictures' rows, in the order the fence named them", a
       ...(rows[0]?.querySelectorAll<HTMLElement>(
         "[data-slot='picture-card'], [data-slot='video-card']",
       ) ?? []),
-    ].map((card) => card.textContent),
-  ).toEqual(["harbor.png", "clip.mp4", "desk.png"]);
+    ].map((card) => card.querySelector("button")?.getAttribute("aria-label")),
+  ).toEqual(["Open harbor.png", "Open clip.mp4", "Open desk.png"]);
   expect(
     container.querySelectorAll("[data-slot='files-grid-media']"),
   ).toHaveLength(0);

@@ -4,8 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
-import { AbsolutePathSchema } from "../../schemas/paths";
-import { type WorkspaceRPCContext } from "../base";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { usePlaces } from "../../test/helpers/use-places";
 import { skill } from "./skill";
 
 it("lists a skill's description without its Markdown marks", async () => {
@@ -18,15 +19,13 @@ it("lists a skill's description without its Markdown marks", async () => {
     "---\nname: plan-meals\ndescription: Plan **a week** of meals from `pantry_list.md`.\n---\n\nPlan.\n",
   );
   const dir = (name: string) => AbsolutePathSchema.parse(path.join(root, name));
+  usePlaces({
+    registryDir: dir("registry"),
+    rootDir: WorkspaceDirSchema.parse(root),
+    systemSkillsDir: dir("system"),
+  });
   const skills = await call(skill.list, undefined, {
-    // Only the folders skills are read from.
-    context: {
-      workspaceConfig: {
-        registryDir: dir("registry"),
-        rootDir: AbsolutePathSchema.parse(root),
-        systemSkillsDir: dir("system"),
-      },
-    } as unknown as WorkspaceRPCContext,
+    context: { hasStarted: true, services: createMockServices({}) },
   });
   expect(skills.find(({ name }) => name === "plan-meals")?.description).toBe(
     "Plan a week of meals from pantry_list.md.",

@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-An extension's `webRequest` listeners and its `declarativeNetRequest` rules never run in the in-app browser, because the guest session has `webRequest` listeners of its own and Electron then skips Chromium's extension request handling ([extension-request-rules-never-run.md](../findings/extension-request-rules-never-run.md)). Store ad blockers install and block nothing, and the install dialog says so for every extension that asks for those permissions ([`extension-support.ts`](../../apps/studio/src/electron-main/browser-view/extension-support.ts)).
+An extension's `webRequest` listeners and its `declarativeNetRequest` rules never run in the in-app browser, because the guest session has `webRequest` listeners of its own and Electron then skips Chromium's extension request handling ([extension-request-rules-never-run.md](../findings/extension-request-rules-never-run.md)). Store ad blockers install and block nothing, and the Extensions page says so for every extension that asks for those permissions ([`extension-support.ts`](../../apps/studio/src/electron-main/browser-view/extension-support.ts)).
 
 Two open Electron pull requests fix it, both by the author of `electron-chrome-extensions` and both aimed at Electron 45: electron/electron#55700 runs the extension proxy first and the session's listeners after it, behind a feature flag (`ExtensionsAlongsideWebRequest`), and electron/electron#55729 enables the rulesets an extension's manifest marks enabled when it loads. Nothing here moves while we wait; the browser's own listeners stay.
 
@@ -20,7 +20,7 @@ The two pull requests on GitHub, and the release notes of the Electron line the 
 
 ## What each answer means
 
-- **#55700 ships:** take that Electron, turn the flag on for the guest session, and repeat the probe in the finding with the guest session's three listeners in place: an extension's `onBeforeRequest` should fire and its session rules block. Then drop `Blocking content on pages` and `Seeing what pages load` from `extension-support.ts`, check uBlock Origin Lite blocks beside the built-in blocker on a page with ads, and close the finding.
+- **#55700 ships:** take that Electron, turn the flag on for the guest session, and repeat the probe in the finding with the guest session's three listeners in place: an extension's `onBeforeRequest` should fire and its session rules block. Then drop `Blocking content on pages` and `Seeing what pages load` from `extension-support.ts`, which also returns the install dialog's "Block content on the pages you open" line and asks again of extensions added without it, check uBlock Origin Lite blocks beside the built-in blocker on a page with ads, and close the finding.
 - **Only #55729 ships:** take it; nothing visible changes until #55700 does, since the rules still never run.
 - **Neither:** move the date.
 

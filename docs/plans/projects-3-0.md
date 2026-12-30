@@ -123,7 +123,7 @@ These touch stage 5 only. Until he answers, the build takes the first option of 
 
 ## Not in 3.0
 
-- **Nested instructions:** `AGENTS.md` below the project folder.
+- **Nested instructions:** `AGENTS.md` below the project folder. A git repository's own is handed over when the agent first works there ([repository instructions](../architecture/system-overview.md#repository-instructions)); others below the project folder are still not read.
 - **Shell start folder:** starting the shell in the project folder instead of the chat's work folder. Check with an eval first.
 - **Spring-loaded wells:** springing a folded well open while a Finder file is dragged over it.
 - **A Projects item in the left sidebar:** Neil's wish for its own item and page, to judge once wells run.

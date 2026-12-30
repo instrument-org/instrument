@@ -1,9 +1,9 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { err, ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { forgetApps } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appSteps, stepUndoneAfterFailedCall } from "./app-steps";
 import {
   applyServedAppCatalog,
@@ -17,7 +17,8 @@ import { recordConnection } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { withLocalMcpClient } from "./mcp/client";
 import { prepareLocalServer } from "./mcp/local-server";
-import { catalogEntryLocalServer, setUpFromDirectory } from "./set-up";
+import { catalogEntryLocalServer } from "./catalog-setups";
+import { setUpFromDirectory } from "./set-up";
 import { type StepProbes } from "./step-checks";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -50,7 +51,10 @@ vi.mock("./step-probes", () => ({
     }),
 }));
 
-vi.mock("./changed", () => ({ appChanged: vi.fn() }));
+vi.mock("./changed", () => ({
+  appChanged: vi.fn(),
+  appListChanged: vi.fn(),
+}));
 
 // The real client, with a server's answer stood in where a test has one.
 vi.mock("./mcp/run", async (importOriginal) => {
@@ -69,7 +73,7 @@ vi.mock("./mcp/client", async (importOriginal) => {
   return { ...actual, withLocalMcpClient: vi.fn(actual.withLocalMcpClient) };
 });
 
-const apps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig;
 const signal = AbortSignal.timeout(10_000);
 
 beforeEach(() => {
@@ -77,28 +81,24 @@ beforeEach(() => {
   here.answering = [];
   here.installed = [];
   here.version = "";
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
-  });
+  apps = createMemoryAppsConfig();
 });
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 
 const statusOf = async (slug: string) =>
-  (await getWorkspaceConfig().apps.connections.get(slug))?.status;
+  (await apps.connections.get(slug))?.status;
 
 it("connects an app reached by a command once its last step is done, and waits again when one stops passing", async () => {
-  await setUpFromDirectory({ signal, slug: "obsidian" });
+  await setUpFromDirectory({ apps, signal, slug: "obsidian" });
   expect((await loadApp("obsidian"))._unsafeUnwrap().manifest).toMatchObject({
     command: "obsidian",
     type: "cli",
   });
   expect(await statusOf("obsidian")).toBe("needs-steps");
-  expect((await appSteps("obsidian", signal))?.map((each) => each.state))
+  expect((await appSteps(apps, "obsidian", signal))?.map((each) => each.state))
     .toMatchInlineSnapshot(`
     [
       "next",
@@ -109,36 +109,37 @@ it("connects an app reached by a command once its last step is done, and waits a
   here.installed = ["md.obsidian"];
   here.version = "Command line interface is not enabled.";
   expect(
-    (await appSteps("obsidian", signal))?.map((each) => each.state),
+    (await appSteps(apps, "obsidian", signal))?.map((each) => each.state),
   ).toEqual(["done", "next"]);
   expect(await statusOf("obsidian")).toBe("needs-steps");
 
   here.version = "1.15.1 (installer 1.15.1)";
   // Connected, no step is left to show.
-  expect(await appSteps("obsidian", signal)).toEqual([]);
+  expect(await appSteps(apps, "obsidian", signal)).toEqual([]);
   expect(await statusOf("obsidian")).toBe("connected");
   // Said once, to the chat whose card waits on it.
   expect(vi.mocked(appChanged).mock.calls).toContainEqual([
+    apps,
     "obsidian",
     { event: "connected" },
   ]);
-  await appSteps("obsidian", signal);
+  await appSteps(apps, "obsidian", signal);
   expect(
     vi
       .mocked(appChanged)
-      .mock.calls.filter(([, happened]) => happened?.event === "connected"),
+      .mock.calls.filter(([, , happened]) => happened.event === "connected"),
   ).toHaveLength(1);
 
   here.version = "Command line interface is not enabled.";
   expect(
-    (await appSteps("obsidian", signal))?.map((each) => each.state),
+    (await appSteps(apps, "obsidian", signal))?.map((each) => each.state),
   ).toEqual(["done", "next"]);
   expect(await statusOf("obsidian")).toBe("needs-steps");
 });
 
 it("connects an app its own app serves once the app answers, and waits again when it stops", async () => {
   const address = "http://127.0.0.1:3845/mcp";
-  await setUpFromDirectory({ signal, slug: "figma", way: "app" });
+  await setUpFromDirectory({ apps, signal, slug: "figma", way: "app" });
   expect((await loadApp("figma"))._unsafeUnwrap().manifest).toMatchObject({
     auth: { kind: "none" },
     type: "mcp",
@@ -147,55 +148,58 @@ it("connects an app its own app serves once the app answers, and waits again whe
   // Nothing was asked of the address while its steps wait.
   expect(vi.mocked(withAppMcpClient)).not.toHaveBeenCalled();
   expect(await statusOf("figma")).toBe("needs-steps");
-  expect((await appSteps("figma", signal))?.map((each) => each.state)).toEqual([
-    "next",
-    "later",
-  ]);
+  expect(
+    (await appSteps(apps, "figma", signal))?.map((each) => each.state),
+  ).toEqual(["next", "later"]);
 
   here.installed = ["com.figma.Desktop"];
   here.answering = [address];
   vi.mocked(withAppMcpClient).mockResolvedValueOnce(ok([]));
-  expect(await appSteps("figma", signal)).toEqual([]);
+  expect(await appSteps(apps, "figma", signal)).toEqual([]);
   expect(await statusOf("figma")).toBe("connected");
 
   here.answering = [];
-  expect((await appSteps("figma", signal))?.map((each) => each.state)).toEqual([
-    "done",
-    "next",
-  ]);
+  expect(
+    (await appSteps(apps, "figma", signal))?.map((each) => each.state),
+  ).toEqual(["done", "next"]);
   expect(await statusOf("figma")).toBe("needs-steps");
 });
 
 it("puts a connected app back on its steps after a failed call finds one undone, and leaves one whose steps hold", async () => {
   const address = "http://127.0.0.1:3845/mcp";
-  await setUpFromDirectory({ signal, slug: "figma", way: "app" });
+  await setUpFromDirectory({ apps, signal, slug: "figma", way: "app" });
   // Not connected yet, a failed call has nothing to put back.
-  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(
+    await stepUndoneAfterFailedCall(apps, "figma", signal),
+  ).toBeUndefined();
   expect(await statusOf("figma")).toBe("needs-steps");
 
   here.installed = ["com.figma.Desktop"];
   here.answering = [address];
   vi.mocked(withAppMcpClient).mockResolvedValueOnce(ok([]));
-  await appSteps("figma", signal);
+  await appSteps(apps, "figma", signal);
   vi.mocked(withAppMcpClient).mockClear();
 
   // The call failed for a reason of its own: the steps still read done.
-  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(
+    await stepUndoneAfterFailedCall(apps, "figma", signal),
+  ).toBeUndefined();
   expect(await statusOf("figma")).toBe("connected");
   expect(vi.mocked(withAppMcpClient)).not.toHaveBeenCalled();
 
   here.answering = [];
-  const undone = await stepUndoneAfterFailedCall("figma", signal);
+  const undone = await stepUndoneAfterFailedCall(apps, "figma", signal);
   expect(await statusOf("figma")).toBe("needs-steps");
   expect(undone).toBeTypeOf("string");
   expect(undone).toBe(
-    (await appSteps("figma", signal))?.find((each) => each.state === "next")
-      ?.step.text,
+    (await appSteps(apps, "figma", signal))?.find(
+      (each) => each.state === "next",
+    )?.step.text,
   );
 });
 
 it("asks for the go-ahead to run a server an app ships once its steps are done", async () => {
-  await setUpFromDirectory({ signal, slug: "fantastical" });
+  await setUpFromDirectory({ apps, signal, slug: "fantastical" });
   expect((await loadApp("fantastical"))._unsafeUnwrap().manifest).toMatchObject(
     {
       macApp: "com.flexibits.fantastical2.mac",
@@ -209,22 +213,22 @@ it("asks for the go-ahead to run a server an app ships once its steps are done",
 
   here.installed = ["com.flexibits.fantastical2.mac"];
   expect(
-    (await appSteps("fantastical", signal))?.map((each) => each.state),
+    (await appSteps(apps, "fantastical", signal))?.map((each) => each.state),
   ).toEqual(["done"]);
   // Nothing of the app runs until the person allows it.
   expect(await statusOf("fantastical")).toBe("needs-approval");
 });
 
 it("runs a server an app ships once its steps are done, on a go-ahead given while they waited", async () => {
-  await setUpFromDirectory({ signal, slug: "fantastical" });
+  await setUpFromDirectory({ apps, signal, slug: "fantastical" });
   const { manifestHash } = (await loadApp("fantastical"))._unsafeUnwrap();
   // What Connect leaves on a card that said what would run.
-  await recordConnection("fantastical", {
+  await recordConnection(apps, "fantastical", {
     approvedManifestHash: manifestHash,
     status: "needs-steps",
   });
   // A look at the steps while one is still undone keeps the go-ahead.
-  await runAppTest({ signal, slug: "fantastical" });
+  await runAppTest({ apps, personData: {}, signal, slug: "fantastical" });
   expect(await statusOf("fantastical")).toBe("needs-steps");
   expect(vi.mocked(prepareLocalServer)).not.toHaveBeenCalled();
 
@@ -233,12 +237,12 @@ it("runs a server an app ships once its steps are done, on a go-ahead given whil
     ok({ args: [], command: "FantasticalMCP", env: {} }),
   );
   vi.mocked(withLocalMcpClient).mockResolvedValueOnce(ok([]));
-  expect(await appSteps("fantastical", signal)).toEqual([]);
+  expect(await appSteps(apps, "fantastical", signal)).toEqual([]);
   expect(await statusOf("fantastical")).toBe("connected");
 });
 
 it("walks a package that drives a Mac app through its steps before the go-ahead to run it", async () => {
-  await setUpFromDirectory({ signal, slug: "airmail" });
+  await setUpFromDirectory({ apps, signal, slug: "airmail" });
   expect((await loadApp("airmail"))._unsafeUnwrap().manifest).toMatchObject({
     macApp: "it.bloop.airmail2",
     package: "airmail-mcp",
@@ -249,39 +253,39 @@ it("walks a package that drives a Mac app through its steps before the go-ahead 
 
   here.installed = ["it.bloop.airmail2"];
   expect(
-    (await appSteps("airmail", signal))?.map((each) => each.state),
+    (await appSteps(apps, "airmail", signal))?.map((each) => each.state),
   ).toEqual(["done", "next"]);
   expect(await statusOf("airmail")).toBe("needs-steps");
 
   here.answering = ["http://127.0.0.1:9876/mcp/health"];
   expect(
-    (await appSteps("airmail", signal))?.map((each) => each.state),
+    (await appSteps(apps, "airmail", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
   expect(await statusOf("airmail")).toBe("needs-approval");
 });
 
 it("keeps a step the person marked done, through the go-ahead to run and a look from another window", async () => {
-  await setUpFromDirectory({ signal, slug: "busycontacts" });
+  await setUpFromDirectory({ apps, signal, slug: "busycontacts" });
   here.installed = ["com.busymac.busycontacts"];
   expect(
-    (await appSteps("busycontacts", signal))?.map((each) => each.state),
+    (await appSteps(apps, "busycontacts", signal))?.map((each) => each.state),
   ).toEqual(["done", "next"]);
 
-  await appSteps("busycontacts", signal, new Set([1]));
+  await appSteps(apps, "busycontacts", signal, new Set([1]));
   expect(await statusOf("busycontacts")).toBe("needs-approval");
 
   // Neither the test the go-ahead runs nor another window names the step.
-  await runAppTest({ signal, slug: "busycontacts" });
+  await runAppTest({ apps, personData: {}, signal, slug: "busycontacts" });
   expect(await statusOf("busycontacts")).toBe("needs-approval");
   expect(
-    (await appSteps("busycontacts", signal))?.map((each) => each.state),
+    (await appSteps(apps, "busycontacts", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
 });
 
 it("asks again for a step nothing can check when the server does not start, and connects once it does", async () => {
-  await setUpFromDirectory({ signal, slug: "busycontacts" });
+  await setUpFromDirectory({ apps, signal, slug: "busycontacts" });
   const { manifestHash } = (await loadApp("busycontacts"))._unsafeUnwrap();
-  await recordConnection("busycontacts", {
+  await recordConnection(apps, "busycontacts", {
     approvedManifestHash: manifestHash,
     status: "needs-steps",
   });
@@ -301,7 +305,7 @@ it("asks again for a step nothing can check when the server does not start, and 
   onTestFinished(() => {
     vi.mocked(withAppMcpClient).mockReset();
   });
-  const tried = () => appSteps("busycontacts", signal, new Set([1]));
+  const tried = () => appSteps(apps, "busycontacts", signal, new Set([1]));
 
   // The card beside the app and the window behind it look together.
   const [states] = await Promise.all([tried(), tried()]);
@@ -315,22 +319,22 @@ it("asks again for a step nothing can check when the server does not start, and 
 
   // The setting still on, a call that failed otherwise leaves it connected.
   expect(
-    await stepUndoneAfterFailedCall("busycontacts", signal, "connect"),
+    await stepUndoneAfterFailedCall(apps, "busycontacts", signal, "connect"),
   ).toBeUndefined();
   expect(await statusOf("busycontacts")).toBe("connected");
 
   isStarting.value = false;
   expect(
-    await stepUndoneAfterFailedCall("busycontacts", signal, "connect"),
+    await stepUndoneAfterFailedCall(apps, "busycontacts", signal, "connect"),
   ).toContain("Turn on Automation");
   expect(await statusOf("busycontacts")).toBe("needs-steps");
 });
 
 it("asks for the key of a server its app serves once its steps are done", async () => {
-  await setUpFromDirectory({ signal, slug: "logseq" });
+  await setUpFromDirectory({ apps, signal, slug: "logseq" });
   here.installed = ["com.logseq.logseq"];
   here.answering = ["http://127.0.0.1:12315/mcp"];
-  await appSteps("logseq", signal);
+  await appSteps(apps, "logseq", signal);
   expect(await statusOf("logseq")).toBe("needs-key");
 });
 
@@ -380,7 +384,7 @@ it.each([
       ],
     ]);
 
-    await setUpFromDirectory({ signal, slug: "stopwatch" });
+    await setUpFromDirectory({ apps, signal, slug: "stopwatch" });
     expect((await loadApp("stopwatch"))._unsafeUnwrap().manifest).toMatchObject(
       {
         auth: { envVar: "STOPWATCH_TOKEN", kind: "env" },
@@ -391,7 +395,7 @@ it.each([
     expect(await statusOf("stopwatch")).toBe("needs-steps");
 
     here.installed = ["com.example.stopwatch"];
-    await appSteps("stopwatch", signal, new Set([1]));
+    await appSteps(apps, "stopwatch", signal, new Set([1]));
     expect(await statusOf("stopwatch")).toBe("needs-key");
     expect(catalogKeyHelp("stopwatch", named)).toEqual({ keyName: "token" });
   },
@@ -426,6 +430,6 @@ it("names no server for a service that signs in or is one of the Mac's own apps"
 });
 
 it("has no steps for an app that signs in", async () => {
-  await setUpFromDirectory({ signal, slug: "linear" });
-  expect(await appSteps("linear", signal)).toBeUndefined();
+  await setUpFromDirectory({ apps, signal, slug: "linear" });
+  expect(await appSteps(apps, "linear", signal)).toBeUndefined();
 });

@@ -20,9 +20,6 @@ vi.mock("@/electron-main/stores/workspace/preferences", async () => {
       "needs-you",
       "never",
     ]),
-    getWorkspaceFeatures: () => ({
-      scheduled_chats: workspace.get("scheduled_chats") === true,
-    }),
     getWorkspacePreferences: () => workspace,
     WorkspacePreferencesSchema: z.object({
       theme: z.enum(["light", "dark", "system"]),
@@ -58,10 +55,7 @@ beforeEach(() => {
 });
 
 describe("agentSettings", () => {
-  it("lists Keep running and Open at login only with scheduled chats on", async () => {
-    expect(await valueOf("keep-running")).toBeUndefined();
-    expect(await valueOf("open-at-login")).toBeUndefined();
-    workspace.set("scheduled_chats", true);
+  it("lists Keep running and Open at login", async () => {
     machine.set("keepRunning", true);
     expect(await valueOf("keep-running")).toMatchObject({ value: "on" });
     expect(await valueOf("open-at-login")).toMatchObject({ value: "off" });
@@ -70,7 +64,7 @@ describe("agentSettings", () => {
   it.each([
     ["theme", "Dark", "dark", "Dark"],
     ["zoom", "125", "125%", "125%"],
-    ["notifications", "not focused", "unfocused", "Not focused"],
+    ["notifications", "using another app", "unfocused", "Using another app"],
     ["dictation-language", "french", "fr", "French"],
     ["dictation-language", "auto", "auto", "Auto-detect"],
     ["dictation-microphone", "desk mic", "Desk Mic", "Desk Mic"],
@@ -79,7 +73,6 @@ describe("agentSettings", () => {
     ["block-ads", "on", "on", "On"],
     ["bookmarks-bar", "on", "on", "On"],
     ["offer-feedback", "off", "off", "Off"],
-    ["suggest-next-message", "on", "on", "On"],
     ["search-engine", "brave search", "brave", "Brave Search"],
   ])("sets %s to %s", async (id, asked, value, label) => {
     await agentSettings.set(id, asked);

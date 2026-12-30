@@ -28,7 +28,7 @@ import {
   isChatDeleted,
   loadChatIndex,
 } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { ChatRecords } from "./chat-records";
 import { DeviceIdSchema } from "./device-id";
 import { parseRecordFileName } from "./file-names";
@@ -39,6 +39,9 @@ import { parseLogLine, parseSettingLine, recordLine } from "./record";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { type SessionTurn, sessionTurns } from "./session-turns";
 import { viewContextModelNote } from "../../model-text/notes/view-context-model-text";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 /**
  * The logs a phone build writes to have a computer run a chat's turn or
@@ -125,7 +128,6 @@ function actionsFor() {
 let saved: ReturnType<typeof writingChatRecords>;
 let computer: ChatRecords;
 let rootDir: string;
-let savedConfig: ReturnType<typeof getWorkspaceConfig>;
 
 beforeAll(() => {
   saved = writingChatRecords();
@@ -145,9 +147,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "phone-fixtures-"));
-  savedConfig = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...savedConfig,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     deviceId: COMPUTER,
     rootDir: WorkspaceDirSchema.parse(rootDir),
@@ -156,7 +156,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(savedConfig);
   forgetChatFolders();
   await fs.rm(rootDir, { force: true, recursive: true });
 });
@@ -259,6 +258,7 @@ describe("a computer reading the phone's logs", () => {
 
     const { actions, ran } = actionsFor();
     await answerAsksHere(
+      workspace,
       chat.chatId,
       actions,
       new Date(chat.at.getTime() + 5000),
@@ -275,6 +275,7 @@ describe("a computer reading the phone's logs", () => {
     const { actions, told } = actionsFor();
 
     await answerAsksHere(
+      workspace,
       chat.chatId,
       actions,
       new Date(chat.at.getTime() + 5000),
@@ -316,6 +317,7 @@ describe("a computer reading the phone's logs", () => {
 
     const { actions, ran, ranOn, told } = actionsFor();
     await answerAsksHere(
+      workspace,
       chat.chatId,
       actions,
       new Date(chat.at.getTime() + 5000),
@@ -340,6 +342,7 @@ describe("a computer reading the phone's logs", () => {
 
     const { actions, stopped } = actionsFor();
     await answerAsksHere(
+      workspace,
       chat.chatId,
       actions,
       new Date(chat.at.getTime() + 5000),
@@ -357,6 +360,7 @@ describe("a computer reading the phone's logs", () => {
 
     const { actions, stopped } = actionsFor();
     await answerAsksHere(
+      workspace,
       chat.chatId,
       actions,
       new Date(chat.at.getTime() + 5000),
@@ -372,7 +376,12 @@ describe("a computer reading the phone's logs", () => {
     const chat = await placed("move");
     const { actions, ran } = actionsFor();
     const looksAfter = (ms: number) =>
-      answerAsksHere(chat.chatId, actions, new Date(chat.at.getTime() + ms));
+      answerAsksHere(
+        workspace,
+        chat.chatId,
+        actions,
+        new Date(chat.at.getTime() + ms),
+      );
 
     await looksAfter(MOVE_WAIT_MS - 1000);
     expect(ran).toEqual([]);
@@ -421,6 +430,6 @@ describe("a computer reading the phone's logs", () => {
       { kind: "turn", reason: "no-model", status: "refused" },
     ]);
     // Asked by the phone, so not this computer's to show.
-    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
   });
 });

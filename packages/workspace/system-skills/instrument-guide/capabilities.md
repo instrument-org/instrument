@@ -16,6 +16,7 @@ On a Mac, Instrument works in these apps through what each lets it do. The first
 - **Notes**: Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments, a bulleted list or a checklist can't be added to. Actions: list folders, list notes, search notes, read note, create note, append to note, move note, delete note.
 - **Photos**: Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo. Actions: list albums, find photos, export photos, make album, add to album, remove from album, import photos, set favorite.
 - **Reminders**: Reminders on this Mac, with every list synced to it, iCloud's included. Actions: list lists, add list, rename list, delete list, list reminders, add reminder, complete reminder, update reminder, delete reminder.
+- **Shortcuts**: The Mac's own Shortcuts app: the person's shortcuts, which can work in the Home app and in any other app that has Shortcuts actions. macOS asks once before Instrument controls Shortcuts. Actions: list shortcuts, run shortcut.
 - **Things**: Things on this Mac: to-dos, projects, areas, headings, checklists and tags. Actions: today, inbox, projects, search, add todo, complete todo, move todo.
 
 ## Built in
@@ -24,9 +25,10 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 - **Activity**: What the user did in this app lately, with names and paths.
 - **Bookmarks**: The user's bookmarks: list, add, move, rename and remove them.
-- **Chats**: The user's chats: their history turn by turn, which need them, and start, rename, archive, star, file, mark read or stop them.
+- **Chats**: The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
 - **Images**: Makes an image with an AI image model and saves it.
 - **Location**: The user's approximate location: city, region, country, time zone and rough coordinates.
+- **Maps** (Mac): Apple Maps: places with address, phone and website, travel times and directions, the quickest order for several stops, and pictures of a map or a street.
 - **Memory**: What you keep about the user for every chat.
 - **Printers** (Mac and Windows): This computer's printers: preview a PDF or HTML page as it prints, then put up a card to print it.
 - **Question**: Take down a question of yours that what happened since has settled. The user can no longer answer it.
@@ -71,10 +73,10 @@ Whether a service (a music app, an email account, GitHub, a spreadsheet app) can
 
 ## Limits
 
-- **Later**: Instrument can't schedule anything to run later, and programs that schedule work (crontab, at, atq, atrm, batch, launchctl on Mac, schtasks on Windows) are refused in its commands. On Mac and Windows, the person can still allow one as an administrator command. "Remind me tomorrow" goes where it will remind them: a reminder or a calendar event on a Mac, a connected service, or an .ics file they open.
+- **Later**: a chat can run again by itself on a schedule, each run a new turn in that chat, on the computer it was scheduled on. Instrument sets one when the person asks for work at set times ("every weekday at 8, check these pages"), in that chat or in a new one for each job, and New Scheduled Chat starts one. Once a chat is scheduled, quitting from the app menu on a Mac only closes the windows and its runs go on: Instrument keeps running behind its icon in the menu bar or system tray with every window closed, and Quit from that icon stops it and them. It can open at login too (Keep running and Open at login in Settings › General). Programs that schedule work on the computer (crontab, at, atq, atrm, batch, launchctl on Mac, schtasks on Windows) are refused in its commands. On Mac and Windows, the person can still allow one as an administrator command.
 - **Administrator**: on Mac and Windows, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.
 - **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. Shortcuts runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.
 - **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.
 - **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor), in any folder you reach; in a read-only one it only reads. Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.
-- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. Nothing in it captures the rest of the screen or another app's window.
+- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.
 - **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.

@@ -10,17 +10,9 @@ import {
 const at = (hour: number) => Date.UTC(2026, 10, 27, hour);
 
 describe("groupSites", () => {
-  it("groups cookies, visits, site data and apps by registrable domain, last used by the user's visits alone", () => {
+  it("groups cookies, visits and site data by registrable domain, last used by the user's visits alone", () => {
     expect(
       groupSites({
-        apps: [
-          { slug: "tasky", url: "https://mcp.tasky.example/mcp" },
-          // The same app's API, on the same site.
-          { slug: "tasky", url: "https://api.tasky.example/v0" },
-          { slug: "tasky-api", url: "https://api.tasky.example/v1" },
-          // On no site the browser has anything for.
-          { slug: "elsewhere", url: "https://api.elsewhere.example" },
-        ],
         cookies: [
           { count: 3, host: ".tasky.example" },
           { count: 2, host: "app.tasky.example" },
@@ -74,10 +66,6 @@ describe("groupSites", () => {
             "app.tasky.example",
             "tasky.example",
           ],
-          "setUpAs": [
-            "tasky",
-            "tasky-api",
-          ],
           "site": "tasky.example",
           "siteData": [
             "IndexedDB",
@@ -92,7 +80,6 @@ describe("groupSites", () => {
         {
           "cookies": 4,
           "hosts": [],
-          "setUpAs": [],
           "site": "ads.example",
           "siteData": [],
           "visits": {
@@ -103,7 +90,6 @@ describe("groupSites", () => {
         {
           "cookies": 1,
           "hosts": [],
-          "setUpAs": [],
           "site": "localhost",
           "siteData": [],
           "visits": {
@@ -116,7 +102,6 @@ describe("groupSites", () => {
           "hosts": [
             "research.example",
           ],
-          "setUpAs": [],
           "site": "research.example",
           "siteData": [],
           "visits": {
@@ -129,7 +114,6 @@ describe("groupSites", () => {
           "hosts": [
             "news.shop.co.uk",
           ],
-          "setUpAs": [],
           "site": "shop.co.uk",
           "siteData": [],
           "usedAt": 1795762800000,
@@ -143,7 +127,6 @@ describe("groupSites", () => {
           "hosts": [
             "notes.someone.github.io",
           ],
-          "setUpAs": [],
           "site": "someone.github.io",
           "siteData": [
             "Local Storage",

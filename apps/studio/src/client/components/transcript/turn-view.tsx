@@ -37,6 +37,8 @@ import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { ClipsDrawnContext } from "../clips-drawn-context";
 import { SentFileChips } from "../sent-file-chips";
+import { ChatMessageLine } from "./chat-message-line";
+import { ChatTitleLink } from "./chat-title-link";
 import { PickedFilesLine } from "./picked-files-line";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
@@ -55,9 +57,14 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
-import { MessageBubble, UserMessage } from "../user-message";
+import {
+  MessageBubble,
+  UserMessage,
+  WaitingMessageButtons,
+} from "../user-message";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
+import { STACK_GAP } from "./message-stack";
 import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
 import { MessageVersions } from "./message-versions";
@@ -188,6 +195,7 @@ function kindOfRow(row: TurnRow): RowKind {
   switch (row.kind) {
     case "activity":
     case "ask":
+    case "chat-message":
     case "error":
     case "video-spaces": {
       return "line";
@@ -243,6 +251,8 @@ export const TurnView = memo(function TurnView({
   isFaded,
   followedBy,
   isLast,
+  isStacked,
+  isStackedOver,
   replyEnd,
   separator,
   sessionId,
@@ -273,6 +283,10 @@ export const TurnView = memo(function TurnView({
   /** The session's card for a video nothing connected could make, when that is under this turn (`videoCardOf`). */
   videoCard: VideoCard | undefined;
   isLast: boolean;
+  /** Its message stands right under the one before (`stackedTurns`). */
+  isStacked: boolean;
+  /** The next turn's message stands right under its own. */
+  isStackedOver: boolean;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
   separator: ChatSeparator | undefined;
@@ -311,19 +325,22 @@ export const TurnView = memo(function TurnView({
           keepDrawn={keepDrawn}
           messageId={turn.opener.message.id}
           scrollAnchor
+          style={isStacked ? { marginTop: STACK_GAP - TURN_GAP } : undefined}
           turnId={turn.id}
         >
           {separator && <ChatSeparatorRow separator={separator} />}
           <OpenerView
             chatId={chatId}
+            isOverMessage={isStackedOver || turn.alsoSent !== undefined}
             isQueued={turn.queued}
             isWaiting={turn.queued || turn.inherited === true}
             opener={turn.opener}
           />
           {/* Sent with it as one turn, so neither can be edited alone. */}
-          {turn.alsoSent?.map((opener) => (
+          {turn.alsoSent?.map((opener, index, all) => (
             <OpenerView
               chatId={chatId}
+              isOverMessage={isStackedOver || index < all.length - 1}
               isQueued={false}
               isWaiting
               key={opener.message.id}
@@ -403,8 +420,8 @@ export const TurnView = memo(function TurnView({
  */
 const OVER_MESSAGE = "mt-3";
 
-/** The space between what a message is drawn from, its row's `gap-1`. */
-const OPENER_GAP = 4;
+/** The space between what a message is drawn from, its row's `gap-1`: as between the messages of a stack. */
+const OPENER_GAP = STACK_GAP;
 
 /** The line over the work one of two computers did on a message moved between them. */
 function ComputerLineRow({ line }: { line: ComputerLine }) {
@@ -430,11 +447,14 @@ function clipsIn(turn: Turn): string[] {
 
 function OpenerView({
   chatId,
+  isOverMessage,
   isQueued,
   isWaiting,
   opener,
 }: {
   chatId: ChatId;
+  /** Another message of its stack stands right under it. */
+  isOverMessage: boolean;
   /** It waits for the agent to read it (`Turn.queued`), so Undo Send takes it back. */
   isQueued: boolean;
   /** The agent has not read it, or it is another session's, so it can't be edited. */
@@ -443,7 +463,9 @@ function OpenerView({
 }) {
   const { chips, files, folders, fromChat, notes, picked, text } = opener;
   const editing = use(MessageEditingContext);
-  const { onUndoSend, waitingElsewhere } = use(TranscriptActionsContext);
+  const { onSendQueued, onUndoSend, waitingElsewhere } = use(
+    TranscriptActionsContext,
+  );
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
@@ -469,28 +491,48 @@ function OpenerView({
     );
   const canEdit =
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
+  const sendNow =
+    isQueued && onSendQueued !== undefined && !fromChat
+      ? () => {
+          onSendQueued(message.id);
+        }
+      : undefined;
   // Only a message sent from a draft has one to give back.
-  const canUndoSend =
+  const undoSend =
     (isQueued || waitingElsewhere === message.id) &&
     onUndoSend !== undefined &&
     message.role === "user" &&
-    message.metadata.fromDraft !== undefined;
+    message.metadata.fromDraft !== undefined
+      ? () => {
+          onUndoSend(message.id);
+        }
+      : undefined;
   return (
     <div className="flex flex-col gap-1">
       {/* What went with the message, one row of the composer's own chips. */}
       {chips.length + folders.length + files.length > 0 && (
         <div
-          className="flex w-full flex-wrap justify-end gap-1.5 select-none"
+          className="group/sent-row flex w-full flex-wrap items-center justify-end gap-1.5 select-none"
           data-slot="sent-with-message"
         >
+          {/* Beside the words where there are any. */}
+          {(undoSend || sendNow) && !text && (
+            <div className="flex shrink-0 items-center opacity-0 group-hover/sent-row:opacity-100 focus-within:opacity-100">
+              <WaitingMessageButtons
+                onSendNow={sendNow}
+                onUndoSend={undoSend}
+              />
+            </div>
+          )}
           <SentChips chatId={chatId} chips={chips} />
           <SentFolderChips folders={folders} />
           <SentFileChips chatId={chatId} files={files} />
         </div>
       )}
-      {fromChat && <AssignmentBubble fromChat={fromChat} />}
+      {fromChat && <FromChatBubble fromChat={fromChat} isQueued={isQueued} />}
       {text && (
         <UserMessage
+          isOverMessage={isOverMessage}
           isQueued={isQueued}
           onEdit={
             canEdit
@@ -499,13 +541,8 @@ function OpenerView({
                 }
               : undefined
           }
-          onUndoSend={
-            canUndoSend
-              ? () => {
-                  onUndoSend(message.id);
-                }
-              : undefined
-          }
+          onSendNow={sendNow}
+          onUndoSend={undoSend}
           part={text}
         />
       )}
@@ -525,12 +562,25 @@ function OpenerView({
   );
 }
 
-/** What the chat told a task: its words, not the person's, so gray and labeled. */
-function AssignmentBubble({
+/** What a chat told a task or another chat: its words, not the person's, so gray and labeled. */
+function FromChatBubble({
   fromChat,
+  isQueued,
 }: {
   fromChat: NonNullable<TurnOpener["fromChat"]>;
+  isQueued: boolean;
 }) {
+  const { from } = fromChat;
+  if (from) {
+    return (
+      <div className="group flex w-full flex-col items-end gap-1">
+        <span className="max-w-full truncate pr-1 text-xs text-muted-foreground select-none">
+          From <ChatTitleLink chat={from.chat} title={from.title} />
+        </span>
+        <MessageBubble isQueued={isQueued} text={fromChat.text} tone="chat" />
+      </div>
+    );
+  }
   return (
     <div className="group flex w-full flex-col items-end gap-1">
       <span className="pr-1 text-xs text-muted-foreground select-none">
@@ -1155,8 +1205,9 @@ export function ThinkingRow({
 
 /**
  * A finished turn's work as one line, opening onto its rows. The line is as
- * tall as its words, so it stands as close over the answer as a heading, with
- * the usual height to press: the wrapper takes the rest back.
+ * tall as its words, so the room over it and under it is counted from them,
+ * the same on both sides after words (`gapBetween`), with the usual height
+ * to press: the wrapper takes the rest back.
  */
 function WorkedRow({
   chatId,
@@ -1244,7 +1295,7 @@ function OpenedWork({ chatId, turn }: { chatId: ChatId; turn: Turn }) {
     openedGapBetween,
   );
   return (
-    <div className="mt-1 mb-3.5 ml-px flex flex-col border-l border-border pl-3.75">
+    <div className="mt-1 mb-2 ml-px flex flex-col border-l border-border pl-3.75">
       {rows.map(({ expected, row }, index) => (
         <DrawnRow
           data-transcript-row={row.id}
@@ -1303,6 +1354,9 @@ function RowView({
     }
     case "ask": {
       return <AskRow chatId={chatId} part={row.part} />;
+    }
+    case "chat-message": {
+      return <ChatMessageLine row={row} />;
     }
     case "error": {
       return (

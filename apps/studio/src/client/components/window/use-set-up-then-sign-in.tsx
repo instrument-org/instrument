@@ -1,6 +1,7 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { useMutation } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { useState } from "react";
@@ -10,8 +11,6 @@ import { useWindow } from "./context";
 import { SignInButton } from "./sign-in-button";
 import { signInsDueAtom } from "./use-connect-from-directory";
 import { type SignInDestinationOrLink } from "./use-sign-in-landing";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * The button that signs in to a service, one nothing here is set up for yet
@@ -58,7 +57,7 @@ export function useSetUpThenSignIn({
     setStartsIn(undefined);
   };
   const setUp = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
+    rpcClient.workspace.apps.setUp.mutationOptions({
       onError: (error) => {
         stop();
         toast.error(`Couldn’t set up ${name}`, { cause: error });

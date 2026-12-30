@@ -6,13 +6,14 @@ import {
   type WindowTabs,
 } from "@/shared/window/tab-model";
 import { applyTabCommand, type TabOpValue } from "@/shared/window/tab-ops";
-import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
+import { type ChatId, StoreId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it } from "vitest";
 
 import {
   agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
+  tablessPagePlace,
 } from "./agent-page-opens";
 
 const CHAT = "chat-a" as ChatId;
@@ -51,7 +52,6 @@ describe("an agent's page as main places it", () => {
         op: "openPageBesideChat",
       },
       group: "group:a",
-      id: ID,
     });
   });
 
@@ -89,7 +89,7 @@ describe("an agent's page as main places it", () => {
         { front, group: "group:b", isOnScreen: true, url: page.url },
         made,
       );
-      return "error" in open
+      return "refused" in open
         ? open
         : { behind: open.behind, placing: open.command.args[1] };
     };
@@ -114,14 +114,13 @@ describe("an agent's page as main places it", () => {
         },
         made,
       ),
-    ).toEqual({ error: NO_CHAT_TAB });
+    ).toEqual({ refused: NO_CHAT_TAB });
   });
 
   it("leaves a window to answer a screen, or a group the agent named that is not its chat's", () => {
     for (const action of [
       { kind: "open", show: false, target: { address: "x", kind: "app" } },
       { group: "group:b", kind: "open", show: false, target: page },
-      { kind: "close", tabId: "b1" },
     ] as const) {
       expect(
         agentPageOpen(tabs, () => true, { action, chatId: CHAT }, made),
@@ -137,38 +136,33 @@ describe("an agent's page as main places it", () => {
         { action: { kind: "open", show: true, target: { kind: "page" } } },
         made,
       ),
-    ).toEqual({ error: "a tab on screen needs an address." });
+    ).toEqual({ refused: "a tab on screen needs an address." });
   });
 
-  it("gives a page it kept with no group its chat's group, under its own id, and none again once it has one", () => {
-    const adopt = {
-      action: { kind: "adopt" as const, tabId: ID, url: page.url },
-      chatId: CHAT,
-    };
+  it("gives a page it kept with no group its chat's group, under its own id", () => {
     const kept = keepPageWithNoGroup(
       { activeByGroup: { "group:a": "chat-tab" }, tabs },
       { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
     );
-    const given = agentPageOpen(kept.tabs, () => true, adopt, made);
-    if (given === undefined || "error" in given || !given.command) {
+    const place = tablessPagePlace(kept.tabs, () => true, {
+      chatId: CHAT,
+      tabId: ID,
+    });
+    if ("refused" in place) {
       throw new Error("no change gave the page its tab");
     }
-    const { args, op } = given.command;
     const after = applyTabCommand(
       kept,
       { onScreen: undefined },
-      { args, op },
+      place.command,
     ).state;
-    expect(after.tabs.find((tab) => tab.id === ID)).toMatchObject({
-      group: "group:a",
-      openedBy: CHAT,
-      url: page.url,
-    });
-    expect(after.tabs.filter((tab) => tab.id === ID)).toHaveLength(1);
-    expect(agentPageOpen(after.tabs, () => true, adopt, made)).toEqual({
-      group: "group:a",
-      id: ID,
-    });
+    expect(after.tabs.filter((tab) => tab.id === ID)).toEqual([
+      expect.objectContaining({
+        group: "group:a",
+        openedBy: CHAT,
+        url: page.url,
+      }),
+    ]);
   });
 
   /**
@@ -201,13 +195,11 @@ describe("an agent's page as main places it", () => {
         { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
       ),
     );
-    const open = agentPageOpen(
-      kept.tabs,
-      () => true,
-      { action: { kind: "adopt", tabId: ID, url: page.url }, chatId: CHAT },
-      made,
-    );
-    if (open === undefined || "error" in open || !open.command) {
+    const open = tablessPagePlace(kept.tabs, () => true, {
+      chatId: CHAT,
+      tabId: ID,
+    });
+    if ("refused" in open) {
       throw new Error("no change gave the page its tab");
     }
     const adopted = applyTabCommand(
@@ -251,20 +243,6 @@ describe("an agent's page as main places it", () => {
         { args: [given], op: "pageBackToNoGroup" },
       ).state,
     ).toEqual(moved);
-  });
-
-  it("gives no tab to a page main does not keep", () => {
-    expect(
-      agentPageOpen(
-        tabs,
-        () => true,
-        {
-          action: { kind: "adopt", tabId: ID, url: page.url },
-          chatId: CHAT,
-        },
-        made,
-      ),
-    ).toEqual({ error: `no tab ${ID} is open.` });
   });
 });
 

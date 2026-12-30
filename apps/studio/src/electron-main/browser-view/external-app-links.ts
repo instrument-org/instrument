@@ -1,7 +1,7 @@
 import type { InputEvent } from "electron";
 
 import type { BrowserEntry } from "./entry";
-import type { GuestRecord } from "./guest-registry";
+import { type GuestRecord, isTabGuest } from "./guest-registry";
 
 /**
  * How long a click or key press lets a page hand a link to another app, the
@@ -105,8 +105,8 @@ export function mayOpenInAnotherApp(
     return true;
   }
   return (
-    record?.role === "webview" &&
-    record.entry?.shown === true &&
+    isTabGuest(record) &&
+    record?.entry?.shown === true &&
     windowInputAt > 0 &&
     record.documentStartedAt >= windowInputAt &&
     now - windowInputAt <= USER_INPUT_WINDOW_MS &&
@@ -119,11 +119,16 @@ export function mayOpenInAnotherApp(
  * within the last {@link USER_INPUT_WINDOW_MS}, by its own record of input.
  */
 export function personJustUsedTab(
-  record: Pick<GuestRecord, "role" | "userInputAt"> | undefined,
+  record:
+    | (Pick<GuestRecord, "role" | "userInputAt"> & {
+        entry?: null | object;
+      })
+    | undefined,
   now = Date.now(),
 ): boolean {
   return (
-    record?.role === "webview" &&
+    isTabGuest(record) &&
+    record !== undefined &&
     record.userInputAt > 0 &&
     now - record.userInputAt <= USER_INPUT_WINDOW_MS
   );

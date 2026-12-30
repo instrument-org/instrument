@@ -1,9 +1,14 @@
 import { renderWithProviders } from "@/tests/render";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { storedWordsAtom } from "@/client/atoms/prompt-value";
+import { chatHref } from "@/shared/window/window-href";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FileViewer } from "./file-viewer";
+import { GroupTabContext } from "./window/group-tab";
+import { seedWindowTabsAtom } from "./window/window-tabs";
 
 // What is under test is the markdown preview; the header's open-with
 // affordances ask the main process questions a jsdom test has no answers to.
@@ -11,7 +16,7 @@ vi.mock("../hooks/use-file-open-control", () => ({
   useFileOpenControl: () => ({}),
 }));
 vi.mock("./open-file-button", () => ({
-  OpenFileButton: () => null,
+  OpenFileButton: () => <button type="button">Open With</button>,
 }));
 // The editor reads and writes the file through the main process; which
 // editor a file opens in is all that is asked of it here.
@@ -196,7 +201,7 @@ describe("FileViewer Photoshop preview", () => {
     fireEvent.error(screen.getByRole("img", { name: file.filename }));
 
     expect(screen.getByRole("heading", { name: file.filename })).toBeTruthy();
-    // Save as and Show in Files are on the file's menu, not on the card.
+    // Save a Copy and Show in Files are on the file's menu, not on the card.
     expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
   });
 });
@@ -266,6 +271,92 @@ describe("FileViewer for a .mts file", () => {
 
     await waitFor(() => expect(container.querySelector("video")).toBeTruthy());
     expect(screen.queryByText("code editor for clip.mts")).toBeNull();
+  });
+});
+
+describe("FileViewer's own head", () => {
+  const named = (filename: string) => ({
+    filename,
+    hostPath: `/Users/casey/${filename}`,
+    url: `instrument://computer-test/Users/casey/${filename}`,
+  });
+  const appsButton = () => screen.queryByRole("button", { name: "Open With" });
+
+  it("has the apps as a button only over a file it can't show", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("Plans")));
+    const shown = renderWithProviders(<FileViewer file={named("plans.txt")} />);
+    await screen.findByText("Plans");
+    expect(appsButton()).toBeNull();
+    shown.unmount();
+
+    renderWithProviders(<FileViewer file={named("plans.xyz")} />);
+    expect(appsButton()).toBeTruthy();
+  });
+});
+
+describe("a file open beside a chat", () => {
+  const chatId = ChatIdSchema.parse("2026-12-10-file-beside");
+  const file = {
+    filename: "artwork.psd",
+    hostPath: "/Users/casey/artwork.psd",
+    url: "instrument://computer-test/Users/casey/artwork.psd?version=1",
+  };
+
+  it.each<[string, () => void]>([
+    [
+      "⋮",
+      () => {
+        fireEvent.keyDown(
+          screen.getByRole("button", { name: "More actions" }),
+          { key: "Enter" },
+        );
+      },
+    ],
+    [
+      "right-click menu",
+      () => {
+        fireEvent.contextMenu(screen.getByRole("img", { name: file.filename }));
+      },
+    ],
+  ])("goes into the chat's reply box from its %s", async (_menu, raise) => {
+    const { store } = renderWithProviders(
+      <GroupTabContext
+        value={{
+          close: vi.fn(),
+          id: "file",
+          isShown: true,
+          showPage: vi.fn(),
+          step: vi.fn(),
+          versionsOf: undefined,
+        }}
+      >
+        <FileViewer file={file} />
+      </GroupTabContext>,
+    );
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { g: "file" },
+        besideByGroup: { g: "chat" },
+        groups: {},
+        tabs: [
+          { group: "g", href: "/files", id: "file", kind: "screen" },
+          {
+            group: "g",
+            href: chatHref(chatId),
+            id: "chat",
+            kind: "screen",
+            side: 1,
+          },
+        ],
+      });
+    });
+    raise();
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add to Chat" }),
+    );
+    expect(store.get(storedWordsAtom({ chatId, scope: "chat" }))).toContain(
+      file.hostPath,
+    );
   });
 });
 

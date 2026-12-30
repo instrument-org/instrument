@@ -8,11 +8,12 @@ import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   recordActions,
 } from "../../test/helpers/recorded-actions";
 import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { actionLog, actionsDir } from "./log";
 import { keepAnswersOf, readActions, readActionsNewestFirst } from "./read";
 
@@ -47,7 +48,13 @@ describe("readActions", () => {
     ]);
 
     expect(
-      named(await readActions({ since: NOW - 10 * MIN, until: NOW })),
+      named(
+        await readActions({
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
     ).toEqual([
       "folder /Users/mac-user/Taxes",
       "file /Users/mac-user/Taxes/w2.pdf",
@@ -57,61 +64,37 @@ describe("readActions", () => {
     ]);
   });
 
-  it("keeps one opening of a page or file opened again within a minute, the latest", async () => {
-    const a = "/Users/mac-user/wireframes/a.html";
-    const b = "/Users/mac-user/wireframes/b.html";
-    const SEC = 1000;
+  it("reads only the newest of the history the limit takes, and all of the log", async () => {
     recordActions([
-      [NOW - 5 * MIN, { kind: "file", path: a }],
-      [NOW - 5 * MIN + 10 * SEC, { kind: "file", path: b }],
-      [NOW - 5 * MIN + 20 * SEC, { kind: "file", path: a }],
-      [NOW - 5 * MIN + 30 * SEC, { kind: "file", path: b }],
-      [NOW - 5 * MIN + 40 * SEC, { kind: "file", path: a }],
-      [NOW - 3 * MIN, { kind: "file", path: a }],
-      [NOW - 2 * MIN, { kind: "page", url: "https://irs.gov/" }],
-      [NOW - 2 * MIN + 5 * SEC, { kind: "page", url: "https://irs.gov/" }],
-      [NOW - MIN, { app: "Preview", kind: "open-with", path: a }],
+      [NOW - 9 * MIN, { kind: "page", url: "https://irs.gov/" }],
+      [NOW - 8 * MIN, { kind: "folder", path: "/Users/mac-user/Taxes" }],
+      [NOW - 7 * MIN, { kind: "page", url: "https://ssa.gov/" }],
+      [NOW - 6 * MIN, { kind: "file", path: "/Users/mac-user/Taxes/w2.pdf" }],
     ]);
 
-    expect(named(await readActions({ since: NOW - 10 * MIN, until: NOW })))
-      .toMatchInlineSnapshot(`
-      [
-        "file /Users/mac-user/wireframes/b.html",
-        "file /Users/mac-user/wireframes/a.html",
-        "file /Users/mac-user/wireframes/a.html",
-        "page https://irs.gov/",
-        "open-with /Users/mac-user/wireframes/a.html",
-      ]
-    `);
-
-    const page = await readActionsNewestFirst({
-      limit: 3,
-      since: NOW - 10 * MIN,
-      skip: 0,
-      until: NOW,
-    });
-    expect({
-      more: page.more,
-      named: named(page.actions),
-    }).toMatchInlineSnapshot(`
-      {
-        "more": true,
-        "named": [
-          "open-with /Users/mac-user/wireframes/a.html",
-          "page https://irs.gov/",
-          "file /Users/mac-user/wireframes/a.html",
-        ],
-      }
-    `);
+    expect(
+      named(
+        await readActions({
+          limit: 2,
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
+    ).toEqual([
+      "folder /Users/mac-user/Taxes",
+      "page https://ssa.gov/",
+      "file /Users/mac-user/Taxes/w2.pdf",
+    ]);
   });
 
   it("reads past a log line of a kind the history keeps now", async () => {
     recordActions([[NOW - 2 * MIN, { kind: "screen", name: "Apps" }]]);
     actionLog().close();
     const file = fs
-      .readdirSync(actionsDir(getWorkspaceConfig().workspaceMachineDir))
+      .readdirSync(actionsDir(workspacePlaces().workspaceMachineDir))
       .map((name) =>
-        path.join(actionsDir(getWorkspaceConfig().workspaceMachineDir), name),
+        path.join(actionsDir(workspacePlaces().workspaceMachineDir), name),
       )[0];
     fs.appendFileSync(
       file ?? "",
@@ -119,14 +102,19 @@ describe("readActions", () => {
     );
 
     expect(
-      named(await readActions({ since: NOW - 10 * MIN, until: NOW })),
+      named(
+        await readActions({
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
     ).toEqual(["screen"]);
   });
 });
 
 describe("the permissions the person answered", () => {
   it("are read from each chat's grants and refusals, naming the chat by its title", async () => {
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -180,11 +168,16 @@ describe("the permissions the person answered", () => {
       }));
 
       expect(
-        (await readActions({ since: NOW - 10 * MIN, until: NOW })).map(
-          (action) =>
-            action.kind === "permission"
-              ? `${action.did} ${action.title}: ${action.path ?? action.app ?? ""}`
-              : action.kind,
+        (
+          await readActions({
+            personData: RECORDED_HISTORY,
+            since: NOW - 10 * MIN,
+            until: NOW,
+          })
+        ).map((action) =>
+          action.kind === "permission"
+            ? `${action.did} ${action.title}: ${action.path ?? action.app ?? ""}`
+            : action.kind,
         ),
       ).toEqual([
         "allowed Kitchen remodel quotes: /Users/mac-user/Downloads",
@@ -197,14 +190,12 @@ describe("the permissions the person answered", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 });
 
 describe("the permissions the log keeps", () => {
   it("keeps a chat's answer once its grant is gone, and lists an answer both keep once", async () => {
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -234,11 +225,16 @@ describe("the permissions the log keeps", () => {
         },
       }));
       const answers = async () =>
-        (await readActions({ since: NOW - 10 * MIN, until: NOW })).map(
-          (action) =>
-            action.kind === "permission"
-              ? `${action.did} ${action.title ?? ""}: ${action.path ?? ""}`
-              : action.kind,
+        (
+          await readActions({
+            personData: RECORDED_HISTORY,
+            since: NOW - 10 * MIN,
+            until: NOW,
+          })
+        ).map((action) =>
+          action.kind === "permission"
+            ? `${action.did} ${action.title ?? ""}: ${action.path ?? ""}`
+            : action.kind,
         );
 
       // What a trash or a reset does before the chat's rules go.
@@ -259,7 +255,6 @@ describe("the permissions the log keeps", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 });
@@ -274,7 +269,13 @@ describe("readActionsNewestFirst", () => {
       [NOW - 2 * MIN, { kind: "file", path: "/Users/mac-user/e.txt" }],
     ]);
     const page = (skip: number) =>
-      readActionsNewestFirst({ limit: 2, since: 0, skip, until: NOW });
+      readActionsNewestFirst({
+        limit: 2,
+        personData: RECORDED_HISTORY,
+        since: 0,
+        skip,
+        until: NOW,
+      });
 
     const first = await page(0);
     expect(named(first.actions)).toEqual([

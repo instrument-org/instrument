@@ -4,6 +4,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { type SessionHistory } from "./records/fold";
 import os from "node:os";
+import { pick } from "radashi";
 
 import {
   type Environment,
@@ -35,9 +36,17 @@ import {
   selectImageModel,
   selectVideoModel,
 } from "./select-media-model";
-import { getWorkspaceConfig } from "./workspace-config";
+import { sessionOfChat } from "./record-folders";
+import {
+  type Derived,
+  indexedByRecords,
+  kept,
+  unkept,
+} from "./workspace-index";
 import { shellPath } from "./workspace-fs-layout";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
+import { type AvailabilityServices } from "./capabilities/define";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * The computer this process runs on, as a session's model is told it.
@@ -53,31 +62,39 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * at all, a chat keeps what it was `told` of the same model, so the first
  * read is no news to it.
  */
-export async function currentEnvironment(
-  _chatId?: ChatId,
-  told?: Environment,
-): Promise<Environment> {
+export async function currentEnvironment({
+  models,
+  services,
+  told,
+}: {
+  models: ModelAccess;
+  services: AvailabilityServices;
+  told?: Environment;
+}): Promise<Environment> {
   // Imported when asked: the shell's module reaches this one through the
   // commands that send a task a message.
   const { computerCommandsText } = await import("./create-bash-env");
   return {
-    commands: computerCommandsText(),
+    commands: computerCommandsText(services),
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
-    imageOptions: await imageOptions(told?.imageOptions),
+    imageOptions: await imageOptions(models, told?.imageOptions),
     localNetwork: localNetworkText(await readLocalNetworkAccess(APP_BUNDLE_ID)),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
-    region: getWorkspaceConfig().systemCountry?.() ?? "",
+    region: services.preferences.systemCountry?.() ?? "",
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    videoOptions: await videoOptions(told?.videoOptions),
+    videoOptions: await videoOptions(models, told?.videoOptions),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
 }
 
 /** What `generate_image` takes from the image model Settings names. */
-async function imageOptions(told: string | undefined): Promise<string> {
-  const selected = await selectImageModel(getWorkspaceConfig(), {
+async function imageOptions(
+  models: ModelAccess,
+  told: string | undefined,
+): Promise<string> {
+  const selected = await selectImageModel(models, {
     lastRead: true,
   });
   if (selected.isOk()) {
@@ -103,8 +120,11 @@ function isSameModel(
 }
 
 /** What `generate_video` takes from the video model Settings names. */
-async function videoOptions(told: string | undefined): Promise<string> {
-  const selected = await selectVideoModel(getWorkspaceConfig(), {
+async function videoOptions(
+  models: ModelAccess,
+  told: string | undefined,
+): Promise<string> {
+  const selected = await selectVideoModel(models, {
     lastRead: true,
   });
   if (selected.isOk()) {
@@ -136,18 +156,44 @@ async function videoOptions(told: string | undefined): Promise<string> {
  * branch's note is `copied`, with that chat's id, apart from what the branch
  * itself was told.
  */
-export async function toldEnvironments(chatId: ChatId): Promise<{
-  copied?: { chat: string; told: EnvironmentChange[] };
-  told: EnvironmentChange[];
-}> {
-  const told: EnvironmentChange[] = [];
-  let copied: { chat: string; told: EnvironmentChange[] } | undefined;
+export async function toldEnvironments(
+  chatId: ChatId,
+): Promise<ToldEnvironments> {
+  const sessionId = sessionOfChat(chatId);
+  return sessionId === undefined
+    ? (await readToldEnvironments(chatId)).value
+    : keptTold(chatId, sessionId, () => readToldEnvironments(chatId));
+}
+
+/** The places an environment names, which are all a path is read against. */
+type ToldPlaces = Pick<
+  EnvironmentChange,
+  "computer" | "homeFolder" | "outputFolder" | "workspaceSkillsFolder"
+>;
+
+interface ToldEnvironments {
+  copied?: { chat: string; told: ToldPlaces[] };
+  told: ToldPlaces[];
+}
+
+/**
+ * What each chat was told, kept until its own session changes, and not when
+ * a task of its is told: a task runs on the computer its chat was just told of.
+ */
+const keptTold = indexedByRecords<ToldEnvironments>("told_environments");
+
+async function readToldEnvironments(
+  chatId: ChatId,
+): Promise<Derived<ToldEnvironments>> {
+  const told: ToldPlaces[] = [];
+  let copied: ToldEnvironments["copied"];
+  let isWhole = true;
   const sessions = await ChatReads.sessions({
     chatId,
     includeChildSessions: true,
   });
   if (sessions.isErr()) {
-    return { told };
+    return unkept({ told });
   }
   for (const session of sessions.value) {
     const history = await ChatReads.history({
@@ -155,17 +201,18 @@ export async function toldEnvironments(chatId: ChatId): Promise<{
       sessionId: session.id,
     });
     if (history.isErr()) {
+      isWhole = false;
       continue;
     }
     let current: EnvironmentChange = {};
-    let mine: EnvironmentChange[] = [];
+    let mine: ToldPlaces[] = [];
     for (const message of history.value.messages) {
       if (
         message.role === "session-context" &&
         message.metadata.environment !== undefined
       ) {
         current = message.metadata.environment;
-        mine.push(current);
+        mine.push(placesOf(current));
       }
       for (const part of message.parts) {
         if (part.type === "data-branchedFrom") {
@@ -174,13 +221,23 @@ export async function toldEnvironments(chatId: ChatId): Promise<{
         }
         if (part.type === "data-environmentChange") {
           current = { ...current, ...part.data };
-          mine.push(current);
+          mine.push(placesOf(current));
         }
       }
     }
     told.push(...mine);
   }
-  return { ...(copied && { copied }), told };
+  const read = { ...(copied && { copied }), told };
+  return isWhole ? kept(read) : unkept(read);
+}
+
+function placesOf(environment: EnvironmentChange): ToldPlaces {
+  return pick(environment, [
+    "computer",
+    "homeFolder",
+    "outputFolder",
+    "workspaceSkillsFolder",
+  ]);
 }
 
 /** The facts whose absence says the same as an empty one. */
@@ -240,22 +297,27 @@ export function lastToldEnvironment(
  * byte-stable and cached.
  */
 export async function detectEnvironmentChange({
-  chatId,
   history,
   messageId,
+  models,
+  services,
   sessionId,
 }: {
-  chatId: ChatId;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
   messageId: StoreId.Message;
+  models: ModelAccess;
+  services: AvailabilityServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   const told = lastToldEnvironment(history);
   const change =
     told === undefined
       ? undefined
-      : environmentChange(told, await currentEnvironment(chatId, told));
+      : environmentChange(
+          told,
+          await currentEnvironment({ models, services, told }),
+        );
   if (change === undefined) {
     return undefined;
   }

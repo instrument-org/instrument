@@ -10,6 +10,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { filesFolderPath } from "./chat/output-folder";
 import { createBashEnv } from "./create-bash-env";
 import { RG_DISK_PATH } from "./ripgrep";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A name no builtin or command of ours answers runs the program by that name
@@ -22,10 +23,11 @@ let tmpDir: string;
 let chatRoot: string;
 let binDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let originalPath: string | undefined;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -53,7 +55,9 @@ beforeAll(async () => {
   await writeProgram(binDir, "rg", "echo fake rg");
   originalPath = process.env.PATH;
   process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {
@@ -98,6 +102,7 @@ describe.skipIf(process.platform === "win32")("programs on PATH", () => {
     const loaded = await createBashEnv({
       chatId,
       loadedSkillDir: skillDir,
+      services,
       sessionId,
     });
 

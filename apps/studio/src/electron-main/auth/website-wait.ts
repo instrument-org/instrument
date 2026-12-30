@@ -4,10 +4,8 @@ import {
   readBillingStatus,
 } from "@/electron-main/lib/billing-status";
 import { openBillingWebsite } from "@/electron-main/lib/billing-website";
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
   getAppWindow,
   getAppWindows,
@@ -436,10 +434,6 @@ function gained(before: Standing, now: Standing): PlanOrTrial | undefined {
 
 function landed(current: Trip, got: PlanOrTrial) {
   const { id, token, windowId } = current;
-  // The sign-in stored no default for an account that had no plan.
-  if (getDefaultModelURI() === undefined) {
-    void setDefaultModel({ replacing: "nothing" });
-  }
   if (!current.isShown) {
     late = { got, id, token, windowId };
     finish("landed");

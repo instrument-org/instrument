@@ -17,16 +17,24 @@ import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { sessionOfChat } from "../record-folders";
 import { DEVICE_FILE_NAME } from "../records/device-file";
+import {
+  loadSuggestNextMessage,
+  setSuggestsNextMessage,
+} from "../settings/suggest-next-message";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
+import { workspacePlaces } from "../workspace-places";
+import { writesSettled } from "../writes-under-way";
 import { startChatListFile } from "./chat-list-file";
 import {
   type NextMessages,
-  nextMessageSettingChanged,
   nextMessagesOfRow,
   startNextMessageSuggestions,
   watchNextMessage,
 } from "./next-message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // The one call to a model, answered here; what goes into its request is not
 // what these tests read.
@@ -45,10 +53,6 @@ vi.mock(import("../prepare-model-messages"), async (importOriginal) => ({
 vi.mock(import("../turn-request"), () => ({
   turnRequest: () => Promise.resolve({ tools: {} } as never),
 }));
-vi.mock(import("../../logic/server/url"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getWorkspaceServerURL: () => "http://localhost" as never,
-}));
 vi.mock(import("../../agents/instrument"), () => ({
   instrumentAgent: { getTools: () => Promise.resolve([]) } as never,
 }));
@@ -57,37 +61,33 @@ vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
 
-const previous = getWorkspaceConfig();
-let maySuggest = true;
+const services = createMockServices({
+  models: NO_MODELS,
+  workspace: recordingWorkspace(),
+});
 let root: string;
 let stop: AbortController;
+let stopSetting: () => void;
 /** Wakes a wait on the file's next write. */
 let wrote: (() => void) | undefined;
 
 beforeAll(() => {
-  startNextMessageSuggestions();
+  startNextMessageSuggestions(services);
 });
 
-beforeEach(() => {
-  maySuggest = true;
+beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "next-message-"));
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
-    maySuggestNextMessage: () => maySuggest,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
+  const setting = await loadSuggestNextMessage(path.join(root, "machine"));
+  stopSetting = () => {
+    setting.stop();
+  };
+  await setSuggestsNextMessage(true);
   stop = new AbortController();
   vi.mocked(generateText).mockResolvedValue({
     text: "> Yes, save it\n> Compare them",
@@ -96,15 +96,16 @@ beforeEach(() => {
 
 afterEach(async () => {
   stop.abort();
+  stopSetting();
+  await writesSettled();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
 });
 
 const file = () =>
   path.join(
     runningDevicesFolder().devicesDir,
-    getWorkspaceConfig().deviceId,
+    workspacePlaces().deviceId,
     CHAT_LIST_FILE_NAME,
   );
 
@@ -130,7 +131,7 @@ async function untilWritten(done: () => boolean) {
 
 /** Follows the list as a workspace with a phone does, writing only when told to at once. */
 async function followed() {
-  startChatListFile({
+  startChatListFile(services, {
     onWrite: () => wrote?.(),
     signal: stop.signal,
     turnEndWriteMs: 10,
@@ -299,8 +300,7 @@ it("takes them out when the person turns suggestions off", async () => {
   settles();
   await untilWritten(() => suggested() !== undefined);
 
-  maySuggest = false;
-  nextMessageSettingChanged();
+  await setSuggestsNextMessage(false);
 
   await untilWritten(() => suggested() === undefined);
   expect(suggested()).toBeUndefined();
@@ -318,7 +318,7 @@ it("takes out what an earlier launch suggested, on the first write", async () =>
   );
   expect(suggested()).toBeDefined();
 
-  startChatListFile({
+  startChatListFile(services, {
     onWrite: () => wrote?.(),
     signal: stop.signal,
     whenPhone: () => Promise.resolve(true),

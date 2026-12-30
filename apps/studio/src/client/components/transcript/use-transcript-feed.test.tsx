@@ -261,3 +261,76 @@ it("keeps only the page a chat opens on once nothing shows its feed", async () =
     });
   });
 });
+
+it("keeps the pages read above when the feed sends its end again on the host's next run", async () => {
+  older.mockReset();
+  const messages = Array.from({ length: 8 }, (_, at) =>
+    typed(`Message ${at.toString()}`),
+  );
+  const end = {
+    hasOlder: true,
+    kind: "reset",
+    messages: messages.slice(4),
+    olderTurns: 2,
+  };
+  let sendAgain: () => void = () => {};
+  const again = new Promise<void>((resolve) => {
+    sendAgain = resolve;
+  });
+  feed.mockReturnValueOnce(
+    Promise.resolve(
+      (async function* () {
+        await Promise.resolve();
+        yield end;
+        // The stream called again on the next run's port starts with its end.
+        await again;
+        yield end;
+        await new Promise(() => undefined);
+      })(),
+    ),
+  );
+  older.mockResolvedValueOnce({
+    hasOlder: true,
+    messages: messages.slice(2, 4),
+    olderTurns: 1,
+  });
+  const input = { id: "chat" as ChatId, sessionId };
+  const client = new QueryClient();
+  const { result } = renderHook(() => useTranscriptFeed(input), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  const holds = () =>
+    client.getQueryData<TranscriptFeed>(transcriptFeedOptions(input).queryKey);
+  const idsOf = (some: TranscriptMessage[]) =>
+    some.map((message) => message.id);
+  await vi.waitFor(() => {
+    expect(holds()?.messages.map(({ id }) => id)).toEqual(
+      idsOf(messages.slice(4)),
+    );
+  });
+  act(() => {
+    result.current.loadOlder();
+  });
+  await vi.waitFor(() => {
+    expect(holds()?.messages.map(({ id }) => id)).toEqual(
+      idsOf(messages.slice(2)),
+    );
+  });
+  const read = holds()?.messages;
+
+  await act(async () => {
+    sendAgain();
+    await Promise.resolve();
+  });
+
+  await vi.waitFor(() => {
+    expect(holds()).toEqual({
+      hasOlder: true,
+      messages: read,
+      olderTurns: 1,
+    });
+  });
+  expect(holds()?.messages.every((one, at) => one === read?.[at])).toBe(true);
+});

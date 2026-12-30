@@ -33,16 +33,17 @@ const MemoryFolderSchema = z.object({
   memories: MemorySchema.array(),
   /** Memories whose files are not on this computer to read yet, by name. */
   notAtHand: z.string().array(),
+  /** Memories whose files can't be read, by name. */
+  unreadable: z.string().array(),
 });
 
 /** What the conversation remembers about the user: the folder, and every memory in it newest first. */
 async function readMemoryFolder() {
   const dir = memoryDir();
-  const [{ memories, notAtHand }, cleanUpSince] = await Promise.all([
-    listMemoriesAtHand(dir),
-    readMemoryCleanUpSince(dir),
-  ]);
-  return { cleanUpSince, dir, memories, notAtHand };
+  const [{ memories, notAtHand, unreadable }, cleanUpSince] = await Promise.all(
+    [listMemoriesAtHand(dir), readMemoryCleanUpSince(dir)],
+  );
+  return { cleanUpSince, dir, memories, notAtHand, unreadable };
 }
 
 /** The memory folder, re-read whenever a memory is saved, corrected, or forgotten. */
@@ -101,7 +102,7 @@ const forgetMemoryRoute = base
       putBack: ForgottenMemorySchema.array().nullable(),
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     // Each recorded as it goes, so one the Trash refused leaves the rest.
     const forgotten = await forgetMemories(memoryDir(), input.names, {
       onForgotten: (name) => {
@@ -112,6 +113,7 @@ const forgetMemoryRoute = base
           thing: "memory",
         });
       },
+      trash: context.services.trash,
     });
     const putBack = forgotten.flatMap(({ at, chat, name, putBack: id }) =>
       id === null ? [] : [{ at, ...(chat ? { chat } : {}), name, putBack: id }],
@@ -128,7 +130,7 @@ const forgetMemoryRoute = base
 /** Brings memories back from the Trash, by what forgetting them answered. */
 const putBackMemoriesRoute = base
   .input(z.object({ memories: ForgottenMemorySchema.array().min(1) }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     await putBackMemories(memoryDir(), input.memories, {
       onPutBack: (name) => {
         recordAction({
@@ -138,6 +140,7 @@ const putBackMemoriesRoute = base
           thing: "memory",
         });
       },
+      trash: context.services.trash,
     });
   });
 
@@ -163,8 +166,11 @@ const undoMemoryChangesRoute = base
     }),
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
-  .handler(async ({ input }) => {
-    const { undoneNames, ...outcome } = await undoMemoryChanges(input.changes);
+  .handler(async ({ context, input }) => {
+    const { undoneNames, ...outcome } = await undoMemoryChanges(
+      context.services.trash,
+      input.changes,
+    );
     // Recorded before the card is marked, which can fail with the memories
     // already back.
     if (undoneNames.length > 0) {

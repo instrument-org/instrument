@@ -1,7 +1,4 @@
-import {
-  openPlanSignInPage,
-  type PlanSignInOpensIn,
-} from "@/electron-main/lib/plan-sign-in-page";
+import { openPlanSignInPage } from "@/electron-main/lib/plan-sign-in-page";
 import {
   currentCopy,
   downloadClaudeCode,
@@ -21,11 +18,12 @@ import {
   fetchClaudeAccountUsage,
   startClaudeCodeSignIn,
   UnusableCodeError,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import {
   AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  type PlanSignInOpensIn,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
@@ -132,7 +130,7 @@ export type ClaudeAccountStatus = ClaudeCodeReading & {
 };
 
 let executablePath: string | undefined;
-let canInstall = false;
+let isBuiltForHere: boolean | undefined;
 /** Each account folder's last reading, in the order they were first signed in to. */
 let readings = new Map<string, SignInReading>();
 /**
@@ -142,6 +140,8 @@ let readings = new Map<string, SignInReading>();
 let unreadable = new Set<string>();
 let install: ClaudeCodeInstall | undefined;
 let lastRefresh = 0;
+/** Whether every account folder has been read, at the last read or one before it (`claudeAccountsRead`). */
+let accountsRead = false;
 let refreshing: Promise<ClaudeAccountStatus> | undefined;
 let finishing = false;
 /** The account the person is signing out of, so signed out is what they asked for. */
@@ -204,8 +204,8 @@ const signIn = createActor(
   }),
 );
 signIn.start();
-/** The status as last announced, to announce only a change. */
-let announced = JSON.stringify(claudeAccountStatus());
+/** The status as last announced, to announce only a change; none before the first. */
+let announced: string | undefined;
 signIn.subscribe({
   error: (error: unknown) => {
     log.warn("Claude sign-in stopped", error);
@@ -333,8 +333,15 @@ export function firstClaudeAccount(): ClaudeAccount | undefined {
   return all.find((account) => account.kind === "signed-in") ?? all[0];
 }
 
+/** `ClaudeCodeReading.canInstall`, which takes no run of Claude Code to know, read from the SDK's files once. */
+function canInstallHere() {
+  isBuiltForHere ??= wantedRelease() !== undefined;
+  return isBuiltForHere;
+}
+
 /** The status as one account, for callers that ask only whether Claude is connected. */
 function summaryReading(): ClaudeCodeReading {
+  const canInstall = canInstallHere();
   if (!executablePath) {
     return { canInstall, kind: "not-installed" };
   }
@@ -416,11 +423,13 @@ export function refreshClaudeAccountStatus({
   refreshing = readStatus()
     .then((next) => {
       lastRefresh = Date.now();
-      canInstall = next.canInstall;
       executablePath = next.executablePath;
       // No copy installed (one being replaced after an update) says nothing
       // about the sign-ins, so the last readings stand.
       if (next.readings) {
+        accountsRead = [...next.unreadable].every(
+          (id) => accountsRead && readings.has(id),
+        );
         readings = next.readings;
         unreadable = next.unreadable;
         noteSignedOut(
@@ -431,6 +440,8 @@ export function refreshClaudeAccountStatus({
               : [],
           ),
         );
+      } else {
+        accountsRead ||= !next.hasAccounts;
       }
     })
     .catch((error: unknown) => {
@@ -458,9 +469,24 @@ export function claudeAccountStatusKnown(): Promise<unknown> {
   return lastRefresh > 0 ? Promise.resolve() : refreshClaudeAccountStatus();
 }
 
-/** Tell the windows and the model list the status changed, if it did. */
+/**
+ * Whether every account folder's sign-in has been read: false before the
+ * first read, and while Claude Code is not installed or could not answer for
+ * one never read, whose account then has no provider config though it may be
+ * signed in.
+ */
+export function claudeAccountsRead(): boolean {
+  return accountsRead;
+}
+
+/** The status and whether it was read, as compared to say it changed. */
+function statusToAnnounce() {
+  return JSON.stringify({ ...claudeAccountStatus(), accountsRead });
+}
+
+/** Tell the windows, the host and the model list the status changed, if it did. */
 function announce() {
-  const next = JSON.stringify(claudeAccountStatus());
+  const next = statusToAnnounce();
   if (next !== announced) {
     announced = next;
     publisher.publish("claude-account.updated", null);
@@ -492,23 +518,25 @@ export async function claudeAccountUsage(accountId?: string) {
  * left out when no copy is installed, since that says nothing about them.
  */
 async function readStatus(): Promise<{
-  canInstall: boolean;
   executablePath: string | undefined;
+  /** Whether there is an account folder, whatever its sign-in. */
+  hasAccounts: boolean;
   readings: Map<string, SignInReading> | undefined;
   unreadable: Set<string>;
 }> {
   const installed = await installedCopy();
+  const ids = await accountFolderIds();
   const read = installed
     ? await Promise.all(
-        (await accountFolderIds()).map(async (id) => ({
+        ids.map(async (id) => ({
           id,
           ...(await readAccount(installed, id)),
         })),
       )
     : undefined;
   return {
-    canInstall: wantedRelease() !== undefined,
     executablePath: installed,
+    hasAccounts: ids.length > 0,
     readings: read && new Map(read.map(({ id, reading }) => [id, reading])),
     unreadable: new Set(
       read?.filter(({ readable }) => !readable).map(({ id }) => id),
@@ -643,7 +671,7 @@ async function openClaudeSignIn(
     return {
       error: current.canInstall
         ? undefined
-        : "Claude Code isn't available for this computer.",
+        : "Claude Code isn’t available for this computer.",
     };
   }
   const installed = current.executablePath;
@@ -671,7 +699,7 @@ async function openClaudeSignIn(
     log.warn("Couldn't start Claude sign-in", error);
     return {
       error:
-        "Claude Code couldn't start its sign-in. Try again, or restart Instrument if it keeps happening.",
+        "Claude Code couldn’t start its sign-in. Try again, or restart Instrument if it keeps happening.",
     };
   }
 }
@@ -719,8 +747,8 @@ export async function signInToClaude({
       error:
         error ??
         (status.install?.state === "failed"
-          ? `Claude Code didn't install: ${status.install.failed}`
-          : "Claude Code didn't install."),
+          ? `Claude Code didn’t install: ${status.install.failed}`
+          : "Claude Code didn’t install."),
       status,
     };
   }
@@ -770,7 +798,7 @@ export async function submitClaudeSignInCode(
     ).catch(() => undefined);
     return {
       error:
-        "Claude didn't accept that code. Copy the sign-in link again for a new one, then paste the code it gives you.",
+        "Claude didn’t accept that code. Copy the sign-in link again for a new one, then paste the code it gives you.",
     };
   }
 }

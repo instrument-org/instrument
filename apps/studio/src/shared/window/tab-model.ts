@@ -34,6 +34,7 @@ import {
 } from "./tab-history";
 import {
   addressOfTab,
+  cameUpOver,
   forgetOpeners,
   handOnOpener,
   lastOpenedFrom,
@@ -300,8 +301,16 @@ function splitGroups({ tabs }: WindowTabs): Set<string> {
  * dropped as it goes back to one. It stays as it is while other tabs come
  * up, so the gutter does not move under the person; a split with none set
  * gets one when something takes the place of a New Tab that was a whole side.
+ *
+ * The width the person dragged a split to stays with the group as a side
+ * closes, for that side reopened (`isReopen`). Anything else opened as a
+ * second side is a new split, sized by what is in it.
  */
-export function withChatSides(was: WindowTabs, now: WindowTabs): WindowTabs {
+export function withChatSides(
+  was: WindowTabs,
+  now: WindowTabs,
+  { isReopen = false }: { isReopen?: boolean } = {},
+): WindowTabs {
   if (was.tabs === now.tabs) {
     return now;
   }
@@ -317,6 +326,18 @@ export function withChatSides(was: WindowTabs, now: WindowTabs): WindowTabs {
     const chatSide = chatSideOf(layout);
     if (isNew && now.groups?.[group]?.chatSide !== chatSide) {
       next = withGroupOwn(next, group, { chatSide });
+    }
+    const own = next.groups?.[group];
+    if (
+      !isReopen &&
+      !before.has(group) &&
+      was.tabs.some((tab) => tab.group === group) &&
+      (own?.share !== undefined || own?.sideWidth !== undefined)
+    ) {
+      next = withGroupOwn(next, group, {
+        share: undefined,
+        sideWidth: undefined,
+      });
     }
   }
   for (const group of before) {
@@ -459,9 +480,9 @@ export function openInGroup(
   state: WindowTabs,
   tab: WindowTab,
   {
-    from,
     select = false,
     isFront = select,
+    from = isFront ? { reason: "asked" } : undefined,
     ...placing
   }: Placing & {
     /** Why it opens, which links it to the tab it opened from (`TabOpeners`). */
@@ -570,6 +591,27 @@ export function pickTab(state: WindowTabs, id: string): WindowTabs {
 }
 
 /**
+ * A tab that was open brought up by anything but the person's own pick of it
+ * in its strip (a link, a notification, a pick by name, a move): up with the
+ * keyboard (`selectTab`), or on its side alone (`raiseTab`) when it
+ * `keepsKeyboard` where it is, and a close goes back to the tab that was up
+ * on its side (`cameUpOver`).
+ */
+export function arriveAt(
+  state: WindowTabs,
+  id: string,
+  { keepsKeyboard = false }: { keepsKeyboard?: boolean } = {},
+): WindowTabs {
+  const tab = state.tabs.find((entry) => entry.id === id);
+  const side = tab && sideWith(state, tab);
+  const was = side?.tabs.find((entry) => entry.id === side.up);
+  const up = keepsKeyboard ? raiseTab(state, id) : selectTab(state, id);
+  return tab === undefined || was === undefined || was.id === id
+    ? up
+    : { ...up, openers: cameUpOver(state.openers ?? NO_OPENERS, tab, was) };
+}
+
+/**
  * The person sent a tab to an address of their own, so what its side's tabs
  * were opened from is forgotten: but not the first thing a new tab at the
  * side's end is sent to, which is a quick look-up.
@@ -633,6 +675,22 @@ export function linkedBack(
       sources: { ...links.sources, [id]: { at, tab: from } },
     },
   };
+}
+
+/**
+ * A tab up on its side that nothing linked as it came up there, linked to the
+ * one it came up over, as `arriveAt` links one.
+ */
+export function linkedOver(
+  state: WindowTabs,
+  id: string,
+  over: string,
+): WindowTabs {
+  const tab = state.tabs.find((entry) => entry.id === id);
+  const was = state.tabs.find((entry) => entry.id === over);
+  return tab === undefined || was === undefined
+    ? state
+    : { ...state, openers: cameUpOver(state.openers ?? NO_OPENERS, tab, was) };
 }
 
 /**
@@ -752,6 +810,7 @@ export function moveTabTo(
           ? 0
           : 1
         : side;
+  const isAlongStrip = from === group && sideOf(tab) === kept;
   const out = takeOut(state, id);
   const { side: _was, ...rest } = tab;
   const placed: WindowTab = {
@@ -764,15 +823,16 @@ export function moveTabTo(
     ...out,
     tabs: spliceIn(out.tabs, placed, { index, side: kept }),
     // Along its own strip it keeps what it was opened from.
-    ...(from === group && sideOf(tab) === kept
-      ? { openers: state.openers }
-      : {}),
+    ...(isAlongStrip ? { openers: state.openers } : {}),
   };
   next = normalizeSides(next, group);
   if (from !== undefined && from !== group) {
     next = normalizeSides(next, from);
   }
-  return select ? selectTab(next, id) : next;
+  if (!select) {
+    return next;
+  }
+  return isAlongStrip ? selectTab(next, id) : arriveAt(next, id);
 }
 
 /**
@@ -1107,6 +1167,44 @@ export function chatOfTab(tab: WindowTab): ChatId | undefined {
   }
   const screen = matchScreen(tab.href);
   return screen.kind === "chat" ? screen.chat : undefined;
+}
+
+/** The chat a tab shows any of: a chat's tab, or one on a task of it or on what it read. */
+export function chatShownIn(tab: WindowTab): ChatId | undefined {
+  if (tab.kind !== "screen") {
+    return undefined;
+  }
+  const screen = matchScreen(tab.href);
+  return screen.kind === "chat" ||
+    screen.kind === "context" ||
+    screen.kind === "task"
+    ? screen.chat
+    : undefined;
+}
+
+/**
+ * Whether a tab goes with a chat: it shows some of it (`chatShownIn`), or
+ * something in its work folder, which is named by the chat's id.
+ */
+export function isTabOfChat(tab: WindowTab, chat: ChatId): boolean {
+  if (chatShownIn(tab) === chat) {
+    return true;
+  }
+  const address = addressOfTab(tab) ?? "";
+  const screen = tab.kind === "screen" ? matchScreen(address) : undefined;
+  const places =
+    screen?.kind === "computer"
+      ? [
+          screen.root,
+          screen.path,
+          screen.file ?? "",
+          // A copy the chat kept of a file, shown over it.
+          screen.version ?? "",
+        ]
+      : address.startsWith("file:")
+        ? [address]
+        : [];
+  return places.some((place) => place.split(/[/\\?#]/u).includes(chat));
 }
 
 /**
@@ -1546,7 +1644,7 @@ export function openOrFocusScreen(
   if (existing) {
     return {
       id: existing.id,
-      state: select ? selectTab(state, existing.id) : state,
+      state: select ? arriveAt(state, existing.id) : state,
     };
   }
   const up = isWaiting ? blankUpIn(state, group) : undefined;
@@ -2477,7 +2575,7 @@ export function reopenTab(
   const placed = normalizeSides({ ...state, tabs }, group);
   const reopened =
     tab.signIn === undefined ? placed : markSignIn(placed, tab.id, tab.signIn);
-  return select ? selectTab(reopened, tab.id) : reopened;
+  return select ? arriveAt(reopened, tab.id) : reopened;
 }
 
 /**
@@ -2548,7 +2646,9 @@ export function reopenSide(
   };
   const shown = placed[up] ?? placed[0];
   const normal = normalizeSides(next, group);
-  const raised = shown ? selectTab(normal, shown.id) : normal;
+  // A side of its own has nothing up for it to come up over.
+  const bringsUp = isOneSide ? selectTab : arriveAt;
+  const raised = shown ? bringsUp(normal, shown.id) : normal;
   return !focused && stayed !== undefined && stayed !== shown?.id
     ? selectTab(raised, stayed)
     : raised;

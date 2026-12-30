@@ -1,6 +1,8 @@
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import {
   commandMenuAllTabsAtom,
   commandMenuInPicturesAtom,
+  commandMenuMovingTabAtom,
   commandMenuOpenAtom,
   openCommandMenuOnAllTabs,
 } from "@/client/atoms/command-menu";
@@ -110,6 +112,95 @@ describe("the menu opened again", () => {
   });
 });
 
+describe("the menu fading out", () => {
+  it("keeps the list of groups to move a tab to", async () => {
+    const store = await renderMenu();
+    store.set(commandMenuMovingTabAtom, "tab");
+    const field = page.getByPlaceholder("Move tab to tab group");
+    await expect.element(field).toBeVisible();
+
+    flushSync(() => {
+      store.set(commandMenuOpenAtom, false);
+    });
+    expect(field.elements()).toHaveLength(1);
+    await expect.element(field).not.toBeInTheDocument();
+  });
+
+  it("keeps its rows when what they are listed from changes", async () => {
+    const store = await renderMenu();
+    const row = page.getByText("New Tab Group");
+    await expect.element(row).toBeVisible();
+
+    flushSync(() => {
+      store.set(commandMenuOpenAtom, false);
+    });
+    flushSync(() => {
+      store.set(commandMenuAllTabsAtom, true);
+    });
+    expect(row.elements()).toHaveLength(1);
+  });
+});
+
+describe("Return", () => {
+  /** Several of the field's events, each drawn before the next, with no time for the rows to catch up. */
+  const inOneGo = (...events: ("Enter" | { type: string })[]) => {
+    const field = page.getByRole("combobox").element();
+    if (!(field instanceof HTMLInputElement)) {
+      throw new TypeError("the menu has no field");
+    }
+    for (const event of events) {
+      if (event === "Enter") {
+        flushSync(() => {
+          field.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              bubbles: true,
+              cancelable: true,
+              key: "Enter",
+            }),
+          );
+        });
+      } else {
+        // Past React's own setter, so it hears the change.
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(field, event.type);
+        flushSync(() => {
+          field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        });
+      }
+    }
+  };
+
+  it("pressed twice picks once, though the menu is still fading out", async () => {
+    opened.page.mockClear();
+    await renderMenu();
+    await userEvent.fill(page.getByRole("combobox"), "example.com");
+    await expect.element(page.getByText("Go to example.com")).toBeVisible();
+    inOneGo("Enter", "Enter");
+    await expect.poll(() => opened.page.mock.lastCall).toBeDefined();
+    // A second pick would run by here.
+    await afterNextPaint();
+    expect(opened.page).toHaveBeenCalledTimes(1);
+  });
+
+  it("is called off by typing on before the rows catch up", async () => {
+    opened.page.mockClear();
+    await renderMenu();
+    await expect.element(page.getByRole("combobox")).toHaveFocus();
+    inOneGo({ type: "example.com" }, "Enter", { type: "example.com/a" });
+    await expect.element(page.getByText("Go to example.com/a")).toBeVisible();
+    inOneGo({ type: "example.com" });
+    await expect
+      .element(page.getByText("Go to example.com", { exact: true }))
+      .toBeVisible();
+    // A Return still waiting would have run by here.
+    await afterNextPaint();
+    await afterNextPaint();
+    expect(opened.page).not.toHaveBeenCalled();
+  });
+});
+
 describe("going back from All Tabs", () => {
   const field = (name: string) => page.getByRole("combobox", { name });
 
@@ -191,10 +282,9 @@ describe("the row Return runs after a paste", () => {
       .element(page.getByRole("option", { selected: true }))
       .toMatchTextContent("example.org");
     await userEvent.keyboard("{Enter}");
-    expect(opened.page).toHaveBeenLastCalledWith(
-      "https://example.org/",
-      "here",
-    );
+    await expect
+      .poll(() => opened.page.mock.lastCall)
+      .toEqual(["https://example.org/", "here"]);
   });
 });
 
@@ -213,10 +303,9 @@ describe("a key held over the row picked", () => {
     await userEvent.keyboard("{Meta>}");
     await expect.element(picked).toMatchTextContent(/Open in New Tab$/);
     await userEvent.keyboard("{Enter}{/Meta}");
-    expect(opened.page).toHaveBeenLastCalledWith(
-      "https://example.org/",
-      "newTab",
-    );
+    await expect
+      .poll(() => opened.page.mock.lastCall)
+      .toEqual(["https://example.org/", "newTab"]);
   });
 
   it("opens one in a new window on Shift-Return", async () => {
@@ -226,10 +315,9 @@ describe("a key held over the row picked", () => {
     await userEvent.keyboard("{Shift>}");
     await expect.element(picked).toMatchTextContent(/Open in New Window$/);
     await userEvent.keyboard("{Enter}{/Shift}");
-    expect(opened.page).toHaveBeenLastCalledWith(
-      "https://example.org/",
-      "newWindow",
-    );
+    await expect
+      .poll(() => opened.page.mock.lastCall)
+      .toEqual(["https://example.org/", "newWindow"]);
   });
 
   it("says nothing over a command", async () => {
@@ -383,7 +471,6 @@ describe("the menu's list", () => {
       .toMatchTextContent("Keyboard Shortcuts");
     expect(top()).toBe(start.top);
     expect(height()).toBeLessThan(start.height);
-    expect(list.element().querySelector("[class*='border-t']")).toBeNull();
 
     await userEvent.fill(field, "");
     await expect.element(page.getByText("New Tab Group")).toBeVisible();

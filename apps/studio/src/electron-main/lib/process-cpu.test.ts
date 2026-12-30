@@ -1,4 +1,8 @@
+import { webContents, type WebContents } from "electron";
+import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
+
+import { guests } from "@/electron-main/browser-view/guest-registry";
 
 vi.mock("electron", () => ({
   app: { getAppMetrics: vi.fn(() => []) },
@@ -9,7 +13,8 @@ vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
 
-const { createCpuWatch, MAX_REPORTS } = await import("./process-cpu");
+const { createCpuWatch, describeProcess, MAX_REPORTS } =
+  await import("./process-cpu");
 
 const MINUTE = 60_000;
 
@@ -108,4 +113,21 @@ describe("createCpuWatch", () => {
       `"warn Sustained CPU: further reports suppressed until the next launch"`,
     );
   });
+});
+
+it("names a page's popup by its site, not as the app window", () => {
+  // The fields read here; a real `WebContents` needs Electron.
+  const popup = Object.assign(new EventEmitter(), {
+    getOSProcessId: () => 2,
+    getType: () => "window",
+    getURL: () => "https://shop.example/print",
+    id: 42,
+    isDestroyed: () => false,
+  }) as unknown as WebContents;
+  guests.track(popup, "popup");
+  vi.mocked(webContents.getAllWebContents).mockReturnValue([popup]);
+
+  expect(describeProcess({ cpu: 50, pid: 2, type: "Tab" })).toBe(
+    "browser tab renderer (shop.example)",
+  );
 });

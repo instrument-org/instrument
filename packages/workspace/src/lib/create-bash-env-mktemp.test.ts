@@ -8,8 +8,9 @@ import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * The agent's shell keeps scratch files where any program does: the system's
@@ -21,6 +22,7 @@ const sessionId = StoreId.newSessionId();
 let root: string;
 let systemTemp: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 /**
  * The variables the system's temp folder is read from: TMPDIR on macOS and
  * Linux, TEMP or TMP on Windows.
@@ -31,6 +33,7 @@ const savedTemp = new Map<string, string | undefined>();
 async function run(command: string, { chat = false } = {}) {
   const bash = await createBashEnv({
     role: chat ? "chat" : "task",
+    services,
     sessionId,
     chatId,
   });
@@ -45,15 +48,16 @@ beforeAll(async () => {
   systemTemp = path.join(root, "system-temp");
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
   await fs.mkdir(systemTemp);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Stands for the system's temp folder, which the tests otherwise leave
   // unmounted.
   for (const name of TEMP_VARIABLES) {
     savedTemp.set(name, process.env[name]);
     process.env[name] = systemTemp;
   }
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     tempFolders: [AbsolutePathSchema.parse(systemTemp)],
   });
 });

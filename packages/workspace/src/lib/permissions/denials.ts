@@ -1,6 +1,7 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { getCurrentDate } from "../get-current-date";
+import { composedPath } from "../host-path";
 import {
   type ChatDenial,
   readChatPermissions,
@@ -27,7 +28,11 @@ export async function setDenied(
 ): Promise<void> {
   await updateChatPermissions(chatId, (held) => {
     const others = held.denials.filter(
-      (denial) => !(denial.kind === kind && denial.target === target),
+      (denial) =>
+        !(
+          denial.kind === kind &&
+          composedPath(denial.target) === composedPath(target)
+        ),
     );
     return {
       ...held,

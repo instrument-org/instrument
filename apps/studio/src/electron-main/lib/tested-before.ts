@@ -1,15 +1,15 @@
-import {
-  localRecordsLayout,
-  parseRecordFileName,
-  TASKS_DIR_NAME,
-  upgradeLeftoversDir,
-} from "@instrument-org/workspace/electron";
+import { parseRecordFileName } from "@instrument-org/workspace/record-file-names";
+import { upgradeLeftoversDir } from "@instrument-org/workspace/upgrade";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
-import { hasLegacyTask } from "./workspaces";
+import {
+  hasLegacyTask,
+  localRecordsLayout,
+  TASKS_DIR_NAME,
+} from "@instrument-org/workspace/launch";
 
 /**
  * Whether a build is one only testers ran: a `-beta.` prerelease of 2.x, or

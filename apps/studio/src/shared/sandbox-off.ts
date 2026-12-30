@@ -9,14 +9,14 @@ export const SANDBOX_OFF_COPY = {
     notice:
       "You chose to run them without a sandbox on this computer, so they can reach any file you can.",
     settings:
-      "Programs the agent runs, like Python scripts, can reach any file you can. Instrument’s built-in tools still follow this list.",
-    title: "Programs the agent runs can reach all your files",
+      "Programs Instrument runs, like Python scripts, can reach any file you can. Instrument’s built-in tools still follow this list.",
+    title: "Programs Instrument runs can reach all your files",
   },
   refused: {
     notice:
-      "The agent can’t run programs like Python scripts until the sandbox works or you let them run without one.",
+      "Instrument can’t run programs like Python scripts until the sandbox works or you let them run without one.",
     settings:
-      "Until then, the agent can still read and write files with its own tools, but programs like Python scripts, git and its search commands won’t run.",
+      "Until then, Instrument can still read and write files with its own tools, but programs like Python scripts, git and its search commands won’t run.",
     title: "The sandbox isn’t working on this computer",
   },
 } as const;
@@ -28,7 +28,7 @@ export const SANDBOX_OFF_COPY = {
 export const WINDOWS_SANDBOX_OFF_COPY = {
   notice:
     "Instrument can’t use Windows’ sandbox on this computer, so programs like Python scripts can reach any file you can.",
-  title: "Programs the agent runs can reach all your files",
+  title: "Programs Instrument runs can reach all your files",
 } as const;
 
 /** What the person reads when web pages in the browser have no sandbox. */

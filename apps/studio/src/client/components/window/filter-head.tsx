@@ -10,7 +10,6 @@ import { CheckIcon } from "@phosphor-icons/react/Check";
 import { NotificationIcon } from "@phosphor-icons/react/Notification";
 import {
   OneLineIcon,
-  ThreeLinesIcon,
   TwoLinesIcon,
 } from "@/client/components/icons/row-density-icons";
 import { StarIcon } from "@phosphor-icons/react/Star";
@@ -51,12 +50,6 @@ const DENSITIES: {
   note: string;
 }[] = [
   {
-    icon: ThreeLinesIcon,
-    id: "three",
-    label: "Three lines",
-    note: "Title, preview, project and files",
-  },
-  {
     icon: TwoLinesIcon,
     id: "two",
     label: "Two lines",
@@ -67,7 +60,7 @@ const DENSITIES: {
 
 /**
  * The view button at the search's end, wearing the density the rows are
- * drawn at: under it the three densities and, for a list that has them, the
+ * drawn at: under it the densities and, for a list that has them, the
  * switch that puts a heading over each day. Both are kept for every window
  * on this computer.
  */
@@ -85,7 +78,7 @@ export function ViewButton({
   const [density, setDensity] = useAtom(densityAtom);
   const [groupByDay, setGroupByDay] = useAtom(groupByDayAtom);
   const Current =
-    DENSITIES.find((entry) => entry.id === density)?.icon ?? ThreeLinesIcon;
+    DENSITIES.find((entry) => entry.id === density)?.icon ?? TwoLinesIcon;
   return (
     <Popover>
       <ToolbarTooltip label="View options">

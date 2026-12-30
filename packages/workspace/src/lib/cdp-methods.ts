@@ -22,7 +22,8 @@
  * attached under a session of its own once the agent asks for the page's
  * frames, and its commands go through its tab's session the same way, to
  * the frame. Main refuses every command it overrides when it is sent to a
- * frame, since each of those answers for the whole tab.
+ * frame, since each of those answers for the whole tab, and so does the
+ * bridge a capture or print it answers (`answerCapture`).
  *
  * - `passthrough`: sent to the guest's debugger as it came.
  * - `wrapped`: sent to the debugger, with work around it (a gate, a held
@@ -221,7 +222,8 @@ export const CDP_METHODS = {
   },
   "Page.captureScreenshot": {
     main: "override",
-    why: "a viewport capture is served from the guest's surface (a covered window made to draw), and a clip beyond the viewport, an element's or the whole page's, goes to the debugger a viewport's worth at a time, joined into one image of at most 16384 pixels a side",
+    session: "override",
+    why: "the bridge answers a viewport capture by encoding the pixels main reads off the guest's surface (a covered window made to draw), and a clip beyond the viewport, an element's or the whole page's, by joining pieces the debugger takes a viewport's worth at a time, while main holds the page awake, into one image of at most 16384 pixels a side; main sends a clip on to the debugger with the agent's pointer hidden",
   },
   "Page.crash": {
     main: "refuse",
@@ -247,8 +249,8 @@ export const CDP_METHODS = {
     why: "agent-browser's back and forward; main takes it as the agent leaving the page, as for Page.navigate, so a page's beforeunload does not hold it up",
   },
   "Page.printToPDF": {
-    main: "override",
-    why: "printed through the guest's own printToPDF",
+    session: "override",
+    why: "printed through the guest's own printToPDF, which main calls for the bridge",
   },
   "Page.reload": {
     main: "override",
@@ -256,8 +258,7 @@ export const CDP_METHODS = {
   },
   "Page.removeScriptToEvaluateOnNewDocument": {},
   "Page.screencastFrameAck": {
-    main: "override",
-    why: "main drives the screencast itself, so there is nothing to acknowledge; the bridge does not count it as activity",
+    why: "answers a screencast's frames, and none starts here (`Page.startScreencast`)",
   },
   "Page.setBypassCSP": {
     session: "wrapped",
@@ -270,12 +271,11 @@ export const CDP_METHODS = {
     why: "a frozen tab stays frozen for the person, who shares it; only `tab keep`, which the agent-browser command refuses, sends it",
   },
   "Page.startScreencast": {
-    main: "override",
-    why: "a guest's debugger has no screencast; main captures frames on an interval and sends them as Page.screencastFrame",
+    main: "refuse",
+    why: "a guest's debugger has no screencast; only `record`, which the agent-browser command refuses, and the daemon's stream server, for a client nothing here is, send it",
   },
   "Page.stopScreencast": {
-    main: "override",
-    why: "stops main's own capture interval",
+    why: "ends a screencast, and none starts here (`Page.startScreencast`)",
   },
   "Preload.disable": {},
   "Preload.enable": {},
@@ -318,7 +318,7 @@ export const CDP_METHODS = {
   },
   "Target.createBrowserContext": {
     task: "override",
-    why: "Electron has no browser contexts; a synthetic id lets agent-browser's recording go on",
+    why: "Electron has no browser contexts, so the id is synthetic; only `window new` and `poppy join`, which the agent-browser command refuses, send it",
   },
   "Target.createTarget": {
     task: "override",
@@ -333,8 +333,8 @@ export const CDP_METHODS = {
     why: "Electron has no browser contexts",
   },
   "Target.getTargetInfo": {
-    task: "override",
-    why: `${TARGET_TREE}; asked for the tab a session is on or one it names, as recording starts`,
+    task: "refuse",
+    why: "the task endpoint refuses a Target command it does not answer itself; only `record`, which the agent-browser command refuses, sends it",
   },
   "Target.getTargets": {
     task: "override",

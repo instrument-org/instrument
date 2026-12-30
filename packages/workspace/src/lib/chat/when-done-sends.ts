@@ -1,12 +1,12 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type WhenDoneSend } from "./when-done";
 
-function liveSessions(workspaceRef: WorkspaceActorRef, chatId: ChatId) {
-  return (
-    workspaceRef.getSnapshot().context.sessionRefsByChatId.get(chatId) ?? []
-  ).filter((ref) => ref.getSnapshot().status === "active");
+function liveSessions(workspace: Workspace, chatId: ChatId) {
+  return (workspace.sessionRefsByChatId.get(chatId) ?? []).filter(
+    (ref) => ref.getSnapshot().status === "active",
+  );
 }
 
 /**
@@ -18,14 +18,14 @@ export function waitForTurnEnd({
   chatId,
   send,
   sessionId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   send: WhenDoneSend;
   sessionId: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): boolean {
-  const sessionRef = liveSessions(workspaceRef, chatId).find(
+  const sessionRef = liveSessions(workspace, chatId).find(
     (ref) => ref.getSnapshot().context.sessionId === sessionId,
   );
   if (sessionRef === undefined) {
@@ -46,14 +46,14 @@ export function takeWhenDone({
   chatId,
   ids,
   sessionId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   ids?: readonly string[];
   sessionId?: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): WhenDoneSend[] {
-  return liveSessions(workspaceRef, chatId).flatMap((sessionRef) => {
+  return liveSessions(workspace, chatId).flatMap((sessionRef) => {
     const { context } = sessionRef.getSnapshot();
     if (sessionId !== undefined && context.sessionId !== sessionId) {
       return [];
@@ -80,14 +80,14 @@ export function editWhenDone({
   chatId,
   id,
   prompt,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   id: string;
   prompt: string;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): undefined | WhenDoneSend {
-  for (const sessionRef of liveSessions(workspaceRef, chatId)) {
+  for (const sessionRef of liveSessions(workspace, chatId)) {
     const send = sessionRef
       .getSnapshot()
       .context.whenDone.find((each) => each.id === id);
@@ -100,18 +100,53 @@ export function editWhenDone({
 }
 
 /**
+ * Stop and send on a queued message: the step in flight stops, and
+ * everything the session has waiting goes to the agent as its next turn.
+ * Says whether it did: not once the agent has the message, or is writing it
+ * into its turn or starting one on it, which a stop would only cut off.
+ */
+export function stopAndSendQueued({
+  chatId,
+  messageId,
+  workspace,
+}: {
+  chatId: ChatId;
+  messageId: StoreId.Message;
+  workspace: Workspace;
+}): boolean {
+  const isIt = (message: { id: StoreId.Message }) => message.id === messageId;
+  const sessionRef = liveSessions(workspace, chatId).find((ref) =>
+    ref.getSnapshot().context.queuedMessages.some(isIt),
+  );
+  const session = sessionRef?.getSnapshot();
+  if (sessionRef === undefined || !session?.matches("Agent")) {
+    return false;
+  }
+  const agent = session.context.agentRef?.getSnapshot();
+  if (
+    agent?.status === "active" &&
+    agent.matches("SavingSteeringMessages") &&
+    agent.context.steeringMessages.some(isIt)
+  ) {
+    return false;
+  }
+  sessionRef.send({ reason: "superseded", type: "stop" });
+  return true;
+}
+
+/**
  * Stop and Send on a message waiting for the turn to end: the step in
  * flight stops, and everything waiting goes to the agent together as its
  * next turn, as a newer message superseding the reply would.
  */
 export function stopAndSendWhenDone({
   chatId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  workspace: Workspace;
 }): boolean {
-  const sessionRef = liveSessions(workspaceRef, chatId).find(
+  const sessionRef = liveSessions(workspace, chatId).find(
     (ref) => ref.getSnapshot().context.whenDone.length > 0,
   );
   sessionRef?.send({ reason: "superseded", type: "stop" });

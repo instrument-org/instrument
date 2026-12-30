@@ -4,12 +4,12 @@ import path from "node:path";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { NO_PURGES, type Purges, purgesOf, readPurges } from "../purged-chats";
 import { parseRecordFileName } from "../records/file-names";
-import { type localRecordsLayout } from "./local-layout";
+import { copyDirs, type localRecordsLayout } from "./local-layout";
 
 /**
  * The chats some computer purged (`purged-chats.ts`), as the copier treats
  * them. Whether a copy of one here holds something no purge had read takes
- * folding it, which main does, so each is held until main has said: its files
+ * folding it, which the workspace does, so each is held until it has said: its files
  * are taken in, and it is neither placed, sent, nor moved aside where the
  * workspace folder no longer lists it, since the purge that took it out of
  * there says nothing of this copy. One that stays is sent whole and kept
@@ -20,18 +20,18 @@ export class HeldChats {
   #purges: Purges = NO_PURGES;
   /** What was last said of each chat to judge: its files here, and its purges. */
   readonly #said = new Map<string, string>();
-  /** The chats main said stay, each with the purges it said so by. */
+  /** The chats the workspace said stay, each with the purges it said so by. */
   readonly #staying = new Map<string, string>();
   readonly #devicesDir: string;
 
   constructor(
     local: Pick<
       ReturnType<typeof localRecordsLayout>,
-      "arrivingDir" | "chatsDir" | "devicesDir" | "removedDir"
+      "devicesDir" | keyof Parameters<typeof copyDirs>[0]
     >,
   ) {
     this.#devicesDir = local.devicesDir;
-    this.#dirs = [local.chatsDir, local.arrivingDir, local.removedDir];
+    this.#dirs = copyDirs(local);
   }
 
   isHeld(chat: string): boolean {
@@ -53,7 +53,7 @@ export class HeldChats {
   }
 
   /**
-   * The chats held that have a copy here for main to judge: those with a
+   * The chats held that have a copy here for the workspace to judge: those with a
    * file or a purge they did not have when last named here, or `every` one.
    */
   async toJudge({ every = false } = {}): Promise<string[]> {
@@ -79,7 +79,7 @@ export class HeldChats {
     return named;
   }
 
-  /** Takes main's answer, and answers whether the chat has just come to stay. */
+  /** Takes the workspace's answer, and answers whether the chat has just come to stay. */
   judged(chat: string, stays: boolean): boolean {
     const purges = this.#purgesOf(chat);
     if (!stays || purges === undefined) {

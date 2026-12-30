@@ -16,18 +16,10 @@ import {
   focusWaitingWindow,
   receiveAppOpen,
 } from "@/electron-main/auth/website-wait";
-import {
-  appMark,
-  appName,
-  appsReady,
-  directoryMark,
-  receiveAppCallback,
-} from "@/electron-main/lib/apps";
+import { directoryMark, serviceMark } from "@/electron-main/auth/service-mark";
+import { receiveSignIn } from "@/electron-main/auth/sign-in-pages";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
-import {
-  chatGPTSignInOpensIn,
-  receiveChatGPTCallback,
-} from "@/electron-main/lib/chatgpt-account";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { receiveOpenRouterCallback } from "@/electron-main/lib/openrouter-connect";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import { serve } from "@hono/node-server";
@@ -242,21 +234,19 @@ export function createAuthCallbackApp() {
   // the window's own browser, so this renders where the user is looking
   // rather than pulling focus.
   get(AUTH_CALLBACK_PATHS.app, async (c) => {
-    const result = await receiveAppCallback(new URL(c.req.url).searchParams);
-    if (result.outcome === "expired") {
+    const page = await receiveSignIn(new URL(c.req.url).searchParams);
+    if (page.kind === "expired") {
       return c.html(renderAuthPage({ kind: "expired" }), 400);
     }
-    const readable = appsReady();
-    const name = readable ? await appName(result.slug) : result.slug;
-    const mark = readable ? await appMark(result.slug) : undefined;
-    const service = { mark, name };
-    switch (result.outcome) {
+    const { name } = page.service;
+    const service = { mark: await serviceMark(page.service), name };
+    switch (page.kind) {
       case "connected": {
         // Either way the tab gets a page that says what happened. The window
         // takes itself back to the app's page when the sign-in it waited on
         // lands; one that ran in the user's own browser also brings the
         // window to the front, so that way back is already taken.
-        if (result.opensIn !== "app") {
+        if (page.opensIn !== "app") {
           focusAppWindow();
         }
         return c.html(renderAuthPage({ kind: "connected", service }));
@@ -277,11 +267,11 @@ export function createAuthCallbackApp() {
         );
       }
       case "failed": {
-        const page = failed(new Error(`App sign-in failed: ${result.error}`), {
+        const html = failed(new Error(`App sign-in failed: ${page.error}`), {
           connecting: name,
         });
         focusAppWindow();
-        return c.html(page, 400);
+        return c.html(html, 400);
       }
     }
   });
@@ -290,29 +280,35 @@ export function createAuthCallbackApp() {
   // renders, so it says whether the plan is ready, and the window comes back
   // to the front because the browser it ran in is the user's own.
   get(AUTH_CALLBACK_PATHS.chatgpt, async (c) => {
-    const params = new URL(c.req.url).searchParams;
-    const finished = receiveChatGPTCallback(params);
+    const query = new URL(c.req.url).search;
+    const finished = await hostClient()
+      .internal.accounts.chatGPTCallback({ query })
+      .catch((error: unknown) => ({
+        error: error instanceof Error ? error.message : String(error),
+        inApp: false,
+      }));
     if (!finished) {
       return c.html(renderAuthPage({ kind: "expired" }), 400);
     }
     const chatGPT = { mark: OPENAI_MARK, name: "ChatGPT" };
     // In a tab of the app's own there is no window to come back to, and the
     // bar over the tab has the way on.
-    const inApp = chatGPTSignInOpensIn() === "app";
-    const failedPage = (error: Error) =>
-      failed(error, { connecting: chatGPT.name, inApp });
-    const status = await finished.then(
-      (value) => ({ value }),
-      (error: unknown) =>
-        failedPage(new Error("ChatGPT sign-in failed", { cause: error })),
-    );
+    const { inApp } = finished;
     if (!inApp) {
       focusAppWindow();
     }
-    if (!("value" in status)) {
-      return c.html(status, 400);
+    if (!("result" in finished)) {
+      return c.html(
+        failed(
+          new Error("ChatGPT sign-in failed", {
+            cause: new Error(finished.error),
+          }),
+          { connecting: chatGPT.name, inApp },
+        ),
+        400,
+      );
     }
-    const { account, outcome } = status.value;
+    const { account, outcome } = finished.result;
     switch (outcome) {
       case "canceled": {
         // A newer sign-in took this one's place, or it was given up in the app.

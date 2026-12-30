@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -14,33 +13,33 @@ import {
 } from "../background-processes";
 import { workDir } from "../work-dir";
 import { reapWorkDir, reapWorkDirs, startWorkDirReap } from "./work-dir-reap";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /** Chats with a session running, and chats being trashed. */
 const running = new Set<ChatId>();
 const trashing: ChatId[] = [];
 
-// The workspace machine is more than a test builds; this stands in for the
-// one part the reap reads, its snapshot of which chats run a session and
-// which are being trashed, so it is a different type than the one it is
-// passed as.
-const workspaceRef = {
-  getSnapshot: () => ({
-    context: {
-      chatsBeingTrashed: trashing,
-      sessionRefsByChatId: new Map(
+// The workspace is more than a test builds; this stands in for the one
+// part the reap reads, which chats run a session and which are being
+// trashed, read again at each use.
+const workspace = recordingWorkspace({
+  state: {
+    chatsBeingTrashed: trashing,
+    get sessionRefsByChatId() {
+      return new Map(
         [...running].map((chatId) => [
           chatId,
           [{ getSnapshot: () => ({ status: "active" }) }],
         ]),
-      ),
+      );
     },
-  }),
-} as unknown as WorkspaceActorRef;
+  },
+});
 
 const sessions: StoreId.Session[] = [];
 
 beforeAll(() => {
-  startWorkDirReap(workspaceRef);
+  startWorkDirReap(workspace);
 });
 
 afterEach(async () => {
@@ -82,17 +81,17 @@ describe("reapWorkDir", () => {
     ["a folder holding a folder", false, { "job/.keep": "" }],
   ])("%s, removed: %s", async (_name, removed, entries) => {
     const { chatId, dir } = await chatWith(entries);
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(removed);
+    expect(reapWorkDir(chatId, workspace)).toBe(removed);
     expect(fs.existsSync(dir)).toBe(!removed);
   });
 
   it("keeps an empty folder while a session of the chat runs, a task's included", async () => {
     const { chatId, dir } = await chatWith();
     running.add(chatId);
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(false);
+    expect(reapWorkDir(chatId, workspace)).toBe(false);
     expect(fs.existsSync(dir)).toBe(true);
     running.delete(chatId);
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(true);
+    expect(reapWorkDir(chatId, workspace)).toBe(true);
   });
 
   it("keeps an empty folder while a command the chat left running is still going", async () => {
@@ -112,23 +111,23 @@ describe("reapWorkDir", () => {
     // Its log folder, so the folder is as empty as one whose log could not
     // be opened.
     fs.rmSync(path.join(dir, ".tool-output"), { force: true, recursive: true });
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(false);
+    expect(reapWorkDir(chatId, workspace)).toBe(false);
     expect(fs.existsSync(dir)).toBe(true);
     finish({ exitCode: 0, output: "" });
-    await expect.poll(() => reapWorkDir(chatId, workspaceRef)).toBe(true);
+    await expect.poll(() => reapWorkDir(chatId, workspace)).toBe(true);
   });
 
   it("leaves a chat being trashed to the trash", async () => {
     const { chatId, dir } = await chatWith();
     trashing.push(chatId);
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(false);
+    expect(reapWorkDir(chatId, workspace)).toBe(false);
     expect(fs.existsSync(dir)).toBe(true);
   });
 
   it("does nothing for a chat whose folder is not there", async () => {
     const { chatId, dir } = await chatWith();
     fs.rmdirSync(dir);
-    expect(reapWorkDir(chatId, workspaceRef)).toBe(false);
+    expect(reapWorkDir(chatId, workspace)).toBe(false);
   });
 });
 
@@ -138,7 +137,7 @@ describe("reapWorkDirs", () => {
     const kept = await chatWith({ "notes.md": "x" });
     const busy = await chatWith();
     running.add(busy.chatId);
-    reapWorkDirs(workspaceRef);
+    reapWorkDirs(workspace);
     expect(fs.existsSync(empty.dir)).toBe(false);
     expect(fs.existsSync(kept.dir)).toBe(true);
     expect(fs.existsSync(busy.dir)).toBe(true);

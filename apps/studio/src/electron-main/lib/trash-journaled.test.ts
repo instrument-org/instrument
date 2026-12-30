@@ -1,13 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { FINDER_DELETE } from "./finder-trash";
 import { TrashNoPermissionError } from "./mac-native";
-import { trashAndLocate } from "./trash-journaled";
+import { trashAndLocate, trashJournaled } from "./trash-journaled";
 
 // What the Mac's Trash calls and Finder answer, which a test sets.
 const mac = vi.hoisted(() => ({
@@ -24,6 +24,10 @@ vi.mock(import("./finder-trash"), async (importOriginal) => ({
   ...(await importOriginal()),
   trashWithFinder: (at: string) => mac.finder(at),
 }));
+const logged = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock(import("./electron-logger"), () => ({
+  createScopedLogger: () => logged as never,
+}));
 vi.mock(import("electron"), () => ({
   shell: { trashItem: vi.fn() } as never,
 }));
@@ -35,6 +39,7 @@ describe("trashAndLocate", () => {
     mac.native.mockReset();
     mac.recycle.mockReset();
     mac.finder.mockReset();
+    logged.warn.mockReset();
   });
 
   it("recycles through NSWorkspace when the Mac's own call refuses for want of permission, and answers where it landed", async () => {
@@ -88,20 +93,53 @@ describe("trashAndLocate", () => {
     expect(mac.finder).not.toHaveBeenCalled();
   });
 
-  it("throws the first refusal when NSWorkspace and Finder refuse too", async () => {
+  it("throws the first refusal when NSWorkspace and Finder refuse too, and logs both of theirs", async () => {
     mac.native.mockRejectedValue(
       new TrashNoPermissionError("couldn’t be moved to the trash"),
     );
-    mac.recycle.mockRejectedValue(
-      new Error("You do not have permission to move the file to the trash."),
+    const recycleError = new Error(
+      "You do not have permission to move the file to the trash.",
     );
-    mac.finder.mockRejectedValue(
-      new Error("Not authorized to send Apple events to Finder. (-1743)"),
+    const finderError = new Error(
+      "Not authorized to send Apple events to Finder. (-1743)",
     );
+    mac.recycle.mockRejectedValue(recycleError);
+    mac.finder.mockRejectedValue(finderError);
 
     await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
       "couldn’t be moved to the trash",
     );
+    expect(logged.warn.mock.calls.map(([, error]: unknown[]) => error)).toEqual(
+      [recycleError, finderError],
+    );
+  });
+});
+
+describe("Finder's delete script", () => {
+  // It compiles with a variable of this name, then fails with -1728 when run.
+  it("has no variable named as a property of Finder's", () => {
+    expect(FINDER_DELETE).not.toMatch(/\btarget\b/);
+  });
+});
+
+describe("trashJournaled", () => {
+  it("answers no way back where nobody says where a thing went", async () => {
+    // Its Trash is looked in too, which is an empty home's here.
+    const home = mkdtempSync(path.join(os.tmpdir(), "trash-journaled-"));
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      rmSync(home, { force: true, recursive: true });
+    });
+    const file = path.join(home, "a.md");
+    writeFileSync(file, "milk");
+    mac.native.mockImplementation((at) => {
+      rmSync(at);
+      return Promise.resolve(null);
+    });
+
+    expect(await trashJournaled(file, { onlyById: true })).toBeNull();
   });
 });
 

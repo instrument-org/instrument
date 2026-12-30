@@ -1,9 +1,7 @@
 import type { WebContents } from "electron";
 
-import {
-  isDrivenByWorkingAgent,
-  isPageWork,
-} from "@instrument-org/workspace/electron";
+import { isPageWork } from "@instrument-org/workspace/browser";
+import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { noop } from "radashi";
@@ -67,6 +65,8 @@ type Queued = { act: Act; done: () => void };
 type PointerState = {
   /** Where the agent last moved, pressed, released or scrolled, for a document the tab loads next. */
   at: Point | undefined;
+  /** How many captures want the page without it; a document given the pointer meanwhile gets it hidden. */
+  hides: number;
   /** Whether the pointer is showing: from an agent's first command in the tab until no agent at work drives it. */
   present: boolean;
   /** What is still to go to the page, oldest first; a move replaces a move waiting before it. */
@@ -85,6 +85,7 @@ function stateOf(entry: BrowserEntry): PointerState {
   if (!state) {
     state = {
       at: undefined,
+      hides: 0,
       present: false,
       queue: [],
       sending: false,
@@ -258,17 +259,13 @@ function arrive(entry: BrowserEntry, state: PointerState) {
   state.present = true;
   clearInterval(state.watch);
   state.watch = setInterval(() => {
-    void stillDriven(entry, state);
+    checkStillDriven(entry, state);
   }, PRESENCE_CHECK_MS);
 }
 
-async function stillDriven(entry: BrowserEntry, state: PointerState) {
+function checkStillDriven(entry: BrowserEntry, state: PointerState) {
   const wc = entry.webContents;
-  const driven =
-    !!wc &&
-    !wc.isDestroyed() &&
-    // A tab whose drivers cannot be read keeps its pointer until they can.
-    (await isDrivenByWorkingAgent(entry.targetId).catch(() => true));
+  const driven = !!wc && !wc.isDestroyed() && isAgentAtWorkIn(entry.targetId);
   if (driven && state.present && pointerSizeIn(entry, wc) !== state.size) {
     // The page's zoom or the app's changed under a pointer at rest, which no
     // act of the agent's would resize until its next.
@@ -311,16 +308,32 @@ export async function withoutAgentPointer<T>(
   entry: BrowserEntry,
   take: () => Promise<T>,
 ): Promise<T> {
-  const state = pointers.get(entry);
-  if (!state?.present) {
-    return await take();
-  }
-  await send(entry, state, { kind: "hide" });
+  const unhide = await hideAgentPointer(entry);
   try {
     return await take();
   } finally {
-    void send(entry, state, { kind: "unhide" });
+    unhide();
   }
+}
+
+/**
+ * Hides the pointer, for a capture taken over several commands
+ * (`holdCapture`), resolving once the page has; answers what shows it again.
+ */
+export async function hideAgentPointer(
+  entry: BrowserEntry,
+): Promise<() => void> {
+  const state = stateOf(entry);
+  state.hides += 1;
+  if (state.present) {
+    await send(entry, state, { kind: "hide" });
+  }
+  return () => {
+    state.hides -= 1;
+    if (state.hides === 0 && state.present) {
+      void send(entry, state, { kind: "unhide" });
+    }
+  };
 }
 
 /** Queues an act for the page; resolves once the page has done it, or given up on. */
@@ -356,7 +369,7 @@ async function drain(entry: BrowserEntry, state: PointerState) {
       const wc = entry.webContents;
       if (wc && !wc.isDestroyed()) {
         state.size = pointerSizeIn(entry, wc);
-        await applyInPage(wc, next.act, state.size);
+        await applyInPage(wc, next.act, state.size, state.hides > 0);
       }
       next.done();
     }
@@ -393,11 +406,12 @@ function pointerSizeIn(entry: BrowserEntry, wc: WebContents): number {
   });
 }
 
-/** Applies an act in the page at a pointer size, installing the pointer first in a document that has none. */
+/** Applies an act in the page at a pointer size, installing the pointer first in a document that has none, `hidden` while a capture wants the page without it. */
 async function applyInPage(
   wc: WebContents,
   act: Act,
   size: number,
+  hidden: boolean,
 ): Promise<void> {
   const payload = `${JSON.stringify(act)}, ${size}`;
   const timeoutMs = act.kind === "move" ? GLIDE_WAIT_MS : PAGE_TIMEOUT_MS;
@@ -416,7 +430,7 @@ async function applyInPage(
   ) {
     await runInPage(
       wc,
-      `(${POINTER_SOURCE})(${JSON.stringify(POINTER_CONFIG)}).apply(${payload})`,
+      `(${POINTER_SOURCE})(${JSON.stringify({ ...POINTER_CONFIG, hidden })}).apply(${payload})`,
       timeoutMs,
     );
   }
@@ -455,8 +469,6 @@ async function runInPage(
 const POINTER_CONFIG = {
   /** The brand teal of the app, so the pointer reads as the app's agent rather than the page's own cursor. */
   color: "#0e7869",
-  /** The light that crosses it, a paler `--shimmer-glint` of the chat's working line. */
-  glint: "#a5ffe2",
 };
 
 // Runs in the page's document, in the pointer's own world, once per document:
@@ -468,7 +480,6 @@ const POINTER_CONFIG = {
 // `content`, so the page's find-in-page and `window.find` never match them.
 const POINTER_SOURCE = String.raw`function (config) {
   const COLOR = config.color;
-  const GLINT = config.glint;
   const SVG = "http://www.w3.org/2000/svg";
   // Where the dart's tip is in its box; the tag sits in its notch.
   const TIP = 2.78;
@@ -477,7 +488,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   // How long a key's name stays on the tag after the press.
   const KEY_NAME_MS = 1400;
   // How long after an act the dart starts to idle: exactly still until then,
-  // so the act lands on its point, then floating with light crossing it.
+  // so the act lands on its point, then floating.
   const IDLE_AFTER_MS = 550;
   // The float: the dart sways, bobs and tilts on one slow loop, easing in, and
   // back to its point by the time the shortest glide lands. Lengths are in the
@@ -490,11 +501,6 @@ const POINTER_SOURCE = String.raw`function (config) {
   const FLOAT_IN_MS = 800;
   const FLOAT_OUT_MS = 140;
   const FLOAT_FRAME_MS = 100;
-  // The glint: a band of light crosses the dart, as it crosses the chat's
-  // working line, once each GLINT_MS, in as many steps as draw it at 30 fps.
-  const GLINT_MS = 1700;
-  const GLINT_PASS = 0.72;
-  const GLINT_STEPS = 36;
   // A glide shorter than this goes straight, upright and stops where it lands;
   // a longer one swoops, leans and overshoots. In the pointer's px.
   const SHORT_HOP = 320;
@@ -541,7 +547,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     "pointer-events": "none",
     "z-index": "2147483647",
     display: "block",
-    visibility: "visible",
+    visibility: config.hidden ? "hidden" : "visible",
   }, "important");
   const root = host.attachShadow({ mode: "closed" });
   let say = (element, words) => {
@@ -629,31 +635,6 @@ const POINTER_SOURCE = String.raw`function (config) {
   dart.setAttribute("stroke-width", "1.5");
   dart.setAttribute("stroke-linejoin", "round");
   svg.append(dart);
-  // The glint: a bar of light at 45 degrees, cut to the dart, with the dart's
-  // outline over it so the bar stays inside the white edge.
-  const part = (name, attributes, ...children) => {
-    const element = document.createElementNS(SVG, name);
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-    element.append(...children);
-    return element;
-  };
-  const DART = dart.getAttribute("d");
-  const bar = part("rect", { x: "-7", y: "-14", width: "14", height: "54", fill: "url(#glint)" });
-  const glint = part(
-    "g",
-    { opacity: "0" },
-    part(
-      "linearGradient",
-      { id: "glint" },
-      part("stop", { offset: "0", "stop-color": GLINT, "stop-opacity": "0" }),
-      part("stop", { offset: "0.5", "stop-color": GLINT }),
-      part("stop", { offset: "1", "stop-color": GLINT, "stop-opacity": "0" }),
-    ),
-    part("clipPath", { id: "dart" }, part("path", { d: DART })),
-    part("g", { "clip-path": "url(#dart)" }, part("g", { transform: "rotate(45 13 13)" }, bar)),
-    part("path", { d: DART, fill: "none", stroke: "white", "stroke-width": "1.5", "stroke-linejoin": "round" }),
-  );
-  svg.append(glint);
   pose.append(svg);
   // Every inherited property is set, since the shadow tree inherits the
   // page's text styles through the host.
@@ -706,9 +687,8 @@ const POINTER_SOURCE = String.raw`function (config) {
     nudgeV: 0,
     raf: 0,
     last: 0,
-    // The wait before the dart idles, and the glint and float once they run.
+    // The wait before the dart idles, and the float once it runs.
     rest: 0,
-    glint: null,
     floats: [],
     caretOn: false,
     caretUntil: 0,
@@ -800,28 +780,14 @@ const POINTER_SOURCE = String.raw`function (config) {
   const stopIdle = () => {
     clearTimeout(s.rest);
     stopFloat();
-    glint.setAttribute("opacity", "0");
-    if (s.glint) {
-      s.glint.cancel();
-      s.glint = null;
-    }
   };
-  // The dart is still from here, and idles if nothing follows. The float and
-  // the glint are animations, so an idle pointer runs no script.
+  // The dart is still from here, and idles if nothing follows. The float is
+  // an animation, so an idle pointer runs no script.
   const rest = () => {
     stopIdle();
     s.rest = setTimeout(() => {
       if (!s.shown || s.pressed || s.flight || s.caretOn || still()) return;
       startFloat();
-      glint.setAttribute("opacity", "1");
-      s.glint = bar.animate(
-        [
-          { transform: "translateX(-8px)", easing: "steps(" + GLINT_STEPS + ")" },
-          { transform: "translateX(34px)", offset: GLINT_PASS },
-          { transform: "translateX(34px)" },
-        ],
-        { duration: GLINT_MS, iterations: Infinity },
-      );
     }, IDLE_AFTER_MS);
   };
 
@@ -939,7 +905,7 @@ const POINTER_SOURCE = String.raw`function (config) {
         resolve();
         return;
       }
-      const dur = clamp(80 + 70 * Math.log2(far / 24 + 1), 140, 380);
+      const dur = clamp(40 + 35 * Math.log2(far / 24 + 1), 70, 190);
       s.side = -s.side;
       const nx = -dy / d;
       const ny = dx / d;

@@ -1,19 +1,33 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
+import { copyByMain, pasteLent } from "@/tests/copy-by-main";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
 import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { type DraftStageRequest } from "@/shared/drafts";
 import {
   draftOfTab,
   isHomeTab,
   selectedTabIn,
 } from "@/shared/window/tab-model";
+import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+
+const { stage } = vi.hoisted(() => ({
+  stage:
+    vi.fn<
+      (request: DraftStageRequest) => Promise<{ path: string; size: number }>
+    >(),
+}));
+vi.mock("@/client/drafts/store", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  stageIntoDraft: stage,
+}));
 
 function tabUp() {
   const store = getDefaultStore();
@@ -122,4 +136,45 @@ it("empties a new tab's box when its draft is deleted elsewhere, and its next wo
   await expect.poll(() => isHomeTab(tabUp()!)).toBe(true);
   await typed("Flights");
   expect(boxDraft()).not.toBe(made);
+});
+
+it("keeps a new tab's only thing, a file still being copied, as another tab group is opened and left", async () => {
+  const main = copyByMain();
+  stage.mockImplementation(main.stage);
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  pasteLent(page.getByRole("textbox").element(), "clip.mov");
+  await settled();
+  const made = boxDraft();
+  expect(made).toBeDefined();
+  runWindowCommand("nextChat");
+  await settled();
+  expect(boxDraft()).not.toBe(made);
+  runWindowCommand("previousChat");
+  await settled();
+  expect(boxDraft()).toBe(made);
+  const chips = () => page.getByLabelText("Remove clip.mov").elements().length;
+  expect(chips()).toBe(1);
+  main.land();
+  await settled();
+  expect(chips()).toBe(1);
+});
+
+it("keeps the draft of a new tab closed while its only file is copied", async () => {
+  stage.mockImplementation(copyByMain().stage);
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  pasteLent(page.getByRole("textbox").element(), "clip.mov");
+  await settled();
+  const made = boxDraft();
+  runWindowCommand("closeTab");
+  await settled();
+  expect(boxDraft()).not.toBe(made);
+  expect(
+    getDefaultStore()
+      .get(draftsAtom)
+      .filter((draft) => draft.id === made),
+  ).toHaveLength(1);
 });

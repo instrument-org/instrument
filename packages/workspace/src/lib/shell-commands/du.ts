@@ -1,11 +1,10 @@
 import { defineCommand } from "just-bash";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import fs from "node:fs/promises";
 import nodePath from "node:path";
 import { Worker } from "node:worker_threads";
 
-import { hostPathWithin, realHostPath } from "../host-path";
-import { relativeWithin } from "../path-containment";
+import { hostPathWithin, realHostPath, shellPathWithin } from "../host-path";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { reachOf } from "../permissions/rules";
 import { macosGuardedHomeFolders } from "../permissions/macos";
@@ -24,7 +23,7 @@ import {
 
 const DU_COMMAND = {
   description:
-    "Estimate disk usage of files and directories (-s, -h, -a, -c, -d N, -k, -m, -b, --apparent-size). Runs off the app's main thread, so it is safe over a large folder.",
+    "Estimate disk usage of files and directories (-s, -h, -a, -c, -d N, -k, -m, -b, --apparent-size). Safe over a large folder.",
   name: "du",
 } as const;
 
@@ -95,13 +94,7 @@ export function walkBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
       ),
     );
   return {
-    closed: [
-      ...own.closed,
-      ...[...own.deleted].flatMap(([folder, chats]) =>
-        chats.map((chat) => nodePath.join(folder, chat)),
-      ),
-      ...named,
-    ],
+    closed: [...own.closed, ...named],
     // Stepped over on the way down, whatever the rules say: a rule allowing
     // one says the person let the agent in, not that macOS let the app in,
     // and a walk that crosses into one unasked puts macOS's prompt up. One
@@ -123,18 +116,19 @@ export function walkBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
  * `du`, walked in a worker thread against the real directories behind the
  * sandbox's mounts.
  *
- * just-bash's own `du` walks the virtual filesystem on the Electron main thread,
- * where every entry is a blocking `realpathSync` and `lstatSync` in front of
- * the read: over an attached home folder it spends the whole traversal budget
- * in about half a minute and prints nothing. A folder's size is a question the
- * agent is asked in plain words and has no other command for, so a slow `du`
- * is a question it cannot answer.
+ * just-bash's own `du` walks the virtual filesystem on the interpreter's
+ * thread, where every entry is a blocking `realpathSync` and `lstatSync` in
+ * front of the read: over an attached home folder it spends the whole
+ * traversal budget in about half a minute and prints nothing. A folder's size
+ * is a question the agent is asked in plain words and has no other command
+ * for, so a slow `du` is a question it cannot answer.
  *
- * Here the walk runs in a worker with synchronous filesystem calls, so the main
- * thread only receives the finished text, and no traversal budget applies: a
- * long walk costs time rather than the window, and outlives `yieldMs` the way
- * any long command does. Output follows GNU `du`: disk usage in 1024-byte units
- * unless `--apparent-size` or `-b` asks for the bytes files and links hold, children before parents,
+ * Here the walk runs in a worker with synchronous filesystem calls, so the
+ * interpreter's thread only receives the finished text, and no traversal
+ * budget applies: a long walk costs time rather than every other chat's
+ * commands, and outlives `yieldMs` the way any long command does. Output
+ * follows GNU `du`: disk usage in 1024-byte units unless `--apparent-size`
+ * or `-b` asks for the bytes files and links hold, children before parents,
  * `-h` rounding up. Windows reports no block counts, so there each file's size
  * is rounded up to a 4 KiB cluster.
  *
@@ -402,7 +396,7 @@ function resolveOperand(
   // Its mounts are listed as its children when they sit directly inside it;
   // anything deeper is left to just-bash, which knows the whole tree.
   const inside = [layout.chat, ...otherFolders(layout), ...layout.temp].filter(
-    (mount) => relativeWithin(path, mount.shellRoot) !== null,
+    (mount) => shellPathWithin(path, mount.shellRoot) !== null,
   );
   // A folder outside every mount that holds none is measured on the disk,
   // as the shell reads it there, where the rules allow reading it.
@@ -414,7 +408,7 @@ function resolveOperand(
     return { display, hostPath: whereItIs(hostPathOf(path)), kind: "path" };
   }
   const direct = inside.filter((mount) => {
-    const relative = relativeWithin(path, mount.shellRoot);
+    const relative = shellPathWithin(path, mount.shellRoot);
     return relative !== null && /^\/[^/]+$/.test(relative);
   });
   if (direct.length === 0 || direct.length !== inside.length) {
@@ -441,13 +435,25 @@ function resolveOperand(
 /**
  * A path as the walk spells it, where the folder holding it really is, so
  * what it walks below compares with the app's own data as the rules do. The
- * path itself is not followed: `du` measures a link as a link.
+ * path itself is not followed: `du` measures a link as a link. One that is no
+ * link is resolved whole, since its own name can be a Windows short name.
  */
 function whereItIs(hostPath: string): string {
+  if (process.platform === "win32" && !isLink(hostPath)) {
+    return realHostPath(hostPath);
+  }
   return nodePath.join(
     realHostPath(nodePath.dirname(hostPath)),
     nodePath.basename(hostPath),
   );
+}
+
+function isLink(hostPath: string): boolean {
+  try {
+    return lstatSync(hostPath).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -544,9 +550,14 @@ function child(display, name) {
   return display === "/" ? "/" + name : display.replace(/\/+$/, "") + "/" + name;
 }
 
+// As foldPath in host-path.ts does.
 const fold = (hostPath) =>
-  windows || process.platform === "darwin" ? hostPath.toLowerCase() : hostPath;
-const closed = new Set(bounds.closed.map(fold));
+  windows
+    ? hostPath.toLowerCase()
+    : process.platform === "darwin"
+      ? hostPath.normalize("NFC").toLowerCase()
+      : hostPath;
+const closed = bounds.closed.map(fold);
 const open = bounds.open.map(fold);
 const named = new Set(bounds.named.map(fold));
 const guarded = new Set(bounds.guarded.map(fold));
@@ -564,12 +575,14 @@ function holds(root, hostPath) {
 // and what opens in them is closed, and which holds nothing that opens.
 function leftOut(hostPath) {
   const folded = fold(hostPath);
-  let holder = folded;
-  while (!closed.has(holder) && holder !== path.dirname(holder)) {
-    holder = path.dirname(holder);
+  let deepest = -1;
+  let isClosed = false;
+  for (const folder of closed) {
+    if (holds(folder, folded) && folder.length > deepest) {
+      deepest = folder.length;
+      isClosed = true;
+    }
   }
-  let isClosed = closed.has(holder);
-  let deepest = isClosed ? holder.length : -1;
   for (const opened of open) {
     if (holds(opened, folded) && opened.length >= deepest) {
       deepest = opened.length;

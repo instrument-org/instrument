@@ -16,20 +16,15 @@ import {
   installChatRecords,
 } from "../../src/lib/records/chat-records";
 import { chatDir, loadChatIndex } from "../../src/lib/record-folders";
-import { resolveWorkspaceFilePaths } from "../../src/lib/resolve-workspace-file-path";
 import { workDir } from "../../src/lib/work-dir";
-import { setWorkspaceActorRef } from "../../src/lib/workspace-actor-ref";
-import { setWorkspaceConfig } from "../../src/lib/workspace-config";
-import { type WorkspaceActorRef } from "../../src/machines/workspace";
+import { installForScript } from "./install-for-script";
+import { workspacePlaces } from "../../src/lib/workspace-places";
+import { type Workspace } from "../../src/lib/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
-import { createStubWorkspaceConfig } from "./stub-workspace-config";
+import { createStubPlaces } from "./stub-places";
 
-export { seedWorkspace, type SeededTask } from "./seed-workspace";
-export {
-  listFixtureNames,
-  loadWorkspaceFixture,
-  type WorkspaceFixture,
-} from "./workspace-fixture";
+export { seedWorkspace } from "./seed-workspace";
+export { listFixtureNames, loadWorkspaceFixture } from "./workspace-fixture";
 
 /** One chat as the app reads it back. */
 export interface ReadChat {
@@ -44,8 +39,6 @@ export interface ReadChat {
     own: number;
     title: string;
   }[];
-  /** Where each path asked for (`resolving`) opens in the chat, as its file cards open it. */
-  resolved: Record<string, null | string>;
   title: string;
   /** Its work folder (`workDir`). */
   workDir: string;
@@ -53,13 +46,13 @@ export interface ReadChat {
 
 /**
  * A workspace with no agent running, which is what the chat list asks of the
- * workspace's actor: a chat's row says whether one of its agents is alive.
- * Cast because a reader asks only for the sessions running, and an actor
+ * workspace: a chat's row says whether one of its agents is alive. Cast
+ * because a reader asks only for the sessions running, and a workspace
  * cannot be made without the whole runtime.
  */
 const idleWorkspace = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-} as unknown as WorkspaceActorRef;
+  sessionRefsByChatId: new Map(),
+} as unknown as Workspace;
 
 /**
  * Reads a workspace the way the app does once it has launched on it: the
@@ -69,19 +62,16 @@ const idleWorkspace = {
  */
 export async function readWorkspace({
   machineDir,
-  resolving = [],
   rootDir,
   userDataDir,
   workFoldersDir,
 }: {
   machineDir: string;
-  /** Paths as a chat's messages name them, resolved in every chat. */
-  resolving?: readonly string[];
   rootDir: string;
   userDataDir: string;
   workFoldersDir: string;
 }): Promise<ReadChat[]> {
-  const config = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     overrides: {
       userDataDir: AbsolutePathSchema.parse(userDataDir),
       workFoldersDir: AbsolutePathSchema.parse(workFoldersDir),
@@ -90,19 +80,18 @@ export async function readWorkspace({
     rootDir,
     tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
-  setWorkspaceConfig(config);
-  setWorkspaceActorRef(idleWorkspace);
+  installForScript(places);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();
   const records = new ChatRecords({
-    app: config.appVersion,
+    app: workspacePlaces().appVersion,
     device: newDeviceId(),
     dirOf: chatDir,
   });
   installChatRecords(records);
   try {
     const read: ReadChat[] = [];
-    for (const chat of await listChats()) {
+    for (const chat of await listChats(idleWorkspace)) {
       const tasks = [];
       for (const task of await listChildTasks(chat.id)) {
         const history = (
@@ -121,12 +110,6 @@ export async function readWorkspace({
       read.push({
         grants: (await chatGrants(chat.id)).map((grant) => grant.path),
         id: chat.id,
-        resolved: Object.fromEntries(
-          await resolveWorkspaceFilePaths({
-            chatId: chat.id,
-            filePaths: resolving,
-          }),
-        ),
         tasks: tasks.toSorted((a, b) => a.handle.localeCompare(b.handle)),
         title: chat.title,
         workDir: workDir(chat.id),

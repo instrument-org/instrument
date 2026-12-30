@@ -1,10 +1,7 @@
 import fs from "node:fs/promises";
 
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { installPlaces, workspacePlaces } from "../../lib/workspace-places";
 
 /** The variables the system's temp folder is read from: TMPDIR on macOS and Linux, TEMP or TMP on Windows. */
 const TEMP_VARIABLES = ["TMPDIR", "TEMP", "TMP"];
@@ -21,11 +18,10 @@ export async function useSystemTemp(dir: string): Promise<() => void> {
   for (const name of TEMP_VARIABLES) {
     process.env[name] = dir;
   }
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    tempFolders: [AbsolutePathSchema.parse(dir)],
-  });
+  const places = workspacePlaces();
+  installPlaces({ ...places, tempFolders: [AbsolutePathSchema.parse(dir)] });
   return () => {
+    installPlaces(places);
     for (const [name, value] of saved) {
       if (value === undefined) {
         Reflect.deleteProperty(process.env, name);

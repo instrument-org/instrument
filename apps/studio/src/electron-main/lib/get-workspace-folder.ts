@@ -2,7 +2,7 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { app } from "electron";
 import path from "node:path";
 
-import { pathWithin } from "./path-identity";
+import { pathWithin } from "@instrument-org/workspace/launch";
 import { getLocalWorkspace, getResolvedWorkspace } from "./workspace-run";
 
 export function getWorkspaceFolder(): string {

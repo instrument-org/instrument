@@ -19,6 +19,15 @@ extend-ignore-identifiers-re = ["\\b[0-9a-f]{7,40}\\b"]
 imput = "imput"
 # The misspelled button name studio-drive's tests look for, to check a miss offers "Send".
 Sned = "Sned"
+# German column names in the `netstat -ano` output studio-drive's tests read.
+Aktive = "Aktive"
+Lokale = "Lokale"
+Adresse = "Adresse"
+# PNG's fifth row filter, named for Alan Paeth, which the picture worker's codec reads.
+paeth = "paeth"
+# "Café" up to its escaped accent (`Caf\u00E9`); "corrected" to "Calf", the tests
+# that compare its two spellings compare two names.
+Caf = "Caf"
 # SQLite declared-type prefix, matched by the numeric-column regex.
 DOUB = "DOUB"
 # File format and extension names, as bare map keys, extension literals, and
@@ -73,6 +82,10 @@ axe = "axe"
 cancell = "cancell"
 # Canva, the design service, listed in the app directory.
 canva = "canva"
+# Programa and tawk.to, services the app directory lists; "corrected", the test
+# that names them looks for services that don't exist.
+programa = "programa"
+tawk = "tawk"
 # Critical advisories, counted as a plural noun.
 criticals = "criticals"
 # Left behind when the bracket markup in composer action labels splits

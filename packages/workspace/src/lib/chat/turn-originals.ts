@@ -8,7 +8,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { keepVersion, type KeptVersion } from "../file-versions";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { workDir, workFoldersRoot } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { shellPath } from "../shell-path";
 import { VERSIONS_FOLDER } from "./versions-folder";
 
@@ -145,7 +145,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
       });
     }
   } catch (error) {
-    getWorkspaceConfig().captureException(error, { area: "file-versions" });
+    report(error, { area: "file-versions" });
   }
   return { more: more(), ...(note !== undefined && { note }) };
 }

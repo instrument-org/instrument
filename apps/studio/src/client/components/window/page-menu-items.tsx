@@ -202,6 +202,9 @@ export function PageMenuItems({ targetId }: { targetId: BrowserTargetId }) {
       >
         <ArrowClockwiseIcon className="size-4" />
         Hard Reload
+        <DropdownMenuShortcut>
+          {formatAcceleratorText(WINDOW_SHORTCUTS.hardReload.accelerator)}
+        </DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={disabled}

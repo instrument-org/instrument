@@ -1,20 +1,28 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
-import type { WebContents } from "electron";
-
 import {
   CdpCommandTimeoutError,
   cdpMethodsHandled,
+} from "@instrument-org/workspace/browser";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
   browserTargetOf,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import type { WebContents } from "electron";
+
 import { runInNewContext } from "node:vm";
 import { noop } from "radashi";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { MAIN_OVERRIDES, MAIN_REFUSALS, sendCommand } from "./dispatch-command";
+import {
+  captureViewportFrame,
+  holdCapture,
+  MAIN_OVERRIDES,
+  MAIN_REFUSALS,
+  releaseCapture,
+  sendCommand,
+} from "./dispatch-command";
+import { printPageToPDF } from "./print-to-pdf";
 import { type BrowserEntry, createEntry } from "./entry";
 import { isAgentKey } from "./agent-input";
 import { noteFrameSession } from "./keyboard-without-focus";
@@ -26,6 +34,12 @@ import {
 } from "./guest-surface";
 import { log } from "./log";
 import { noteAgentLeaving } from "./page-dialogs";
+
+const noteRefusedPicker = vi.hoisted(() => vi.fn());
+vi.mock("./agent-pickers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./agent-pickers")>()),
+  noteRefusedPicker,
+}));
 
 vi.mock("./page-dialogs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./page-dialogs")>()),
@@ -174,21 +188,6 @@ describe("sendCommand", () => {
     expect(vi.mocked(noteAgentLeaving).mock.calls.length > 0).toBe(leaves);
   });
 
-  it("acknowledges Page.screencastFrameAck locally without hitting the debugger", async () => {
-    const wcSendCommand = vi.fn();
-    const entry = makeEntry({ sendCommand: wcSendCommand });
-    const entries = new Map([[TARGET_ID, entry]]);
-
-    const result = await dispatch({
-      entries,
-      method: "Page.screencastFrameAck",
-      params: undefined,
-    });
-
-    expect(result).toEqual({});
-    expect(wcSendCommand).not.toHaveBeenCalled();
-  });
-
   it("delegates Browser.setDownloadBehavior to applyDownloadBehavior", async () => {
     const entry = makeEntry();
     const entries = new Map([[TARGET_ID, entry]]);
@@ -210,20 +209,15 @@ describe("sendCommand", () => {
     expect(entry.authorizedDownloadPath).toBeNull();
   });
 
-  it("routes Page.printToPDF through the native printToPDF API", async () => {
+  it("prints a page through the native printToPDF API, on the page's own paper", async () => {
     const printToPDF = vi.fn().mockResolvedValue(Buffer.from("PDF_DATA"));
     const entry = makeEntry({ printToPDF });
-    const entries = new Map([[TARGET_ID, entry]]);
 
-    const result = await dispatch({
-      entries,
-      method: "Page.printToPDF",
-      // What agent-browser's CLI sends on every print.
-      params: {
-        landscape: true,
-        preferCSSPageSize: false,
-        printBackground: false,
-      },
+    // What agent-browser's CLI sends on every print.
+    const pdf = await printPageToPDF(entry, {
+      landscape: true,
+      preferCSSPageSize: false,
+      printBackground: false,
     });
 
     expect(printToPDF).toHaveBeenCalledWith({
@@ -233,9 +227,7 @@ describe("sendCommand", () => {
       preferCSSPageSize: true,
       printBackground: false,
     });
-    expect(result).toEqual({
-      data: Buffer.from("PDF_DATA").toString("base64"),
-    });
+    expect(Buffer.from(pdf).toString()).toBe("PDF_DATA");
   });
 
   it("passes unknown methods through to webContents.debugger.sendCommand", async () => {
@@ -558,65 +550,34 @@ describe("sendCommand", () => {
     ).rejects.toThrow("webContents unavailable");
   });
 
-  describe("Page.captureScreenshot viewport", () => {
+  describe("the viewport's frame", () => {
     afterEach(() => {
       vi.useRealTimers();
       vi.restoreAllMocks();
     });
 
+    const PIXELS = Buffer.alloc(16, 255);
+
+    /** One point square on a 2x screen, so two pixels each way. */
     function fakeImage() {
       return {
+        getScaleFactors: () => [2],
+        getSize: () => ({ height: 1, width: 1 }),
         isEmpty: () => false,
-        toJPEG: (quality: number) => Buffer.from(`JPEG:${quality}`),
-        toPNG: () => Buffer.from("PNG"),
+        toBitmap: () => PIXELS,
       };
     }
 
-    it("serves a viewport capture from capturePage instead of the debugger", async () => {
+    it("reads the viewport's pixels from capturePage, not the debugger", async () => {
       const capturePage = vi.fn().mockResolvedValue(fakeImage());
       const wcSendCommand = vi.fn();
       const entry = makeEntry({ capturePage, sendCommand: wcSendCommand });
-      const entries = new Map([[TARGET_ID, entry]]);
 
-      const result = await dispatch({
-        entries,
-        method: "Page.captureScreenshot",
-        params: { format: "png" },
-      });
+      const frame = await captureViewportFrame(entry);
 
       expect(capturePage).toHaveBeenCalledWith();
       expect(wcSendCommand).not.toHaveBeenCalled();
-      expect(result).toEqual({ data: Buffer.from("PNG").toString("base64") });
-    });
-
-    it("defaults to PNG when no format is requested", async () => {
-      const capturePage = vi.fn().mockResolvedValue(fakeImage());
-      const entry = makeEntry({ capturePage });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      const result = await dispatch({
-        entries,
-        method: "Page.captureScreenshot",
-        params: {},
-      });
-
-      expect(result).toEqual({ data: Buffer.from("PNG").toString("base64") });
-    });
-
-    it("encodes as JPEG with the requested quality when requested", async () => {
-      const capturePage = vi.fn().mockResolvedValue(fakeImage());
-      const entry = makeEntry({ capturePage });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      const result = await dispatch({
-        entries,
-        method: "Page.captureScreenshot",
-        params: { format: "jpeg", quality: 42 },
-      });
-
-      expect(result).toEqual({
-        data: Buffer.from("JPEG:42").toString("base64"),
-      });
+      expect(frame).toEqual({ data: PIXELS, height: 2, width: 2 });
     });
 
     // A page navigated to while the window is covered has no frame until the
@@ -631,19 +592,14 @@ describe("sendCommand", () => {
             : Promise.reject(new Error("UnknownVizError")),
         );
       const entry = makeEntry({ capturePage, hostCapturePage });
-      const entries = new Map([[TARGET_ID, entry]]);
 
-      const result = await dispatch({
-        entries,
-        method: "Page.captureScreenshot",
-        params: {},
-      });
+      const frame = await captureViewportFrame(entry);
 
       expect(hostCapturePage).toHaveBeenCalledWith(
         { height: 1, width: 1, x: 0, y: 0 },
         { stayHidden: true },
       );
-      expect(result).toEqual({ data: Buffer.from("PNG").toString("base64") });
+      expect(frame.data).toBe(PIXELS);
     });
 
     it("names the covered window when a capture never gets a frame, and logs it", async () => {
@@ -651,77 +607,42 @@ describe("sendCommand", () => {
       const capturePage = vi.fn().mockReturnValue(new Promise(noop));
       const errorSpy = vi.spyOn(log, "error").mockImplementation(noop);
       const entry = makeEntry({ capturePage });
-      const entries = new Map([[TARGET_ID, entry]]);
 
-      const pending = dispatch({
-        entries,
-        method: "Page.captureScreenshot",
-        params: {},
-      });
-      const failure = pending.catch((error: unknown) => error);
+      const failure = captureViewportFrame(entry).catch(
+        (error: unknown) => error,
+      );
       await vi.advanceTimersByTimeAsync(5000);
       expect(String(await failure)).toContain(
         "most likely because the Instrument window is covered",
       );
       expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining("method=Page.captureScreenshot"),
+        expect.stringContaining("frame error="),
       );
     });
 
     it("throws fast on an empty frame rather than falling back to the debugger", async () => {
       const capturePage = vi.fn().mockResolvedValue({
+        getSize: () => ({ height: 0, width: 0 }),
         isEmpty: () => true,
-        toJPEG: () => Buffer.from(""),
-        toPNG: () => Buffer.from(""),
+        toBitmap: () => Buffer.from(""),
       });
       const wcSendCommand = vi.fn();
       const entry = makeEntry({ capturePage, sendCommand: wcSendCommand });
-      const entries = new Map([[TARGET_ID, entry]]);
 
-      await expect(
-        dispatch({
-          entries,
-          method: "Page.captureScreenshot",
-          params: {},
-        }),
-      ).rejects.toThrow("empty frame");
+      await expect(captureViewportFrame(entry)).rejects.toThrow("empty frame");
       expect(wcSendCommand).not.toHaveBeenCalled();
     });
   });
 
-  describe("Page.captureScreenshot beyond the viewport", () => {
-    const METRICS = {
-      cssContentSize: { height: 4836, width: 1280, x: 0, y: 0 },
-      cssLayoutViewport: {
-        clientHeight: 800,
-        clientWidth: 1280,
-        pageX: 0,
-        pageY: 0,
-      },
-    };
-
-    /** A debugger that answers the page's layout metrics and any capture. */
-    function debuggerWith(metrics: unknown) {
-      return vi.fn((method: string) =>
-        Promise.resolve(
-          method === "Page.getLayoutMetrics" ? metrics : { data: "ELEMENT" },
-        ),
-      );
-    }
-
-    // agent-browser sends an element and `--full` alike with
-    // captureBeyondViewport and a clip in document coordinates.
-    it.each([
-      ["in view", { height: 90, scale: 1, width: 240, x: 40, y: 119.875 }],
-      [
-        "below the fold",
-        { height: 80, scale: 1, width: 300, x: 20, y: 2869.875 },
-      ],
-    ])("sends an element %s to the debugger as asked", async (_, clip) => {
-      const capturePage = vi.fn();
-      const wcSendCommand = debuggerWith(METRICS);
-      const entry = makeEntry({ capturePage, sendCommand: wcSendCommand });
-      const params = { captureBeyondViewport: true, clip, format: "png" };
+  describe("Page.captureScreenshot", () => {
+    it("sends a clip to the debugger as asked", async () => {
+      const wcSendCommand = vi.fn().mockResolvedValue({ data: "CLIP" });
+      const entry = makeEntry({ sendCommand: wcSendCommand });
+      const params = {
+        captureBeyondViewport: true,
+        clip: { height: 90, scale: 1, width: 240, x: 40, y: 2869.875 },
+        format: "png",
+      };
 
       const result = await dispatch({
         entries: new Map([[TARGET_ID, entry]]),
@@ -729,126 +650,45 @@ describe("sendCommand", () => {
         params,
       });
 
-      expect(result).toEqual({ data: "ELEMENT" });
+      expect(result).toEqual({ data: "CLIP" });
       expect(wcSendCommand.mock.calls).toEqual([
-        ["Page.getLayoutMetrics", {}],
         ["Page.captureScreenshot", params],
       ]);
-      expect(capturePage).not.toHaveBeenCalled();
     });
 
-    it.each([
-      [
-        "a clip of the whole document",
-        { height: 800, scale: 1, width: 1280, x: 0, y: 0 },
-      ],
-      ["no clip, which is the whole document", undefined],
-    ])("captures a page one viewport tall from %s", async (_, clip) => {
-      const wcSendCommand = debuggerWith({
-        ...METRICS,
-        cssContentSize: { height: 800, width: 1280, x: 0, y: 0 },
-      });
-      const entry = makeEntry({ sendCommand: wcSendCommand });
-
-      const result = await dispatch({
-        entries: new Map([[TARGET_ID, entry]]),
-        method: "Page.captureScreenshot",
-        params: { captureBeyondViewport: true, clip, format: "png" },
-      });
-
-      expect(result).toEqual({ data: "ELEMENT" });
-      expect(wcSendCommand.mock.calls).toEqual([
-        ["Page.getLayoutMetrics", {}],
-        [
-          "Page.captureScreenshot",
-          {
-            captureBeyondViewport: true,
-            clip: { height: 800, scale: 1, width: 1280, x: 0, y: 0 },
-            format: "png",
-          },
-        ],
-      ]);
-    });
-
-    it("takes a whole page taller than the viewport a viewport at a time", async () => {
-      const wcSendCommand = debuggerWith(METRICS);
-      const entry = makeEntry({ sendCommand: wcSendCommand });
-
-      // The pieces here are no images, so joining them fails; what is asked
-      // of the debugger before that is what this reads.
-      await dispatch({
-        entries: new Map([[TARGET_ID, entry]]),
-        method: "Page.captureScreenshot",
-        params: {
-          captureBeyondViewport: true,
-          clip: { height: 4836, scale: 1, width: 1280, x: 0, y: 0 },
-        },
-      }).catch(() => undefined);
-
-      expect(wcSendCommand.mock.calls.slice(0, 2)).toEqual([
-        ["Page.getLayoutMetrics", {}],
-        [
-          "Page.captureScreenshot",
-          {
-            captureBeyondViewport: true,
-            clip: { height: 800, scale: 1, width: 1280, x: 0, y: 0 },
-            format: "png",
-          },
-        ],
-      ]);
-    });
-
-    it("sends an element of a zoomed page where its zoom draws it", async () => {
-      // A page at half zoom measures itself and its elements at twice the
-      // px the debugger captures in.
-      const wcSendCommand = debuggerWith({
-        ...METRICS,
-        cssLayoutViewport: { clientHeight: 1600, clientWidth: 2560 },
-      });
-      const entry = makeEntry({ pageZoom: 0.5, sendCommand: wcSendCommand });
-
-      await dispatch({
-        entries: new Map([[TARGET_ID, entry]]),
-        method: "Page.captureScreenshot",
-        params: {
-          captureBeyondViewport: true,
-          clip: { height: 300, scale: 1, width: 500, x: 100, y: 1900 },
-          format: "png",
-        },
-      });
-
-      expect(wcSendCommand.mock.calls[1]).toEqual([
-        "Page.captureScreenshot",
-        {
-          captureBeyondViewport: true,
-          clip: { height: 150, scale: 1, width: 250, x: 50, y: 950 },
-          format: "png",
-        },
-      ]);
-    });
-
-    it("refuses when the page reports no layout", async () => {
+    it("refuses one with no clip, which the workspace makes from the viewport's frame", async () => {
       const capturePage = vi.fn();
-      const wcSendCommand = debuggerWith({});
+      const wcSendCommand = vi.fn();
       const entry = makeEntry({ capturePage, sendCommand: wcSendCommand });
 
       await expect(
         dispatch({
           entries: new Map([[TARGET_ID, entry]]),
           method: "Page.captureScreenshot",
-          params: {
-            captureBeyondViewport: true,
-            clip: { height: 90, scale: 1, width: 240, x: 40, y: 120 },
-          },
+          params: { format: "png" },
         }),
-      ).rejects.toThrow(
-        "The page did not report its size, so nothing beyond the viewport could be captured. Capture the viewport with `agent-browser screenshot`, or export the page with `agent-browser pdf <path>`.",
-      );
+      ).rejects.toThrow("capture.frame");
       expect(capturePage).not.toHaveBeenCalled();
-      expect(wcSendCommand).not.toHaveBeenCalledWith(
-        "Page.captureScreenshot",
-        expect.anything(),
-      );
+      expect(wcSendCommand).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a capture taken a piece at a time", () => {
+    it("answers the page's zoom and holds the page until its last hold is let go", async () => {
+      const entry = makeEntry({ pageZoom: 0.5 });
+
+      const first = await holdCapture(entry, "agent");
+      const second = await holdCapture(entry, "agent");
+      releaseCapture(entry, first.hold);
+      releaseCapture(entry, first.hold);
+      const one = entry.captureHolds.size;
+      releaseCapture(entry, second.hold);
+
+      expect({
+        left: entry.captureHolds.size,
+        one,
+        zooms: [first.pageZoom, second.pageZoom],
+      }).toEqual({ left: 0, one: 1, zooms: [0.5, 0.5] });
     });
   });
 
@@ -1048,46 +888,63 @@ describe("sendCommand", () => {
     });
   });
 
-  describe("screencast", () => {
-    it("returns {} for Page.startScreencast and {} for Page.stopScreencast", async () => {
-      vi.useFakeTimers();
-      try {
-        const entry = makeEntry();
-        // capturePage is required by startScreencast's setInterval body.
-        // It's never observed in this assertion but must exist.
-        Object.assign(entry.webContents ?? {}, {
-          capturePage: vi.fn().mockResolvedValue({
-            toJPEG: () => Buffer.from(""),
-            toPNG: () => Buffer.from(""),
+  describe("a press or tap on a dropdown", () => {
+    const press = [
+      "Input.dispatchMouseEvent",
+      { button: "left", clickCount: 1, type: "mousePressed", x: 5, y: 40 },
+    ] as const;
+    const tap = [
+      "Input.dispatchTouchEvent",
+      { touchPoints: [{ x: 5, y: 40 }], type: "touchStart" },
+    ] as const;
+
+    it.each([
+      { byAgent: true, label: "an agent's press", sends: press, told: 1 },
+      { byAgent: true, label: "an agent's tap", sends: tap, told: 1 },
+      { byAgent: false, label: "any other press", sends: press, told: 0 },
+    ])(
+      "is kept from opening its menu for $label, in the frame it goes to",
+      async ({ byAgent, sends: [method, params], told }) => {
+        noteRefusedPicker.mockClear();
+        const asked: unknown[][] = [];
+        const answers: Record<string, unknown> = {
+          "DOM.getNodeForLocation": { backendNodeId: 7 },
+          "DOM.resolveNode": { object: { objectId: "dropdown" } },
+          "Page.getLayoutMetrics": {
+            cssLayoutViewport: { pageX: 0, pageY: 700 },
+          },
+          "Runtime.callFunctionOn": { result: { value: "menu" } },
+        };
+        const entry = makeEntry({
+          sendCommand: vi.fn((...call: unknown[]) => {
+            asked.push(call);
+            return Promise.resolve(answers[String(call[0])] ?? {});
           }),
         });
-        const entries = new Map([[TARGET_ID, entry]]);
 
-        const startResult = await dispatch({
-          entries,
-          method: "Page.startScreencast",
-          params: {
-            format: "jpeg",
-            maxHeight: 720,
-            maxWidth: 1280,
-            quality: 80,
-          },
+        await dispatch({
+          byAgent,
+          entries: new Map([[TARGET_ID, entry]]),
+          frameSession: "frame-1",
+          method,
+          params,
         });
-        expect(startResult).toEqual({});
-        expect(entry.screencastInterval).not.toBeNull();
-        expect(entry.screencastSessionId).toBe(1);
 
-        const stopResult = await dispatch({
-          entries,
-          method: "Page.stopScreencast",
-          params: undefined,
-        });
-        expect(stopResult).toEqual({});
-        expect(entry.screencastInterval).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
+        // Looked up by its place in the document, ahead of the press.
+        const steps = asked.map(([name]) => name);
+        expect(
+          asked.filter(([name]) => name === "DOM.getNodeForLocation"),
+        ).toEqual(
+          told ? [["DOM.getNodeForLocation", { x: 5, y: 740 }, "frame-1"]] : [],
+        );
+        expect(steps.indexOf("Runtime.callFunctionOn")).toBeLessThan(
+          steps.indexOf(method),
+        );
+        expect(noteRefusedPicker.mock.calls).toEqual(
+          told ? [[entry, "menu"]] : [],
+        );
+      },
+    );
   });
 
   // agent-browser measures an element's content quads, checks what their
@@ -1265,7 +1122,11 @@ describe("sendCommand", () => {
       await expect(
         send("Input.dispatchMouseEvent", { ...click, type: "mousePressed" }),
       ).rejects.toThrow(/element moved after it was measured/);
-      expect(asked).toEqual(["pointer", "DOM.getContentQuads"]);
+      expect(asked).toEqual([
+        "Page.getLayoutMetrics",
+        "pointer",
+        "DOM.getContentQuads",
+      ]);
 
       y = 393;
       movesAt = undefined;
@@ -1277,6 +1138,7 @@ describe("sendCommand", () => {
       });
       expect(asked).toEqual([
         "DOM.getContentQuads",
+        "Page.getLayoutMetrics",
         "pointer",
         "DOM.getContentQuads",
         "Input.dispatchMouseEvent",
@@ -1787,7 +1649,7 @@ describe("typing without focus", () => {
         .webContents as unknown as FakeWebContents;
       expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
         expect.any(Number),
-        [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
+        [{ code: expect.stringMatching(/, "selectAll", (?:true|false)\)$/u) }],
       );
       expect(wcSendCommand).not.toHaveBeenCalled();
     } finally {

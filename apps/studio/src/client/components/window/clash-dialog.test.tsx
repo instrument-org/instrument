@@ -179,15 +179,9 @@ describe("asking about names already taken", () => {
     const settled = askAbout([FILE_OVER_FILE]);
 
     expect(screen.getByRole("alertdialog").textContent).toMatchInlineSnapshot(
-      `"“notes.txt” already exists in “Reports”Do you want to replace it with the one you’re moving?In “Reports”The one you’re movingStopReplaceKeep Both"`,
+      `"“notes.txt” already exists in “Reports”If you replace it, the old one goes to the Trash.In “Reports”The one you’re movingStopEscReplaceKeep Both↩"`,
     );
-    await waitFor(
-      () => {
-        expect(document.activeElement?.textContent).toBe("Keep Both");
-      },
-      { interval: 1 },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Keep Both" }));
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Enter" });
 
     await waitFor(
       () => {
@@ -241,9 +235,8 @@ describe("asking about names already taken", () => {
     );
   });
 
-  it("says when a folder would replace a folder, and a file a folder", () => {
+  it("says a folder goes to the Trash whole, where a file would replace it", () => {
     askAbout([
-      FOLDER_OVER_FOLDER,
       {
         ...FILE_OVER_FILE,
         with: { ...FOLDER_OVER_FOLDER.with, path: "/Reports/notes.txt" },
@@ -251,11 +244,7 @@ describe("asking about names already taken", () => {
     ]);
 
     expect(screen.getByRole("alertdialog").textContent).toContain(
-      "Do you want to replace it with the folder you’re moving?",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    expect(screen.getByRole("alertdialog").textContent).toContain(
-      "Do you want to replace the folder with the one you’re moving?",
+      "If you replace it, the old folder goes to the Trash.",
     );
   });
 });

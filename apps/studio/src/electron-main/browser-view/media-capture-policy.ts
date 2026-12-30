@@ -3,6 +3,7 @@ import type { SiteCaptureSetting } from "@/shared/browser";
 import type { GuestRecord } from "./guest-registry";
 
 import { personJustUsedTab } from "./external-app-links";
+import { isTabGuest } from "./guest-registry";
 
 /**
  * What to do with a page's request for the microphone or camera:
@@ -19,7 +20,11 @@ import { personJustUsedTab } from "./external-app-links";
  */
 export function mediaDecision(
   guest: {
-    record: Pick<GuestRecord, "role" | "userInputAt"> | undefined;
+    record:
+      | (Pick<GuestRecord, "role" | "userInputAt"> & {
+          entry?: null | object;
+        })
+      | undefined;
     /** Whether a slot in the guest's window shows it, as the renderer pool last reported. */
     shown: boolean;
     windowFocused: boolean;
@@ -33,11 +38,7 @@ export function mediaDecision(
   if (guest.settings.includes("block")) {
     return "blocked";
   }
-  if (
-    guest.record?.role !== "webview" ||
-    !guest.shown ||
-    !guest.windowFocused
-  ) {
+  if (!isTabGuest(guest.record) || !guest.shown || !guest.windowFocused) {
     return "refuse";
   }
   if (
@@ -60,14 +61,18 @@ export function mediaDecision(
  */
 export function mayAskToShareScreen(
   guest: {
-    record: Pick<GuestRecord, "role" | "userInputAt"> | undefined;
+    record:
+      | (Pick<GuestRecord, "role" | "userInputAt"> & {
+          entry?: null | object;
+        })
+      | undefined;
     shown: boolean;
     windowFocused: boolean;
   },
   now = Date.now(),
 ): boolean {
   return (
-    guest.record?.role === "webview" &&
+    isTabGuest(guest.record) &&
     guest.shown &&
     guest.windowFocused &&
     personJustUsedTab(guest.record, now)

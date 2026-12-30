@@ -17,10 +17,16 @@ const SCRUBBED = [
 
 /**
  * Environment that would override what Instrument asks of Claude Code: an
- * effort level that wins over the one each request sets, and a timeout on
- * every MCP call, which would fail any of our tools that runs longer.
+ * effort level that wins over the one each request sets, a timeout on every
+ * MCP call, which would fail any of our tools that runs longer, and moving a
+ * long call to the background, which answers the model without its result.
  */
-const OVERRIDES = ["CLAUDE_CODE_EFFORT_LEVEL", "MCP_TOOL_TIMEOUT"];
+const OVERRIDES = [
+  "CLAUDE_AUTO_BACKGROUND_TASKS",
+  "CLAUDE_CODE_EFFORT_LEVEL",
+  "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS",
+  "MCP_TOOL_TIMEOUT",
+];
 
 /**
  * Environment a running Claude Code gives the programs it starts, there when

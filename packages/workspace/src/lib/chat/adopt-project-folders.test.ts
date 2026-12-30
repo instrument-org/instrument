@@ -7,9 +7,8 @@ import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { runningPlace } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { adoptProjectFolders } from "./adopt-project-folders";
-import { readProjects, writeProject } from "./legacy-projects";
+import { readLegacyProjects } from "./legacy-projects";
 import { PROJECT_ID_FILE_NAME, toTheSecond } from "./project-file";
 import {
   markProjectFoldersAdopted,
@@ -23,6 +22,8 @@ import {
 } from "./project-records";
 import { folderProjectId, listProjects, projectsDir } from "./projects";
 import { restoreProjectNames } from "./restore-project-names";
+import { projectBefore3 } from "../../test/helpers/project-before-3";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let root: string;
 /** This computer's machine folder, and another computer's. */
@@ -35,8 +36,7 @@ beforeEach(() => {
   );
   machine = path.join(root, ".machine");
   otherMachine = path.join(root, ".other-machine");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(machine),
@@ -62,15 +62,12 @@ function made2x(
   name: string,
   extra: { instructions?: string; retired?: true } = {},
 ) {
-  return writeProject(
-    {
-      created: toTheSecond(new Date("2026-06-01T00:00:00Z")),
-      id: folderProjectId(name),
-      name,
-      ...extra,
-    },
-    { place: runningPlace() },
-  );
+  return projectBefore3({
+    created: toTheSecond(new Date("2026-06-01T00:00:00Z")),
+    id: folderProjectId(name),
+    name,
+    ...extra,
+  });
 }
 
 /** Every `.instrument-project` left under `Projects/`, by its folder. */
@@ -340,7 +337,10 @@ describe("adoptProjectFolders", () => {
     vi.useFakeTimers({ now: Date.now() + 11 * 60 * 1000, toFake: ["Date"] });
     const second = folderProjectId("Kitchen");
     expect(
-      (await readProjects(there().place)).map(({ id, name }) => [name, id]),
+      (await readLegacyProjects(there().place)).projects.map(({ id, name }) => [
+        name,
+        id,
+      ]),
     ).toEqual([["Kitchen", second]]);
     expect(markers()).toEqual({ Kitchen: second });
     grant(otherMachine, { [second]: ["/Users/someone/Recipes"] });

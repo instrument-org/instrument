@@ -1,4 +1,4 @@
-import type { VisitId } from "@instrument-org/workspace/electron";
+import { type VisitId } from "@instrument-org/workspace/schemas";
 import { visitIdOf } from "@/shared/window/visit-id";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -23,6 +23,7 @@ import {
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
+import { movedHostAddress } from "@/shared/file-url";
 import {
   applyProjectWellCommand,
   isProjectWellOp,
@@ -60,10 +61,12 @@ import {
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { BrowserWindow, ipcMain } from "electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
+import { removeExtraCopies } from "@instrument-org/workspace/launch";
 import { noteStateWrite } from "../../lib/state-writes";
 import { type ClosedEntry, closedListOf } from "./closed-list";
 import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
@@ -112,7 +115,7 @@ const STANDING_TAB_OPS: ReadonlySet<string> = new Set<TabOp>([
  * the folder `dirOf` names for it. Read whole on first use; a write lands in memory
  * at once and on disk a beat later, off the main thread, each file replaced by
  * rename so a crash mid-write leaves the old file rather than half of the new
- * one. `flush` writes at once, for a quit.
+ * one. `flush` writes at once, for the process's exit.
  */
 export function createKeptStateStore(
   dirOf: (file: KeptFile) => string,
@@ -284,13 +287,14 @@ function keptFileName(file: KeptFile): string {
 }
 
 /**
- * A kept file written whole, replaced by rename so a crash mid-write leaves
- * the old file rather than half of the new one.
+ * A kept file written whole, on disk before the rename that replaces it, so a
+ * crash or a power loss mid-write leaves the old file rather than half of the
+ * new one.
  */
 function writeObject(target: string, keys: Record<string, unknown>) {
   const temporary = temporaryOf(target);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(temporary, `${JSON.stringify(keys)}\n`);
+  fs.writeFileSync(temporary, `${JSON.stringify(keys)}\n`, { flush: true });
   fs.renameSync(temporary, target);
 }
 
@@ -308,7 +312,7 @@ async function writeObjectLater(
   const text = `${JSON.stringify(keys)}\n`;
   const temporary = temporaryOf(target);
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
-  await fs.promises.writeFile(temporary, text);
+  await fs.promises.writeFile(temporary, text, { flush: true });
   if (isLatest()) {
     fs.renameSync(temporary, target);
   } else {
@@ -326,12 +330,15 @@ function temporaryOf(target: string) {
 }
 
 /**
- * Writes every Files address in where the person left off (a tab's, and a
- * step of its history: `/files?root=<path>`) naming its folder or its file
- * where a move took it (`where`), so a tab left in the workspace's own folder
- * opens where that folder is now. Written once, by the move that made it,
- * into the file a window reads as it loads, which is why it names the folder
+ * Writes what the windows keep of files and folders where a move took them
+ * (`where`): a tab's address and each step of its history
+ * (`/files?root=<path>`), a page's `file://` address, and a folder's own
+ * path, as its layout is kept under. Written once, by the move that made it,
+ * into the files a window reads as it loads, which is why it names the folder
  * the window state is kept in rather than reading the open workspace's.
+ * Windows open while the launch's upgrades run, so what this run has loaded
+ * of that folder moves too (`moveKeptPaths`): its next write would otherwise
+ * put the old paths back.
  *
  * Safe to run again: an address already naming where its folder is is left
  * alone. A file that cannot be read or written is left for the next launch,
@@ -351,49 +358,24 @@ export function rewriteFolderAddresses(
   } catch {
     // A workspace no window of this build has opened has none.
   }
-  return [
+  const done = [
     ...SHARED_KEPT_FILES.map((file) =>
       path.join(windowDir, keptFileName(file)),
     ),
     ...windowFiles,
   ].flatMap((file) => rewriteAddressesIn(file, where));
+  if (STORE && windowDir === workspaceWindowDir()) {
+    moveKeptPaths(where);
+  }
+  return done;
 }
 
 function rewriteAddressesIn(
   file: string,
   where: (hostPath: string) => string,
 ): string[] {
-  let rewritten = 0;
-  const visit = (value: unknown): unknown => {
-    if (typeof value === "string") {
-      if (!value.startsWith("/files?")) {
-        return value;
-      }
-      const moved = movedFilesAddress(value, (hostPath) =>
-        path.isAbsolute(hostPath) ? where(hostPath) : hostPath,
-      );
-      if (moved !== value) {
-        rewritten += 1;
-      }
-      return moved;
-    }
-    if (Array.isArray(value)) {
-      return value.map(visit);
-    }
-    if (value !== null && typeof value === "object") {
-      return Object.fromEntries(
-        Object.entries(value).map(([key, entry]) => [key, visit(entry)]),
-      );
-    }
-    return value;
-  };
-  const keys = Object.fromEntries(
-    Object.entries(readObject(file) ?? {}).map(([key, value]) => [
-      key,
-      visit(value),
-    ]),
-  );
-  if (rewritten === 0) {
+  const { moved, value: keys } = movedPathsIn(readObject(file) ?? {}, where);
+  if (moved === 0) {
     return [];
   }
   try {
@@ -401,9 +383,49 @@ function rewriteAddressesIn(
   } catch (error) {
     return [`left ${file} as it is (${String(error)})`];
   }
-  return [
-    `wrote ${rewritten.toString()} address(es) where they went in ${file}`,
-  ];
+  return [`wrote ${moved.toString()} address(es) where they went in ${file}`];
+}
+
+/**
+ * What a window keeps, with every address and path in it, a key of an object
+ * included, put where `where` says it is now, and how many of them moved.
+ */
+function movedPathsIn<Kept>(
+  kept: Kept,
+  where: (hostPath: string) => string,
+): { moved: number; value: Kept } {
+  let count = 0;
+  const whereHostPath = (hostPath: string) =>
+    path.isAbsolute(hostPath) ? where(hostPath) : hostPath;
+  const movedText = (text: string): string => {
+    const moved = text.startsWith("/files?")
+      ? movedFilesAddress(text, whereHostPath, os.homedir())
+      : movedHostAddress(text, whereHostPath);
+    if (moved !== text) {
+      count += 1;
+    }
+    return moved;
+  };
+  const visit = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return movedText(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(visit);
+    }
+    if (value !== null && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [
+          movedText(key),
+          visit(entry),
+        ]),
+      );
+    }
+    return value;
+  };
+  // The same shape as it was given: only text in it changed.
+  const value = visit(kept) as Kept;
+  return { moved: count, value };
 }
 
 /**
@@ -436,18 +458,30 @@ function readObject(file: string): Record<string, unknown> | undefined {
   return setAside(file) ? {} : undefined;
 }
 
+/** The kept files set aside in this run, whichever read found them so (`peekWindowKeptState` is the launch's first). */
+const setAsideFiles = new Set<string>();
+
+/** What a kept file set aside is named by, before the time it was. */
+const SET_ASIDE = ".corrupt-";
+
 /** A kept file that is not an object of JSON, renamed beside itself; false when it could not be. */
 function setAside(file: string): boolean {
-  const aside = `${file}.corrupt-${Date.now().toString()}`;
+  const aside = `${file}${SET_ASIDE}${Date.now().toString()}`;
   try {
     fs.renameSync(file, aside);
   } catch (error) {
     logger.warn(`Could not set aside kept state in ${file}`, error);
     return false;
   }
+  setAsideFiles.add(file);
   logger.warn(
     `Set aside kept state in ${file}, not a JSON object, as ${aside}`,
   );
+  try {
+    removeExtraCopies(file, SET_ASIDE);
+  } catch (error) {
+    logger.warn(`Could not remove what was set aside before ${aside}`, error);
+  }
   return true;
 }
 
@@ -787,6 +821,48 @@ export function changeProjectWells(
 }
 
 /**
+ * Puts the files and folders every window keeps where `where` says they are
+ * now (`rewriteFolderAddresses`), while the windows are open: each open one
+ * is told, and a tab standing at a moved file or folder goes on to where it
+ * is.
+ */
+export function moveKeptPaths(where: (hostPath: string) => string) {
+  const moveIn = (
+    store: ReturnType<typeof createKeptStateStore>,
+    files: readonly KeptFile[],
+  ): TabsChanged["changes"] =>
+    files.flatMap((file) =>
+      Object.entries(store.snapshot()[file] ?? {}).flatMap(
+        ([key, kept]): TabsChanged["changes"] => {
+          const { moved, value } = movedPathsIn(kept, where);
+          if (moved === 0) {
+            return [];
+          }
+          store.set(file, key, value);
+          return [[file, key, value]];
+        },
+      ),
+    );
+  const shared = moveIn(getStore(), SHARED_KEPT_FILES);
+  const own = new Map(
+    everyWindowId().map((id) => [
+      id,
+      moveIn(windowStoreOf(id), [WINDOW_KEPT_FILE]),
+    ]),
+  );
+  if (shared.length > 0) {
+    publisher.publish("window.tab-groups-changed", null);
+  }
+  for (const { webContents } of BrowserWindow.getAllWindows()) {
+    const windowId = appWindowIdOf(webContents.id);
+    tellTabsChanged(webContents, [
+      ...shared,
+      ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
+    ]);
+  }
+}
+
+/**
  * One change a window asked of a value that main alone writes, by the
  * value's key (`TabsAsk.windowKey`): the window's own tabs or the groups it
  * lists, or the wells every window shows. Nothing for a key or a change
@@ -980,8 +1056,38 @@ function takeOffClosedWindows(groups: readonly string[]) {
 }
 
 /**
+ * The tab groups with tabs that no window lists after a window's own file was
+ * set aside, that window's among them: kept until the launch's front window
+ * lists them (`listStrandedTabGroups`).
+ */
+let strandedTabGroups: string[] = [];
+
+/**
+ * Lists the tab groups a damaged window file left with no window
+ * (`strandedTabGroups`) in the window a launch brings back in front, after
+ * its own.
+ */
+export function listStrandedTabGroups(windowId: string) {
+  // The sweep that finds them runs as the store is first read.
+  getStore();
+  if (strandedTabGroups.length > 0) {
+    changeTabGroupList(
+      windowId,
+      tabGroupListCommand("listGroupsLast", { groups: strandedTabGroups }),
+    );
+    logger.info(
+      `Listed ${strandedTabGroups.length.toString()} tab group(s) of a damaged window file in window ${windowId}`,
+    );
+  }
+  strandedTabGroups = [];
+  setAsideFiles.clear();
+}
+
+/**
  * Removes the tab groups no window lists any more, or with no tabs
- * (`unlistedTabGroups`), and tells the open windows they went.
+ * (`unlistedTabGroups`), and tells the open windows they went. While the
+ * groups of a damaged window file wait for a window, only those with no tabs
+ * go.
  */
 function sweepTabGroups() {
   // A file that could not be read answers as empty, so the groups it lists
@@ -1006,7 +1112,16 @@ function sweepTabGroups() {
         : [],
     ),
   ]);
-  const gone = unlistedTabGroups(getStore().snapshot().groups ?? {}, listed);
+  const members = getStore().snapshot().groups ?? {};
+  let gone = unlistedTabGroups(members, listed);
+  const windowsDir = path.join(workspaceWindowDir(), WINDOWS_FOLDER);
+  if ([...setAsideFiles].some((file) => path.dirname(file) === windowsDir)) {
+    const unlisted = gone.map((key) => key.slice(`${WINDOW_TABS_KEY}/`.length));
+    gone = unlistedTabGroups(members, new Set([...listed, ...unlisted]));
+    strandedTabGroups = unlisted.filter(
+      (group) => !gone.includes(`${WINDOW_TABS_KEY}/${group}`),
+    );
+  }
   for (const key of gone) {
     getStore().set("groups", key, undefined);
     for (const window of BrowserWindow.getAllWindows()) {
@@ -1316,13 +1431,17 @@ export function isGroupWaitingForWindow(group: string): boolean {
   );
 }
 
-/** Writes what is still waiting, at once. The quit calls it on its way out. */
+/** Writes what is still waiting, at once. The process's exit runs it. */
 export function flushKeptState() {
   STORE?.flush();
   for (const store of windowStores.values()) {
     store.flush();
   }
 }
+
+// On process exit rather than in the quit's teardown, which a launch that
+// failed ends the app without.
+process.on("exit", flushKeptState);
 
 /**
  * The tabs a window's ask applies to, as they are kept now: the groups every

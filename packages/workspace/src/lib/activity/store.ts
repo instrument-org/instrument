@@ -10,7 +10,9 @@ import {
   rewriteOwnFile,
 } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
-import { getWorkspaceConfig } from "../workspace-config";
+import { mayKeepHistory } from "../may-keep-history";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { tailHash } from "../records/record-writer";
 import { type LinesRead, readLinesFrom } from "../workspace-files";
@@ -54,7 +56,7 @@ function activityFolders(): { copy?: DevicesCopy; devicesDir: string } {
   const copy = recordsCopyOf(runningPlace());
   return copy
     ? { copy, devicesDir: copy.localDir }
-    : { devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir };
+    : { devicesDir: workspaceLayout(workspacePlaces().rootDir).devicesDir };
 }
 
 const COLUMNS = {
@@ -292,7 +294,7 @@ async function catchUpActivity(database: DatabaseSync): Promise<void> {
       if (database.isTransaction) {
         database.exec("ROLLBACK");
       }
-      report(error);
+      reportOnce(error);
     }
   }
 }
@@ -324,14 +326,12 @@ async function readable(): Promise<DatabaseSync | undefined> {
   return db;
 }
 
-function report(error: unknown) {
+function reportOnce(error: unknown) {
   if (reported) {
     return;
   }
   reported = true;
-  getWorkspaceConfig().captureException(
-    new Error("The activity log could not be written", { cause: error }),
-  );
+  report(new Error("The activity log could not be written", { cause: error }));
 }
 
 function totalOf(entry: ActivityEntry): null | number {
@@ -348,8 +348,8 @@ function totalOf(entry: ActivityEntry): null | number {
  * request it describes.
  */
 export function insertActivity(entry: ActivityEntry): void {
-  const { deviceId, mayKeepHistory } = getWorkspaceConfig();
-  if (mayKeepHistory?.() === false) {
+  const { deviceId } = workspacePlaces();
+  if (mayKeepHistory() !== true) {
     return;
   }
   const db = openStore();
@@ -394,7 +394,7 @@ export function insertActivity(entry: ActivityEntry): void {
     fs.appendFileSync(file, lineOf(row));
     db.prepare(INSERT_ROW).run(...KEYS.map((key) => row[key]));
   } catch (error) {
-    report(error);
+    reportOnce(error);
   }
 }
 
@@ -424,6 +424,20 @@ async function takeInOwnFiles(): Promise<void> {
   }
 }
 
+/**
+ * What each of this device's files says, all read before the first is
+ * written, so one that can't be read stops the change with nothing cleared.
+ * On the calling thread, with the writes that follow, so no request appended
+ * meanwhile is lost.
+ */
+function textsOf(files: readonly { file: string }[]) {
+  return files.map(({ file }) => ({
+    file,
+    // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy, on this computer's own disk
+    text: fs.readFileSync(file, "utf8"),
+  }));
+}
+
 /** When a line says its request started, or nothing for one that will not parse. */
 function startOf(line: string): number | undefined {
   try {
@@ -450,19 +464,12 @@ export async function clearOwnActivity(
   since?: number,
 ): Promise<{ removed: number }> {
   await takeInOwnFiles();
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const from = since ?? Number.NEGATIVE_INFINITY;
   const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device, file }) => device === deviceId && monthEndOf(file) > from,
   );
-  for (const { file } of own) {
-    let text: string;
-    try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
-      text = fs.readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
+  for (const { file, text } of textsOf(own)) {
     const kept = text
       .split("\n")
       .filter((line) => (startOf(line) ?? Number.POSITIVE_INFINITY) < from);
@@ -511,20 +518,13 @@ export async function removeOwnActivity(
     return { removed: 0 };
   }
   await takeInOwnFiles();
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const gone = new Set(ids);
   const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device }) => device === deviceId,
   );
   const db = openStore();
-  for (const { file } of own) {
-    let text: string;
-    try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
-      text = fs.readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
+  for (const { file, text } of textsOf(own)) {
     const lines = text.split("\n").filter((line) => line.trim() !== "");
     const kept = lines.filter((line) => {
       const id = idOf(line);
@@ -553,7 +553,7 @@ export async function countOwnActivity(since?: number): Promise<number> {
     ?.prepare(
       "SELECT count(*) AS count FROM activity WHERE device = ? AND started_at >= ?",
     )
-    .get(getWorkspaceConfig().deviceId, since ?? Number.MIN_SAFE_INTEGER);
+    .get(workspacePlaces().deviceId, since ?? Number.MIN_SAFE_INTEGER);
   return Number(row?.count ?? 0);
 }
 

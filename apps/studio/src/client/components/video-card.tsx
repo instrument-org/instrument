@@ -15,7 +15,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CardVersionContext } from "./card-version";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import {
   knownShapes,
   MISSING_SHAPE,
@@ -100,7 +100,6 @@ export function VideoCard({
   const { resolvedTheme } = useTheme();
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
   // Read once the card is near and the file is there.
   const probe = useQuery(
@@ -200,12 +199,6 @@ export function VideoCard({
     <span
       className="group/picture not-prose flex min-w-0 shrink-0 flex-col select-none"
       data-slot="video-card"
-      onFocus={() => {
-        setResolveOpenTarget(true);
-      }}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-      }}
       ref={ref}
       style={outer}
       {...dragProps}
@@ -295,11 +288,9 @@ export function VideoCard({
         )}
       </span>
       <PictureLine
-        canCopy={false}
         detail={detail}
         file={file}
         name={filename}
-        resolveOpenTarget={resolveOpenTarget}
         size={size}
         title={hostPath}
       />
@@ -310,11 +301,7 @@ export function VideoCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          canCopy={false}
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

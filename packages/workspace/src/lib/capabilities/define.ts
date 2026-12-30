@@ -10,6 +10,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { type BaseInputSchema } from "../../tools/base";
 import { type ToolName } from "../../tools/types";
 import { type ExecuteError } from "../execute-error";
+import { type WorkspaceServices } from "../workspace-services";
 import {
   type ReachedPath,
   type WorkspaceFsLayout,
@@ -78,6 +79,8 @@ export interface CapabilityContext {
   /** What is left of the bash call's yield window, for work that waits. */
   remainingYieldMs: () => number;
   role: Role;
+  /** What the workspace runs on; the gate and the work hand each area to what uses it. */
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   /**
    * What is at a path the command line names, resolved from the shell's
@@ -92,6 +95,12 @@ export interface CapabilityContext {
   resolveShellPath?: (named: string) => string;
   signal?: AbortSignal;
   surface: Exclude<Surface, "tool">;
+  /**
+   * Takes the picture of the window a capability took, as a PNG, for the
+   * bash call's result to show the model (`recordWindowPicture`); the
+   * command line also keeps it for `--out`.
+   */
+  windowPicture: (png: Buffer) => void;
 }
 
 /** A path the command line named, as the shell resolved it, and what is there. */
@@ -292,6 +301,7 @@ export interface ToolSpec<
   /** The call itself; a generator's every yield is shown as it comes, its last kept. */
   execute(
     call: ToolCall<Input>,
+    services: WorkspaceServices,
   ):
     | AsyncGenerator<ToolResult<z.output<Stored>>>
     | Promise<ToolResult<z.output<Stored>>>;
@@ -303,9 +313,25 @@ export interface ToolSpec<
   }): ToolResultPart["output"];
 }
 
+/** The services that say what this computer has: `Where.available` reads no other. */
+export type AvailabilityServices = Pick<
+  WorkspaceServices,
+  "personData" | "preferences" | "printing" | "tabHost"
+>;
+
 /** Where a capability exists: the platforms, the roles, and a build check. */
 export interface Where {
-  available?: () => boolean;
+  /**
+   * Whether what it needs is there, asked at each call: a call without it is
+   * refused in one sentence (`unavailableReason`), and its command's help and
+   * a script's list leave it out. All of those come at the end of the
+   * conversation, and nothing before the end may change with the answer: not
+   * the system prompt, a tool's description or the list of tools, which open
+   * the prefix a provider caches. What a chat should know without asking is
+   * told as its session starts and in a note once it changes
+   * (`computerCommandsText`).
+   */
+  available?: (services: AvailabilityServices) => boolean;
   platforms?: readonly NodeJS.Platform[];
   roles?: readonly Role[];
   /**

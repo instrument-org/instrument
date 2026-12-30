@@ -3,7 +3,7 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,9 +23,8 @@ vi.mock("electron", () => ({
   webFrameMain: { fromId: () => undefined },
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/electron")>()),
-  lastBrowserAgentActivity: (targetId: string) => agentAt.get(targetId),
+vi.mock("./agent-work", () => ({
+  lastAgentWork: (targetId: string) => agentAt.get(targetId),
 }));
 
 import { type BrowserEntry } from "./entry";

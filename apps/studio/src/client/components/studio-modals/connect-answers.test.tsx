@@ -52,7 +52,7 @@ async function pressContinue({
   reason,
 }: { defaultModel?: string; reason?: "dictation" } = {}) {
   signedOut();
-  answers.set("preferences.live.storedDefaultModelURI", defaultModel);
+  answers.set("workspace.models.live.storedDefaultModelURI", defaultModel);
   const onCompleted = vi.fn();
   const { queryClient } = renderWithDefaultStore(
     <>

@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { okAsync } from "neverthrow";
 import { ChildProcess, spawn, spawnSync } from "node:child_process";
 import { realpathSync, writeSync } from "node:fs";
@@ -25,11 +26,17 @@ import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { owePopup, takePopups } from "../tab-activity";
 import { openStepFacts, settleStepFacts } from "../transcript/step-facts";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { browserThrough } from "./browser";
 import { answerChannel, openScriptChannel } from "./channel";
 import { ensurePythonRuntime } from "./python-runtime";
 import { AGENT_BROWSER_STUB_MESSAGE } from "./stub";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
 
 // The agent-browser CLI is answered here; `node` and everything else the
 // shell starts run for real. The command starts the CLI through execa on
@@ -213,7 +220,11 @@ function asked() {
 }
 
 async function shell() {
-  return createLocalBashEnv({ chatId, sessionId });
+  return createLocalBashEnv({
+    chatId,
+    services: createMockServices({ ...NO_APP, browser, tabHost: {}, apps }),
+    sessionId,
+  });
 }
 
 function node(code: string) {
@@ -334,7 +345,7 @@ await instrument.browser("click", "@e9");`),
       vi.stubEnv(
         "PATH",
         [
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           process.env.PATH,
         ].join(path.delimiter),
       );
@@ -483,7 +494,17 @@ describe("the page a bash call drives", () => {
     const result =
       typeof run === "string"
         ? await (
-            await createLocalBashEnv({ callPartId: step, chatId, sessionId })
+            await createLocalBashEnv({
+              callPartId: step,
+              chatId,
+              services: createMockServices({
+                ...NO_APP,
+                browser,
+                tabHost: {},
+                apps,
+              }),
+              sessionId,
+            })
           ).exec(run)
         : await run(step);
     settleStepFacts(step);
@@ -520,8 +541,24 @@ describe("the page a bash call drives", () => {
             partId: step,
             role: "chat",
             runBrowser: browserThrough(() =>
-              createLocalBashEnv({ callPartId: step, chatId, sessionId }),
+              createLocalBashEnv({
+                callPartId: step,
+                chatId,
+                services: createMockServices({
+                  ...NO_APP,
+                  browser,
+                  tabHost: {},
+                  apps,
+                }),
+                sessionId,
+              }),
             ),
+            services: createMockServices({
+              ...NO_APP,
+              browser,
+              tabHost: {},
+              apps,
+            }),
             sessionId,
           }),
         );

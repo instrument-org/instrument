@@ -18,7 +18,7 @@ import { effectiveContextLength } from "./effective-context-length";
 import { isToolPart } from "./is-tool-part";
 import { TRUNCATE_HEAD_BYTES, truncateMiddle } from "./truncate-buffer";
 import { ownWorkFolder, workDir } from "./work-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * Old tool results sent as placeholders, once a request comes near its step:
@@ -227,7 +227,9 @@ function isClearable(
   return !(
     typeof output === "object" &&
     output !== null &&
-    ("browserSkill" in output || "appGuides" in output)
+    ("browserSkill" in output ||
+      "appGuides" in output ||
+      "repoInstructions" in output)
   );
 }
 
@@ -291,7 +293,9 @@ function clearedInput(
  * Every stored tool call in `messages` whose input may be cleared, oldest
  * first: not one that handed over an app guide, since a guide the model wrote
  * (`app guide <slug> <<EOF`) is in front of it only in that command, and the
- * request gate reads the hand-off from the history.
+ * request gate reads the hand-off from the history; and not a message sent
+ * with `send_to_user`, which the user can still see and ask about, and the
+ * model reads only there.
  */
 function toolCalls(
   messages: readonly SessionMessage.WithParts[],
@@ -300,6 +304,7 @@ function toolCalls(
     message.parts.flatMap((part) =>
       isToolPart(part) &&
       part.providerExecuted !== true &&
+      part.type !== "tool-send_to_user" &&
       !handsOverAppGuides(part)
         ? [{ messageId: message.id, part }]
         : [],
@@ -956,8 +961,8 @@ export async function saveClearedResults({
   rendered: ReadonlyMap<string, RenderedResult>;
   results: readonly ClearableResult[];
 }): Promise<void> {
-  const report = (error: unknown) =>
-    getWorkspaceConfig().captureException(error, {
+  const reportClearingFailure = (error: unknown) =>
+    report(error, {
       area: "tool-result-clearing",
       chatId,
     });
@@ -967,7 +972,7 @@ export async function saveClearedResults({
     // agent ran can put a link in; `wx` below refuses one at the file's name.
     ownWorkFolder(folder, { make: true });
   } catch (error) {
-    report(error);
+    reportClearingFailure(error);
     return;
   }
   // One listing, so a request whose results are all saved writes nothing.
@@ -975,7 +980,7 @@ export async function saveClearedResults({
   try {
     saved = new Set(await fs.readdir(folder));
   } catch (error) {
-    report(error);
+    reportClearingFailure(error);
     return;
   }
   await Promise.all(
@@ -1008,7 +1013,7 @@ export async function saveClearedResults({
             error.code === "EEXIST"
           )
         ) {
-          report(error);
+          reportClearingFailure(error);
         }
       }
     }),

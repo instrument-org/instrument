@@ -1,11 +1,13 @@
 import ms from "ms";
 
-import { type BrowserTargetId } from "../../types";
+import { type BrowserConfig, type BrowserTargetId } from "../../types";
+import { onTargetDestroyed } from "../browser-events";
 import { updateChatState } from "../chat-record";
 import { chatDir, resolveChat } from "../record-folders";
 import { namedTabOfPage } from "../tab-activity";
 import { chatPageTabs } from "./chat-page-tabs";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
+import { report } from "../reporter";
 
 /** How long after a failed write a tab's use is not tried again. */
 export const USE_MARK_RETRY_MS = ms("30 seconds");
@@ -40,13 +42,20 @@ const finding = new Set<BrowserTargetId>();
  * up in the window's list of its chat's tabs first, once. Cheap to call on
  * every input event.
  */
-export function notePersonUsedTab(
-  page: BrowserTargetId,
-  openerOf: () => string | undefined,
-): void {
+export function notePersonUsedTab({
+  browser,
+  openerOf,
+  page,
+  tabHost,
+}: {
+  browser: BrowserConfig;
+  openerOf: () => string | undefined;
+  page: BrowserTargetId;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+}): void {
   const named = namedTabOfPage(page) ?? watched.get(page);
   if (named !== undefined) {
-    noteUse(page, named, openerOf);
+    noteUse(browser, page, named, openerOf);
     return;
   }
   if (finding.has(page)) {
@@ -55,16 +64,16 @@ export function notePersonUsedTab(
   const opener = openerOf();
   const chatId = opener === undefined ? undefined : resolveChat(opener);
   if (chatId === undefined) {
-    noteUse(page, page, () => opener);
+    noteUse(browser, page, page, () => opener);
     return;
   }
   finding.add(page);
-  chatPageTabs(chatId)
+  chatPageTabs({ browser, chatId, tabHost })
     .catch(() => undefined)
     .then(() => {
-      noteUse(page, namedTabOfPage(page) ?? page, () => opener);
+      noteUse(browser, page, namedTabOfPage(page) ?? page, () => opener);
     })
-    .catch(getWorkspaceConfig().captureException)
+    .catch(report)
     .finally(() => {
       finding.delete(page);
     });
@@ -72,6 +81,7 @@ export function notePersonUsedTab(
 
 /** Marks a tab's use, by the id agents name it by (`id`), as the person used `page`. */
 function noteUse(
+  browser: Pick<BrowserConfig, "getTargetMeta" | "whenTargetDestroyed">,
   page: BrowserTargetId,
   id: string,
   openerOf: () => string | undefined,
@@ -84,7 +94,7 @@ function noteUse(
   ) {
     return;
   }
-  if (!watch(page, id)) {
+  if (!watch(browser, page, id)) {
     return;
   }
   const opener = openerOf();
@@ -120,7 +130,7 @@ function noteUse(
       pending.delete(id);
       noted.delete(id);
       retryAt.set(id, Date.now() + USE_MARK_RETRY_MS);
-      getWorkspaceConfig().captureException(error);
+      report(error);
     })
     .finally(() => {
       writing.delete(id);
@@ -143,13 +153,17 @@ export function confirmPendingUse(id: string): void {
  * Forgets a tab's marks once the guest of the page drawing it goes, so the
  * record on disk answers for it next time. False for a guest already gone.
  */
-function watch(page: BrowserTargetId, id: string): boolean {
+function watch(
+  browser: Pick<BrowserConfig, "getTargetMeta" | "whenTargetDestroyed">,
+  page: BrowserTargetId,
+  id: string,
+): boolean {
   const known = watched.has(page);
   watched.set(page, id);
   if (known) {
     return true;
   }
-  getWorkspaceConfig().browser.onTargetDestroyed(page, () => {
+  onTargetDestroyed(browser, page, () => {
     const tab = watched.get(page) ?? id;
     noted.delete(tab);
     pending.delete(tab);

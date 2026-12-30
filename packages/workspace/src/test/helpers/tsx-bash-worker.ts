@@ -18,24 +18,43 @@ const defineGlobals = new URL(
   "../../../scripts/lib/define-globals-apply.ts",
   import.meta.url,
 ).href;
-const entry = new URL("../../lib/bash-worker/entry.ts", import.meta.url).href;
-
-const loadEntry = [
-  `import { register } from ${JSON.stringify(tsxApi)};`,
-  "register();",
-  `await import(${JSON.stringify(defineGlobals)});`,
-  `await import(${JSON.stringify(entry)});`,
-];
+const bashWorkerEntry = new URL(
+  "../../lib/bash-worker/entry.ts",
+  import.meta.url,
+);
 
 /**
- * Starts the bash worker from source, for tests and scripts: tsx compiles it,
- * and the build-time globals Studio's bundler defines are assigned first.
+ * The lines that load `entry` from source: tsx registered, then the
+ * build-time globals Studio's bundler defines, then the entry.
  */
-export function createTsxBashWorker(options: WorkerOptions): Worker {
+function loadEntryOf(entry: URL): string[] {
+  return [
+    `import { register } from ${JSON.stringify(tsxApi)};`,
+    "register();",
+    `await import(${JSON.stringify(defineGlobals)});`,
+    `await import(${JSON.stringify(entry.href)});`,
+  ];
+}
+
+const loadEntry = loadEntryOf(bashWorkerEntry);
+
+/**
+ * Starts the module at `entry` from source as a worker thread, for tests
+ * and scripts: tsx compiles it, and the build-time globals Studio's bundler
+ * defines are assigned first.
+ */
+export function createTsxWorker(entry: URL, options: WorkerOptions): Worker {
   return new Worker(
-    new URL(`data:text/javascript,${encodeURIComponent(loadEntry.join("\n"))}`),
+    new URL(
+      `data:text/javascript,${encodeURIComponent(loadEntryOf(entry).join("\n"))}`,
+    ),
     options,
   );
+}
+
+/** Starts the bash worker from source (`createTsxWorker`). */
+export function createTsxBashWorker(options: WorkerOptions): Worker {
+  return createTsxWorker(bashWorkerEntry, options);
 }
 
 /**

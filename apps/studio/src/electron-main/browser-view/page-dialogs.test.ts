@@ -1,4 +1,4 @@
-import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
 import { EventEmitter } from "node:events";
@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserEntry } from "./entry";
 
 vi.mock("electron", () => ({ ipcMain: { on: vi.fn() } }));
-vi.mock("@instrument-org/workspace/electron", () => ({
-  isDrivenByWorkingAgent: () => Promise.resolve(false),
+/** Whether an agent is at work in the page, as a test says. */
+const agent = vi.hoisted(() => ({ isAtWork: false }));
+vi.mock("@/electron-main/lib/agent-facts", () => ({
+  isAgentAtWorkIn: () => agent.isAtWork,
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -293,6 +295,30 @@ describe("a page's alert and confirm", () => {
       );
     },
   );
+
+  it("puts a dialog before the agent at work in the page as the page asks, waiting on nothing", () => {
+    agent.isAtWork = true;
+    const { guest } = guestWithSheet();
+    const told = vi.fn();
+    takePageDialogs(
+      guest as unknown as WebContents,
+      {
+        eventListeners: new Set([told]),
+        targetId: tab,
+      } as unknown as BrowserEntry,
+      { dialogs: createPageDialogs(vi.fn()), personUsedAt: () => undefined },
+    );
+    guest.emit(
+      "-run-dialog",
+      { defaultPromptText: "", dialogType: "confirm", messageText: "Sure?" },
+      vi.fn(),
+    );
+    agent.isAtWork = false;
+    expect(told).toHaveBeenCalledExactlyOnceWith(
+      "Page.javascriptDialogOpening",
+      expect.objectContaining({ message: "Sure?", type: "confirm" }),
+    );
+  });
 
   it("takes the card down without replying once Electron cancels the page's dialogs", async () => {
     const dialogs = createPageDialogs(vi.fn());

@@ -2,7 +2,8 @@ import {
   AIGatewayModelURI,
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway";
-import { call, eventIterator, ORPCError } from "@orpc/server";
+import { call, eventIterator, ORPCError, type } from "@orpc/server";
+import { max } from "radashi";
 import { z } from "zod";
 
 import { TypedError } from "../../lib/errors";
@@ -32,6 +33,7 @@ import {
   setChatModelChoice,
 } from "../../lib/chat-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import { type UntoldEdits, untoldEdits } from "../../lib/untold-edits";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { messageAtFence } from "../../lib/message-card-sends";
@@ -66,6 +68,7 @@ import {
   keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
+import { runScheduledChatNow } from "../../lib/schedule/run-schedules";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
@@ -76,10 +79,17 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { recordChanges } from "../../lib/record-changes";
 import {
   chatOfSession,
+  isChatLeaving,
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
-import { putBackChat, trashChat } from "../../lib/trash-chat";
+import { deleteChat, putBackDeletedChat } from "../../lib/delete-chat";
+import {
+  offerAgain,
+  offerUndoOf,
+  removeForGood,
+} from "../../lib/remove-deleted-chats";
+import { takeUndoOffer, undoOfferStands } from "../../lib/undo-offers";
 import {
   FileVersionHistorySchema,
   fileVersionHistory,
@@ -104,6 +114,7 @@ import {
   chatNextMessages,
   watchNextMessage,
 } from "../../lib/chat/next-message";
+import { type Workspace } from "../../lib/workspace";
 
 /** A task the chat started, as its tasks screen lists it. */
 const ChildTaskSchema = ChatTaskSchema.extend({
@@ -127,7 +138,6 @@ const ChildTaskSchema = ChatTaskSchema.extend({
       from: StoreId.MessageSchema,
       handedOn: z.literal(true).optional(),
       line: z.string().optional(),
-      moreSites: z.number().optional(),
       sites: z.array(z.string()).optional(),
       startedAt: z.date(),
     }),
@@ -152,9 +162,14 @@ const ChildTaskSchema = ChatTaskSchema.extend({
 export type ChildTask = z.output<typeof ChildTaskSchema>;
 
 /** The tasks a chat created, newest activity first. */
-async function childTasks(id: ChatId): Promise<ChildTask[]> {
+async function childTasks(
+  workspace: Workspace,
+  id: ChatId,
+): Promise<ChildTask[]> {
   const tasks = await listChildTasks(id);
-  const rows = await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const rows = await Promise.all(
+    tasks.map((task) => childTaskRow(workspace, id, task)),
+  );
   const unstarted = (await unstartedTasks(id)).map(
     ({ task, ...standing }) =>
       ({
@@ -172,12 +187,16 @@ async function childTasks(id: ChatId): Promise<ChildTask[]> {
 }
 
 /** One task's row, read from its own transcript and the chat's cards. */
-async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
+async function childTaskRow(
+  workspace: Workspace,
+  id: ChatId,
+  task: ChatTask,
+): Promise<ChildTask> {
   const ref = { sessionId: task.id, chatId: id };
-  const running = isWorking(id, task.id);
+  const running = isWorking(workspace, id, task.id);
   // Another computer's task is at work there, and its Stop asks that
   // computer to stop it.
-  const working = running || (await workingElsewhere(id, task.id));
+  const working = running || (await workingElsewhere(workspace, id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages, task.title);
   return {
@@ -203,6 +222,7 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
  * one to the chat's own turn reads nothing.
  */
 async function* liveChildTasks(
+  workspace: Workspace,
   chatId: ChatId,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<ChildTask[]> {
@@ -229,7 +249,7 @@ async function* liveChildTasks(
     // A task's row shows its step and last words as they stream in.
     live: true,
   });
-  let tasks = await childTasks(chatId);
+  let tasks = await childTasks(workspace, chatId);
   yield tasks;
   for await (const _batch of changes) {
     const readAll = whole;
@@ -238,7 +258,7 @@ async function* liveChildTasks(
     named.clear();
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the keep callback while the batch was awaited
     tasks = readAll
-      ? await childTasks(chatId)
+      ? await childTasks(workspace, chatId)
       : await Promise.all(
           tasks.map((row) => {
             if (!moved.has(row.id)) {
@@ -253,7 +273,7 @@ async function* liveChildTasks(
               working: _working,
               ...task
             } = row;
-            return childTaskRow(chatId, task);
+            return childTaskRow(workspace, chatId, task);
           }),
         );
     yield tasks;
@@ -267,24 +287,24 @@ async function* liveChildTasks(
 const childTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChildTaskSchema.array())
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    return await childTasks(chatId);
+    return await childTasks(context.services.workspace, chatId);
   });
 
 /** A chat's tasks, re-read whenever one of them may have changed. */
 const liveChildTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(ChildTaskSchema.array()))
-  .handler(async function* ({ errors, input, signal }) {
+  .handler(async function* ({ context, errors, input, signal }) {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    yield* distinct(liveChildTasks(chatId, signal));
+    yield* distinct(liveChildTasks(context.services.workspace, chatId, signal));
   });
 
 /**
@@ -381,8 +401,8 @@ async function whenChat(
 const chatByIdRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChatRowSchema.optional())
-  .handler(async ({ input }) => {
-    const chat = await chatById(input.id);
+  .handler(async ({ context, input }) => {
+    const chat = await chatById(context.services.workspace, input.id);
     return chat && chatRow(chat);
   });
 
@@ -439,8 +459,11 @@ const liveChatRowsRoute = base
       ]),
     ),
   )
-  .handler(async function* ({ signal }) {
-    for await (const event of liveChatRows(signal)) {
+  .handler(async function* ({ context, signal }) {
+    for await (const event of liveChatRows(
+      context.services.workspace,
+      signal,
+    )) {
       yield event.kind === "snapshot"
         ? { ...event, rows: event.rows.map(chatRow) }
         : { ...event, upserts: event.upserts.map(chatRow) };
@@ -472,10 +495,11 @@ const unreadChatRoute = base
 const archiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const wasArchived = (await chatById(chatId))?.archived === true;
-      const { archived } = await archiveChatAndTabs(chatId);
+      const wasArchived =
+        (await chatById(context.services.workspace, chatId))?.archived === true;
+      const { archived } = await archiveChatAndTabs(chatId, context.services);
       if (archived && !wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
       }
@@ -497,9 +521,10 @@ const starChatRoute = base
 const unarchiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const wasArchived = (await chatById(chatId))?.archived === true;
+      const wasArchived =
+        (await chatById(context.services.workspace, chatId))?.archived === true;
       const unarchived = await unarchiveChat(chatId);
       if (unarchived && wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), {
@@ -520,12 +545,17 @@ const unarchiveChatRoute = base
 const retitleChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(z.object({ listed: ListedAtSchema, title: z.string().optional() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const sessionId = sessionOfChat(input.id);
     if (!sessionId) {
       return { listed: null };
     }
-    const title = await retitleChat({ id: input.id, sessionId });
+    const title = await retitleChat({
+      id: input.id,
+      models: context.services.models,
+      sessionId,
+      workspace: context.services.workspace,
+    });
     if (title === undefined) {
       return { listed: null };
     }
@@ -566,8 +596,11 @@ const undoChatChangesRoute = base
     }),
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
-  .handler(async ({ input }) => {
-    const { undoneChanges, ...outcome } = await undoChatChanges(input.changes);
+  .handler(async ({ context, input }) => {
+    const { undoneChanges, ...outcome } = await undoChatChanges(
+      input.changes,
+      context.services,
+    );
     // Recorded before the card is marked, which can fail with the chats
     // already back.
     if (undoneChanges.length > 0) {
@@ -596,14 +629,18 @@ const undoChatChangesRoute = base
 const changeScheduleRoute = base
   .input(z.object({ change: ScheduleChangeSchema, id: ChatIdSchema }))
   .output(z.object({ before: ScheduleSchema.nullable() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       return { before: null };
     }
     const changed = await changeChatSchedule(chatId, input.change);
     // A Stop stays in the chat as history, unless a turn is writing there.
-    if (input.change.kind === "stop" && changed.before && !isWorking(chatId)) {
+    if (
+      input.change.kind === "stop" &&
+      changed.before &&
+      !isWorking(context.services.workspace, chatId)
+    ) {
       await keepScheduleStop(chatId, changed.before);
     }
     await refreshChatRow(chatId);
@@ -611,10 +648,19 @@ const changeScheduleRoute = base
   });
 
 /**
- * The computer a schedule runs on (its `runsOn`): whether it is this one,
- * and the name it goes by, which the schedule line shows for another.
+ * The person's Run Now on a scheduled chat (`runScheduledChatNow`): a run
+ * starts at once unless the chat is working, and the next run time stays as
+ * it was.
  */
-const scheduleComputerRoute = base
+const runScheduleNowRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(z.object({ started: z.boolean() }))
+  .handler(async ({ input }) => ({
+    started: await runScheduledChatNow(input.id),
+  }));
+
+/** A computer a chat's records name by its device: whether it is this one, and the name it goes by. */
+const computerRoute = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(z.object({ here: z.boolean(), name: z.string() }))
   .handler(async ({ input }) => ({
@@ -626,14 +672,16 @@ const scheduleComputerRoute = base
 const setChatProjectRoute = base
   .input(z.object({ id: ChatIdSchema, project: z.string().nullable() }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const before = (await chatById(chatId))?.project ?? null;
+      const before =
+        (await chatById(context.services.workspace, chatId))?.project ?? null;
       if (!(await setChatProject(chatId, input.project))) {
         return false;
       }
       // Read back, since a project that is none any more files it under none.
-      const after = (await chatById(chatId))?.project ?? null;
+      const after =
+        (await chatById(context.services.workspace, chatId))?.project ?? null;
       if (after === before) {
         return true;
       }
@@ -662,8 +710,8 @@ const setChatModelRoute = base
     }),
   )
   .output(z.void())
-  .handler(async ({ errors, input }) => {
-    const before = await chatModelURI(input.id);
+  .handler(async ({ context, errors, input }) => {
+    const before = await chatModelURI(context.services.models, input.id);
     const modelSet = await setChatModel(input.id, input.modelURI);
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
@@ -785,7 +833,7 @@ const sendPromptRoute = base
           sessionId: sessionOfChat(sent.chat) ?? null,
         };
       }
-      const modelURI = await chatModelURI(chatId);
+      const modelURI = await chatModelURI(context.services.models, chatId);
       if (!modelURI) {
         throw errors.NOT_FOUND({
           message: "The chat has no model to send with",
@@ -855,15 +903,19 @@ const branchChatRoute = base
     }),
   )
   .output(z.object({ id: ChatIdSchema, listed: ListedAtSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: `${input.id} is not a chat` });
     }
     const id = await branchChat({
       chatId,
+      models: context.services.models,
+      personData: context.services.personData,
+      trash: context.services.trash,
       upTo: input.upTo,
       version: input.version,
+      workspace: context.services.workspace,
     });
     // Where the list stands with the new chat in it, so a window can wait
     // for its row before opening it.
@@ -960,60 +1012,160 @@ const chatOfSessionRoute = base
   .handler(({ input }) => ({ id: chatOfSession(input.sessionId) ?? null }));
 
 /**
- * Deletes a chat with every task it started: their work stops, and the
- * records and work folder, which hold theirs, go to the trash. What the
- * chat saved into the person's own folders stays where it is.
- *
- * Answers with where the live chat list stands once the chat has left it,
- * and what `putBack` takes to bring it back, or null when it can't come
- * back from the Trash.
+ * Deletes chats, each with every task it started: they are out of every list
+ * as this answers, and their work stops after it. Answers which were deleted
+ * and which could not be, with one Undo for all of them, and where the live
+ * chat list stands once they have left it. The Undo is the window's to hold
+ * open (`undoOffer`), and once it is over the chats are removed for good.
+ * Made again on the next run where the one it reached ended under it: a chat
+ * that run had deleted is left as it is, and the Undo is for it too.
  */
-const trashChatRoute = base
+const deleteChatsRoute = base
   .input(
     z.object({
-      id: ChatIdSchema,
-      /** A chat a first send made before failing, with nothing in it, which the window takes away on its own. */
-      unsent: z.boolean().optional(),
+      ids: ChatIdSchema.array().min(1),
     }),
   )
   .output(
-    z.object({ at: ListedAtSchema, putBack: z.string().array().nullable() }),
+    z.object({
+      deleted: ChatIdSchema.array(),
+      failed: ChatIdSchema.array(),
+      listed: ListedAtSchema,
+      /** The Undo's id; none where nothing was deleted. */
+      offer: z.string().optional(),
+    }),
   )
   .handler(async ({ context, errors, input }) => {
-    const id = resolveChat(input.id);
-    if (!id) {
-      throw errors.NOT_FOUND({ message: "That chat is not there any more." });
+    const tried = await Promise.all(
+      input.ids.map(async (id) => {
+        // Read before it goes, when its title is the list's to give.
+        const title = await chatTitle(id);
+        const result = await deleteChat({ id, services: context.services });
+        if (result.isOk()) {
+          recordChatChange(id, title, { did: "trashed" });
+        }
+        return { id, result };
+      }),
+    );
+    const failed = tried.filter(({ result }) => result.isErr());
+    const deleted = tried
+      .filter(({ result }) => result.isOk())
+      .map(({ id }) => id);
+    const first = failed[0]?.result;
+    if (deleted.length === 0 && first?.isErr() === true) {
+      throw toORPCError(first.error, errors);
     }
-    // Read before it goes, which takes its records with it.
+    return {
+      deleted,
+      failed: failed.map(({ id }) => id),
+      listed: await refreshRows(input.ids),
+      offer: offerUndoOf(deleted, context.services),
+    };
+  });
+
+/** Reads chats' rows again, and answers with where the live chat list stands once it has. */
+async function refreshRows(ids: readonly ChatId[]) {
+  const listed = await Promise.all(ids.map((id) => refreshChatRow(id)));
+  return max(
+    listed.filter((at) => at !== null),
+    ({ rev }) => rev,
+  );
+}
+
+/** An Undo by its id, with the chats the window shows it for. */
+const UndoOfferSchema = z.object({
+  chats: ChatIdSchema.array(),
+  offer: z.string(),
+});
+
+/**
+ * Stands for as long as an Undo can be pressed, and is over as it ends. The
+ * window that shows the Undo reads this until its toast goes, which is what
+ * ends it (`lib/undo-offers.ts`). A window's read goes on in the next run of
+ * the workspace's process, which offers it again (`offerAgain`).
+ */
+const liveUndoOfferRoute = base
+  .input(UndoOfferSchema)
+  .output(eventIterator(z.object({ stands: z.literal(true) })))
+  .handler(async function* ({ context, input, signal }) {
+    offerAgain(input.offer, input.chats, context.services);
+    yield* undoOfferStands(input.offer, signal);
+  });
+
+/**
+ * Restores the chats an Undo is for, with their tasks, and answers with where
+ * the live chat list stands once they are in it again. Those that could not
+ * be restored are named, and the Undo stands for them still. One that is
+ * listed counts as restored, by a run that ended before it could say so.
+ */
+const undoDeleteRoute = base
+  .input(UndoOfferSchema)
+  .output(z.object({ failed: ChatIdSchema.array(), listed: ListedAtSchema }))
+  .handler(async ({ context, errors, input }) => {
+    offerAgain(input.offer, input.chats, context.services);
+    const taken = await takeUndoOffer(input.offer, async (id) => {
+      const result = await putBackDeletedChat(id);
+      if (result.isOk()) {
+        recordChatChange(id, await chatTitle(id), { did: "put back" });
+      }
+    });
+    const failed = input.chats.filter(
+      (id) => isChatLeaving(id) || resolveChat(id) === undefined,
+    );
+    if (!taken && failed.length > 0) {
+      throw errors.NOT_FOUND({ message: "That can’t be undone any more." });
+    }
+    return { failed, listed: await refreshRows(input.chats) };
+  });
+
+const ChatDeletionSchema = z.discriminatedUnion("did", [
+  z.object({
+    by: z.enum(["elsewhere", "here"]),
+    chat: ChatIdSchema,
+    did: z.literal("deleted"),
+  }),
+  z.object({ chat: ChatIdSchema, did: z.enum(["back", "removed"]) }),
+]);
+
+/**
+ * Each step in any chat's deletion as it happens, here or on another of the
+ * person's computers, for the windows to close its tabs and bring them back.
+ */
+const liveDeletionsRoute = base
+  .output(eventIterator(ChatDeletionSchema))
+  .handler(async function* ({ signal }) {
+    yield* publisher.subscribe("chat.deletion", { signal });
+  });
+
+/**
+ * Takes a chat with nothing in it away for good, with no Undo: one a first
+ * send made before failing (`unsent`), or whose only message the person took
+ * back. Answers with where the live chat list stands once the chat has left
+ * it.
+ */
+const discardChatRoute = base
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      /** Made by the window, which takes it away on its own. */
+      unsent: z.boolean().optional(),
+    }),
+  )
+  .output(ListedAtSchema)
+  .handler(async ({ context, errors, input }) => {
+    const { id } = input;
     const title = input.unsent === true ? undefined : await chatTitle(id);
-    const result = await trashChat({
+    const result = await deleteChat({
       id,
-      workspaceConfig: context.workspaceConfig,
-      workspaceRef: context.workspaceRef,
+      isDiscard: true,
+      services: context.services,
     });
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
+    removeForGood(id, context.services);
     recordChatChange(id, title, { did: "trashed" });
-    return { at: await refreshChatRow(id), putBack: result.value.putBack };
-  });
-
-/**
- * Brings a deleted chat back from the Trash with its tasks, by what its
- * delete answered. Answers with where the live chat list stands once the
- * chat is in it again.
- */
-const putBackChatRoute = base
-  .input(z.object({ id: ChatIdSchema, putBack: z.string().array().min(1) }))
-  .output(ListedAtSchema)
-  .handler(async ({ context, input }) => {
-    await putBackChat({
-      id: input.id,
-      putBack: input.putBack,
-      workspaceConfig: context.workspaceConfig,
-    });
-    recordChatChange(input.id, await chatTitle(input.id), { did: "put back" });
-    return await refreshChatRow(input.id);
+    return await refreshChatRow(id);
   });
 
 /**
@@ -1145,6 +1297,51 @@ const liveCardEditsRoute = base
   });
 
 /**
+ * What the person changed in the chat's replies that the next message is the
+ * first to tell the agent of, read again whenever the chat's records move.
+ * The window holds only a chat's last turns, so what was told is read here.
+ */
+const liveUntoldEditsRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(type<UntoldEdits>()))
+  .handler(async function* ({ input, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id && change.kind === "session",
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const nothing: UntoldEdits = { cards: [], ticks: [] };
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return nothing;
+          }
+          const of = { chatId: input.id, sessionId };
+          const ticks = await ChatReads.ticks(of).unwrapOr([]);
+          const cardEdits = (
+            await ChatReads.cardEdits(of).unwrapOr([])
+          ).flatMap(({ card, words }) => (words ? [{ ...words, card }] : []));
+          if (ticks.length === 0 && cardEdits.length === 0) {
+            return nothing;
+          }
+          const history = await ChatReads.history(of);
+          return history.isOk()
+            ? untoldEdits({
+                cardEdits,
+                messages: history.value.messages,
+                ticks,
+              })
+            : nothing;
+        },
+      }),
+    );
+  });
+
+/**
  * A message card in one of the chat's replies edited by Done, or put back by
  * Revert. Never wakes the chat: the next message the person sends carries
  * the chat's edited cards for the agent to revise from.
@@ -1201,7 +1398,7 @@ const liveSignInRoute = base
 const liveNextMessagesRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(z.array(z.string()).readonly()))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     // A window reading this shows the chat, which is what asks for them.
     const unwatch = watchNextMessage(input.id);
     try {
@@ -1220,7 +1417,10 @@ const liveNextMessagesRoute = base
               (event) => event.id === input.id,
             ),
           ],
-          read: async () => chatNextMessages(input.id),
+          read: async () =>
+            context.hasStarted
+              ? chatNextMessages(context.services.workspace, input.id)
+              : [],
         }),
       );
     } finally {
@@ -1238,7 +1438,7 @@ const declineSignInRoute = base
   .input(z.object({ askId: z.string(), id: ChatIdSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await declineSignInAsk(input.id, input.askId, context.workspaceRef);
+    await declineSignInAsk(input.id, input.askId, context.services);
   });
 
 /**
@@ -1262,7 +1462,7 @@ const answerQuestionRoute = base
       input.id,
       input.askId,
       input.answer,
-      context.workspaceRef,
+      context.services,
     );
   });
 
@@ -1401,6 +1601,8 @@ export const chats = {
   branch: branchChatRoute,
   byId: chatByIdRoute,
   cardEdit: cardEditRoute,
+  delete: deleteChatsRoute,
+  discard: discardChatRoute,
   ensure: ensureChatRoute,
   findMessages: findMessagesRoute,
   fileVersions: fileVersionsRoute,
@@ -1408,6 +1610,7 @@ export const chats = {
     ...chatRoutes.live,
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
+    deletions: liveDeletionsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,
@@ -1415,9 +1618,12 @@ export const chats = {
     taskTitles: liveTaskTitlesRoute,
     ticks: liveTicksRoute,
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
+    undoOffer: liveUndoOfferRoute,
+    untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
-  scheduleComputer: scheduleComputerRoute,
+  runScheduleNow: runScheduleNowRoute,
+  computer: computerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,
@@ -1434,12 +1640,11 @@ export const chats = {
   star: starChatRoute,
   tasks: childTasksRoute,
   tick: tickRoute,
-  putBack: putBackChatRoute,
-  trash: trashChatRoute,
   unarchive: unarchiveChatRoute,
   errorsForAgent,
   undoableReplies: undoableRepliesRoute,
   undoChanges: undoChatChangesRoute,
+  undoDelete: undoDeleteRoute,
   undoReplyFiles: undoReplyFilesRoute,
   unread: unreadChatRoute,
 };

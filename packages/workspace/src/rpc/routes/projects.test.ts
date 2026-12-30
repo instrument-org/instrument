@@ -9,15 +9,13 @@ import {
   setProjectFolders,
 } from "../../lib/chat/project-folders-file";
 import { PROJECT_FILE_NAME, projectsDir } from "../../lib/chat/projects";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { projects } from "./projects";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // Whether writing a project's folders fails, which a test sets.
 const grant = vi.hoisted(() => ({ fails: false }));
@@ -39,10 +37,8 @@ vi.mock(
 
 function createContext(): WorkspaceRPCContext {
   return {
-    workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    hasStarted: true,
+    services: createMockServices(),
   };
 }
 
@@ -52,8 +48,7 @@ let folder: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "projects-route-"));
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "projects-route-folder-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(`${root}-machine`),
   });
@@ -110,7 +105,7 @@ it("records a project made, and nothing for a name already in use", async () => 
   await create("Pantry");
   await create("Garden");
   expect(
-    (await readActions({ since: 0 })).flatMap((action) =>
+    (await readActions({ personData: {}, since: 0 })).flatMap((action) =>
       action.kind === "change" ? [`${action.did} ${action.name}`] : [],
     ),
   ).toEqual(["created Garden", "created Pantry"]);
@@ -133,7 +128,7 @@ it("records a project renamed, and nothing for a change that keeps its name", as
   await update({ name: "Garden" });
   await update({ name: "Yard" });
   expect(
-    (await readActions({ since: 0 })).filter(
+    (await readActions({ personData: {}, since: 0 })).filter(
       (action) => action.kind === "change",
     ),
   ).toMatchObject([{ did: "renamed", from: "Garden", name: "Yard" }]);
@@ -158,7 +153,7 @@ it("records a folder added to a project and one removed from it", async () => {
   );
 
   expect(
-    (await readActions({ since: 0 })).filter(
+    (await readActions({ personData: {}, since: 0 })).filter(
       (action) => action.kind === "change",
     ),
   ).toMatchObject([

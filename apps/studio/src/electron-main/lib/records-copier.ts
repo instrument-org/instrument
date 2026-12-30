@@ -1,26 +1,27 @@
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
   CopierClient,
-  type DeviceId,
-  installRecordsCopier,
   spawnCopier,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
 import { APP_NAME } from "@instrument-org/shared";
+import { ForwardedException } from "@instrument-org/shared/exceptions";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import ms from "ms";
 import path from "node:path";
 
+import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
-import { captureServerException } from "./capture-server-exception";
+import { captureFor, captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
 import { clearProblemsUntil } from "./problem-reports";
 import { reportUnseenError } from "./report-unseen-error";
-import { workspaceDbFileOf } from "./workspaces";
+import { workspaceDbFileOf } from "@instrument-org/workspace/launch";
 
-/** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
+/** The copier's entry, one of the workspace's programs (`electron.vite.config.ts`). */
 function recordsCopierPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "records-copier.js");
+  return path.join(app.getAppPath(), "out", "workspace", "records-copier.js");
 }
 
 /**
@@ -47,7 +48,7 @@ export function startRecordsCopier({
       spawnCopier({
         args: launcher ? ["run", process.execPath, script] : [script],
         command: launcher ?? process.execPath,
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        env: { ...threadPoolEnv("copier"), ELECTRON_RUN_AS_NODE: "1" },
         start: {
           device: deviceId,
           ...(launcher && { downloader: launcher }),
@@ -79,8 +80,13 @@ export function startRecordsCopier({
     onNote: (message) => {
       logger.info(`Records copier: ${message}`);
     },
+    onUncaught: ({ error, ...context }) => {
+      captureFor("workspace")(new ForwardedException(error, "main"), {
+        ...context,
+        handled: false,
+      });
+    },
   });
-  installRecordsCopier(client);
   logSyncMilestones(client);
   client.start();
   return client;

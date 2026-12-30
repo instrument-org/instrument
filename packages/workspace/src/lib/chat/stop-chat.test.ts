@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -14,30 +14,20 @@ import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { stopChat } from "./stop-chat";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // A workspace with no session of any chat running in this process.
-const workspaceRef = vi.hoisted(
-  () =>
-    ({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-      send: () => {},
-    }) as never,
-);
-
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () => workspaceRef,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace();
 
 describe("stopChat of a chat with tasks asked of other computers", () => {
   let rootDir: string;
 
   beforeEach(async () => {
     rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "stop-chat-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
       rootDir: WorkspaceDirSchema.parse(rootDir),
     });
@@ -79,8 +69,7 @@ describe("stopChat of a chat with tasks asked of other computers", () => {
     });
     expect(answer.isOk()).toBe(true);
     await stopChat(chatId, {
-      captureException: () => {},
-      workspaceRef,
+      services: createMockServices({ workspace }),
     });
 
     const states = (

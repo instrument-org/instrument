@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type LayoutRead } from "../../schemas/group-layout";
 import { StoreId } from "../../schemas/store-id";
+import { answerTabs } from "../../test/helpers/answer-tabs";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { ensureChatSession } from "../create-session";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { saveNote, WAKE_LAYOUT_TIMEOUT_MS } from "./wake-queue";
 
 const READ: LayoutRead = {
@@ -38,25 +37,11 @@ const READ: LayoutRead = {
   movedOut: {},
 };
 
-let stopWindow: (() => void) | undefined;
-
-afterEach(() => {
-  stopWindow?.();
-  stopWindow = undefined;
-});
-
-/** A chat whose app has a window to ask, or none. */
-async function wake(
-  name: string,
-  { hasWindow = true, layoutTimeoutMs = WAKE_LAYOUT_TIMEOUT_MS } = {},
-) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    ...(hasWindow ? { windowForChat: () => 1 } : {}),
-  });
+/** A note that starts a turn in a chat, as the kinds of its parts, with `answer` for the app's tabs. */
+async function wake(name: string, answer: Parameters<typeof answerTabs>[1]) {
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+  answerTabs(services.tabHost, answer);
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
-  const started = Date.now();
   const message = await saveNote(
     chatId,
     sessionId,
@@ -72,47 +57,38 @@ async function wake(
       },
       type: "data-taskEvent",
     },
-    { layoutTimeoutMs, withLayout: true },
+    { services },
   );
-  return {
-    took: Date.now() - started,
-    types: message.parts.map((part) => part.type),
-  };
+  return message.parts.map((part) => part.type);
 }
 
 describe("a wake that starts a turn", () => {
   it("asks the chat's window for its group and writes the layout it answers", async () => {
     const asked: unknown[] = [];
-    stopWindow = publisher.subscribe("window.tab", (ask) => {
+    const types = await wake("wake-layout-answered", (ask) => {
       asked.push(ask.action);
-      publisher.publish("window.tabDone", {
-        id: ask.id,
-        requestId: ask.requestId,
-        read: READ,
-      });
+      return { read: READ };
     });
-    expect((await wake("wake-layout-answered")).types).toEqual([
-      "data-groupLayout",
-      "data-taskEvent",
-    ]);
+    expect(types).toEqual(["data-groupLayout", "data-taskEvent"]);
     expect(asked).toEqual([{ kind: "list" }]);
   });
 
-  it("writes no layout when the window does not answer in time, and waits no longer", async () => {
-    const layoutTimeoutMs = 50;
-    const { took, types } = await wake("wake-layout-unanswered", {
-      layoutTimeoutMs,
+  it("writes no layout when the window does not answer by the time the wake waits for it until", async () => {
+    let deadline = 0;
+    const askedFrom = Date.now();
+    const types = await wake("wake-layout-unanswered", (ask) => {
+      deadline = ask.deadline;
+      return undefined;
     });
     expect(types).toEqual(["data-taskEvent"]);
-    expect(took).toBeGreaterThanOrEqual(layoutTimeoutMs);
-    expect(took).toBeLessThan(layoutTimeoutMs + 1500);
+    expect(deadline).toBeGreaterThanOrEqual(askedFrom + WAKE_LAYOUT_TIMEOUT_MS);
+    expect(deadline).toBeLessThanOrEqual(Date.now() + WAKE_LAYOUT_TIMEOUT_MS);
   });
 
-  it("writes no layout and waits for nothing when the app has no window", async () => {
-    const { took, types } = await wake("wake-layout-no-window", {
-      hasWindow: false,
-    });
+  it("writes no layout of a group no window shows", async () => {
+    const types = await wake("wake-layout-no-window", () => ({
+      read: { ...READ, layout: { ...READ.layout, outOfSight: "noWindow" } },
+    }));
     expect(types).toEqual(["data-taskEvent"]);
-    expect(took).toBeLessThan(WAKE_LAYOUT_TIMEOUT_MS);
   });
 });

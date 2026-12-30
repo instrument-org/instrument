@@ -1,4 +1,4 @@
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type ConnectOutcome } from "@instrument-org/shared";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

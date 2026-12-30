@@ -4,17 +4,16 @@ import {
 } from "@/electron-main/browser-view/history-start-pages";
 import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import { logger } from "@/electron-main/lib/electron-logger";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keepAppUse, readAppUse } from "@/electron-main/stores/workspace/state";
 import { appsOfPage } from "@/shared/app-visits";
 import {
   appHomeFor,
   appSiteFor,
-  appUseInChats,
   type ChatAppUse,
   getAppCatalog,
-  type listApps,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_DAYS = 30;
@@ -25,8 +24,6 @@ const CHAT_DAY = 0.5;
 
 /** The directory's AIs, which a person has by a plan alone (`useOwnApps`). */
 const PLAN_SERVICES = new Set(["chatgpt", "claude", "grok"]);
-
-type ReadApps = typeof listApps;
 
 type UsedApp = { name: string; sites: readonly string[]; slug: string };
 
@@ -97,33 +94,44 @@ export function scoreAppUse({
 }
 
 /**
- * How much each app is used (`scoreAppUse`), worked out once a day in the
- * background and kept across launches, so an app's place in a list holds
- * through the day. The last answer stands until the day's is in. `readApps`
- * reads the workspace's apps.
+ * How much each app is used (`scoreAppUse`), as last worked out: the last
+ * day's answer until the day's is in, so an app's place in a list holds
+ * through the day.
  */
-export function appUse(readApps: ReadApps): Record<string, number> {
-  const kept = readAppUse();
-  if (kept?.day !== dayOf(Date.now())) {
-    void workOutAppUse(readApps);
+export function appUse(): Record<string, number> {
+  return readAppUse()?.scores ?? {};
+}
+
+/**
+ * Has how much each app is used worked out in the background, once a day and
+ * kept across launches: now where the day's is not kept yet, then as each
+ * day begins, and again when the person takes pages off their history, so
+ * what they cleared stops counting.
+ */
+export function startAppUse(): void {
+  getHistoryStore().changes.subscribe("removed", () => {
+    // One under way may have read the pages before they went.
+    void (underWay ?? Promise.resolve()).then(() => workOutAppUse());
+  });
+  if (readAppUse()?.day === dayOf(Date.now())) {
+    againTomorrow();
+  } else {
+    void workOutAppUse();
   }
-  return kept?.scores ?? {};
 }
 
 let underWay: Promise<void> | undefined;
 let tomorrow: ReturnType<typeof setTimeout> | undefined;
-let followsRemovals = false;
 
 /** Works out the day's use again, one time at once. */
-function workOutAppUse(readApps: ReadApps): Promise<void> {
-  followRemovals(readApps);
+function workOutAppUse(): Promise<void> {
   underWay ??= (async () => {
     try {
       const now = Date.now();
       const since = now - WINDOW_DAYS * DAY_MS;
-      const chats = await appUseInChats(since);
+      const chats = await hostClient().internal.chats.appUse({ since });
       const scores = scoreAppUse({
-        apps: await usedApps(readApps),
+        apps: await usedApps(),
         chats,
         now,
         visits: getHistoryStore().personVisitDays(since, {
@@ -136,38 +144,26 @@ function workOutAppUse(readApps: ReadApps): Promise<void> {
       logger.error("Couldn't work out how much each app is used", error);
     } finally {
       underWay = undefined;
-      againTomorrow(readApps);
+      againTomorrow();
     }
   })();
   return underWay;
 }
 
-/** Works it out again when the person takes pages off their history, so what they cleared stops counting. */
-function followRemovals(readApps: ReadApps): void {
-  if (followsRemovals) {
-    return;
-  }
-  followsRemovals = true;
-  getHistoryStore().changes.subscribe("removed", () => {
-    // One under way may have read the pages before they went.
-    void (underWay ?? Promise.resolve()).then(() => workOutAppUse(readApps));
-  });
-}
-
 /** Works it out again as the next day begins, for an app left running. */
-function againTomorrow(readApps: ReadApps): void {
+function againTomorrow(): void {
   clearTimeout(tomorrow);
   const next = new Date();
   next.setHours(24, 0, 5, 0);
   tomorrow = setTimeout(() => {
-    void workOutAppUse(readApps);
+    void workOutAppUse();
   }, next.getTime() - Date.now());
   tomorrow.unref();
 }
 
 /** The workspace's apps and the AIs a plan stands for, by the sites their pages are on; one that runs on this computer has none. */
-async function usedApps(readApps: ReadApps): Promise<UsedApp[]> {
-  const { apps } = await readApps();
+async function usedApps(): Promise<UsedApp[]> {
+  const { apps } = await hostClient().internal.appStore.listApps();
   const own = apps.map(({ manifest, name, slug }) => ({
     name,
     sites:

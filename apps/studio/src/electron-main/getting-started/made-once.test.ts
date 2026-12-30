@@ -1,8 +1,8 @@
+import { newDeviceId } from "@instrument-org/workspace/device";
 import {
-  newDeviceId,
   openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

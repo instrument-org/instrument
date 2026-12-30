@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,12 +12,13 @@ import { AppSlugSchema } from "../apps/manifest";
 import { addAppToWorkspace, loadApp } from "../apps/store";
 import { setUpFromDirectory } from "../apps/set-up";
 import { withFolderLevel } from "../chat/drive-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { cloudFolders } from "./cloud-folders";
 import { resetPermissionSettings, updatePermissionSettings } from "./rules";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
-const previous = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig;
+
 let home: string;
 
 beforeEach(async () => {
@@ -24,14 +26,13 @@ beforeEach(async () => {
     await fs.mkdtemp(path.join(os.tmpdir(), "cloud-folders-")),
   );
   vi.spyOn(os, "homedir").mockReturnValue(home);
-  setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
+  apps = createMemoryAppsConfig();
   await fs.mkdir(path.join(home, "Dropbox"));
 });
 
 afterEach(async () => {
   await resetPermissionSettings();
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.restoreAllMocks();
   await fs.rm(home, { force: true, recursive: true });
 });
@@ -90,15 +91,23 @@ it("tells a chat where an app's allowed folder is, and nothing of one that asks"
     setup: { service: "dropbox", type: "web", url: "https://www.dropbox.com" },
   });
   const folder = `dropbox's files at \`${shellPath(path.join(home, "Dropbox"))}\``;
-  expect(await buildAppsContextText()).not.toContain(folder);
+  expect(await buildAppsContextText({ apps, models: NO_MODELS })).not.toContain(
+    folder,
+  );
   await setDropbox("allow");
-  expect(await buildAppsContextText()).toContain(folder);
+  expect(await buildAppsContextText({ apps, models: NO_MODELS })).toContain(
+    folder,
+  );
 });
 
 it.each(["box", "dropbox", "google-drive", "icloud", "onedrive"])(
   "adds %s with no sign-in once its folder is allowed",
   async (service) => {
-    const result = await setUpFromDirectory({ slug: service, way: "site" });
+    const result = await setUpFromDirectory({
+      apps,
+      slug: service,
+      way: "site",
+    });
     expect(result).toEqual({ kind: "set-up", slug: service });
     await addAppToWorkspace(AppSlugSchema.parse(service));
     const app = (await loadApp(service))._unsafeUnwrap();

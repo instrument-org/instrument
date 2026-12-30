@@ -50,7 +50,7 @@ describe("readMachineId", () => {
       kind: "read",
     });
     expect(mac.commands).toEqual([
-      ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+      ["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
     ]);
   });
 

@@ -72,7 +72,7 @@ export function NothingFoundWithAsks({
       {refused.length > 0 ? (
         <div className="flex flex-col items-center gap-2">
           <p className="max-w-80">
-            macOS keeps {APP_NAME} out of {list(refused)}.
+            {APP_NAME} doesn’t have permission to search {list(refused)}.
           </p>
           <Button
             onClick={() => onOpenPrivacySettings?.()}

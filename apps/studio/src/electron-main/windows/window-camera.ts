@@ -1,10 +1,9 @@
-import {
-  type WindowCamera,
-  type WindowMask,
-} from "@instrument-org/workspace/electron";
+import { type WindowCamera } from "@instrument-org/workspace/workspace-host-protocol";
+import { randomUUID } from "node:crypto";
+
 import {
   BrowserWindow,
-  nativeImage,
+  type NativeImage,
   screen,
   type WebFrameMain,
   webContents,
@@ -16,7 +15,6 @@ import { guests } from "../browser-view/guest-registry";
 import { capturedPixels } from "../lib/captured-pixels";
 import { createScopedLogger } from "../lib/electron-logger";
 import { outOfSightOf } from "./on-screen";
-import { drawPointer } from "./window-pointer";
 
 const log = createScopedLogger("WindowCamera");
 
@@ -91,6 +89,24 @@ const WindowBoxesSchema = z.array(
   }),
 );
 
+/**
+ * How long a frame is kept for `frame` once taken: well past the look at the
+ * window that comes between the two, after which a frame never given is let
+ * go.
+ */
+const FRAME_KEPT_MS = 30_000;
+
+/** A frame taken and not yet given, by the id `capture` answered. */
+const capturedFrames = new Map<
+  string,
+  {
+    /** The window's width in points as the frame was taken: it can close, or change size, before the frame is given. */
+    contentWidth: number;
+    image: NativeImage;
+    letGo: ReturnType<typeof setTimeout>;
+  }
+>();
+
 /** Looks at windows and their pages for `instrument window look`. */
 export const windowCamera: WindowCamera = {
   capture: async (id) => {
@@ -105,31 +121,36 @@ export const windowCamera: WindowCamera = {
         rejectEmpty: true,
       });
       const pointer = pointerIn(window);
-      return {
-        masked: (mask) => {
-          const { bitmap, height, width } = capturedPixels(image);
-          blank({ bitmap, height, mask, width });
-          if (pointer) {
-            drawPointer({
-              bitmap,
-              height,
-              pointer,
-              scale: width / window.getContentBounds().width,
-              width,
-            });
-          }
-          return nativeImage
-            .createFromBitmap(bitmap, { height, width })
-            .toPNG();
-        },
-        pointer,
-      };
+      const contentWidth = window.getContentBounds().width;
+      const frameId = randomUUID();
+      const letGo = setTimeout(() => {
+        capturedFrames.delete(frameId);
+      }, FRAME_KEPT_MS);
+      letGo.unref();
+      capturedFrames.set(frameId, { contentWidth, image, letGo });
+      return { frameId, pointer };
     } catch (error) {
       log.info(
         `no frame reason=${error instanceof Error ? error.message : String(error)}`,
       );
       return undefined;
     }
+  },
+  frame: (frameId) => {
+    const frame = capturedFrames.get(frameId);
+    if (!frame) {
+      return Promise.resolve(undefined);
+    }
+    capturedFrames.delete(frameId);
+    clearTimeout(frame.letGo);
+    const { contentWidth, image } = frame;
+    const { bitmap, height, width } = capturedPixels(image);
+    return Promise.resolve({
+      data: bitmap,
+      height,
+      scale: width / contentWidth,
+      width,
+    });
   },
   pageShows: async (tabId) => {
     const record = [...guests.records()].find(
@@ -207,41 +228,6 @@ function isReadFromMain(frame: WebFrameMain, mainFrame: WebFrameMain) {
     }
   }
   return true;
-}
-
-/** Four bytes a pixel, the same gray in each color channel, so their order does not matter. */
-const GRAY = Buffer.from([0x80, 0x80, 0x80, 0xff]).readUInt32LE();
-
-/**
- * Paints over every part a mask names, in place. A part's edges go out to
- * the next whole pixel, so nothing of what is left out is left.
- */
-function blank({
-  bitmap,
-  height,
-  mask,
-  width,
-}: {
-  bitmap: Buffer;
-  height: number;
-  mask: WindowMask;
-  width: number;
-}) {
-  const pixels = new Uint32Array(
-    bitmap.buffer,
-    bitmap.byteOffset,
-    bitmap.byteLength / 4,
-  );
-  for (const box of mask.blanked) {
-    const from = Math.max(0, Math.floor(box.x * width));
-    const to = Math.min(width, Math.ceil((box.x + box.width) * width));
-    const bottom = Math.min(height, Math.ceil((box.y + box.height) * height));
-    for (let y = Math.max(0, Math.floor(box.y * height)); y < bottom; y += 1) {
-      if (to > from) {
-        pixels.fill(GRAY, y * width + from, y * width + to);
-      }
-    }
-  }
 }
 
 /** Where the mouse pointer is in a window's content, as fractions of it; undefined outside it. */

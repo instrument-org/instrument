@@ -1,12 +1,22 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { publisher } from "../../rpc/publisher";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { type TabAsk, type WindowTabAnswer } from "../../schemas/window-tab";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
   agentBrowserRuns,
@@ -14,8 +24,11 @@ import {
 } from "../../test/helpers/agent-browser-runs";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
+import { servicesOverPort } from "../../test/helpers/services-over-port";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import {
+  type BrowserConfig,
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
@@ -26,10 +39,28 @@ import { chatDir } from "../record-folders";
 import { notePageDownload } from "../chat/page-downloads";
 import { notePageOpenedTab } from "../chat/popup-tabs";
 import { noteTabCommand, registerTabCloser } from "../tab-activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
+import { beginTurn, endTurn } from "../turn-context";
 import { createAgentBrowserCommand } from "./agent-browser";
+import { installReporter } from "../reporter";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 vi.mock("execa");
+// The pages the chat's records count each command as having been on.
+const visited: string[][] = [];
+vi.mock(import("../browser-state"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    recordVisitedHosts: (visit) => {
+      visited.push(visit.urls);
+      return original.recordVisitedHosts(visit);
+    },
+  };
+});
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -52,7 +83,18 @@ let drawnFor: Map<BrowserTargetId, string>;
 /** The address each page is at, by the page's id, where it is not https://example.com/. */
 let urlOf: Map<BrowserTargetId, string>;
 let asks: { group?: ChatId; show: boolean }[];
-let stopAnswering: () => void;
+/** The browser and the window's tabs a command has: a page is there while it is among the test's `live` ones. */
+let browser: BrowserConfig;
+let tabHost: TabHost;
+const services = createMockServices({
+  apps,
+  get browser() {
+    return browser;
+  },
+  get tabHost() {
+    return tabHost;
+  },
+});
 
 const ctx = createCommandContext({
   cwd: "/",
@@ -62,54 +104,26 @@ const ctx = createCommandContext({
 });
 
 /** A window: answers each page it is asked for with a tab of its own. */
-function answeringWindow() {
-  return publisher.subscribe("window.tab", (ask) => {
-    // The chat's tabs are the pages with a guest up.
-    if (ask.action.kind === "list") {
-      publisher.publish("window.tabDone", {
-        id: ask.id,
-        requestId: ask.requestId,
-        pages: [...live].map((id) => ({
-          id: drawnFor.get(id) ?? id,
-          targetId: id,
-          title: "Example",
-          url: urlOf.get(id) ?? "https://example.com/",
-        })),
-      });
-      return;
-    }
-    if (ask.action.kind !== "open" || ask.action.target.kind !== "page") {
-      return;
-    }
-    asks.push({
-      show: ask.action.show,
-      ...(ask.chatId ? { group: ask.chatId } : {}),
-    });
-    publisher.publish("window.tabDone", {
-      id: ask.id,
-      requestId: ask.requestId,
-      tabId: StoreId.newSessionId(),
-    });
+function windowSays(ask: TabAsk): undefined | WindowTabAnswer {
+  // The chat's tabs are the pages with a guest up.
+  if (ask.action.kind === "list") {
+    return {
+      pages: [...live].map((id) => ({
+        id: drawnFor.get(id) ?? id,
+        targetId: id,
+        title: "Example",
+        url: urlOf.get(id) ?? "https://example.com/",
+      })),
+    };
+  }
+  if (ask.action.kind !== "open" || ask.action.target.kind !== "page") {
+    return undefined;
+  }
+  asks.push({
+    show: ask.action.show,
+    ...(ask.chatId ? { group: ask.chatId } : {}),
   });
-}
-
-/** The browser: a target exists once something creates it, until the test closes it. */
-function browserOfLiveTargets() {
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
-    browser: {
-      ...config.browser,
-      createTarget: (targetId) => {
-        live.add(targetId);
-        return Promise.resolve();
-      },
-      getTargetMeta: (targetId) =>
-        live.has(targetId)
-          ? { partitionDir: AbsolutePathSchema.parse(rootDir) }
-          : null,
-    },
-  });
+  return { tabId: StoreId.newSessionId() };
 }
 
 async function run(
@@ -121,6 +135,7 @@ async function run(
   return createAgentBrowserCommand({
     chatId,
     layout: await sessionLayout({ chatId, sessionId }),
+    services,
     sessionId,
   }).execute(args, ctx);
 }
@@ -134,8 +149,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),
@@ -149,12 +163,17 @@ beforeEach(async () => {
   drawnFor = new Map();
   urlOf = new Map();
   asks = [];
-  browserOfLiveTargets();
-  stopAnswering = answeringWindow();
+  browser = {
+    ...createStubBrowserConfig(),
+    getTargetMeta: (targetId) =>
+      live.has(targetId)
+        ? { partitionDir: AbsolutePathSchema.parse(rootDir) }
+        : null,
+  };
+  tabHost = { tabs: tabsAnswering(windowSays) };
 });
 
 afterEach(async () => {
-  stopAnswering();
   vi.resetAllMocks();
   await fs.rm(rootDir, { force: true, recursive: true });
 });
@@ -180,6 +199,7 @@ describe("a tab on an HTML file", () => {
     drawnFor.set(page, tabId);
     // The bridge names the tab and its page with every command.
     noteTabCommand(
+      browser,
       { tabId, targetId: page },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 60_000,
@@ -190,11 +210,13 @@ describe("a tab on an HTML file", () => {
   it("is named by the tab's id when someone else used it", async () => {
     const { page, tabId } = fileTab();
     noteTabCommand(
+      browser,
       { tabId, targetId: page },
       { chatId: CHAT_ID, sessionId: CHAT_SESSION },
       Date.now() + 90_000,
     );
     noteTabCommand(
+      browser,
       { tabId, targetId: page },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 120_000,
@@ -211,7 +233,13 @@ describe("a tab on an HTML file", () => {
   it("is named by the tab's id when its page opens a popup", async () => {
     const { page, tabId } = fileTab();
     const popup = StoreId.newTabId();
-    notePageOpenedTab(page, { tabId: popup, url: "https://help.example/" });
+    notePageOpenedTab({
+      browser,
+      from: page,
+      tabHost,
+      tabId: popup,
+      url: "https://help.example/",
+    });
 
     const result = await run(["click", "@e4"]);
 
@@ -250,6 +278,7 @@ describe("a tab on an HTML file", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
+      services,
       sessionId: TASK_SESSION,
     }).execute(["tab", page], ctx);
 
@@ -279,16 +308,19 @@ describe("a task's tab", () => {
     live.add(shared);
     const at = Date.now();
     noteTabCommand(
+      browser,
       { tabId: shared, targetId: shared },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       at - 30_000,
     );
     noteTabCommand(
+      browser,
       { tabId: shared, targetId: shared },
       { chatId: CHAT_ID, sessionId: CHAT_SESSION },
       at - 20_000,
     );
     noteTabCommand(
+      browser,
       { tabId: shared, targetId: shared },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       at,
@@ -310,11 +342,18 @@ describe("a task's tab", () => {
     live.add(shop);
     // The page the session drove opens a popup.
     noteTabCommand(
+      browser,
       { tabId: shop, targetId: shop },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 60_000,
     );
-    notePageOpenedTab(shop, { tabId: popup, url: "https://help.example/" });
+    notePageOpenedTab({
+      browser,
+      from: shop,
+      tabHost,
+      tabId: popup,
+      url: "https://help.example/",
+    });
 
     // Kept as the session's at once, before any result claims it.
     await vi.waitFor(async () => {
@@ -334,11 +373,15 @@ describe("a task's tab", () => {
     const opened = StoreId.newTabId();
     live.add(shop);
     noteTabCommand(
+      browser,
       { tabId: shop, targetId: shop },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 60_000,
     );
-    notePageOpenedTab(shop, {
+    notePageOpenedTab({
+      browser,
+      from: shop,
+      tabHost,
       tabId: opened,
       url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/win.html",
     });
@@ -445,6 +488,7 @@ describe("a task's tab", () => {
           chatId: CHAT_ID,
           sessionId: TASK_SESSION,
         }),
+        services,
         sessionId: TASK_SESSION,
       }).execute(args, ctx);
       const ran = (await agentBrowserRuns()).map(({ args: given }) =>
@@ -571,6 +615,7 @@ describe("tab new on a site the group has a tab on", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
+      services,
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
     return (await agentBrowserRuns()).map(({ args: given }) =>
@@ -604,6 +649,7 @@ describe("open in a tab on another Google account than the address", () => {
     const [work = ""] = tabs;
     // The bridge notes the tab of each command, which `open` is asked in.
     noteTabCommand(
+      browser,
       { tabId: work, targetId: BrowserTargetIdSchema.parse(work) },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
     );
@@ -628,6 +674,7 @@ describe("open in a tab on another Google account than the address", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
+      services,
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
     return (await agentBrowserRuns()).map(({ args: given }) =>
@@ -653,16 +700,14 @@ describe("a page behind the chat", () => {
   /** The tabs the window is asked to bring across, answering each. */
   function bringsAcross() {
     const asked: string[] = [];
-    const stop = publisher.subscribe("window.tab", (ask) => {
+    tabHost.tabs = tabsAnswering((ask) => {
       if (ask.action.kind === "bringAcross") {
         asked.push(ask.action.tabId);
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-        });
+        return {};
       }
+      return windowSays(ask);
     });
-    return { asked, stop };
+    return asked;
   }
 
   it("is asked across on the first click or typing in it, never on a read, and only once", async () => {
@@ -671,19 +716,123 @@ describe("a page behind the chat", () => {
     live.add(page);
     // Later than the acts earlier tests left for the same session.
     noteTabCommand(
+      browser,
       { tabId, targetId: page },
       { chatId: CHAT_ID, sessionId: CHAT_SESSION },
       Date.now() + 600_000,
     );
-    const { asked, stop } = bringsAcross();
+    const asked = bringsAcross();
 
     await run(["screenshot"], CHAT_SESSION);
     await run(["get", "text", "body"], CHAT_SESSION);
     expect(asked).toEqual([]);
     await run(["click", "@e1"], CHAT_SESSION);
     await run(["fill", "@e2", "hello"], CHAT_SESSION);
-    stop();
 
     expect(asked).toEqual([tabId]);
+  });
+});
+
+describe("the sites a command's tabs were on", () => {
+  it("counts each tab main read the page of, past one main could not read across the link", async () => {
+    const [gone, kept] = [StoreId.newTabId(), StoreId.newTabId()];
+    const [gonePage, keptPage] = [browserTargetOf(gone), browserTargetOf(kept)];
+    live.add(gonePage);
+    live.add(keptPage);
+    for (const [tabId, targetId] of [
+      [gone, gonePage],
+      [kept, keptPage],
+    ] as const) {
+      // Later than the command's start, as an act during it is.
+      noteTabCommand(
+        browser,
+        { tabId, targetId },
+        { chatId: CHAT_ID, sessionId: TASK_SESSION },
+        Date.now() + 600_000,
+      );
+    }
+    const captured: unknown[] = [];
+    const fromMain = servicesOverPort({
+      browser: {
+        ...browser,
+        getLoadedDocumentUrl: (targetId) =>
+          targetId === gonePage
+            ? Promise.reject(new Error("The page went away"))
+            : Promise.resolve("https://example.org/"),
+      },
+      telemetry: { captureException: (error) => captured.push(error) },
+    });
+    browser.getLoadedDocumentUrl = fromMain.browser.getLoadedDocumentUrl;
+    onTestFinished(installReporter((error) => captured.push(error)));
+    visited.length = 0;
+
+    const result = await run(["snapshot", "-i"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(visited).toEqual([["https://example.org/"]]);
+    expect(captured).toEqual([
+      expect.objectContaining({ message: "The page went away" }),
+    ]);
+  });
+});
+
+describe("the tab an agent works in", () => {
+  /** Clicks in a tab as one session, and answers the tabs the window was asked to follow it to. */
+  async function followedFrom(
+    sessionId: StoreId.Session,
+    { isTurnRunning }: { isTurnRunning: boolean },
+  ) {
+    const tabId = StoreId.newTabId();
+    const page = browserTargetOf(tabId);
+    live.add(page);
+    // Later than the acts earlier tests left for the same session.
+    noteTabCommand(
+      browser,
+      { tabId, targetId: page },
+      { chatId: CHAT_ID, sessionId },
+      Date.now() + 1_200_000,
+    );
+    const followed: { isSinceNow: boolean; tab: boolean }[] = [];
+    const began = Date.now();
+    tabHost.tabs = tabsAnswering((ask) => {
+      const { action } = ask;
+      if (action.kind === "follow") {
+        followed.push({
+          isSinceNow: action.since >= began && action.since <= Date.now(),
+          tab: action.tabId === tabId,
+        });
+      }
+      return action.kind === "follow" || action.kind === "bringAcross"
+        ? {}
+        : windowSays(ask);
+    });
+    const turn = { id: CHAT_ID, sessionId };
+    if (isTurnRunning) {
+      beginTurn(turn);
+    }
+    await run(["screenshot"], sessionId);
+    await run(["click", "@e1"], sessionId);
+    await run(["click", "@e2"], sessionId);
+    endTurn(turn);
+    return followed;
+  }
+
+  it("is followed on each click, since its turn began", async () => {
+    expect(await followedFrom(CHAT_SESSION, { isTurnRunning: true })).toEqual([
+      { isSinceNow: true, tab: true },
+      { isSinceNow: true, tab: true },
+    ]);
+  });
+
+  it("is not followed for a task", async () => {
+    expect(await followedFrom(TASK_SESSION, { isTurnRunning: true })).toEqual(
+      [],
+    );
+  });
+
+  it("is not followed once the turn is over", async () => {
+    expect(await followedFrom(CHAT_SESSION, { isTurnRunning: false })).toEqual(
+      [],
+    );
   });
 });

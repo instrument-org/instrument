@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { shownName } from "@instrument-org/shared";
 import {
   formatByteSize,
@@ -16,10 +20,10 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import { folderOf } from "@/shared/window/host-path";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 /** Something whose name is already taken in the folder it is going into. */
 export type Clash = RPCOutput["files"]["clashes"]["clashes"][number];
@@ -131,14 +135,12 @@ function ClashDialog({
   verb: ClashVerb;
 }) {
   const [toAll, setToAll] = useState(false);
-  const keepBothRef = useRef<HTMLButtonElement>(null);
   const toAllId = useId();
   if (!clash) {
     return null;
   }
   const several = remaining > 1;
   const isSource = clash.with.by === "source";
-  const incoming = clash.kind === "folder" ? "folder" : "one";
   const title = isSource
     ? `You’re ${verb} two items named “${clash.name}”`
     : `“${clash.name}” already exists in “${folder}”`;
@@ -146,9 +148,7 @@ function ClashDialog({
     ? "Do you want to keep both?"
     : !clash.replaceable
       ? `This item can’t be replaced because it’s part of what you’re ${verb}. You can keep both or skip it.`
-      : clash.with.kind === "folder" && clash.kind !== "folder"
-        ? `Do you want to replace the folder with the ${incoming} you’re ${verb}?`
-        : `Do you want to replace it with the ${incoming} you’re ${verb}?`;
+      : `If you replace it, the old ${clash.with.kind === "folder" ? "folder" : "one"} goes to the ${osConventions().trash}.`;
   const newer = clash.replaceable ? newerOf(clash) : undefined;
   return (
     <AlertDialog
@@ -159,13 +159,7 @@ function ClashDialog({
       }}
       open
     >
-      <AlertDialogContent
-        // Keep Both under Return, since it loses nothing; Escape stops.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          keepBothRef.current?.focus();
-        }}
-      >
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{body}</AlertDialogDescription>
@@ -207,9 +201,7 @@ function ClashDialog({
           </label>
         ) : null}
         <AlertDialogFooter>
-          <Button onClick={onStop} variant="outline">
-            Stop
-          </Button>
+          <CancelButton onClick={onStop}>Stop</CancelButton>
           {several || !clash.replaceable ? (
             <Button
               onClick={() => {
@@ -230,14 +222,15 @@ function ClashDialog({
               Replace
             </Button>
           ) : null}
-          <Button
+          {/* Keep Both under Return, since it loses nothing; Escape stops. */}
+          <DefaultButton
+            variant="default"
             onClick={() => {
               onAnswer("keepBoth", { toAll });
             }}
-            ref={keepBothRef}
           >
             Keep Both
-          </Button>
+          </DefaultButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

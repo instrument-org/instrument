@@ -6,6 +6,10 @@
  * drives them through the `BrowserConfig` this builds. Chrome's own target
  * ids are kept behind the window's `tab_` ids, one flat session per page.
  */
+import {
+  pageStandingOf,
+  READ_PAGE_STANDING,
+} from "@instrument-org/shared/page-standing";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +17,20 @@ import path from "node:path";
 import { WebSocket } from "ws";
 
 import { AbsolutePathSchema } from "../../src/schemas/paths";
-import { type BrowserConfig, type BrowserTargetId } from "../../src/types";
+import { DocumentChangedError } from "../../src/lib/document-changed-error";
+import { createEventStream } from "../../src/lib/event-stream";
+import {
+  type AgentsAtPage,
+  noAgentsAtPage,
+  sendNoting,
+  takeWhatIsLeft,
+} from "../../src/logic/server/routes/cdp-page-commands";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTargetId,
+  type JudgedDocument,
+} from "../../src/types";
 
 /**
  * The browser a case with `sharedBrowser` runs: `INSTRUMENT_EVAL_CHROME`, or
@@ -65,6 +82,7 @@ function chromePath(): string {
 }
 
 interface Page {
+  agents: AgentsAtPage;
   chromeId: string;
   destroyed: Set<() => void>;
   listeners: Set<{
@@ -431,6 +449,7 @@ export async function launchSharedChrome(
         await pinSize(sessionId);
       }
       pages.set(id, {
+        agents: noAgentsAtPage(),
         chromeId: targetId,
         destroyed: new Set(),
         listeners: new Set(),
@@ -497,6 +516,49 @@ export async function launchSharedChrome(
 
   const partitionDir = AbsolutePathSchema.parse(profile);
 
+  /** Puts back what an agent left on a page once its `attachment` has ended, as the app does. */
+  const putBackLeftPage = (page: Page, attachment: string | undefined) => {
+    for (const { frameSession, method, params } of takeWhatIsLeft(
+      page.agents,
+      attachment,
+    )) {
+      void send(method, params, frameSession ?? page.session).catch(
+        () => undefined,
+      );
+    }
+  };
+
+  /** What a page tells, each event with its document, to an agent or to one only listening. */
+  const streamPage: BrowserConfig["events"] = (targetId, signal) => {
+    const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+    const page = pages.get(targetId);
+    if (!page) {
+      push({ type: "detached" });
+      end();
+      return Promise.resolve(stream);
+    }
+    const listener = {
+      onDetach: () => {
+        push({ type: "detached" });
+        end();
+      },
+      onEvent: (method: string, params: unknown, frameSession?: string) => {
+        push({
+          document: { url: page.url },
+          ...(frameSession !== undefined && { frameSession }),
+          method,
+          params,
+          type: "cdp",
+        });
+      },
+    };
+    page.listeners.add(listener);
+    signal.addEventListener("abort", () => {
+      page.listeners.delete(listener);
+    });
+    return Promise.resolve(stream);
+  };
+
   return {
     cookieDomains: async () => {
       // CDP's answer; its shape is Chrome's.
@@ -507,13 +569,11 @@ export async function launchSharedChrome(
     },
     browser: (base) => ({
       ...base,
-      closeTarget: (targetId) => remove(targetId),
-      createTarget: (targetId) => ensure(targetId),
-      discardTarget: (targetId) => remove(targetId),
       getTargetAddress: (targetId) => pages.get(targetId)?.url,
       getTargetMeta: (targetId) =>
         pages.has(targetId) ? { partitionDir } : null,
-      getLoadedDocumentUrl: (targetId) => pages.get(targetId)?.url,
+      getLoadedDocumentUrl: (targetId) =>
+        Promise.resolve(pages.get(targetId)?.url),
       hasNoWindow: false,
       listTargets: () =>
         Promise.resolve(
@@ -525,13 +585,10 @@ export async function launchSharedChrome(
             url: page.url,
           })),
         ),
-      loadPage: async (targetId, url) => {
-        const page = pages.get(targetId);
-        if (!page) {
-          throw new Error(`No target ${targetId}`);
-        }
-        await send("Page.navigate", { url }, page.session);
-      },
+      pageStanding: async (targetId) =>
+        pageStandingOf([
+          { origin: "", raw: await evaluate(targetId, READ_PAGE_STANDING) },
+        ]),
       // The page's own width, and, in a pinned side, the zoom that draws it
       // there: the app's or the agent's, since no person zooms here.
       pageLayout: async (targetId) => {
@@ -573,20 +630,35 @@ export async function launchSharedChrome(
         noteViewport({ applied, takenOver: targetId, zoom });
         return zoom;
       },
-      onTargetDestroyed: (targetId, listener) => {
-        const page = pages.get(targetId);
-        page?.destroyed.add(listener);
-        return () => page?.destroyed.delete(listener);
-      },
+      whenTargetDestroyed: (targetId, signal) =>
+        new Promise((resolve) => {
+          const page = pages.get(targetId);
+          if (!page) {
+            resolve();
+            return;
+          }
+          const listener = () => {
+            resolve();
+          };
+          page.destroyed.add(listener);
+          signal.addEventListener("abort", () => {
+            page.destroyed.delete(listener);
+          });
+        }),
       sendCommand: ((
         targetId: BrowserTargetId,
         method: string,
         params: unknown,
         frameSession?: string,
+        judged?: JudgedDocument,
+        attachment?: string,
       ) => {
         const page = pages.get(targetId);
         if (!page) {
           return Promise.reject(new Error(`No target ${targetId}`));
+        }
+        if (judged && judged.url !== page.url) {
+          return Promise.reject(new DocumentChangedError(page.url));
         }
         // agent-browser's `set viewport` resizes the window to match, which
         // the app answers itself without touching the guest.
@@ -640,19 +712,35 @@ export async function launchSharedChrome(
               .catch(() => undefined);
           }, pinned.afterMs).unref();
         }
-        return send(method, params, frameSession ?? page.session);
+        return sendNoting(
+          page.agents,
+          attachment,
+          { frameSession, method, params },
+          {
+            send: () => send(method, params, frameSession ?? page.session),
+            settled: () => {
+              putBackLeftPage(page, attachment);
+            },
+          },
+        );
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
-      subscribeEvents: (targetId, onDetach, onEvent) => {
+      attach: (targetId, attachment, signal) => {
         const page = pages.get(targetId);
-        if (!page) {
-          onDetach();
-          return () => undefined;
+        if (page) {
+          page.agents.attached.add(attachment);
+          signal.addEventListener(
+            "abort",
+            () => {
+              page.agents.attached.delete(attachment);
+              putBackLeftPage(page, attachment);
+            },
+            { once: true },
+          );
         }
-        const listener = { onDetach, onEvent };
-        page.listeners.add(listener);
-        return () => page.listeners.delete(listener);
+        return streamPage(targetId, signal);
       },
+      events: streamPage,
     }),
     close: () => {
       ws.close();

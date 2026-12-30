@@ -1,4 +1,7 @@
-import { Button } from "@/client/components/ui/button";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import {
   ClearBox,
   TimeRangeField,
@@ -104,8 +107,9 @@ function ClearActivityContent({
       <div className="flex flex-col gap-2">
         <DialogTitle>{`Clear ${APP_NAME} history`}</DialogTitle>
         <DialogDescription>
-          This clears the record of what you did. Your chats and files stay as
-          they are.
+          This clears the record of what you did, but not the websites you
+          visited. To clear those, use Clear Browsing Data. Your chats and files
+          stay as they are.
         </DialogDescription>
       </div>
 
@@ -157,10 +161,9 @@ function ClearActivityContent({
       </DialogBody>
 
       <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          Cancel
-        </Button>
-        <Button
+        <CancelButton onClick={onClose}>Cancel</CancelButton>
+        <DefaultButton
+          variant="default"
           disabled={
             !(picked.changes || picked.opened || picked.requests) ||
             clear.isPending
@@ -169,8 +172,8 @@ function ClearActivityContent({
             clear.mutate();
           }}
         >
-          Clear
-        </Button>
+          Clear history
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

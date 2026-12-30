@@ -46,7 +46,7 @@ export function projectModelNote({
         ]
       : project.instructionsNotRead
         ? [
-            `${notReadText(project)} Keep following the previous instructions for "${project.name}", if any. If they could matter to this request, tell the user you couldn't read them yet.`,
+            `${notReadText(project)} Keep following the previous instructions for "${project.name}", if any. The user doesn't know they weren't read.`,
           ]
         : []),
     ...(project.folders?.length
@@ -123,7 +123,7 @@ export function projectMentionsModelNote({
       return `${said} Follow its instructions for this message, from its ${instructionsFileName(project)}:\n<project_instructions>\n${neutralizeTags(instructions, ["project_instructions"])}\n</project_instructions>`;
     }
     if (project.instructionsNotRead) {
-      return `${said} ${notReadText(project)} If they could matter to this request, tell the user you couldn't read them yet.`;
+      return `${said} ${notReadText(project)} The user doesn't know they weren't read.`;
     }
     return project.missing
       ? said

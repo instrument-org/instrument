@@ -1,79 +1,46 @@
+import { installReporter } from "../reporter";
+import { type WorkspaceAppsConfig } from "../../types";
 import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import { appsRequest } from "../capabilities/apps";
 import { capabilityContexts } from "../capabilities/context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { performSignedInRequest } from "./api-oauth";
 import { resetServedAppCatalog } from "./catalog";
-import { createMemoryAppsConfig } from "./memory-config";
-import { publisher } from "../../rpc/publisher";
-import {
-  beginMcpOAuth,
-  cancelMcpOAuth,
-  completeMcpOAuth,
-} from "./mcp/oauth-flow";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { type OriginBound } from "./origin-bound";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
+import { publisher } from "../../rpc/publisher";
+import { stopSignIn } from "./mcp/oauth-flow";
 import { addWay, setUpFromDirectory } from "./set-up";
-import { recordConnection } from "./connection";
+import { disconnectApp, recordConnection } from "./connection";
 import { type ApiAppManifest, AppSlugSchema } from "./manifest";
+import { KeyFileError } from "../model-access/key-store";
+import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
+import {
+  memoryOAuth,
+  memorySignInPages,
+  startedSignIn,
+} from "../../test/helpers/memory-sign-in-pages";
 import { loadApp, readAppGuide, writeApp } from "./store";
+import { createMockServices } from "../../test/helpers/mock-services";
+
+let apps: WorkspaceAppsConfig;
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
 const LOOPBACK = "http://127.0.0.1:49200/auth/callback/app";
-const relayRedirectUrl = (service: string) =>
-  `https://api.example/oauth/${service}/callback`;
-const relayTokenUrl = (service: string) =>
-  `https://api.example/oauth/${service}/token`;
-
-function inMemoryStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const verifiers = new Map<string, string>();
-  const states = new Map<string, string>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      verifiers.delete(slug);
-      states.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      verifiers.set(slug, verifier);
-      return Promise.resolve();
-    },
-    saveState: (slug, state) => {
-      states.set(slug, state);
-      return Promise.resolve();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return Promise.resolve();
-    },
-  };
-}
 
 /**
  * Our API's token route for Outlook, which answers as Microsoft would once
@@ -161,37 +128,29 @@ function serveMicrosoft() {
 }
 
 describe("an API app signed in with Instrument's Microsoft client", () => {
-  const originalApps = getWorkspaceConfig().apps;
+  let browser: ReturnType<typeof memorySignInPages>;
   let store: McpOAuthStore;
 
   beforeEach(() => {
     // Only admins are served the client for now; the seed carries the rest.
     serveRegisteredClient("outlook", MICROSOFT_CLIENT_ID);
-    store = inMemoryStore();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          store,
-        },
-      },
-    });
+    browser = memorySignInPages(LOOPBACK);
+    store = createMemoryOAuthStore();
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(browser.pages, store),
+    };
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     resetServedAppCatalog();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
   });
 
   it("signs in through the relay, redeems and refreshes at our API, and calls Graph", async () => {
     const microsoft = serveMicrosoft();
 
-    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
@@ -208,22 +167,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       type: "api",
       url: "https://graph.microsoft.com/v1.0",
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-sign-in" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "needs-sign-in",
+    });
 
-    const begun = (
-      await beginMcpOAuth({
-        redirectUrl: LOOPBACK,
-        relayRedirectUrl,
-        relayTokenUrl,
-        slug,
-        store,
-      })
-    )._unsafeUnwrap();
-    if (begun.alreadyConnected) {
-      throw new Error("Expected a sign-in to start");
-    }
+    const begun = await startedSignIn({ apps, slug });
     const page = new URL(begun.authorizationUrl);
     expect(`${page.origin}${page.pathname}`).toBe(
       "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -247,20 +195,28 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       }
     `);
 
-    const completed = await completeMcpOAuth({
+    const isStill = watchSignIn(slug);
+    const completed = await browser.comeBack({
       code: "the-code",
       state: begun.state,
     });
-    expect(completed._unsafeUnwrap()).toEqual({ opensIn: "app", slug });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { signedInFrom: "app", status: "connected" },
-    );
-    expect(await store.getCodeVerifier(slug)).toBeUndefined();
+    expect(completed).toEqual({
+      kind: "connected",
+      opensIn: "app",
+      service: { directory: "outlook", name: "Outlook" },
+    });
+    // What a call made before it finds says nothing of the new sign-in.
+    expect(isStill()).toBe(false);
+    expect(await apps.connections.get(slug)).toMatchObject({
+      signedInFrom: "app",
+      status: "connected",
+    });
 
     // An hour on, Graph refuses the first access token: the request refreshes
     // once and goes again.
     microsoft.graph.accepts = "at-2";
     const signed = await performSignedInRequest({
+      apps,
       body: undefined,
       manifest,
       method: "GET",
@@ -304,6 +260,70 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     `);
   });
 
+  it("connects nothing when the app is disconnected as its new sign-in is tested", async () => {
+    serveMicrosoft();
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const { slug } = setUp;
+    const begun = await startedSignIn({ apps, slug });
+    const serve = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input) === "https://graph.microsoft.com/v1.0/me") {
+        await disconnectApp(apps, slug);
+      }
+      return serve?.(input, init) ?? new Response(null, { status: 404 });
+    });
+
+    const completed = await browser.comeBack({
+      code: "the-code",
+      state: begun.state,
+    });
+
+    expect(completed).toEqual({ kind: "expired" });
+    expect(await apps.connections.list()).toEqual({});
+  });
+
+  it("keeps no tokens where the app is disconnected while its code is being exchanged", async () => {
+    const microsoft = serveMicrosoft();
+    // The exchange names no refresh token.
+    const held = microsoft.hold("");
+    const saveTokens = vi.spyOn(store, "saveTokens");
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const { slug } = setUp;
+    const { state } = await startedSignIn({ apps, slug });
+    const page = browser.comeBack({ code: "the-code", state });
+    await held.reached;
+
+    await disconnectApp(apps, slug);
+    held.release();
+
+    expect(await page).toEqual({ kind: "expired" });
+    await vi.waitFor(() => {
+      expect(saveTokens).toHaveBeenCalled();
+    });
+    await saveTokens.mock.results[0]?.value;
+    expect(await store.getTokens(slug)).toBeUndefined();
+    expect(await apps.connections.list()).toEqual({});
+  });
+
+  it("opens no page where the sign-in couldn't be saved", async () => {
+    vi.spyOn(store, "requireSavable").mockRejectedValue(
+      new KeyFileError("no keyring"),
+    );
+    await setUpFromDirectory({ apps, slug: "outlook" });
+
+    await expect(startedSignIn({ apps, slug: "outlook" })).rejects.toThrow(
+      "no keyring",
+    );
+
+    expect(browser.expected).toEqual([]);
+  });
+
   it("asks for a new sign-in once Microsoft refuses the refresh token", async () => {
     // A refresh token no other test spends, since fetchForMcp shares a
     // successful refresh of one token for a minute.
@@ -327,6 +347,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest,
         method: "GET",
@@ -343,18 +364,26 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
   /**
    * `app request` from `role` to a connected Outlook whose API refuses the
-   * access token both before and after a refresh, and what it threw.
+   * access token both before and after a refresh, and what it threw, with
+   * `whileOut` run while the refresh is out. `name` keeps each test's app and
+   * refresh token its own.
    */
-  async function requestRefusedAfterRefresh(role: "chat" | "task") {
+  async function requestRefusedAfterRefresh(
+    role: "chat" | "task",
+    {
+      name = role,
+      whileOut = () => {},
+    }: { name?: string; whileOut?: (slug: string) => void } = {},
+  ) {
     const microsoft = serveMicrosoft();
     microsoft.graph.accepts = "at-none";
-    // A refresh token for this role alone, since fetchForMcp shares a
-    // successful refresh of one token for a minute.
-    microsoft.refreshTokens.set(`rt-refused-${role}`, {
-      access_token: `at-refused-${role}`,
-      refresh_token: `rt-after-${role}`,
+    // fetchForMcp shares a successful refresh of one token for a minute.
+    microsoft.refreshTokens.set(`rt-refused-${name}`, {
+      access_token: `at-refused-${name}`,
+      refresh_token: `rt-after-${name}`,
     });
-    const slug = AppSlugSchema.parse(`outlook-refused-${role}`);
+    const held = microsoft.hold(`rt-refused-${name}`);
+    const slug = AppSlugSchema.parse(`outlook-refused-${name}`);
     await writeApp({
       guide: "Mail and calendar.",
       manifest: {
@@ -369,7 +398,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       slug,
     });
     const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       connectedAt: 1,
       manifestHash,
       status: "connected",
@@ -378,11 +407,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       origin: "https://graph.microsoft.com",
       value: {
         access_token: "at-1",
-        refresh_token: `rt-refused-${role}`,
+        refresh_token: `rt-refused-${name}`,
         token_type: "Bearer",
       },
     });
-    const failure = await appsRequest
+    const failing = appsRequest
       .run(
         {
           app: slug,
@@ -396,20 +425,33 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
           {
             chatId: ChatIdSchema.parse("api-oauth-request"),
             role,
+            services: createMockServices({ apps }),
             sessionId: StoreId.newSessionId(),
           },
           "script",
         )(),
       )
       .catch((error: unknown) => error);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-sign-in" },
-    );
-    return String(failure);
+    await held.reached;
+    whileOut(slug);
+    held.release();
+    const failure = String(await failing);
+    const connection = await apps.connections.get(slug);
+    return { failure, status: connection?.status };
   }
 
+  it("keeps an app signed in again meanwhile connected when the API refuses the sign-in before", async () => {
+    const { status } = await requestRefusedAfterRefresh("chat", {
+      name: "replaced",
+      whileOut: noteSignInReplaced,
+    });
+    expect(status).toBe("connected");
+  });
+
   it("tells the chat the sign-in is gone when the API refuses a refreshed token", async () => {
-    expect(await requestRefusedAfterRefresh("chat")).toMatchInlineSnapshot(`
+    const { failure, status } = await requestRefusedAfterRefresh("chat");
+    expect(status).toBe("needs-sign-in");
+    expect(failure).toMatchInlineSnapshot(`
       "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
       "outlook-refused-chat" has no API connected: its sign-in lapsed.
@@ -419,7 +461,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   });
 
   it("hands a sign-in the API refuses after a refresh to the chat from a task", async () => {
-    expect(await requestRefusedAfterRefresh("task")).toMatchInlineSnapshot(
+    const { failure, status } = await requestRefusedAfterRefresh("task");
+    expect(status).toBe("needs-sign-in");
+    expect(failure).toMatchInlineSnapshot(
       `
       "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
@@ -444,6 +488,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest: {
           auth: { kind: "oauth" },
@@ -466,13 +511,40 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     );
   });
 
+  it("reports a lapse it could not record", async () => {
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const captureException = vi.fn();
+    onTestFinished(installReporter(captureException));
+    const refused = new Error("the disk is full");
+    const refusing: WorkspaceAppsConfig = {
+      ...apps,
+      connections: {
+        ...apps.connections,
+        change: async (slug, change) => {
+          const next = change(await apps.connections.get(slug));
+          if (next?.ended === "expired") {
+            throw refused;
+          }
+          return apps.connections.change(slug, () => next);
+        },
+      },
+    };
+    await startedSignIn({ apps: refusing, lapseMs: 0, slug: setUp.slug });
+    await vi.waitFor(() => {
+      expect(captureException).toHaveBeenCalledWith(refused);
+    });
+  });
+
   it("lapses a sign-in nobody finishes, and tells the chat the web is next", async () => {
     const heard: { name: string; slug: string }[] = [];
     const stop = publisher.subscribe("app.event", (event) => {
       heard.push(event);
     });
     try {
-      const setUp = await setUpFromDirectory({ slug: "outlook" });
+      const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
       if (setUp.kind !== "set-up") {
         throw new Error("Expected Outlook to be set up from the directory");
       }
@@ -480,37 +552,24 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // lapse: a fake clock reaches the workspace's local records copy too,
       // where moving it ends the time limit of a folder operation under way
       // at once, and the folder reads as held up for the tests after.
-      const begun = (
-        await beginMcpOAuth({
-          lapseMs: 0,
-          redirectUrl: LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          slug: setUp.slug,
-          store,
-        })
-      )._unsafeUnwrap();
-      if (begun.alreadyConnected) {
-        throw new Error("Expected a sign-in to start");
-      }
+      const begun = await startedSignIn({ apps, lapseMs: 0, slug: setUp.slug });
       await vi.waitFor(async () => {
-        expect(
-          await getWorkspaceConfig().apps.connections.get(setUp.slug),
-        ).toMatchObject({ ended: "expired" });
+        expect(await apps.connections.get(setUp.slug)).toMatchObject({
+          ended: "expired",
+        });
       });
 
       // Nothing went wrong, so nobody is told: the app is back to needing its
       // sign-in, with a word of why.
       expect(heard).toEqual([]);
-      expect(
-        await getWorkspaceConfig().apps.connections.get(setUp.slug),
-      ).toMatchObject({ ended: "expired", status: "needs-sign-in" });
+      expect(await apps.connections.get(setUp.slug)).toMatchObject({
+        ended: "expired",
+        status: "needs-sign-in",
+      });
       // The page coming back after the lapse finds nothing waiting.
       expect(
-        (
-          await completeMcpOAuth({ code: "the-code", state: begun.state })
-        )._unsafeUnwrapErr().message,
-      ).toMatch(/No pending sign-in/);
+        await browser.comeBack({ code: "the-code", state: begun.state }),
+      ).toEqual({ kind: "expired" });
     } finally {
       stop();
     }
@@ -533,7 +592,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         slug,
       });
       const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-      await recordConnection(slug, {
+      await recordConnection(apps, slug, {
         connectedAt: 1,
         manifestHash,
         status: "connected",
@@ -541,52 +600,40 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
 
     async function begin(lapseMs?: number) {
-      expect(await addWay(slug, "api")).toMatchObject({
+      expect(await addWay(apps, slug, "api")).toMatchObject({
         kind: "ready",
         slug: added,
       });
-      const begun = (
-        await beginMcpOAuth({
-          lapseMs,
-          redirectUrl: LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          slug: added,
-          store,
-        })
-      )._unsafeUnwrap();
-      if (begun.alreadyConnected) {
-        throw new Error("Expected a sign-in to start");
-      }
+      const begun = await startedSignIn({ apps, lapseMs, slug: added });
       return begun;
     }
 
     async function site() {
       const { manifest } = (await loadApp(slug))._unsafeUnwrap();
       return {
-        connection: await getWorkspaceConfig().apps.connections.get(slug),
+        connection: await apps.connections.get(slug),
         guide: await readAppGuide(slug),
         manifest,
       };
     }
 
     const statusOf = async (name: string) =>
-      (await getWorkspaceConfig().apps.connections.get(name))?.status;
+      (await apps.connections.get(name))?.status;
 
     it("connects it beside the site", async () => {
       serveMicrosoft();
       const before = await site();
       const { state } = await begin();
-      (await completeMcpOAuth({ code: "the-code", state }))._unsafeUnwrap();
+      await browser.comeBack({ code: "the-code", state });
       expect(await statusOf(added)).toBe("connected");
       expect(await site()).toEqual(before);
     });
 
     it.each([
-      ["stopped", (state: string) => cancelMcpOAuth(state)],
+      ["stopped", () => stopSignIn(apps, added)],
       [
         "refused",
-        (state: string) => completeMcpOAuth({ code: "a-wrong-code", state }),
+        (state: string) => browser.comeBack({ code: "a-wrong-code", state }),
       ],
     ])("leaves the site connected when it is %s", async (_, end) => {
       serveMicrosoft();
@@ -603,9 +650,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // Lapsing at once, for the reason the lapse above does.
       await begin(0);
       await vi.waitFor(async () => {
-        expect(
-          await getWorkspaceConfig().apps.connections.get(added),
-        ).toMatchObject({ ended: "expired" });
+        expect(await apps.connections.get(added)).toMatchObject({
+          ended: "expired",
+        });
       });
       expect(await site()).toEqual(before);
     });
@@ -624,6 +671,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest: {
           auth: { kind: "oauth" },
@@ -651,6 +699,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   } satisfies ApiAppManifest;
   const meRequest = (signal: AbortSignal) =>
     performSignedInRequest({
+      apps,
       body: undefined,
       manifest: outlook,
       method: "GET",

@@ -13,6 +13,8 @@ export namespace FileUpload {
     mimeType: z.string(),
     path: AbsolutePathSchema,
     size: z.number(),
+    /** The app's own copy of something the person gave a message, in a temporary folder: the chat keeps a copy of it. */
+    temporary: z.boolean().optional(),
   });
 
   export const Schema = z.union([Base64Schema, LocalPathSchema]);

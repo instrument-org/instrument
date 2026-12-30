@@ -1,13 +1,17 @@
+import { type SystemPress } from "@/shared/system-press";
 import { type GettingStartedGroups } from "@/shared/getting-started";
-import { type MediaModelReset } from "@/shared/media-model";
 import { type MenuActionId } from "@/shared/menu-actions";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import {
+  type ChatId,
+  type BrowserTargetId,
+  type StoreId,
+} from "@instrument-org/workspace/schemas";
 import { type BillingStatus } from "@/electron-main/lib/billing-status";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { type AppCommand } from "@/shared/app-command";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import { type ConnectProvider } from "@instrument-org/shared";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
 import {
@@ -15,10 +19,6 @@ import {
   type Tab,
   type TabCarryView,
 } from "@/shared/tabs";
-import {
-  type BrowserTargetId,
-  type StoreId,
-} from "@instrument-org/workspace/electron";
 import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {
@@ -34,7 +34,6 @@ interface PublisherEvents {
   // found at start, sent, or dismissed.
   "problems.updated": null;
   // A picture an account shows to anyone at its service arrived.
-  "apps.account-pictures-changed": null;
   // The in-app browser's download list changed: a download began, moved
   // along, ended, or was taken off the list. The agent's own downloads report
   // through agent-browser instead and are not on it.
@@ -48,7 +47,8 @@ interface PublisherEvents {
   // person sees the question, as Chromium shows each such tab in turn.
   "browser.show-page": { targetId: BrowserTargetId };
   // An extension closed a tab (`tabs.remove`), or its own page as it
-  // unloaded; the window closes it as the person's own close does.
+  // unloaded; the window closes it as the person's own close does, and main
+  // closes a page no window has in a tab (`closePagesNoWindowShows`).
   "browser.close-page": { targetId: BrowserTargetId };
   "browser.sign-ins-changed": null;
   // A tab's page asked which certificate to identify the person with, or
@@ -66,6 +66,8 @@ interface PublisherEvents {
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
+  // What plays out of sight, as the sidebar's card shows it, changed.
+  "browser.now-playing-changed": null;
   // A tab's page started or stopped running busy, or the person chose to
   // keep it running.
   "browser.busy-pages-changed": null;
@@ -117,7 +119,7 @@ interface PublisherEvents {
     /** A file's, a folder's or the app's own address an extension asked for, which opens as its bookmark would. */
     asBookmark?: boolean;
     background: boolean;
-    /** A popup an agent's click opened, whose tab is linked to nothing and never makes a group. */
+    /** A popup an agent's click opened, which is no link the person followed and never makes a group. */
     byAgent?: boolean;
     /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
     here?: boolean;
@@ -140,9 +142,11 @@ interface PublisherEvents {
     targetId: BrowserTargetId;
   };
   // A page's popup closed itself, or an extension closed a window it opened,
-  // which takes that window's tabs. The window closes the tab, putting the
-  // tab it opened beside up if this one was.
+  // which takes that window's tabs. The window showing the tab closes it,
+  // putting the tab it opened beside up if this one was.
   "browser.popup-closed": {
+    /** The app window showing the tab, by its web contents: the page has gone by the time a window hears of it, and its opener may have before. */
+    hostId: number;
     openerId: BrowserTargetId;
     targetId: BrowserTargetId;
   };
@@ -161,6 +165,10 @@ interface PublisherEvents {
   // or closes it, as Chromium closes a tab whose initial navigation was a
   // download.
   "browser.page-became-download": { targetId: BrowserTargetId };
+  // A page an agent, or a page of its, sent to an address that is a file to
+  // download, which leaves its tab nothing to show. Main closes the tab,
+  // whether or not a window is open.
+  "browser.agent-tab-became-download": { targetId: BrowserTargetId };
   // Agent-driven browser input can move Chromium keyboard focus into a guest.
   // The renderer owns the exact Studio element that must be restored.
   // `taken` says the guest holds Chromium's keyboard focus, which the window
@@ -223,16 +231,6 @@ interface PublisherEvents {
   "exceptions.updated": null;
   // The network status the window's corner shows changed.
   "network.status.updated": null;
-  // This computer settled on a connection for a model another computer chose.
-  "model-choices.updated": null;
-  "model-routes.updated": null;
-  // The image model Settings names was set or cleared.
-  "image-model.updated": null;
-  // The image model was cleared with the connection it was on.
-  "image-model.reset": MediaModelReset;
-  // The same two for the video model.
-  "video-model.updated": null;
-  "video-model.reset": MediaModelReset;
   "preferences.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;
@@ -264,6 +262,8 @@ interface PublisherEvents {
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
+  // macOS gave a window a press of the main button.
+  "window.system-press": { press: SystemPress; webContentsId: number };
   // Main built the window's menu again.
   "menu.updated": null;
 }
@@ -271,6 +271,7 @@ interface PublisherEvents {
 /** What one window is asked to do; see `window.command`. */
 export type WindowCommand =
   | "allTabs"
+  | "archiveChat"
   | "back"
   | "bookmarkAllTabs"
   | "bookmarkTab"
@@ -286,6 +287,8 @@ export type WindowCommand =
   | "forward"
   | "focusLeftSide"
   | "focusRightSide"
+  | "hardReload"
+  | "markUnread"
   | "newChat"
   | "newTab"
   | "nextChat"
@@ -374,8 +377,8 @@ export type WindowCommand =
   /** An extension's shortcut for its button: press it, as a click does. */
   | { extensionId: string; type: "openExtensionPopup" }
   | { key: PageKey; type: "pageKey" }
-  /** The Command Menu's chord pressed in a page (`pageId`, its guest's contents id), which the menu offers to pass on. */
-  | { host: string; pageId: number; type: "commandMenuOverPage" };
+  /** A page took the Command Menu's chord: show, or put away, the line saying to press it again. */
+  | { isShown: boolean; type: "commandMenuHint" };
 
 // Per subscription, starting empty when it subscribes: what a subscriber that
 // is still busy with one event holds of the ones after it. Several of these

@@ -1,15 +1,28 @@
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from "vitest";
 
+import { INSTRUCTIONS_MAX } from "./instructions-in-context";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { WorkspaceDirSchema } from "../schemas/paths";
 import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { applyContextRollover } from "./apply-context-rollover";
 import { ChatReads } from "./chat-reads";
@@ -17,14 +30,26 @@ import { ChatWrites } from "./chat-writes";
 import { addChildTask } from "./chat/children";
 import { newMessage } from "./new-message";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { placeholderOf } from "./workspace-files";
 import { readWorkspaceInstructions } from "./workspace-instructions";
+import { installReporter } from "./reporter";
+import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices } from "../test/helpers/mock-services";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../test/helpers/no-models";
+
+const browser = createStubBrowserConfig();
+
+const apps = createMemoryAppsConfig();
+
+const workspace = recordingWorkspace();
 
 let root: string;
 let file: string;
 let sessionId: StoreId.Session;
+let captureException: Mock<CaptureExceptionFunction>;
 const chatId = ChatIdSchema.parse("workspace-instructions-test");
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -36,11 +61,12 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(root, ".instrument", "chats", chatId), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
-    captureException: vi.fn(),
   });
+  captureException = vi.fn<CaptureExceptionFunction>();
+  installReporter(captureException);
+  await writeWorkspaceRecord(root);
   await initializeTestChat({ chatId });
   const own = sessionOfChat(chatId);
   if (!own) throw new Error("missing chat session");
@@ -53,7 +79,21 @@ afterEach(async () => {
 
 async function send(to = sessionId) {
   const message = (
-    await newMessage({ chatId, modelURI, prompt: "Hello", sessionId: to })
+    await newMessage({
+      chatId,
+      modelURI,
+      prompt: "Hello",
+      services: createMockServices({
+        models: NO_MODELS,
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
+      sessionId: to,
+    })
   )._unsafeUnwrap();
   if (!message || !("role" in message)) throw new Error("expected a message");
   (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
@@ -89,6 +129,16 @@ describe("workspace AGENTS.md", () => {
       file: shellPath(file),
       notAtHand: true,
     });
+  });
+
+  it("says nothing of the instructions while the workspace is away", async () => {
+    await fs.writeFile(file, "Use metric units.");
+    await fs.rename(root, `${root}-away`);
+    try {
+      expect(await readWorkspaceInstructions()).toBeUndefined();
+    } finally {
+      await fs.rename(`${root}-away`, root);
+    }
   });
 
   it("reads CLAUDE.md where there is no AGENTS.md, and AGENTS.md alone where there are both", async () => {
@@ -137,8 +187,12 @@ describe("workspace AGENTS.md", () => {
   });
 
   it.each([
-    ["paragraphs", `${"a".repeat(19_990)}\n\n${"ZZZ ".repeat(30)}`, "ZZZ"],
-    ["one long line", "a".repeat(100_000), "a".repeat(20_001)],
+    [
+      "paragraphs",
+      `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"OMITTED ".repeat(30)}`,
+      "OMITTED",
+    ],
+    ["one long line", "a".repeat(100_000), "a".repeat(INSTRUCTIONS_MAX + 1)],
   ])(
     "bounds %s before persisting the snapshot and names the full file",
     async (_name, content, omitted) => {
@@ -148,7 +202,7 @@ describe("workspace AGENTS.md", () => {
         (part) => part.type === "data-workspaceInstructions",
       );
       expect(snapshot?.data.instructions?.length).toBeLessThan(
-        20_000 + shellPath(file).length + 100,
+        INSTRUCTIONS_MAX + shellPath(file).length + 100,
       );
       expect(snapshot?.data.instructions).not.toContain(omitted);
       expect(snapshot?.data.instructions).toContain(
@@ -214,6 +268,6 @@ describe("workspace AGENTS.md", () => {
     expect(
       message.parts.some((part) => part.type === "data-workspaceInstructions"),
     ).toBe(false);
-    expect(getWorkspaceConfig().captureException).toHaveBeenCalled();
+    expect(captureException).toHaveBeenCalled();
   });
 });

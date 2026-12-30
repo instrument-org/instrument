@@ -9,6 +9,7 @@ import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ExportIcon } from "@phosphor-icons/react/Export";
@@ -21,6 +22,7 @@ import { PlusCircleIcon } from "@phosphor-icons/react/PlusCircle";
 import { ScissorsIcon } from "@phosphor-icons/react/Scissors";
 import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHorizontal";
 import { StarIcon } from "@phosphor-icons/react/Star";
+import { TextTIcon } from "@phosphor-icons/react/TextT";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { Fragment, type ComponentType, type ReactNode } from "react";
 
@@ -33,6 +35,7 @@ const LINK_ROW_ICONS: Record<
   bookmark: StarIcon,
   copy: CopyIcon,
   copyItem: CopyIcon,
+  copyText: TextTIcon,
   cut: ScissorsIcon,
   download: ArrowLineDownIcon,
   downloadAs: ArrowLineDownIcon,
@@ -50,6 +53,7 @@ const LINK_ROW_ICONS: Record<
   rename: PencilSimpleIcon,
   saveAs: ArrowLineDownIcon,
   share: ExportIcon,
+  showInChat: ChatCircleIcon,
   showInFileManager: RevealInFolderIcon,
   showInFiles: RevealInFolderIcon,
   showPackageContents: FolderOpenIcon,

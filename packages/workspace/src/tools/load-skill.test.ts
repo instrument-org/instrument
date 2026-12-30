@@ -11,17 +11,19 @@ import { runtimeLayout } from "../lib/runtime-dir";
 import { SKILL_CONTENT_LIMIT } from "../lib/skills";
 import { getWorkspaceSkillsDir } from "../lib/workspace-skills-dir";
 import { shellPath } from "../lib/workspace-fs-layout";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { installFileChecks } from "../lib/workspace-files";
+import { workspacePlaces } from "../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { stuckFile } from "../test/helpers/stuck-file";
+import { createMockServices } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { LoadSkill } from "./load-skill";
+import { usePlaces } from "../test/helpers/use-places";
+import { PERSON_NOT_READ } from "../test/helpers/person-allows";
 
 vi.mock(import("../lib/skill-environments"));
 
@@ -116,7 +118,7 @@ async function loadFound(name: string) {
 
 /** Where the app prepares the skills it ships, which they are read from. */
 function preparedSkillsDir() {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).skills;
+  return runtimeLayout(workspacePlaces().runtimeDir).skills;
 }
 
 function preparedSkillDir(name: string) {
@@ -146,12 +148,11 @@ async function createSkill({
 }
 
 function createTaskConfigWithDirs() {
-  // Point the singleton's tasksDir at dir's parent so chatDir(id) ===
+  // Point the places' chatsDir at dir's parent so chatDir(id) ===
   // dir, then also override the skill sources and the runtime folder the
   // shipped skills are prepared in.
-  const id = createMockChatConfigForDir(dir, { model });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  const { chatId: id } = createMockChatConfigForDir(dir, { model });
+  usePlaces({
     registryDir: AbsolutePathSchema.parse(registryDir),
     runtimeDir: AbsolutePathSchema.parse(path.join(tmpDir, "runtime")),
     systemSkillsDir: AbsolutePathSchema.parse(
@@ -202,8 +203,9 @@ describe("LoadSkill", () => {
       const stuck = stuckFile(path.join(skillsDir, "stuck-skill", "SKILL.md"));
       readLimit.ms = 50;
       const args = baseExecuteArgs();
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
+      const restoreChecks = installFileChecks({
+        cloudServiceOf: () => "icloud-drive",
+      });
       try {
         const result = await runTool(LoadSkill, {
           ...args,
@@ -217,7 +219,7 @@ describe("LoadSkill", () => {
         `);
       } finally {
         readLimit.ms = 0;
-        setWorkspaceConfig(config);
+        restoreChecks();
         await stuck.releaseRead();
       }
     },
@@ -245,38 +247,34 @@ describe("LoadSkill", () => {
     await createSkill({ name: "existing-skill" });
     await createSkill({ name: "guide-page" });
     const args = baseExecuteArgs();
+    let preferences: PreferenceReads = PERSON_NOT_READ;
     const catalog = async () => {
       const { buildAvailableSkillsContext } =
         await import("../model-text/context/available-skills-context");
-      return buildAvailableSkillsContext();
+      return buildAvailableSkillsContext(preferences);
     };
+    const loadGuidePage = () =>
+      runTool(
+        LoadSkill,
+        { ...args, input: { explanation: "loading", name: "guide-page" } },
+        createMockServices({ preferences }),
+      );
 
     expect(await catalog()).not.toContain("guide-page");
-    expect(
-      (
-        await runTool(LoadSkill, {
-          ...args,
-          input: { explanation: "loading", name: "guide-page" },
-        })
-      )._unsafeUnwrap(),
-    ).toMatchObject({
+    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
       available: [{ name: "instrument:existing-skill" }],
       state: "not-found",
     });
 
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    preferences = {
+      ...PERSON_NOT_READ,
       isFeatureOn: (feature) => feature === "guides",
-    });
+    };
     expect(await catalog()).toContain(`name="instrument:guide-page"`);
-    expect(
-      (
-        await runTool(LoadSkill, {
-          ...args,
-          input: { explanation: "loading", name: "guide-page" },
-        })
-      )._unsafeUnwrap(),
-    ).toMatchObject({ skillName: "guide-page", state: "success" });
+    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
+      skillName: "guide-page",
+      state: "success",
+    });
   });
 
   it("lists and loads no skill meant for agents outside the app, bundled or in another agent's folder", async () => {
@@ -505,8 +503,7 @@ describe("LoadSkill", () => {
     );
 
     const args = baseExecuteArgs();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
 
@@ -928,8 +925,7 @@ describe("LoadSkill, a skill in a folder attached to the chat", () => {
       path.join(mine, "SKILL.md"),
       `---\nname: friend-invite\ndescription: "Mine"\n---\n\nMine.`,
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
     const loaded = async (name: string) =>

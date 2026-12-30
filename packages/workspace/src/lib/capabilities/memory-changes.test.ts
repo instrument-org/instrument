@@ -1,13 +1,15 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { memoryDir, readMemory, saveMemory } from "../memory/store";
 import { undoMemoryChanges } from "../memory/undo-memory-changes";
 import { createLocalBashEnv } from "../create-bash-env";
@@ -16,18 +18,17 @@ import {
   consumeSetupChanges,
 } from "../setup-changes";
 import { withTurnContext } from "../turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
+
+const apps = createMemoryAppsConfig();
 
 // No session has a live agent here.
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 let counter = 0;
 const roots: string[] = [];
@@ -39,8 +40,8 @@ beforeEach(async () => {
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "memory-changes-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  await writeWorkspaceRecord(root);
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
@@ -62,12 +63,16 @@ afterEach(() => {
 async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices({ ...NO_APP, trash: STUB_TRASH, workspace }),
+  });
   for (const command of commands) {
     const result = await withTurnContext(key, () => bash.exec(command));
     expect(result.stderr).toBe("");
   }
-  return consumeSetupChanges(key);
+  return consumeSetupChanges(apps, key);
 }
 
 const said = async (name: string) =>
@@ -117,6 +122,7 @@ describe("a turn's memory changes", () => {
     await saveMemory(memoryDir(), { name: "team-size", text: "12 agents." });
     expect(
       await undoMemoryChanges(
+        STUB_TRASH,
         changes.flatMap((change) =>
           change.memory ? [{ memory: change.memory, name: change.name }] : [],
         ),
@@ -143,7 +149,7 @@ describe("a turn's memory changes", () => {
     expect(await said(name)).toBeUndefined();
 
     for (const [change] of [forgotten, corrected]) {
-      await undoMemoryChanges([
+      await undoMemoryChanges(STUB_TRASH, [
         { memory: change!.memory!, name: change!.name },
       ]);
     }
@@ -151,7 +157,11 @@ describe("a turn's memory changes", () => {
   });
 
   it("asks for a slug to name a new memory", async () => {
-    const bash = await createLocalBashEnv({ ...own, role: "chat" });
+    const bash = await createLocalBashEnv({
+      ...own,
+      role: "chat",
+      services: createMockServices({ ...NO_APP, trash: STUB_TRASH, workspace }),
+    });
     const { stderr } = await withTurnContext(
       { id: own.chatId, sessionId: own.sessionId },
       () => bash.exec("instrument memory save 'My allergies' 'Peanuts.'"),

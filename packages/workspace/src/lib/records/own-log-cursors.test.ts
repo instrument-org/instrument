@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { closeWorkspaceDb } from "../workspace-db";
 import { ChatRecords } from "./chat-records";
 import { logFileName } from "./file-names";
@@ -20,15 +20,12 @@ import {
 const session = sessionId(1);
 
 let root: string;
-let previous: ReturnType<typeof getWorkspaceConfig>;
 
 beforeEach(async () => {
   root = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "own-log-cursors-")),
   );
-  previous = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     workspaceDbFile: AbsolutePathSchema.parse(
       path.join(root, "machine", "workspace.db"),
     ),
@@ -37,7 +34,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   closeWorkspaceDb();
-  setWorkspaceConfig(previous);
   await fs.rm(root, { force: true, recursive: true });
 });
 

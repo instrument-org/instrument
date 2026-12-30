@@ -4,7 +4,7 @@ import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { getChatAgentStatus } from "../../../lib/get-chat-agent-status";
-import { type WorkspaceActorRef } from "../../../machines/workspace";
+import { type Workspace } from "../../../lib/workspace";
 import {
   type ChatAgentStatus,
   ChatAgentStatusSchema,
@@ -14,15 +14,12 @@ import { base } from "../../base";
 import { recordChanges } from "../../../lib/record-changes";
 
 /** The sessions of one chat whose agent is alive, its tasks' included. */
-function getChatActivity(
-  id: ChatId,
-  workspaceRef: WorkspaceActorRef,
-): ChatAgentStatus {
+function getChatActivity(id: ChatId, workspace: Workspace): ChatAgentStatus {
   return {
     chatId: id,
     sessionActors: getChatAgentStatus({
       id,
-      workspaceRef,
+      workspace,
     }).value.sessionActors.filter((sessionActor) =>
       sessionActor.tags.includes("agent.alive"),
     ),
@@ -42,7 +39,7 @@ export const liveChatActivity = base
           live: false,
         }),
       ],
-      read: () => getChatActivity(input.id, context.workspaceRef),
+      read: () => getChatActivity(input.id, context.services.workspace),
     })) {
       if (
         previousState === undefined ||

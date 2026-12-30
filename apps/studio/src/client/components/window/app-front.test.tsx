@@ -5,10 +5,14 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatHref } from "@/shared/window/window-href";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
+
 import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
+import { signInsWaitingAtom } from "./use-sign-in-landing";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
@@ -30,25 +34,27 @@ vi.mock("@/client/rpc/client", async () => ({
     {
       call: (route, input) => {
         served.calls.push([route, input]);
-        return null;
+        return route === "workspace.apps.remove" ? {} : null;
       },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
-        return null;
+        return route === "workspace.apps.addConnection"
+          ? { signsIn: true, slug: "gmail-2.tools" }
+          : null;
       },
       query: (route) => {
         switch (route) {
           case "apps.live.catalog":
           case "apps.live.catalogMarks":
             return served.catalog;
-          case "apps.live.list":
+          case "workspace.apps.live.list":
             return {
               apps: served.apps.map(listedApp),
               commandLines: served.commandLines.map(listedApp),
               invalid: [],
               toSetUp: [],
             };
-          case "apps.steps":
+          case "workspace.apps.steps":
             return served.steps;
           case "workspace.permissions.cloudFolders":
             return served.cloudFolders;
@@ -157,11 +163,14 @@ function setApps(
   apps: object[],
 ) {
   act(() => {
-    queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
-      apps: apps.map(listedApp),
-      invalid: [],
-      toSetUp: [],
-    });
+    queryClient.setQueryData(
+      rpcClient.workspace.apps.live.list.experimental_liveKey(),
+      {
+        apps: apps.map(listedApp),
+        invalid: [],
+        toSetUp: [],
+      },
+    );
   });
 }
 
@@ -185,6 +194,7 @@ describe("a service with several accounts", () => {
     expect(await screen.findByText("sam@acme.co")).toBeTruthy();
     expect(screen.getByText("sam.lee@gmail.com")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Gmail" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for Gmail" })).toBeNull();
     const opens = screen.getAllByRole("button", { name: "Open" });
     expect(opens).toHaveLength(2);
 
@@ -211,6 +221,98 @@ describe("a service with several accounts", () => {
       ).toBe(offers);
     },
   );
+
+  it("asks for a name on an account that has none, with the day it was connected where two have none", async () => {
+    const day = (date: string) => new Date(`${date}T12:00:00`).getTime();
+    const unnamed = (slug: string, connectedAt: number) => ({
+      ...gmail,
+      account: undefined,
+      connection: { connectedAt, status: "connected", updatedAt: 1 },
+      slug,
+    });
+    const second = unnamed("gmail-2", day("2020-12-12"));
+    const { onToApps, wrap } = setUp([gmail, second]);
+    const { queryClient } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText("Unnamed account")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(2);
+    const lineOfUnnamed = () =>
+      screen.getAllByRole("button", { name: "Add name" })[0]?.parentElement
+        ?.textContent;
+    expect(lineOfUnnamed()).toBe("Connected · Add name");
+
+    setApps(queryClient, [
+      gmail,
+      second,
+      unnamed("gmail-3", day("2020-12-29")),
+    ]);
+    expect(await screen.findByText(/^Connected December 29/)).toBeTruthy();
+    expect(lineOfUnnamed()).toMatch(/^Connected December 12.* · Add name$/);
+
+    const [add] = screen.getAllByRole("button", { name: "Add name" });
+    fireEvent.click(add as HTMLElement);
+    expect(await screen.findByText("Edit account")).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "signed out",
+      {
+        connection: { status: "needs-sign-in", updatedAt: 2 },
+        status: "needs-sign-in",
+      },
+      "Signed out",
+      "Sign in again",
+    ],
+    [
+      "disconnected",
+      { connection: undefined, status: "untested" },
+      "Needs a sign-in",
+      "Sign in",
+    ],
+  ])(
+    "offers a sign-in in place of Open on an account that is %s",
+    async (_, now, line, button) => {
+      const { onToApps, wrap } = setUp([gmail, { ...personal, ...now }]);
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      expect(await screen.findByText(line)).toBeTruthy();
+      expect(screen.getByRole("button", { name: button })).toBeTruthy();
+      // The one account that works.
+      expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(1);
+    },
+  );
+
+  it("asks which account a direct connection is for", async () => {
+    const offers = [{ id: "tools", kind: "sign-in" }];
+    const { onToApps, wrap } = setUp([
+      { ...gmail, offers },
+      { ...personal, offers },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: /^Add direct connection/ }),
+      { key: "Enter" },
+    );
+    expect(served.mutations).toEqual([]);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /sam\.lee@gmail\.com$/ }),
+    );
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["workspace.apps.addConnection", { id: "tools", slug: "gmail-2" }],
+      ]);
+    });
+  });
 
   it("opens an account's menu on a right-click of its row", async () => {
     const { onToApps, wrap } = setUp([gmail, personal]);
@@ -290,7 +392,7 @@ describe("a service's command line", () => {
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.disconnect", { slug: "gmail-cli" }],
+        ["workspace.apps.disconnect", { slug: "gmail-cli" }],
       ]);
     });
   });
@@ -316,7 +418,7 @@ describe("a service's command line", () => {
 
     act(() => {
       const list: readonly unknown[] =
-        rpcClient.apps.live.list.experimental_liveKey();
+        rpcClient.workspace.apps.live.list.experimental_liveKey();
       queryClient.setQueryData(list, {
         apps: [],
         commandLines: [
@@ -358,6 +460,70 @@ describe("adding an account", () => {
     expect(screen.getByRole("button", { name: "Open Gmail" })).toBeTruthy();
   });
 
+  it("starts its sign-in right after the page where a chat is up across from it", async () => {
+    const { onToApps, openPage, wrap } = setUp([gmail, added]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { g: PAGE_TAB },
+        besideByGroup: { g: "tab-chat" },
+        groups: {},
+        tabs: [
+          { group: "g", href: "/apps/gmail", id: PAGE_TAB, kind: "screen" },
+          {
+            group: "g",
+            href: chatHref(ChatIdSchema.parse("2026-10-01-roofer")),
+            id: "tab-chat",
+            kind: "screen",
+            side: 1,
+          },
+        ],
+      });
+      store.set(signInsDueAtom, new Map([["gmail-3", "external"]]));
+    });
+
+    await waitFor(() => {
+      expect(openPage).toHaveBeenCalledWith(added.signIn, {
+        from: { kind: "tab", tab: PAGE_TAB },
+        gesture: "newTab",
+      });
+    });
+  });
+
+  it("has one Cancel while a sign-in in the person's browser waits, and leaves the others' lines alone", async () => {
+    const { onToApps, wrap } = setUp([
+      gmail,
+      {
+        ...personal,
+        account: undefined,
+        connection: { connectedAt: 1, status: "connected", updatedAt: 1 },
+      },
+      { ...added, authKind: "oauth", status: "needs-sign-in", type: "mcp" },
+    ]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    expect(await screen.findByText("New account")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    act(() => {
+      store.set(
+        signInsWaitingAtom,
+        new Map([
+          ["gmail-3", { from: undefined, inChat: false, where: "external" }],
+        ]),
+      );
+    });
+    expect(await screen.findByText(/^Finish signing in with/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    // One account with no name, so no day is needed to tell it from another.
+    expect(
+      screen.getByRole("button", { name: "Add name" }).parentElement
+        ?.textContent,
+    ).toBe("Connected · Add name");
+  });
+
   it("takes the new account away on Cancel, leaving the page", async () => {
     const { onToApps, wrap } = setUp([gmail, added]);
     renderWithProviders(
@@ -367,8 +533,8 @@ describe("adding an account", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
-      expect(served.mutations).toContainEqual([
-        "apps.remove",
+      expect(served.calls).toContainEqual([
+        "workspace.apps.remove",
         { slug: "gmail-3" },
       ]);
     });
@@ -444,7 +610,7 @@ describe("another way into a connected service", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.test",
+        "workspace.apps.test",
         { slug: "gmail-desktop" },
       ]);
     });
@@ -511,7 +677,9 @@ describe("a service with a folder on this computer", () => {
   };
   const changes = () =>
     served.calls.filter(([route]) =>
-      ["apps.setUp", "workspace.permissions.setFolder"].includes(route),
+      ["workspace.apps.setUp", "workspace.permissions.setFolder"].includes(
+        route,
+      ),
     );
 
   it("offers the folder first, and Allow adds the app with no sign-in", async () => {
@@ -532,7 +700,7 @@ describe("a service with a folder on this computer", () => {
           "workspace.permissions.setFolder",
           { level: "allow", path: folder.path },
         ],
-        ["apps.setUp", { add: true, slug: "gmail", way: "site" }],
+        ["workspace.apps.setUp", { add: true, slug: "gmail", way: "site" }],
       ]);
     });
   });
@@ -625,9 +793,9 @@ describe("a service not yet connected", () => {
       store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
     });
     await waitFor(() => {
-      expect(served.calls.filter(([path]) => path === "apps.setUp")).toEqual([
-        ["apps.setUp", { slug: "gmail" }],
-      ]);
+      expect(
+        served.calls.filter(([path]) => path === "workspace.apps.setUp"),
+      ).toEqual([["workspace.apps.setUp", { slug: "gmail" }]]);
     });
     expect(store.get(connectsDueAtom).size).toBe(0);
   });
@@ -646,7 +814,8 @@ describe("a service reached by a server on this computer, not yet connected", ()
     tagline: "",
     tier: "listed",
   };
-  const setUps = () => served.calls.filter(([path]) => path === "apps.setUp");
+  const setUps = () =>
+    served.calls.filter(([path]) => path === "workspace.apps.setUp");
 
   function render(entry: object) {
     const { onToApps, wrap } = setUp([]);
@@ -679,7 +848,10 @@ describe("a service reached by a server on this computer, not yet connected", ()
       fireEvent.click(screen.getByRole("button", { name: "Connect" }));
       await waitFor(() => {
         expect(setUps()).toEqual([
-          ["apps.setUp", { allowedToRun: localServer.runs, slug: "stopwatch" }],
+          [
+            "workspace.apps.setUp",
+            { allowedToRun: localServer.runs, slug: "stopwatch" },
+          ],
         ]);
       });
     },
@@ -698,7 +870,9 @@ describe("a service reached by a server on this computer, not yet connected", ()
       store.set(connectsDueAtom, new Map([["stopwatch", { another: false }]]));
     });
     await waitFor(() => {
-      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+      expect(setUps()).toEqual([
+        ["workspace.apps.setUp", { slug: "stopwatch" }],
+      ]);
     });
   });
 
@@ -722,7 +896,9 @@ describe("a service reached by a server on this computer, not yet connected", ()
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
-      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+      expect(setUps()).toEqual([
+        ["workspace.apps.setUp", { slug: "stopwatch" }],
+      ]);
     });
   });
 });
@@ -1231,7 +1407,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(await screen.findByRole("button", { name: link }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.setUp",
+        "workspace.apps.setUp",
         { way: "token", slug: "github" },
       ]);
     });
@@ -1247,7 +1423,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use the website/ }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.setUp",
+        "workspace.apps.setUp",
         { slug: "github", way: "site" },
       ]);
     });
@@ -1263,8 +1439,8 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "token" }],
-        ["apps.switchWay", { slug: "github", to: "sign-in" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "token" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "sign-in" }],
       ]);
     });
   });
@@ -1288,7 +1464,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use a token" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "token" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "token" }],
       ]);
     });
   });

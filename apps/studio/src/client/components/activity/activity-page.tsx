@@ -16,6 +16,7 @@ import { firstAndMore } from "@/client/components/toast-leads";
 import { useModelName } from "@/client/components/activity/activity-requests";
 import {
   type IconsByName,
+  useHistoryWords,
   useIconsByName,
 } from "@/client/components/activity/icons-by-name";
 import {
@@ -109,12 +110,7 @@ import {
 import { pressPlace } from "@/client/components/window/drag/press-bookmark";
 
 import { toast } from "@/client/lib/toast";
-import {
-  cn,
-  commandKeyHeld,
-  currentOs,
-  osConventions,
-} from "@/client/lib/utils";
+import { cn, commandKeyHeld, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
@@ -256,7 +252,7 @@ export function ActivityPage({
   const queryClient = useQueryClient();
   const modelName = useModelName();
   const iconsByName = useIconsByName();
-  const words = { trash: osConventions().trash };
+  const words = useHistoryWords();
 
   const actions = useInfiniteQuery({
     enabled: view !== "ai",
@@ -457,7 +453,7 @@ export function ActivityPage({
   const turnOn = useMutation(
     rpcClient.preferences.setKeepHistory.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t turn the history back on", { cause: error });
+        toast.error("Couldn’t turn on history", { cause: error });
       },
     }),
   );
@@ -945,7 +941,7 @@ function ActivityList({
   const announcedIcons = new Map(
     visitedPages.map((page) => [page.url, page.favicon]),
   );
-  const words = { trash: osConventions().trash };
+  const words = useHistoryWords();
   const fileRowRuns = useFileRowRuns();
   // A file's or folder's rows from the list every file menu reads, past the
   // places the row's target opens in: Preview, Info and Copy Path.

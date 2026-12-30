@@ -13,7 +13,7 @@ import {
   hostPathOfComputerFileUrl,
 } from "./computer-files";
 import { fileThumbnail } from "./file-thumbnails";
-import { isDataless } from "./dataless";
+import { isDatalessAsync } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { listedThumbnail } from "./listed-thumbnail";
 import { resolveAlias } from "./mac-native";
@@ -23,7 +23,9 @@ vi.mock("./listed-thumbnail", () => ({ listedThumbnail: vi.fn() }));
 vi.mock("./mac-native", () => ({
   resolveAlias: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+vi.mock("./dataless", () => ({
+  isDatalessAsync: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock(import("./picture-size"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, pictureSize: vi.fn(original.pictureSize) };
@@ -144,6 +146,25 @@ describe("handleComputerFileRequest", () => {
     expect(await response.text()).toBe("an image");
   });
 
+  it("serves a picture the window can't draw as a PNG, and refuses what is none", async () => {
+    const scan = path.join(folder, "scan.bmp");
+    // One blue pixel.
+    await fs.writeFile(
+      scan,
+      Buffer.from(
+        "424d3a000000000000003600000028000000010000000100000001001800" +
+          "0000000004000000130b0000130b00000000000000000000ff000000",
+        "hex",
+      ),
+    );
+    const response = await request(urlFor(scan, "?as=png"));
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(
+      Buffer.from(await response.arrayBuffer()).toString("latin1", 1, 4),
+    ).toBe("PNG");
+    expect((await request(urlFor(file, "?as=png"))).status).toBe(415);
+  });
+
   it("does not let an unversioned read be kept", async () => {
     const response = await request(urlFor(file));
     expect(response.status).toBe(200);
@@ -243,12 +264,12 @@ describe("handleComputerFileRequest", () => {
   });
 
   it("leaves the head of a file kept by name only unread, however large", async () => {
-    vi.mocked(isDataless).mockReturnValue(true);
+    vi.mocked(isDatalessAsync).mockResolvedValue(true);
     vi.mocked(pictureSize).mockClear();
     const response = await request(urlFor(file), { method: "HEAD" });
     expect(response.status).toBe(200);
     expect(pictureSize).not.toHaveBeenCalled();
-    vi.mocked(isDataless).mockReturnValue(false);
+    vi.mocked(isDatalessAsync).mockResolvedValue(false);
     await request(urlFor(file), { method: "HEAD" });
     expect(pictureSize).toHaveBeenCalled();
   });
@@ -437,7 +458,9 @@ describe("what the token rests on", () => {
   it("no window loads the preload bridge into sub-frames", async () => {
     const offenders = await filesMatching(
       path.join(studioSrc, "electron-main"),
-      /nodeIntegrationInSubFrames\s*:\s*true/,
+      // A page's popup loads the guest preload in every frame, as a tab's
+      // page does, which has no bridge in it.
+      /nodeIntegrationInSubFrames\s*:\s*true(?!,\s*preload: GUEST_PRELOAD)/,
     );
     expect(offenders).toEqual([]);
   });

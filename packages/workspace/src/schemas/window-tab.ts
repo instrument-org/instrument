@@ -1,8 +1,11 @@
 import { z } from "zod";
 
-import { BookmarkChangeSchema } from "./bookmark-change";
-import { ChatIdSchema } from "./chat-id";
+import { ActionSchema } from "../lib/actions/schema";
+import { type ChatId, ChatIdSchema } from "./chat-id";
 import { LayoutReadSchema, ListedGroupSchema } from "./group-layout";
+import { type Refused } from "./refused";
+import { type PageToOpen } from "../types";
+import { StoreId } from "./store-id";
 import { WindowLookSchema } from "./window-look";
 
 /**
@@ -29,11 +32,41 @@ export type WindowTabTarget = z.output<typeof WindowTabTargetSchema>;
  */
 const AnywaySchema = z.boolean().optional();
 
+/** Something an agent reads from the window's tabs, which changes nothing. */
+const TabReadSchema = z.discriminatedUnion("kind", [
+  /**
+   * A tab group as the chat reads it, by its id: by default the group of the
+   * chat's tab the person last sent from. Asked at the moment a tab is named
+   * and as a wake starts a turn, so it is never a copy that could be out of
+   * date, and answered whether or not a page's guest is up.
+   */
+  z.object({ group: z.string().optional(), kind: z.literal("list") }),
+  /** Reads the text of the page in a page tab, as the person sees it. */
+  z.object({ kind: z.literal("read"), tabId: z.string() }),
+  /**
+   * The window's History, newest first: what was closed, among the places
+   * the person visited, which the chat's agent sends as it read them
+   * (`readActionsNewestFirst`), `isComplete` where nothing older is left
+   * unread. Only what was closed where it sends none.
+   */
+  z.object({
+    kind: z.literal("history"),
+    limit: z.number().int().min(1),
+    visited: z
+      .object({ actions: z.array(ActionSchema), isComplete: z.boolean() })
+      .optional(),
+  }),
+  /** What the window draws where, for blanking a picture of it. */
+  z.object({ kind: z.literal("look") }),
+]);
+
+export type TabRead = z.output<typeof TabReadSchema>;
+
 /**
- * An agent's ask of the window's tabs. Opening makes a tab, on screen or
- * behind; the rest act on a tab already open, by its id.
+ * One thing an agent does to the window's tabs. Opening makes a tab, on
+ * screen or behind; the rest act on a tab already open, by its id.
  */
-const WindowTabActionSchema = z.discriminatedUnion("kind", [
+const TabActSchema = z.discriminatedUnion("kind", [
   z.object({
     /** Opens what is shown behind the tab up on the side the user is working on, where it otherwise does not open. */
     behind: z.boolean().optional(),
@@ -48,10 +81,15 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   /**
    * A file a chat's reply handed over, opened beside the chat as the turn
    * ends: in a tab of the agent's own, or the chat's group's tab already
-   * showing it brought up. By its path as the reply wrote it. None opens
-   * or comes up over a tab the user opened.
+   * showing it brought up, its page with no tab (`page`) given one first.
+   * By its path as the reply wrote it. None opens or comes up over a tab
+   * the user opened.
    */
-  z.object({ kind: z.literal("handOver"), path: z.string() }),
+  z.object({
+    kind: z.literal("handOver"),
+    page: z.string().optional(),
+    path: z.string(),
+  }),
   z.object({
     anyway: AnywaySchema,
     kind: z.literal("replace"),
@@ -78,6 +116,17 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
    * clicks or types in it; any other tab stays where it is.
    */
   z.object({ kind: z.literal("bringAcross"), tabId: z.string() }),
+  /**
+   * Brings up the tab the chat's own agent just clicked or typed in, on its
+   * side of its group, only over another page that agent opened to work in
+   * that the user has not used, nor picked since `since`, when its turn
+   * began. Any other tab up there stays, and so does the group on screen.
+   */
+  z.object({
+    kind: z.literal("follow"),
+    since: z.number(),
+    tabId: z.string(),
+  }),
   /**
    * Steps a tab back or forward as its Back and Forward buttons do: through
    * its page's own history first, then its screen's, then between the pages
@@ -158,12 +207,6 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("placeGroup"),
     where: z.enum(["after", "before"]),
   }),
-  /** The window's History, newest first: what was closed, and with `closedOnly` false the places visited too. */
-  z.object({
-    closedOnly: z.boolean(),
-    kind: z.literal("history"),
-    limit: z.number().int().min(1),
-  }),
   /**
    * One entry of the window's closed list back, as History's restore and
    * Shift+Cmd+T bring it. Asked in a turn the person started
@@ -175,102 +218,71 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     isPersonsTurn: z.literal(true).optional(),
     kind: z.literal("reopenClosed"),
   }),
-  /** Reads the text of the page in a page tab, as the person sees it. */
-  z.object({ kind: z.literal("read"), tabId: z.string() }),
   /**
    * Brings a page tab's guest back, at the page it last showed, without
    * showing it: the window makes a tab's guest again only when the tab is
    * next shown after a launch, and a task working in the tab needs it before.
    */
   z.object({ kind: z.literal("restore"), tabId: z.string() }),
-  /**
-   * Gives a page an agent made with no tab its tab in the chat, right after
-   * the chat's tab and behind, as the page goes somewhere: the guest is
-   * already there, so the tab takes its id and nothing loads again.
-   */
-  z.object({ kind: z.literal("adopt"), tabId: z.string(), url: z.string() }),
-  /**
-   * A tab group as the chat reads it, by its id: by default the group of the
-   * chat's tab the person last sent from. Asked at the moment a tab is named
-   * and as a wake starts a turn, so it is never a copy that could be out of
-   * date, and answered whether or not a page's guest is up.
-   */
-  z.object({ group: z.string().optional(), kind: z.literal("list") }),
-  /** What the window draws where, for blanking a picture of it. */
-  z.object({ kind: z.literal("look") }),
-  /** Every bookmark and bookmark folder, as the Bookmarks page lists them. */
-  z.object({ kind: z.literal("bookmarks") }),
-  /**
-   * Keeps an address as a bookmark the way a menu's Add to Bookmarks does:
-   * first in All Bookmarks, or left where it is when it is kept already.
-   */
-  z.object({
-    kind: z.literal("addBookmark"),
-    title: z.string(),
-    url: z.string(),
-  }),
-  /**
-   * Changes the bookmarks and folders as the Bookmarks page does, through
-   * the window's own store. Each is named by its id.
-   */
-  z.object({
-    change: z.discriminatedUnion("type", [
-      /** Into a place (the bar, All Bookmarks or a folder by its id), last or beside one already there, whose place it is where none is named. */
-      z.object({
-        after: z.string().optional(),
-        before: z.string().optional(),
-        ids: z.array(z.string()),
-        to: z.string().optional(),
-        type: z.literal("move"),
-      }),
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        type: z.literal("rename"),
-      }),
-      z.object({ id: z.string(), type: z.literal("setUrl"), url: z.string() }),
-      /** In a root, or in the folder named by its id. */
-      z.object({
-        folder: z.string().optional(),
-        root: z.enum(["all", "bar"]),
-        title: z.string(),
-        type: z.literal("newFolder"),
-      }),
-      /** A folder goes with everything in it. */
-      z.object({ ids: z.array(z.string()), type: z.literal("remove") }),
-    ]),
-    kind: z.literal("changeBookmarks"),
-  }),
 ]);
 
-export type WindowTabAction = z.output<typeof WindowTabActionSchema>;
+export type TabAct = z.output<typeof TabActSchema>;
 
-/** One ask as the window receives it: the action, a request id its answer comes back under, and the chat it belongs to. */
-export const WindowTabRequestSchema = z.object({
-  action: WindowTabActionSchema,
-  requestId: z.string(),
-  /** The chat the tab belongs to; absent outside one. */
-  chatId: ChatIdSchema.optional(),
-  /** The chat's tab its agent works from, by its id, as the host reads it (`WorkspaceConfig.chatTabOf`); absent for a chat with none. */
-  chatTab: z.string().optional(),
-});
+/** Any ask an agent makes of the window's tabs. */
+export type WindowTabAction = TabAct | TabRead;
 
-export type WindowTabRequest = z.output<typeof WindowTabRequestSchema>;
+/** Where a path an ask names is on this computer, which the workspace finds before it asks. */
+export interface TabFile {
+  isFolder: boolean;
+  path: string;
+  /** The file it is a kept copy of, for a version a chat kept, which opens over its file. */
+  versionOf?: string;
+}
+
+/** One ask of the app's tabs, and whose it is. */
+export interface TabAsk<Action extends WindowTabAction = WindowTabAction> {
+  action: Action;
+  /** The chat whose agent asks, by the id it had where it is gone. */
+  askedBy: ChatId;
+  /** The chat whose tabs it is about; absent for a chat that is gone. */
+  chatId?: ChatId;
+  /** When the asker stops waiting on a window, in milliseconds since the epoch on this computer's clock: a window does nothing for it from then on. */
+  deadline: number;
+  /** Where the path the action names is; absent for one that names none, or one with no place here. */
+  file?: TabFile;
+  /** For a page opened or put in a tab: the session it is for, and where what it downloads goes, which its address can be. */
+  opensFor?: Pick<PageToOpen, "by" | "downloadsTo">;
+  /** The window to ask, by its web contents, in place of the chat's. */
+  window?: number;
+}
 
 /**
- * A bookmark or a bookmark folder as the window names it to the agent: the
- * root it is in (the bar, or All Bookmarks), the folder it is in, its id,
- * its name, and a bookmark's address.
+ * The app's tabs, as an agent reads and changes them: the app answers from
+ * what it keeps, or has the window that shows the chat do it. A call that
+ * aborts takes the ask back: what no window has begun is not done.
  */
-export const ListedBookmarkSchema = z.object({
-  /** The folder it is in by name, with the folders that one is in: `Work/Clients`. */
-  folder: z.string().optional(),
-  id: z.string(),
-  kind: z.enum(["bookmark", "folder"]),
-  root: z.enum(["bar", "all"]),
-  title: z.string(),
-  url: z.string().optional(),
-});
+export interface AgentTabs {
+  /** One thing done to them, answered once it is done. `noAnswer` is a window that said nothing in time, and may have begun. */
+  act: (
+    ask: TabAsk<TabAct>,
+    signal?: AbortSignal,
+  ) => Promise<Refused | { answer: WindowTabAnswer } | { noAnswer: true }>;
+  /** Something read from them; one a window did not answer in time is refused. */
+  read: (
+    ask: TabAsk<TabRead>,
+    signal?: AbortSignal,
+  ) => Promise<Refused | { answer: WindowTabAnswer }>;
+}
+
+/** Why an ask that needs a window on screen did nothing while none is open. */
+export const NO_WINDOW_OPEN =
+  "no window is open, so that waits until the user opens one.";
+
+/** Why an agent that asked for a page has none. */
+export const NO_PAGE_OPENED = "The browser did not open a page. Try again.";
+
+/** Why nothing was read, or done, where no window heard the ask or said what it reads. */
+export const WINDOW_DID_NOT_ANSWER = "the window did not answer.";
 
 /** Page tabs as a list answers them. */
 const ListedPagesSchema = z.array(
@@ -282,11 +294,10 @@ const ListedPagesSchema = z.array(
   }),
 );
 
-/** The window's answer: the tab acted on or made, or why nothing was done. */
+/** What an ask came to: the tab acted on or made, or what was read. */
 export const WindowTabAnswerSchema = z.object({
   /** For an open: the tab waits behind what is up on its side, since the user is working there. */
   behind: z.boolean().optional(),
-  error: z.string().optional(),
   /** For a group of tabs, or a new window: the group made, or the one it opened on. */
   group: z.string().optional(),
   /** For a group's close: whether it went on the closed list, which leaves off an unpinned group of only an agent's own tabs the person never used. */
@@ -309,7 +320,6 @@ export const WindowTabAnswerSchema = z.object({
       }),
     )
     .optional(),
-  requestId: z.string(),
   /** For a step: whether the page stepped through its own history, which lands after the answer, or the tab moved to another page or screen. */
   stepped: z.enum(["page", "tab"]).optional(),
   /** The tab acted on or made, by the id agents name it by for its whole life. */
@@ -347,6 +357,18 @@ export const WindowTabAnswerSchema = z.object({
     )
     .optional(),
   /**
+   * For a list: the file whose own title a tab group goes by, as its row in
+   * the sidebar does, by the group's id, for the workspace to read.
+   */
+  leadFiles: z.record(z.string(), z.string()).optional(),
+  /** For a list: the task each task's tab stands on, by the tab's id, for the workspace to say which stopped. */
+  taskTabs: z
+    .record(
+      z.string(),
+      z.object({ chat: ChatIdSchema, task: StoreId.SessionSchema }),
+    )
+    .optional(),
+  /**
    * For a list: the group's page tabs, a tab on an HTML file among them,
    * each with the address its page shows: by the id agents name the tab by,
    * and its page's own id (`targetId`, the same id for most page tabs).
@@ -361,12 +383,6 @@ export const WindowTabAnswerSchema = z.object({
   look: WindowLookSchema.optional(),
   /** The page's text, for a read. */
   text: z.string().optional(),
-  /** For a bookmarks list: every folder and bookmark, the bar's then All Bookmarks', each folder before what is filed in it. */
-  bookmarks: z.array(ListedBookmarkSchema).optional(),
-  /** For a bookmark's add: the bookmark, and whether it was kept already. */
-  bookmark: ListedBookmarkSchema.extend({ isNew: z.boolean() }).optional(),
-  /** For an ask that changed the bookmarks: each one added, changed or removed. */
-  bookmarkChanges: z.array(BookmarkChangeSchema).optional(),
 });
 
 export type WindowTabAnswer = z.output<typeof WindowTabAnswerSchema>;

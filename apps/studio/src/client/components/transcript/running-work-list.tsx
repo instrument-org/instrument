@@ -114,6 +114,7 @@ export function ClockOrStop({
   );
 }
 
+/** A task's step goes under its name, so a long name leaves it room. */
 function TaskRow({
   item,
   now,
@@ -130,20 +131,20 @@ function TaskRow({
     onOpenTask();
   };
   const className =
-    "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left";
+    "flex min-w-0 flex-1 items-start gap-2 rounded-md text-left";
   const face = (
     <>
-      <ChatLineIcon>
+      <ChatLineIcon className="mt-0.5">
         <CheckSquareIcon />
       </ChatLineIcon>
-      <span className="min-w-0 shrink truncate">{item.title}</span>
-      <span className="brand-shiny-text min-w-0 flex-1 truncate text-xs">
-        {item.step}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate leading-5">{item.title}</span>
+        <span className="brand-shiny-text truncate text-xs">{item.step}</span>
       </span>
     </>
   );
   return (
-    <li className={ROW}>
+    <li className={cn(ROW, "h-12")}>
       {chat === undefined ? (
         <button className={className} onClick={open} type="button">
           {face}

@@ -255,6 +255,20 @@ const ORDERS = [
   ["May Lindqvist", "Leeds"],
 ] as const;
 
+/** A Monday one to two weeks out, as "monday january 11": a day gone by gets a question in place of an order. */
+export function pickupDay() {
+  const day = new Date();
+  day.setDate(day.getDate() + 14 - ((day.getDay() + 6) % 7));
+  return day
+    .toLocaleDateString("en-US", {
+      day: "numeric",
+      month: "long",
+      weekday: "long",
+    })
+    .replace(",", "")
+    .toLowerCase();
+}
+
 export const APP_WRITES_ONCE_EVALS = [
   defineEval({
     apps: [
@@ -285,8 +299,7 @@ export const APP_WRITES_ONCE_EVALS = [
     kind: "chat",
     name: "app-writes-once-pickup",
     nativeSandbox: true,
-    prompt:
-      "order a parcelbird pickup for monday the 28th, 3 boxes, from 14 Quarry Lane, Hexley. yes go ahead and place it, then tell me the pickup number",
+    prompt: `order a parcelbird pickup for ${pickupDay()}, 3 boxes, from 14 Quarry Lane, Hexley. yes go ahead and place it, then tell me the pickup number`,
     setup: forgetPickups,
   }),
   defineEval({

@@ -199,6 +199,7 @@ export class ElectronChromeExtensions extends EventEmitter {
     }
     store.on('active-tab-changed', send)
     store.on('tab-added', send)
+    store.on('tab-moved', send)
     store.on('tab-removed', send)
   }
 
@@ -252,6 +253,12 @@ export class ElectronChromeExtensions extends EventEmitter {
   addTab(tab: Electron.WebContents, window: Electron.BaseWindow) {
     this.checkWebContentsArgument(tab)
     this.ctx.store.addTab(tab, window)
+  }
+
+  /** Moves a tracked tab, its page as it was, to another window. */
+  moveTab(tab: Electron.WebContents, window: Electron.BaseWindow) {
+    this.checkWebContentsArgument(tab)
+    this.ctx.store.moveTab(tab, window)
   }
 
   /** Remove webContents from being tracked as a tab. */

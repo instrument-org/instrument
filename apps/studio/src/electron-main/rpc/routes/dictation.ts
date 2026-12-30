@@ -17,7 +17,7 @@ import {
   removeDictationModel,
 } from "@/electron-main/dictation/dictation-here";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { holdDictation } from "@/electron-main/lib/dictation-in-progress";
 import {
   microphoneAccess,

@@ -15,7 +15,7 @@ import { err, ok, type Result } from "neverthrow";
 import path from "node:path";
 import { z } from "zod";
 
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -31,9 +31,11 @@ import {
   selectedModelWords,
 } from "../select-media-model";
 import { sessionToolFs, type ToolFs } from "../tool-fs";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
+import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
+import { type WorkspaceServices } from "../workspace-services";
+import { type ModelAccess } from "../model-access/model-access";
 
 /*
  * The videos being made. A provider makes one as a job of its own that takes
@@ -68,6 +70,7 @@ const JobSchema = z.object({
 
 type Job = z.output<typeof JobSchema>;
 type Outcome = SessionMessageDataPart.VideoOutcome;
+type ConnectionReads = Pick<ModelAccess, "getAIProviderConfigs">;
 
 /** A video on its way, for the chat's window: being made, or made and the chat still to be told. */
 export const VideoInTheMakingSchema = z.object({
@@ -149,6 +152,7 @@ export function videosInTheMaking(chatId: ChatId): VideoInTheMaking[] {
  * provider, which nothing here can tell, so the chat is told that.
  */
 export async function startVideoJobs(
+  services: WorkspaceServices,
   options: Partial<typeof PACE> = {},
 ): Promise<void> {
   pace = { ...PACE, ...options };
@@ -157,7 +161,7 @@ export async function startVideoJobs(
     return;
   }
   if (read.kind === "unreadable") {
-    getWorkspaceConfig().captureException(
+    report(
       new Error("The videos being made can't be read", { cause: read.cause }),
     );
     return;
@@ -171,7 +175,7 @@ export async function startVideoJobs(
     }
     jobs.set(id.data, job.data);
     if (job.data.operation === undefined && job.data.outcome === undefined) {
-      await settle(id.data, job.data, {
+      await settle(id.data, job.data, services.models, {
         id: id.data,
         model: job.data.model,
         path: job.data.path.shown,
@@ -179,7 +183,7 @@ export async function startVideoJobs(
       });
     }
     publisher.publish("videoJobs.changed", { id: job.data.chatId });
-    follow(id.data, 0);
+    follow(id.data, 0, services);
   }
 }
 
@@ -189,8 +193,9 @@ export async function startVideoJobs(
  */
 export async function askForVideo(
   asked: Ask,
+  services: WorkspaceServices,
 ): Promise<Result<void, VideoRequestError>> {
-  const answer = ask(asked);
+  const answer = ask(asked, services);
   asking.add(answer);
   try {
     return await answer;
@@ -214,12 +219,10 @@ interface Ask {
   selected: SelectedVideoModel;
 }
 
-async function ask({
-  id,
-  job,
-  request,
-  selected: { config, model },
-}: Ask): Promise<Result<void, VideoRequestError>> {
+async function ask(
+  { id, job, request, selected: { config, model } }: Ask,
+  services: WorkspaceServices,
+): Promise<Result<void, VideoRequestError>> {
   const unanswered: Job = {
     ...job,
     askedAt: Date.now(),
@@ -233,7 +236,7 @@ async function ask({
   jobs.set(id, unanswered);
   let operation: VideoOperation;
   try {
-    operation = await videoMakerFor(config, getWorkspaceServerURL()).start(
+    operation = await videoMakerFor(config, aiGatewayFetch).start(
       { ...request, modelId: model.id },
       AbortSignal.timeout(START_TIMEOUT_MS),
     );
@@ -258,31 +261,42 @@ async function ask({
   // Followed whether or not this is kept: the provider is making it.
   await keep(id, asked).catch(report);
   publisher.publish("videoJobs.changed", { id: job.chatId });
-  follow(id, pace.checkMs(0));
+  follow(id, pace.checkMs(0), services);
   return ok(undefined);
 }
 
-function follow(id: StoreId.Part, afterMs: number) {
+function follow(
+  id: StoreId.Part,
+  afterMs: number,
+  services: WorkspaceServices,
+) {
   setTimeout(() => {
-    void step(id).catch((error: unknown) => {
+    void step(id, services).catch((error: unknown) => {
       report(error);
-      followAgain(id);
+      followAgain(id, services);
     });
   }, afterMs).unref();
 }
 
-function followAgain(id: StoreId.Part) {
+function followAgain(id: StoreId.Part, services: WorkspaceServices) {
   const job = jobs.get(id);
   if (job) {
     // Further apart the longer it goes wrong, which gives a disk time to be cleared.
     const checkMs = pace.checkMs(Date.now() - job.askedAt);
     const times = 1 + (wentWrong.get(id) ?? 0);
-    follow(id, Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)));
+    follow(
+      id,
+      Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)),
+      services,
+    );
   }
 }
 
 /** Takes a job one step on: asked after, or what came of it told to its chat. */
-async function step(id: StoreId.Part): Promise<void> {
+async function step(
+  id: StoreId.Part,
+  services: WorkspaceServices,
+): Promise<void> {
   const job = jobs.get(id);
   if (!job) {
     return;
@@ -290,19 +304,19 @@ async function step(id: StoreId.Part): Promise<void> {
   if (!resolveChat(job.chatId)) {
     // Deleted, which can be undone for as long as the file is still there.
     if (Date.now() - job.askedAt < GIVE_UP_MS) {
-      followAgain(id);
+      followAgain(id, services);
     } else {
       await forget(id);
     }
     return;
   }
-  const outcome = job.outcome ?? (await outcomeOf(id, job));
+  const outcome = job.outcome ?? (await outcomeOf(id, job, services.models));
   if (outcome === undefined) {
-    followAgain(id);
+    followAgain(id, services);
     return;
   }
   if (job.outcome === undefined) {
-    await settle(id, job, outcome);
+    await settle(id, job, services.models, outcome);
   }
   if (!(await isTold(id, job))) {
     await enqueueWake({
@@ -311,14 +325,14 @@ async function step(id: StoreId.Part): Promise<void> {
       key: "videos",
       merge: together,
       part: { data: { videos: [outcome] }, type: "data-videoEvent" },
-      workspaceRef: getWorkspaceActorRef(),
+      services,
     });
   }
   // The note is what the chat keeps, so the job goes only once it is there.
   if (await isTold(id, job)) {
     await forget(id);
   } else {
-    followAgain(id);
+    followAgain(id, services);
   }
 }
 
@@ -326,6 +340,7 @@ async function step(id: StoreId.Part): Promise<void> {
 async function outcomeOf(
   id: StoreId.Part,
   job: Job,
+  models: ConnectionReads,
 ): Promise<Outcome | undefined> {
   const about = { id, model: job.model };
   const failed = (reason: string): Outcome => ({
@@ -335,7 +350,11 @@ async function outcomeOf(
     status: "failed",
   });
   const { connection } = job.model;
-  const standing = await standingOf(job);
+  const standing = await standingOf(job, models);
+  if (!resolveChat(job.chatId)) {
+    // Deleted meanwhile, when what came of it would be kept for nobody.
+    return undefined;
+  }
   /** What came of it once it has gone wrong `pace.tries` times in a row. */
   const wrong = (reason: string) => {
     const times = (wentWrong.get(id) ?? 0) + 1;
@@ -392,8 +411,11 @@ type Standing =
  * The connection a job was asked for on, or the one the person set up in its
  * place: signing out and in again, or adding the key again, makes a new one.
  */
-function connectionOf(job: Job): undefined | VideoProviderConfig {
-  const alike = getWorkspaceConfig()
+function connectionOf(
+  job: Job,
+  models: ConnectionReads,
+): undefined | VideoProviderConfig {
+  const alike = models
     .getAIProviderConfigs()
     .filter(isVideoConfig)
     .filter(({ type }) => type === job.providerType);
@@ -404,14 +426,17 @@ function connectionOf(job: Job): undefined | VideoProviderConfig {
 }
 
 /** How a job stands with its provider, its file read where it is finished. */
-async function standingOf(job: Job): Promise<Standing> {
-  const config = connectionOf(job);
+async function standingOf(
+  job: Job,
+  models: ConnectionReads,
+): Promise<Standing> {
+  const config = connectionOf(job, models);
   // Signed out or turned off: it may be back.
   if (!config || job.operation === undefined) {
     return { is: "unreached" };
   }
   try {
-    const checked = await videoMakerFor(config, getWorkspaceServerURL()).check({
+    const checked = await videoMakerFor(config, aiGatewayFetch).check({
       modelId: job.modelId,
       operation: job.operation,
       // These two can answer with the whole file.
@@ -503,12 +528,17 @@ async function writeFree(
 }
 
 /** Keeps what came of a job until its chat has been told. */
-async function settle(id: StoreId.Part, job: Job, outcome: Outcome) {
+async function settle(
+  id: StoreId.Part,
+  job: Job,
+  models: ConnectionReads,
+  outcome: Outcome,
+) {
   const settled = { ...job, outcome };
   jobs.set(id, settled);
   record(
     job,
-    connectionOf(job),
+    connectionOf(job, models),
     outcome.status === "made"
       ? undefined
       : (outcome.reason ?? "The app closed as it was asked for."),
@@ -573,13 +603,22 @@ function record(
 
 function jobsFile() {
   return path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.videoJobs,
   );
 }
 
 async function keep(id: StoreId.Part, job: Job) {
   await updateJsonRecord(jobsFile(), () => ({ [id]: job }));
+}
+
+/** Forgets the videos in the making of a chat that is gone. */
+export async function forgetVideosOf(chatId: ChatId): Promise<void> {
+  for (const [id, job] of jobs) {
+    if (job.chatId === chatId) {
+      await forget(id);
+    }
+  }
 }
 
 async function forget(id: StoreId.Part) {
@@ -590,8 +629,4 @@ async function forget(id: StoreId.Part) {
     publisher.publish("videoJobs.changed", { id: job.chatId });
   }
   await updateJsonRecord(jobsFile(), () => ({ [id]: undefined })).catch(report);
-}
-
-function report(error: unknown) {
-  getWorkspaceConfig().captureException(error);
 }

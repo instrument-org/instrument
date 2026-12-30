@@ -85,11 +85,22 @@ export async function renameWhenAllowed(
   temporary: string,
   target: string,
 ): Promise<void> {
+  await onceAllowed(() => fs.rename(temporary, target));
+}
+
+/**
+ * Runs `replace` again while the system refuses it because another program
+ * holds the file, as {@link renameWhenAllowed} does a rename, for a write
+ * that has to be built again from what the file holds by then.
+ */
+export async function onceAllowed(
+  replace: () => Promise<void> | void,
+): Promise<void> {
   const deadline = Date.now() + RENAME_RETRY_MS;
 
   for (let attempt = 1; ; attempt++) {
     try {
-      await fs.rename(temporary, target);
+      await replace();
       return;
     } catch (error) {
       if (!isBusy(error) || Date.now() >= deadline) {

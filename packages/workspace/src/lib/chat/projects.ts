@@ -12,6 +12,7 @@ import {
   readInstructionsFile,
 } from "../instructions-file";
 import { realHostPath } from "../host-path";
+import { renameWhenAllowed } from "../json-record-file";
 import { pathIsWithin } from "../path-is-within";
 import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
@@ -1234,7 +1235,7 @@ async function moveDefaultFolder(
   const { workspaceMachineDir } = workspacePlaces();
   logProblems(noteMovesAhead(workspaceMachineDir, [move]));
   try {
-    await fs.promises.rename(source, target);
+    await renameWhenAllowed(source, target);
   } catch (error) {
     logProblems(forgetMovesAhead(workspaceMachineDir, [move]));
     throw error;

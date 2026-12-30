@@ -8,7 +8,7 @@ import { type AbsolutePath } from "../../schemas/paths";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { rewriteFileSync } from "../rewrite-file";
+import { rewriteFile } from "../rewrite-file";
 import { FileNotAtHand, readTextPromptly } from "../workspace-files";
 import { utcStamp } from "../utc-stamp";
 import { chatIdNamedBy } from "@instrument-org/shared";
@@ -346,7 +346,7 @@ export async function saveMemory(
       throw new MemoryNotAtHand(name);
     }
   });
-  rewriteFileSync(filePath, (held) => {
+  await rewriteFile(filePath, (held) => {
     replaced = held !== undefined;
     return memoryFile({ body, others: othersIn(held) });
   });

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { replaceTextFile, rewriteFileSync } from "./rewrite-file";
+import { replaceTextFile, rewriteFile, rewriteFileSync } from "./rewrite-file";
 
 let dir: string;
 
@@ -90,6 +91,29 @@ describe("rewriteFileSync", () => {
     ).toThrow("no");
     expect(fs.readdirSync(dir)).toEqual(["kept.md"]);
     expect(fs.readFileSync(file, "utf8")).toBe("kept");
+  });
+});
+
+describe("rewriteFile", () => {
+  it("waits out a program holding the file, and builds from what it holds by then", async () => {
+    const file = path.join(dir, "note.md");
+    fs.writeFileSync(file, "old");
+    // Held as a sync client would: the tests refuse a rename over an open
+    // database everywhere, as Windows does over any open file.
+    const holder = new DatabaseSync(file);
+    const seen: (string | undefined)[] = [];
+
+    const written = rewriteFile(file, (current) => {
+      seen.push(current);
+      return `${current}, then mine`;
+    });
+    fs.writeFileSync(file, "theirs");
+    holder.close();
+    await written;
+
+    expect(seen).toEqual(["old", "theirs"]);
+    expect(fs.readFileSync(file, "utf8")).toBe("theirs, then mine");
+    expect(fs.readdirSync(dir)).toEqual(["note.md"]);
   });
 });
 

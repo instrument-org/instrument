@@ -3332,7 +3332,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]
@@ -3373,7 +3373,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]

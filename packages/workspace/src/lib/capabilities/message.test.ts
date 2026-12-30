@@ -313,7 +313,7 @@ describe("the note on a pressed button", () => {
 
       Two
 
-      As each is done, run \`instrument message done --card <its card> --as "<what came of it, such as Drafted or Sent>" --link <the post's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      As each is done, run \`instrument message done --card <its card> --as "<what came of it, such as Drafted or Sent>" --link <the post's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -343,7 +343,7 @@ describe("the note on a pressed button", () => {
 
       Hi! What would it have cost?
 
-      Your earlier work on this card: you marked it "Drafted", https://mail.example.com/drafts/19ad; go on from that as it stands there now, with any change they made, and never make it again from the words here; if it is no longer there, ask before you use them. Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+      Your earlier work on this card: you marked it "Drafted", https://mail.example.com/drafts/19ad; go on from that as it stands there now, with any change they made, and never make it again from the words here; if it is no longer there, ask before you use them. Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -371,7 +371,7 @@ describe("the note on a pressed button", () => {
 
       Pushed the fix, can you take a look?
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -399,7 +399,7 @@ describe("the note on a pressed button", () => {
 
       Sam and I build furniture people keep for decades.
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -425,7 +425,7 @@ describe("the note on a pressed button", () => {
 
       Running ten minutes late
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If more than one app or account could be where it goes and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -465,7 +465,7 @@ describe("the note on a pressed button", () => {
       Thanks!
       Morgan
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:1 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:1 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When you saved a draft and nothing is set to send it, add \`--next "Send now"\`, the button the card then offers; a message sent or scheduled takes no --next. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });

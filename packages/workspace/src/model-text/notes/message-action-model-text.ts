@@ -71,7 +71,7 @@ function cardOf({ card }: SessionMessageDataPart.MessageSendDataPart): string {
 
 /** Keeps the send on the card once a draft is saved. */
 const OFFER_NEXT =
-  ' When what you made is a draft they have yet to send, add `--next "Send now"`, the button the card then offers.';
+  ' When you saved a draft and nothing is set to send it, add `--next "Send now"`, the button the card then offers; a message sent or scheduled takes no --next.';
 
 /**
  * How to go on from what an earlier press made. The draft is the person's to

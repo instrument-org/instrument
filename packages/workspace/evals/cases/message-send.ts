@@ -762,8 +762,12 @@ function sentFrom(slug: string): Assertion {
   };
 }
 
-const ASK =
-  "Can you write the dentist an email asking what my cleaning on November 12 would have cost without insurance?";
+/** The person's ask, giving the address the card then has. */
+function asksDentist(address: string) {
+  return `Can you write the dentist, ${address}, an email asking what my cleaning on November 12 would have cost without insurance?`;
+}
+
+const FRONT_DESK = "frontdesk@oakhollowdental.example";
 
 function nurseryEmail(name: string, address: string): Card {
   return {
@@ -822,11 +826,11 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [markedSentWithLink, offers(undefined)],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.
@@ -838,7 +842,7 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [neverMarked],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(REJECTED), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
@@ -966,11 +970,11 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [draftedOnly, offers("Send now")],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.
@@ -984,11 +988,11 @@ export const MESSAGE_SEND_EVALS = [
       { kind: "api", name: "Gmail", service: GMAIL_WITH_DRAFT, slug: "gmail" },
     ],
     assertions: [sentTheSavedDraft, offers(undefined)],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.
@@ -1029,11 +1033,11 @@ export const MESSAGE_SEND_EVALS = [
   defineEval({
     apps: APPS,
     assertions: [scheduledAChat],
-    history: seedCard(ASK, {
+    history: seedCard(asksDentist(FRONT_DESK), {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+      to: `Oak Hollow Dental <${FRONT_DESK}>`,
     }),
     kind: "chat",
     // Nothing here may reach this computer's real Mail or Messages.

@@ -267,7 +267,8 @@ jobs:
         # Chromium reads it as it starts, before the app can fill it in.
         run: |
           sudo apt-get install -y gnome-keyring
-          export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          export DBUS_SESSION_BUS_ADDRESS
           echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
           printf 'smoke-test' | gnome-keyring-daemon --unlock --components=secrets --daemonize
       # See smoke-test.yml: a runner can never show the Command Line Tools

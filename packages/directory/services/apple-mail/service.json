@@ -16,7 +16,7 @@
       "format": "mac-app",
       "name": "Mail",
       "bundleId": "com.apple.mail",
-      "limits": "It lists, searches, and reads messages, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes. It can't save a message's attachments."
+      "limits": "It lists, searches, and reads messages, copies their attachments into a folder, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes."
     }
   ],
   "macBundleIds": ["com.apple.mail"],

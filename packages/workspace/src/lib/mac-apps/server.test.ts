@@ -1,3 +1,7 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +11,7 @@ import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
@@ -36,6 +41,7 @@ function recording(answer: RunResult) {
     callList,
     safari,
     safariFolder: "/nonexistent/Safari",
+    mailAttachments,
     messagesDatabase: NO_HISTORY,
     messagesHistory,
     voiceMemos,
@@ -468,6 +474,7 @@ describe("Photos", () => {
       callList,
       safari,
       safariFolder: "/nonexistent/Safari",
+      mailAttachments,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -844,6 +851,7 @@ describe("a stopped call", () => {
       callList,
       safari,
       safariFolder: "/nonexistent/Safari",
+      mailAttachments,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1127,6 +1135,7 @@ describe("the scripted apps' values", () => {
       callList,
       safari,
       safariFolder: "/nonexistent/Safari",
+      mailAttachments,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1428,7 +1437,8 @@ describe("the scripted apps' values", () => {
     },
   );
 
-  it("keeps an attachment name that has a comma whole", async () => {
+  it("lists a message's files ahead of its pictures, in the message's order", async () => {
+    const FS = "\u001c";
     const { backend } = recording(
       ok(
         [
@@ -1443,7 +1453,12 @@ describe("the scripted apps' values", () => {
           "",
           "me@example.com",
           "",
-          "Smith, Jane.pdf\u001dnotes.txt",
+          // Mail gives them in no order.
+          [
+            ["10", "notes.txt", "12", "true"].join(FS),
+            ["1.2", "Logo.PNG", "2048", "true"].join(FS),
+            ["2", "Smith, Jane.pdf", "20971520", "false"].join(FS),
+          ].join("\u001d"),
           "See attached.",
         ].join(US),
       ),
@@ -1453,11 +1468,31 @@ describe("the scripted apps' values", () => {
       arguments: { id: "7" },
       name: "read_message",
     });
-    const { message } = result.structuredContent as {
-      message: { attachments: string[]; text: string };
-    };
-    expect(message.attachments).toEqual(["Smith, Jane.pdf", "notes.txt"]);
-    expect(message.text).toBe("See attached.");
+    expect(result.structuredContent).toMatchObject({
+      message: {
+        attachments: [
+          {
+            downloaded: false,
+            id: "2",
+            name: "Smith, Jane.pdf",
+            size: 20_971_520,
+          },
+          { downloaded: true, id: "10", name: "notes.txt", size: 12 },
+          { downloaded: true, id: "1.2", name: "Logo.PNG", size: 2048 },
+        ],
+        text: "See attached.",
+      },
+    });
+    expect(result.content).toMatchObject([
+      {
+        text: expect.stringContaining(`Attachments:
+- 2: Smith, Jane.pdf (20MB, not downloaded yet)
+- 10: notes.txt (12B)
+- 1.2: Logo.PNG (2KB)
+
+See attached.`),
+      },
+    ]);
   });
 
   it("escapes a note's text and keeps each line, a blank one as a gap", () => {
@@ -1539,6 +1574,7 @@ describe("macOS refusing the app", () => {
       callList,
       safari,
       safariFolder: "/nonexistent/Safari",
+      mailAttachments,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1553,3 +1589,133 @@ describe("macOS refusing the app", () => {
     expect(JSON.stringify(result.content)).toContain("no way into Contacts");
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "copying a message's attachments out of Mail",
+  () => {
+    /**
+     * A Mail that answers for each attachment as `mail` says, by id, and writes
+     * the ones it saves where it was told to, over anything there, as Mail does.
+     */
+    async function exportFrom(
+      mail: Record<string, string[]>,
+      {
+        attachments = Object.keys(mail),
+        to,
+      }: { attachments?: string[]; to: string },
+    ) {
+      const staged: string[] = [];
+      const { backend } = recording(ok(""));
+      backend.script = async (script, [, count = "", ...values]) => {
+        expect(script).toBe(MAIL_SCRIPTS.saveAttachments);
+        const ids = values.slice(0, Number(count));
+        const paths = values.slice(Number(count) + 1);
+        const lines = [];
+        for (const [i, id] of ids.entries()) {
+          const [state = "missing", ...rest] = mail[id] ?? [];
+          const file = paths[i] ?? "";
+          staged.push(file);
+          if (state === "saved") {
+            await fs.writeFile(file, `the bytes of ${id}`);
+          }
+          lines.push([state, ...rest].join(US));
+        }
+        return ok(lines.join("\u001e"));
+      };
+      const client = await connect("apple-mail", backend);
+      const result = await client.callTool({
+        arguments: { attachments, id: "7", to },
+        name: "export_attachments",
+      });
+      return { result, staged };
+    }
+
+    const text = (result: Awaited<ReturnType<Client["callTool"]>>) =>
+      (result.content as { text: string }[])[0]?.text;
+
+    it("copies each under its own name, over nothing already there", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      await fs.writeFile(
+        path.join(folder.path, "scan.pdf"),
+        "the person's own",
+      );
+      const { result, staged } = await exportFrom(
+        { "2": ["saved", "scan.pdf"], "3": ["saved", "scan.pdf"] },
+        { to: folder.path },
+      );
+      const second = path.join(folder.path, "scan 2.pdf");
+      const third = path.join(folder.path, "scan 3.pdf");
+      expect(result.structuredContent).toEqual({
+        copied: [
+          { id: "2", path: second },
+          { id: "3", path: third },
+        ],
+      });
+      expect(
+        await fs.readFile(path.join(folder.path, "scan.pdf"), "utf8"),
+      ).toBe("the person's own");
+      expect(await fs.readFile(second, "utf8")).toBe("the bytes of 2");
+      expect(await fs.readFile(third, "utf8")).toBe("the bytes of 3");
+      // Mail replaces what is at a path, so it saves nowhere near the folder,
+      // and nothing it saved is left behind.
+      for (const file of staged) {
+        expect(path.dirname(file)).not.toBe(folder.path);
+        await expect(fs.stat(file)).rejects.toThrow("ENOENT");
+      }
+    });
+
+    it("says which it couldn't copy and why, beside the ones it did", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      const { result } = await exportFrom(
+        {
+          "2": ["saved", "plan.pdf"],
+          "3": ["not downloaded", "survey.zip"],
+          "4": ["empty", "empty.dat"],
+          "5": [
+            "failed",
+            "odd.bin",
+            "Could not get attachment data.\nError Domain=X",
+          ],
+        },
+        { attachments: ["2", "3", "4", "5", "9"], to: folder.path },
+      );
+      expect(result.isError).toBeFalsy();
+      expect(text(result)?.replace(folder.path + path.sep, "<to>/"))
+        .toMatchInlineSnapshot(`
+          "<to>/plan.pdf
+
+          "survey.zip" (3) isn't downloaded, and Mail couldn't get it from the mail server. Try again, or ask the person to check that Mail is online and open the message there.
+          Mail says "empty.dat" (4) is empty, and saved nothing for it.
+          Mail couldn't save "odd.bin" (5): Could not get attachment data.
+          The message has no attachment with the id "9". read_message lists them."
+        `);
+    });
+
+    it("refuses when it copied none, and into what is not a folder", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      const none = await exportFrom(
+        { "3": ["slow", "survey.zip"] },
+        { to: folder.path },
+      );
+      expect(none.result.isError).toBe(true);
+      expect(text(none.result)).toMatchInlineSnapshot(
+        `"Mail hadn't finished saving "survey.zip" (3) in the time given for its size. It may still be downloading it: try again later."`,
+      );
+
+      const missing = path.join(folder.path, "missing");
+      const nowhere = await exportFrom(
+        { "2": ["saved", "plan.pdf"] },
+        { to: missing },
+      );
+      expect(nowhere.result.isError).toBe(true);
+      expect(nowhere.staged).toEqual([]);
+      expect(text(nowhere.result)).toContain(`${missing} is not a folder.`);
+    });
+  },
+);

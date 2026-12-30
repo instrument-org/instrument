@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 
 import * as callList from "./call-list";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
 import * as safariLibrary from "./safari-library";
 import * as voiceMemosLibrary from "./voice-memos-library";
@@ -28,6 +29,12 @@ export interface MacAppBackend {
   callList: typeof callList;
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
+  /**
+   * What Mail's tools do with the files Mail saves. They need Node's
+   * built-ins, and the client bundle reaches the tools' definitions, so the
+   * tools take them from here.
+   */
+  mailAttachments: typeof mailAttachments;
   /** Messages' history database, which Messages' tools read directly. */
   messagesDatabase: string;
   /**
@@ -149,6 +156,7 @@ export function systemBackend(
     ...(helperPath !== undefined && {
       helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),
+    mailAttachments,
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
     safari: safariLibrary,

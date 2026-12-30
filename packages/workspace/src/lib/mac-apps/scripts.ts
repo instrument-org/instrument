@@ -586,10 +586,21 @@ on run argv
 		repeat with theRecipient in (cc recipients of theMessage)
 			set end of ccList to my person(name of theRecipient, address of theRecipient)
 		end repeat
-		set attachmentNames to name of every mail attachment of theMessage
+		-- Mail lists a message's attachments in a new order each time it is
+		-- asked, so what is said of one is asked of it by its id.
+		set attachmentLines to {}
+		set attachmentIds to id of every mail attachment of theMessage
+		repeat with attachmentId in attachmentIds
+			set {theName, theSize, isDownloaded} to {"", 0, false}
+			-- One Mail can't describe leaves the rest of the message readable.
+			try
+				set {theName, theSize, isDownloaded} to {name, file size, downloaded} of (first mail attachment of theMessage whose id is (contents of attachmentId))
+			end try
+			set end of attachmentLines to (contents of attachmentId) & FS & my str(theName) & FS & my str(theSize) & FS & (isDownloaded as text)
+		end repeat
 		set theText to my str(content of theMessage)
 	end tell
-	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, GS) & US & theText
+	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentLines, GS) & US & theText
 end run
 `,
   reply: `${MAIL_HELPERS}
@@ -619,6 +630,50 @@ on run argv
 	end tell
 	return theSubject & US & my joined(toList, ",")
 end run
+`,
+  // Mail writes over what is already at a path, a whole folder too, so each
+  // attachment goes to a path nothing is at. It writes outside its own
+  // folders only where it is handed a file and not a path in text.
+  saveAttachments: `${MAIL_HELPERS}
+on run argv
+	set theMessage to my findMessage(item 1 of argv)
+	set {attachmentIds, i} to my takeList(argv, 2)
+	set {thePaths, i} to my takeList(argv, i)
+	set out to {}
+	repeat with k from 1 to count of attachmentIds
+		set end of out to my savedLine(theMessage, item k of attachmentIds, item k of thePaths)
+	end repeat
+	return my joined(out, RS)
+end run
+
+-- What came of saving one, then its name, then what Mail said of a failure.
+-- Mail downloads one it doesn't have yet as it saves it. For one with nothing
+-- in it, it fails, or never answers, and goes on with other events meanwhile.
+on savedLine(theMessage, attachmentId, thePath)
+	tell application id "com.apple.mail"
+		try
+			set theAttachment to first mail attachment of theMessage whose id is attachmentId
+			set {theName, theSize} to {name, file size} of theAttachment
+		on error errorText number errorNumber
+			if errorNumber is -1719 or errorNumber is -1728 then return "missing"
+			error errorText number errorNumber
+		end try
+		set theName to my str(theName)
+		-- A minute, and another for each 3 MB, for a slow connection.
+		set secondsToWait to 60 + 60 * (theSize div 3000000)
+		try
+			with timeout of secondsToWait seconds
+				save theAttachment in (POSIX file thePath)
+			end timeout
+			return "saved" & US & theName
+		on error errorText number errorNumber
+			if theSize is 0 then return "empty" & US & theName
+			if errorNumber is -1712 then return "slow" & US & theName
+			if not (downloaded of theAttachment) then return "not downloaded" & US & theName
+			return "failed" & US & theName & US & errorText
+		end try
+	end tell
+end savedLine
 `,
   // Mail answers the person between two events, and one it takes too long
   // over ends the search: it goes on with that event whether or not anyone

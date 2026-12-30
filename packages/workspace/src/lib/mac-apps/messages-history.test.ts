@@ -21,6 +21,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { appleDate, linksIn, sentMessageStatus } from "./messages-history";
@@ -187,6 +188,7 @@ async function call(
     callList,
     safari,
     safariFolder: "/nonexistent/Safari",
+    mailAttachments,
     messagesDatabase: file,
     messagesHistory,
     voiceMemos,
@@ -672,6 +674,7 @@ describe("a message just sent", () => {
       callList,
       safari,
       safariFolder: "/nonexistent/Safari",
+      mailAttachments,
       messagesDatabase: file,
       messagesHistory,
       voiceMemos,

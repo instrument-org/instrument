@@ -1,4 +1,4 @@
-import { unique } from "radashi";
+import { fork, unique } from "radashi";
 import { z } from "zod";
 
 import {
@@ -9,6 +9,7 @@ import {
   parseRecordWithText,
   withFailed,
 } from "./records";
+import { formatBytes } from "../format-bytes";
 import { type MacAppBackend } from "./backend";
 import { type History, type SentStatus } from "./messages-history";
 import { isHandleSpelling, readPeople } from "./messages-people";
@@ -111,6 +112,72 @@ function messageOf(fields: string[]): Message {
     read: read === "true",
     subject: subject ?? "",
   };
+}
+
+const AttachmentSchema = z.object({
+  downloaded: z.boolean(),
+  id: z.string(),
+  name: z.string(),
+  size: z.number(),
+});
+
+/** A name a picture has. */
+const PICTURE = /\.(?:bmp|gif|heic|jpe?g|png|svg|tiff?|webp)$/i;
+
+/**
+ * A message's attachments as the read script writes them: GS between two, FS
+ * between what it says of one. Mail gives them in no order and says nothing
+ * of which are pictures in the message's own text, so they go in the order
+ * the message has them (their ids are its parts' numbers) with every picture
+ * after the files.
+ */
+function attachmentsOf(field: string): z.output<typeof AttachmentSchema>[] {
+  const attachments = field
+    .split("\u001d")
+    .filter(Boolean)
+    .map((line) => {
+      const [id = "", name = "", size = "", downloaded] = line.split("\u001c");
+      return {
+        downloaded: downloaded === "true",
+        id,
+        name,
+        size: Number(size),
+      };
+    })
+    .toSorted((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+  const [pictures, files] = fork(attachments, ({ name }) => PICTURE.test(name));
+  return [...files, ...pictures];
+}
+
+/** Why Mail saved nothing for an attachment, from what the script answered. */
+function notSaved({
+  id,
+  name,
+  said,
+  state,
+}: {
+  id: string;
+  name: string;
+  said: string;
+  state: string;
+}): string {
+  switch (state) {
+    case "empty": {
+      return `Mail says "${name}" (${id}) is empty, and saved nothing for it.`;
+    }
+    case "missing": {
+      return `The message has no attachment with the id "${id}". read_message lists them.`;
+    }
+    case "not downloaded": {
+      return `"${name}" (${id}) isn't downloaded, and Mail couldn't get it from the mail server. Try again, or ask the person to check that Mail is online and open the message there.`;
+    }
+    case "slow": {
+      return `Mail hadn't finished saving "${name}" (${id}) in the time given for its size. It may still be downloading it: try again later.`;
+    }
+    default: {
+      return `Mail couldn't save "${name}" (${id}): ${said.replace(/\n[\s\S]*/, "")}`;
+    }
+  }
 }
 
 const MessageId = z
@@ -320,7 +387,7 @@ async function compose(
 
 export const MAIL_APP: MacAppDefinition = {
   about:
-    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't save a message's attachments.",
+    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included.",
   bundleId: "com.apple.mail",
   name: "Mail",
   server: "apple-mail",
@@ -485,14 +552,14 @@ export const MAIL_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "One message whole: who it is from and to, when it came, the names of its attachments, and its text.",
+        "One message whole: who it is from and to, when it came, its attachments, and its text. Pictures shown in the message are among the attachments, last.",
       input: {
         id: MessageId,
       },
       name: "read_message",
       output: {
         message: MessageSchema.extend({
-          attachments: z.array(z.string()),
+          attachments: z.array(AttachmentSchema),
           cc: z.string(),
           text: z.string(),
           to: z.string(),
@@ -510,13 +577,12 @@ export const MAIL_APP: MacAppDefinition = {
         const message = messageOf(fields);
         const [to = "", cc = "", attachments = "", text = ""] =
           fields.slice(MESSAGE_FIELDS);
-        // A name can have ", " in it, so the script puts GS between them.
-        const attachmentNames = attachments ? attachments.split("\u001d") : [];
+        const attached = attachmentsOf(attachments);
         return {
           structured: {
             message: {
               ...message,
-              attachments: attachmentNames,
+              attachments: attached,
               cc,
               text,
               to,
@@ -529,11 +595,88 @@ export const MAIL_APP: MacAppDefinition = {
             `Date: ${message.date ?? ""}`,
             `Subject: ${message.subject}`,
             `Mailbox: ${message.account ? `${message.account} › ` : ""}${message.mailbox}`,
-            ...(attachmentNames.length > 0
-              ? [`Attachments: ${attachmentNames.join(", ")}`]
-              : []),
+            ...(attached.length > 0 ? ["Attachments:"] : []),
+            ...attached.map(
+              ({ downloaded, id, name, size }) =>
+                `- ${id}: ${name} (${formatBytes(size)}${downloaded ? "" : ", not downloaded yet"})`,
+            ),
             "",
             text,
+          ].join("\n"),
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Copy a message's attachments into a folder of yours, by the ids read_message printed. One Mail hasn't downloaded yet is downloaded first. Nothing in Mail changes.",
+      folders: ["to"],
+      input: {
+        attachments: z.array(z.string().min(1)).min(1).meta({
+          description:
+            "The ids of the attachments, as read_message printed them.",
+        }),
+        id: MessageId,
+        to: z.string().min(1).meta({
+          description:
+            "The folder the copies go in, which has to exist. A name already there gets a number added.",
+        }),
+      },
+      name: "export_attachments",
+      output: {
+        copied: z.array(z.object({ id: z.string(), path: z.string() })),
+        notCopied: z
+          .array(z.object({ id: z.string(), why: z.string() }))
+          .optional(),
+      },
+      readOnly: true,
+      run: async ({ attachments, id, to }, context) => {
+        const { checkCopiesFolder, copyAttachment, withSavingFolder } =
+          context.backend.mailAttachments;
+        await checkCopiesFolder(to);
+        const ids = unique(attachments);
+        const { copied, notCopied } = await withSavingFolder(async (folder) => {
+          const files = ids.map((_, i) => `${folder}/${i}`);
+          const lines = parseRecords(
+            await runScript(
+              context,
+              MAIL_SCRIPTS.saveAttachments,
+              [id, ...listArgs(ids), ...listArgs(files)],
+              messageNotFound(id),
+            ),
+          );
+          const done: { id: string; path: string }[] = [];
+          const left: { id: string; why: string }[] = [];
+          for (const [i, file] of files.entries()) {
+            const each = ids[i] ?? "";
+            const [state = "", name = "", said = ""] = lines[i] ?? [];
+            if (state !== "saved") {
+              left.push({
+                id: each,
+                why: notSaved({ id: each, name, said, state }),
+              });
+              continue;
+            }
+            try {
+              const copy = await copyAttachment(file, name, to);
+              done.push({ id: each, path: copy });
+            } catch (error) {
+              left.push({
+                id: each,
+                why: `"${name}" (${each}) couldn't be written in ${to}: ${error instanceof Error ? error.message : String(error)}`,
+              });
+            }
+          }
+          return { copied: done, notCopied: left };
+        });
+        const whys = notCopied.map(({ why }) => why).join("\n");
+        if (copied.length === 0) {
+          throw new ToolRefusal(whys);
+        }
+        return {
+          structured: { copied, ...(notCopied.length > 0 && { notCopied }) },
+          text: [
+            ...copied.map((each) => each.path),
+            ...(notCopied.length > 0 ? ["", whys] : []),
           ].join("\n"),
         };
       },

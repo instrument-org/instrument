@@ -28,6 +28,7 @@ import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
 import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
 import * as callList from "../../lib/mac-apps/call-list";
+import * as mailAttachments from "../../lib/mac-apps/mail-attachments";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import * as safari from "../../lib/mac-apps/safari-library";
 import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
@@ -907,8 +908,38 @@ const MAIL_MESSAGE = [
   "CAF1x=review@mail.example.com",
 ].join(US);
 
+/** That message's attachments: a file Mail has yet to download, and a picture in its text. */
+const MAIL_ATTACHMENTS = [
+  {
+    bytes:
+      "1. Checkout page, Priya\n2. Search results, Omar\n3. Empty states, Lena\n",
+    downloaded: false,
+    id: "2",
+    name: "Review agenda.txt",
+  },
+  { bytes: "png", downloaded: true, id: "1.2", name: "image001.png" },
+];
+
+/** Saves the message's attachments as Mail does, each at the path it is given. */
+function savedAttachments([, count = "", ...values]: string[]): RunResult {
+  const ids = values.slice(0, Number(count));
+  const paths = values.slice(Number(count) + 1);
+  return ok(
+    ids
+      .map((id, i) => {
+        const attachment = MAIL_ATTACHMENTS.find((each) => each.id === id);
+        if (!attachment) {
+          return "missing";
+        }
+        writeFileSync(paths[i] ?? "", attachment.bytes);
+        return ["saved", attachment.name].join(US);
+      })
+      .join("\u001e"),
+  );
+}
+
 /** What one of Mail's scripts would print: one message in the inbox, which every call finds. */
-function mailAnswer(script: string): RunResult {
+function mailAnswer(script: string, values: string[]): RunResult {
   switch (script) {
     case MAIL_SCRIPTS.accounts: {
       return ok(["iCloud", "me@example.com", "true"].join(US));
@@ -928,10 +959,17 @@ function mailAnswer(script: string): RunResult {
           MAIL_MESSAGE,
           "me@example.com",
           "",
-          "",
+          MAIL_ATTACHMENTS.map((each) =>
+            [each.id, each.name, each.bytes.length, each.downloaded].join(
+              "\u001c",
+            ),
+          ).join("\u001d"),
           "Does Thursday at 2 work for the design review?",
         ].join(US),
       );
+    }
+    case MAIL_SCRIPTS.saveAttachments: {
+      return savedAttachments(values);
     }
     case MAIL_SCRIPTS.reply: {
       return ok(["Re: Design review Thursday?", "sam@example.com"].join(US));
@@ -1085,6 +1123,7 @@ const server = createMacAppServer(app, {
     "CallHistoryDB/CallHistory.storedata",
   ),
   callList,
+  mailAttachments,
   messagesDatabase: path.join(
     path.dirname(stateFile),
     "Library/Messages/chat.db",
@@ -1140,7 +1179,7 @@ const server = createMacAppServer(app, {
       app.server === "apple-music"
         ? musicAnswer(script, values)
         : app.server === "apple-mail"
-          ? mailAnswer(script)
+          ? mailAnswer(script, values)
           : app.server === "shortcuts"
             ? shortcutsAnswer(script, values)
             : notesAnswer(script, values),

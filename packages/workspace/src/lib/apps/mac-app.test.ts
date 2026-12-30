@@ -2,6 +2,7 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -670,6 +671,43 @@ describe("a call to a Mac app", () => {
       expect.objectContaining({ automation: true }),
     );
   }, 30_000);
+
+  // Mail saves with the app's own reach, so where the copies go is held to
+  // the chat's folder rules, as Photos' export is.
+  it.runIf(process.platform === "darwin")(
+    "copies a message's attachment to where the chat may write, and nowhere else",
+    async () => {
+      const home = path.join(scratch, "export-home");
+      const keys = path.join(home, ".ssh");
+      await mkdir(keys, { recursive: true });
+      vi.spyOn(os, "homedir").mockReturnValue(home);
+      const chat = await chatWith("mac-app-export", "apple-mail");
+      const copyTo = (to: string) =>
+        chat.exec(
+          `instrument app call apple-mail export_attachments '${JSON.stringify({ attachments: ["2"], id: "4242", to })}'`,
+        );
+      const { asks, result } = await copyTo(".");
+      const copy = path.join(
+        await realpath(workDir(chat.chatId)),
+        "Review agenda.txt",
+      );
+      expect(JSON.parse(result.stdout)).toEqual({
+        copied: [{ id: "2", path: copy }],
+      });
+      expect(asks).toEqual([]);
+      expect((await chat.exec(`cat "${copy}"`)).result.stdout).toContain(
+        "Search results, Omar",
+      );
+
+      const calls = standIn.calls().length;
+      const refused = await copyTo(keys);
+      expect(refused.result.exitCode).toBe(1);
+      expect(refused.result.stderr).toContain("Permission denied");
+      expect(standIn.calls()).toHaveLength(calls);
+      expect(await readdir(keys)).toEqual([]);
+    },
+    30_000,
+  );
 
   // Mac apps run only on macOS, so the refusal is checked against its rules.
   it.runIf(process.platform === "darwin")(

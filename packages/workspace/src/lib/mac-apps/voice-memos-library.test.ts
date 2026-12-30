@@ -15,6 +15,7 @@ import {
 } from "../../test/helpers/voice-memos-recordings";
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
 import { macosRefusalIn } from "./refusal";
 import { createMacAppServer } from "./server";
@@ -103,6 +104,7 @@ async function call(
     callList,
     safari,
     safariFolder: "/nonexistent/Safari",
+    mailAttachments,
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
     script: () => Promise.reject(new Error("no scripts here")),

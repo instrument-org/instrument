@@ -82,6 +82,7 @@ import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
+  updateMemoriesChatAmong,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -95,6 +96,7 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
+import { UpdateMemoriesIntro } from "@/client/components/upgrade-intro/update-memories-intro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
@@ -1697,6 +1699,10 @@ function ScheduledSection({
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
   const elsewhere = useOtherComputers(scheduled.map((row) => row.schedule));
+  const updateMemoriesRow = useRef<HTMLButtonElement>(null);
+  const updateMemories = updateMemoriesChatAmong(
+    shown.flatMap(({ chat, schedule }) => (schedule.paused ? [] : [chat.id])),
+  );
   if (scheduled.length === 0) {
     return (
       <div className="flex shrink-0 flex-col">
@@ -1738,6 +1744,9 @@ function ScheduledSection({
                     openChat(chat.id);
                   }}
                   type="button"
+                  {...(chat.id === updateMemories && {
+                    ref: updateMemoriesRow,
+                  })}
                 >
                   <span className="flex shrink-0 text-foreground/65">
                     <ChatMark chat={chat} size={16} />
@@ -1807,6 +1816,9 @@ function ScheduledSection({
           </ContextMenuContent>
         </ContextMenu>
       ))}
+      {updateMemories !== undefined && (
+        <UpdateMemoriesIntro key={updateMemories} row={updateMemoriesRow} />
+      )}
     </div>
   );
 }

@@ -33,6 +33,8 @@ export const dismissalKey = {
   starterNote: (project: string) => `starter-note/${project}`,
   /** The note for the trial's last day, with the trial's end as `about`, so it holds for that trial alone. */
   trialEnding: "trial-ending",
+  /** Got it on the coach mark for the chat that updates memories: shown once. */
+  updateMemoriesIntro: "update-memories-intro",
   /** The 80% usage warning, with its period as `about`: hidden until the next period reaches 80% again. */
   usageWarning: "usage-warning",
 } as const;

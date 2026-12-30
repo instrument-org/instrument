@@ -43,7 +43,7 @@ Every scheduled chat with a run that waits on the person is one row of `chats.li
 - **Read, not stored.** All of it is worked out from the chat's records and its schedule ([`schedule/last-run.ts`](../../packages/workspace/src/lib/schedule/last-run.ts)), so it is there after a restart, a change to the schedule starts over what counts as missed, and any run of the chat takes the place of what was there.
 - **Running it** (`chats.runMissed`). One that was cut off or got partway carries on, as a nudge does, and any other starts over, as Run Now does. `progress` then says where it stands: `starting` while it waits its turn, `running`, or `asking` once it is over with a question for the person. It leaves the list when the run finishes and whatever it asked is answered.
 - **Skipping it** (`chats.skipUnfinished`). The time skipped through is kept in the synced `dismissals` store under `skipped-run/<chat>` ([`schedule/skipped-runs.ts`](../../packages/workspace/src/lib/schedule/skipped-runs.ts)), so it stays skipped after a restart and on every computer, and a run missed or stopped later is listed again.
-- **Dealt with in the chat.** Run Now there, a message from the person, or their Stop takes it off the list too.
+- **Dealt with in the chat.** Run Now there takes it off the list too, and so does a message from the person or their Stop where the run started and stopped short. Run times missed stay listed after a message, which may be about something else.
 
 ## A run's pages and the sidebar
 

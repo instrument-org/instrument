@@ -1,4 +1,5 @@
 import { listedApp } from "@/tests/listed-app";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -16,6 +17,8 @@ import { signInsWaitingAtom } from "./use-sign-in-landing";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
+  /** What a mutation or a call answers, by its path, where that isn't nothing. */
+  answers: {} as Record<string, unknown>,
   apps: [] as object[],
   commandLines: [] as object[],
   calls: [] as [string, unknown][],
@@ -36,13 +39,19 @@ vi.mock("@/client/rpc/client", async () => ({
     {
       call: (route, input) => {
         served.calls.push([route, input]);
-        return route === "workspace.apps.remove" ? {} : null;
+        return (
+          served.answers[route] ??
+          (route === "workspace.apps.remove" ? {} : null)
+        );
       },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
-        return route === "workspace.apps.addConnection"
-          ? { signsIn: true, slug: "gmail-2.tools" }
-          : null;
+        return (
+          served.answers[route] ??
+          (route === "workspace.apps.addConnection"
+            ? { signsIn: true, slug: "gmail-2.tools" }
+            : null)
+        );
       },
       query: (route) => {
         switch (route) {
@@ -99,6 +108,23 @@ const personal = {
   connection: { status: "connected", updatedAt: 2 },
   home: "https://mail.google.com/mail/?authuser=sam.lee@gmail.com",
   slug: "gmail-2",
+};
+
+const messages = {
+  asksForFolder: true,
+  asksMacos: false,
+  authKind: "none",
+  bundled: true,
+  connection: { status: "declined", updatedAt: 1 },
+  credentialOrigin: "mcp-local:apple-messages",
+  endpoint: "apple-messages",
+  hasCredential: false,
+  keys: [],
+  name: "Messages",
+  service: "apple-messages",
+  slug: "apple-messages",
+  status: "declined",
+  type: "mcp-local",
 };
 
 // An account Add another account set up, not signed in to yet.
@@ -177,6 +203,7 @@ function setApps(
 }
 
 beforeEach(() => {
+  served.answers = {};
   served.calls = [];
   served.cloudFolders = [];
   served.commandLines = [];
@@ -950,6 +977,30 @@ describe("a service not yet connected", () => {
     });
     expect(store.get(connectsDueAtom).size).toBe(0);
   });
+
+  it("says another folder was chosen as it was set up", async () => {
+    const said = vi.spyOn(toast, "error").mockReturnValue("");
+    served.answers["workspace.apps.setUp"] = {
+      kind: "set-up",
+      otherFolder: true,
+      signsIn: false,
+      slug: "gmail",
+    };
+    const { onToApps, wrap } = setUp([]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    await screen.findByText("Connect Gmail");
+    act(() => {
+      store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(said.mock.calls.map(([title]) => title)).toEqual([
+        "Couldn’t connect Gmail",
+      ]);
+    });
+    said.mockRestore();
+  });
 });
 
 describe("a service reached by a server on this computer, not yet connected", () => {
@@ -1205,24 +1256,7 @@ describe("a Mac app waiting on macOS", () => {
   );
 
   it("connects one skipped on a chat's card when Connect is pressed", async () => {
-    const { onToApps, wrap } = setUp([
-      {
-        asksForFolder: true,
-        asksMacos: false,
-        authKind: "none",
-        bundled: true,
-        connection: { status: "declined", updatedAt: 1 },
-        credentialOrigin: "mcp-local:apple-messages",
-        endpoint: "apple-messages",
-        hasCredential: false,
-        keys: [],
-        name: "Messages",
-        service: "apple-messages",
-        slug: "apple-messages",
-        status: "declined",
-        type: "mcp-local",
-      },
-    ]);
+    const { onToApps, wrap } = setUp([messages]);
     renderWithProviders(
       wrap(
         <AppFront
@@ -1239,6 +1273,39 @@ describe("a Mac app waiting on macOS", () => {
         "workspace.apps.allow",
       ]);
     });
+  });
+
+  it.each([
+    ["another folder was chosen", { otherFolder: true }, 1],
+    ["the panel was canceled", {}, 0],
+  ])("says why it didn't connect only when %s", async (_how, more, toasts) => {
+    const said = vi.spyOn(toast, "error").mockReturnValue("");
+    served.answers["workspace.apps.allow"] = {
+      checks: [],
+      ...more,
+      passed: false,
+      slug: "apple-messages",
+    };
+    const { onToApps, wrap } = setUp([messages]);
+    renderWithProviders(
+      wrap(
+        <AppFront
+          onToApps={onToApps}
+          reportsScreen={false}
+          slug="apple-messages"
+        />,
+      ),
+    );
+    const button = await screen.findByRole("button", { name: "Connect" });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(served.mutations).toHaveLength(1);
+      expect(button).toHaveProperty("disabled", false);
+    });
+    expect(said.mock.calls.map(([title]) => title)).toEqual(
+      Array.from({ length: toasts }, () => "Couldn’t connect Messages"),
+    );
+    said.mockRestore();
   });
 });
 

@@ -40,7 +40,10 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
-import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
+import {
+  signInsDueAtom,
+  toastOtherFolder,
+} from "@/client/components/window/use-connect-from-directory";
 import {
   type ReactNode,
   useContext,
@@ -294,6 +297,9 @@ export function ConnectControls({
         toast.error(`Couldn’t start ${name}`, { cause: error });
       },
       onSuccess: (report) => {
+        if (report.otherFolder) {
+          toastOtherFolder(name);
+        }
         const failed = report.checks.find((check) => check.status === "fail");
         // A missing key is asked for next, in the same place.
         if (failed && failed.name !== "credential") {

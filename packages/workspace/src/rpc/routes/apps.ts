@@ -173,7 +173,8 @@ const allow = appBase
  * Connect, and stays unconnected when macOS keeps the app out. One whose
  * tools read a folder macOS guards has the person choose it in the Mac's own
  * panel, and is left as it was, with nothing gone wrong, when they cancel or
- * choose another.
+ * choose another; `otherFolder` says they chose another, which the button
+ * they pressed tells them.
  */
 async function allowApp(
   {
@@ -195,10 +196,10 @@ async function allowApp(
     /** The one Connect was pressed in, which the panel opens on. */
     window: number | undefined;
   },
-): Promise<AppTestReport> {
+): Promise<AppTestReport & { otherFolder?: true }> {
   const folder = await folderToChooseFor(manifest);
   if (folder !== undefined) {
-    await files.chooseFolder?.({
+    const chosen = await files.chooseFolder?.({
       buttonLabel: "Allow",
       message: `Press Allow to let Instrument read your ${folder.holds}.`,
       startingAt: folder.path,
@@ -208,7 +209,13 @@ async function allowApp(
     // too, and any other leaves it closed.
     if ((await folderToChooseFor(manifest)) !== undefined) {
       appListChanged();
-      return { checks: [], passed: false, slug };
+      return {
+        checks: [],
+        ...(typeof chosen === "string" &&
+          chosen !== folder.path && { otherFolder: true }),
+        passed: false,
+        slug,
+      };
     }
   }
   const macApp = bundledMacApp(manifest);
@@ -290,6 +297,8 @@ const setUp = appBase
       z.object({ kind: z.literal("agent") }),
       z.object({
         kind: z.literal("set-up"),
+        /** Whether they chose a folder in the Mac's panel that leaves the app's own closed. */
+        otherFolder: z.literal(true).optional(),
         signsIn: z.boolean(),
         slug: z.string(),
       }),
@@ -313,6 +322,7 @@ const setUp = appBase
       await dropServiceToSetUp(input.slug);
       appListChanged();
     }
+    let otherFolder: true | undefined;
     const loaded = await loadApp(result.slug);
     const standing = (await apps.connections.get(result.slug))?.status;
     if (loaded.isOk() && standing !== "connected") {
@@ -338,14 +348,23 @@ const setUp = appBase
         // and pressing Connect is that: macOS is asked and the app connected
         // now. One that waits on steps (a Mac app to install first) is asked
         // for on its card once they are done.
-        await allowApp(context.services, result.slug, loaded.value, {
-          signal,
-          window: context.webContentsId,
-        });
+        ({ otherFolder } = await allowApp(
+          context.services,
+          result.slug,
+          loaded.value,
+          {
+            signal,
+            window: context.webContentsId,
+          },
+        ));
       }
     }
     const status = (await apps.connections.get(result.slug))?.status;
-    return { ...result, signsIn: status === "needs-sign-in" };
+    return {
+      ...result,
+      ...(otherFolder && { otherFolder }),
+      signsIn: status === "needs-sign-in",
+    };
   });
 
 /**

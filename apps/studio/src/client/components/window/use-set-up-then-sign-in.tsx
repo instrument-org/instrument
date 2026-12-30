@@ -9,7 +9,7 @@ import { useState } from "react";
 import { ConnectControls } from "./connect-controls";
 import { useWindow } from "./context";
 import { SignInButton } from "./sign-in-button";
-import { signInsDueAtom } from "./use-connect-from-directory";
+import { signInsDueAtom, toastOtherFolder } from "./use-connect-from-directory";
 import { type SignInDestinationOrLink } from "./use-sign-in-landing";
 
 /**
@@ -66,7 +66,12 @@ export function useSetUpThenSignIn({
         if (result.kind === "agent") {
           stop();
           onNeedsAgent?.();
-        } else if (result.slug !== slug) {
+          return;
+        }
+        if (result.otherFolder) {
+          toastOtherFolder(name);
+        }
+        if (result.slug !== slug) {
           // An app of the service already waiting here, or another
           // account's: its own page starts the sign-in this press asked for.
           if (startsIn !== undefined) {

@@ -368,11 +368,12 @@ describe("connecting an app whose folder macOS keeps closed", () => {
   );
 
   it.each([
-    ["canceled", null],
-    ["another folder was chosen", "/h/Documents"],
+    ["canceled", null, {}],
+    ["another folder was chosen", "/h/Documents", { otherFolder: true }],
+    ["its own stays closed though chosen", closed.path, {}],
   ])(
     "leaves it as it was, failing nothing and waking nobody, when %s",
-    async (_how, chosen) => {
+    async (_how, chosen, more) => {
       await seed("apple-messages", MESSAGES);
       vi.mocked(folderToChooseFor).mockResolvedValue(closed);
       chooseFolder.mockResolvedValueOnce(chosen);
@@ -385,6 +386,7 @@ describe("connecting an app whose folder macOS keeps closed", () => {
 
       expect(report).toEqual({
         checks: [],
+        ...more,
         passed: false,
         slug: "apple-messages",
       });
@@ -395,6 +397,15 @@ describe("connecting an app whose folder macOS keeps closed", () => {
       expect(said).toEqual([]);
     },
   );
+
+  it("says another folder was chosen from the directory too", async () => {
+    await seed("apple-messages", MESSAGES);
+    vi.mocked(folderToChooseFor).mockResolvedValue(closed);
+    chooseFolder.mockResolvedValueOnce("/h/Documents");
+    const [, [, press]] = presses;
+
+    expect(await press()).toMatchObject({ otherFolder: true });
+  });
 
   it("connects with no panel once macOS lets Instrument in", async () => {
     await seed("apple-messages", MESSAGES);

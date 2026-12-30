@@ -4,7 +4,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { LinkClosedError } from "@/client/rpc/host-link";
-import { useDefaultModelURI } from "./use-default-model-uri";
+import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { type Chat } from "@/client/components/window/chats";
+import {
+  useDefaultModelURI,
+  useSavePickAsDefault,
+} from "./use-default-model-uri";
 
 const uri = (model: string) =>
   AIGatewayModelURI.Schema.parse(
@@ -27,6 +32,40 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   ),
 }));
+
+it("saves a chat's pick as the default, but not a scheduled chat's", async () => {
+  const client = new QueryClient();
+  const schedule = {
+    rule: {
+      recurrenceRules: [{ frequency: "daily" }],
+      start: "2026-12-01T08:00:00",
+      timeZone: "UTC",
+    },
+  };
+  // `as`: only what is read of a chat.
+  client.setQueryData(chatListOptions().queryKey, [
+    { id: "plain" },
+    { id: "scheduled", schedule },
+  ] as unknown as Chat[]);
+  const pickIn = (chatId: string) => {
+    const { result } = renderHook(() => useSavePickAsDefault(chatId), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    act(() => {
+      result.current({ modelURI: PICKED });
+    });
+  };
+  save.mockClear();
+  pickIn("scheduled");
+  pickIn("plain");
+  await waitFor(() => {
+    expect(save).toHaveBeenCalled();
+  });
+  expect(save).toHaveBeenCalledTimes(1);
+  save.mockClear();
+});
 
 function renderModel() {
   const client = new QueryClient({

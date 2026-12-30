@@ -13,6 +13,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { seedAppTabsAtom } from "./app-tabs";
 import { groupToStepBackTo, openedGroupsAtom } from "./group-return";
 import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
+import { useAppTabs } from "./use-app-tabs";
+import { useScreenWays } from "./use-screen-ways";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import {
   type TabGroup,
@@ -99,9 +101,22 @@ function windowWithGroup() {
       );
       useTabGroupUpkeep(href, open);
       useGroupArrivals();
+      const groups = useTabGroupActions();
+      const tabs = useWindowTabs();
       return {
-        groups: useTabGroupActions(),
-        tabs: useWindowTabs(),
+        groups,
+        tabs,
+        ways: useScreenWays({
+          appTabs: useAppTabs(),
+          draftWith: vi.fn(),
+          groups,
+          openAll: vi.fn(),
+          openNamedPath: vi.fn(),
+          openPage: vi.fn(),
+          openScreen: vi.fn(),
+          openTabs: vi.fn(),
+          windowTabs: tabs,
+        }),
         seed: useSetAtom(seedWindowTabsAtom),
       };
     },
@@ -133,6 +148,7 @@ function windowWithGroup() {
   return {
     actions: () => result.current.groups,
     tabs: () => result.current.tabs,
+    ways: () => result.current.ways,
     seed: result.current.seed,
     history,
     store,
@@ -724,6 +740,16 @@ describe("closing what brought up a group that has other tabs", () => {
     arrive(REPORTS, 2);
     show(NOTES);
     show(REPORTS);
+    close(`${REPORTS}:2`);
+    expect(up()).toBe(`${REPORTS}:0`);
+  });
+
+  it("stays in the group of a tab the person switched to in All Tabs", () => {
+    const { close, up, ways } = windowOnHome();
+    act(() => {
+      ways().showTab?.(`${REPORTS}:2`, { isOwnSwitch: true });
+    });
+    expect(up()).toBe(`${REPORTS}:2`);
     close(`${REPORTS}:2`);
     expect(up()).toBe(`${REPORTS}:0`);
   });

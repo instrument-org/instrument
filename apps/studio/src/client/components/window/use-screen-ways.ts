@@ -102,13 +102,13 @@ export function useScreenWays({
     openPath: openNamedPath,
     openScreen,
     openTabs,
-    showTab: (id) => {
+    showTab: (id, { isOwnSwitch = false } = {}) => {
       const tab = windowTabs.allTabs.find((entry) => entry.id === id);
       if (tab === undefined) {
         return false;
       }
       if (tab.group !== undefined) {
-        groups.show(tab.group, { at: [tab.id] });
+        groups.show(tab.group, isOwnSwitch ? {} : { at: [tab.id] });
         const side = sideAcrossFromChatUp(
           windowTabs.layoutOf(tab.group),
           tab.id,

@@ -53,8 +53,13 @@ export interface WindowContextValue {
   openPath: (path: string, ask?: OpenAsk & FileAt) => void;
   /** As `openPage`, for a screen of the app. */
   openScreen: (href: string, ask?: OpenAsk) => void;
-  /** Brings a tab the window has up in its group, and its group on screen; false when no such tab is open. */
-  showTab?: (id: string) => boolean;
+  /**
+   * Brings a tab the window has up in its group, and its group on screen;
+   * false when no such tab is open. Closing the tab goes back to the group
+   * up before, unless this was the person's own switch to its group
+   * (`isOwnSwitch`).
+   */
+  showTab?: (id: string, options?: { isOwnSwitch?: boolean }) => boolean;
   /** The chat a surface is drawn inside, when it is one; absent at the top level, where `ask` opens a draft. */
   chatId?: ChatId;
 }

@@ -1517,6 +1517,7 @@ function RowView({
           chatId={chatId}
           draws={row.draws}
           isAgentRunning={isLast && actions.isRunning}
+          isCutOffInBar={actions.isCutOffInBar}
           isLastMessage={row.isLastMessage}
           isLatestAttempt={row.isLatestAttempt}
           message={row.message}

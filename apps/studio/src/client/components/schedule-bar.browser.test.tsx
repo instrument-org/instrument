@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
   called: [] as string[],
   /** What each change to the schedule asked for. */
   changes: [] as unknown[],
+  /** The chats whose unfinished runs were skipped, by call. */
+  skipped: [] as unknown[],
   /** Whether the system opens the app at login. */
   openAtLogin: true,
   /** The machine preferences, as the live route has them. */
@@ -83,6 +85,9 @@ vi.mock("@/client/rpc/client", async () => ({
         if (route === "workspace.chats.changeSchedule") {
           state.changes.push((input as { change: unknown }).change);
           return { before: state.schedule };
+        }
+        if (route === "workspace.chats.skipUnfinished") {
+          state.skipped.push(input);
         }
         return true;
       },
@@ -192,6 +197,7 @@ beforeEach(() => {
   state.asks = [];
   state.called = [];
   state.changes = [];
+  state.skipped = [];
   state.computer = { here: true, name: "this computer" };
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
@@ -379,6 +385,24 @@ describe("the runs missed while the app was closed", () => {
       .toEqual(["workspace.chats.runMissed"]);
   });
 
+  it.each([
+    ["Skip This Run", at],
+    ["Skip These Runs", at + 86_400_000],
+  ])("has %s in place of skipping the next run", async (skip, last) => {
+    state.unfinished = [{ ...missed, last }];
+    await showBar();
+    await openMenu();
+    expect(names()).toEqual([
+      skip,
+      "Change Schedule…",
+      "All Scheduled Chats",
+      "Stop Scheduling",
+    ]);
+    await userEvent.click(page.getByRole("menuitem", { name: skip }));
+    await expect.poll(() => state.skipped).toEqual([{ ids: [CHAT] }]);
+    expect(state.changes).toEqual([]);
+  });
+
   it("starts no second run while the one asked for waits to start", async () => {
     state.unfinished = [{ ...missed, progress: "starting" }];
     await showBar();
@@ -412,6 +436,39 @@ describe("a run the app closed on", () => {
     await expect
       .poll(() => state.called)
       .toEqual(["workspace.chats.runMissed"]);
+  });
+
+  it("is skipped from the menu, which has the Pause the bar leaves out", async () => {
+    state.unfinished = [cutOff];
+    await showBar();
+    await openMenu();
+    expect(names()).toEqual([
+      "Skip This Run",
+      "Pause",
+      "Change Schedule…",
+      "All Scheduled Chats",
+      "Stop Scheduling",
+    ]);
+    await userEvent.click(page.getByRole("menuitem", { name: "Pause" }));
+    await expect.poll(() => state.changes).toEqual([{ kind: "pause" }]);
+    await openMenu();
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Skip This Run" }),
+    );
+    await expect.poll(() => state.skipped).toEqual([{ ids: [CHAT] }]);
+  });
+
+  it("has no Pause where the schedule has no run left", async () => {
+    state.schedule = OVER;
+    state.unfinished = [cutOff];
+    await showBar();
+    await openMenu();
+    expect(names()).toEqual([
+      "Skip This Run",
+      "Change Schedule…",
+      "All Scheduled Chats",
+      "Stop Scheduling",
+    ]);
   });
 
   it("is continued once", async () => {
@@ -449,7 +506,7 @@ describe("the runs another computer missed", () => {
   const missedBy = (missed: number): UnfinishedRun => ({
     chatId: CHAT,
     first: 0,
-    last: 0,
+    last: missed - 1,
     missed,
     reason: "otherComputer",
   });
@@ -468,6 +525,11 @@ describe("the runs another computer missed", () => {
       .element(page.getByText(/^Last one .* on Studio Mac$/))
       .toBeVisible();
     await expect.element(button("Move Here")).toBeVisible();
+    await openMenu();
+    expect(names().slice(0, 2)).toEqual([
+      "Skip These Runs",
+      "Run Once on This Computer",
+    ]);
   });
 
   it("offer to run here where the schedule has no run left to move", async () => {

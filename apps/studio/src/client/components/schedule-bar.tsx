@@ -79,8 +79,11 @@ interface ScheduleBarState {
   next?: number;
   /** The schedule in words, with the computer it runs on. */
   schedule: string;
-  /** What the menu calls skipping the next run, where one is coming. */
-  skip?: string;
+  /**
+   * What the menu skips, and what it calls that: the next run by its time,
+   * `at`, or with none, the runs that didn't finish.
+   */
+  skip?: { at?: number; label: string };
   title: string;
 }
 
@@ -99,6 +102,11 @@ function runStartedAt(
   return asked && startsScheduledRun(asked)
     ? asked.metadata.createdAt.getTime()
     : undefined;
+}
+
+/** Skipping the runs that didn't finish, the no to what the bar asks about them. */
+function skipUnfinishedOf({ first, last }: { first: number; last: number }) {
+  return { label: first === last ? "Skip This Run" : "Skip These Runs" };
 }
 
 /**
@@ -159,7 +167,9 @@ export function useScheduleBar({
     ...(computer !== undefined && { computer }),
     ...(next !== undefined && {
       next,
-      ...(!schedule.paused && { skip: skipLabel({ after, next, now }) }),
+      ...(!schedule.paused && {
+        skip: { at: next, label: skipLabel({ after, next, now }) },
+      }),
     }),
     schedule: computer === undefined ? words : `${words} on ${computer}`,
   };
@@ -183,6 +193,7 @@ export function useScheduleBar({
         id: "missed",
         isStarting,
         line: isStarting ? WAITING_TO_RUN : `${APP_NAME} was closed.`,
+        skip: skipUnfinishedOf(waiting),
         title: missedTitle(waiting, now),
       },
     };
@@ -197,6 +208,7 @@ export function useScheduleBar({
         line: isStarting
           ? WAITING_TO_RUN
           : `${APP_NAME} closed before it finished.`,
+        skip: skipUnfinishedOf(waiting),
         title: stoppedTitle(waiting, now),
       },
     };
@@ -218,6 +230,7 @@ export function useScheduleBar({
         ...known,
         id: "missedElsewhere",
         line: upcoming ?? known.schedule,
+        skip: skipUnfinishedOf(waiting),
         title: missedElsewhereCaption(computer, waiting.missed ?? 1),
       },
     };
@@ -370,7 +383,12 @@ function BarActions({
           }}
           variant="brand"
         />
-        <ScheduleMenu chatId={chatId} runOnce={undefined} state={state} />
+        <ScheduleMenu
+          chatId={chatId}
+          hasPause={next !== undefined}
+          runOnce={undefined}
+          state={state}
+        />
       </>
     );
   }
@@ -474,10 +492,13 @@ function BarButton({
 /** What a person does to a schedule less often, behind the bar's three dots. */
 function ScheduleMenu({
   chatId,
+  hasPause = false,
   runOnce,
-  state: { next, schedule, skip },
+  state: { schedule, skip },
 }: {
   chatId: ChatId;
+  /** Whether Pause is here, where the bar has no button for it. */
+  hasPause?: boolean;
   /** One run here of a schedule another computer runs. */
   runOnce: undefined | { disabled: boolean; label: string; onRun: () => void };
   state: ScheduleBarState;
@@ -485,7 +506,27 @@ function ScheduleMenu({
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
+  const skipUnfinished = useMutation(
+    rpcClient.workspace.chats.skipUnfinished.mutationOptions(),
+  );
   const putInBox = useSetAtom(appendToPromptAtom);
+  const skipItem = skip && (
+    <DropdownMenuItem
+      onSelect={() => {
+        if (skip.at === undefined) {
+          skipUnfinished.mutate({ ids: [chatId] });
+        } else {
+          change.mutate({
+            change: { at: skip.at, kind: "skip" },
+            id: chatId,
+          });
+        }
+      }}
+    >
+      <SkipForwardIcon />
+      {skip.label}
+    </DropdownMenuItem>
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -506,6 +547,7 @@ function ScheduleMenu({
         <DropdownMenuLabel className="px-3 text-[13px] font-normal text-muted-foreground">
           {schedule}
         </DropdownMenuLabel>
+        {skip?.at === undefined && skipItem}
         {runOnce && (
           <DropdownMenuItem
             disabled={runOnce.disabled}
@@ -515,17 +557,15 @@ function ScheduleMenu({
             {runOnce.label}
           </DropdownMenuItem>
         )}
-        {next !== undefined && skip !== undefined && (
+        {skip?.at !== undefined && skipItem}
+        {hasPause && (
           <DropdownMenuItem
             onSelect={() => {
-              change.mutate({
-                change: { at: next, kind: "skip" },
-                id: chatId,
-              });
+              change.mutate({ change: { kind: "pause" }, id: chatId });
             }}
           >
-            <SkipForwardIcon />
-            {skip}
+            <PauseIcon />
+            Pause
           </DropdownMenuItem>
         )}
         <DropdownMenuItem

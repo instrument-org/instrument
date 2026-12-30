@@ -94,6 +94,7 @@ export function Transcript({
   elsewhere,
   hasOlder = false,
   isAccountNoted = false,
+  isCutOffInBar = false,
   isLoadingOlder = false,
   isRunning,
   keptOpen: givenKeptOpen,
@@ -131,6 +132,8 @@ export function Transcript({
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
   isAccountNoted?: boolean;
+  /** The bar over the reply box has what the app closed on; see `TranscriptActions`. */
+  isCutOffInBar?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
@@ -211,6 +214,7 @@ export function Transcript({
   );
   const actions = useStableActions({
     isAccountNoted,
+    isCutOffInBar,
     isRunning,
     onBranch,
     onChooseModel,
@@ -666,6 +670,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
     () => ({
       ...handlers,
       isAccountNoted: actions.isAccountNoted,
+      isCutOffInBar: actions.isCutOffInBar,
       isRunning: actions.isRunning,
       waitingElsewhere: actions.waitingElsewhere,
       ...(canBranch && { onBranch }),
@@ -676,6 +681,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
     }),
     [
       actions.isAccountNoted,
+      actions.isCutOffInBar,
       actions.isRunning,
       actions.waitingElsewhere,
       canBranch,

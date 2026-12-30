@@ -951,6 +951,7 @@ export function ChatConversation({
     versionFrom !== -1 &&
     versionQuery.data !== undefined;
   const hasScheduleBar = scheduleBar.state !== undefined && !isLookingBack;
+  const isCutOffInBar = hasScheduleBar && scheduleBar.state?.id === "cutOff";
   const transcriptMessages = withSentSwitch(
     isLookingBack
       ? [...shownMessages.slice(0, versionFrom), ...versionQuery.data]
@@ -2462,6 +2463,7 @@ export function ChatConversation({
                                     isAccountNoted={
                                       note?.isAboutInstrument === true
                                     }
+                                    isCutOffInBar={isCutOffInBar}
                                     isLoadingOlder={
                                       messagesQuery.isLoadingOlder
                                     }
@@ -2493,8 +2495,7 @@ export function ChatConversation({
                                     // A run the app closed on goes on from the
                                     // bar's Continue.
                                     onRunAgain={
-                                      isLookingBack ||
-                                      scheduleBar.state?.id === "cutOff"
+                                      isLookingBack || isCutOffInBar
                                         ? undefined
                                         : (options) => {
                                             handleRunAgain(undefined, options);

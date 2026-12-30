@@ -96,7 +96,7 @@ const PermissionsViewSchema = z.object({
     }),
   ),
   dangerouslyAllowEveryFolder: z.boolean(),
-  /** Whether every chat may have the person's approximate location, asks first, or never does. */
+  /** Whether every chat may have the person's location, asks first, or never does. */
   location: LevelSchema,
   /**
    * Set while the settings can't be read, when chats use nothing they could
@@ -358,17 +358,18 @@ const setApp = base
   });
 
 /**
- * Sets whether every chat may have the person's approximate location.
+ * Sets whether every chat may have the person's location, exact included,
+ * as the row in Settings says.
  * Ask first or Not allowed takes back every yes a chat's card gave.
  */
 const setLocation = base
   .input(z.object({ level: LevelSchema }))
   .output(PermissionsViewSchema)
   .handler(async ({ context, input }) => {
-    await setLocationLevel(input.level);
+    await setLocationLevel(input.level, { exact: true });
     recordAction({
       kind: "setting",
-      name: "Approximate location",
+      name: "Your location",
       value: PERMISSION_LEVEL_WORDS[input.level],
     });
     return view(await readablePermissionSettings(), context);

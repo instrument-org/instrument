@@ -73,7 +73,7 @@ The skills Instrument can use, and making a new one.
 Which folders and places on this computer Instrument may use.
 
 - **Use folders without asking** (`use-folders-without-asking`): Use any folder that isn’t marked Not allowed, without asking.
-- **Approximate location** (`location`): Whether chats can use your approximate location, worked out from your internet address.
+- **Your location** (`location`): Whether chats can use your location: the exact one on a Mac that lets Instrument use it, otherwise an estimate from your internet address.
 - **Share your region with chats** (`share-region`): Whether chats are told the country your computer is set to, so answers fit it.
 - **Local network** (`local-network`): On a Mac, whether Instrument can find and connect to devices on your network, such as a file server or smart home hub.
 - **Open links without asking** (`open-links-without-asking`): Apps whose links open without asking, once you’ve chosen that for one.

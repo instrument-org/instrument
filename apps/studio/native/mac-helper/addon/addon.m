@@ -240,6 +240,87 @@ static napi_value locationAccess(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Where the computer is, once: alive until it is answered, as above.
+@interface InstrumentPosition : NSObject <CLLocationManagerDelegate>
+@property(nonatomic, strong) CLLocationManager *manager;
+@property(nonatomic, copy) Done done;
+@property(nonatomic) BOOL asked;
+@property(nonatomic, strong) InstrumentPosition *untilAnswered;
+@end
+
+@implementation InstrumentPosition
+- (void)answer:(NSDictionary *)result {
+  if (self.done == nil) {
+    return;
+  }
+  self.done(result);
+  self.done = nil;
+  self.untilAnswered = nil;
+}
+
+/// Told the standing answer once the manager is made. Never asks the person.
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  if (manager.authorizationStatus != kCLAuthorizationStatusAuthorizedAlways) {
+    [self answer:@{@"error" : @"macOS does not let the app use the location"}];
+  } else if (!self.asked) {
+    self.asked = YES;
+    [manager requestLocation];
+  }
+}
+
+- (void)locationManager:(CLLocationManager *)manager
+     didUpdateLocations:(NSArray<CLLocation *> *)locations {
+  [self name:locations.lastObject];
+}
+
+- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
+  [self answer:@{@"error" : error.localizedDescription}];
+}
+
+/// Answers with the place `position` is in, which Apple's servers name.
+- (void)name:(CLLocation *)position {
+  [[[CLGeocoder alloc] init]
+      reverseGeocodeLocation:position
+             preferredLocale:[NSLocale localeWithLocaleIdentifier:@"en_US"]
+           completionHandler:^(NSArray<CLPlacemark *> *places, NSError *error) {
+             NSMutableDictionary *found = [NSMutableDictionary dictionaryWithDictionary:@{
+               @"accuracyMeters" : @(ceil(MAX(position.horizontalAccuracy, 1))),
+               @"latitude" : @(position.coordinate.latitude),
+               @"longitude" : @(position.coordinate.longitude),
+             }];
+             CLPlacemark *place = places.firstObject;
+             found[@"city"] = place.locality;
+             found[@"country"] = place.ISOcountryCode;
+             found[@"region"] = place.administrativeArea;
+             found[@"timezone"] = place.timeZone.name;
+             [self answer:found];
+           }];
+}
+@end
+
+/// Where the computer is and the place that is in, for an app macOS already
+/// lets use the location; an error otherwise. Given a latitude and a
+/// longitude, it names the place there and reads no position.
+static napi_value currentPosition(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  return answer(env, ^(Done done) {
+    // On the main thread, whose run loop the manager answers on.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      InstrumentPosition *position = [[InstrumentPosition alloc] init];
+      position.done = done;
+      position.untilAnswered = position;
+      if (args.count == 2 && args[0] != NSNull.null && args[1] != NSNull.null) {
+        [position name:[[CLLocation alloc] initWithLatitude:[args[0] doubleValue]
+                                                  longitude:[args[1] doubleValue]]];
+        return;
+      }
+      position.manager = [[CLLocationManager alloc] init];
+      position.manager.desiredAccuracy = kCLLocationAccuracyHundredMeters;
+      position.manager.delegate = position;
+    });
+  });
+}
+
 /// What the Finder knows about each entry of a folder beyond what `stat`
 /// says: whether it is a package (an app, a Photos library) that the Finder
 /// shows as one item, whether its extension is hidden, whether it is hidden,
@@ -1382,6 +1463,7 @@ static const struct {
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
     {"locationAccess", locationAccess},
+    {"currentPosition", currentPosition},
     {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},

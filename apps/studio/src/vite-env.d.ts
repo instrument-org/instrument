@@ -157,6 +157,7 @@ declare namespace NodeJS {
        * asked for (`allowed`, `denied`), which shows no prompt there.
        */
       INSTRUMENT_LOCATION_ANSWER: string | undefined;
+      INSTRUMENT_LOCATION_AT: string | undefined;
       /**
        * Development builds only: the platform API this launch talks to, over
        * the build's and the one chosen in Settings. See setup-environment.ts.

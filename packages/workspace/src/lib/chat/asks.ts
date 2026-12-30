@@ -276,11 +276,13 @@ export async function recordAsk(
         status: MacosAskStatus;
       }
     | { page: NonNullable<PermissionAskRecord["page"]> }
+    | { exact: true }
     | { file: true },
 ): Promise<string> {
   const system = extra && "status" in extra ? extra : undefined;
   const page = extra && "page" in extra ? extra.page : undefined;
   const file = extra && "file" in extra ? extra.file : undefined;
+  const exact = extra && "exact" in extra ? extra.exact : undefined;
   const joining = {
     at: getCurrentDate(),
     ...(asker.partId && { partId: asker.partId }),
@@ -316,6 +318,7 @@ export async function recordAsk(
         askers: [joining],
         ...(system?.automation && { automation: true }),
         device: thisDevice(),
+        ...(exact && { exact }),
         ...(file && { file }),
         id,
         kind: "permission",
@@ -788,6 +791,7 @@ async function permissionAskOf(
     }),
     computer: await computerName(ask.device),
     device: ask.device,
+    ...(ask.exact && { exact: true }),
     ...(ask.failed?.kind === "permission" && {
       failed: { decision: ask.failed.decision, message: ask.failed.message },
     }),

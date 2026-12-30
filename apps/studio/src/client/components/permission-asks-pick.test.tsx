@@ -1,3 +1,4 @@
+import { noop } from "radashi";
 import { renderWithProviders } from "@/tests/render";
 import {
   ChatIdSchema,
@@ -13,6 +14,7 @@ import { PermissionAsksFoot } from "./permission-asks";
 
 const calls = vi.hoisted(() => ({
   answer: vi.fn(),
+  askSystem: vi.fn(),
   asks: [] as Record<string, unknown>[],
   choosePhotos: vi.fn(),
   declineAll: vi.fn(),
@@ -35,6 +37,15 @@ vi.mock("@/client/rpc/client", async () => {
           }),
         },
         choosePhotos: { call: calls.choosePhotos },
+      },
+      personLocation: {
+        askSystem: mutation(calls.askSystem),
+        get: {
+          queryOptions: () => ({
+            queryFn: () => null,
+            queryKey: ["person-location"],
+          }),
+        },
       },
       utils: { showFilesPicker: { call: calls.showFilesPicker } },
       workspace: {
@@ -80,6 +91,7 @@ vi.mock("@/client/rpc/client", async () => {
 // The folder's row reads the computer's places, which these cards do not
 // need; it draws only what the card puts at its end.
 vi.mock("@/client/components/folder-row", () => ({
+  OUTLINED_ROW_CLASS: "",
   FolderRow: ({ end }: { end?: ReactNode }) => end,
 }));
 
@@ -340,6 +352,47 @@ describe("a card asking for one file in the home folder", () => {
       });
     });
   });
+});
+
+describe("a yes to the exact location", () => {
+  it.each(["is answered", "fails"])(
+    "is sent once macOS's own prompt %s",
+    async (how) => {
+      let answered: () => void = noop;
+      let failed: (error: Error) => void = noop;
+      calls.askSystem.mockReset().mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          answered = resolve;
+          failed = reject;
+        }),
+      );
+      show([
+        {
+          ...folderAsk(),
+          exact: true,
+          kind: "location",
+          target: "your location",
+        },
+      ]);
+      fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+      await vi.waitFor(() => {
+        expect(calls.askSystem).toHaveBeenCalledOnce();
+      });
+      expect(calls.answer).not.toHaveBeenCalled();
+      if (how === "fails") {
+        failed(new Error("no module"));
+      } else {
+        answered();
+      }
+      await vi.waitFor(() => {
+        expect(calls.answer).toHaveBeenCalledWith({
+          askId: "folder-0",
+          decision: "allowed",
+          id: chatId,
+        });
+      });
+    },
+  );
 });
 
 describe("a folder's remember box", () => {

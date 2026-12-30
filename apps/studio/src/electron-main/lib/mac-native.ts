@@ -118,6 +118,7 @@ interface MacCalls {
   bundleIdentifier: [];
   caseSensitivity: [path: string];
   cloneFile: [from: string, to: string];
+  currentPosition: [latitude?: string, longitude?: string];
   defaultApp: [target: string];
   downloadPercent: [path: string];
   deleteNotice: [recordName: string];
@@ -748,12 +749,15 @@ export async function requestNotifications(): Promise<{
   return "error" in answer ? { error: answer.error, granted: false } : answer;
 }
 
+let devLocationAsked = false;
+
 /**
  * Whether the Mac lets the app use its location, for a page that asks for it.
  * With `request`, macOS asks the person first when nobody has answered, and
  * the answer waits for theirs. `unsupported` where macOS would show no
  * prompt: off macOS and in a build without the module. In a development
- * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set.
+ * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set:
+ * `allowed-on-ask` is not asked until something asks.
  */
 export async function locationAccess({
   request,
@@ -761,10 +765,14 @@ export async function locationAccess({
   request: boolean;
 }): Promise<"allowed" | "denied" | "not-asked" | "unsupported"> {
   const dev = z
-    .enum(["allowed", "denied"])
+    .enum(["allowed", "allowed-on-ask", "denied"])
     .safeParse(process.env.INSTRUMENT_LOCATION_ANSWER);
   if (!app.isPackaged && dev.success) {
-    return dev.data;
+    if (dev.data !== "allowed-on-ask") {
+      return dev.data;
+    }
+    devLocationAsked ||= request;
+    return devLocationAsked ? "allowed" : "not-asked";
   }
   const answer = await ask(
     "locationAccess",
@@ -774,6 +782,34 @@ export async function locationAccess({
   return answer === undefined || "error" in answer
     ? "unsupported"
     : answer.status;
+}
+
+/**
+ * Where the Mac is, by its own location services, and the place Apple names
+ * there: undefined where macOS does not already let the app have it, which
+ * this never asks for, or finds none. A development build is wherever
+ * `INSTRUMENT_LOCATION_AT` says ("38.7139,-9.1394") where it is set.
+ */
+export async function currentPosition() {
+  const at = app.isPackaged
+    ? undefined
+    : process.env.INSTRUMENT_LOCATION_AT?.split(",");
+  const answer = await ask(
+    "currentPosition",
+    orFailed(
+      z.object({
+        accuracyMeters: z.number(),
+        city: z.string().optional(),
+        country: z.string().optional(),
+        latitude: z.number(),
+        longitude: z.number(),
+        region: z.string().optional(),
+        timezone: z.string().optional(),
+      }),
+    ),
+    ...(at?.length === 2 ? ([at[0], at[1]] as const) : ([] as const)),
+  );
+  return answer === undefined || "error" in answer ? undefined : answer;
 }
 
 export type DataKind =

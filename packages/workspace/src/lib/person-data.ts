@@ -29,11 +29,12 @@ export interface PersonData {
    */
   readBrowserSites?: () => Promise<BrowserSiteRead[]>;
   /**
-   * The person's approximate location, from the platform's lookup of this
-   * computer's internet address, kept by the app for an hour and forgotten
-   * when the computer wakes from sleep: `instrument location` reads it, and
-   * only the agent of a chat allowed it hears it. Undefined when the lookup
-   * found nothing or failed; absent where no app is behind the workspace.
+   * Where the person's computer is, by its own position where the system
+   * lets the app have it and otherwise by the platform's lookup of its
+   * internet address, kept by the app a while and forgotten when the
+   * computer wakes from sleep: `instrument location` reads it, and only the
+   * agent of a chat allowed it hears it. Undefined when neither found a
+   * place; absent where no app is behind the workspace.
    */
   personLocation?: () => Promise<PersonLocation | undefined>;
   /**

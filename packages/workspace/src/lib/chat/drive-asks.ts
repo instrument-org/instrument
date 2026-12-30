@@ -492,9 +492,10 @@ async function carryOut(
     // finds the yes. Nothing to look inside: the place was looked up
     // already, and the command reads it again.
     try {
-      await answerLocationInChat(chatId, "allowed");
+      const covers = { exact: ask.exact === true };
+      await answerLocationInChat(chatId, "allowed", covers);
       if (answer.decision === "always") {
-        await setLocationLevel("allow");
+        await setLocationLevel("allow", covers);
       }
     } catch (error) {
       await failTaken(chatId, ask.id, answer, error);

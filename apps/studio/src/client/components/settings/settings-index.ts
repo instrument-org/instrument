@@ -322,10 +322,10 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
-      "Whether chats can use your approximate location, worked out from your internet address.",
+      "Whether chats can use your location: the exact one on a Mac that lets Instrument use it, otherwise an estimate from your internet address.",
     id: "location",
     tab: "Permissions",
-    title: "Approximate location",
+    title: "Your location",
   },
   {
     detail:

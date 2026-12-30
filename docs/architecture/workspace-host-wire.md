@@ -76,11 +76,11 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.storedModelRoutes.read` | call | main-store |
 | `services.models.storedModelRoutes.remember` | notice | main-store |
-| `services.personData.personLocation` | call | secret |
 | `services.personData.bookmarks.change` | call | main-store |
 | `services.personData.bookmarks.list` | call | main-store |
 | `services.personData.browserHasSiteData` | call | electron |
 | `services.personData.onChatRemoved` | call | main-store |
+| `services.personData.personLocation` | call | secret |
 | `services.personData.readBrowserSites` | call | electron |
 | `services.personData.readPersonHistory` | call | main-store |
 | `services.preferences.appSettings.list` | call | main-store |

@@ -31,7 +31,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 - **Bookmarks**: The user's bookmarks: list, add, move, rename and remove them.
 - **Chats**: The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
 - **Images**: Makes an image with an AI image model and saves it.
-- **Location**: The user's approximate location: city, region, country, time zone and rough coordinates.
+- **Location**: The user's location: city, region, country, time zone and coordinates, exact or approximate.
 - **Maps** (Mac): Apple Maps: places with address, phone and website, travel times and directions, the quickest order for several stops, and pictures of a map or a street.
 - **Pictures** (Mac): Sorts a folder of photos: the blurry ones, the near copies with the best of each, and the best looking.
 - **Memory**: What you keep about the user for every chat.
@@ -85,4 +85,4 @@ Whether a service (a music app, an email account, GitHub, a spreadsheet app) can
 - **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.
 - **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor), in any folder you reach; in a read-only one it only reads. Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.
 - **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.
-- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.
+- **Location**: exact on a Mac where macOS lets Instrument use it (System Settings › Privacy & Security › Location Services), otherwise approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.

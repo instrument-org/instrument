@@ -205,7 +205,7 @@ function limitsSection(): string {
       `- **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.`,
       `- **git**: ${GIT_COMMAND.description}`,
       `- **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.`,
-      `- **Location**: approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
+      `- **Location**: exact on a Mac where macOS lets Instrument use it (System Settings › Privacy & Security › Location Services), otherwise approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.`,
     ].join("\n"),
   ].join("\n\n");
 }

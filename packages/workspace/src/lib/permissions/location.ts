@@ -14,18 +14,24 @@ import {
 import { type Level, LevelSchema } from "./places";
 
 /**
- * Whether the agent may have the person's approximate location: the level
+ * Whether the agent may have the person's location: the level
  * Settings › Permissions sets for every chat, and each chat's own answer on
  * the card. Kept in `permissions.json` under a top-level `location` key of
  * its own, which a build that predates it parses the file without and
  * carries forward on every write (`json-record-file.ts`), so nothing it
  * writes takes the answers away.
+ *
+ * A yes is `exact` when what the person read said it shares the computer's
+ * own position. One without it, as every yes an earlier build kept, covers
+ * only an estimate from the internet address. A build that predates the field
+ * drops it when it writes the key, so the person is asked again.
  */
 
 /** One chat's answer on the card: allowed there, or not now. */
 const ChatAnswerSchema = z.object({
   answer: z.enum(["allowed", "declined"]),
   at: z.coerce.date(),
+  exact: z.literal(true).optional().catch(undefined),
 });
 
 /**
@@ -46,6 +52,8 @@ const LocationPermissionsSchema = z
           }),
         ),
       ),
+    /** Whether `level` was set to Allowed for the exact location too. */
+    exact: z.literal(true).optional().catch(undefined),
     level: LevelSchema.catch("ask").default("ask"),
   })
   .catch({ chats: {}, level: "ask" });
@@ -88,9 +96,14 @@ async function updateLocationPermissions(
         chats: Object.fromEntries(
           Object.entries(after.chats).map(([chatId, held]) => [
             chatId,
-            { answer: held.answer, at: held.at.toISOString() },
+            {
+              answer: held.answer,
+              at: held.at.toISOString(),
+              ...(held.exact && { exact: true }),
+            },
           ]),
         ),
+        ...(after.exact && { exact: true }),
         level: after.level,
       },
     };
@@ -100,7 +113,8 @@ async function updateLocationPermissions(
     ...Object.keys(after.chats),
   ]);
   for (const chatId of moved) {
-    if (before.chats[chatId]?.answer === after.chats[chatId]?.answer) {
+    const [was, is] = [before.chats[chatId], after.chats[chatId]];
+    if (was?.answer === is?.answer && was?.exact === is?.exact) {
       continue;
     }
     const chat = ChatIdSchema.safeParse(chatId);
@@ -116,17 +130,23 @@ async function updateLocationPermissions(
  * Settings refuses in every chat, Allowed there gives it in every chat,
  * and otherwise the chat's own answer decides, asking first where it has
  * none. An Allowed in Settings outranks a chat's earlier not now, as an
- * app's Always allow does.
+ * app's Always allow does. For the exact location, a yes that covers only an
+ * estimate counts as none.
  */
 function locationLevelOf(
   held: LocationPermissions,
   chatId: ChatId,
+  { exact }: { exact: boolean },
 ): { declinedHere: boolean; level: Level } {
-  const answer = chatId === WINDOW_ID ? undefined : held.chats[chatId]?.answer;
+  const chat = chatId === WINDOW_ID ? undefined : held.chats[chatId];
+  const answer =
+    exact && chat?.answer === "allowed" && !chat.exact
+      ? undefined
+      : chat?.answer;
   if (held.level === "never") {
     return { declinedHere: false, level: "never" };
   }
-  if (held.level === "allow") {
+  if (held.level === "allow" && (!exact || held.exact)) {
     return { declinedHere: false, level: "allow" };
   }
   if (answer === "allowed") {
@@ -140,18 +160,23 @@ function locationLevelOf(
 
 export async function locationLevel(
   chatId: ChatId,
+  { exact = false }: { exact?: boolean } = {},
 ): Promise<{ declinedHere: boolean; level: Level }> {
-  return locationLevelOf(await readLocationPermissions(), chatId);
+  return locationLevelOf(await readLocationPermissions(), chatId, { exact });
 }
 
-/** Keeps a chat's answer on the card. */
+/** Keeps a chat's answer on the card, and whether the card was for the exact location. */
 export async function answerLocationInChat(
   chatId: ChatId,
   answer: "allowed" | "declined",
+  { exact = false }: { exact?: boolean } = {},
 ): Promise<void> {
   await updateLocationPermissions((held) => ({
     ...held,
-    chats: { ...held.chats, [chatId]: { answer, at: getCurrentDate() } },
+    chats: {
+      ...held.chats,
+      [chatId]: { answer, at: getCurrentDate(), ...(exact && { exact }) },
+    },
   }));
 }
 
@@ -160,7 +185,10 @@ export async function answerLocationInChat(
  * yes a chat's card gave, so the next lookup asks or refuses; a chat's not
  * now stays, so it is not asked again there.
  */
-export async function setLocationLevel(level: Level): Promise<void> {
+export async function setLocationLevel(
+  level: Level,
+  { exact = false }: { exact?: boolean } = {},
+): Promise<void> {
   await updateLocationPermissions((held) => ({
     chats:
       level === "allow"
@@ -170,6 +198,7 @@ export async function setLocationLevel(level: Level): Promise<void> {
               ([, each]) => each.answer !== "allowed",
             ),
           ),
+    ...(level === "allow" && exact && { exact }),
     level,
   }));
 }

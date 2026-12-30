@@ -129,7 +129,7 @@ describe("PermissionsSection", () => {
           "Access for Taxes",
           "Access for Downloads",
           "Access for Projects",
-          "Access for Approximate location",
+          "Access for Your location",
         ]
       `);
   });

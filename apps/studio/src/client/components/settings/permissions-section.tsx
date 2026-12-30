@@ -209,6 +209,9 @@ export function PermissionsSection() {
       onSuccess: refresh,
     }),
   );
+  const askSystemForLocation = useMutation(
+    rpcClient.personLocation.askSystem.mutationOptions(),
+  );
   const setDangerouslyAllowEveryFolder = useMutation(
     rpcClient.workspace.permissions.setDangerouslyAllowEveryFolder.mutationOptions(
       {
@@ -525,7 +528,11 @@ export function PermissionsSection() {
           <SettingsRow
             description={
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0">From your internet address</span>
+                <span className="shrink-0">
+                  {isMacOS()
+                    ? "Exact or estimated"
+                    : "From your internet address"}
+                </span>
                 <LocationPlace />
               </span>
             }
@@ -534,13 +541,16 @@ export function PermissionsSection() {
                 <MapPinIcon />
               </SettingsRowIcon>
             }
-            title="Approximate location"
+            title="Your location"
           >
             <LevelSelect
-              label="Approximate location"
+              label="Your location"
               level={view.location}
               onSelect={(level) => {
                 setLocation.mutate({ level });
+                if (level === "allow") {
+                  askSystemForLocation.mutate({});
+                }
               }}
             />
           </SettingsRow>

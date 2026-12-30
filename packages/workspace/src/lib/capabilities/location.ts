@@ -16,38 +16,53 @@ import { CapabilityFailure, defineCapability } from "./define";
  */
 export const LOCATION_ASK_TARGET = "your location";
 
+function refusal({ declinedHere }: { declinedHere: boolean }) {
+  return {
+    kind: "refused" as const,
+    message: declinedHere
+      ? locationModelText.declinedHere
+      : locationModelText.notAllowed,
+  };
+}
+
 /**
- * `instrument location`: the person's approximate location, from the
- * platform's lookup of this computer's internet address. Allowed, it
- * prints it; refused, in Settings or in this chat, it says to ask them;
- * not answered yet, it looks the place up so the card can show it, puts the
- * card up and ends the turn, and the agent runs it again once they allow.
+ * `instrument location`: where the person is, from this computer's own
+ * position where the system lets the app have it, and otherwise from the
+ * platform's lookup of its internet address. Allowed, it prints it; refused,
+ * in Settings or in this chat, it says to ask them; not answered yet, or
+ * answered only for an estimate where the exact position is what they would
+ * share, it looks the place up so the card can show it, puts the card up and
+ * ends the turn, and the agent runs it again once they allow.
  */
 export const locationGet = defineCapability({
   async gate({ reason }, ctx) {
-    const { declinedHere, level } = await locationLevel(ctx.chatId);
-    if (level === "never") {
-      return {
-        kind: "refused",
-        message: declinedHere
-          ? locationModelText.declinedHere
-          : locationModelText.notAllowed,
-      };
-    }
-    if (level === "allow") {
-      return { kind: "allowed" };
+    // Whatever the source, a no is a no, met before anything is looked up.
+    const estimate = await locationLevel(ctx.chatId);
+    if (estimate.level === "never") {
+      return refusal(estimate);
     }
     // Looked up before asking, so the card shows the person the place the
     // agent would get, and nothing is asked when there is nothing to give.
-    if (
-      placeLine(await ctx.services.personData.personLocation?.()) === undefined
-    ) {
+    const found = await ctx.services.personData.personLocation?.();
+    if (found === undefined || placeLine(found) === undefined) {
       return { kind: "refused", message: locationModelText.notFound };
+    }
+    const exact =
+      found.accuracyMeters !== undefined || found.canBeExact === true;
+    const answered = exact
+      ? await locationLevel(ctx.chatId, { exact })
+      : estimate;
+    if (answered.level === "never") {
+      return refusal(answered);
+    }
+    if (answered.level === "allow") {
+      return { kind: "allowed" };
     }
     const askId = await recordAsk(
       { ...ctx.asker, ...(reason === undefined ? {} : { reason }) },
       "location",
       LOCATION_ASK_TARGET,
+      exact ? { exact } : undefined,
     );
     return { askId, kind: "card", message: locationModelText.asked };
   },
@@ -68,12 +83,14 @@ export const locationGet = defineCapability({
     if (found === undefined || placeLine(found) === undefined) {
       throw new CapabilityFailure(locationModelText.notFound, "refused");
     }
-    return found;
+    const { canBeExact: _, ...place } = found;
+    return place;
   },
   summary: LOCATION_COMMAND.summary,
   surfaces: {
     cli: {
-      help: `From this computer's internet address, so a VPN can put it somewhere else.
+      help: `Exact where this computer can tell where it is. Otherwise an estimate from its
+internet address, which a VPN can put somewhere else; the output says which.
 The first time in a chat it puts up a card for the user to allow it, and your
 turn ends there. The word list is optional: \`${LOCATION_COMMAND.name}\` runs it.`,
       words: ["location", "get"],

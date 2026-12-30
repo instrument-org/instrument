@@ -1,4 +1,5 @@
 import {
+  askMacForLocation,
   personLocation as lookUp,
   keptPersonLocation,
 } from "@/electron-main/platform-api/location";
@@ -34,4 +35,7 @@ const kept = base
     };
   });
 
-export const personLocation = { get, kept };
+/** The person agreed to share their exact location: has macOS ask them for it, where it has not, and answers once they have. */
+const askSystem = base.handler(() => askMacForLocation());
+
+export const personLocation = { askSystem, get, kept };

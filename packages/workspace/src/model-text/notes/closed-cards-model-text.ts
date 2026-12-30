@@ -37,7 +37,7 @@ function closedCard({
       return `The one asking to use ${target}. Running what needed it asks again.`;
     }
     case "location": {
-      return "The one asking for their approximate location. Running what needed it asks again.";
+      return "The one asking for their location. Running what needed it asks again.";
     }
   }
 }

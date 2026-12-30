@@ -71,11 +71,11 @@ function pageAnswer({
     : `The user pressed ${WAIT_CARD_WORDS.done} on tab ${target}.${now} ${look}, since ${WAIT_CARD_WORDS.done} says only that they finished.`;
 }
 
-/** What the person said to sharing their approximate location. */
+/** What the person said to sharing their location. */
 function locationAnswer({
   answer,
 }: SessionMessageDataPart.PermissionAnswerDataPart): string {
   return answer === "declined"
     ? "The user didn't allow their location. Ask them where they are (a city is enough) rather than guessing from the time zone."
-    : `The user allowed their approximate location${answer === "always" ? " for every chat" : " in this chat"}. Run \`${LOCATION_COMMAND.name}\` again for it.`;
+    : `The user allowed their location${answer === "always" ? " for every chat" : " in this chat"}. Run \`${LOCATION_COMMAND.name}\` again for it.`;
 }

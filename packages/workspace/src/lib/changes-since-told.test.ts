@@ -14,6 +14,7 @@ import { createProject, updateProject } from "./chat/projects";
 import { saveNote, type WakePart } from "./chat/wake-queue";
 import { ensureChatSession } from "./create-session";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
+import { shellPath } from "./workspace-fs-layout";
 import { workspacePlaces } from "./workspace-places";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
 
@@ -130,11 +131,15 @@ it("tells a scheduled run its project's folder moved, and that the project was d
       .filter((text) => text.includes("project"));
   };
 
-  expect(await run()).toEqual([expect.stringContaining(`${before}/`)]);
+  expect(await run()).toEqual([
+    expect.stringContaining(`${shellPath(before)}/`),
+  ]);
   expect(await run()).toEqual([]);
   await fs.rename(before, after);
   await updateProject(project.id, { folder: after });
-  expect(await run()).toEqual([expect.stringContaining(`${after}/`)]);
+  expect(await run()).toEqual([
+    expect.stringContaining(`${shellPath(after)}/`),
+  ]);
   await updateProject(project.id, { retired: true });
   expect(await run()).toEqual([
     expect.stringContaining("This chat has no project now."),

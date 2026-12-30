@@ -141,14 +141,14 @@ const settingsGeneral = ({ notify = false } = {}) =>
     "Appearance",
     settingsCard([
       settingsRow({ title: "Theme", end: segmented([["Light", "sun"], ["Dark", "moon"], ["System", SYSTEM_THEME]], 0) }),
-      settingsRow({ title: "Zoom", line: "Scales the app. Websites keep their own zoom.", end: zoomStepper() }),
+      settingsRow({ title: "Text size", line: "Choose your preferred text reading size in Instrument.", end: zoomStepper() }),
     ]),
   ) +
   settingsSection(
     "Browser",
     settingsCard([
-      settingsRow({ title: "Search engine", line: "Used when you search from the address bar.", end: selectBox("Google", { sm: true }) }),
-      settingsRow({ title: "Suggest searches", line: "What you type in the address bar is sent to Google as you type.", end: toggle(true) }),
+      settingsRow({ title: "Search engine", line: "Choose the search engine to use when you search from the browser address bar.", end: selectBox("Google", { sm: true }) }),
+      settingsRow({ title: "Suggest searches", line: "Show web search suggestions as you type in the address bar. What you type there is sent to Google. Your chat messages and what you type in a new chat are not sent.", end: toggle(true) }),
     ]),
   ) +
   settingsSection(
@@ -156,17 +156,17 @@ const settingsGeneral = ({ notify = false } = {}) =>
     settingsCard([
       notify
         ? settingsRow({ title: "Notify when tasks finish", line: `<span class="font-medium text-foreground underline decoration-foreground/25 underline-offset-2">Send a test notification</span>`, end: selectBox("Not focused", { sm: true }) })
-        : settingsRow({ icon: "bell-simple", title: "Notify when tasks finish", line: "Get a notification when a task finishes or needs you.", end: button("Allow", { size: "sm" }) }),
+        : settingsRow({ title: "Notify when tasks finish", line: "Get a notification when a task finishes or needs you.", end: button("Allow", { size: "sm" }) }),
       settingsRow({ title: "Alert when a chat needs you", line: "The Dock icon bounces when a chat asks you something while you’re in another app.", end: toggle(true) }),
       settingsRow({ title: "Badge the app icon", line: "The Dock icon shows how many chats are waiting for your answer.", end: toggle(true) }),
     ]),
   ) +
-  settingsSection("Chats", settingsCard([settingsRow({ title: "Instructions", line: "Instrument follows these in every chat. A project can have its own.", end: button("Create", { size: "sm", icon: "plus" }) }), settingsRow({ title: "Suggest a next message", line: "Suggestions show after each reply and add a little to your AI usage.", end: toggle(true) })])) +
+  settingsSection("Chats", settingsCard([settingsRow({ title: "Instructions", line: "Add context you want Instrument to read for each new chat. Instructions are stored in a plain text file in your Instrument folder.", end: button("Create", { size: "sm", icon: "plus" }) }), settingsRow({ title: "Suggest a next message", line: "After each reply, Instrument will suggest prompts you might want to send next. Adds a very small amount of AI usage.", end: toggle(true) })])) +
   settingsSection(
     "Dictation",
     settingsCard([
       settingsRow({ title: "Microphone", end: selectBox("System default", { sm: true }) }),
-      settingsRow({ title: "Language", line: "Auto-detect works out the language as you speak.", end: selectBox("Auto-detect", { sm: true }) }),
+      settingsRow({ title: "Language", end: selectBox("Auto-detect", { sm: true }) }),
       settingsRow({ title: "Start and stop sounds", end: toggle(true) }),
     ]),
   );

@@ -3,7 +3,6 @@ import { Button } from "@/client/components/ui/button";
 import {
   SettingsCard,
   SettingsRow,
-  SettingsRowIcon,
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
 import { Label } from "@/client/components/ui/label";
@@ -30,7 +29,6 @@ import {
   DictationLanguageSchema,
 } from "@/shared/dictation";
 import { APP_NAME } from "@instrument-org/shared";
-import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -197,7 +195,6 @@ function DictationChoices() {
       </SettingsRow>
 
       <SettingsRow
-        description="Auto-detect works out the language as you speak."
         title={<Label htmlFor="dictation-language">Language</Label>}
         {...settingAnchor("dictation-language")}
       >
@@ -296,11 +293,6 @@ function MicrophoneAccessCard({
     <SettingsCard>
       <SettingsRow
         description={detail}
-        lead={
-          <SettingsRowIcon>
-            <MicrophoneIcon />
-          </SettingsRowIcon>
-        }
         title="Microphone access"
         {...settingAnchor("microphone-access")}
       >

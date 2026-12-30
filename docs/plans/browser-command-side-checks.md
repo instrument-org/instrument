@@ -1,6 +1,6 @@
 # Make a browser click start fewer programs
 
-Status: open. Not started. Building it waits for the workspace to run in its host process ([workspace-in-its-host-process.md](workspace-in-its-host-process.md)), which moves the files it changes.
+Status: done. The checks and the follow-up snapshot go over the daemon's socket ([`agent-browser-daemon.ts`](../../packages/workspace/src/lib/shell-commands/agent-browser-daemon.ts)), and a click starts one program. Not measured on Windows. [What it came to](#what-it-came-to) has the numbers; what comes before it is the case for the change as it stood.
 
 ## Why
 
@@ -79,3 +79,28 @@ Worth trying after: run the next command's load wait and first live region read 
 - Time the same four clicks in the app, on a Mac and on Windows, where nothing here was measured.
 - Count the programs a `click`, an `open` and a `snapshot` start, from each call's `ran`: a click goes from eight to one.
 - In the running app: a click that navigates, a form that submits, a save that announces a message, an action that opens a dialog, a link that opens a tab, a tab that closed, and a read inside a selected frame. Each gives the agent the same text as before.
+
+## What it came to
+
+Whole clicks in the app as above, 40 a row, the two ways alternating in one running app (median, and the slowest tenth):
+
+| Page | Program starts | Socket |
+| --- | --- | --- |
+| Out of sight, computer busy | 323 ms, 500 | 230 ms, 417 |
+| Out of sight, computer calmer | 273 ms, 477 | 245 ms, 512 |
+| On screen, computer busy | 493 ms, 548 | 429 ms, 450 |
+| On screen, computer calmer | 446 ms, 478 | 428 ms, 449 |
+
+A check takes 0.5 to 2 ms over the socket and 6 through the CLI in a headless browser with no profile.
+
+Part of what the starts cost had been doing work. A read is held only for requests that have started, and the time the starts took let in the ones a page begins a moment after the click. In the app, with a request started a set time after the click, 8 reads each:
+
+| After the click | Program starts | Socket, no pause | 20 ms pause | 50 ms pause |
+| --- | --- | --- | --- | --- |
+| 50 ms or less | 8 right | 8 | 8 | 8 |
+| 75 ms | 8 | 1 | 8 | 8 |
+| 100 ms | 7 | 0 | 0 | 8 |
+
+So the pause went from 20 ms to 50, which gives back 30 ms of each click and loses no read the program starts caught.
+
+What the agent reads came out the same both ways, in 116 timed clicks and in 35 calls that navigate, submit a form by button and by Enter, announce a message, open and answer a dialog, open, switch and close tabs, act in a selected frame, mute and fail. With the socket, a download saves its file, and a command after the daemon was killed starts another and goes on.

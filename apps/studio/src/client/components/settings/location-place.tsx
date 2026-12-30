@@ -9,13 +9,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
  * does, once clicked.
  */
 export function LocationPlace() {
-  const kept = useQuery(rpcClient.approximateLocation.kept.queryOptions());
+  const kept = useQuery(rpcClient.personLocation.kept.queryOptions());
   const queryClient = useQueryClient();
   const check = useMutation(
-    rpcClient.approximateLocation.get.mutationOptions({
+    rpcClient.personLocation.get.mutationOptions({
       onSettled: () =>
         queryClient.invalidateQueries({
-          queryKey: rpcClient.approximateLocation.kept.queryKey(),
+          queryKey: rpcClient.personLocation.kept.queryKey(),
         }),
     }),
   );

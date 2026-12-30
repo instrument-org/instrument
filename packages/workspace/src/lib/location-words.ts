@@ -1,4 +1,4 @@
-import { type ApproximateLocation } from "../schemas/approximate-location";
+import { type PersonLocation } from "../schemas/person-location";
 
 /** A country by its two letters, as English names it: `PT` is Portugal. */
 export function countryName(code: string | undefined): string | undefined {
@@ -18,7 +18,7 @@ export function countryName(code: string | undefined): string | undefined {
  * undefined when it found neither.
  */
 export function placeLine(
-  location: ApproximateLocation | undefined,
+  location: PersonLocation | undefined,
 ): string | undefined {
   if (location === undefined) {
     return undefined;

@@ -147,7 +147,7 @@ import {
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
-import { type ApproximateLocation } from "../src/schemas/approximate-location";
+import { type PersonLocation } from "../src/schemas/person-location";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
@@ -660,7 +660,7 @@ export interface EvalCase {
    * location` reads; without it the command is not offered, as in an app
    * that cannot reach the API.
    */
-  approximateLocation?: ApproximateLocation;
+  personLocation?: PersonLocation;
   /** How every card asking for the user's location is answered; left open otherwise. */
   locationAnswer?: "allowed" | "declined";
   /**
@@ -1331,11 +1331,11 @@ export async function buildEvalWorkspace(
           modelCache,
         },
         personData: {
-          ...(evals.some((evalCase) => evalCase.approximateLocation) && {
-            approximateLocation: () =>
+          ...(evals.some((evalCase) => evalCase.personLocation) && {
+            personLocation: () =>
               Promise.resolve(
-                evals.find((evalCase) => evalCase.approximateLocation)
-                  ?.approximateLocation,
+                evals.find((evalCase) => evalCase.personLocation)
+                  ?.personLocation,
               ),
           }),
           bookmarks: standInWindow.bookmarks,

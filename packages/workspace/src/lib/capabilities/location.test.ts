@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type ApproximateLocation } from "../../schemas/approximate-location";
+import { type PersonLocation } from "../../schemas/person-location";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -21,7 +21,7 @@ vi.mock(import("../chat/asks"), () => ({
   recordAsk: vi.fn(() => Promise.resolve("ask-1")),
 }));
 
-const LISBON: ApproximateLocation = {
+const LISBON: PersonLocation = {
   city: "Lisbon",
   country: "PT",
   latitude: 38.7,
@@ -31,13 +31,13 @@ const LISBON: ApproximateLocation = {
 };
 
 const chatId = ChatIdSchema.parse("chat-a");
-let found: ApproximateLocation | undefined;
+let found: PersonLocation | undefined;
 const lookUp = vi.fn(() => Promise.resolve(found));
 const ctx = {
   asker: { chatId, sessionId: StoreId.newSessionId() },
   chatId,
   services: createMockServices({
-    personData: { approximateLocation: lookUp },
+    personData: { personLocation: lookUp },
   }),
 } as CapabilityContext;
 

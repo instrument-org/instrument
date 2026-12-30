@@ -707,7 +707,7 @@ function AskWarning({ children, title }: { children: string; title?: string }) {
  */
 function LocationPlaceRow({ here }: { here: boolean }) {
   const { data: found, isPending } = useQuery({
-    ...rpcClient.approximateLocation.get.queryOptions(),
+    ...rpcClient.personLocation.get.queryOptions(),
     enabled: here,
   });
   const place = placeLine(found ?? undefined);

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { LOCATION_COMMAND } from "../../model-text/commands/location-command";
 import { locationModelText } from "../../model-text/commands/location-model-text";
-import { ApproximateLocationSchema } from "../../schemas/approximate-location";
+import { PersonLocationSchema } from "../../schemas/person-location";
 import { recordAsk } from "../chat/asks";
 import { placeLine } from "../location-words";
 import { locationLevel } from "../permissions/location";
@@ -40,8 +40,7 @@ export const locationGet = defineCapability({
     // Looked up before asking, so the card shows the person the place the
     // agent would get, and nothing is asked when there is nothing to give.
     if (
-      placeLine(await ctx.services.personData.approximateLocation?.()) ===
-      undefined
+      placeLine(await ctx.services.personData.personLocation?.()) === undefined
     ) {
       return { kind: "refused", message: locationModelText.notFound };
     }
@@ -63,9 +62,9 @@ export const locationGet = defineCapability({
       ),
   }),
   name: "location.get",
-  output: ApproximateLocationSchema,
+  output: PersonLocationSchema,
   async run(_input, { services: { personData } }) {
-    const found = await personData.approximateLocation?.();
+    const found = await personData.personLocation?.();
     if (found === undefined || placeLine(found) === undefined) {
       throw new CapabilityFailure(locationModelText.notFound, "refused");
     }
@@ -83,6 +82,6 @@ turn ends there. The word list is optional: \`${LOCATION_COMMAND.name}\` runs it
   },
   text: (found) => locationModelText.found(found),
   where: {
-    available: ({ personData }) => personData.approximateLocation !== undefined,
+    available: ({ personData }) => personData.personLocation !== undefined,
   },
 });

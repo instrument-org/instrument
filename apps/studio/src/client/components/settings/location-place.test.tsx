@@ -9,7 +9,7 @@ const kept = vi.fn<() => Promise<unknown>>();
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    approximateLocation: {
+    personLocation: {
       get: {
         mutationOptions: (options: object) => ({
           ...options,
@@ -17,10 +17,10 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
       kept: {
-        queryKey: () => ["approximateLocation", "kept"],
+        queryKey: () => ["personLocation", "kept"],
         queryOptions: () => ({
           queryFn: kept,
-          queryKey: ["approximateLocation", "kept"],
+          queryKey: ["personLocation", "kept"],
         }),
       },
     },

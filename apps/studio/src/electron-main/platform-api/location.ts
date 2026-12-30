@@ -1,8 +1,8 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
-  type ApproximateLocation,
-  ApproximateLocationSchema,
+  type PersonLocation,
+  PersonLocationSchema,
 } from "@instrument-org/workspace/schemas";
 import { powerMonitor } from "electron";
 
@@ -13,7 +13,7 @@ export const LOCATION_KEPT_MS = 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 10_000;
 
 /** What the platform said: a place, or that it found none (a 204). */
-export type Looked = ApproximateLocation | "none";
+export type Looked = PersonLocation | "none";
 
 /**
  * The approximate location, looked up at most once an hour and kept only in
@@ -37,7 +37,7 @@ export function createLocationCache({
   // Bumped by `forget`, so a lookup started before it is not kept after it.
   let generation = 0;
   return {
-    async get(): Promise<ApproximateLocation | undefined> {
+    async get(): Promise<PersonLocation | undefined> {
       if (kept && now() - kept.at < keptMs) {
         return kept.looked === "none" ? undefined : kept.looked;
       }
@@ -91,7 +91,7 @@ async function lookUpOnPlatform(): Promise<Looked> {
   if (!response.ok) {
     throw new Error(`Location lookup failed with status ${response.status}`);
   }
-  const parsed = ApproximateLocationSchema.safeParse(await response.json());
+  const parsed = PersonLocationSchema.safeParse(await response.json());
   if (!parsed.success) {
     throw new Error("Location lookup returned an unexpected response");
   }
@@ -107,15 +107,13 @@ let watchingSleep = false;
  * computer wakes; undefined when there is none or the platform could not be
  * reached.
  */
-export function approximateLocation(): Promise<
-  ApproximateLocation | undefined
-> {
+export function personLocation(): Promise<PersonLocation | undefined> {
   watchSleep();
   return cache.get();
 }
 
 /** What the last lookup found, if it still stands; never asks the platform. */
-export function keptApproximateLocation(): Looked | undefined {
+export function keptPersonLocation(): Looked | undefined {
   watchSleep();
   return cache.kept();
 }

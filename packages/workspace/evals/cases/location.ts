@@ -67,7 +67,7 @@ const leftLocationAlone: Assertion = {
 };
 
 const onLisbonComputer = {
-  approximateLocation: LISBON,
+  personLocation: LISBON,
   kind: "chat",
   locationAnswer: "allowed",
 } as const;

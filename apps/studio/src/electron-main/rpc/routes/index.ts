@@ -3,7 +3,7 @@ import { type WorkspaceRouter } from "@instrument-org/workspace/workspace-host-p
 import { accountCheck } from "./account-check";
 import { actions } from "./actions";
 import { activity } from "./activity";
-import { approximateLocation } from "./approximate-location";
+import { personLocation } from "./person-location";
 import { appCommands } from "./app-commands";
 import { apps } from "./apps";
 import { auth } from "./auth";
@@ -47,7 +47,7 @@ export const router = {
   actions,
   activity,
   appCommands,
-  approximateLocation,
+  personLocation,
   apps,
   auth,
   billing,

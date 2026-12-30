@@ -1,4 +1,4 @@
-import type { ApproximateLocation } from "../schemas/approximate-location";
+import type { PersonLocation } from "../schemas/person-location";
 import type { AgentBookmarks } from "../schemas/bookmark-change";
 import type { BrowserSiteRead } from "../schemas/browser-site";
 import type { ChatId } from "../schemas/chat-id";
@@ -35,7 +35,7 @@ export interface PersonData {
    * only the agent of a chat allowed it hears it. Undefined when the lookup
    * found nothing or failed; absent where no app is behind the workspace.
    */
-  approximateLocation?: () => Promise<ApproximateLocation | undefined>;
+  personLocation?: () => Promise<PersonLocation | undefined>;
   /**
    * Whether the in-app browser keeps anything for the sites of these
    * addresses (a cookie, session ones included, Local Storage or IndexedDB),

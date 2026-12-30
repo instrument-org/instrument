@@ -1,4 +1,4 @@
-import { type ApproximateLocation } from "../../schemas/approximate-location";
+import { type PersonLocation } from "../../schemas/person-location";
 import { countryName } from "../../lib/location-words";
 import {
   ABOVE_REPLY_BOX,
@@ -14,7 +14,7 @@ export const locationModelText = {
   asked: `Nothing was looked up for you yet. The user now sees a card ${ABOVE_REPLY_BOX} asking to share their approximate location; your turn ends here, and once they allow it, run \`${LOCATION_COMMAND.name}\` again.`,
   declinedHere: `The user didn't allow their location in this chat. ${ASK_THEM}`,
   /** The place, a line per part it has. */
-  found: (found: ApproximateLocation): string =>
+  found: (found: PersonLocation): string =>
     [
       "The user's approximate location, from this computer's internet address. A VPN can put it somewhere else, so name the place when you use it.",
       found.city && `City: ${found.city}`,

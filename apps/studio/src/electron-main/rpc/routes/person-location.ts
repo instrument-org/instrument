@@ -1,9 +1,9 @@
 import {
-  approximateLocation as lookUp,
-  keptApproximateLocation,
+  personLocation as lookUp,
+  keptPersonLocation,
 } from "@/electron-main/platform-api/location";
 import { base } from "@/electron-main/rpc/base";
-import { ApproximateLocationSchema } from "@instrument-org/workspace/schemas";
+import { PersonLocationSchema } from "@instrument-org/workspace/schemas";
 import { z } from "zod";
 
 /**
@@ -12,7 +12,7 @@ import { z } from "zod";
  * an hour. Null when there is none.
  */
 const get = base
-  .output(ApproximateLocationSchema.nullable())
+  .output(PersonLocationSchema.nullable())
   .handler(async () => (await lookUp()) ?? null);
 
 /**
@@ -23,15 +23,15 @@ const kept = base
   .output(
     z.object({
       looked: z.boolean(),
-      place: ApproximateLocationSchema.nullable(),
+      place: PersonLocationSchema.nullable(),
     }),
   )
   .handler(() => {
-    const looked = keptApproximateLocation();
+    const looked = keptPersonLocation();
     return {
       looked: looked !== undefined,
       place: looked === undefined || looked === "none" ? null : looked,
     };
   });
 
-export const approximateLocation = { get, kept };
+export const personLocation = { get, kept };

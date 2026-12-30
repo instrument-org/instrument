@@ -14,7 +14,7 @@ The agent knows the computer's time zone and nothing finer, so "plan a weekend s
 ## Where things are
 
 - **API** (`internal`, `apps/api`): `GET /location` answers from Cloudflare's `cf` data on the request, rounded, never stored, `no-store`, rate limited by IP, a sign-in token optional. 204 when there is nothing.
-- **Lookup** (Studio main, `electron-main/platform-api/location.ts`): calls the API, keeps the answer in memory for an hour, and forgets it when the computer wakes from sleep, so a trip shows up. Handed to the workspace as `approximateLocation` on its config.
+- **Lookup** (Studio main, `electron-main/platform-api/location.ts`): calls the API, keeps the answer in memory for an hour, and forgets it when the computer wakes from sleep, so a trip shows up. Handed to the workspace as `personLocation` on its config.
 - **Permission** (`packages/workspace/src/lib/permissions/location.ts`): kept in the machine folder's `permissions.json` under its own top-level `location` key: the Settings level and each chat's answer. An older build parses the file without the key and `json-record-file.ts` carries it forward on every write, so nothing it writes loses it.
 - **Ask**: a permission ask with `on: "location"`. `chat-records.md` says a new value never goes in an existing enum outside a data part, because an older build drops the whole line. For an ask that is every line of it, since `on` never changes over an ask's life: an older build on another computer of the workspace does not show the card, exactly as it does not show a `print` ask, which was added as a new ask kind. The answer record (`kind: "permission"`, `allowed` / `always` / `declined`, `never`) uses values every build reads.
 

@@ -6,7 +6,7 @@ import { z } from "zod";
  * where the lookup had it, coordinates rounded to a tenth of a degree
  * (about 11 km). A VPN or a phone's hotspot can put it somewhere else.
  */
-export const ApproximateLocationSchema = z.object({
+export const PersonLocationSchema = z.object({
   city: z.string().min(1).optional(),
   /** Two letters, as ISO 3166 names it: `PT`. */
   country: z.string().length(2).optional(),
@@ -17,4 +17,4 @@ export const ApproximateLocationSchema = z.object({
   timezone: z.string().min(1).optional(),
 });
 
-export type ApproximateLocation = z.output<typeof ApproximateLocationSchema>;
+export type PersonLocation = z.output<typeof PersonLocationSchema>;

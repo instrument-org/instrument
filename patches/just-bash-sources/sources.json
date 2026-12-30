@@ -173,6 +173,10 @@
       "name": "accented names",
       "diff": "accented-names-3.6.4.diff",
       "ports": [812]
+    },
+    {
+      "name": "traps and script file",
+      "diff": "traps-and-script-file-3.6.4.diff"
     }
   ]
 }

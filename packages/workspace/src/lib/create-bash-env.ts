@@ -190,6 +190,10 @@ import {
   recordCommandRun,
   runDispatched,
 } from "./shell-commands/command-runs";
+import {
+  createScriptShellCommand,
+  SCRIPT_SHELLS,
+} from "./shell-commands/script-shell";
 import { createPathProgramResolver } from "./shell-commands/path-program";
 import { createWhichCommand } from "./shell-commands/which";
 import { agentBrowserPath } from "./agent-browser";
@@ -1215,6 +1219,9 @@ export async function createLocalBashEnv({
     if (route) {
       return routeSource(route);
     }
+    if (SCRIPT_SHELLS.some((shell) => shell === name)) {
+      return "path";
+    }
     return BUNDLED_PROGRAM_COMMANDS.has(name) ? "bundled" : "instrument";
   };
   const resolvePathProgram = createPathProgramResolver({
@@ -1243,6 +1250,11 @@ export async function createLocalBashEnv({
       // not carry its `(?i)` and root-level-glob bugs.
       createRgCommand({ layout, chatId }),
       createDuCommand({ layout }),
+      // `bash script.sh`: the computer's own shell for the person's scripts,
+      // just-bash for the agent's.
+      ...SCRIPT_SHELLS.map((name) =>
+        createScriptShellCommand(name, { layout, resolvePathProgram }),
+      ),
       // After the bundled commands, so the uutils programs shadow the
       // builtins they answer for.
       ...routes.map((route) =>

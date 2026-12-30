@@ -315,9 +315,7 @@ export function recordProgramStart(
 }
 
 /** The running command handed its call to the builtin it shadows. */
-export function recordBuiltinAnswered(
-  reason: NonNullable<CommandRun["reason"]>,
-): void {
+export function recordBuiltinAnswered(reason?: CommandRun["reason"]): void {
   const dispatch = dispatchStorage.getStore();
   if (!dispatch) {
     return;

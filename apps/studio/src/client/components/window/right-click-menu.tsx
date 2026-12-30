@@ -3,14 +3,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from "@/client/components/ui/dropdown-menu";
+import { LINK_ROW_ICONS } from "@/client/components/window/link-row-icons";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
+import { type LinkMenuRowId } from "@/shared/link-menu";
 import { atom, useAtom, useSetAtom } from "jotai";
 
 import { TabMenuAtPoint } from "./tab-menu-items";
 
-/** One row of a right-click menu, with the keys or click beside it that do the same, or the line between two groups of them. */
+/**
+ * One row of a right-click menu, with the keys or click beside it that do the
+ * same, or the line between two groups of them. A row of the shared link list
+ * says which (`id`), and is drawn as a ⋯ menu draws it (`LinkRowItems`): with
+ * its icon, and Move to Trash in red.
+ */
 export type RightClickMenuRow =
-  | { keys?: string; label: string; run: () => void }
+  | { id?: LinkMenuRowId; keys?: string; label: string; run: () => void }
   | { separator: true };
 
 /** The right-click menu up in this window: where it was asked for, on screen, and its rows. */
@@ -60,8 +67,10 @@ export function RightClickMenu() {
             onSelect={() => {
               row.run();
             }}
+            {...(row.id === "trash" ? { variant: "destructive" as const } : {})}
           >
-            {row.label}
+            <RowIcon id={row.id} />
+            <span>{row.label}</span>
             {row.keys && (
               <DropdownMenuShortcut>{row.keys}</DropdownMenuShortcut>
             )}
@@ -70,4 +79,13 @@ export function RightClickMenu() {
       )}
     </TabMenuAtPoint>
   );
+}
+
+/** The icon of a row of the shared link list; nothing for a row that is not one. */
+function RowIcon({ id }: { id: LinkMenuRowId | undefined }) {
+  if (id === undefined) {
+    return null;
+  }
+  const Icon = LINK_ROW_ICONS[id];
+  return <Icon className="size-4" />;
 }

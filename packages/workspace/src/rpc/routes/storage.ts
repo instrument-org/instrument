@@ -92,6 +92,7 @@ const removeOfficeInstall = base
 const WorkingFilesSchema = z.object({
   bytes: z.number(),
   chatId: ChatIdSchema,
+  files: z.number(),
   lastMessageAt: z.number(),
   path: z.string(),
   title: z.string(),

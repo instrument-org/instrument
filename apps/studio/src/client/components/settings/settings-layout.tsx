@@ -6,7 +6,13 @@ import { cn } from "@/client/lib/utils";
 import { type FeatureName } from "@/shared/features";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Slot } from "@radix-ui/react-slot";
-import { type ComponentProps, type ReactNode } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+} from "react";
+import { createPortal } from "react-dom";
 
 /**
  * What every page of Settings is built from, so they all read as one: a page
@@ -14,6 +20,31 @@ import { type ComponentProps, type ReactNode } from "react";
  * with its words on the left and its control on the right. A page is a
  * {@link SettingsPageBody} of these and nothing else.
  */
+
+/**
+ * Where a page's foot is drawn: an element at the foot of the pane the page
+ * scrolls in, which Settings hands down (`settings-page.tsx`). None where a
+ * page is drawn alone, as a test draws one.
+ */
+export const SettingsFootContext = createContext<HTMLElement | null>(null);
+
+/**
+ * What stays at the foot of the window while the page scrolls under it: the
+ * bar of a list's checked rows. Pinned to the pane, not to the section that
+ * owns it, so it is in the same place whether the page is longer than the
+ * window or shorter, and whichever section the checking was in. The page
+ * gets room under its last row to scroll clear of it. Drawn where it is
+ * written, sticking to the foot of what is around it, where no pane has
+ * given a place for it.
+ */
+export function SettingsPageFoot({ children }: { children: ReactNode }) {
+  const foot = useContext(SettingsFootContext);
+  return foot ? (
+    createPortal(children, foot)
+  ) : (
+    <div className="sticky bottom-6 z-10">{children}</div>
+  );
+}
 
 /** A page of Settings: its head, then its sections, 36px apart. */
 export function SettingsPageBody({
@@ -370,6 +401,7 @@ export function SettingsListRow({
   children,
   className,
   lead,
+  leadOnTitle = false,
   menu,
   revealLead = false,
   selected = false,
@@ -380,6 +412,8 @@ export function SettingsListRow({
   /** The row's words. */
   children: ReactNode;
   lead?: ReactNode;
+  /** Centers a 16px `lead` on the row's first line, its title, rather than on the whole row. */
+  leadOnTitle?: boolean;
   menu?: ReactNode;
   revealLead?: boolean;
   selected?: boolean;
@@ -402,6 +436,8 @@ export function SettingsListRow({
         <span
           className={cn(
             "flex shrink-0 pl-4 transition-opacity",
+            // The body's 10px above a 20px line, less half the lead's 16px.
+            leadOnTitle && "self-start pt-3",
             revealLead &&
               "opacity-0 group-focus-within/list-row:opacity-100 group-hover/list-row:opacity-100",
           )}

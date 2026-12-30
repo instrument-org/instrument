@@ -1,14 +1,13 @@
 import fs from "node:fs/promises";
-import { constants } from "node:fs";
 import path from "node:path";
 import { type DatabaseSync } from "node:sqlite";
 
 import { foldText } from "@instrument-org/shared/name-match";
 import { cluster } from "radashi";
 
-import { numberedName, safeName } from "../folder-name";
 import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { VOICE_MEMOS_FOLDER } from "../permissions/ask-target";
+import { checkCopiesFolder, codeOf, copyNamed } from "./copy-out";
 import { expandHome, openProtectedDatabase } from "./protected-database";
 import { FolderRefused, ToolRefusal } from "./tool";
 import {
@@ -154,10 +153,6 @@ function listRecordings(folder: string): Listed[] {
   } finally {
     database.close();
   }
-}
-
-function codeOf(error: unknown): unknown {
-  return error instanceof Error && "code" in error ? error.code : undefined;
 }
 
 /** The recording's audio file, or undefined where the audio is only in iCloud, which leaves no file or an empty one. */
@@ -434,41 +429,13 @@ export async function exportRecordings(
     }
     sources.push({ audio, listed });
   }
-  const isFolder = await fs.stat(to).then(
-    (stats) => stats.isDirectory(),
-    () => false,
-  );
-  if (!isFolder) {
-    throw new ToolRefusal(`${to} is not a folder. Make it first.`);
-  }
+  await checkCopiesFolder(to);
   const copied: { id: number; path: string }[] = [];
   for (const { audio, listed } of sources) {
-    copied.push({ id: listed.id, path: await copyNamed(audio, listed, to) });
+    copied.push({
+      id: listed.id,
+      path: await copyNamed(audio, listed.title ?? "Recording", to),
+    });
   }
   return copied;
-}
-
-async function copyNamed(
-  audio: string,
-  listed: Listed,
-  to: string,
-): Promise<string> {
-  const base = safeName(listed.title ?? "Recording");
-  const extension = path.extname(audio);
-  for (let suffix = 1; ; suffix += 1) {
-    const name = suffix === 1 ? base : numberedName(base, suffix);
-    const copy = path.join(to, `${name}${extension}`);
-    try {
-      await fs.copyFile(
-        audio,
-        copy,
-        constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE,
-      );
-      return copy;
-    } catch (error) {
-      if (codeOf(error) !== "EEXIST") {
-        throw error;
-      }
-    }
-  }
 }

@@ -1078,7 +1078,10 @@ const PHOTOS_CHANGES = new Set([
 ]);
 
 const server = createMacAppServer(app, {
-  messagesDatabase: "/nonexistent/chat.db",
+  messagesDatabase: path.join(
+    path.dirname(stateFile),
+    "Library/Messages/chat.db",
+  ),
   messagesHistory,
   voiceMemos,
   voiceMemosRecordings: path.join(path.dirname(stateFile), "Recordings"),

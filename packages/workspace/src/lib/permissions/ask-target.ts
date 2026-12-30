@@ -4,6 +4,12 @@ import { type PermissionAsk } from "../../schemas/chat-state";
 
 export const MESSAGES_FOLDER = "Library/Messages";
 
+/**
+ * Where Messages keeps the photos and files of its conversations. Newer
+ * macOS guards it apart from the folder around it, so it takes a yes of its own.
+ */
+const MESSAGES_ATTACHMENTS_FOLDER = `${MESSAGES_FOLDER}/Attachments`;
+
 export const VOICE_MEMOS_FOLDER =
   "Library/Group Containers/group.com.apple.VoiceMemos.shared";
 
@@ -49,6 +55,11 @@ export function appleAppFolderOf(hostPath: string): AppleAppFolder | undefined {
   return APPLE_APP_FOLDERS.find(({ folder }) =>
     `${hostPath}/`.includes(`/${folder}/`),
   );
+}
+
+/** Whether `hostPath` is the folder of the photos and files in Messages' conversations. */
+export function isMessagesAttachments(hostPath: string): boolean {
+  return hostPath.endsWith(`/${MESSAGES_ATTACHMENTS_FOLDER}`);
 }
 
 /**

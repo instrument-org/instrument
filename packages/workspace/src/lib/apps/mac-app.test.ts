@@ -1,5 +1,12 @@
-import { type WorkspaceAppsConfig } from "../../types";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -14,6 +21,7 @@ import {
   vi,
 } from "vitest";
 
+import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -21,6 +29,7 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../../test/helpers/mac-apps-launch";
+import { writeMessagesDatabase } from "../../test/helpers/messages-database";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { openPermissionAsks } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
@@ -420,6 +429,55 @@ describe("a call to a Mac app", () => {
     ]);
     expect(asks).toEqual(cards.map((card) => card.id));
   }, 30_000);
+
+  // Messages' own folder open and Attachments closed is how macOS 27.3
+  // stands once the person has chosen Messages.
+  it.skipIf(process.platform === "win32")(
+    "raises a card for Messages' attachments alone, whose yes finishes the copy",
+    async () => {
+      const attachments = path.join(standIn.messages, "Attachments");
+      const photo = path.join(attachments, "IMG_1.heic");
+      await mkdir(attachments, { recursive: true });
+      await writeFile(photo, "a photo");
+      writeMessagesDatabase(path.join(standIn.messages, "chat.db"), {
+        chats: [{ handles: [1] }],
+        handles: ["+16155550100"],
+        messages: [
+          {
+            at: "2026-11-02T09:00:00Z",
+            attachments: [
+              { file: photo, mime: "image/heic", name: "IMG_1.heic" },
+            ],
+            chat: 1,
+            from: 1,
+          },
+        ],
+      });
+      await chmod(attachments, 0o000);
+      const chat = await chatWith("mac-app-attachments", "apple-messages");
+      const copy = `instrument app call apple-messages export_attachments '{"ids": [1], "to": "."}'`;
+      try {
+        const { asks, result } = await chat.exec(copy);
+        expect(result.exitCode).toBe(2);
+        expect(result.stderr).toContain(
+          "the folder Messages stores the photos and files of its conversations in",
+        );
+        const cards = await openPermissionAsks(chat.chatId);
+        expect(cards).toMatchObject([
+          { kind: "folder", status: "macos-refused", target: attachments },
+        ]);
+        expect(asks).toEqual(cards.map((card) => card.id));
+      } finally {
+        await chmod(attachments, 0o700);
+      }
+      const { result } = await chat.exec(copy);
+      expect(result.stderr).toBe("");
+      expect(
+        await readFile(path.join(workDir(chat.chatId), "IMG_1.heic"), "utf8"),
+      ).toBe("a photo");
+    },
+    30_000,
+  );
 
   // Photos' search controls Photos, which macOS asks about under Automation
   // apart from the library, so its card goes up before the search runs.

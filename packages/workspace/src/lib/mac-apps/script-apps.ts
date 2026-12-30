@@ -1057,7 +1057,7 @@ const SENDER = {
 const HistoryMessageSchema = z.object({
   attachments: z.array(
     z.object({
-      file: z.string().nullable(),
+      id: z.number(),
       mime: z.string().nullable(),
       name: z.string().nullable(),
     }),
@@ -1266,7 +1266,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. An attachment is given by its path, in a folder no command reads: for the file itself, ask the person to attach it.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages, and then the first copy puts up one more card.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",
@@ -1420,6 +1420,42 @@ export const MESSAGES_APP: MacAppDefinition = {
               }
             : { messages: found };
         });
+      },
+    }),
+    defineTool({
+      description:
+        "Copy photos and files people sent in messages into a folder of yours, by the attachment ids search_messages and read_conversation give, to look at, convert or share. Each copy is the original under the name it was sent with: an iPhone photo is often a .heic, which a chat can't show, so convert it to show it, and a Live Photo is its still. Nothing in Messages changes.",
+      folders: ["to"],
+      input: {
+        ids: z.array(z.int().positive()).min(1).meta({
+          description:
+            "The attachments' ids, from each message's attachments. A message's own id isn't one.",
+        }),
+        to: z.string().min(1).meta({
+          description:
+            "The folder the copies go in, which has to exist. A name already there gets a number added.",
+        }),
+      },
+      name: "export_attachments",
+      output: {
+        copied: z.array(z.object({ id: z.number(), path: z.string() })),
+        notCopied: z.array(z.object({ id: z.number(), why: z.string() })),
+      },
+      reachesApp: false,
+      readOnly: true,
+      run: async ({ ids, to }, { backend }) => {
+        const answer = await backend.messagesHistory.exportAttachments(
+          backend.messagesDatabase,
+          ids,
+          to,
+        );
+        return {
+          structured: answer,
+          text: [
+            ...answer.copied.map((each) => each.path),
+            ...answer.notCopied.map((each) => `Not copied: ${each.why}`),
+          ].join("\n"),
+        };
       },
     }),
     defineTool({

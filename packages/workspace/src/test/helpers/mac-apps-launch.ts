@@ -26,8 +26,8 @@ const CallSchema = z.object({
  * The stand-in Mac apps' server (`mac-apps-stand-in.ts`) as a workspace's
  * `macAppsServer`, keeping its state in `dir`: what it is started with, the
  * calls it has had, which servers answer as macOS refusing them, and what
- * the calls added. `recordings` is where it reads Voice Memos' library, none
- * until a test writes one there. `scripted` is the Mac apps the directory has scripts for
+ * the calls added. `messages` and `recordings` are where it reads Messages'
+ * history and Voice Memos' library, none until a test writes one there. `scripted` is the Mac apps the directory has scripts for
  * that it answers as, since it reads no directory a test made.
  */
 export function macAppsStandIn(
@@ -67,6 +67,7 @@ export function macAppsStandIn(
       ],
       command: process.execPath,
     } satisfies NonNullable<WorkspacePlaces["macAppsServer"]>,
+    messages: path.join(dir, "Library/Messages"),
     recordings: path.join(dir, "Recordings"),
     refuse,
   };

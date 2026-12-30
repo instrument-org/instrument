@@ -24,7 +24,11 @@ import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
 import { reachedByPermission } from "./macos-permission-apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
-import { appleAppFolderOf, appleAppFoldersIn } from "./ask-target";
+import {
+  appleAppFolderOf,
+  appleAppFoldersIn,
+  isMessagesAttachments,
+} from "./ask-target";
 
 /**
  * How often the window list is read while a look macOS may be asking about
@@ -360,9 +364,12 @@ export async function macosAppFolderCard(
     allowed: "allowed",
     status: "macos-refused",
   });
+  const data = isMessagesAttachments(folder)
+    ? "the photos and files of its conversations"
+    : "its data";
   return {
     askId,
-    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores its data in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you, so stop here.`,
+    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores ${data} in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you, so stop here.`,
   };
 }
 

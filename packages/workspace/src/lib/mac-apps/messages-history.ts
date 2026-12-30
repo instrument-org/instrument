@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 import {
   type DatabaseSync,
@@ -8,6 +9,12 @@ import {
 import { MESSAGES_FOLDER } from "../permissions/ask-target";
 import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
+import {
+  checkCopiesFolder,
+  codeOf,
+  copyNamed,
+  keepQuarantine,
+} from "./copy-out";
 import {
   HANDLE_TAG,
   handleKey,
@@ -374,7 +381,8 @@ interface Reaction {
 
 export interface HistoryMessage {
   attachments: {
-    file: null | string;
+    /** The attachment's id in Messages, which `export_attachments` takes. */
+    id: number;
     mime: null | string;
     name: null | string;
   }[];
@@ -419,7 +427,7 @@ function messageReader(history: History) {
     LEFT JOIN handle h ON h.ROWID = m.handle_id
     LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID`;
   const attachments = database.prepare(
-    `SELECT a.filename AS file, a.mime_type AS mime, a.transfer_name AS name
+    `SELECT a.ROWID AS id, a.mime_type AS mime, a.transfer_name AS name
     FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
     WHERE j.message_id = ? AND ${NOT_LINK_PREVIEW}`,
   );
@@ -493,7 +501,7 @@ function messageReader(history: History) {
           : undefined;
       return {
         attachments: attachments.all(Number(row.id)).map((file) => ({
-          file: typeof file.file === "string" ? expandHome(file.file) : null,
+          id: Number(file.id),
           mime: typeof file.mime === "string" ? file.mime : null,
           name: typeof file.name === "string" ? file.name : null,
         })),
@@ -679,6 +687,144 @@ export function readConversation(
       options.after + (options.around === undefined ? 0 : 1),
     );
   return reader.messagesOf([...earlier.toReversed(), ...later]);
+}
+
+/** An attachment as the history lists it: where its file is, and what it is called. */
+interface ListedAttachment {
+  file: null | string;
+  id: number;
+  name: string;
+}
+
+/** The attachments with these ids that a message the read tools show has. */
+function attachmentsWithIds(file: string, ids: number[]): ListedAttachment[] {
+  const database = openMessages(file);
+  try {
+    const byId = database.prepare(
+      `SELECT a.filename AS file, a.transfer_name AS name FROM attachment a
+      WHERE a.ROWID = ? AND ${NOT_LINK_PREVIEW} AND EXISTS (
+        SELECT 1 FROM message_attachment_join j JOIN message m ON m.ROWID = j.message_id
+        WHERE j.attachment_id = a.ROWID AND NOT (${REACTION}) AND m.item_type = 0 AND ${notDeleted(database)})`,
+    );
+    return [...new Set(ids)].map((id) => {
+      const row = byId.get(id);
+      if (row === undefined) {
+        throw new ToolRefusal(
+          `no attachment has the id ${id}. Each message search_messages and read_conversation give lists its attachments' ids; has: "attachment" finds the messages with one.`,
+        );
+      }
+      const stored = typeof row.file === "string" ? expandHome(row.file) : null;
+      return {
+        file: stored,
+        id,
+        name:
+          typeof row.name === "string" && row.name !== ""
+            ? row.name
+            : stored === null
+              ? `Attachment ${id}`
+              : path.basename(stored),
+      };
+    });
+  } finally {
+    database.close();
+  }
+}
+
+const isWithin = (folder: string, file: string) =>
+  file.startsWith(`${folder}${path.sep}`);
+
+/** Where an attachment's file is, as `attachmentFile` found it. */
+type AttachmentFile =
+  | { path: string; state: "here" }
+  | { state: "not-here" }
+  | { state: "outside" };
+
+/**
+ * An attachment's real file, links resolved, where it is on this Mac. A path
+ * that leaves the attachments folder, as written or by a link, is `outside`
+ * and never read.
+ */
+async function attachmentFile(
+  folder: string,
+  file: null | string,
+): Promise<AttachmentFile> {
+  if (file === null) {
+    return { state: "not-here" };
+  }
+  if (!isWithin(path.resolve(folder), path.resolve(file))) {
+    return { state: "outside" };
+  }
+  try {
+    const real = await fs.realpath(file);
+    return isWithin(await fs.realpath(folder), real) &&
+      (await fs.stat(real)).isFile()
+      ? { path: real, state: "here" }
+      : { state: "outside" };
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") {
+      return { state: "not-here" };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Copies attachments into `to`, a folder already there, each under the name
+ * it was sent with, and says which weren't copied and why. macOS may refuse
+ * the folder they are in though it opened the one around it, and then
+ * nothing is copied (`FolderRefused`).
+ */
+export async function exportAttachments(
+  history: string,
+  ids: number[],
+  to: string,
+): Promise<{
+  copied: { id: number; path: string }[];
+  notCopied: { id: number; why: string }[];
+}> {
+  const listed = attachmentsWithIds(history, ids);
+  await checkCopiesFolder(to);
+  const folder = path.join(path.dirname(expandHome(history)), "Attachments");
+  try {
+    await (await fs.opendir(folder)).close();
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === "EPERM" || code === "EACCES") {
+      throw new FolderRefused(
+        folder,
+        "macOS keeps Instrument out of Messages' attachments.",
+      );
+    }
+    // Messages makes the folder with its first attachment.
+    if (code !== "ENOENT") {
+      throw error;
+    }
+  }
+  const copied: { id: number; path: string }[] = [];
+  const notCopied: { id: number; why: string }[] = [];
+  for (const { file, id, name } of listed) {
+    const found = await attachmentFile(folder, file);
+    if (found.state === "not-here") {
+      notCopied.push({
+        id,
+        why: `"${name}" isn't on this Mac: it is only in iCloud, or was never downloaded. Opening the conversation in Messages and clicking it downloads it; ask the person to, then try again.`,
+      });
+    } else if (found.state === "outside") {
+      notCopied.push({
+        id,
+        why: `"${name}" isn't a file in Messages' Attachments folder, the one place this copies from. Ask the person to attach it.`,
+      });
+    } else {
+      const sentAs = path.basename(found.path, path.extname(found.path));
+      const copy = await copyNamed(found.path, sentAs, to);
+      await keepQuarantine(found.path, copy);
+      copied.push({ id, path: copy });
+    }
+  }
+  if (copied.length === 0) {
+    throw new ToolRefusal(notCopied.map(({ why }) => why).join("\n"));
+  }
+  return { copied, notCopied };
 }
 
 /**

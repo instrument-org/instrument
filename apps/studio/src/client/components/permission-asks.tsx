@@ -13,6 +13,7 @@ import {
   adminOutcome,
   type AdminOutcome,
   askTargetName,
+  isMessagesAttachments,
   appleAppFolderOf,
   type ChatId,
   placeLine,
@@ -470,7 +471,9 @@ function PermissionAskCard({
                 ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
                   `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
                 : isFolder
-                  ? `Instrument needs access to ${name} to continue.`
+                  ? isMessagesAttachments(ask.target)
+                    ? MESSAGES_FILES_LINE
+                    : `Instrument needs access to ${name} to continue.`
                   : `${macAppPermission(name).turnOn}.`)}
           </ChatBoxLine>
         ) : null}
@@ -1381,6 +1384,10 @@ function hostOf(url: string | undefined): string {
   }
 }
 
+/** What opening Messages' attachments is for, on the card and in the Mac's panel. */
+const MESSAGES_FILES_LINE =
+  "Press Allow to let Instrument open files in your messages.";
+
 /** The pane of Privacy & Security where what a card asks for is allowed. */
 function privacyPane(ask: Ask) {
   if (ask.kind === "folder") {
@@ -1433,7 +1440,9 @@ function MacFixes({
   const choose = async () => {
     const picked = await rpcClient.utils.showFolderPicker.call({
       buttonLabel: "Allow",
-      message: `Choose ${name} to allow Instrument to access this folder.`,
+      message: isMessagesAttachments(folder)
+        ? MESSAGES_FILES_LINE
+        : `Choose ${name} to allow Instrument to access this folder.`,
       startingAt: folder,
     });
     if (picked) {

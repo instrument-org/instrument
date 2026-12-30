@@ -1,7 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { writeFileSync } from "node:fs";
-import os from "node:os";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +23,7 @@ import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { appleDate, linksIn, sentMessageStatus } from "./messages-history";
 import { handleKey, sameHandle } from "./messages-people";
-import { MACOS_REFUSAL_META } from "./refusal";
+import { MACOS_REFUSAL_META, macosRefusalIn } from "./refusal";
 import { MESSAGES_APP } from "./script-apps";
 import { createMacAppServer } from "./server";
 
@@ -187,7 +194,7 @@ async function call(
 }
 
 interface Message {
-  attachments: { file: string; mime: string }[];
+  attachments: { id: number; mime: string; name: string }[];
   edited: boolean;
   from: string;
   fromName: null | string;
@@ -235,14 +242,13 @@ describe("search_messages", () => {
     );
   });
 
-  it("gives an attachment's file from the home folder", async () => {
+  it("gives an attachment by the id that copies it, with its name and type", async () => {
     const [message] = await messagesOf("search_messages", {
       has: "attachment",
     });
-    expect(message?.attachments[0]?.file).toBe(
-      `${os.homedir()}/Library/Messages/Attachments/ab/01/IMG_1.heic`,
-    );
-    expect(message?.attachments[0]?.mime).toBe("image/heic");
+    expect(message?.attachments).toEqual([
+      { id: 1, mime: "image/heic", name: "IMG_1.heic" },
+    ]);
     expect(message?.text).toBe("");
   });
 
@@ -766,4 +772,168 @@ describe("a message just sent", () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe("export_attachments", () => {
+  let attachments = "";
+  let history = "";
+  let to = "";
+
+  /** One message with an attachment for each file, numbered from 1 in order. */
+  function writeAttachments(files: string[]) {
+    writeMessagesDatabase(history, {
+      chats: [{ handles: [1] }],
+      handles: [SCOTT],
+      messages: files.map((file, index) => ({
+        at: `2026-11-0${index + 1}T12:00:00Z`,
+        attachments: [{ file, mime: "", name: path.basename(file) }],
+        chat: 1,
+        deleted: file.includes("deleted"),
+        from: 1,
+      })),
+    });
+  }
+
+  beforeEach(() => {
+    const messages = path.join(dir.path, "Messages");
+    attachments = path.join(messages, "Attachments");
+    history = path.join(messages, "chat.db");
+    to = path.join(dir.path, "out");
+    mkdirSync(path.join(attachments, "ab"), { recursive: true });
+    mkdirSync(to);
+  });
+
+  async function copy(ids: number[]) {
+    const result = await call(
+      "export_attachments",
+      { ids, to },
+      { file: history },
+    );
+    return {
+      meta: result._meta,
+      refused: result.isError === true,
+      structured: result.structuredContent,
+      text: JSON.stringify(result.content),
+    };
+  }
+
+  it("copies the original under its name, numbering a name already there", async () => {
+    const photo = path.join(attachments, "ab", "IMG_1.heic");
+    const plan = path.join(attachments, "ab", "Plan v1.2.pdf");
+    writeFileSync(photo, "a photo");
+    writeFileSync(plan, "a plan");
+    writeFileSync(path.join(to, "IMG_1.heic"), "the person's own");
+    writeAttachments([photo, plan]);
+    const { structured } = await copy([1, 2]);
+    expect(structured).toEqual({
+      copied: [
+        { id: 1, path: path.join(to, "IMG_1 2.heic") },
+        { id: 2, path: path.join(to, "Plan v1.2.pdf") },
+      ],
+      notCopied: [],
+    });
+    expect(readFileSync(path.join(to, "IMG_1.heic"), "utf8")).toBe(
+      "the person's own",
+    );
+    expect(readFileSync(path.join(to, "IMG_1 2.heic"), "utf8")).toBe("a photo");
+  });
+
+  // What has macOS check a program or an installer before it first opens.
+  it.skipIf(process.platform !== "darwin")(
+    "keeps macOS's mark of a file that came from someone else",
+    async () => {
+      const mark = "0081;00000000;Messages;";
+      const marked = ["Marked.pdf", "Read-only.pdf"];
+      const files = [...marked, "Plain.pdf"].map((name) =>
+        path.join(attachments, "ab", name),
+      );
+      const xattr = (...args: string[]) =>
+        execFileSync("/usr/bin/xattr", args, { encoding: "utf8" }).trim();
+      for (const file of files) {
+        writeFileSync(file, "a plan");
+        if (marked.includes(path.basename(file))) {
+          xattr("-w", "com.apple.quarantine", mark, file);
+        }
+      }
+      chmodSync(path.join(attachments, "ab", "Read-only.pdf"), 0o444);
+      writeAttachments(files);
+      await copy([1, 2, 3]);
+      for (const name of marked) {
+        expect(xattr("-p", "com.apple.quarantine", path.join(to, name))).toBe(
+          mark,
+        );
+      }
+      expect(xattr(path.join(to, "Plain.pdf"))).not.toContain("quarantine");
+    },
+  );
+
+  it("copies what is on this Mac and names what is only in iCloud", async () => {
+    const photo = path.join(attachments, "ab", "IMG_1.heic");
+    writeFileSync(photo, "a photo");
+    writeAttachments([photo, path.join(attachments, "ab", "IMG_2.heic")]);
+    const some = await copy([1, 2]);
+    expect(some.structured).toEqual({
+      copied: [{ id: 1, path: path.join(to, "IMG_1.heic") }],
+      notCopied: [{ id: 2, why: expect.stringContaining("only in iCloud") }],
+    });
+    expect(some.text).toContain("IMG_2.heic");
+    expect(await copy([2])).toMatchObject({
+      refused: true,
+      text: expect.stringContaining("only in iCloud"),
+    });
+  });
+
+  // The names come from other people's messages, and the history is a file
+  // like any other.
+  it("copies nothing from outside the attachments folder, by path or by link", async () => {
+    const own = path.join(dir.path, "private.txt");
+    writeFileSync(own, "the person's own");
+    // A junction, the one link Windows makes without a privilege.
+    symlinkSync(dir.path, path.join(attachments, "out"), "junction");
+    writeAttachments([
+      own,
+      path.join(attachments, "..", "..", "gone.txt"),
+      path.join(attachments, "out", "private.txt"),
+    ]);
+    expect((await copy([1, 2, 3])).text.split("isn't a file in")).toHaveLength(
+      4,
+    );
+    expect(readdirSync(to)).toEqual([]);
+  });
+
+  it("knows no link preview, deleted message or id it never gave", async () => {
+    const files = ["AB12.pluginPayloadAttachment", "deleted.pdf"].map((name) =>
+      path.join(attachments, "ab", name),
+    );
+    for (const file of files) {
+      writeFileSync(file, "not for copying");
+    }
+    writeAttachments(files);
+    for (const id of [1, 2, 9]) {
+      expect(await copy([id])).toMatchObject({
+        refused: true,
+        text: expect.stringContaining(`no attachment has the id ${id}`),
+      });
+    }
+    expect(readdirSync(to)).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "names the Attachments folder as the one to open when macOS refuses it",
+    async () => {
+      writeAttachments([path.join(attachments, "ab", "IMG_1.heic")]);
+      chmodSync(attachments, 0o000);
+      try {
+        const { meta, refused } = await copy([1]);
+        expect(refused).toBe(true);
+        expect(macosRefusalIn(meta)).toEqual({
+          bundleId: "com.apple.MobileSMS",
+          folder: attachments,
+          reason: "denied",
+        });
+      } finally {
+        chmodSync(attachments, 0o700);
+      }
+    },
+  );
 });

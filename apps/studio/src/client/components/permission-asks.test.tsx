@@ -249,6 +249,22 @@ describe("PermissionAsksFoot", () => {
     expect(buttons().slice(1)).toEqual(["Don’t allow", "Allow"]);
   });
 
+  it("says what Messages' attachments folder is for", async () => {
+    showAsks([
+      {
+        status: "macos-refused",
+        target: "/Users/sam/Library/Messages/Attachments",
+      },
+    ]);
+
+    expect(
+      await screen.findByText(
+        "Press Allow to let Instrument open files in your messages.",
+      ),
+    ).toBeDefined();
+    expect(buttons().slice(1)).toEqual(["Don’t allow", "Allow"]);
+  });
+
   it("offers only System Settings for an app macOS refused", async () => {
     showAsks([{ kind: "app", status: "macos-refused", target: "Reminders" }]);
 

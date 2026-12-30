@@ -3,7 +3,7 @@
   "name": "Apple Messages",
   "tagline": "Send texts and search past conversations.",
   "benefit": "search your conversations and send texts",
-  "description": "The Mac's own Messages app: sends iMessages from this Mac and texts through your iPhone, and searches your past conversations.",
+  "description": "The Mac's own Messages app: sends iMessages from this Mac and texts through your iPhone, searches your past conversations and saves the photos and files in them.",
   "domain": "apple.com",
   "authMethods": [],
   "interfaces": [
@@ -11,7 +11,7 @@
       "format": "mac-app",
       "name": "Messages",
       "bundleId": "com.apple.MobileSMS",
-      "limits": "macOS asks the person whether Instrument may control Messages before the first message is sent; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder, once, which connecting the app asks for."
+      "limits": "macOS asks the person whether Instrument may control Messages before the first message is sent; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder, once, which connecting the app asks for. Newer macOS keeps the photos and files in them apart, and asks for that folder the first time one is copied."
     }
   ],
   "macBundleIds": ["com.apple.MobileSMS"],

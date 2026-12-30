@@ -1,4 +1,5 @@
 import {
+  CLOUD_SERVICE_NAMES,
   type CloudService,
   CloudServiceSchema,
 } from "@instrument-org/workspace/client";
@@ -21,6 +22,11 @@ export type ICloudFileState =
 
 /** A cloud service the app names in what it says of a file on its way: any but `other`. */
 export type NamedCloudService = Exclude<CloudService, "other">;
+
+/** What a person signs in to for a service's files to sync: iCloud for iCloud Drive, else the service itself. */
+export function signInNameOf(service: NamedCloudService): string {
+  return service === "icloud-drive" ? "iCloud" : CLOUD_SERVICE_NAMES[service];
+}
 
 /**
  * The header the computer file channel puts on its answer for a file a named

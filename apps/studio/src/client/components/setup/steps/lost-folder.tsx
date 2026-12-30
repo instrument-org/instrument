@@ -4,7 +4,9 @@ import { isMacOS, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type LostFolder, type LostReason } from "@/shared/setup";
+import { signInNameOf } from "@/shared/icloud-file";
 import { APP_NAME } from "@instrument-org/shared";
+import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
@@ -15,11 +17,13 @@ import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { PackedFolder } from "../folder-illustration";
 
 /**
- * Whether `path` is in iCloud Drive, where its path alone says so. A folder
- * kept in iCloud through Desktop and Documents has no such path, and is
- * said as kept online.
+ * Whether `path` is in the Mac's own iCloud Drive folder, for the reasons
+ * only a Mac gives: a folder kept in the cloud by name only, and one macOS
+ * refuses, whose switch in System Settings is iCloud Drive's only there. A
+ * folder kept in iCloud through Desktop and Documents has no such path, and
+ * is said as kept online.
  */
-function inICloudDrive(path: string): boolean {
+function inMacICloudDrive(path: string): boolean {
   return path.includes("/Library/Mobile Documents/");
 }
 
@@ -77,7 +81,9 @@ export function LostFolderPage({
   const [reaching, setReaching] = useState(
     lost.reason === "cloud" && autoReach,
   );
-  const iCloud = inICloudDrive(lost.path);
+  const iCloud = inMacICloudDrive(lost.path);
+  const service = lost.cloudService === "other" ? undefined : lost.cloudService;
+  const serviceName = service && CLOUD_SERVICE_NAMES[service];
   const keptIn = iCloud ? "in iCloud" : "online";
   const { computerKind } = osConventions();
 
@@ -170,8 +176,8 @@ export function LostFolderPage({
         hero={<PackedFolder />}
         subtitle={
           isLate
-            ? `Check that this ${computerKind} is online${iCloud ? " and signed in to iCloud" : ""}. The folder opens here when it’s ready.`
-            : `It’s still syncing${iCloud ? " from iCloud Drive" : ""} and opens here when it’s ready.`
+            ? `Check that this ${computerKind} is online${service ? ` and signed in to ${signInNameOf(service)}` : ""}. The folder opens here when it’s ready.`
+            : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
         }
         title={
           isLate
@@ -184,7 +190,7 @@ export function LostFolderPage({
           {!isLate && (
             <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Spinner className="size-4" />
-              {iCloud ? "Waiting for iCloud Drive" : "Waiting"}
+              {serviceName ? `Waiting for ${serviceName}` : "Waiting"}
             </div>
           )}
           <QuietLink label="Use a different folder…" onClick={onStartOver} />

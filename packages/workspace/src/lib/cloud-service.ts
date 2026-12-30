@@ -3,7 +3,10 @@ import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { type CloudService } from "../schemas/cloud-service";
+import {
+  type CloudService,
+  HOME_CLOUD_FOLDERS,
+} from "../schemas/cloud-service";
 
 export {
   type CloudService,
@@ -59,7 +62,9 @@ function spelling(platform: Platform) {
  * iCloud Drive (`~/Library/Mobile Documents`), in a service's folder in
  * `~/Library/CloudStorage`, or in Desktop or Documents while iCloud syncs
  * them; on Windows, anything in a OneDrive folder, where Known Folder Move
- * puts Desktop and Documents.
+ * puts Desktop and Documents, or in the home folder's Dropbox, Box or
+ * iCloud Drive folder. Google Drive on Windows is a drive of its own, which
+ * nothing here tells from another disk.
  */
 export function cloudServiceOf(
   folder: string,
@@ -70,7 +75,9 @@ export function cloudServiceOf(
   if (platform === "win32") {
     return facts.oneDriveDirs.some((dir) => within(folder, dir))
       ? "onedrive"
-      : undefined;
+      : HOME_CLOUD_FOLDERS.find(({ name }) =>
+          within(folder, paths.join(home, name)),
+        )?.service;
   }
   if (platform !== "darwin") {
     return undefined;

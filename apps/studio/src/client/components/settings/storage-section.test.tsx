@@ -6,7 +6,7 @@ import { folderHref } from "@/shared/computer-href";
 import { renderWithProviders } from "@/tests/render";
 import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
 import { fireEvent, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StorageSection } from "./storage-section";
 
@@ -35,6 +35,10 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 const NOTES = "/Users/sam/Notes";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   calls.clear();
@@ -211,4 +215,33 @@ describe("FolderSync", () => {
     expect(await screen.findByText("Files in iCloud Drive")).toBeDefined();
     expect(screen.getByText("4 downloading")).toBeDefined();
   });
+
+  it.each([
+    { claims: true, platform: "darwin" as const },
+    { claims: false, platform: "win32" as const },
+  ])(
+    "says everything is here only where a file still in the cloud can be told ($platform)",
+    async ({ claims, platform }) => {
+      vi.stubGlobal("electron", { process: { platform } });
+      data.set("workspaces.folder", {
+        ...(data.get("workspaces.folder") as object),
+        cloudService: "icloud-drive",
+      });
+      data.set("workspace.storage.live.recordsSync", {
+        ...SYNC,
+        arriving: [],
+        arrivingTotal: 0,
+        downloads: 0,
+      });
+      renderWithProviders(<StorageSection />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+      expect(await screen.findByText("All sent")).toBeDefined();
+      expect(
+        ["Up to date", "All synced", "All here"].map(
+          (claim) => screen.queryByText(claim) !== null,
+        ),
+      ).toEqual([claims, claims, claims]);
+    },
+  );
 });

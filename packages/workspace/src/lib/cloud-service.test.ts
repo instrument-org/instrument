@@ -53,6 +53,11 @@ describe("cloudServiceOf", () => {
       facts("win32"),
       "onedrive",
     ],
+    [
+      "c:\\users\\casey\\iclouddrive\\Instrument",
+      facts("win32"),
+      "icloud-drive",
+    ],
     ["C:\\Users\\casey\\Instrument", facts("win32"), undefined],
     [
       "/home/casey/Documents/Instrument",

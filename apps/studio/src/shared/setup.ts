@@ -1,3 +1,4 @@
+import type { CloudService } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
 /**
@@ -52,6 +53,8 @@ export type LostReason = z.output<typeof LostReasonSchema>;
 
 /** A workspace folder the launch couldn't open: where it is, and why. */
 export interface LostFolder {
+  /** The cloud service that syncs it, in the facts setup reads (`setup-facts.ts`). */
+  cloudService?: CloudService;
   path: string;
   reason: LostReason;
 }

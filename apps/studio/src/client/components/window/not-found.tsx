@@ -6,7 +6,7 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
-import { type NamedCloudService } from "@/shared/icloud-file";
+import { type NamedCloudService, signInNameOf } from "@/shared/icloud-file";
 import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
@@ -14,6 +14,7 @@ import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
+import { osConventions } from "@/client/lib/utils";
 import { parentFolderOf } from "@/shared/window/host-path";
 
 /**
@@ -99,8 +100,7 @@ export function ICloudFileWait({
           <div>
             <p className="text-sm font-medium wrap-anywhere">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {/* oxlint-disable-next-line studio/no-os-words -- shown only for a file in iCloud Drive, on a Mac */}
-              {`Check that this Mac is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
+              {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -197,8 +197,7 @@ export function ChatAbsence({
             This chat hasn’t synced yet
           </p>
           <p className="text-xs leading-5 text-muted-foreground select-text">
-            {/* oxlint-disable-next-line studio/no-os-words -- shown only for a workspace a cloud service syncs, on a Mac */}
-            {`Check that this Mac is online and signed in to ${signInNameOf(service)}. The chat opens here when it’s ready.`}
+            {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The chat opens here when it’s ready.`}
           </p>
           <Button onClick={onClose} size="sm" variant="outline">
             Close
@@ -215,11 +214,6 @@ export function ChatAbsence({
       </Button>
     </div>
   );
-}
-
-/** What a person signs in to for a service's files to sync: iCloud for iCloud Drive, else the service itself. */
-function signInNameOf(service: NamedCloudService): string {
-  return service === "icloud-drive" ? "iCloud" : CLOUD_SERVICE_NAMES[service];
 }
 
 /**

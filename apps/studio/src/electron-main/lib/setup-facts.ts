@@ -11,6 +11,7 @@ import {
   notificationStatus,
 } from "@/electron-main/lib/mac-native";
 import { getNetworkStatus } from "@/electron-main/lib/network-status";
+import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
   chatsOnThisComputer,
@@ -129,12 +130,15 @@ function readSetupFacts(): SetupFacts {
   // Before the folder step places it: no folder, so nothing in one.
   const run = getWorkspaceRun();
   if (run.kind === "unplaced") {
+    const cloudService = run.lost && cloudServiceHere(run.lost.path);
     return {
       ...account,
       folderSettled: false,
       hasChats: false,
       hasWorkspace: false,
-      lostFolder: run.lost ?? null,
+      lostFolder: run.lost
+        ? { ...run.lost, ...(cloudService && { cloudService }) }
+        : null,
       testedBefore: false,
     };
   }

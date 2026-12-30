@@ -7,7 +7,6 @@ import {
   useComputerChoice,
   useModelPickerThere,
 } from "@/client/components/computer-picker";
-import { ModelPicker } from "@/client/components/model-picker";
 import {
   onlyHereName,
   onlyHereNote,
@@ -1188,17 +1187,9 @@ export function NewChatView({
           }
           modelChoice={shell.defaultModelChoice}
           modelElsewhere={
-            computerChoice.sendsOn === undefined ? undefined : (
-              <ModelPicker
-                {...modelPickerThere.pickerProps}
-                align="end"
-                className="min-w-0 shrink"
-                hasShortcut
-                onClose={() => {
-                  inputRef.current?.focus();
-                }}
-              />
-            )
+            computerChoice.sendsOn === undefined
+              ? undefined
+              : modelPickerThere.pickerProps
           }
           modelURI={shell.defaultModelURI}
           note={

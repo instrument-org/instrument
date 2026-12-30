@@ -2,6 +2,7 @@ import { swapInReplyAtom } from "@/client/drafts/chat-box";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
 import { type useDictation } from "@/client/hooks/use-dictation";
 import { type Draft } from "@/shared/drafts";
+import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
@@ -66,7 +67,7 @@ async function sendWhileSpeaking() {
     <PromptInput
       draftKey={{ chatId: CHAT, scope: "chat" }}
       isLoading={false}
-      modelElsewhere={<span>Model</span>}
+      modelElsewhere={NO_MODELS_THERE}
       modelURI={AIGatewayModelURI.Schema.parse(
         "test/model?provider=openrouter&providerConfigId=x",
       )}

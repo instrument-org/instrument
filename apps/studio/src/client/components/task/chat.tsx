@@ -153,7 +153,6 @@ import {
   useTurnElsewhere,
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { ModelPicker } from "../model-picker";
 import {
   type AttachedItem,
   PromptInput,
@@ -400,7 +399,6 @@ export function ChatConversation({
         : undefined,
   });
   const workspaceFolder = useWorkspaceFolder();
-  const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
   const { isPending: isRunningHere, mutate: runHere } = useMutation(
     rpcClient.workspace.chats.runHere.mutationOptions({
       onError: (error) => {
@@ -1172,9 +1170,7 @@ export function ChatConversation({
             },
           },
         }),
-        onChooseModel: () => {
-          setComputerModelsOpen(true);
-        },
+        onChooseModel: chooseModel,
         onDismiss: () => {
           setDismissedAsk(turnElsewhere.askId);
         },
@@ -2025,21 +2021,9 @@ export function ChatConversation({
       lead={composerLead}
       modelChoice={modelChoice}
       modelElsewhere={
-        sendsOn !== undefined && draftKey.scope === "chat" ? (
-          <ModelPicker
-            {...modelPickerThere.pickerProps}
-            align="end"
-            className="min-w-0 shrink"
-            disabled={isSending}
-            hasShortcut
-            onClose={() => {
-              setComputerModelsOpen(false);
-              promptEditor?.focus();
-            }}
-            onOpenChange={setComputerModelsOpen}
-            open={isComputerModelsOpen}
-          />
-        ) : undefined
+        sendsOn !== undefined && draftKey.scope === "chat"
+          ? modelPickerThere.pickerProps
+          : undefined
       }
       modelURI={selectedModelURI}
       note={note}

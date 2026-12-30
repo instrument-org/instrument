@@ -1,3 +1,4 @@
+import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -33,7 +34,7 @@ function ChatComposer({
       draftKey={{ id: "composer", scope: "transient" }}
       hasAttachmentsLead={!isRunning}
       isLoading={isLoading}
-      modelElsewhere={<span>Model</span>}
+      modelElsewhere={NO_MODELS_THERE}
       modelURI={AIGatewayModelURI.Schema.parse(
         "test/model?provider=openrouter&providerConfigId=x",
       )}

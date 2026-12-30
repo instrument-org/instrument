@@ -69,6 +69,9 @@ let relaunchView: RelaunchView | undefined;
 /** How many windows the launch still brings back that way. */
 let relaunchWindows = 1;
 
+/** The windows one level under normal, behind every other app's (`putOnScreen`), the front one last. */
+const lowered = new Set<ScreenWindow>();
+
 /** Called once at launch, before any window, with what the restart left. */
 export function comeBackAsLeft(view: RelaunchView | undefined) {
   relaunchView = view;
@@ -127,16 +130,26 @@ export function putOnScreen(
   if (view === "front") {
     // Left in view behind the app the person was using, so it comes back
     // behind it: `showInactive` alone orders it over every other app's
-    // windows on macOS. One level under normal keeps it below them until it
-    // is first focused, which puts it back at the normal level. The
-    // activation that focuses it ordered it front while it was still a level
-    // under, and a level change alone moves nothing, so it is ordered front
-    // again or it stays behind until the app is activated a second time.
+    // windows on macOS. One level under normal keeps it below them until one
+    // of the app's is first focused, which puts them all back at the normal
+    // level. The activation that focuses it ordered them front while they
+    // were still a level under, and a level change alone moves nothing, so
+    // they are ordered front again, the focused one last, or they stay behind
+    // until the app is activated a second time.
     if (process.platform === "darwin") {
       window.setAlwaysOnTop(true, "normal", -1);
+      lowered.add(window);
       window.once("focus", () => {
-        window.setAlwaysOnTop(false);
-        window.moveTop();
+        if (!lowered.delete(window)) {
+          return;
+        }
+        for (const each of [...lowered, window]) {
+          if (!each.isDestroyed()) {
+            each.setAlwaysOnTop(false);
+            each.moveTop();
+          }
+        }
+        lowered.clear();
       });
     }
     window.showInactive();

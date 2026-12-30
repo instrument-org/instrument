@@ -77,6 +77,28 @@ describe("putting a window on screen", () => {
     expect(calls).toContain("showInactive");
   });
 
+  it.runIf(process.platform === "darwin")(
+    "lifts every window left behind other apps as one of them is focused, that one last",
+    async () => {
+      const { comeBackAsLeft, expectRestoredWindows, putOnScreen } = await load(
+        { dev: false },
+      );
+      comeBackAsLeft("front");
+      expectRestoredWindows(2);
+      const order: string[] = [];
+      const [first, second] = ["first", "second"].map((name) => {
+        const fake = fakeWindow();
+        fake.window.moveTop = () => order.push(name);
+        putOnScreen(fake.window);
+        return fake;
+      });
+      first?.focus();
+      second?.focus();
+      expect(order).toEqual(["second", "first"]);
+      expect(second?.calls.at(-1)).toBe("setAlwaysOnTop off");
+    },
+  );
+
   it("brings a development run's window up without focus", async () => {
     const { putOnScreen } = await load({ dev: true });
     const { calls, window } = fakeWindow();

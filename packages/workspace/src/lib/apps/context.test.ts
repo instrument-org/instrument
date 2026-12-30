@@ -444,10 +444,10 @@ describe("the apps a session starts with", () => {
     };
 
     expect(await lapsed()).toMatchInlineSnapshot(
-      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com may still be signed in in Instrument's browser"`,
+      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com/client may still be signed in in Instrument's browser"`,
     );
     expect(await lapsed("signed-in")).toMatchInlineSnapshot(
-      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com loaded signed in in Instrument's browser"`,
+      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com/client loaded signed in in Instrument's browser"`,
     );
     expect(await lapsed("signed-out")).toMatchInlineSnapshot(
       `"- slack (Slack, mcp): needs the user to sign in"`,

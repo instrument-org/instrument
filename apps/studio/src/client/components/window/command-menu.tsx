@@ -1943,14 +1943,10 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         // Another window's group comes up there as it was left.
-        const isAtLead = found && !row.isElsewhere;
-        if (isAtLead) {
+        if (found && !row.isElsewhere) {
           selectTab(row.lead.id);
         }
-        shell.showGroup(group, {
-          ...(isAtLead ? { at: [row.lead.id] } : {}),
-          ...(here === undefined ? {} : { from: here }),
-        });
+        shell.showGroup(group, here === undefined ? {} : { from: here });
       },
       type: "item",
     };
@@ -2463,8 +2459,8 @@ type CommandMenuPicks = {
   openPage: (url: string, place: PickPlace) => void;
   /** Opens a screen of the app's own where a pick goes (`ScreenPlace`). */
   openScreen: (href: string, place: ScreenPlace) => void;
-  /** Brings a tab of this window up with the keyboard, its group on screen; `isOwnSwitch` as the window's `showTab` has it. */
-  showTab: (tab: WindowTab, options?: { isOwnSwitch?: boolean }) => void;
+  /** Brings a tab of this window up with the keyboard, its group on screen. */
+  showTab: (tab: WindowTab) => void;
 };
 
 /**

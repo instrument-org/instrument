@@ -23,7 +23,7 @@ import {
 import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { askedFromChat, type OpenAsk, pickAskOf } from "./open-ask";
+import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
@@ -74,9 +74,7 @@ const spies = vi.hoisted(() => ({
   ),
   closedEntry: { current: undefined as string | undefined },
   reopenClosed: vi.fn((_entry: string) => {}),
-  showGroup: vi.fn(
-    (_group: string, _options?: { at?: readonly string[] }) => {},
-  ),
+  showGroup: vi.fn((_group: string) => {}),
   toast: vi.fn(),
 }));
 
@@ -302,7 +300,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     });
     showPageAsks.send({ targetId: page });
     await waitFor(() => {
-      expect(spies.showGroup).toHaveBeenCalledWith(GROUP, { at: ["tab_left"] });
+      expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
     });
     expect(spies.showGroup).toHaveBeenCalledTimes(1);
   });
@@ -407,9 +405,7 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/tab-groups/${OTHER_GROUP}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: undefined,
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
   });
 
   it("takes the person to the tab it names", () => {
@@ -417,9 +413,7 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/window-tabs/${OTHER_BEHIND}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: ["tab_b_behind"],
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );
@@ -456,9 +450,7 @@ describe("a link to a tab group or a tab", () => {
         ),
       });
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: ["tab_b_behind"],
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );
@@ -1184,41 +1176,6 @@ describe("a setting clicked in a chat", () => {
     });
     expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
     expect(result.current.windowTabs.active?.id).toBe(CHAT_TAB);
-  });
-});
-
-describe("something listed under a chat of another tab group", () => {
-  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
-
-  // Closing that tab goes back to the group the person was in.
-  it.each([
-    ["a file", fileHref("/Users/mac-user/plan.md")],
-    ["a task", taskHref(StoreId.newSessionId(), CHAT)],
-  ])("brings the chat's group up at the tab of %s", (_kind, href) => {
-    const { result, store } = windowOnTwoSides();
-    const { windowTabs } = result.current;
-    act(() => {
-      windowTabs.openScreen(chatHref(CHAT), { group: OTHER_GROUP });
-    });
-    spies.showGroup.mockClear();
-    act(() => {
-      result.current.openers.openScreen(
-        href,
-        askedFromChat(undefined, { chat: CHAT }, { newTabs: "own" }),
-      );
-    });
-    const opened = store
-      .get(windowTabsAtom)
-      .tabs.find((tab) => tab.kind === "screen" && tab.href === href);
-    expect(opened).toMatchObject({ group: OTHER_GROUP });
-    expect(spies.showGroup.mock.calls).toEqual([
-      [OTHER_GROUP, { at: [opened?.id] }],
-    ]);
-    expect(
-      result.current.windowTabs
-        .layoutOf(OTHER_GROUP)
-        .sides.some((side) => side.up === opened?.id),
-    ).toBe(true);
   });
 });
 

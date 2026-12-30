@@ -580,7 +580,7 @@ describe("the command menu's tab groups", () => {
     `);
     expect(went.select.mock.calls).toEqual([[PAGE_TAB.id]]);
     expect(went.showGroup.mock.calls).toEqual([
-      ["pricing", { at: [PAGE_TAB.id], from: "roofer" }],
+      ["pricing", { from: "roofer" }],
     ]);
   });
 

@@ -3,7 +3,6 @@ import {
   commandMenuEscapeAtom,
   commandMenuTabActionsAtom,
 } from "@/client/atoms/command-menu";
-import { type ComponentProps } from "react";
 import {
   type ChordAnswer,
   windowHoldsAtom,
@@ -395,7 +394,7 @@ describe("All Tabs' actions", () => {
 });
 
 describe("All Tabs' list", () => {
-  const showTab = vi.fn<ComponentProps<typeof AllTabsMenu>["showTab"]>();
+  const showTab = vi.fn<(tab: WindowTab) => void>();
   const threeGroups = () => {
     win.groups = ["plans", "reviews", "notes"];
     win.tabs = [
@@ -440,7 +439,6 @@ describe("All Tabs' list", () => {
     key("Enter");
 
     expect(shown()).toEqual(["c"]);
-    expect(showTab.mock.calls[0]?.[1]).toEqual({ isOwnSwitch: true });
     expect(close).toHaveBeenCalledTimes(1);
   });
 

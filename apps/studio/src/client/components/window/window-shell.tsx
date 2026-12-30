@@ -100,7 +100,6 @@ import { SidePicture } from "./drag/side-picture";
 import { useDragSystem } from "./drag/use-drag-system";
 import { useGroupTabMoves } from "./tab-drag";
 import {
-  useGroupArrivals,
   useOpenGroups,
   useTabGroupActions,
   useTabGroupUpkeep,
@@ -173,7 +172,6 @@ export function WindowShell({
   });
   useTabGroupUpkeep(appTabHref, groupList.open);
   useAgentTabLinks();
-  useGroupArrivals();
   const sidePanel = useSidePanel(groupUp);
   useSidePanelUpkeep(groupUp);
   useChatsAsks(groupUp);
@@ -305,11 +303,11 @@ export function WindowShell({
       reopenClosed: (entry) => {
         reopenClosed(TabIdSchema.parse(entry));
       },
-      showGroup: (group, { at, newWindow = false } = {}) => {
+      showGroup: (group, { newWindow = false } = {}) => {
         if (newWindow) {
           groups.moveToNewWindow(group, groupList.open);
         } else {
-          groups.show(group, { at });
+          groups.show(group);
         }
       },
       windowTabs,
@@ -722,10 +720,10 @@ export function WindowShell({
                         : pickAskOf(picked),
                     );
                   }}
-                  showTab={(tab, options) => {
+                  showTab={(tab) => {
                     const from = windowTabs.groupOnScreen;
                     const isLeft = from !== tab.group && givesWay(from);
-                    ways.showTab?.(tab.id, options);
+                    ways.showTab?.(tab.id);
                     if (isLeft && tab.group !== undefined) {
                       groups.closeAll([from], tab.group);
                     }

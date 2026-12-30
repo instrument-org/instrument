@@ -126,10 +126,7 @@ export function useOpeners({
   /** Brings one entry of this window's closed list back, as Shift+Cmd+T does. */
   reopenClosed: (entry: string) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
-  showGroup: (
-    group: string,
-    options?: { at?: readonly string[]; newWindow?: boolean },
-  ) => void;
+  showGroup: (group: string, options?: { newWindow?: boolean }) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const queryClient = useQueryClient();
@@ -345,10 +342,10 @@ export function useOpeners({
       windowTabs.startedOver(active.id);
     }
   };
-  /** Brings a group on screen at a tab shown into it from outside it. */
-  const bringUp = (group: string, id: string | undefined) => {
+  /** Brings a group on screen for something shown into it from outside it. */
+  const bringUp = (group: string) => {
     if (group !== windowTabs.groupOnScreen) {
-      showGroup(group, id === undefined ? {} : { at: [id] });
+      showGroup(group);
     }
   };
   /**
@@ -539,19 +536,18 @@ export function useOpeners({
         return id;
       }
       case "beside": {
-        const opened = opener.beside(besideAskOf(placement.place, asked));
         if (placement.bringUp) {
-          bringUp(placement.place.group, opened?.id);
+          bringUp(placement.place.group);
         }
+        const opened = opener.beside(besideAskOf(placement.place, asked));
         noteListOpened(placement.place, opened);
         return opened?.id;
       }
       case "after": {
-        const id = opener.after(placement.place, placement.up);
         if (placement.bringUp) {
-          bringUp(placement.place.group, id);
+          bringUp(placement.place.group);
         }
-        return id;
+        return opener.after(placement.place, placement.up);
       }
       case "new-tab":
         return opener.newTab(placement.behind);
@@ -700,21 +696,20 @@ export function useOpeners({
       const isShowing =
         beside.group === windowTabs.groupOnScreen &&
         windowTabs.selectShowing(at);
-      let opened: string | undefined;
       if (!isShowing && beside.isBeside) {
-        opened = windowTabs.openScreenBeside(at, {
+        windowTabs.openScreenBeside(at, {
           chatTab: beside.after,
           gesture: gestureOf(asked),
-        })?.id;
+        });
       } else if (!isShowing) {
-        opened = windowTabs.openOrFocusScreen(at, {
+        windowTabs.openOrFocusScreen(at, {
           after: beside.after,
           from: { reason: "link", tab: beside.after },
           group: beside.group,
           select: true,
         });
       }
-      bringUp(beside.group, opened);
+      showGroup(beside.group);
       return;
     }
     // A task stands only beside its chat, so one whose chat is not named and
@@ -829,14 +824,11 @@ export function useOpeners({
    * Brings a tab group up where the person can see it: its window in front,
    * showing it. Which side has the keyboard stays as the group left it.
    */
-  const showWholeGroup = (
-    group: string,
-    at?: readonly string[],
-  ): { error?: string } => {
+  const showWholeGroup = (group: string): { error?: string } => {
     if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
       return { error: `no tab group ${group} is open.` };
     }
-    showGroup(group, { at });
+    showGroup(group);
     if (!document.hasFocus()) {
       void safe(rpcClient.window.bringForward.call());
     }
@@ -872,7 +864,7 @@ export function useOpeners({
     const raised = raiseTabWhereItIs(tabId);
     const tab = raised.shown;
     if (tab?.group !== undefined && tab.group !== windowTabs.groupOnScreen) {
-      return { ...showWholeGroup(tab.group, [tab.id]), shown: tab };
+      return { ...showWholeGroup(tab.group), shown: tab };
     }
     return raised;
   };
@@ -1140,7 +1132,7 @@ export function useOpeners({
     }
     windowTabs.arriveAt(tab.id);
     if (tab.group !== undefined) {
-      showGroup(tab.group, { at: [tab.id] });
+      showGroup(tab.group);
     }
   };
 

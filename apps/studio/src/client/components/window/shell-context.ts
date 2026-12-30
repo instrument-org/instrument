@@ -106,13 +106,9 @@ export interface WindowShell {
    * Brings a tab group up, in this window or the one that has it open. With
    * `from`, the group the pick was made in, that group closes behind it when
    * it is one new tab nobody wrote in, or a tab on the chat list's address
-   * alone. `at` names the tab a pick by name came up at, whose close goes
-   * back to the group up before.
+   * alone.
    */
-  showGroup: (
-    group: string,
-    options?: { at?: readonly string[]; from?: string },
-  ) => void;
+  showGroup: (group: string, options?: { from?: string }) => void;
   /** Closes a tab, asking first when that stops its chat; `chord` is the close chord pressed. */
   requestClose: (
     id: string,

@@ -2,7 +2,7 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { chatListOptions } from "./chat-list-query";
@@ -38,39 +38,66 @@ it("offers Schedule a chat while nothing is scheduled, opening a chat with a sch
     .toBe(true);
 });
 
-it("lists a scheduled chat once, with its unread dot", async () => {
-  const chat = (id: string, title: string, rest = {}) => ({
-    archived: false,
-    holds: { apps: [], files: [], sites: [] },
-    id,
-    lastUserMessageAt: Date.now(),
-    status: "idle",
-    title,
-    unread: false,
-    updatedAt: new Date(),
-    ...rest,
-  });
-  await panelOver([
-    chat("cht_scheduled", "Flour prices", {
-      schedule: {
-        name: "Every day at 8 AM",
-        paused: false,
-        rule: {
-          recurrenceRules: [{ frequency: "daily" }],
-          start: "2026-01-01T08:00:00",
-          timeZone: "UTC",
-        },
-        runsOn: "device",
+const chat = (id: string, title: string, rest = {}) => ({
+  archived: false,
+  holds: { apps: [], files: [], sites: [] },
+  id,
+  lastUserMessageAt: Date.now(),
+  status: "idle",
+  title,
+  unread: false,
+  updatedAt: new Date(),
+  ...rest,
+});
+
+const scheduledChat = (unread: boolean) =>
+  chat("cht_scheduled", "Flour prices", {
+    schedule: {
+      name: "Every day at 8 AM",
+      paused: false,
+      rule: {
+        recurrenceRules: [{ frequency: "daily" }],
+        start: "2026-01-01T08:00:00",
+        timeZone: "UTC",
       },
-      unread: true,
-    }),
+      runsOn: "device",
+    },
+    unread,
+  });
+
+const named = (title: string) =>
+  [
+    ...(document.querySelector("[data-side-panel]")?.querySelectorAll("*") ??
+      []),
+  ].filter((each) => each.children.length === 0 && each.textContent === title);
+
+it("works out no run times again as other chats come or a scheduled one is read", async () => {
+  await panelOver([scheduledChat(true)]);
+  // Read once each time a rule's runs are worked out.
+  const { Temporal } = globalThis as unknown as {
+    Temporal: { Instant: { fromEpochMilliseconds: (ms: number) => unknown } };
+  };
+  const workedOut = vi.spyOn(Temporal.Instant, "fromEpochMilliseconds");
+  const others = ["Bread for Saturday", "Oven repair", "Market stall"];
+  for (const count of [1, 2, 3]) {
+    sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+      scheduledChat(count < 3),
+      ...others
+        .slice(0, count)
+        .map((title, at) => chat(`cht_other${at}`, title)),
+    ] as never);
+    await expect.poll(() => named(others[count - 1] ?? "").length).toBe(1);
+  }
+  await settled();
+  expect(workedOut).not.toHaveBeenCalled();
+  workedOut.mockRestore();
+});
+
+it("lists a scheduled chat once, with its unread dot", async () => {
+  await panelOver([
+    scheduledChat(true),
     chat("cht_other", "Bread for Saturday"),
   ]);
-  const panel = document.querySelector("[data-side-panel]");
-  const named = (title: string) =>
-    [...(panel?.querySelectorAll("*") ?? [])].filter(
-      (each) => each.children.length === 0 && each.textContent === title,
-    );
   await expect.poll(() => named("Bread for Saturday").length).toBe(1);
   expect(named("Flour prices")).toHaveLength(1);
   expect(

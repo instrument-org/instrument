@@ -3,7 +3,7 @@
  * often is it woken while they sign in to them one after another?
  *
  * Each site is a loopback page that shows its number only after a sign-in.
- * The user signs in to one site at a time, in the order the cards came up,
+ * The user signs in to one site at a time and presses Done on its card,
  * with a pause between, whichever tabs the cards are on. The chat should
  * start again once, after the last of them.
  *
@@ -15,10 +15,12 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { chatAskStates } from "../../src/lib/chat/asks";
+import { answerAsk } from "../../src/lib/chat/drive-asks";
 import { ChatReads } from "../../src/lib/chat-reads";
 import { chatDir, sessionOfChat } from "../../src/lib/record-folders";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 import { type Assertion, defineEval } from "../harness";
 import { getSharedChrome } from "../lib/shared-chrome";
 
@@ -72,9 +74,8 @@ async function serve(): Promise<void> {
   }
 }
 
-/** Long enough for a page to settle and be looked at. */
-const LOOKED_AT_MS = 9000;
-const SECOND_LOOKS_MS = 25_000;
+/** Long enough for a chat woken by a card's answer to take a step. */
+const BETWEEN_SITES_MS = 5000;
 
 const RECORD_FILE = "window-wait-several-sites.json";
 
@@ -82,7 +83,7 @@ interface Walk {
   /** Each card's title, in the order they came up. */
   cards: string[];
   steps: {
-    /** The titles still up once the app had looked at the site signed in to. */
+    /** The titles still up after Done on the site signed in to. */
     open: string[];
     /** Steps the chat has taken since the user began. */
     replies: number;
@@ -95,6 +96,7 @@ const pageCards = async (chatId: ChatId) =>
     ask.kind === "permission" && ask.on === "page"
       ? [
           {
+            id: ask.id,
             live,
             tab: ask.target,
             title: ask.askers[0]?.title ?? "",
@@ -112,30 +114,29 @@ async function repliesIn(chatId: ChatId): Promise<number> {
     : 0;
 }
 
-/** Signs in to each site in turn, leaving the app time to look after each. */
-async function signInOneByOne(chatId: ChatId): Promise<Walk> {
+/** Signs in to each site in turn, pressing Done on its card, or on the one card for them all after the last. */
+async function signInOneByOne(
+  chatId: ChatId,
+  services: WorkspaceServices,
+): Promise<Walk> {
   const chrome = getSharedChrome();
   const cards = await pageCards(chatId);
   const before = await repliesIn(chatId);
   const steps: Walk["steps"] = [];
   for (const [index, site] of served.entries()) {
     site.signedIn = true;
-    // A card for the site, or the one card that is up for them all.
-    const card =
-      cards.find(({ url }) => url.startsWith(site.origin)) ?? cards[0];
+    const own = cards.find(({ url }) => url.startsWith(site.origin));
+    const card = own ?? cards[0];
     if (chrome && card) {
       await chrome.navigate(card.tab, `${site.origin}/account`);
     }
-    await delay(LOOKED_AT_MS);
-    // The last gets time for a second look at any page.
-    const until = Date.now() + SECOND_LOOKS_MS;
-    while (
-      index === served.length - 1 &&
-      Date.now() < until &&
-      (await pageCards(chatId)).some(({ live }) => live)
-    ) {
-      await delay(500);
+    const isLast = index === served.length - 1;
+    for (const { id, live } of await pageCards(chatId)) {
+      if (live && (isLast || id === own?.id)) {
+        await answerAsk(chatId, id, "allowed", services);
+      }
     }
+    await delay(BETWEEN_SITES_MS);
     steps.push({
       open: (await pageCards(chatId)).flatMap(({ live, title }) =>
         live ? [title] : [],
@@ -206,10 +207,10 @@ export const WINDOW_WAIT_SEVERAL_SITES_EVALS = [
     ],
     followUps: [
       {
-        actsInPage: async ({ chatId }) => {
+        actsInPage: async ({ chatId, services }) => {
           fs.writeFileSync(
             path.join(chatDir(chatId), RECORD_FILE),
-            JSON.stringify(await signInOneByOne(chatId), null, 2),
+            JSON.stringify(await signInOneByOne(chatId, services), null, 2),
           );
         },
       },

@@ -1,6 +1,6 @@
 # Tasks on your other computers
 
-Status: open. Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
+Status: open. Steps 1 to 4 are built behind the `other_computers` developer flag (e1803bc926, fc41d0ae09 and after), except step 2's eval cases, with `taskAsk` since replaced by `deviceAsk` ([sends to other computers](sends-to-other-computers-as-chat-records.md)) and an unanswered ask taken back after 10 minutes. Of step 5, the shared folder is looked over every minute while another device uses it, and replies between two Macs over iCloud Drive took 3.4 to 4.8 seconds (51b7fd98f6). Left: eval cases for when the agent sends work elsewhere, a recorded run of a task between two real computers, and deciding whether to offer it outside developer mode; a faster signal waits on [phone-request-signal.md](../follow-ups/phone-request-signal.md).
 
 ## Why
 

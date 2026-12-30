@@ -1,6 +1,6 @@
 # Plan: move electron-chrome-extensions into the repo
 
-Status: open. Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone. Left: checking 1Password in a packaged build (step 5) and step 6.
+Status: done. The app runs both libraries from `packages/` (`212f8fa9b2`, `041df1ad93`, `36aff3c04c`), in packaged releases since 3.0.10, and the npm releases and their patches are gone. Step 6 was not built: the differences from Chromium it names stay listed in [password-manager-extensions.md](../findings/password-manager-extensions.md), to fix when an extension needs one. So does the check still owed, 1Password's unlock and fill in a packaged build.
 
 ## Why
 

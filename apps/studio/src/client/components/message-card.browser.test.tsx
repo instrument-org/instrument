@@ -679,6 +679,46 @@ describe("an email card in a chat's own reply", () => {
     expect(records.read()).toEqual([]);
   });
 
+  test("the form's keys work from its buttons too", async () => {
+    const screen = await renderInBrowser(
+      <MessageCardSendsContext
+        value={{
+          doing: vi.fn(() => undefined),
+          lastPress: vi.fn(() => undefined),
+          press: vi.fn(),
+        }}
+      >
+        <div style={{ width: 560 }}>
+          <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+        </div>
+      </MessageCardSendsContext>,
+    );
+    await screen.getByRole("button", { name: "Edit" }).click();
+    screen.getByRole("button", { name: "Bcc" }).element().focus();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(screen.getByRole("button", { name: "Edit" }))
+      .toBeVisible();
+  });
+
+  test("a message from the right reads from the right", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <AssistantMessage
+          part={textPart(
+            "```message\n---\nmessage: text\nto: Noor\n---\nمرحبا، كيف حالك؟\n```",
+          )}
+          chatId={chatId}
+        />
+      </div>,
+    );
+    await expect.element(screen.getByText("مرحبا، كيف حالك؟")).toBeVisible();
+    expect(
+      getComputedStyle(screen.getByText("مرحبا، كيف حالك؟").element())
+        .direction,
+    ).toBe("rtl");
+  });
+
   test("Escape leaves the form with nothing it typed kept", async () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>

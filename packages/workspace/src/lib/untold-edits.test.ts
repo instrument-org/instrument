@@ -72,31 +72,37 @@ describe("untoldEdits", () => {
     expect(fences([edited(0, "Hello"), edited(1)], told)).toEqual([0, 1]);
   });
 
-  it("leaves out a card whose button took the edit", () => {
-    expect(
-      fences(
-        [edited(0)],
-        [
-          sentWith({
-            data: {
-              action: "Compose draft",
-              messages: [
-                {
-                  ...edited(0),
-                  kind: "email",
-                  card: {
-                    fence: 0,
-                    messageId: StoreId.newMessageId(),
-                    partId,
-                  },
-                },
-              ],
+  it("names a card whose button took the edit as taken, until its words change", () => {
+    const messages = [
+      sentWith({
+        data: { editedMessages: [edited(1)], screen: "conversation" },
+        type: "data-viewContext",
+      }),
+      sentWith({
+        data: {
+          action: "Compose draft",
+          messages: [
+            {
+              ...edited(0),
+              kind: "email",
+              card: { fence: 0, messageId: StoreId.newMessageId(), partId },
             },
-            type: "data-messageAction",
-          }),
-        ],
-      ),
-    ).toEqual([]);
+          ],
+        },
+        type: "data-messageAction",
+      }),
+    ];
+    const read = (first: SessionMessageDataPart.EditedMessage) =>
+      untoldEdits({ cardEdits: [first, edited(1)], messages, ticks: [] });
+    // The second was told and never pressed, so it still stands unsent.
+    expect(read(edited(0))).toMatchObject({
+      cards: [],
+      taken: [{ fence: 0, partId }],
+    });
+    expect(read(edited(0, "Hello"))).toMatchObject({
+      cards: [{ body: "Hello" }],
+      taken: [],
+    });
   });
 
   it("names a told tick once it is undone, and never one left out of a message", () => {

@@ -28,6 +28,7 @@ import {
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
 import { type SettingsAsk } from "@/client/components/settings/settings-ask";
+import { SettingsFootContext } from "@/client/components/settings/settings-layout";
 import { useSettingsSearch } from "@/client/components/settings/use-settings-search";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useSettingsTabGroups } from "@/client/components/settings/use-settings-tabs";
@@ -268,6 +269,7 @@ export function SettingsPage({
       query={q}
     />
   );
+  const [foot, setFoot] = useState<HTMLDivElement | null>(null);
   const frameElementRef = (element: HTMLDivElement | null) => {
     frameRef.current = element;
     setFrame(element);
@@ -398,24 +400,36 @@ export function SettingsPage({
           </div>
         </>
       )}
-      {/* The page is worked from its content, which the keys scroll. */}
-      <main
-        className="min-w-0 flex-1 overflow-y-auto scroll-fade-y outline-none"
-        data-keyboard-home
-        key={section}
-        ref={contentRef}
-        tabIndex={-1}
-      >
-        {/* One 640px column, which every page's controls line up down. */}
-        <div
-          className={cn(
-            "mx-auto max-w-176 pb-16",
-            isNarrow ? "px-5 pt-7" : "px-8 pt-10",
-          )}
+      {/* The pane the page scrolls in, which a page's foot (the bar of a
+          list's checked rows) is pinned to the bottom of. */}
+      <div className="group/pane relative flex min-w-0 flex-1">
+        {/* The page is worked from its content, which the keys scroll. */}
+        <main
+          className="min-w-0 flex-1 overflow-y-auto scroll-fade-y outline-none"
+          data-keyboard-home
+          key={section}
+          ref={contentRef}
+          tabIndex={-1}
         >
-          <SettingsSectionBody tab={section} />
-        </div>
-      </main>
+          {/* One 640px column, which every page's controls line up down.
+              While a foot is up, the last row scrolls clear of it. */}
+          <div
+            className={cn(
+              "mx-auto max-w-176 pb-16 group-has-[[data-settings-foot]>*]/pane:pb-22",
+              isNarrow ? "px-5 pt-7" : "px-8 pt-10",
+            )}
+          >
+            <SettingsFootContext value={foot}>
+              <SettingsSectionBody tab={section} />
+            </SettingsFootContext>
+          </div>
+        </main>
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-6 z-10 px-3"
+          data-settings-foot
+          ref={setFoot}
+        />
+      </div>
     </div>
   );
 }

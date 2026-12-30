@@ -1,4 +1,5 @@
 import { MiddleTruncate } from "@/client/components/middle-truncate";
+import { joinedRowClassName, rowJoins } from "@/client/lib/joined-rows";
 import { cn, osConventions } from "@/client/lib/utils";
 import { ChevronRight } from "lucide-react";
 import * as React from "react";
@@ -429,7 +430,7 @@ export function FileSystemTableView({
                 data-file-system-listing=""
                 style={{ top: start * LIST_ROW_HEIGHT }}
               >
-                {rows.slice(start, end).map((row) => {
+                {rows.slice(start, end).map((row, drawnAt) => {
                   const { depth, entry } = row;
                   if (entry === null && "heading" in row) {
                     // Over the stripes, and the name in line with the rows'
@@ -482,8 +483,19 @@ export function FileSystemTableView({
                       }
                       aria-selected={isSelected}
                       className={cn(
-                        "mx-1.5 flex h-6 shrink-0 items-center rounded-md pr-1.5 pl-1 text-sm outline-none",
+                        "relative mx-1.5 flex h-6 shrink-0 items-center rounded-md pr-1.5 pl-1 text-sm outline-none [--row-join-inset:0.375rem]",
                         isSelected && SELECTED_ROW_CLASSNAME,
+                        // A run of selected rows is one block; a heading or
+                        // a note between two keeps them apart.
+                        joinedRowClassName(
+                          rowJoins(
+                            rows,
+                            start + drawnAt,
+                            (each) =>
+                              each.entry !== null &&
+                              selection.has(each.entry.path),
+                          ),
+                        ),
                         entry.path === menuTargetPath && MENU_TARGET_CLASSNAME,
                       )}
                       data-file-system-item={entry.path}

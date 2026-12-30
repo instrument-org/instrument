@@ -1,6 +1,6 @@
 # Sends to other computers as chat records
 
-Status: open. Steps 1 to 6 are built, and the phone's half of step 7: it sends through the records, and leaves a `send:` draft only for a computer whose status has no `takesTurns` (3.1.9 and older). Removing `send-asked-drafts.ts` remains. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
+Status: open. Steps 1 to 6 are built, and the phone sends through the records (its half of step 7), leaving a `send:` draft only for a computer whose status has no `takesTurns` (3.1.9 and older). What is left is a removal that waits until nobody uses such a computer with a phone, or a phone build from before 2026-12-25, which could still leave one for a current computer: the phone's draft route, then `send-asked-drafts.ts`, `asked-draft-carries.ts` and the asked-draft section of `drafts.md`. Also not built: Run Now for a schedule another computer runs, and the opt-in per computer owed before this leaves developer mode.
 
 ## Why
 

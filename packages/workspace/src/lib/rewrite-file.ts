@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { renameWhenAllowed } from "./json-record-file";
+import { onceAllowed, renameWhenAllowed } from "./json-record-file";
 
 /** How many times a write is built again for a file that changed under it. */
 const ATTEMPTS = 3;
@@ -48,6 +48,22 @@ export function rewriteFileSync(
       throw error;
     }
   }
+}
+
+/**
+ * {@link rewriteFileSync}, tried again while the system refuses it because
+ * another program holds the file ({@link onceAllowed}). Each try builds the
+ * text from what the file holds then, so nothing saved during the wait is
+ * written over, and runs in one go, so two writes of one file never share the
+ * temp file.
+ */
+export function rewriteFile(
+  file: string,
+  render: (current: string | undefined) => string,
+): Promise<void> {
+  return onceAllowed(() => {
+    rewriteFileSync(file, render);
+  });
 }
 
 /**

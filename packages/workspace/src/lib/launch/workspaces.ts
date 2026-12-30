@@ -12,6 +12,7 @@ import { ulid } from "ulid";
 import { z } from "zod";
 
 import { LEGACY_TASK_DB_FILE_NAME, TASKS_DIR_NAME } from "../../constants";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { appExecPath } from "../app-exec-path";
 import {
   instrumentFolderInDocuments,
@@ -22,7 +23,8 @@ import { isDirectorySync } from "../move-entry";
 import { rewriteStoredPaths } from "../rewrite-stored-paths";
 import { copyUnreadable } from "../unreadable-copies";
 import { windowsSystemProgram } from "../windows-system-program";
-import { workspaceLayout } from "../workspace-layout";
+import { keptByNameOnly } from "../workspace-files";
+import { DEVICE_FILE_NAME, workspaceLayout } from "../workspace-layout";
 import { pathKey, pathWithin, samePath } from "./path-identity";
 
 /**
@@ -63,6 +65,14 @@ const WORKSPACES_DIR_NAME = "workspaces";
 const MACHINE_DIR_NAME = "machine";
 
 const REGISTRY_FILENAME = "workspaces.json";
+
+/**
+ * The file at the top of userData that keeps this install's device id
+ * (`deviceId`) and the hash of the machine's id it was made on
+ * (`hardwareId`), beside what the desktop app remembers about the computer
+ * (its machine state, an electron-store of the same name).
+ */
+export const MACHINE_STATE_FILE_NAME = "machine-state.json";
 
 /** How long a local id made from a name may be, since it names a folder. */
 export const LOCAL_ID_LENGTH = 32;
@@ -811,17 +821,25 @@ export function machineDirOwnedBy(
  * workspace another entry still holds with the same id, so the copy starts
  * with machine data of its own (signed out, a fresh browser) rather than
  * sharing the original's keys and profiles. The registry entry records it, so
- * the workspace is known by it on every computer that opens it. A machine
- * folder another workspace left under the same local id (one deleted outside
- * the app, its id since reused) is set aside beside it, never handed over.
- * Under the registry's lock, so two processes opening one workspace at once
- * settle on one id.
+ * the workspace is known by it on every computer that opens it.
+ *
+ * A machine folder that belongs to another id is either this same
+ * workspace's, whose `workspace.json` a sync service replaced with the one
+ * another computer wrote, or another workspace's, left under the same local
+ * id (one deleted outside the app, its id since reused). The first is kept
+ * and given the new id; the second is set aside beside it, never handed
+ * over, and so is one nothing here can tell apart
+ * (`whyNotSameWorkspace`). Under the registry's lock, so two processes
+ * opening one workspace at once settle on one id.
  */
 export function settleWorkspace({
+  log = () => undefined,
   newId = ulid,
   userDataDir,
   workspace,
 }: {
+  /** Told of a machine folder set aside, and of one given a new id. */
+  log?: (message: string) => void;
   newId?: () => string;
   userDataDir: string;
   workspace: { id: string; path: string };
@@ -848,6 +866,28 @@ export function settleWorkspace({
     if (identity.id !== workspaceId) {
       writeWorkspaceIdentity(workspace.path, { ...identity, id: workspaceId });
     }
+
+    const machineDir = workspaceMachineDirOf(userDataDir, workspace.id);
+    const owner = readOwner(machineDir);
+    const ownedByAnother = owner !== undefined && owner !== workspaceId;
+    const notSame = !ownedByAnother
+      ? undefined
+      : copied
+        ? "it is a copy of another workspace on this computer"
+        : entry?.workspaceId !== owner
+          ? "the registry does not have that id for it"
+          : whyNotSameWorkspace({ machineDir, userDataDir, workspace });
+    const follows = ownedByAnother && notSame === undefined;
+    // An id that is followed goes in the machine folder before the registry,
+    // and one that is not goes in the registry before the folder is set
+    // aside, so a launch cut short between the two is settled the same way by
+    // the next.
+    if (follows) {
+      writeOwner(machineDir, workspaceId);
+      log(
+        `Workspace ${workspace.id}: its id changed from ${owner} to ${workspaceId}; kept its machine folder`,
+      );
+    }
     if (entry && entry.workspaceId !== workspaceId) {
       const recorded = workspaceId;
       changeRegistry(userDataDir, (current) => ({
@@ -859,22 +899,87 @@ export function settleWorkspace({
         ),
       }));
     }
-
-    const machineDir = workspaceMachineDirOf(userDataDir, workspace.id);
-    const owner = readOwner(machineDir);
-    if (owner !== undefined && owner !== workspaceId) {
-      const aside = `${machineDir}.${owner}`;
-      fs.renameSync(
-        machineDir,
-        fs.existsSync(aside) ? `${aside}.${Date.now().toString()}` : aside,
+    if (owner !== undefined && notSame !== undefined) {
+      const aside = setMachineDirAside(machineDir, owner);
+      log(
+        `Workspace ${workspace.id}: set its machine folder aside as ${path.basename(aside)}, since the workspace is ${workspaceId} and ${notSame}`,
       );
     }
-    if (owner !== workspaceId) {
-      writeJsonAtomic(path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.owner), {
-        workspaceId,
-      });
+    if (owner !== workspaceId && !follows) {
+      writeOwner(machineDir, workspaceId);
     }
     return machineDir;
+  });
+}
+
+/**
+ * Why the workspace folder can't be told to be the one the machine folder
+ * was used with, whatever id its `workspace.json` has, or undefined when it
+ * is that one: this install's own `device.json` in the workspace folder is,
+ * byte for byte, the one in the machine folder's local copy. The copier keeps
+ * the two alike, and the file says to the millisecond when it was written, so
+ * another workspace this install has opened has a different one, at the same
+ * path included. A `devices/` that has not arrived, or a file the cloud service
+ * keeps by name only (reading it would hold the launch for the download),
+ * says nothing, and nothing is handed over on a guess.
+ */
+function whyNotSameWorkspace({
+  machineDir,
+  userDataDir,
+  workspace,
+}: {
+  machineDir: string;
+  userDataDir: string;
+  workspace: { path: string };
+}): string | undefined {
+  // The id the last launch wrote as. This launch's own is chosen later, and
+  // is a new one only where the app's data came from another computer.
+  const kept = z
+    .object({ deviceId: DeviceIdSchema })
+    .safeParse(readJson(path.join(userDataDir, MACHINE_STATE_FILE_NAME)));
+  if (!kept.success) {
+    return "this install has no device id yet";
+  }
+  const { deviceId } = kept.data;
+  const local = path.join(
+    localRecordsLayout(machineDir).devicesDir,
+    deviceId,
+    DEVICE_FILE_NAME,
+  );
+  const inFolder = path.join(
+    workspaceLayout(workspace.path).devicesDir,
+    deviceId,
+    DEVICE_FILE_NAME,
+  );
+  // A file from a build before `seenAt` reads alike in every workspace.
+  if (!z.object({ seenAt: z.string() }).safeParse(readJson(local)).success) {
+    return `the machine folder has no ${DEVICE_FILE_NAME} to compare`;
+  }
+  try {
+    if (keptByNameOnly(fs.statSync(inFolder))) {
+      return `the workspace folder's ${DEVICE_FILE_NAME} is still in the cloud`;
+    }
+    return fs.readFileSync(inFolder).equals(fs.readFileSync(local))
+      ? undefined
+      : `the workspace folder's ${DEVICE_FILE_NAME} is not the one written here`;
+  } catch (error) {
+    return `the workspace folder's ${DEVICE_FILE_NAME} could not be read (${String(error)})`;
+  }
+}
+
+/** Moves a machine folder beside itself, named for the workspace it belongs to, and answers where. */
+function setMachineDirAside(machineDir: string, owner: string): string {
+  const named = `${machineDir}.${owner}`;
+  const aside = fs.existsSync(named)
+    ? `${named}.${Date.now().toString()}`
+    : named;
+  fs.renameSync(machineDir, aside);
+  return aside;
+}
+
+function writeOwner(machineDir: string, workspaceId: string): void {
+  writeJsonAtomic(path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.owner), {
+    workspaceId,
   });
 }
 
@@ -1245,16 +1350,20 @@ export function isFirstLaunch(userDataDir: string): boolean {
  * Takes the default local id's machine folder for a first launch, setting
  * aside one a workspace no registry lists left behind (its owner record says
  * whose it was), before the window's session opens in it. The workspace
- * setup places then starts from it as its own.
+ * setup places then starts from it as its own. Set aside even where that is
+ * the workspace the person goes on to pick, since no folder is picked yet to
+ * tell it by.
  */
-export function claimUnplacedMachineDir(userDataDir: string): string {
+export function claimUnplacedMachineDir(
+  userDataDir: string,
+  log: (message: string) => void = () => undefined,
+): string {
   const machineDir = workspaceMachineDirOf(userDataDir, DEFAULT_WORKSPACE_ID);
   const owner = readOwner(machineDir);
   if (owner !== undefined) {
-    const aside = `${machineDir}.${owner}`;
-    fs.renameSync(
-      machineDir,
-      fs.existsSync(aside) ? `${aside}.${Date.now().toString()}` : aside,
+    const aside = setMachineDirAside(machineDir, owner);
+    log(
+      `Workspace ${DEFAULT_WORKSPACE_ID}: set its machine folder aside as ${path.basename(aside)}, since no workspace is registered yet`,
     );
   }
   fs.mkdirSync(machineDir, { recursive: true });

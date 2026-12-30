@@ -1821,19 +1821,16 @@ export async function driveOwedAsks(
 }
 
 /**
- * Closes a page's card because of what the page shows, unless an answer to it
- * is already on its way: the human check it was has been passed
- * (`watch-human-check.ts`), or the person has done what the card asks
- * (`watch-handed-page.ts`).
+ * Closes a page's card because the human check the page was has been passed
+ * (`watch-human-check.ts`), unless an answer to it is already on its way.
  */
-export async function closePageCard(
+export async function closePassedCheck(
   { browser, chatId, tabHost }: ChatTabsOptions,
   ask: PermissionAskRecord,
-  seen: { checkPassed: true } | { pageFinished: true },
 ): Promise<void> {
   const outcome = permissionOutcome({
     answer: "allowed",
-    ...seen,
+    checkPassed: true,
     kind: ask.on,
     target: ask.target,
     ...(await pageNow({ browser, chatId, tabHost }, ask)),

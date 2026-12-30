@@ -85,7 +85,9 @@ export function resolveLaunchWorkspace({
     return {
       id: DEFAULT_WORKSPACE_ID,
       kind: "unplaced",
-      machineDir: claimUnplacedMachineDir(userDataDir),
+      machineDir: claimUnplacedMachineDir(userDataDir, (message) => {
+        log.info(message);
+      }),
     };
   }
   const resolved = resolveWorkspace({ pin, userDataDir });
@@ -198,7 +200,13 @@ export function settleMachineFolders({
 }): OpenWorkspace {
   let machineDir = workspaceMachineDirOf(userDataDir, workspace.id);
   try {
-    machineDir = settleWorkspace({ userDataDir, workspace });
+    machineDir = settleWorkspace({
+      log: (message) => {
+        log.info(message);
+      },
+      userDataDir,
+      workspace,
+    });
     if (
       isOldShape(workspace.path) &&
       readWorkspaceIdentity(workspace.path).formatVersion === 0

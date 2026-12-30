@@ -1,4 +1,5 @@
 import { MiddleTruncate } from "@/client/components/middle-truncate";
+import { joinedRowClassName, rowJoins } from "@/client/lib/joined-rows";
 import { cn, osConventions } from "@/client/lib/utils";
 import * as React from "react";
 
@@ -76,6 +77,8 @@ export function FileSystemListView({
   const lines = (() => {
     const out: Array<
       | {
+          /** Where the row is among the lines. */
+          at: number;
           entry: FileSystemEntry;
           group?: string;
           stripe: boolean;
@@ -101,6 +104,7 @@ export function FileSystemListView({
         inGroup = 0;
       }
       out.push({
+        at: out.length,
         entry,
         stripe: inGroup % 2 === 1,
         unit,
@@ -128,6 +132,7 @@ export function FileSystemListView({
         (
           line,
         ): line is {
+          at: number;
           entry: FileSystemEntry;
           group?: string;
           stripe: boolean;
@@ -177,6 +182,7 @@ export function FileSystemListView({
     ? selectedPath
     : (visible.find((line) => "entry" in line)?.entry.path ?? null);
   const renderRow = (line: {
+    at: number;
     entry: FileSystemEntry;
     group?: string;
     stripe: boolean;
@@ -184,6 +190,13 @@ export function FileSystemListView({
   }) => {
     const { entry } = line;
     const isSelected = selection.has(entry.path);
+    // A run of selected rows is one block; a heading between two keeps them
+    // apart.
+    const joins = rowJoins(
+      lines.out,
+      line.at,
+      (each) => "entry" in each && selection.has(each.entry.path),
+    );
     const isRenaming = entry.path === renamingPath;
     const hasTitle = entry.kind === "file" && Boolean(entry.title);
     const secondary = isSelected
@@ -197,6 +210,7 @@ export function FileSystemListView({
           isSelected
             ? SELECTED_ROW_CLASSNAME
             : line.stripe && "bg-foreground/[0.035]",
+          joinedRowClassName(joins),
           entry.path === menuTargetPath && MENU_TARGET_CLASSNAME,
         )}
         data-file-system-item={entry.path}

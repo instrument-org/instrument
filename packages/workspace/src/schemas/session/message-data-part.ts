@@ -1814,11 +1814,6 @@ export namespace SessionMessageDataPart {
            * addresses of its service, never the app's connection.
            */
           hosts: z.array(z.string()).optional(),
-          /**
-           * For a web app that connected, that its page looked signed in,
-           * which closed its card with nobody pressing Done.
-           */
-          looksSignedIn: z.literal(true).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:
@@ -1932,12 +1927,6 @@ export namespace SessionMessageDataPart {
      * reads it as Done.
      */
     checkPassed: z.literal(true).optional(),
-    /**
-     * With `allowed` on a page: nobody pressed Done, and the app closed the
-     * card once the page showed the person had done what it asked. An older
-     * build reads it as Done.
-     */
-    pageFinished: z.literal(true).optional(),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**

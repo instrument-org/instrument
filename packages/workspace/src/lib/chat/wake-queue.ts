@@ -467,7 +467,7 @@ export async function saveNote(
     metadata: { createdAt, sessionId },
     parts: [
       ...(services && history
-        ? layoutParts({
+        ? await layoutParts({
             chatId,
             createdAt,
             history: history.messages,

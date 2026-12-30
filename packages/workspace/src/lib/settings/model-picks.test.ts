@@ -18,7 +18,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { ActionLog, actionsDir } from "../actions/log";
 import { modelWords } from "../actions/model-words";
 import { setAsideDamagedRecord } from "../json-record-file";
-import { MACHINE_STATE_FILE_NAME } from "../launch/launch-device-id";
+import { MACHINE_STATE_FILE_NAME } from "../launch/workspaces";
 import { type DeviceId } from "../records/device-id";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import {

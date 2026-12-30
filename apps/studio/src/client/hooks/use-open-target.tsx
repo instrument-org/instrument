@@ -188,6 +188,7 @@ export function useShowOpenMenu() {
             ? [{ separator: true as const }]
             : []),
           {
+            id: destination.id,
             ...(destination.keys === undefined
               ? {}
               : { keys: destination.keys }),

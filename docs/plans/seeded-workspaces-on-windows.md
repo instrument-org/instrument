@@ -1,6 +1,6 @@
 # Plan: seeded workspaces on the Windows test host
 
-Status: open. The helper side has landed; enrolling and verifying a host has not (no repo evidence of either, checked 2026-10-29). `windows-studio-host.mjs` grew a `dev-seeded` target and a `seed` command, and the skill documents both. What remains is machine state and evidence: add the `devSeeded` block to a host profile, create the seeded scheduled task, and run steps 1 and 5 there. Nothing in the repo is waiting on that.
+Status: done. The `dev-seeded` target and `seed` command are in `windows-studio-host.mjs` and documented in the `test-studio-on-windows` skill (`ad76ed6dac`). The seeder works on Windows: agents seeded fixtures there by hand in December 2026 and opened them in installed and development builds with `INSTRUMENT_TEST_COPY`. No host is enrolled for the target, so its own start has never run; that is dropped, since the target runs only the development build of the profile's one checkout and the runs that needed sample chats used other builds. Whoever wants it enrolls a host by `host-enrollment.md`.
 
 Owner: whoever owns `.agents/skills/test-studio-on-windows/`. The seeder side is done and needs nothing from this work.
 

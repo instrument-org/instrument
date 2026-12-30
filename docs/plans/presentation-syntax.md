@@ -1,6 +1,6 @@
 # Plan: how the agent presents files, data, and artifacts
 
-Status: open. The file group is built and measured; everything past it is still proposal. Owner: TBD. Shippable independently of, and ahead of, the folder work in [user-chosen-working-folder.md](user-chosen-working-folder.md).
+Status: done. The files fence, its file and folder cards and the prompt are built. Opening on screen became `instrument window show` ([pane-tabs-and-the-show-command.md](pane-tabs-and-the-show-command.md)), skills and apps are named by links, and data, comparisons and messages became reply blocks ([decision](../decisions/2026-11-26-reply-blocks-are-named-fences.md)). Layout settings were decided against there: a block names content and the app picks the layout. Trees, snippets, file pairs, globs and cards for connected apps' records were not built.
 
 A writable shared folder is what forced this: the agent can now write where the task-directory watcher cannot see, so a file it produces there reaches the user through nothing at all. The syntax is how it says what it made.
 

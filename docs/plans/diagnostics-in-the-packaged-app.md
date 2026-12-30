@@ -1,6 +1,6 @@
 # Plan: diagnostics that work in the packaged app as they do in development
 
-Status: open. The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose; Windows is unread; step 2 is built behind a developer flag and waits on a day of real use.
+Status: open. The first audit pass is done and its findings fixed, and the frame profiler is built behind a developer flag and was read in real use, where the first name to lead was fixed (`9ea33b02de`); [slow-frames](../follow-ups/slow-frames.md) carries it from here. Left: the sustained-CPU warning compares Electron's `percentCPUUsage`, which is divided by the processor count, with a limit meant as a share of one core (`process-cpu.ts`), so one busy core never trips it on a computer with seven or more; a renderer hang's stack has not been seen in a packaged build; the installed Windows log has not been read for this audit.
 
 The slow-frame log ([slow-frames](../follow-ups/slow-frames.md)) was checked in a development run, where it named the scripts behind each slow frame. The packaged app never named one: its renderer is served from the app's own scheme, and Chromium's long animation frames name scripts only on an http(s) page, so every packaged line read `script=0ms` (ac9eb4d60 made the line say so). The logs and alarms have found many edge-case bugs, so a diagnostic that is blind only in the build people run costs us the bugs it would have found.
 

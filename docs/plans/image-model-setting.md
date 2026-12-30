@@ -1,6 +1,6 @@
 # The image model is a setting
 
-Status: open. Steps 1 to 6 are built: the catalog, the setting and its runtime, the Settings row and picker, which model made it, the composer's Images tab and the newer-version offer, and the API serves Instrument's lineup. What is under Later is not.
+Status: done. Steps 1 to 6 are built: Instrument's lineup in the API, the catalog, the setting and its runtime with no fallback (`d3c32331b0`), the Settings row and picker (`25381b514d`), which model made it (`dcb83d462d`, `097943621f`), and the composer's Images tab and the newer-version offer (`75a7407aa6`, `18eec48761`). What a person picks is saved in the workspace for each computer (`c9ede82a49`); `image-model.json` is only read once, from an earlier build. The two ideas under Later are not built, though an image that could not be made for want of an Instrument account offers that sign-in on a card (`b158596100`).
 
 ## Why
 

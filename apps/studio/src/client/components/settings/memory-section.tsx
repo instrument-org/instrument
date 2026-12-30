@@ -9,6 +9,7 @@ import {
   SettingsFieldRow,
   SettingsListRow,
   SettingsPageBody,
+  SettingsPageFoot,
   SettingsPageHead,
   SettingsRow,
   SettingsRowIcon,
@@ -821,16 +822,17 @@ function Memories({
         </div>
       )}
       {pickedShown.length > 0 ? (
-        <SelectionBar
-          action="Delete"
-          className="sticky"
-          count={pickedShown.length}
-          isActing={forgetMutation.isPending}
-          onAct={forgetPicked}
-          onClear={() => {
-            setPicked(new Set());
-          }}
-        />
+        <SettingsPageFoot>
+          <SelectionBar
+            action="Delete"
+            count={pickedShown.length}
+            isActing={forgetMutation.isPending}
+            onAct={forgetPicked}
+            onClear={() => {
+              setPicked(new Set());
+            }}
+          />
+        </SettingsPageFoot>
       ) : null}
     </SettingsPageBody>
   );

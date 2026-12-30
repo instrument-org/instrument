@@ -1,6 +1,6 @@
 # The workspace as a host every client attaches to
 
-Status: open. Proposed. Only the `hello` envelope is built, between main and the workspace's host process; there is no protocol router and no command line. The research and the direction are below. The desktop process split this depends on, a utility child per workspace, is [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), which owns the transport, the handshake, crash handling and quit. This plan owns everything a client sees across that boundary: the protocol, the command line, several workspaces at once, and a host that runs somewhere other than this computer.
+Status: open. Paused until there is a decision to run chats in the cloud or to ship a command line for people. Built: the process split, under [the workspace in its host process](workspace-in-its-host-process.md); the `hello` envelope on its control port; waiting cards as ask and answer records; and the host running in plain Node without Electron (`fd282c5ae0`), so far only in a test ([what such a process provides](../architecture/workspace-host.md#the-workspace-without-the-desktop-app)). Not built: sync positions, a router for other clients, the socket claim, the command line, several workspaces in one run of the app, and the cloud host. The phone no longer needs this protocol: it and other computers reach a chat through its synced [records](chat-records.md).
 
 ## Goals
 

@@ -557,7 +557,7 @@ export function MessageCard({
       setDraft({ ...draft, [field]: value });
     }
   };
-  const fieldKeys = (event: React.KeyboardEvent) => {
+  const formKeys = (event: React.KeyboardEvent) => {
     if (event.nativeEvent.isComposing) {
       return;
     }
@@ -620,7 +620,7 @@ export function MessageCard({
   const subject =
     joined && shown.subject === joined.title ? "" : (shown.subject ?? "");
   const bodyWords = (
-    <p className="text-sm/5.5 whitespace-pre-wrap">
+    <p className="text-sm/5.5 whitespace-pre-wrap" dir="auto">
       {stretches ? (
         <EditedBody stretches={stretches} />
       ) : shown.body && isStreaming ? (
@@ -669,7 +669,6 @@ export function MessageCard({
       label="Body"
       multiline
       onChange={setField("body")}
-      onKeyDown={fieldKeys}
       value={draft.body}
     />
   );
@@ -690,6 +689,7 @@ export function MessageCard({
           boxClassName,
         )}
         data-changes={changes}
+        onKeyDown={isEditing ? formKeys : undefined}
       >
         <div
           aria-hidden
@@ -748,6 +748,7 @@ export function MessageCard({
           "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
       )}
       data-changes={changes}
+      onKeyDown={isEditing ? formKeys : undefined}
       {...(joined ? {} : { isWide: true })}
     >
       <ChatBoxHead
@@ -826,7 +827,6 @@ export function MessageCard({
                   className="font-medium text-foreground"
                   label="To"
                   onChange={setField("to")}
-                  onKeyDown={fieldKeys}
                   value={draft.to ?? ""}
                 />
               </span>
@@ -871,7 +871,6 @@ export function MessageCard({
                   <InlineField
                     label={field === "cc" ? "Cc" : "Bcc"}
                     onChange={setField(field)}
-                    onKeyDown={fieldKeys}
                     ref={field === "cc" ? ccRef : bccRef}
                     value={draft[field]}
                   />
@@ -884,7 +883,6 @@ export function MessageCard({
                 className="font-medium"
                 label="Subject"
                 onChange={setField("subject")}
-                onKeyDown={fieldKeys}
                 value={draft.subject ?? ""}
               />
             </EditRow>
@@ -899,7 +897,7 @@ export function MessageCard({
                 <span className="mr-1 shrink-0 text-muted-foreground">
                   Subject
                 </span>{" "}
-                <span className="min-w-0 flex-1 font-medium">
+                <span className="min-w-0 flex-1 font-medium" dir="auto">
                   {isStreaming ? (
                     <ArrivingWords
                       stretches={placeholderStretches}
@@ -1358,7 +1356,6 @@ function InlineField({
   label,
   multiline = false,
   onChange,
-  onKeyDown,
   ref,
   value,
 }: {
@@ -1370,7 +1367,6 @@ function InlineField({
   label: string;
   multiline?: boolean;
   onChange: (value: string) => void;
-  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   ref?: Ref<HTMLTextAreaElement>;
   value: string;
 }) {
@@ -1390,6 +1386,7 @@ function InlineField({
         block ? "block w-[calc(100%+0.5rem)]" : "flex-1",
         className,
       )}
+      dir="auto"
       onChange={(event) => {
         onChange(
           multiline
@@ -1407,7 +1404,6 @@ function InlineField({
         ) {
           event.preventDefault();
         }
-        onKeyDown(event);
       }}
       ref={(node) => {
         ownRef.current = node;
@@ -1816,7 +1812,7 @@ function CopyableAddress({ address }: { address: string }) {
     <Tooltip onOpenChange={setOpen} open={open || copied}>
       <TooltipTrigger asChild>
         <button
-          className="font-medium text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
+          className="text-left font-medium text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
           data-slot="message-address"
           onClick={() => {
             void navigator.clipboard.writeText(address).then(trigger);

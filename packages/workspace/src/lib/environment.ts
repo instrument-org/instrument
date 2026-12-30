@@ -23,6 +23,7 @@ import {
   unreachableImageModelText,
   unreachableVideoModelText,
   videoOptionsText,
+  windowsRegistryText,
 } from "../model-text/context/environment-model-text";
 import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
@@ -30,6 +31,7 @@ import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
 import { readLocalNetworkAccess } from "./mac-local-network";
 import { baselineRecorded, partsAfter } from "./last-told";
+import { mxcState } from "./native-sandbox/mxc";
 import {
   NoMediaProvider,
   selectedModelWords,
@@ -85,6 +87,9 @@ export async function currentEnvironment({
     region: services.preferences.systemCountry?.() ?? "",
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     videoOptions: await videoOptions(models, told?.videoOptions),
+    windowsRegistry: windowsRegistryText({
+      isSandboxed: mxcState() === "works",
+    }),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
 }
@@ -241,7 +246,11 @@ function placesOf(environment: EnvironmentChange): ToldPlaces {
 }
 
 /** The facts whose absence says the same as an empty one. */
-const EMPTY_WHEN_ABSENT = ["localNetwork", "region"] as const;
+const EMPTY_WHEN_ABSENT = [
+  "localNetwork",
+  "region",
+  "windowsRegistry",
+] as const;
 
 /** Each fact of `current` that differs from `told`, or undefined when none does. */
 export function environmentChange(
@@ -256,7 +265,7 @@ export function environmentChange(
     }
   }
   // A session never told one of these was told nothing: that no access was
-  // off, or that no region was set.
+  // off, that no region was set, or that no sandbox closes the registry.
   for (const fact of EMPTY_WHEN_ABSENT) {
     const value = current[fact] ?? "";
     if ((told[fact] ?? "") !== value) {

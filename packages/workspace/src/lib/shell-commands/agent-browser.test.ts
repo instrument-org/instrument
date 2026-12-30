@@ -34,6 +34,7 @@ import {
   type TabSoundNews,
 } from "../../types";
 import { agentBrowserSocketDir } from "../agent-browser";
+import { daemonAnswering } from "../../test/helpers/agent-browser-daemon";
 import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { scriptStillRunningMessage } from "../running-page-script";
 import { notePageDownload } from "../chat/page-downloads";
@@ -68,10 +69,7 @@ import {
   LIVE_REGION_SETTLE_MS,
   withBrowserFollowUp,
 } from "./agent-browser-follow-up";
-import {
-  DOCUMENT_WAIT_ARGS,
-  AFTER_ACTION_PAUSE_ARGS,
-} from "./agent-browser-loading";
+import { DOCUMENT_WAIT_ARGS } from "./agent-browser-loading";
 import { NETWORK_IDLE_GAVE_UP, namedWaitGaveUp } from "./agent-browser-wait";
 import { createMockServices } from "../../test/helpers/mock-services";
 
@@ -123,13 +121,11 @@ const mockCtx = createCommandContext({
   stdin: EMPTY_BYTES,
 });
 
-/**
- * Whether a run is one the command adds around the agent's own: the wait for
- * a loading document ahead of it, or the pause after an action.
- */
+/** Whether a run is the wait for a loading document, which the command adds ahead of the agent's own. */
 function isAside(args: string[]) {
-  return [DOCUMENT_WAIT_ARGS, AFTER_ACTION_PAUSE_ARGS].some(
-    (aside) => args.slice(-aside.length).join("\0") === aside.join("\0"),
+  return (
+    args.slice(-DOCUMENT_WAIT_ARGS.length).join("\0") ===
+    DOCUMENT_WAIT_ARGS.join("\0")
   );
 }
 
@@ -1946,6 +1942,40 @@ describe("agent-browser routing", () => {
     },
   );
 
+  it("starts one program for a click where the session's daemon is running", async () => {
+    const asked: unknown[] = [];
+    await daemonAnswering(sessionId, ({ action }, socket) => {
+      asked.push(action);
+      const data =
+        action === "snapshot"
+          ? { snapshot: { kind: "unchanged", revision: 2 } }
+          : action === "tab_list"
+            ? { tabs: [{ active: true, title: "Cart", url: "http://x/cart" }] }
+            : {};
+      socket.write(`${JSON.stringify({ data, success: true })}\n`);
+    });
+    await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "✓ Done\n" });
+    const followUp = new BrowserFollowUp();
+
+    await withBrowserFollowUp(followUp, () =>
+      command.execute(["click", "@e1"], commandCtx),
+    );
+    const page = await followUp.take(new AbortController().signal);
+
+    expect(page).toMatchObject({ kind: "unchanged", title: "Cart" });
+    expect(
+      (await agentBrowserRuns()).map(({ args }) => args.slice(-2)),
+    ).toEqual([["click", "@e1"]]);
+    expect(asked.toSorted()).toEqual([
+      "evaluate",
+      "evaluate",
+      "snapshot",
+      "tab_list",
+      "waitforloadstate",
+      "waitforloadstate",
+    ]);
+  });
+
   it("reads only the page's messages after a call that took its own interactive snapshot", async () => {
     await answerAgentBrowser((given) =>
       given.includes("eval")
@@ -2188,7 +2218,6 @@ describe("agent-browser routing", () => {
     expect(await ranOnSession()).toStrictEqual([
       DOCUMENT_WAIT_ARGS,
       ["click", "@e1410"],
-      AFTER_ACTION_PAUSE_ARGS,
       DOCUMENT_WAIT_ARGS,
       ["eval", "document.body.innerText.slice(-5000)"],
     ]);
@@ -2227,7 +2256,6 @@ describe("agent-browser routing", () => {
       await vi.waitFor(async () => {
         expect((await ranOnSession()).slice(1)).toEqual([
           ["click", "@e1"],
-          AFTER_ACTION_PAUSE_ARGS,
           DOCUMENT_WAIT_ARGS,
         ]);
       });

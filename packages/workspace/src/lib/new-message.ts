@@ -288,7 +288,7 @@ export async function newMessage({
   parts.push(
     ...(elsewhere
       ? []
-      : layoutParts({
+      : await layoutParts({
           chatId,
           createdAt,
           history: history.messages,

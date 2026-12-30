@@ -105,10 +105,10 @@ import {
   DOCUMENT_WAIT_ARGS,
   DOCUMENT_WAIT_TIMEOUT_MS,
   needsLoadedDocument,
-  AFTER_ACTION_PAUSE_ARGS,
-  AFTER_ACTION_PAUSE_TIMEOUT_MS,
+  AFTER_ACTION_PAUSE_MS,
 } from "./agent-browser-loading";
 import { cutScreenshotNote } from "./agent-browser-screenshot-cut";
+import { runInDaemon } from "./agent-browser-daemon";
 import { downloadInTab, downloadsFolderPath } from "./agent-browser-download";
 import {
   jsonWithTabSound,
@@ -1377,6 +1377,19 @@ export function createAgentBrowserCommand({
       0,
       commandArgs.length - resolvedArgs.length,
     );
+    // One of the wrapper's own commands around the agent's, which goes to the
+    // session's daemon where one is running and is a run of the CLI where not.
+    const runOwn = async (
+      ownArgs: readonly string[],
+      signal: AbortSignal | undefined = ctx.signal,
+    ) =>
+      (await runInDaemon({ args: ownArgs, sessionName: sessionId, signal })) ??
+      (await runAgentBrowser({
+        ...spawnOptions,
+        args: [...connectionArgs, ...ownArgs],
+        cancelSignal: signal,
+        input: undefined,
+      }));
     // A tab's sound is the window's, so `mute` and `unmute` never reach the
     // CLI, which has neither.
     const soundMuted = drivesChatTabs
@@ -1389,12 +1402,7 @@ export function createAgentBrowserCommand({
         chatId,
         muted: soundMuted,
         run: (runArgs) =>
-          runAgentBrowser({
-            ...spawnOptions,
-            args: [...connectionArgs, ...runArgs],
-            cancelSignal: ctx.signal,
-            input: undefined,
-          }).then(({ exitCode, stderr, stdout }) => ({
+          runOwn(runArgs).then(({ exitCode, stderr, stdout }) => ({
             exitCode,
             stderr,
             stdout,
@@ -1408,13 +1416,7 @@ export function createAgentBrowserCommand({
         stdout: `${answer.stdout}${news ?? ""}`,
       };
     }
-    const listTabs = () =>
-      runAgentBrowser({
-        ...spawnOptions,
-        args: [...connectionArgs, "tab", "list", "--json"],
-        cancelSignal: ctx.signal,
-        input: undefined,
-      });
+    const listTabs = () => runOwn(FOLLOW_UP_TABS_ARGS);
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
     const tabIdIndex =
@@ -1491,32 +1493,22 @@ export function createAgentBrowserCommand({
     // name: agent-browser makes the tab it opens the active one.
     const earlierTab =
       drivesPage && opensNewTab(resolvedArgs)
-        ? await runAgentBrowser({
-            ...spawnOptions,
-            args: [...connectionArgs, "tab", "list", "--json"],
-            cancelSignal: ctx.signal,
-            input: undefined,
-          }).then((listed) =>
+        ? await listTabs().then((listed) =>
             listed.exitCode === 0 ? activeTabId(listed.stdout) : undefined,
           )
         : undefined;
-    // A run of the CLI the command adds around the agent's own, bounded, and
-    // whose outcome the agent's command does not depend on.
-    const runAside = (asideArgs: string[], timeoutMs: number) =>
-      runAgentBrowser({
-        ...spawnOptions,
-        args: [...connectionArgs, ...asideArgs],
-        cancelSignal: AbortSignal.any([
-          ...(ctx.signal ? [ctx.signal] : []),
-          AbortSignal.timeout(timeoutMs),
-        ]),
-        input: undefined,
-      }).catch(() => undefined);
+    // Ends with the agent's command, or once it has taken `timeoutMs`.
+    const within = (timeoutMs: number) =>
+      AbortSignal.any([
+        ...(ctx.signal ? [ctx.signal] : []),
+        AbortSignal.timeout(timeoutMs),
+      ]);
+    // The agent's command runs whatever this comes to.
     const waitForDocument = () =>
-      runAside(
+      runOwn(
         DOCUMENT_WAIT_ARGS,
-        DOCUMENT_WAIT_TIMEOUT_MS + DOCUMENT_WAIT_GRACE_MS,
-      );
+        within(DOCUMENT_WAIT_TIMEOUT_MS + DOCUMENT_WAIT_GRACE_MS),
+      ).catch(() => undefined);
     if (drivesPage && needsLoadedDocument(resolvedArgs)) {
       await waitForDocument();
     }
@@ -1555,18 +1547,10 @@ export function createAgentBrowserCommand({
     // leaves the follow-up without that reading, which it says.
     const before =
       followUp !== undefined && readsLiveRegionsFirst(resolvedArgs)
-        ? await runAgentBrowser({
-            ...spawnOptions,
-            args: [
-              ...connectionArgs,
-              ...liveRegionsArgs({ settleMs: 0, since: 0 }),
-            ],
-            cancelSignal: AbortSignal.any([
-              ...(ctx.signal ? [ctx.signal] : []),
-              AbortSignal.timeout(LIVE_REGION_READ_TIMEOUT_MS),
-            ]),
-            input: undefined,
-          }).then(
+        ? await runOwn(
+            liveRegionsArgs({ settleMs: 0, since: 0 }),
+            within(LIVE_REGION_READ_TIMEOUT_MS),
+          ).then(
             (reading) =>
               reading.exitCode === 0
                 ? liveRegionDocument(reading.stdout)
@@ -1610,12 +1594,7 @@ export function createAgentBrowserCommand({
           fileIndex: downloadFile,
           layout,
           run: (runArgs) =>
-            runAgentBrowser({
-              ...spawnOptions,
-              args: [...connectionArgs, ...runArgs],
-              cancelSignal: ctx.signal,
-              input: undefined,
-            }).then(({ exitCode, stderr, stdout }) => ({
+            runOwn(runArgs).then(({ exitCode, stderr, stdout }) => ({
               exitCode,
               stderr,
               stdout,
@@ -1711,7 +1690,7 @@ export function createAgentBrowserCommand({
     }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {
-      await runAside(AFTER_ACTION_PAUSE_ARGS, AFTER_ACTION_PAUSE_TIMEOUT_MS);
+      await sleep(AFTER_ACTION_PAUSE_MS);
     }
 
     // What a screenshot as large as one gets leaves out.
@@ -1744,12 +1723,7 @@ export function createAgentBrowserCommand({
         ...(drivesChatTabs
           ? {
               place: async (signal: AbortSignal) => {
-                const tabs = await runAgentBrowser({
-                  ...spawnOptions,
-                  args: [...connectionArgs, ...FOLLOW_UP_TABS_ARGS],
-                  cancelSignal: signal,
-                  input: undefined,
-                });
+                const tabs = await runOwn(FOLLOW_UP_TABS_ARGS, signal);
                 const tab =
                   tabs.exitCode === 0 ? activeTabId(tabs.stdout) : undefined;
                 const standing =
@@ -1768,13 +1742,7 @@ export function createAgentBrowserCommand({
             }
           : {}),
         read: async (signal, { messages: reading, snapshot: snapshots }) => {
-          const run = (readArgs: string[]) =>
-            runAgentBrowser({
-              ...spawnOptions,
-              args: [...connectionArgs, ...readArgs],
-              cancelSignal: signal,
-              input: undefined,
-            });
+          const run = (readArgs: string[]) => runOwn(readArgs, signal);
           const messages = async () => {
             if (reading === undefined) {
               return {};
@@ -1846,17 +1814,7 @@ export function createAgentBrowserCommand({
         });
       }
     } else if (tabOutput !== undefined) {
-      const listed = await runAgentBrowser({
-        ...spawnOptions,
-        args: [
-          ...commandArgs.slice(0, commandArgs.length - resolvedArgs.length),
-          "tab",
-          "list",
-          "--json",
-        ],
-        cancelSignal: ctx.signal,
-        input: undefined,
-      });
+      const listed = await listTabs();
       if (listed.exitCode === 0) {
         stdout =
           tabOutput === "list"

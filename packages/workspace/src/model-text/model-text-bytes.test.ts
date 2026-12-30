@@ -85,7 +85,6 @@ import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
-import * as pageFinishedInstructions from "./request/page-finished-instructions";
 import * as runCheckInstructions from "./request/run-check-instructions";
 import * as summaryInstruction from "./request/summary-instruction";
 import * as timeNotice from "./request/time-notice";
@@ -281,7 +280,6 @@ const MODULES = {
   stoppedToolCall,
   systemNote,
   tabSound,
-  pageFinishedInstructions,
   runCheckInstructions,
   scheduleCommand,
   taskCommand,
@@ -625,6 +623,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
         localNetwork: "",
       }),
+      windowsRegistryClosed: environmentModelText.environmentChangeModelNote({
+        windowsRegistry: environmentModelText.windowsRegistryText({
+          isSandboxed: true,
+        }),
+      }),
+      windowsRegistryNoLongerClosed:
+        environmentModelText.environmentChangeModelNote({
+          windowsRegistry: "",
+        }),
       macAppGuides: MAC_APPS.map((app) =>
         macAppGuide.macAppGuide(app, app.server),
       ),
@@ -632,8 +639,14 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         "Cannot read package config /Users/mac-user/package.json: operation not permitted",
       ),
       platformGuidance: ["darwin", "linux", "win32", "freebsd"].map(
-        (platform) => environmentModelText.platformGuidance(platform),
+        (platform) => environmentModelText.platformGuidance({ platform }),
       ),
+      platformGuidanceWindowsSandboxed: environmentModelText.platformGuidance({
+        platform: "win32",
+        windowsRegistry: environmentModelText.windowsRegistryText({
+          isSandboxed: true,
+        }),
+      }),
       signInProgress: signInProgress.signInProgressLine([
         { name: "Notion", slug: "notion", standing: "connected" },
         { name: "Linear", slug: "linear", standing: "waiting" },

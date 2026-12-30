@@ -39,7 +39,7 @@ export function getSystemInfoText({
   network: string;
 }) {
   const now = getCurrentDate();
-  const guidance = platformGuidance(environment.platform);
+  const guidance = platformGuidance(environment);
   const whereAndWhen = [
     `Time zone: ${timeZoneRegion(environment.timeZone)}, the computer's and so a fair guide to the region the user is in. This session started at ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} local time; \`date\` in your shell gives the time now.`,
     ...(environment.region ? [regionText(environment.region)] : []),

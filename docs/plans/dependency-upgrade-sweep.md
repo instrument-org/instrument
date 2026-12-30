@@ -1,6 +1,6 @@
 # Dependency sweep: what upstream has fixed for us
 
-Status: open. Four passes landed; execa 10 (an untouched API migration) and the majors under [The fourth pass](#the-fourth-pass) are still open. The third pass took Electron 45.7 with the Node pins moved to its bundled Node 24.23.0, just-bash 3.6.4 (whose regex length cap and linear glob scanning close the sandbox-reachable glob DoS the `brace-expansion` item was about), and audit fixes for hono, `@hono/node-server`, undici, ws, image-size, cross-spawn, fast-uri and adm-zip. What `pnpm audit --prod` still lists is on paths the app does not run: better-auth's optional Solid, Svelte and Vue peers, `unstorage`'s h3 and libsql, and electron-updater's js-yaml. Patch releases move every version here, so re-check one before acting on it.
+Status: open. A running list: four passes landed, and since then Electron moved to 46.0.0-beta.7 (`2ec91d9e5f`) and TypeScript to 7.1 (`36deb3de25`). The sandbox-reachable `brace-expansion` hang is closed, since just-bash 3.6.4 no longer depends on it. Still open: `mdast-util-to-hast` 13.2.0, which draws replies and is fixed in 13.2.1, and what [the fourth pass](#the-fourth-pass) held: execa 10, pnpm 12, ai-sdk-ollama 4.7, and the majors that are projects. The next pass goes with stable Electron 46. Patch releases move every version here, so re-check one before acting on it.
 
 This is a read of the dependency tree against what we have actually been churning on: the auto-updater, the Windows launch path, the file watcher, the agent browser, the bash sandbox, and the chat transcript. It ranks by "does upstream already fix a bug we paid for", not by how far behind a version number is.
 
@@ -243,9 +243,12 @@ Audit noise: about half of `pnpm audit --prod`'s critical and high entries come 
 
 1. ~~**electron**~~: done, as 44 with the Node pins moved together.
 2. ~~**The AI SDK**~~: done, as the v7 migration (`241d44b06`) rather than the v6 patch bump.
-3. **The sandbox-reachable `brace-expansion` DoS**, which needs an `overrides` entry plus a `pnpm dedupe` rather than a direct bump, and was left out of the security batch to keep that lockfile diff attributable.
+3. ~~**The sandbox-reachable `brace-expansion` DoS**~~: closed, since just-bash 3.6.4 no longer depends on it.
 4. **execa 10**: an API migration wearing a version bump, worth its own review. just-bash (3.6) and dugite (3.3) are done.
 5. Everything in "decide rather than drift" gets a plan doc, not a commit.
+6. **`mdast-util-to-hast` 13.2.0**, which draws replies through react-markdown, is fixed in 13.2.1.
+7. **One set of tool versions across the three repos.** `oxfmt` and `knip` differ between this repo, skills and internal, so `check:format` can disagree about the same file depending on which repo ran it.
+8. **A removal trigger for each patch.** [just-bash-upstream.md](../architecture/just-bash-upstream.md) names one for every just-bash patch; the others in `patches/` have none, `@extend-ai/react-docx`'s (an option that turns off its undo keys) among them.
 
 Validation for anything that touches the agent loop, the sandbox, or a tool surface follows [validate-changes](../../.agents/skills/validate-changes/SKILL.md): unit tests do not show whether a model still finds the affordance. Nothing landed here has been through an eval run or a launched app.
 

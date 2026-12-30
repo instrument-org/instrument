@@ -3,11 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import {
-  chooseLaunchDeviceId,
-  deviceHeldIn,
-  MACHINE_STATE_FILE_NAME,
-} from "./launch-device-id";
+import { chooseLaunchDeviceId, deviceHeldIn } from "./launch-device-id";
+import { MACHINE_STATE_FILE_NAME } from "./workspaces";
 
 /**
  * The device id a process with no store of its own reads and keeps in

@@ -32,7 +32,7 @@ import {
   recordPick,
 } from "../../lib/chat/asks";
 import {
-  closePageCard,
+  closePassedCheck,
   driveAsks,
   driveOwedAsks,
 } from "../../lib/chat/drive-asks";
@@ -1824,9 +1824,7 @@ describe("permissions.answer", () => {
 
       const passed = await raise();
       const sentBefore = sent.length;
-      await closePageCard({ browser, chatId, tabHost }, passed, {
-        checkPassed: true,
-      });
+      await closePassedCheck({ browser, chatId, tabHost }, passed);
       await driveAsks(chatId, context().services);
       expect(await openAsks(chatId)).toEqual([]);
       expect(await outcomeOf(passed.id)).toMatchObject({
@@ -1839,9 +1837,7 @@ describe("permissions.answer", () => {
 
       const skipped = await raise();
       await answer(chatId, skipped.id, "declined");
-      await closePageCard({ browser, chatId, tabHost }, skipped, {
-        checkPassed: true,
-      });
+      await closePassedCheck({ browser, chatId, tabHost }, skipped);
       expect(await outcomeOf(skipped.id)).toMatchObject({
         outcome: { data: { answer: "declined" } },
       });
@@ -1877,13 +1873,13 @@ describe("permissions.answer", () => {
       ];
       const sentBefore = sent.length;
 
-      await closePageCard(pages, second, { pageFinished: true });
+      await closePassedCheck(pages, second);
       await driveAsks(chatId, context().services);
       expect(wokenSince(sentBefore)).toEqual([]);
 
       // Two closed before either is told: the later one wakes.
-      await closePageCard(pages, third, { pageFinished: true });
-      await closePageCard(pages, first, { pageFinished: true });
+      await closePassedCheck(pages, third);
+      await closePassedCheck(pages, first);
       await driveAsks(chatId, context().services);
       expect(wokenSince(sentBefore)).toHaveLength(1);
     });
@@ -1917,7 +1913,7 @@ describe("permissions.answer", () => {
         if (ask?.kind !== "permission") {
           throw new Error("no card was raised");
         }
-        await closePageCard(chat, ask, { checkPassed: true });
+        await closePassedCheck(chat, ask);
         const stage = (await stateOf())?.stage;
         return stage && "outcome" in stage ? stage.outcome : undefined;
       };

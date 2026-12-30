@@ -1,6 +1,6 @@
 # Plan: Chrome extensions in the in-app browser, starting with 1Password
 
-Status: open. Phases 1, 3 and 4 are landed and extensions are on for everyone. What is left of phase 2 is the bridge refusing extension frames and the notice where the sandbox is off. A throwaway spike first proved each link separately, then the in-Studio spike proved them together (see [What the spike proved](#what-the-spike-proved)); since the plan was written the library it rests on went MIT, its author took over Electron's own extension code, and the one bug the spike hit became an upstream issue with a fix pending. [Phases](#phases) lands 1Password first and opens the store after.
+Status: done. All four phases are built and extensions are on for everyone, with two departures: the bridge refuses an extension's own pages but leaves its frames in a site's page reachable, since a password manager's fill menu is one (`cb4da7048d`), and where Chromium's sandbox is off the notice speaks of web pages and nothing says extensions won't work there. 1Password's unlock and fill once connected and a passkey request it passes on have not been checked in a packaged build; those and the other open checks and gaps are in [password-manager-extensions.md](../findings/password-manager-extensions.md#still-to-check).
 
 ## Why
 

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { okAsync } from "neverthrow";
+import { describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
+import { DeviceIdSchema } from "../schemas/device-id";
 import { type LayoutRead, type LayoutTab } from "../schemas/group-layout";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -45,7 +47,7 @@ async function setup(name = "layout-parts") {
   const send = async (given?: LayoutRead) => {
     const createdAt = new Date();
     const messageId = StoreId.newMessageId();
-    const parts = layoutParts({
+    const parts = await layoutParts({
       history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap()
         .messages,
       chatId,
@@ -95,6 +97,24 @@ describe("layoutParts", () => {
       "data-groupLayout",
       ["chatMoved"],
     ]);
+  });
+
+  it("gives the group whole after a layout another computer wrote", async () => {
+    const { chatId, send, sessionId } = await setup("layout-parts-elsewhere");
+    await send(read([CHAT, PAGE], "group_there"));
+    const stored = (
+      await ChatReads.history({ chatId, sessionId })
+    )._unsafeUnwrap().messages;
+    const there = DeviceIdSchema.parse("dev_1APT0P00");
+    const writers = vi
+      .spyOn(ChatReads, "writers")
+      .mockReturnValue(
+        okAsync(new Map(stored.map((message) => [message.id, there]))),
+      );
+    expect(await send(read([CHAT], "group_here"))).toEqual([
+      "data-groupLayout",
+    ]);
+    writers.mockRestore();
   });
 
   it("keeps only the layout in the log, never where other tabs are", async () => {

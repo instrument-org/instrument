@@ -1,6 +1,6 @@
 # Plan: Files searches everything under the folder you're in
 
-Status: open. Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
+Status: done. Built (`59ac819f02`, `cecf807940`): flat results, a Folder column, name and kind matching in the main process, Spotlight for folders macOS guards, and skipped folders named when nothing is found. Checked on macOS, Windows ARM and Linux test machines. Typing speed on a native Windows machine was not measured. Bookmarking a search is left for later.
 
 ## What we want
 

@@ -10,7 +10,9 @@ import { startLiveProcess } from "../../tests/live-process";
 import { createHistoryStore } from "../browser-view/history-store";
 import { registerAppStoredPaths } from "./app-stored-paths";
 import {
+  claimUnplacedMachineDir,
   defaultWorkspacePath,
+  localRecordsLayout,
   machineDirOwnedBy,
   markWorkspaceOpen,
   openElsewhereBy,
@@ -397,6 +399,190 @@ describe("workspace ids", () => {
     expect(
       fs.readFileSync(`${machineDir}.01GONE${path.sep}keys.enc`, "utf8"),
     ).toBe("the gone one's");
+  });
+
+  describe("when a sync service replaces workspace.json with another computer's", () => {
+    const device = "dev_AAAAAAAA";
+    const deviceFile = (devicesDir: string) =>
+      path.join(devicesDir, device, "device.json");
+    const inFolder = () =>
+      deviceFile(workspaceLayout(defaultWorkspacePath(userDataDir)).devicesDir);
+    /** The device's file as one launch wrote it: no two have the same `seenAt`. */
+    const written = (seenAt: string) =>
+      JSON.stringify({ name: "Test computer", platform: "win32", seenAt });
+    const put = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+    };
+
+    /** The default workspace used here as 01HERE, then its id replaced with 01THERE. */
+    function usedThenReplaced() {
+      const machineDir = openDefault(() => "01HERE");
+      fs.writeFileSync(path.join(machineDir, "keys.enc"), "mine");
+      put(
+        path.join(userDataDir, "machine-state.json"),
+        JSON.stringify({ deviceId: device }),
+      );
+      const text = written("2026-01-01T09:00:00.123Z");
+      put(deviceFile(localRecordsLayout(machineDir).devicesDir), text);
+      put(inFolder(), text);
+      const dir = defaultWorkspacePath(userDataDir);
+      writeWorkspaceIdentity(dir, {
+        ...readWorkspaceIdentity(dir),
+        id: "01THERE",
+      });
+      return machineDir;
+    }
+
+    /** Opens the default workspace, and answers what it logged. */
+    function openLogged() {
+      const lines: string[] = [];
+      const { workspace } = resolveWorkspace({ pin: undefined, userDataDir });
+      settleWorkspace({
+        log: (line) => lines.push(line),
+        newId: () => "01COPY",
+        userDataDir,
+        workspace,
+      });
+      return lines;
+    }
+
+    const machineFolders = () =>
+      fs.readdirSync(path.join(userDataDir, "machine")).sort();
+
+    it("keeps the machine folder and gives it the new id, there and back", () => {
+      const machineDir = usedThenReplaced();
+
+      expect(openLogged()).toEqual([
+        "Workspace default: its id changed from 01HERE to 01THERE; kept its machine folder",
+      ]);
+
+      expect(fs.readFileSync(path.join(machineDir, "keys.enc"), "utf8")).toBe(
+        "mine",
+      );
+      expect(readJsonFile(path.join(machineDir, "owner.json"))).toEqual({
+        workspaceId: "01THERE",
+      });
+      expect(readRegistry(userDataDir).workspaces).toMatchObject([
+        { id: "default", workspaceId: "01THERE" },
+      ]);
+      expect(openLogged()).toEqual([]);
+
+      const dir = defaultWorkspacePath(userDataDir);
+      writeWorkspaceIdentity(dir, {
+        ...readWorkspaceIdentity(dir),
+        id: "01HERE",
+      });
+      expect(openLogged()).toHaveLength(1);
+      expect(machineFolders()).toEqual(["default"]);
+    });
+
+    it.each([
+      [
+        "another workspace this install has opened is at the path",
+        () => {
+          put(inFolder(), written("2026-01-01T09:00:00.124Z"));
+        },
+        "the workspace folder's device.json is not the one written here",
+      ],
+      [
+        "this install's file is not in the folder yet",
+        () => {
+          fs.rmSync(path.dirname(inFolder()), { recursive: true });
+        },
+        "could not be read (Error: ENOENT",
+      ],
+      [
+        "the install has a new device id",
+        () => {
+          put(
+            path.join(userDataDir, "machine-state.json"),
+            JSON.stringify({ deviceId: "dev_BBBBBBBB" }),
+          );
+        },
+        "the machine folder has no device.json to compare",
+      ],
+      [
+        "both files are from a build that wrote no time in them",
+        () => {
+          const text = JSON.stringify({ name: "Test computer" });
+          const machineDir = workspaceMachineDirOf(userDataDir, "default");
+          put(deviceFile(localRecordsLayout(machineDir).devicesDir), text);
+          put(inFolder(), text);
+        },
+        "the machine folder has no device.json to compare",
+      ],
+      [
+        "the registry was lost",
+        () => {
+          fs.rmSync(path.join(userDataDir, "workspaces.json"));
+        },
+        "the registry does not have that id for it",
+      ],
+      [
+        "it is a copy of a workspace still where it was",
+        () => {
+          const original = registerWorkspace("original");
+          settleWorkspace({
+            newId: () => "01THERE",
+            userDataDir,
+            workspace: { id: "original", path: original },
+          });
+        },
+        "it is a copy of another workspace on this computer",
+      ],
+    ])("sets the machine folder aside when %s", (_when, change, why) => {
+      const machineDir = usedThenReplaced();
+      change();
+
+      const lines = openLogged();
+
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(
+        "set its machine folder aside as default.01HERE",
+      );
+      expect(lines[0]).toContain(why);
+      expect(fs.readdirSync(machineDir)).toEqual(["owner.json"]);
+      expect(
+        fs.readFileSync(path.join(`${machineDir}.01HERE`, "keys.enc"), "utf8"),
+      ).toBe("mine");
+    });
+
+    it("does not read a file the cloud service keeps by name only", () => {
+      usedThenReplaced();
+      const file = inFolder();
+      const statSync = fs.statSync;
+      vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+      vi.spyOn(fs, "statSync").mockImplementation(((
+        ...args: Parameters<typeof fs.statSync>
+      ) => {
+        const stats = statSync(...args);
+        return args[0] === file ? Object.assign(stats!, { blocks: 0 }) : stats;
+      }) as typeof fs.statSync);
+      const read = vi.spyOn(fs, "readFileSync");
+
+      const lines = openLogged();
+      const readFiles = read.mock.calls.map(([at]) => at);
+      vi.restoreAllMocks();
+
+      expect(lines[0]).toContain("is still in the cloud");
+      expect(readFiles).not.toContain(file);
+    });
+  });
+
+  it("sets aside what an unregistered workspace left when nothing is registered, and says so", () => {
+    const machineDir = openDefault(() => "01GONE");
+    fs.rmSync(path.join(userDataDir, "workspaces.json"));
+    const lines: string[] = [];
+
+    expect(
+      claimUnplacedMachineDir(userDataDir, (line) => lines.push(line)),
+    ).toBe(machineDir);
+
+    expect(fs.readdirSync(machineDir)).toEqual([]);
+    expect(lines).toEqual([
+      "Workspace default: set its machine folder aside as default.01GONE, since no workspace is registered yet",
+    ]);
   });
 
   it("keeps a copied application-data folder's machine data its own", () => {

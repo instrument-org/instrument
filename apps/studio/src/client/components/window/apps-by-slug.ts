@@ -98,9 +98,31 @@ export function useAppsBySlug(): AppsBySlug {
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
-  return new AppsBySlug([
-    ...(apps.data && catalog.data ? [] : keptApps()),
-    ...(catalog.data ?? []).map(
+  return appsBySlugOf(apps.data, catalog.data);
+}
+
+type CatalogMarks =
+  Awaited<
+    ReturnType<typeof rpcClient.apps.live.catalogMarks.call>
+  > extends AsyncIterable<infer Marks>
+    ? Marks
+    : never;
+
+/** The map last built from both answers, which every component reading them shares. */
+let lastBuilt:
+  | undefined
+  | { apps: AppList; bySlug: AppsBySlug; catalog: CatalogMarks };
+
+function appsBySlugOf(
+  apps: AppList | undefined,
+  catalog: CatalogMarks | undefined,
+): AppsBySlug {
+  if (lastBuilt && lastBuilt.apps === apps && lastBuilt.catalog === catalog) {
+    return lastBuilt.bySlug;
+  }
+  const bySlug = new AppsBySlug([
+    ...(apps && catalog ? [] : keptApps()),
+    ...(catalog ?? []).map(
       (entry) =>
         [
           entry.slug,
@@ -112,10 +134,10 @@ export function useAppsBySlug(): AppsBySlug {
           },
         ] as const,
     ),
-    ...(apps.data?.commandLines ?? []).map(
+    ...(apps?.commandLines ?? []).map(
       ({ icon, name, site, slug }) => [slug, { icon, name, site }] as const,
     ),
-    ...(apps.data?.apps ?? []).map(
+    ...(apps?.apps ?? []).map(
       (app, _, all) =>
         [
           app.slug,
@@ -132,6 +154,10 @@ export function useAppsBySlug(): AppsBySlug {
         ] as const,
     ),
   ]);
+  if (apps && catalog) {
+    lastBuilt = { apps, bySlug, catalog };
+  }
+  return bySlug;
 }
 
 /**
@@ -260,6 +286,74 @@ export function isSiteOf(host: string, app: AppOfSlug | undefined) {
     host.endsWith(`.${domain}`) ||
     (app.home !== undefined && host === hostOf(app.home))
   );
+}
+
+type AppAtSite = { app: AppOfSlug; order: number; slug: string };
+
+/** The app `firstAtSite` picks at each domain, and at each web app's host. */
+type AppsBySite = {
+  byDomain: Map<string, AppAtSite>;
+  byHome: Map<string, AppAtSite>;
+};
+
+/** Each map of apps by site, built the first time a host is looked up in it. */
+const bySiteOf = new WeakMap<AppsBySlug, AppsBySite>();
+
+/**
+ * The app a host is a site of (`isSiteOf`), the one with the longest site
+ * where several are, so docs.google.com is Google Docs before it is anything
+ * on google.com, and of those the first in the map. Reads each app's address
+ * once however many hosts are looked up.
+ */
+export function appOfHost(
+  host: string,
+  appsBySlug: AppsBySlug,
+): { app: AppOfSlug; slug: string } | undefined {
+  let bySite = bySiteOf.get(appsBySlug);
+  if (!bySite) {
+    bySite = appsBySite(appsBySlug);
+    bySiteOf.set(appsBySlug, bySite);
+  }
+  const { byDomain, byHome } = bySite;
+  let found = firstAtSite(byHome.get(host), byDomain.get(host));
+  // Each domain the host is under.
+  for (
+    let dot = host.indexOf(".");
+    dot !== -1;
+    dot = host.indexOf(".", dot + 1)
+  ) {
+    found = firstAtSite(found, byDomain.get(host.slice(dot + 1)));
+  }
+  return found;
+}
+
+function appsBySite(appsBySlug: AppsBySlug): AppsBySite {
+  const byDomain = new Map<string, AppAtSite>();
+  const byHome = new Map<string, AppAtSite>();
+  let order = 0;
+  for (const [slug, app] of appsBySlug) {
+    const at = { app, order, slug };
+    order += 1;
+    if (app.local || !app.site) {
+      continue;
+    }
+    const domain = hostOf(app.site);
+    byDomain.set(domain, firstAtSite(byDomain.get(domain), at) ?? at);
+    if (app.home !== undefined) {
+      const home = hostOf(app.home);
+      byHome.set(home, firstAtSite(byHome.get(home), at) ?? at);
+    }
+  }
+  return { byDomain, byHome };
+}
+
+/** Of two apps a host is a site of, the one with the longer site, and with sites as long the earlier in the map. */
+function firstAtSite(a: AppAtSite | undefined, b: AppAtSite | undefined) {
+  if (!a || !b) {
+    return a ?? b;
+  }
+  const longer = (b.app.site?.length ?? 0) - (a.app.site?.length ?? 0);
+  return (longer === 0 ? a.order - b.order : longer) <= 0 ? a : b;
 }
 
 /** A site as its name alone: the host, with the address's machinery left off. */

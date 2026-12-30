@@ -1,6 +1,6 @@
 # Plan: run the transcript scrollbar the full height of the pane
 
-Status: open. Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`. Cosmetic goal with a load-bearing constraint: it must not cost anything in the transcript's follow-bottom behavior, and it must not introduce JS layout measurement. Turn anchoring has landed since this was written and moves where the composer has to go; see "What anchoring costs this plan".
+Status: dropped. Not built: the composer stays a flex sibling below the scroller in `task/chat.tsx`, so the scroller's end is exactly the transcript's. The scroller this plan reasons about has been replaced by the app's own (`components/ui/scroll-owner/`), and a longer scrollbar is not worth risking how the transcript follows a reply. `scrollbar-gutter: stable` landed separately in `be995117c8`.
 
 ---
 

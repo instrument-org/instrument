@@ -1,6 +1,6 @@
 # Plan: chat stream turn-model refactor
 
-Status: open. Proposed, not started. Prompted by the MessageScroller adoption ([landed](anchor-the-submitted-turn.md)), which wants clean per-turn rows. The activity collapsing this once gated shipped separately on the derived group model in `transcript-layout.ts`, so what remains here is debt reduction rather than a blocker for anything. Part of the target shape exists without the refactor: `chat-stream.tsx` already draws each turn as one box in one `MessageScrollerItem` (`e436e37d1`). The pure derive step and the `kind → component` registry are not started.
+Status: superseded. Replaced by [chat-transcript-redesign.md](chat-transcript-redesign.md): `ChatStream` and `transcript-layout.ts` are gone (`e4eced2b1c`), and `turnsOf` (`packages/workspace/src/lib/transcript/turns-of.ts`) is the pure step from messages to turns and rows this plan asked for, drawn by one component per row kind ([transcript.md](../architecture/transcript.md)). The saved `detailLevel` was not built.
 
 ---
 

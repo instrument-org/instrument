@@ -113,6 +113,7 @@ import {
   askToReload,
   createRendererLossRecovery,
 } from "@/electron-main/windows/renderer-loss";
+import { drawOnceInFront } from "@/electron-main/windows/draw-once-in-front";
 import { showWhenReady } from "@/electron-main/windows/show-when-ready";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { isStepsWindow } from "@/electron-main/windows/steps-window";
@@ -1519,6 +1520,7 @@ function createAppWindow(
     );
   if (!early) {
     noteMadeAt(window, bounds ?? remembered.bounds);
+    drawOnceInFront(window);
   }
   const webContentsId = window.webContents.id;
   // Named before it loads: its preload asks for what it kept as it does.

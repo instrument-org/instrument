@@ -1,6 +1,6 @@
 # Plan: what the classic window took with it
 
-Status: open. Open list. Each item says whether it came back, is not coming back, or is still open.
+Status: done. Every piece of the 1.x window has an outcome: rebuilt in the app window, replaced, or not coming back. Several passages describe an earlier state: the Cmd+K menu came back (f7318f03be) and finds chats, projects, apps, files and commands; the legacy migration was removed after 3.1.17, so a 1.x workspace opens empty with its files left alone; topics are now projects; a chat exports as Markdown from its menu; setup and the Getting started project replaced the welcome modal and tutorial; and `studio-drive` can press the window's own shortcuts.
 
 The 1.x window (`MainWindow`, its sidebar, tab bar, command menu and task page) is gone, and the app window is the only one. This is what it did, what became of each piece, and the edge cases its removal surfaced. Items marked **kept** still have their backend: the route or library is in the tree, only the screen went. Items marked **deleted** would be rebuilt from git history.
 

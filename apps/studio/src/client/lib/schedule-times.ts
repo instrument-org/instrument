@@ -17,6 +17,36 @@ import {
 /** How many skipped run times a run names before it counts them instead. */
 const SKIPPED_NAMED = 3;
 
+/** A rule's next runs after `from`, soonest first: `asked` of them, or every one left. */
+type KeptRuns = { asked: number; from: number; runs: readonly number[] };
+
+const keptRuns = new WeakMap<Schedule["rule"], KeptRuns>();
+
+/**
+ * `nextRunTimes`, worked out again only once the first of them has passed,
+ * the clock was set back, or more are asked for. A changed rule is another object, since the
+ * chat list keeps the object of one that did not change. The times are in
+ * the rule's own zone, so the computer's changing moves none of them.
+ */
+export function comingRuns(
+  rule: Schedule["rule"],
+  now: number,
+  count: number,
+): readonly number[] {
+  let kept = keptRuns.get(rule);
+  if (
+    !kept ||
+    count > kept.asked ||
+    now < kept.from ||
+    now >= (kept.runs[0] ?? Infinity)
+  ) {
+    const asked = Math.max(count, kept?.asked ?? 0);
+    kept = { asked, from: now, runs: nextRunTimes(rule, now, asked) };
+    keptRuns.set(rule, kept);
+  }
+  return kept.runs.slice(0, count);
+}
+
 /**
  * Whether a chat's schedule has a run still to come, paused or not. One with
  * none shows as no schedule at all: no clock, no waiting bubble, no row.
@@ -25,9 +55,7 @@ export function hasRunLeft(
   schedule: Schedule | undefined,
   now: number,
 ): schedule is Schedule {
-  return (
-    schedule !== undefined && nextRunTimes(schedule.rule, now, 1).length > 0
-  );
+  return schedule !== undefined && comingRuns(schedule.rule, now, 1).length > 0;
 }
 
 /**

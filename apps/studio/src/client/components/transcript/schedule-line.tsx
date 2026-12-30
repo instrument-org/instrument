@@ -10,12 +10,11 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useNow } from "@/client/hooks/use-now";
-import { waitingCaption } from "@/client/lib/schedule-times";
+import { comingRuns, waitingCaption } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
 import { clockTime, dayWords } from "@/shared/run-time-words";
 import {
   type ChatId,
-  nextRunTimes,
   runTitle,
   scheduleWords,
 } from "@instrument-org/workspace/client";
@@ -77,7 +76,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   );
   const putInBox = useSetAtom(appendToPromptAtom);
   const computer = useOtherComputer(schedule?.runsOn);
-  const runs = schedule ? nextRunTimes(schedule.rule, now, RUNS_LISTED) : [];
+  const runs = schedule ? comingRuns(schedule.rule, now, RUNS_LISTED) : [];
   const next = runs[0];
   if (!schedule || next === undefined) {
     return null;

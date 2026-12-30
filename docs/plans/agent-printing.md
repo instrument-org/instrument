@@ -1,6 +1,6 @@
 # Plan: the agent prints for the person
 
-Status: open. Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t print, Options…) and the agent hears what printed. A choice between versions on the card is still to build. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+Status: open. Built and shipped, on macOS since 3.0.6 and on Windows since 3.0.7: the `printers` commands, the preview and the print card. Left: Options… opens the system dialog without the card's printer, copies, sides or paper (only the prepared PDF is handed over), and checks on real printers of Options… and Cancel Printing on both systems, of a PDF on Windows, and of where a printer that honors no scaling puts a page smaller than the paper. Not built and not planned: a choice between versions on the card, Linux, and printing Office or Markdown files, which is separate work.
 
 ## What this is for
 

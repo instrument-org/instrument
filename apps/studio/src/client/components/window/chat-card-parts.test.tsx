@@ -1,5 +1,5 @@
 import { StoreId } from "@instrument-org/workspace/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { type AppOfSlug, AppsBySlug } from "./apps-by-slug";
 import {
@@ -110,6 +110,25 @@ describe("cardLinksOf", () => {
       linksOf([link("https://youtube.com/watch?v=1")], [], ["youtube"]),
     ).toHaveLength(1);
   });
+});
+
+it("reads each app's address once however many links and sites it places", () => {
+  const readsFor = (count: number) => {
+    const hosts = Array.from({ length: count }, (_, at) => `site${at}.example`);
+    const reads = vi.spyOn(URL, "canParse");
+    cardLinksOf({
+      apps: [],
+      // A map of its own, as the app list changing makes.
+      appsBySlug: new AppsBySlug(appsBySlug),
+      links: hosts.map((host) => link(`https://${host}/menu`)),
+      sites: hosts,
+    });
+    const { length } = reads.mock.calls;
+    reads.mockRestore();
+    return length;
+  };
+  expect(readsFor(1)).toBe(appsBySlug.size);
+  expect(readsFor(20)).toBe(appsBySlug.size);
 });
 
 describe("cardWebsitesOf", () => {

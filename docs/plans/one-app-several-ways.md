@@ -1,6 +1,6 @@
 # Plan: one app with every way in
 
-Status: open. Built: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, a key can go to a second address of its service, the directory lists APIs beside servers, and the app's page and cards show each way. Left: the directory's `api` for more services.
+Status: done. Built (`84af3dc7f5`, `b7f266e9c8`, `1c9730c4aa`, `b95563535f`): an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, a key can go to a second address of its service, and the app's page and cards show each way. Asana, Figma, GitHub, Todoist and Typeform have an `api` in the directory; how to write one for another service whose tools lack a common job is in [how the directory decides what to list](../architecture/app-directory-listing.md#how-a-row-is-written). The runs below predate the final wording of the offers and refusals (`697645e1b7`).
 
 Where an app is one type (a server's tools, an API, a site, a command), every request is held to the type it was set up on. A service whose tools leave something out is then either worked on its site, or set up a second time as a second app, and nothing says its API is there. Where a key goes to one address, a service that takes files at another (`uploads.github.com`) can't be sent one.
 

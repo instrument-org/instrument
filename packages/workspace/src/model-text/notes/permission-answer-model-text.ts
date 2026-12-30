@@ -2,7 +2,6 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { adminAnswerText } from "./admin-command-model-text";
-import { SKIP_SIGN_IN_OFFERS } from "./sign-in-offers-model-text";
 import { systemNote } from "./system-note";
 import { LOCATION_COMMAND } from "../commands/location-command";
 import { WAIT_CARD_WORDS } from "../../lib/screen-words";
@@ -51,7 +50,6 @@ function pageAnswer({
   checkPassed,
   closed,
   page,
-  pageFinished,
   target,
 }: SessionMessageDataPart.PermissionAnswerDataPart): string {
   const shown = page
@@ -67,9 +65,6 @@ function pageAnswer({
     : "Look at the page before going on";
   if (answer === "declined") {
     return `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it.`;
-  }
-  if (pageFinished) {
-    return `The page in tab ${target} looks like the user has finished what you waited on them for, so the card closed by itself; they pressed nothing.${now} ${look}, and wait on them there again if something is still theirs to do. ${SKIP_SIGN_IN_OFFERS}`;
   }
   return checkPassed
     ? `The human check in tab ${target} is gone, so the card closed by itself.${now} ${look}.`

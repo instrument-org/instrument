@@ -28,7 +28,7 @@ const target = path.resolve(
 writeFileSync(
   target,
   generatedRecordingModule(
-    recordAgentBrowserOutput(agentBrowserPath(), version),
+    await recordAgentBrowserOutput(agentBrowserPath(), version),
   ),
 );
 process.stdout.write(`Wrote agent-browser ${version}'s output to ${target}\n`);

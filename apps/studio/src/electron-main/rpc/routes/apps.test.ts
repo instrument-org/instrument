@@ -7,9 +7,6 @@ import {
   wayOfApp,
 } from "@instrument-org/workspace/apps";
 
-import { ChatIdSchema } from "@instrument-org/workspace/schemas";
-import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
-
 import { type InitialRPCContext } from "../context";
 
 import { apps } from "./apps";
@@ -28,7 +25,6 @@ const mocks = vi.hoisted(() => ({
     ): null | { close: () => void } => null,
   ),
   signedInOnSite: vi.fn(() => Promise.resolve()),
-  siteSignInFinished: vi.fn(() => Promise.resolve(false)),
   /** Whether the workspace has started, which `hostClient` needs. */
   started: true,
 }));
@@ -101,10 +97,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", async (importOriginal) => {
         );
       },
     },
-    apps: {
-      signedInOnSite: mocks.signedInOnSite,
-      siteSignInFinished: mocks.siteSignInFinished,
-    },
+    apps: { signedInOnSite: mocks.signedInOnSite },
   };
   return {
     ...(await importOriginal<object>()),
@@ -185,55 +178,6 @@ describe("markWebSignedIn", () => {
       cookieSites: [{ cookies: 7, site: "x.com" }],
       slug: "grok",
     });
-  });
-
-  it.each([true, false])(
-    "connects an app a chat asked for only once its page looks signed in (%s)",
-    async (isFinished) => {
-      await writeApp("Grok", "grok", { type: "web", url: "https://grok.com" });
-      mocks.siteSignInFinished.mockResolvedValueOnce(isFinished);
-      const chatId = ChatIdSchema.parse("2026-12-29-grok");
-
-      await call(
-        apps.startWebSignIn,
-        { chatId, loadsSignIn: true, slug: "grok", tab: "tab-1" },
-        options,
-      );
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(mocks.siteSignInFinished).toHaveBeenCalledWith({
-        chatId,
-        slug: "grok",
-        tab: "tab-1",
-      });
-      expect(mocks.signedInOnSite.mock.calls).toEqual(
-        isFinished
-          ? [[{ cookieSites: [], looksSignedIn: true, slug: "grok" }]]
-          : [],
-      );
-    },
-  );
-
-  it("watches again in the next run when the workspace's process ends under the watch", async () => {
-    await writeApp("Grok", "grok", { type: "web", url: "https://grok.com" });
-    mocks.siteSignInFinished
-      .mockRejectedValueOnce(new LinkClosedError())
-      .mockResolvedValueOnce(true);
-
-    await call(
-      apps.startWebSignIn,
-      {
-        chatId: ChatIdSchema.parse("2026-12-29-grok"),
-        loadsSignIn: true,
-        slug: "grok",
-        tab: "tab-1",
-      },
-      options,
-    );
-    await new Promise((resolve) => setImmediate(resolve));
-
-    expect(mocks.signedInOnSite).toHaveBeenCalledOnce();
-    expect(mocks.captureServerException).not.toHaveBeenCalled();
   });
 
   it("reads no cookies for an app that connects directly", async () => {

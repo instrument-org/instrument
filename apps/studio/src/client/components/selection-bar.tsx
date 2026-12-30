@@ -12,14 +12,18 @@ export const SELECTION_BAR_ROOM = 88;
  * What a list's checked rows can do, floating at the foot of the list while
  * any are checked (`useCheckboxRange`), in reach however far down the
  * checking went: how many, Clear, and the one thing to do to them, which
- * stays off while it runs. `className` places it: sticky in a page that
- * scrolls whole, absolute over a pane that scrolls its rows.
+ * stays off while it runs. What draws it places it at the foot of the pane
+ * its list scrolls in, so it is where it was whatever the list's length: a
+ * page of Settings in its foot (`SettingsPageFoot`), a pane that scrolls its
+ * rows with `className` ("absolute inset-x-0").
  */
 export function SelectionBar({
   action,
   className,
   count,
+  detail,
   isActing,
+  label,
   onAct,
   onClear,
 }: {
@@ -27,6 +31,10 @@ export function SelectionBar({
   action: string;
   className?: string;
   count: number;
+  /** What the checked rows come to, after the label: “2.54 GB”. Left out where the bar has no room for it. */
+  detail?: string;
+  /** What is checked, where the rows stand for something else: “Files from 3 chats”. “3 selected” without it. */
+  label?: string;
   isActing: boolean;
   onAct: () => void;
   onClear: () => void;
@@ -39,8 +47,13 @@ export function SelectionBar({
       )}
     >
       <div className="pointer-events-auto flex h-12 items-center gap-1.5 rounded-xl bg-card pr-2 pl-4 text-sm shadow-float-md">
-        <span className="font-medium tabular-nums">
-          {`${count.toLocaleString(displayLocale)} selected`}
+        {/* One line: the detail wraps under it, out of view, where the pane
+            is too narrow for both. */}
+        <span className="flex h-5 flex-wrap gap-x-1 overflow-hidden font-medium whitespace-nowrap tabular-nums">
+          <span>
+            {label ?? `${count.toLocaleString(displayLocale)} selected`}
+          </span>
+          {detail === undefined ? null : <span>· {detail}</span>}
         </span>
         <span aria-hidden className="mx-2 h-5 w-px bg-foreground/10" />
         <Button onClick={onClear} size="sm" variant="ghost-muted">

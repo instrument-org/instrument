@@ -96,6 +96,7 @@ Seen on the Linux test host (Ubuntu 26.04, arm64, no Chrome installed) with 1Pas
 ## Still to check
 
 - With an account: field fill, save after submit and the popup's generator, for Bitwarden, LastPass, Dashlane, Zoho Vault, Norton, RoboForm, NordPass and Proton Pass.
+- 1Password in a packaged build, signed in: unlock through the desktop app, field fill from the inline menu, and a site with a passkey in 1Password. Every page gets `Permissions-Policy: publickey-credentials-get=()`, so a passkey request 1Password hands on to the browser is refused.
 - KeePassXC filling on a build carrying the sender fix.
 - Bitwarden's optional unlock through its desktop app.
 - On Windows: 1Password past its sign-in screen (Add Browser needs an account), a computer without Chrome, and every extension but 1Password. iCloud Passwords talks to iCloud for Windows there.

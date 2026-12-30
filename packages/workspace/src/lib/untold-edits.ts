@@ -9,6 +9,8 @@ type EditedMessage = SessionMessageDataPart.EditedMessage;
 export interface UntoldEdits {
   /** Message cards edited in place, each as it now reads. */
   cards: EditedMessage[];
+  /** Cards a button press already took as they now read, however far back the press is. */
+  taken: EditedMessage["card"][];
   /** Checklist items ticked or unticked, each as it now stands. */
   ticks: SessionMessageDataPart.ChecklistTicksDataPart["items"];
 }
@@ -40,6 +42,7 @@ export function untoldEdits({
   ticks: readonly FoldedTick[];
 }): UntoldEdits {
   const told = new Map<string, string>();
+  const pressed = new Map<string, string>();
   for (const message of messages) {
     for (const part of message.parts) {
       const cards =
@@ -52,12 +55,20 @@ export function untoldEdits({
               : [];
       for (const each of cards) {
         told.set(cardKey(each.card), wordsOf(each));
+        if (part.type !== "data-viewContext") {
+          pressed.set(cardKey(each.card), wordsOf(each));
+        }
       }
     }
   }
   return {
     cards: cardEdits.filter(
       (edited) => told.get(cardKey(edited.card)) !== wordsOf(edited),
+    ),
+    taken: cardEdits.flatMap((edited) =>
+      pressed.get(cardKey(edited.card)) === wordsOf(edited)
+        ? [edited.card]
+        : [],
     ),
     ticks: checklistTicksSinceTold({ messages, ticks })?.items ?? [],
   };

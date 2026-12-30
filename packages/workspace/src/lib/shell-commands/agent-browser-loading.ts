@@ -27,22 +27,23 @@ export const DOCUMENT_WAIT_ARGS = [
 ];
 
 /**
- * Run after an action, to give the page a moment before the next command is
- * sent.
+ * How long the page is given after an action, before the next command is sent.
  *
  * A form submits in a task of its own after the click that caused it, so for
  * a few milliseconds after the click returns no navigation has started and a
  * command sent then reads the page being left. A moment later the navigation
  * is under way, and the browser holds the next command for it.
  *
- * The CLI waits this out itself and runs nothing in the page. A script would
- * be held by a dialog the action opened, and the CLI takes one command at a
- * time, so the `dialog accept` that follows would wait behind it.
+ * A page can also ask for what it shows next a moment after the click, from a
+ * timer or once it has drawn, and a read is held only for a request that has
+ * started. In the app, reads after this pause caught every request a page
+ * started within 100 ms of the click; after 20 ms, only those within 75.
+ *
+ * Nothing runs in the page for it. A script would be held by a dialog the
+ * action opened, and agent-browser takes one command at a time, so the
+ * `dialog accept` that follows would wait behind it.
  */
-export const AFTER_ACTION_PAUSE_ARGS = ["wait", "20"];
-
-/** How long the pause may take, for the CLI to start and report. */
-export const AFTER_ACTION_PAUSE_TIMEOUT_MS = 1000;
+export const AFTER_ACTION_PAUSE_MS = 50;
 
 /**
  * Commands that find an element, read the page, or put input into it, by the

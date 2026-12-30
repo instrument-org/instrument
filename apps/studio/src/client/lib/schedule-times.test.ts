@@ -1,8 +1,18 @@
+import { nextRunTimes } from "@instrument-org/workspace/client";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { runTimeWords } from "@/shared/run-time-words";
 
-import { runCaption, shortRunTime, waitingCaption } from "./schedule-times";
+import {
+  comingRuns,
+  runCaption,
+  shortRunTime,
+  waitingCaption,
+} from "./schedule-times";
+
+// Electron's V8 has Temporal; the Node that runs the tests has none.
+if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
 
 /** Monday, Dec 7, 2026, at a time of day on this computer. */
 const dec7 = (hour: number, minute = 0) =>
@@ -31,6 +41,28 @@ describe("runTimeWords", () => {
       `"Mon, 14 Dec at 15:00"`,
     );
   });
+});
+
+it("moves on to the run after as each passes, and back with the clock", () => {
+  const rule = {
+    recurrenceRules: [{ count: 3, frequency: "daily" as const }],
+    start: "2026-12-08T08:00:00",
+    timeZone: "UTC",
+  };
+  const at = (date: number, hour: number) => Date.UTC(2026, 11, date, hour);
+  // The first again last: the clock set back from after the last run.
+  for (const [clock, count] of [
+    [at(7, 10), 1],
+    [at(7, 11), 2],
+    [at(8, 8), 2],
+    [at(9, 9), 2],
+    [at(11, 9), 2],
+    [at(7, 10), 2],
+  ] as const) {
+    expect(comingRuns(rule, clock, count)).toEqual(
+      nextRunTimes(rule, clock, count),
+    );
+  }
 });
 
 describe("shortRunTime", () => {

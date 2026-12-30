@@ -1,6 +1,6 @@
 # Plan: put Instrument in winget with the first stable release
 
-Status: open. The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contributor agreement accepted for Old Habit Software, LLC; it waits on a moderator. Once it merges, step 5 sets the token and a hand run of the workflow submits the newest stable release. Until then every stable release submits nothing.
+Status: open. Steps 1 to 4 are done: OldHabit.Instrument 3.1.5 merged into winget-pkgs on 2026-12-30 (microsoft/winget-pkgs#500292). Left: set the `WINGET_TOKEN` secret and run `winget.yml` by hand with the newest stable tag (step 5), then check that the next stable release opens its own pull request (step 6). Until the secret is set, stable releases submit nothing and winget offers 3.1.5.
 
 People on Windows can then install with `winget install OldHabit.Instrument`, the route Windows users reach for when SmartScreen warns about a new download. How the automation works, and the full steps, are in [releasing.md](../architecture/releasing.md#winget).
 

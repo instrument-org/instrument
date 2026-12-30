@@ -1,6 +1,6 @@
 # Background shell processes
 
-Status: open. Active. The workspace half works end to end and is covered by tests, the agent is told what it left running, and the user sees it in the task header (`task-background-processes.tsx`) and on the call that started it; [background-processes.md](../architecture/background-processes.md) is the evergreen description. Still open: the live log a promoted command writes is not shown in the card, and the two-hour cap fires unannounced (see [What the user and the agent are told](#what-the-user-and-the-agent-are-told)). No subagent tool: in 2.0 the chat delegates through `instrument task` to separate tasks instead, and the unused `spawnAgent` plumbing the Subagents section below describes is gone.
+Status: done. Built, and described as it stands in [background-processes.md](../architecture/background-processes.md). What still runs shows as one line at the chat's end ([chat-end-running-line.md](chat-end-running-line.md)) and on the command's card, in place of the task header this plan describes, and a command that ends on its own, the two-hour cap included, wakes the agent (`lib/chat/job-wake.ts`). Not built: a live log in the card, a warning before the cap, and a sign on a chat whose tab is not open. No subagent tool: a chat delegates through `instrument task`.
 
 ## Problem
 

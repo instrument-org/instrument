@@ -5,13 +5,19 @@
  * test fails until it has been run again after moving to a new release.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
+import { AGENT_BROWSER_SOCKET_DIR } from "../agent-browser";
+import { askDaemon } from "../agent-browser-socket";
 import { removeEntrySync } from "../move-entry";
+import { daemonRequest } from "./agent-browser-daemon";
+import { FOLLOW_UP_SNAPSHOT_ARGS } from "./agent-browser-follow-up";
 
 /** A page with every kind of select and listbox the fold decides about. */
 const SNAPSHOT_PAGE = `<!doctype html>
@@ -89,8 +95,60 @@ const FILE_COMMANDS = [
 
 export type FileCommand = (typeof FILE_COMMANDS)[number];
 
+/** A page whose buttons each change what a snapshot after them reports. */
+const DAEMON_PAGE = `<!doctype html>
+<title>Shop</title>
+<h1>Shop</h1>
+<button id="add" onclick="add()">Add</button>
+<button id="rename" onclick="rename()">Rename</button>
+<button id="offer" onclick="setTimeout(offer, 150)">Offer tools</button>
+<button id="withdraw" onclick="setTimeout(() => offered.abort(), 150)">Withdraw tools</button>
+<label>Name <input id="name" value="none"></label>
+<ul id="list">${Array.from({ length: 30 }, (_, index) => `<li><a href="#${index}">Item ${index}</a></li>`).join("")}</ul>
+<script>
+  let added = 0;
+  const offered = new AbortController();
+  function add() {
+    const button = document.createElement("button");
+    button.textContent = "New \\u202E " + ++added;
+    list.before(button);
+    list.children[3].remove();
+    document.querySelector("#add").textContent = "Add " + added;
+    document.querySelector("#name").value = "line " + added;
+  }
+  function rename() {
+    document.querySelector("#rename").textContent = "Renamed";
+    document.querySelector("#withdraw").textContent = "Withdraw both tools";
+  }
+  function offer() {
+    for (const name of ["search", "buy"]) {
+      document.modelContext.registerTool(
+        { name, description: "Find\\n things \\u200B now", inputSchema: { type: "object" }, execute: async () => "ok" },
+        { signal: offered.signal },
+      );
+    }
+  }
+</script>`;
+
+/** What is pressed ahead of each snapshot: nothing for a full one and one of nothing changed, then changes side by side and apart, and tools offered and withdrawn. */
+const DAEMON_STEPS = [
+  undefined,
+  undefined,
+  "#add",
+  "#rename",
+  "#offer",
+  "#withdraw",
+];
+
+/** What the CLI prints for a snapshot, and what the daemon answers for the same one. */
+interface DaemonSnapshot {
+  answer: string;
+  printed: string;
+}
+
 interface CliRecording {
   commandHelp: Record<FileCommand, string>;
+  daemonSnapshots: DaemonSnapshot[];
   help: string;
   multiLineSnapshot: string;
   selectedValue: string;
@@ -99,10 +157,11 @@ interface CliRecording {
 }
 
 /** Runs the CLI at `binary` against `SNAPSHOT_PAGE` and its help, and closes the browser it opened. */
-export function recordAgentBrowserOutput(
+export async function recordAgentBrowserOutput(
   binary: string,
   version: string,
-): CliRecording {
+): Promise<CliRecording> {
+  const daemonSnapshots = await recordDaemonSnapshots(binary);
   const read = (args: string[]) =>
     execFileSync(binary, args, { encoding: "utf8", timeout: 30_000 });
   const help = read(["--help"]);
@@ -133,6 +192,7 @@ export function recordAgentBrowserOutput(
     const multiLineSnapshot = run("snapshot", "-i").trimEnd();
     return {
       commandHelp,
+      daemonSnapshots,
       help,
       multiLineSnapshot,
       selectedValue,
@@ -149,6 +209,88 @@ export function recordAgentBrowserOutput(
   }
 }
 
+/**
+ * The same snapshots taken twice, of the same page in two sessions, since the
+ * second one asked for in a session is told against the first: by the CLI in
+ * one, and over the daemon's socket in the other.
+ */
+async function recordDaemonSnapshots(
+  binary: string,
+): Promise<DaemonSnapshot[]> {
+  const server = http.createServer((_request, response) => {
+    response
+      .writeHead(200, { "content-type": "text/html; charset=utf-8" })
+      .end(DAEMON_PAGE);
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The page's server has no port");
+  }
+  const site = `127.0.0.1:${String(address.port)}`;
+  const printing = `record-printed-${process.pid}`;
+  const answering = `record-answered-${process.pid}`;
+  const run = async (session: string, ...args: readonly string[]) => {
+    const { stdout } = await promisify(execFile)(
+      binary,
+      ["--session", session, ...args],
+      {
+        env: {
+          ...process.env,
+          AGENT_BROWSER_IDLE_TIMEOUT_MS: "60000",
+          AGENT_BROWSER_SOCKET_DIR,
+        },
+        timeout: 30_000,
+      },
+    );
+    return stdout;
+  };
+  // What differs between two sessions, or from one recording to the next.
+  const settled = (text: string) =>
+    text
+      .replaceAll(site, "shop.example")
+      .replaceAll(/\b[0-9A-F]{32}\b/g, "FRAME")
+      .replaceAll(/nonce=\S+/g, "nonce=NONCE");
+  try {
+    for (const session of [printing, answering]) {
+      await run(session, "open", `http://${site}/`);
+    }
+    const snapshots: DaemonSnapshot[] = [];
+    for (const press of DAEMON_STEPS) {
+      if (press !== undefined) {
+        for (const session of [printing, answering]) {
+          await run(session, "click", press);
+        }
+        // Past the page's own wait to offer or withdraw its tools.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      const printed = await run(printing, ...FOLLOW_UP_SNAPSHOT_ARGS);
+      const answer = await askDaemon({
+        request: daemonRequest(FOLLOW_UP_SNAPSHOT_ARGS) ?? {},
+        sessionName: answering,
+        signal: undefined,
+      });
+      if (!answer) {
+        throw new Error("agent-browser's daemon did not answer on its socket");
+      }
+      const { data } = JSON.parse(answer) as { data: { lifecycle?: unknown } }; // The daemon's reply, recorded whole but for this.
+      delete data.lifecycle;
+      snapshots.push({
+        answer: settled(JSON.stringify(data)),
+        printed: settled(printed),
+      });
+    }
+    return snapshots;
+  } finally {
+    for (const session of [printing, answering]) {
+      await run(session, "close").catch(() => undefined);
+    }
+    server.close();
+  }
+}
+
 /** The generated module's text for a recording. */
 export function generatedRecordingModule(recording: CliRecording): string {
   return [
@@ -160,6 +302,8 @@ export function generatedRecordingModule(recording: CliRecording): string {
     `export const AGENT_BROWSER_HELP = ${JSON.stringify(recording.help)};`,
     "",
     `export const AGENT_BROWSER_COMMAND_HELP = ${JSON.stringify(recording.commandHelp, null, 2)};`,
+    "",
+    `export const AGENT_BROWSER_DAEMON_SNAPSHOTS = ${JSON.stringify(recording.daemonSnapshots, null, 2)};`,
     "",
     `export const AGENT_BROWSER_SNAPSHOT = ${JSON.stringify(recording.snapshot)};`,
     "",

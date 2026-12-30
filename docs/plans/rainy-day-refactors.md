@@ -1,6 +1,6 @@
 # Plan: rainy-day refactors
 
-Status: open. A running list; nothing on it is started. Take an entry only while main is merged up and few branches are open, since each one touches many files that other work is changing.
+Status: open. A running list, to be taken only while main is merged up and few branches are open, since each entry touches many files that other work is changing. The file URL `version` entry landed (`c44e43007e`). `useLatest` (`e906d0b660`) and an error-level `set-state-in-effect` rule (`41d5b0869d`) cover part of the effects entry; the rest of it and platform-only copy are not started.
 
 Each entry is code that works today and would read better, or be harder to get wrong, in another shape. None fixes a bug anyone has seen; a bug found in one of these places is fixed on its own, at once. Add an entry when a review or an audit finds such a shape across many files, with the count and how to find the sites again. Remove an entry when it lands, citing the commit in that change.
 
@@ -16,5 +16,13 @@ An audit of the Studio renderer's 523 `useEffect` and `useLayoutEffect` calls fo
 
 ## Lint and types
 
-- **A required `version` on file URLs**: `computer-file-url.ts` takes `version?`, and about half its callers pass none, so whether a picture can go stale is decided by omission. Make the argument required, with a value that says a copy never changes.
 - **Platform-only copy**: about 25 `studio/no-os-words` exceptions each say the text shows on one system, which nothing checks. A component or helper that renders text only on that system would replace the exceptions with a check.
+
+## Left from the chat rework
+
+[Structure after the chat rework](structure-after-the-chat-rework.md) has the reasoning for each.
+
+- **`FileSystem`** is still one component of about 2,000 lines in `extend/file-system.tsx`: its rename and gesture handling would go in one hook.
+- **Following the transcript** is worked out inside `task/chat.tsx`, with `SentPrompt` beside it, where the shared `Transcript` could own both.
+- **Joining a running turn** keeps two lists of the same messages, `queuedMessages` in `machines/session.ts` and `steeringMessages` in `machines/agent.ts`, reconciled when the agent takes one. One queue would hold each message with whether it is saved.
+- **The release channel** is worked out in both `lib/update.ts` and `lib/notices.ts` in Studio's main process, and they differ: with none chosen, a beta build asks for beta notices and reads `latest` for updates. One function would answer both.

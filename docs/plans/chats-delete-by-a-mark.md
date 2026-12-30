@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open. Steps 1 to 4 are built: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every computer. Steps 5 and 6 are not built.
+Status: open. Steps 1 to 4 are built and shipped in 3.1.19, and the iPhone app writes and reads the same records: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every computer. Tried on two Macs over iCloud Drive: delete, Undo, delete on both at once, and delete while the other works all held. Not tried: a reply on a computer that is offline, and a removal on Windows with a file of the chat held open. Steps 5 and 6 are not built. Until step 5 is, a build of 3.1.18 or earlier that deletes a chat can lose a message it had not seen from a newer one; removing the trash moves waits until those builds are out of use.
 
 Delete means gone. The chat, its tabs and its bookmarks go as the menu item is pressed, a toast offers Undo for as long as it is up, and then the chat is deleted from this computer, from the workspace folder and from every other computer. Nothing of it waits in the app, and there is no list of deleted chats. Keeping a chat out of the way is what Archive is for.
 

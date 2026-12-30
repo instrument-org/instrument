@@ -286,7 +286,7 @@ describe("a chat deleted here", () => {
       Array.from({ length: 30 }, (_, at) => ({
         at,
         id: `${word}${at.toString()}`,
-        text: `${word} number ${at.toString()}`,
+        markdown: `${word} number ${at.toString()}`,
       }));
     indexMessages(other, said("plums"));
     indexMessages(chat, said("zanzibarquux"));

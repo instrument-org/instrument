@@ -1,6 +1,6 @@
 # Letting a task look at what it made
 
-Status: open. Proposed, 2026-09-07. Nothing built (checked 2026-10-29: no `render` command, and `read_file` returns no preview for an SVG). Since it was written, a task's `show` command was removed (`90418ed30`; the conversation's `tab` command is how a file reaches the screen) and a task no longer has an `output/` folder (`c3c8df767`), so the examples below use `work/`. Written up because the measurement that motivates it is unusually clean and will go stale otherwise.
+Status: superseded. No `render` command was built. `office render` writes a PDF and a picture of each page for Word, PowerPoint and Excel files (`fddafd5474`), a bash call that takes an `agent-browser screenshot` returns the picture in its result (`72ca38e4ea`), and `read_file` shows PDF pages as pictures. SVG is not covered: `read_file` returns only its source, and nothing tells the agent to open a drawing in the browser and look. That stays open in [the finding](../findings/a-task-cannot-look-at-what-it-drew.md).
 
 ## Why
 

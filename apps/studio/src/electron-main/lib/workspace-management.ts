@@ -25,6 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { flushStoreWrites } from "../stores/store";
+import { logger } from "./electron-logger";
 
 /**
  * Listing, creating, and removing workspaces, for developer settings. Plain file
@@ -113,6 +114,9 @@ export function createWorkspace({
   });
   // Outside the registry's lock, which settling the id takes.
   const machineDir = settleWorkspace({
+    log: (message) => {
+      logger.info(message);
+    },
     userDataDir,
     workspace: { id, path: dir },
   });

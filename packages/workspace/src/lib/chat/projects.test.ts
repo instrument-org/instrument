@@ -2,6 +2,7 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   afterEach,
   beforeEach,
@@ -506,6 +507,28 @@ describe("updateProject", () => {
 
     expect(noted).toEqual([move]);
     expect(readMovesAhead(machineDir, [])).toEqual([]);
+  });
+
+  it("waits for a program with a file open in the folder to let it be renamed", async () => {
+    const made = await createProject({ name: "Trips" });
+    // The tests refuse to rename a folder over an open database everywhere,
+    // as Windows does over any open file.
+    const holder = new DatabaseSync(
+      path.join(projectsDir(), "Trips", "held.db"),
+    );
+    const rename = fsSync.promises.rename;
+    vi.spyOn(fsSync.promises, "rename").mockImplementation(async (from, to) => {
+      try {
+        await rename(from, to);
+      } catch (error) {
+        holder.close();
+        throw error;
+      }
+    });
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(await fs.readdir(projectsDir())).toEqual(["Travel"]);
   });
 
   it("notes no rename of a folder that could not be renamed", async () => {

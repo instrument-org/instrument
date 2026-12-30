@@ -50,6 +50,10 @@ A selection in the transcript and the Copy button under a reply both write HTML 
 
 A swatch opens a card with the color large and its value as hex, RGB, HSL and OKLCH, each copied by a click; the conversions and the contrast math are in [css-color.ts](../../apps/studio/src/client/lib/css-color.ts). A palette's pairs show the WCAG 2 ratio the app works out, floored to two decimals so no pair shows as passing a threshold it misses, and its grade: AAA, AA, AA Large (3:1 to 4.5:1, enough only for large text) or Fails. The agent is told to leave the ratio to the app, since models' contrast arithmetic is unreliable.
 
+## Links in a message
+
+A message card draws a Markdown link to a web page as a link ([message-links.ts](../../packages/workspace/src/lib/message-links.ts)); the rest of its body is plain text. Copy writes HTML whose links stay links beside plain text with each address written out, `the menu (https://…)`. A prompt copies as the Markdown it is. A text, or a message for an app that can't put a link behind a word (X, LinkedIn, WhatsApp), is read by `parseMessage` with its addresses written out, so the card, Copy and the send all have the same words. Edit shows the body as written.
+
 ## Edits on a message
 
 An agent editing text writes only the new version in a `message` block. The card finds what it replaced ([message-edits.ts](../../apps/studio/src/client/components/reply-blocks/message-edits.ts)): the person's messages and earlier message blocks in the chat, from `MessageEditSourcesContext`, newest first, so a second pass compares with the draft before it. A candidate counts when enough of the new words match it in order and some sit in runs of three or more shared words; a reply to a pasted email shares almost no such runs. Once the block is closed, the card gets Original · Revised. Revised is the clean text, its new words tinted until Hide Changes is picked from its ⋯, each telling what it replaced while pointed at; Original copies the original.

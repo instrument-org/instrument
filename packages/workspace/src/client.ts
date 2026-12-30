@@ -207,6 +207,11 @@ export type { Memory } from "./lib/memory/store";
 export { parseFilesBlock } from "./lib/parse-files-block";
 export { isTimelineEntry, parseTimeline } from "./lib/parse-timeline";
 export {
+  MESSAGE_LINK,
+  messageStretches,
+  withAddressesWrittenOut,
+} from "./lib/message-links";
+export {
   MESSAGE_FENCE,
   type MessageDraft,
   type MessageKind,

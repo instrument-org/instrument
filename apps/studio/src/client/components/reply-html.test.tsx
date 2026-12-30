@@ -94,3 +94,10 @@ test("reads HTML, math, alerts and checklists as the chat does", async () => {
     <ul><li>☑ done</li><li>☐ not yet</li></ul>"
   `);
 });
+
+test("keeps a link in a message a link", async () => {
+  const html = await copied(
+    "```message\nmessage: email\n\nSee [the menu](https://example.com/menu).\n```",
+  );
+  expect(html).toContain('<a href="https://example.com/menu">the menu</a>');
+});

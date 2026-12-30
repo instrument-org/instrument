@@ -93,7 +93,7 @@ importers:
     devDependencies:
       '@instrument-org/agent-hooks':
         specifier: github:instrument-org/agent-hooks
-        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/7936ea715d1373eacfe4295fc9637c810c5e0b23
+        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/81c4142032988db7633566b2dfa1f56795bf979b
       '@instrument-org/typescript-config':
         specifier: workspace:*
         version: link:packages/typescript-config
@@ -2240,9 +2240,9 @@ packages:
       '@types/node':
         optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/7936ea715d1373eacfe4295fc9637c810c5e0b23':
-    resolution: {gitHosted: true, integrity: sha512-6pNdFPaNcrmAxgn3j85O0nbaVF8PVcO30rBRdryJVw023VklNDXHxlyMoL9K4WDkHISd8MqT1Tch/ksVO0EijA==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/7936ea715d1373eacfe4295fc9637c810c5e0b23}
-    version: 1.21.1
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/81c4142032988db7633566b2dfa1f56795bf979b':
+    resolution: {gitHosted: true, integrity: sha512-X7YY4g3lAnW42oxyLqqd9BvZrCJ0Zdn81PAZZcr0zNcSQL3Fx42EhrOfDYABb83qJ++x7y8xWSRlawzUhtrqdg==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/81c4142032988db7633566b2dfa1f56795bf979b}
+    version: 1.21.2
     engines: {node: '>=22'}
 
   '@isaacs/fs-minipass@4.0.1':
@@ -11011,7 +11011,7 @@ snapshots:
       '@types/node': 26.6.12
     optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/7936ea715d1373eacfe4295fc9637c810c5e0b23': {}
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/81c4142032988db7633566b2dfa1f56795bf979b': {}
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:

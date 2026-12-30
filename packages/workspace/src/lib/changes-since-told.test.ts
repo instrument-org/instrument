@@ -1,3 +1,6 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 import { afterEach, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -6,6 +9,8 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
+import { setChatProject } from "./chat/chats";
+import { createProject, updateProject } from "./chat/projects";
 import { saveNote, type WakePart } from "./chat/wake-queue";
 import { ensureChatSession } from "./create-session";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
@@ -103,4 +108,36 @@ it("leaves the notes off a nudge and off any other wake", async () => {
       })
     ).types,
   ).toEqual(["data-taskEvent"]);
+});
+
+it("tells a scheduled run its project's folder moved, and that the project was deleted, once each", async () => {
+  const { chatId, wake } = await told("run-notes-project");
+  const projects = path.join(workspacePlaces().rootDir, "Moving");
+  const [before, after] = ["Seed order", "Seed order 2027"].map((name) =>
+    path.join(projects, name),
+  ) as [string, string];
+  await fs.mkdir(before, { recursive: true });
+  const project = await createProject({ folder: before, name: "Seed order" });
+  await setChatProject(chatId, project.id);
+
+  const runs: SessionMessage.WithParts[] = [];
+  /** What the model reads of the chat's project on a run that starts now. */
+  const run = async () => {
+    runs.push((await wake(RUN)).message);
+    return SessionMessage.toUIMessages(runs)
+      .at(-1)
+      ?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .filter((text) => text.includes("project"));
+  };
+
+  expect(await run()).toEqual([expect.stringContaining(`${before}/`)]);
+  expect(await run()).toEqual([]);
+  await fs.rename(before, after);
+  await updateProject(project.id, { folder: after });
+  expect(await run()).toEqual([expect.stringContaining(`${after}/`)]);
+  await updateProject(project.id, { retired: true });
+  expect(await run()).toEqual([
+    expect.stringContaining("This chat has no project now."),
+  ]);
+  expect(await run()).toEqual([]);
 });

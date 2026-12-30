@@ -79,6 +79,7 @@ import {
 } from "@/client/components/window/bookmark-edits";
 import { matchScreen } from "@/shared/window/window-href";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
+import { joinedRowClassName, type RowJoins } from "@/client/lib/joined-rows";
 import { toast } from "@/client/lib/toast";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import {
@@ -845,7 +846,7 @@ function OutlineRowView({
   isPicked: boolean;
   isSearch: boolean;
   /** Which picked neighbors this picked row runs into, drawing one block. */
-  joins: { above: boolean; below: boolean };
+  joins: RowJoins;
   menu: RowMenuItem[];
   middleClick: Pick<
     React.DOMAttributes<HTMLElement>,
@@ -895,9 +896,9 @@ function OutlineRowView({
             "group/row relative flex min-h-10 cursor-default items-center gap-3 rounded-lg px-2.5 select-none",
             depth === 1 && "ml-7.5",
             depth === 2 && "ml-15",
+            "[--row-join-inset:0.625rem]",
             isPicked ? "bg-foreground/8" : "hover:bg-foreground/5",
-            isPicked && joins.above && "rounded-t-none",
-            isPicked && joins.below && "rounded-b-none",
+            joinedRowClassName(joins),
             isInto && DROP_TONE,
             isHeld && "opacity-40",
           )}

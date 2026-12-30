@@ -3,6 +3,7 @@ import { ResizeHandle } from "@/client/components/resize-handle";
 import { DROP_LOOK } from "@/client/components/window/drag/tone";
 import { Spinner } from "@/client/components/ui/spinner";
 import { fontOf, layoutWidth, textWidth } from "@/client/lib/middle-truncate";
+import { joinedRowClassName, rowJoins } from "@/client/lib/joined-rows";
 import { cn } from "@/client/lib/utils";
 import { ChevronRight } from "lucide-react";
 import * as React from "react";
@@ -345,13 +346,24 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
                 </span>
               );
               const rowClassName =
-                "absolute inset-x-0 flex h-7 items-center gap-2 rounded-md px-2 py-1 text-left text-sm outline-none";
+                "absolute inset-x-0 flex h-7 items-center gap-2 rounded-md px-2 py-1 text-left text-sm outline-none [--row-join-gap:1px]";
+              // A run of selected rows is one block, across the gap between
+              // them; a heading between two keeps them apart.
+              const joined = joinedRowClassName(
+                rowJoins(
+                  lines.out,
+                  lines.lineAtUnit[unit] ?? -1,
+                  (each) =>
+                    !("heading" in each.line) &&
+                    (selection?.has(each.line.path) ?? false),
+                ),
+              );
               if (entry.path === renamingChildPath) {
                 // The row keeps its place while its name is typed over, so
                 // nothing above or below it moves.
                 return (
                   <div
-                    className={cn(rowClassName, SELECTED_ROW_CLASSNAME)}
+                    className={cn(rowClassName, SELECTED_ROW_CLASSNAME, joined)}
                     key={entry.path}
                     style={{ top }}
                   >
@@ -370,6 +382,7 @@ export const FileSystemColumn = React.memo(function FileSystemColumn({
                       : isOnTrail
                         ? "bg-accent"
                         : "hover:bg-accent/50",
+                    joined,
                     entry.path === menuTargetChildPath && MENU_TARGET_CLASSNAME,
                   )}
                   data-file-system-item={entry.path}

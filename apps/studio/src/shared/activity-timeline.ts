@@ -192,6 +192,33 @@ export function acrossSeam<T>({
   return [...live.filter((item) => timeOf(item) > historyUntil), ...history];
 }
 
+/** Each locale's formats of a calendar date held as UTC, without and with the year. */
+const dateFormats = new Map<
+  string,
+  Record<"withYear" | "withoutYear", Intl.DateTimeFormat>
+>();
+
+function dateFormatsFor(locale: string) {
+  let formats = dateFormats.get(locale);
+  if (formats === undefined) {
+    const options = {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+      weekday: "long",
+    } as const;
+    formats = {
+      withoutYear: new Intl.DateTimeFormat(locale, options),
+      withYear: new Intl.DateTimeFormat(locale, {
+        ...options,
+        year: "numeric",
+      }),
+    };
+    dateFormats.set(locale, formats);
+  }
+  return formats;
+}
+
 /**
  * A day's head as the list writes it: its weekday and date, with the year
  * only when it is not this one, after Today or Yesterday for those two.
@@ -202,12 +229,12 @@ export function dayLabel(at: number, now: Date, locale: string): string {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   const day = new Date(at);
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    weekday: "long",
-    ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  }).format(day);
+  const { withoutYear, withYear } = dateFormatsFor(locale);
+  // A format fixes its time zone when it is made, so the day is read in the
+  // computer's zone as it is now and formatted as that date in UTC.
+  const date = (
+    day.getFullYear() === now.getFullYear() ? withoutYear : withYear
+  ).format(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
   if (at >= today.getTime()) {
     return `Today · ${date}`;
   }

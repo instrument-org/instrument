@@ -185,6 +185,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-projects": {
       return `<data-projects>${part.data.names.join(",")}</data-projects>`;
     }
+    case "data-schedule": {
+      return `<data-schedule>${part.data.schedule?.name ?? ""}</data-schedule>`;
+    }
     case "data-folderSkills": {
       return `<data-folderSkills>${part.data.skills.map((skill) => skill.name).join(",")}</data-folderSkills>`;
     }

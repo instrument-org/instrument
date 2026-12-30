@@ -9,6 +9,7 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
+import { setChatSchedule } from "./chat-settings";
 import { setChatProject } from "./chat/chats";
 import { createProject, updateProject } from "./chat/projects";
 import { saveNote, type WakePart } from "./chat/wake-queue";
@@ -206,6 +207,43 @@ it("tells a scheduled run its project's folder moved, and that the project was d
     ),
   ]);
   expect(await run()).toEqual([]);
+});
+
+it("tells a chat its schedule once, again when it changes, and that it was taken off", async () => {
+  const { chatId, wake } = await told("run-notes-schedule");
+  const messages: SessionMessage.WithParts[] = [];
+  /** What the model reads of the chat's schedule on a turn that starts now. */
+  const read = async () => {
+    messages.push((await wake(RUN)).message);
+    return SessionMessage.toUIMessages(messages)
+      .at(-1)
+      ?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .filter((text) => /runs on a schedule|no schedule now/.test(text));
+  };
+  const schedule = {
+    name: "Seed prices",
+    paused: false,
+    rule: { start: "2099-01-05T09:00:00", timeZone: "America/Chicago" },
+    runsOn: workspacePlaces().deviceId,
+  };
+
+  expect(await read()).toEqual([]);
+  (await setChatSchedule(chatId, schedule))._unsafeUnwrap();
+  expect(await read()).toEqual([
+    expect.stringContaining(
+      '"Seed prices" (Once, Jan 5 at 9:00 AM). Next run: Mon, Jan 5, 2099, 9:00 AM CST, the last one.',
+    ),
+  ]);
+  expect(await read()).toEqual([]);
+  (
+    await setChatSchedule(chatId, { ...schedule, paused: true })
+  )._unsafeUnwrap();
+  expect(await read()).toEqual([expect.stringContaining("It is paused")]);
+  (await setChatSchedule(chatId, null))._unsafeUnwrap();
+  expect(await read()).toEqual([
+    expect.stringContaining("This chat has no schedule now."),
+  ]);
+  expect(await read()).toEqual([]);
 });
 
 it("claims no more of a project's old folder than is so", async () => {

@@ -10,6 +10,7 @@ import { detectFolderChanges } from "./folder-changes";
 import { createFolderSkillsPart } from "./folder-skills";
 import { createProjectPart } from "./project-part";
 import { type SessionHistory } from "./records/fold";
+import { createSchedulePart } from "./schedule-part";
 import { createSetupNewsPart } from "./setup-news";
 import { goesUnsaid } from "./state-notes";
 import { type AvailabilityServices } from "./capabilities/define";
@@ -21,9 +22,10 @@ import { type ModelAccess } from "./model-access/model-access";
  * its turn, one the person sends or a run of the chat's schedule: the date,
  * the computer, the granted folders and, in a chat's own session, its
  * memory, skills and apps. Worked out from what the session has been told,
- * and each empty where nothing changed. With them go two pictures that every
+ * and each empty where nothing changed. With them go three pictures that every
  * such message holds whole, so a window that starts at the message has them
- * (the `state` cadence): the chat's project and the skills in its folders.
+ * (the `state` cadence): the chat's project, its schedule and the skills in
+ * its folders.
  */
 export async function changesSinceTold({
   apps,
@@ -69,6 +71,18 @@ export async function changesSinceTold({
     });
     if (project && !goesUnsaid(project, history.messages)) {
       parts.push(project);
+    }
+
+    // The chat's own schedule, or none once it has had one, on every message
+    // that starts a turn; see the `state` cadence.
+    const schedule = await createSchedulePart({
+      chatId,
+      createdAt,
+      messageId,
+      sessionId,
+    });
+    if (schedule && !goesUnsaid(schedule, history.messages)) {
+      parts.push(schedule);
     }
 
     // What the agent remembers about the user, told once and again only when

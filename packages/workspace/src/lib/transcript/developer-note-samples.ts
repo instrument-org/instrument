@@ -129,6 +129,15 @@ export const DATA_PART_SAMPLES = {
     chat: ChatIdSchema.parse("2026-11-08-help-desk-pricing-7k3q"),
     title: "Help desk pricing",
   },
+  schedule: {
+    schedule: {
+      name: "Morning prices",
+      next: [1_800_000_000_000],
+      paused: false,
+      times: "Every day at 8:00 AM",
+      timeZone: "America/Chicago",
+    },
+  },
   scheduledRun: {
     by: "schedule",
     due: 0,

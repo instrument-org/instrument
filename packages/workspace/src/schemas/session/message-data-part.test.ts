@@ -20,6 +20,7 @@ describe("KINDS", () => {
         "folderSkills",
         "project",
         "projects",
+        "schedule",
         "viewContext",
         "workspaceInstructions",
       ]

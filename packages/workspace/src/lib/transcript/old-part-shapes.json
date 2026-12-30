@@ -552,6 +552,20 @@
   },
   {
     "data": {
+      "schedule": {
+        "name": "Morning prices",
+        "next": [1798639200000],
+        "paused": false,
+        "timeZone": "America/New_York",
+        "times": "Every day at 9:00 AM"
+      }
+    },
+    "note": "as written on 2026-12-30",
+    "reads": "data-schedule",
+    "type": "data-schedule"
+  },
+  {
+    "data": {
       "changes": [
         {
           "change": "added",

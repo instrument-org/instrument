@@ -3646,6 +3646,23 @@ exports[`the notes a stored data part renders > requestNote 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > schedule 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-schedule",
+    "</user_message>",
+    "
+<instrument-system-note>
+This chat runs on a schedule: "Morning prices" (Every day at 8:00 AM). Next run: Fri, Jan 15, 2027, 2:00 AM CST, the last one.
+
+Its runs are how you come back to the user on your own. Before you answer each message, work out what you will want to know or do next, and when, and add a run at that time without asking: a recurrenceOverrides entry, titled with what to ask or do then, beside the times the user asked for, which stay even when the subject changes. Then change the name and what each run does instead. A reply that tells the user to check something later, or to tell you later, means a run is missing. Stop it only once nothing is left to follow up. \`instrument chats schedule --help\` says how.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > scheduledRun 1`] = `
 [
   [
@@ -3655,7 +3672,7 @@ exports[`the notes a stored data part renders > scheduledRun 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM EST. Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.
+This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM EST. Do what the schedule is for, as if asked again now, and end with what you found. When that leaves later runs nothing to do (what it waited for has come, or is off), stop the schedule in this run and say so; otherwise say nothing of the schedule. The user may not be at the screen: ask with a question card only for what you can't go on without.
 </instrument-system-note>",
   ],
 ]

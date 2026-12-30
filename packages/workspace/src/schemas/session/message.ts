@@ -1112,6 +1112,7 @@ const USER_TURN_NOTES = [
   noted("project", stated),
   noted("projects", stated),
   noted("folderSkills", stated),
+  noted("schedule", stated),
   memoryNote,
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),
   noted("modelChange", ({ data }) => modelChangeModelNote(data)),

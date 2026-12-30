@@ -89,6 +89,7 @@ export namespace SessionMessageDataPart {
     "ratingCard",
     "requestFailure",
     "requestNote",
+    "schedule",
     "scheduledRun",
     "startedFromChat",
     "openedByApp",
@@ -286,6 +287,9 @@ export namespace SessionMessageDataPart {
     // What one request went out with, kept for the margins and said again just
     // before its reply on every later request; nobody reads it in the column.
     requestNote: { author: "any", cadence: "event", shown: "hidden" },
+    // The schedule the chat runs on. Context for the model; the person's copy
+    // is over the chat's box and in the side panel.
+    schedule: { author: "any", cadence: "state", shown: "dev" },
     // A run of a scheduled chat: the line that opens the turn in place of a
     // message, saying when it was due or that the person started it.
     scheduledRun: { author: "app", cadence: "event", shown: "always" },
@@ -2916,6 +2920,23 @@ export namespace SessionMessageDataPart {
     typeof FolderSkillsDataPartSchema
   >;
 
+  /** The chat's own schedule as a message was sent, or null for none. */
+  const ScheduleDataPartSchema = z.object({
+    schedule: z
+      .object({
+        name: z.string(),
+        /** The coming runs, in epoch ms, soonest first; empty when none is left. */
+        next: z.array(z.number()),
+        paused: z.boolean(),
+        /** When it runs, in words: "Every day at 8:00 PM". */
+        times: z.string(),
+        timeZone: z.string(),
+      })
+      .nullable(),
+  });
+
+  export type ScheduleDataPart = z.output<typeof ScheduleDataPartSchema>;
+
   /** The root AGENTS.md snapshot for this turn, bounded before it is stored. */
   const WorkspaceInstructionsDataPartSchema = z.object({
     file: z.string(),
@@ -3008,6 +3029,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.chatChanges]: ChatChangesDataPartSchema,
     [NameSchema.enum.chatContext]: ChatContextDataPartSchema,
     [NameSchema.enum.project]: ProjectDataPartSchema,
+    [NameSchema.enum.schedule]: ScheduleDataPartSchema,
     [NameSchema.enum.projects]: ProjectsDataPartSchema,
     [NameSchema.enum.ratingCard]: RatingCardDataPartSchema,
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,

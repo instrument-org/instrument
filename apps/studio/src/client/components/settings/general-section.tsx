@@ -215,7 +215,7 @@ function NextMessageSuggestions() {
   return (
     <SettingsSwitchRow
       // copy: neil
-      description={`After each reply, ${APP_NAME} will suggest prompts you might want to send next. Adds a very small amount of AI usage.`}
+      description={`After each reply, ${APP_NAME} will suggest messages you might want to send next. Adds a very small amount of AI usage.`}
       title="Suggest a next message"
       {...settingAnchor("suggest-next-message")}
     >

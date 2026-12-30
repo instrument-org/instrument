@@ -44,7 +44,7 @@ describe("a link to an app a page followed while an agent drove it", () => {
     expect(
       (await pageFollowedLinksNote({ sessionId }))?.replaceAll(tab, "<tab>"),
     ).toMatchInlineSnapshot(`
-      "The page in tab <tab> opened instrument://screen/files, a screen of the app, in a new tab behind the user's. It is the user's to use: \`agent-browser\` cannot read or drive it.
+      "The page in tab <tab> opened instrument://screen/files, a screen of the app, in a tab of the user's, without bringing it up. It is theirs to use: \`agent-browser\` cannot read or drive it.
       The page in tab <tab> tried to open slack://open?team=T1, which your click there does not open, and pressing it again won't help. Ask the user to click it if they need it open.
       The page in tab <tab> tried to open instrument://screen/help, which your click there does not open, and pressing it again won't help. To show it to the user, use \`instrument window show 'instrument://screen/help' --behind\`.
       The page in tab <tab> followed a link to instrument://chat/2026-12-01-deleted, which names nothing in the app: no chat by that id. Fix the link's address.

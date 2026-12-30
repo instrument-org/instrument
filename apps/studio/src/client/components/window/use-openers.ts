@@ -76,6 +76,7 @@ import {
   chatOfSessionPrefix,
   chatSessionOfHref,
   matchScreen,
+  showsSame,
 } from "@/shared/window/window-href";
 import { flashTabOnceDrawn } from "./tab-strip";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
@@ -943,8 +944,8 @@ export function useOpeners({
 
   /**
    * A link into the app an agent pressed on a page (`opensBehindForAgent`):
-   * a tab of its own after `beside` in its group, behind whatever is up. A
-   * chat there is none of opens nothing.
+   * a tab of its own after `beside` in its group, behind whatever is up,
+   * unless a tab of the group shows it. A chat there is none of opens nothing.
    */
   const openBehindForAgent = (url: string, beside: WindowTab | undefined) => {
     const target = targetOfAddress(url);
@@ -960,12 +961,29 @@ export function useOpeners({
     ) {
       return;
     }
-    windowTabs.openScreenInNewTab(
+    const href =
       screen.kind === "setting"
         ? settingsHrefOf({ setting: screen.name })
-        : target.href,
-      { behind: true, from: beside.id, group: beside.group },
-    );
+        : target.href;
+    // Settings is one tab at any of its parts (`showsSame`), and a tab at
+    // another part does not show what this link names.
+    const pathOf = (address: string) => address.split("?")[0];
+    const isShown = store
+      .get(windowTabsAtom)
+      .tabs.some(
+        (tab) =>
+          tab.kind === "screen" &&
+          tab.group === beside.group &&
+          pathOf(tab.href) === pathOf(href) &&
+          showsSame(tab.href, href),
+      );
+    if (!isShown) {
+      windowTabs.openScreenInNewTab(href, {
+        behind: true,
+        from: beside.id,
+        group: beside.group,
+      });
+    }
   };
 
   /**

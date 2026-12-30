@@ -604,6 +604,40 @@ describe("a bookmark opened in a new tab", () => {
     },
   );
 
+  it("of the app's own an agent presses again opens no second tab, but one for another part of Settings", async () => {
+    const { store } = windowOnTwoSides();
+    const before = store.get(windowTabsAtom).tabs.map(({ id }) => id);
+    const opened = () =>
+      store
+        .get(windowTabsAtom)
+        .tabs.flatMap((tab) =>
+          tab.kind === "screen" && !before.includes(tab.id) ? [tab.href] : [],
+        );
+    // Each is pressed once the one before is answered, as an agent's are.
+    for (const [url, shown] of [
+      ["instrument://settings/apps", ["/settings/apps"]],
+      ["instrument://settings/apps", ["/settings/apps"]],
+      [
+        "instrument://settings/general",
+        ["/settings/apps", "/settings/general"],
+      ],
+    ] as const) {
+      await act(async () => {
+        newTabAsks.send({
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+          targetId: RIGHT_UP,
+          url,
+        });
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(opened()).toEqual(shown);
+      });
+    }
+  });
+
   it("of a site from the side without the keyboard goes on that side", () => {
     const open = vi.fn(() => StoreId.newTabId());
     // Only `open` is reached here; the rest of the handle is the mounted browser's.

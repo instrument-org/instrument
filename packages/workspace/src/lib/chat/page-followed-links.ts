@@ -80,7 +80,7 @@ async function followedLinkLine(
     return `The page in tab ${tabId} followed a link to ${address}, which names nothing in the app: ${missing}. Fix the link's address.`;
   }
   if (opened) {
-    return `The page in tab ${tabId} opened ${address}, a screen of the app, in a new tab behind the user's. It is the user's to use: \`agent-browser\` cannot read or drive it.`;
+    return `The page in tab ${tabId} opened ${address}, a screen of the app, in a tab of the user's, without bringing it up. It is theirs to use: \`agent-browser\` cannot read or drive it.`;
   }
   const refused = `The page in tab ${tabId} tried to open ${address}, which your click there does not open, and pressing it again won't help.`;
   return SHOWN_KINDS.has(instrumentLinkOf(url)?.kind) && PLAIN_ADDRESS.test(url)

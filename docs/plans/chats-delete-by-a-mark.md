@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open. Steps 1 to 4 are built and shipped in 3.1.19, and the iPhone app writes and reads the same records: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every computer. Tried on two Macs over iCloud Drive: delete, Undo, delete on both at once, and delete while the other works all held. Not tried: a reply on a computer that is offline, and a removal on Windows with a file of the chat held open. Steps 5 and 6 are not built. Until step 5 is, a build of 3.1.18 or earlier that deletes a chat can lose a message it had not seen from a newer one; removing the trash moves waits until those builds are out of use.
+Status: open. Steps 1 to 5 are built, and the iPhone app writes and reads the same records: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every computer. 3.1.19 was the first release with steps 1 to 4. Of step 6, nothing here moves a chat to the Trash; what settles the leftovers of a build that did (3.1.18, 3.2.0-alpha.4 and earlier) stays while one is in use ([follow-up](../follow-ups/old-trash-leftovers.md)). Tried on two Macs over iCloud Drive: delete, Undo, delete on both at once, and delete while the other works all held. Not tried: a reply on a computer that is offline, a computer on 3.1.18 or earlier beside this build, and a removal on Windows with a file of the chat held open.
 
 Delete means gone. The chat, its tabs and its bookmarks go as the menu item is pressed, a toast offers Undo for as long as it is up, and then the chat is deleted from this computer, from the workspace folder and from every other computer. Nothing of it waits in the app, and there is no list of deleted chats. Keeping a chat out of the way is what Archive is for.
 
@@ -164,11 +164,13 @@ A chat this computer had in step whose folder is gone, with no `purged` entry, i
 
 ## Removed with it
 
-Not built. `putBackGroup`, `trashed/`, `trashed-from-folder/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier and its protocol. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
+Gone: `chatTrashing`, `chatTrashed` and `chatPutBack`, with their messages to the copier and through the host.
+
+Still here, for what the table below settles: `removeGroup`, `putBackGroup`, `trashed/`, `trashed-from-folder/`, put-back asides and their merges, and `finishInterruptedMoves`. They go once no build that wrote them is in use, and the sync simulation's `known-trash-races.ts` with them. It allows nothing between two computers that delete by a mark.
 
 ## Migration
 
-Not built. Once, in the copier before its first look, in this computer's machine folder only, so other computers on older builds are not affected. Each step is one rename or removal and safe to run again.
+There is no step of its own for this: the copier settles each row at every start and look, as it did for the build that wrote them, in this computer's machine folder only, so other computers on older builds are not affected. Each step is one rename or removal and safe to run again.
 
 | Found | Becomes |
 | --- | --- |
@@ -211,7 +213,7 @@ The seeded simulation of two whole computers (real records, real copier, real re
 2. **Done.** **Write the marks.** Delete, Undo, a project's delete, and stopping a chat another computer deleted.
 3. **Done.** **Remove the chat.** *Proof:* the simulation with a computer offline past it, a day passing and a crash between any two steps; copier tests that end it mid-removal; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again; the search for what is left.
 4. **Done.** **Delete, Undo and the working chat in the window.** *Proof:* one session in the app.
-5. **A folder an older build took away, and the migration.** *Proof:* the simulation with one computer on the previous release's copier; a machine folder holding every row of the table, migrated twice.
-6. **Remove the trash moves.** *Proof:* the simulation with no trash allowance between two newer builds.
+5. **Done.** **A folder an older build took away, and the migration.** *Proof:* the simulation with one computer on the previous release's copier; a machine folder holding every row of the table, settled by two starts in a row.
+6. **Done but for the leftovers.** **Remove the trash moves.** *Proof:* the simulation with no trash allowance between two newer builds.
 
 Before a release, one session with two computers on a real cloud drive: delete, undo, reply on the other while offline, and a removal on Windows with a file of the chat held open.

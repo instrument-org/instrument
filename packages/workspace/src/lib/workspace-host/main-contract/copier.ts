@@ -62,14 +62,6 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
           signal,
         ),
       ),
-    chatPutBack: (chat) => {
-      copier().sendPutBack(chat);
-      return Promise.resolve();
-    },
-    chatTrashed: (chat) => {
-      copier().chatTrashed(chat);
-      return Promise.resolve();
-    },
     fetched: () => copier().fetched(),
     heldChats: (signal) =>
       Promise.resolve(

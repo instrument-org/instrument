@@ -70,12 +70,6 @@ export interface RecordsCopier extends DevicesCopy {
   readonly device: DeviceId;
   /** How far behind the copier last said it is; none before it first said. */
   readonly status: CopyStatus | undefined;
-  /** Says a chat `chatTrashing` named is back in the local copy, or never left it. */
-  chatPutBack(chat: string): void;
-  /** Says the local copy of a chat `chatTrashing` named is in the Trash. */
-  chatTrashed(chat: string): void;
-  /** Says a chat is going to the Trash here, before its local copy goes. */
-  chatTrashing(chat: string): void;
   /** Says whether a chat the copier holds stays. */
   judged(chat: string, stays: boolean): void;
   /** Asks the copier to look at the workspace folder. */
@@ -100,30 +94,13 @@ export interface RecordsCopier extends DevicesCopy {
 }
 
 /**
- * Writes the note in the local copy that keeps the copier from taking a
- * chat in again or sending it while it goes to the Trash (`chatTrashing`).
- */
-export function writeTrashedNote(machineDir: string, chat: string): void {
-  const { trashedDir } = localRecordsLayout(machineDir);
-  fs.mkdirSync(trashedDir, { recursive: true });
-  fs.writeFileSync(path.join(trashedDir, chat), "");
-}
-
-/** Removes the note `writeTrashedNote` wrote, where there is one (`chatPutBack`). */
-export function removeTrashedNote(machineDir: string, chat: string): void {
-  fs.rmSync(path.join(localRecordsLayout(machineDir).trashedDir, chat), {
-    force: true,
-  });
-}
-
-/**
- * Drops the note of each chat still in the local copy: the process trashing
- * chats ended in the middle of its trash, before it moved, or of its put
- * back, and before it has started again neither is under way. With its note
+ * Drops the `trashed/` note of each chat still in the local copy: a build
+ * that deleted chats by the Trash ended before one moved, or in the middle
+ * of its put back. With its note
  * the copier would leave the chat alone, sending and taking in nothing of
  * it, for up to an hour (`TRASHING_MS` in `copier.ts`).
  */
-export function dropUnfinishedTrashNotes(machineDir: string): void {
+function dropUnfinishedTrashNotes(machineDir: string): void {
   const { chatsDir, trashedDir } = localRecordsLayout(machineDir);
   fs.mkdirSync(trashedDir, { recursive: true });
   // oxlint-disable-next-line studio/no-sync-content-read -- the notes are in the local copy, on this computer's disk, and have to go before anything trashes a chat
@@ -321,43 +298,6 @@ export class CopierClient implements RecordsCopier {
     return () => {
       this.#statusListeners.delete(listener);
     };
-  }
-
-  /**
-   * Says a chat is going to the Trash here, before its local copy goes: a
-   * note in the local copy keeps the copier from taking it in again or
-   * sending it. Once the local copy is gone (`chatTrashed`) the copier takes
-   * the chat out of the workspace folder, then the note.
-   */
-  chatTrashing(chat: string): void {
-    writeTrashedNote(this.#machineDir, chat);
-  }
-
-  /** Says the local copy of a chat `chatTrashing` named is in the Trash. */
-  chatTrashed(chat: string): void {
-    this.#send({ chat, t: "trashed" });
-  }
-
-  /**
-   * Says a chat `chatTrashing` named is back in the local copy, or never
-   * left it: its note goes, and it is sent again whole. Called before the
-   * local copy comes back from the Trash, and again after. The message only
-   * makes it sooner: what Trash took out of the workspace folder is on disk
-   * (`trashed-from-folder/`), and the copier puts back any chat it finds
-   * there whose local copy is back, at its start and every pass.
-   */
-  chatPutBack(chat: string): void {
-    removeTrashedNote(this.#machineDir, chat);
-    this.#send({ chat, t: "putBack" });
-  }
-
-  /**
-   * Says a chat is back, as `chatPutBack` does, and leaves its note alone:
-   * for the workspace's host, which takes the note away itself, so a note
-   * it writes after cannot be taken away by a message still on its way.
-   */
-  sendPutBack(chat: string): void {
-    this.#send({ chat, t: "putBack" });
   }
 
   /**

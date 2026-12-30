@@ -651,10 +651,6 @@ const trashRows = {
 export interface CopierService {
   /** Each set of files of the local copy that taking in or a set-aside changed (`subscribe`). */
   changes(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
-  /** Says a chat is back in the local copy, whose note the host took away (`sendPutBack`). */
-  chatPutBack(chat: string): Promise<void>;
-  /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
-  chatTrashed(chat: string): Promise<void>;
   fetched(): Promise<void>;
   /** Each list of chats some computer purged that the copier holds until each is judged (`onHeldChats`). */
   heldChats(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
@@ -821,8 +817,6 @@ export const MAIN_ROWS = {
     browser: browserRows,
     copier: {
       changes: "stream",
-      chatPutBack: "call",
-      chatTrashed: "call",
       fetched: "call",
       heldChats: "stream",
       judged: "call",
@@ -925,8 +919,6 @@ export const WHY_IN_MAIN = {
   "services.browser.zoomOutForAgent": "electron",
   "services.copier.changes": "shared-limit",
   "services.copier.chatFiles": "shared-limit",
-  "services.copier.chatPutBack": "shared-limit",
-  "services.copier.chatTrashed": "shared-limit",
   "services.copier.fetched": "shared-limit",
   "services.copier.heldChats": "shared-limit",
   "services.copier.judged": "shared-limit",

@@ -494,16 +494,6 @@ export function runCopier(
           },
         );
         break;
-      case "trashed":
-        void rows.ready.then(removeTrashed).catch(onError);
-        break;
-      case "putBack":
-        // Only sooner: a put back the copier never heard of is found by
-        // its start and every pass (`putBackWaiting`).
-        void rows.ready
-          .then(() => chats.putBackGroup(message.chat))
-          .catch(onError);
-        break;
       case "judged":
         if (heldChats.judged(message.chat, message.stays)) {
           void rows.ready

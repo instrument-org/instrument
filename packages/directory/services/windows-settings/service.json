@@ -8,7 +8,7 @@
     "Show file extensions",
     "Get my PC ready to present"
   ],
-  "description": "The settings of this PC: dark mode, wallpaper, volume and mute, hiding the taskbar, file extensions, the default printer and staying awake until a time.",
+  "description": "The settings of this PC: dark mode, wallpaper, volume and mute, the screen's resolution, mirroring displays, hiding the taskbar, file extensions, the default printer and staying awake until a time.",
   "domain": "windows.com",
   "authMethods": [
     {
@@ -38,6 +38,11 @@
         "icon": "speaker-high",
         "name": "Sound",
         "line": "Volume and mute"
+      },
+      {
+        "icon": "monitor",
+        "name": "Displays",
+        "line": "Resolution and mirroring"
       },
       {
         "icon": "rectangle",

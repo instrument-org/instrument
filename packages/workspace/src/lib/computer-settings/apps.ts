@@ -149,7 +149,7 @@ function settingsTools(
     }),
     defineTool({
       description:
-        "Change one or several settings on this computer at once; a card under your reply shows each one's value before and after, with an Undo. `changed` has only what read back as asked; tell the person about anything under `notChanged`.",
+        "Change one or several settings on this computer at once; a card under your reply shows each one's value before and after, with an Undo. `changed` has only what read back as asked; tell the person about anything under `notChanged`. A change to the displays has the computer ask the person to keep it and waits for their answer, so say that before the call.",
       files: rows.flatMap(({ id, isFile }) => (isFile ? [id] : [])),
       input: Object.fromEntries(
         rows.map(({ id, takes }) => [id, takes.optional()]),
@@ -160,6 +160,9 @@ function settingsTools(
       run: async (wanted: Record<string, unknown>, context) => {
         const on = settingContext(context);
         const asked = rows.filter(({ id }) => wanted[id] !== undefined);
+        if (context.undoing) {
+          asked.reverse();
+        }
         if (asked.length === 0) {
           throw new ToolRefusal(
             `Give at least one setting: ${rows.map(({ id }) => id).join(", ")}.`,
@@ -205,7 +208,7 @@ function settingsTools(
 /** The Mac's settings, changed through System Events, Finder and the Mac's own programs. */
 const SYSTEM_SETTINGS_APP: MacAppDefinition = {
   about:
-    "System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the Dock, file extensions, the default printer and staying awake.",
+    "System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the speakers and microphone, the screen's resolution, mirroring displays, the Dock, file extensions, the default printer and staying awake.",
   // The app macOS asks about, which has the appearance and Dock settings.
   bundleId: "com.apple.systemevents",
   changesSettings: true,
@@ -219,7 +222,7 @@ const SYSTEM_SETTINGS_APP: MacAppDefinition = {
 /** Windows' settings, changed through the calls Microsoft documents for them. */
 const WINDOWS_SETTINGS_APP: MacAppDefinition = {
   about:
-    "Windows Settings changes a few settings of this PC: dark mode, wallpaper, the volume, the taskbar, file extensions, the default printer and staying awake.",
+    "Windows Settings changes a few settings of this PC: dark mode, wallpaper, the volume, the screen's resolution, mirroring displays, the taskbar, file extensions, the default printer and staying awake.",
   bundleId: "windows.immersivecontrolpanel",
   changesSettings: true,
   name: "Windows Settings",

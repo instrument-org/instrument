@@ -1905,6 +1905,7 @@ describe("the Mac's settings", () => {
     const client = await connect("system-settings", {
       ...recording(ok("")).backend,
       computer: {
+        appPid: 1,
         program: () => Promise.resolve(ok("0")),
         stayAwake: {
           start: () => Promise.resolve(),

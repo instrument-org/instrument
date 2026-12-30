@@ -2,13 +2,23 @@ import { shownName } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { runScript, ToolRefusal } from "../mac-apps/tool";
-import { type WindowsCalls } from "./backend";
+import {
+  ARRANGEMENT,
+  ARRANGEMENT_LABELS,
+  isResolution,
+  KEEP_DISPLAYS_SECONDS,
+  RESOLUTION,
+  resolutionChoice,
+  resolutionLabel,
+} from "./displays";
 import {
   type ComputerSetting,
   defineSetting,
   type SettingContext,
   type SettingWay,
+  windowsCalls,
 } from "./setting";
+import { soundDevice } from "./sound-devices";
 
 const FINDER = { bundleId: "com.apple.finder", name: "Finder" };
 
@@ -40,13 +50,6 @@ function scriptedSwitch(title: string, property: string): SettingWay<boolean> {
       );
     },
   };
-}
-
-function windowsCalls({ computer }: SettingContext): WindowsCalls {
-  if (computer.windows === undefined) {
-    throw new ToolRefusal("This build can't reach Windows' settings.");
-  }
-  return computer.windows;
 }
 
 /** One of the Mac's programs' answer, or its own words for why it failed. */
@@ -152,6 +155,8 @@ const stayAwake: SettingWay<false | string> = {
     await computer.stayAwake.start(until);
   },
 };
+
+const GOES_BACK = `the computer asks the person to keep it and it goes back by itself after ${KEEP_DISPLAYS_SECONDS} seconds unless they do`;
 
 /**
  * Every setting a chat may change on this computer, in the order
@@ -332,6 +337,29 @@ export const COMPUTER_SETTINGS: readonly ComputerSetting[] = [
       },
     },
   }),
+  // Ahead of the volume and mute, which are each device's own.
+  defineSetting<string>({
+    id: "sound_output",
+    label: (name) => name,
+    mac: soundDevice("output", "Sound output"),
+    takes: z
+      .string()
+      .min(1)
+      .describe(
+        "the speakers or headphones sound plays through, one of the choices list_settings gives",
+      ),
+  }),
+  defineSetting<string>({
+    id: "sound_input",
+    label: (name) => name,
+    mac: soundDevice("input", "Sound input"),
+    takes: z
+      .string()
+      .min(1)
+      .describe(
+        "the microphone in use, one of the choices list_settings gives",
+      ),
+  }),
   defineSetting<number>({
     id: "volume",
     label: percent,
@@ -443,6 +471,31 @@ export const COMPUTER_SETTINGS: readonly ComputerSetting[] = [
         "an ISO time, such as 2026-05-04T15:00, until which the computer and its screen stay awake (it ends early if Instrument quits), or false to let it sleep",
       ),
     windows: stayAwake,
+  }),
+  // Last, since each waits for the person, and the arrangement first of the
+  // two, since it can change the main screen's resolution.
+  defineSetting<keyof typeof ARRANGEMENT_LABELS>({
+    id: "display_arrangement",
+    label: (value) => ARRANGEMENT_LABELS[value],
+    ...ARRANGEMENT,
+    takes: z
+      .enum(["mirror", "extend"])
+      .describe(
+        `mirror shows the same on every display, extend gives each its own part of the desktop; ${GOES_BACK}`,
+      ),
+  }),
+  defineSetting<string>({
+    choiceOf: resolutionChoice,
+    id: "screen_resolution",
+    label: resolutionLabel,
+    ...RESOLUTION,
+    matches: isResolution,
+    takes: z
+      .string()
+      .min(1)
+      .describe(
+        `the main display's resolution, one of the choices list_settings gives, such as 1920x1080, which keeps the refresh rate where it can, or 1920x1080 60 Hz; ${GOES_BACK}`,
+      ),
   }),
 ];
 

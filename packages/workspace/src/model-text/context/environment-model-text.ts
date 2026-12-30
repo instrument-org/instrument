@@ -164,7 +164,7 @@ const VARIABLE_FOLDERS = [
  * writes it.
  */
 function settingsGuidance(shell: string, example: string, app: string): string {
-  return `The \`${app}\` app, once connected (\`${APP_COMMAND.name} catalog ${app}\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
+  return `The \`${app}\` app, once connected (\`${APP_COMMAND.name} catalog ${app}\`), changes the common settings (dark mode, wallpaper, volume, the screen's resolution, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
 }
 
 /**

@@ -126,6 +126,8 @@ const StoreSchema = z.object({
     .default(() => [{ id: "LIST-REMINDERS", name: "Reminders" }]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
   settings: z.record(z.string(), z.boolean()).default({}),
+  /** The sound devices System Settings set, by their direction. */
+  sound: z.record(z.string(), z.string()).default({}),
 });
 
 type Store = z.output<typeof StoreSchema>;
@@ -754,6 +756,32 @@ function helperAnswer(args: string[]): string {
         }),
       );
     }
+    case "sound-devices":
+    case "set-sound-device": {
+      const direction = flag(args, "direction") ?? "";
+      const uid = flag(args, "uid");
+      if (uid !== undefined) {
+        changeStore((store) => {
+          store.sound[direction] = uid;
+        });
+      }
+      return JSON.stringify({
+        devices: ["Built-in", "Headset"].map((each) => ({
+          name: each,
+          uid: each,
+        })),
+        now: readStore().sound[direction] ?? "Built-in",
+      });
+    }
+    case "displays": {
+      const mode = { height: 900, hz: 60, pixelWidth: 2880, width: 1440 };
+      return JSON.stringify({
+        arrangement: "one",
+        connected: 1,
+        mode,
+        modes: [mode],
+      });
+    }
     default: {
       return "[]";
     }
@@ -1195,6 +1223,7 @@ const PHOTOS_CHANGES = new Set([
 
 const backend: MacAppBackend = {
   computer: {
+    appPid: process.ppid,
     program: () =>
       Promise.resolve({ exitCode: 1, stderr: "no such program", stdout: "" }),
     // Only the time it was asked for, in the file the real one is found by.

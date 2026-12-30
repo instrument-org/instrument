@@ -12,7 +12,11 @@ import {
   ListSettingsAnswerSchema,
   SetSettingsAnswerSchema,
 } from "./apps";
-import { type ComputerBackend, type WindowsCalls } from "./backend";
+import {
+  type ComputerBackend,
+  type ScreenMode,
+  type WindowsCalls,
+} from "./backend";
 
 const ok = (stdout: string): RunResult => ({ exitCode: 0, stderr: "", stdout });
 const REFUSED: RunResult = {
@@ -25,10 +29,14 @@ const REFUSED: RunResult = {
 function computer(
   server: string,
   {
+    helper,
     script = () => ok(""),
+    undoing,
     ...backend
   }: Partial<ComputerBackend> & {
+    helper?: (args: string[]) => RunResult;
     script?: (script: string, values: string[]) => RunResult;
+    undoing?: true;
   },
 ) {
   const app = COMPUTER_SETTINGS_APPS.find((each) => each.server === server);
@@ -42,6 +50,7 @@ function computer(
         app,
         backend: {
           computer: {
+            appPid: 42,
             program: () => Promise.resolve(ok("")),
             stayAwake: {
               start: () => Promise.resolve(),
@@ -54,6 +63,7 @@ function computer(
           callList,
           mailAttachments,
           mailSource: () => import("../mac-apps/mail-source"),
+          ...(helper && { helper: (words) => Promise.resolve(helper(words)) }),
           messagesDatabase: "",
           messagesHistory,
           safari,
@@ -62,6 +72,7 @@ function computer(
           voiceMemosRecordings: "",
           script: (text, values) => Promise.resolve(script(text, values)),
         },
+        ...(undoing && { undoing }),
       });
     // A setting that doesn't take is read again until its time is up.
     const [answered] = await Promise.all([
@@ -77,6 +88,58 @@ function computer(
     set: async (args: Record<string, unknown>) =>
       SetSettingsAnswerSchema.parse(await call("set_settings", args)),
   };
+}
+
+/** The value after `--<name>` in a helper command's words. */
+const valueOf = (words: string[], name: string) =>
+  words[words.indexOf(`--${name}`) + 1] ?? "";
+
+const mode = (width: number, height: number, hz = 60, pixelWidth = width) => ({
+  height,
+  hz,
+  pixelWidth,
+  width,
+});
+
+/** A Mac whose displays are kept here, and the person's answer to keeping a change to them. */
+function macDisplays({
+  arrangement = "extend",
+  connected = 2,
+  keeps = true,
+  modes,
+}: {
+  arrangement?: string;
+  connected?: number;
+  keeps?: boolean;
+  modes: ScreenMode[];
+}) {
+  const state = { arrangement, mode: modes[0], tried: [] as string[][] };
+  const helper = (words: string[]) => {
+    if (words[0] === "displays") {
+      const { mode: now } = state;
+      return ok(
+        JSON.stringify({
+          arrangement: state.arrangement,
+          connected,
+          mode: now,
+          modes,
+        }),
+      );
+    }
+    state.tried.push(words);
+    if (keeps && words.includes("--arrangement")) {
+      state.arrangement = valueOf(words, "arrangement");
+    } else if (keeps) {
+      state.mode = mode(
+        Number(valueOf(words, "width")),
+        Number(valueOf(words, "height")),
+        Number(valueOf(words, "hz")),
+        Number(valueOf(words, "pixel-width")),
+      );
+    }
+    return ok(JSON.stringify({ kept: keeps }));
+  };
+  return { ...computer("system-settings", { helper }), state };
 }
 
 beforeEach(() => {
@@ -244,6 +307,174 @@ describe("a Mac's settings", () => {
     ]);
   });
 
+  it("tell two sound devices of one name apart", async () => {
+    let now = "display-b";
+    const { list, set } = computer("system-settings", {
+      helper: (words) => {
+        if (words[0] === "set-sound-device") {
+          now = valueOf(words, "uid");
+        }
+        return ok(
+          JSON.stringify({
+            devices: [
+              { name: "Display", uid: "display-b" },
+              { name: "Headset", uid: "headset" },
+              { name: "Display", uid: "display-a" },
+            ],
+            now,
+          }),
+        );
+      },
+    });
+    expect(await list(["sound_output"])).toMatchObject([
+      {
+        choices: ["Display (2)", "Headset", "Display (1)"],
+        value: "Display (2)",
+      },
+    ]);
+    expect((await set({ sound_output: "Display (1)" })).changed).toHaveLength(
+      1,
+    );
+    expect(now).toBe("display-a");
+    expect((await set({ sound_output: "Display" })).changed).toEqual([]);
+    expect(now).toBe("display-a");
+  });
+
+  it.each([
+    [undefined, ["speakers", "volume"]],
+    [true as const, ["volume", "speakers"]],
+  ])(
+    "go to the new speakers before their volume, and back after it (undoing: %s)",
+    async (undoing, order) => {
+      const done: string[] = [];
+      let now = "old";
+      let volume = "20 false";
+      const { set } = computer("system-settings", {
+        helper: (words) => {
+          if (words[0] === "set-sound-device") {
+            done.push("speakers");
+            now = valueOf(words, "uid");
+          }
+          const devices = ["old", "new"].map((name) => ({ name, uid: name }));
+          return ok(JSON.stringify({ devices, now }));
+        },
+        script: (_script, [value]) => {
+          if (value !== undefined) {
+            done.push("volume");
+            volume = `${value} false`;
+          }
+          return ok(volume);
+        },
+        ...(undoing && { undoing }),
+      });
+      await set({ sound_output: "new", volume: 50 });
+      expect(done).toEqual(order);
+    },
+  );
+
+  it("name a resolution by its size, and by its rate where there are several", async () => {
+    const { list, set, state } = macDisplays({
+      modes: [
+        mode(1512, 982, 60, 3024),
+        mode(1512, 982, 120, 3024),
+        mode(1512, 982, 60),
+        mode(1800, 1169, 120, 3600),
+        mode(1800, 1169, 60, 3600),
+        mode(1920, 1080, 30),
+      ],
+    });
+    expect(await list(["screen_resolution"])).toMatchObject([
+      {
+        choices: [
+          "1512x982",
+          "1512x982 low resolution",
+          "1800x1169",
+          "1920x1080",
+        ],
+        value: "1512x982 60 Hz",
+      },
+    ]);
+    // Keeps the rate in use, so Undo comes back to the same one.
+    expect((await set({ screen_resolution: "1800x1169" })).changed).toEqual([
+      {
+        after: {
+          label: "1800 × 1169 at 60 Hz",
+          value: '"1800x1169 60 Hz"',
+        },
+        before: { label: "1512 × 982 at 60 Hz", value: '"1512x982 60 Hz"' },
+        id: "screen_resolution",
+        title: "Resolution",
+        undoable: true,
+      },
+    ]);
+    // The agent hears that the person kept it, so it doesn't say it may go back.
+    expect((await set({ screen_resolution: "1512x982 120 Hz" })).notes).toEqual(
+      [expect.stringContaining("kept")],
+    );
+    expect(state.mode).toEqual(mode(1512, 982, 120, 3024));
+    expect(
+      (await set({ screen_resolution: "1512x982 low resolution" })).changed,
+    ).toMatchObject([{ after: { label: "1512 × 982 (low resolution)" } }]);
+    // At the one rate it has.
+    await set({ screen_resolution: "1920x1080" });
+    expect(state.mode).toEqual(mode(1920, 1080, 30));
+    state.tried = [];
+    expect(
+      (await set({ screen_resolution: "1800x1169 75 Hz" })).notChanged,
+    ).toMatchObject([{ why: "The main display has no 1800x1169 75 Hz." }]);
+    expect(
+      (await set({ screen_resolution: "640x480" })).notChanged,
+    ).toMatchObject([{ why: expect.stringContaining("Not one of") }]);
+    expect(state.tried).toEqual([]);
+  });
+
+  it("say a change to the displays the person didn't keep went back", async () => {
+    const { set, state } = macDisplays({
+      keeps: false,
+      modes: [mode(2560, 1440), mode(1920, 1080)],
+    });
+    expect(
+      await set({
+        display_arrangement: "mirror",
+        screen_resolution: "1920x1080",
+      }),
+    ).toEqual({
+      changed: [],
+      notChanged: ["display_arrangement", "screen_resolution"].map((id) => ({
+        id,
+        why: expect.stringContaining("went back by itself"),
+      })),
+    });
+    expect(state.tried[1]).toEqual(
+      expect.arrayContaining(["--app", "42", "--seconds", "20"]),
+    );
+  });
+
+  it("mirror displays only where there are two, with Undo where all were extended", async () => {
+    const modes = [mode(2560, 1440)];
+    const both = macDisplays({ modes });
+    expect((await both.set({ display_arrangement: "mirror" })).changed).toEqual(
+      [
+        {
+          after: { label: "Mirrored", value: '"mirror"' },
+          before: { label: "Extended", value: '"extend"' },
+          id: "display_arrangement",
+          title: "Displays",
+          undoable: true,
+        },
+      ],
+    );
+    const some = macDisplays({ arrangement: "mixed", connected: 3, modes });
+    expect(await some.set({ display_arrangement: "mirror" })).toMatchObject({
+      changed: [{ undoable: false }],
+      notes: [expect.stringContaining("Displays settings")],
+    });
+    const one = macDisplays({ arrangement: "one", connected: 1, modes });
+    expect(await one.list(["display_arrangement"])).toMatchObject([
+      { unavailable: "This computer has none to set.", value: null },
+    ]);
+  });
+
   it("refuse a time to stay awake until that has passed", async () => {
     const start = vi.fn(() => Promise.resolve());
     const mac = computer("system-settings", {
@@ -262,15 +493,24 @@ describe("a Mac's settings", () => {
 });
 
 describe("a PC's settings", () => {
+  const MODES = [mode(1920, 1080, 144), mode(1280, 720, 60)];
+
   /** A PC whose registry, taskbar and wallpaper are kept here. */
   function pc(registry: Record<string, number>, taskbar = 0) {
-    const state = { picture: "C:\\old.jpg", registry, taskbar };
+    const state = {
+      mode: MODES[0] ?? null,
+      picture: "C:\\old.jpg",
+      registry,
+      taskbar,
+    };
     const told: string[] = [];
     const windows: WindowsCalls = {
+      arrangement: () => ({ arrangement: "one", connected: 1 }),
       defaultPrinter: () => undefined,
       explorerChanged: () => told.push("explorer"),
       printers: () => [],
       registryNumber: (_key, name) => state.registry[name],
+      resolution: () => ({ mode: state.mode, modes: MODES }),
       setDefaultPrinter: () => {},
       setMuted: () => {},
       setRegistryNumber: (_key, name, value) => {
@@ -289,7 +529,17 @@ describe("a PC's settings", () => {
       volume: () => undefined,
       wallpaper: () => state.picture,
     };
-    return { ...computer("windows-settings", { windows }), state, told };
+    const tryDisplays: ComputerBackend["tryDisplays"] = async (change) => {
+      if ("mode" in change) {
+        state.mode = change.mode;
+      }
+      return true;
+    };
+    return {
+      ...computer("windows-settings", { tryDisplays, windows }),
+      state,
+      told,
+    };
   }
 
   it("darken the apps and the taskbar together, and tell the windows", async () => {
@@ -316,6 +566,15 @@ describe("a PC's settings", () => {
     ]);
     expect(state.registry.HideFileExt).toBe(0);
     expect(told).toEqual(["explorer"]);
+  });
+
+  it("change the resolution once the person keeps it", async () => {
+    const { set } = pc({});
+    expect(
+      (await set({ screen_resolution: "1280x720" })).changed,
+    ).toMatchObject([
+      { after: { label: "1280 × 720" }, before: { value: '"1920x1080"' } },
+    ]);
   });
 
   it("hide the taskbar without touching the rest of its state", async () => {

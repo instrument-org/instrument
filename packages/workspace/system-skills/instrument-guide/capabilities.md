@@ -21,7 +21,7 @@ On a Mac, Instrument works in these apps through what each lets it do. The first
 - **Voice Memos**: Voice Memos on this Mac: finds the person's recordings, reads the transcripts Voice Memos made of them, and copies recordings into a folder. It can't record, rename or delete. Actions: find recordings, read transcript, export recordings.
 - **Shortcuts**: The Mac's own Shortcuts app: the person's shortcuts, which can work in the Home app and in any other app that has Shortcuts actions. macOS asks once before Instrument controls Shortcuts. Actions: list shortcuts, run shortcut.
 - **Things**: Things on this Mac: to-dos, projects, areas, headings, checklists and tags. Actions: today, inbox, projects, search, add todo, complete todo, move todo.
-- **System Settings**: System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the Dock, file extensions, the default printer and staying awake. Actions: list settings, set settings.
+- **System Settings**: System Settings changes a few settings of this Mac: dark mode, wallpaper, the volume, the speakers and microphone, the screen's resolution, mirroring displays, the Dock, file extensions, the default printer and staying awake. Actions: list settings, set settings.
 
 ## Built in
 

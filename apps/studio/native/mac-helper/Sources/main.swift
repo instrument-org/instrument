@@ -3,7 +3,8 @@ import CoreServices
 import EventKit
 import Foundation
 
-// Calendar, Reminders, Contacts, Photos, Music and Maps through Apple's own frameworks. Every
+// Calendar, Reminders, Contacts, Photos, Music and Maps through Apple's own frameworks, and the
+// Mac's sound devices and displays through the system's. Every
 // answer is one line of JSON on stdout; a failure is a sentence on stderr
 // and a non-zero exit.
 //
@@ -50,6 +51,10 @@ import Foundation
 //   instrument-mac sort-files --folders <path, one per line>
 //   instrument-mac pick-photos --to <folder> [--title <t>]
 //   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
+//   instrument-mac sound-devices --direction output|input
+//   instrument-mac set-sound-device --direction output|input --uid <uid>
+//   instrument-mac displays
+//   instrument-mac try-displays (--width <n> --height <n> --pixel-width <n> --hz <n> | --arrangement mirror|extend) --app <pid> --seconds <n>
 //
 // A reminder's <detail>s are --urgent true|false, --flagged true|false,
 // --tags <one per line>, --url <link>, --images <path, one per line>,
@@ -620,8 +625,42 @@ case "print":
     url, title: given["title"] ?? url.lastPathComponent,
     fitToPaper: given["fit"] != nil || url.pathExtension.lowercased() != "pdf")
 
+case "sound-devices", "set-sound-device":
+  guard let direction = given["direction"].flatMap(SoundDirection.init) else {
+    fail("\(command) takes --direction output or input.")
+  }
+  if command == "set-sound-device" {
+    guard let uid = given["uid"] else { fail("set-sound-device takes --uid <uid>.") }
+    setSoundDevice(direction, uid: uid)
+  }
+  emit(soundDevicesAnswer(direction))
+
+case "displays":
+  emit(displaysAnswer())
+
+// A change to the displays that lasts only while this process runs, with a
+// dialog over it, unless the person presses Keep changes. --app is the app's
+// process, whose end takes the change back too.
+case "try-displays":
+  guard let app = given["app"].flatMap(pid_t.init), let seconds = given["seconds"].flatMap(Int.init)
+  else { fail("try-displays takes --app <pid> and --seconds <n>.") }
+  let steps: [DisplayStep]
+  switch given["arrangement"] {
+  case "mirror": steps = arrangementSteps(mirror: true)
+  case "extend": steps = arrangementSteps(mirror: false)
+  case .some: fail("--arrangement takes mirror or extend.")
+  case nil:
+    guard let width = given["width"].flatMap(Int.init),
+      let height = given["height"].flatMap(Int.init),
+      let pixelWidth = given["pixel-width"].flatMap(Int.init),
+      let hz = given["hz"].flatMap(Double.init)
+    else { fail("try-displays takes --width, --height, --pixel-width and --hz, or --arrangement.") }
+    steps = [resolutionStep(width: width, height: height, pixelWidth: pixelWidth, hz: hz)]
+  }
+  tryDisplays(steps, app: app, seconds: seconds)
+
 default:
   fail(
-    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, photo-pictures, sort-photos, sort-files, delete-photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, photo-pictures, sort-photos, sort-files, delete-photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, sound-devices, set-sound-device, displays, try-displays, or access."
   )
 }

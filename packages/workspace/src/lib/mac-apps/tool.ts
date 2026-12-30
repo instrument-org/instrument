@@ -49,6 +49,8 @@ export interface ToolContext {
   app: { bundleId: string; name: string };
   backend: MacAppBackend;
   signal?: AbortSignal;
+  /** The app itself is undoing a card's changes, so the last made goes back first. */
+  undoing?: true;
 }
 
 /** One tool of a Mac app, with its input checked before it runs. */

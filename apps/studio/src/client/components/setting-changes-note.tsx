@@ -64,6 +64,8 @@ export function SettingChangesNote({
       }),
     said: {
       kept: "Any that changed since were left as they are.",
+      // None still stood, or the person didn't keep the displays' old ones.
+      none: "Your settings weren’t changed",
       title: "Your settings are back the way they were",
     },
     undoneBefore,

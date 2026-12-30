@@ -19,8 +19,10 @@ export function isComputerSetting(id: string): boolean {
   return id.startsWith(PREFIX);
 }
 
-/** How long reading or undoing the settings from the app may take. */
-const TIMEOUT_MS = 30_000;
+/** How long reading the settings from the app may take. */
+const READ_TIMEOUT_MS = 30_000;
+/** How long undoing them may take, which for the displays waits for the person to keep each change. */
+const UNDO_TIMEOUT_MS = 120_000;
 
 /** The card's rows for what a `set_settings` call answered, none for any other answer. */
 export function computerSettingChanges(answer: unknown): SettingChange[] {
@@ -59,7 +61,11 @@ async function runSettingsTool(
   const { stdout } = await execa(
     command,
     [...launch.value.args, tool, JSON.stringify(args)],
-    { env, timeout: TIMEOUT_MS, windowsHide: true },
+    {
+      env,
+      timeout: tool === "list_settings" ? READ_TIMEOUT_MS : UNDO_TIMEOUT_MS,
+      windowsHide: true,
+    },
   );
   return JSON.parse(stdout);
 }

@@ -2,9 +2,15 @@
 // documents for them, in this process through koffi. The calls are declared
 // as they are first used, and only on Windows.
 import { createRequire } from "node:module";
+import { APP_NAME } from "@instrument-org/shared";
 import type * as Koffi from "koffi";
 
-import { type WindowsCalls } from "./backend";
+import {
+  type Arrangement,
+  type DisplaysChange,
+  type ScreenMode,
+  type WindowsCalls,
+} from "./backend";
 
 /** The person's own part of the registry, as a handle. */
 const CURRENT_USER = -2_147_483_647;
@@ -33,6 +39,45 @@ const SHCNE_ASSOCCHANGED = 0x08_00_00_00;
 const ES_CONTINUOUS = 0x80_00_00_00;
 const ES_SYSTEM_REQUIRED = 1;
 const ES_DISPLAY_REQUIRED = 2;
+
+/** A DEVMODEW, with the places of the fields a screen's resolution is in. */
+const MODE_BYTES = 220;
+const MODE_SIZE_AT = 68;
+const MODE_FIXED_OUTPUT_AT = 88;
+const MODE_BITS_AT = 168;
+const MODE_WIDTH_AT = 172;
+const MODE_HEIGHT_AT = 176;
+const MODE_FLAGS_AT = 180;
+const MODE_HZ_AT = 184;
+const INTERLACED = 2;
+const MODE_IN_USE = -1;
+
+const CDS_UPDATEREGISTRY = 1;
+const CDS_FULLSCREEN = 4;
+
+/** A DISPLAYCONFIG_PATH_INFO and a DISPLAYCONFIG_MODE_INFO, with the places of the path's fields. */
+const PATH_BYTES = 72;
+const PATH_MODE_BYTES = 64;
+const PATH_SOURCE = [0, 12] as const;
+const PATH_TARGET = [20, 32] as const;
+const PATH_IS_AVAILABLE_AT = 60;
+const QDC_ALL_PATHS = 1;
+const QDC_ONLY_ACTIVE_PATHS = 2;
+
+const SDC_TOPOLOGY_CLONE = 2;
+const SDC_TOPOLOGY_EXTEND = 4;
+const SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x20;
+const SDC_APPLY = 0x80;
+const SDC_SAVE_TO_DATABASE = 0x2_00;
+const SDC_ALLOW_CHANGES = 0x4_00;
+
+/**
+ * A question with Yes and No, No the one Return presses. Over every window by
+ * being system modal: Windows 11 opens a merely topmost one (`MB_TOPMOST`)
+ * from a process in the background behind the window in front.
+ */
+const ASK_YES_OR_NO = 0x4 + 0x20 + 0x1_00 + 0x10_00 + 0x1_00_00 + 0x4_00_00;
+const YES = 6;
 
 /** The longest a path or a name comes back as here, in characters. */
 const LONGEST = 1024;
@@ -240,10 +285,212 @@ function registryNames(key: string): string[] {
   }
 }
 
+/** One of the main screen's modes as Windows has it, or undefined past the last. */
+function deviceMode(index: number): Buffer | undefined {
+  const mode = Buffer.alloc(MODE_BYTES);
+  mode.writeUInt16LE(MODE_BYTES, MODE_SIZE_AT);
+  return call(
+    "user32.dll",
+    "int __stdcall EnumDisplaySettingsW(const char16_t *device, uint32_t index, void *mode)",
+  )(null, index >>> 0, mode) === 0
+    ? undefined
+    : mode;
+}
+
+function screenMode(mode: Buffer): ScreenMode {
+  const hz = mode.readUInt32LE(MODE_HZ_AT);
+  const width = mode.readUInt32LE(MODE_WIDTH_AT);
+  return {
+    height: mode.readUInt32LE(MODE_HEIGHT_AT),
+    // 1 is the screen's own rate, whichever that is.
+    hz: hz === 1 ? 0 : hz,
+    pixelWidth: width,
+    width,
+  };
+}
+
+/** Every mode the main screen's desktop can have, those that fill the screen the usual way first. */
+function deviceModes(): Buffer[] {
+  const now = deviceMode(MODE_IN_USE);
+  const modes: Buffer[] = [];
+  for (let index = 0; ; index += 1) {
+    const mode = deviceMode(index);
+    if (mode === undefined) {
+      break;
+    }
+    if (
+      mode.readUInt32LE(MODE_BITS_AT) === now?.readUInt32LE(MODE_BITS_AT) &&
+      (mode.readUInt32LE(MODE_FLAGS_AT) & INTERLACED) === 0
+    ) {
+      modes.push(mode);
+    }
+  }
+  return modes.sort(
+    (one, other) =>
+      one.readUInt32LE(MODE_FIXED_OUTPUT_AT) -
+      other.readUInt32LE(MODE_FIXED_OUTPUT_AT),
+  );
+}
+
+function changeMode(mode: Buffer | null, flags: number): void {
+  check(
+    "that resolution",
+    call(
+      "user32.dll",
+      "int32_t __stdcall ChangeDisplaySettingsExW(const char16_t *device, void *mode, void *window, uint32_t flags, void *more)",
+    )(null, mode, null, flags, null) === 0,
+  );
+}
+
+/** The paths from the desktop to the screens, with the modes they name. */
+function displayPaths(which: number): { modes: Buffer; paths: Buffer } {
+  const [pathCount, modeCount] = [[0], [0]];
+  check(
+    "to count the displays",
+    call(
+      "user32.dll",
+      "int32_t __stdcall GetDisplayConfigBufferSizes(uint32_t which, _Out_ uint32_t *paths, _Out_ uint32_t *modes)",
+    )(which, pathCount, modeCount) === 0,
+  );
+  const paths = Buffer.alloc((pathCount[0] ?? 0) * PATH_BYTES);
+  const modes = Buffer.alloc((modeCount[0] ?? 0) * PATH_MODE_BYTES);
+  check(
+    "to list the displays",
+    call(
+      "user32.dll",
+      "int32_t __stdcall QueryDisplayConfig(uint32_t which, _Inout_ uint32_t *path_count, void *paths, _Inout_ uint32_t *mode_count, void *modes, void *topology)",
+    )(which, pathCount, paths, modeCount, modes, null) === 0,
+  );
+  return {
+    modes: modes.subarray(0, (modeCount[0] ?? 0) * PATH_MODE_BYTES),
+    paths: paths.subarray(0, (pathCount[0] ?? 0) * PATH_BYTES),
+  };
+}
+
+function setDisplayPaths(
+  flags: number,
+  supplied?: { modes: Buffer; paths: Buffer },
+): void {
+  check(
+    "that arrangement of the displays",
+    call(
+      "user32.dll",
+      "int32_t __stdcall SetDisplayConfig(uint32_t path_count, void *paths, uint32_t mode_count, void *modes, uint32_t flags)",
+    )(
+      (supplied?.paths.length ?? 0) / PATH_BYTES,
+      supplied?.paths ?? null,
+      (supplied?.modes.length ?? 0) / PATH_MODE_BYTES,
+      supplied?.modes ?? null,
+      SDC_APPLY + flags,
+    ) === 0,
+  );
+}
+
+/** How many different sources or targets some paths have, each named by its adapter and id. */
+function countEnds(paths: Buffer[], [from, to]: readonly [number, number]) {
+  return new Set(paths.map((each) => each.subarray(from, to).toString("hex")))
+    .size;
+}
+
+const eachPath = ({ paths }: { paths: Buffer }) =>
+  Array.from({ length: paths.length / PATH_BYTES }, (_, index) =>
+    paths.subarray(index * PATH_BYTES, (index + 1) * PATH_BYTES),
+  );
+
+/** The arrangement a set of active paths makes: each shows one source's picture on one screen. */
+export function arrangementOf(paths: Buffer[]): Arrangement["arrangement"] {
+  if (paths.length < 2) {
+    return "one";
+  }
+  const sources = countEnds(paths, PATH_SOURCE);
+  return sources === 1
+    ? "mirror"
+    : sources === paths.length
+      ? "extend"
+      : "mixed";
+}
+
+/** The change to the displays that the process trying one makes, saves or takes back. */
+export interface DisplaysTrial {
+  /** Puts the displays back as they were when this was made. */
+  goBack: () => void;
+  keep: () => void;
+  start: () => void;
+}
+
+export function windowsDisplaysTrial(change: DisplaysChange): DisplaysTrial {
+  if ("arrangement" in change) {
+    const before = displayPaths(QDC_ONLY_ACTIVE_PATHS);
+    return {
+      goBack: () => {
+        setDisplayPaths(
+          SDC_USE_SUPPLIED_DISPLAY_CONFIG +
+            SDC_SAVE_TO_DATABASE +
+            SDC_ALLOW_CHANGES,
+          before,
+        );
+      },
+      // Windows saves an arrangement as it is made.
+      keep: () => {},
+      start: () => {
+        setDisplayPaths(
+          change.arrangement === "mirror"
+            ? SDC_TOPOLOGY_CLONE
+            : SDC_TOPOLOGY_EXTEND,
+        );
+      },
+    };
+  }
+  const { height, hz, width } = change.mode;
+  const mode = deviceModes().find((each) => {
+    const one = screenMode(each);
+    return one.width === width && one.height === height && one.hz === hz;
+  });
+  if (mode === undefined) {
+    throw new Error("The main display has no such resolution.");
+  }
+  return {
+    // Back to what the registry has, which only `keep` writes.
+    goBack: () => {
+      changeMode(null, 0);
+    },
+    keep: () => {
+      changeMode(mode, CDS_UPDATEREGISTRY);
+    },
+    start: () => {
+      changeMode(mode, CDS_FULLSCREEN);
+    },
+  };
+}
+
+/** Asks the person whether to keep a change to the displays, and holds this process until they answer. */
+export function askToKeepDisplays(seconds: number): boolean {
+  return (
+    call(
+      "user32.dll",
+      "int __stdcall MessageBoxW(void *owner, const char16_t *text, const char16_t *title, uint32_t type)",
+    )(
+      null,
+      `Do you want to keep these display settings?\n\nReverting to previous display settings in ${seconds} seconds.`,
+      APP_NAME,
+      ASK_YES_OR_NO,
+    ) === YES
+  );
+}
+
 const SYSTEM_PARAMETERS =
   "int __stdcall SystemParametersInfoW(uint32_t action, uint32_t size, void *value, uint32_t flags)";
 
 export const windowsCalls: WindowsCalls = {
+  arrangement: () => ({
+    arrangement: arrangementOf(eachPath(displayPaths(QDC_ONLY_ACTIVE_PATHS))),
+    connected: countEnds(
+      eachPath(displayPaths(QDC_ALL_PATHS)).filter(
+        (each) => each.readUInt32LE(PATH_IS_AVAILABLE_AT) !== 0,
+      ),
+      PATH_TARGET,
+    ),
+  }),
   defaultPrinter: () => {
     const name = Buffer.alloc(LONGEST * 2);
     return call(
@@ -268,6 +515,13 @@ export const windowsCalls: WindowsCalls = {
     )(CURRENT_USER, key, name, ONLY_DWORD, null, value, [value.length]) === 0
       ? value.readUInt32LE(0)
       : undefined;
+  },
+  resolution: () => {
+    const now = deviceMode(MODE_IN_USE);
+    return {
+      mode: now ? screenMode(now) : null,
+      modes: deviceModes().map(screenMode),
+    };
   },
   setDefaultPrinter: (name) => {
     check(

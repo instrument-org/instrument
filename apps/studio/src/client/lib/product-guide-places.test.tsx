@@ -1150,14 +1150,14 @@ const SECTIONS: {
         "Reply box's +",
         () => {
           show(<Composer />);
-          return menuOf("Add to this prompt");
+          return menuOf("Add to this message");
         },
       ],
       [
         "Reply box's + › Skills",
         async () => {
           show(<Composer />);
-          await menuOf("Add to this prompt");
+          await menuOf("Add to this message");
           fireEvent.click(screen.getByRole("menuitem", { name: "Skills" }));
           return menuUp();
         },

@@ -387,7 +387,6 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
     <SettingsCard>
       <SettingsButtonRow
         aria-expanded={isOpen}
-        description="Ask your AI one question, then paste its answer here."
         lead={
           <SettingsRowIcon>
             <ClipboardTextIcon />
@@ -410,7 +409,8 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
           <li className="flex gap-3.5">
             <StepNumber n={1} />
             <div className="min-w-0 flex-1 space-y-2">
-              <p>Copy this question into a chat with the AI you use.</p>
+              {/* copy: neil */}
+              <p>Copy and paste this message into a chat with your other AI.</p>
               {/* Shown whole rather than behind the button, since it is about
                   to be pasted into another company's product and the person
                   should be able to read what it asks. */}

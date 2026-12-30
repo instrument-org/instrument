@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   })),
   lost: undefined as LostFolder | undefined,
   placed: false,
-  testedBefore: true,
   read: undefined as (() => SetupFacts) | undefined,
   settle: undefined as (() => Promise<void>) | undefined,
 }));
@@ -54,9 +53,6 @@ vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
   readRegistry: () => ({ workspaces: [] }),
   chatsOnThisComputer: () => 1,
 }));
-vi.mock("@/electron-main/lib/tested-before", () => ({
-  workspaceTestedBefore: () => mocks.testedBefore,
-}));
 vi.mock("@/electron-main/lib/setup-state", () => ({
   provideSetupFacts: (source: {
     read: () => SetupFacts;
@@ -88,8 +84,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   },
 }));
 
-const { noteRecordsLookedOnce, refreshSetupFacts, startSetupFacts } =
-  await import("./setup-facts");
+const { refreshSetupFacts, startSetupFacts } = await import("./setup-facts");
 
 function read() {
   if (!mocks.read) {
@@ -113,7 +108,6 @@ describe("setup's facts", () => {
         "isCheckingPlan": false,
         "lostFolder": null,
         "notificationsAskable": false,
-        "testedBefore": false,
       }
     `);
     expect(mocks.getResolvedWorkspace).not.toHaveBeenCalled();
@@ -139,30 +133,7 @@ describe("setup's facts", () => {
       hasChats: true,
       hasWorkspace: true,
       lostFolder: null,
-      testedBefore: true,
     });
-  });
-
-  it("ask whether a tester used the workspace again until the copier has brought its chats in", () => {
-    mocks.placed = true;
-    mocks.getResolvedWorkspace.mockReturnValue({
-      id: "other",
-      machineDir: "/data/machine/other",
-      path: "/home/casey/Documents/Other",
-      pinned: false,
-    });
-    mocks.testedBefore = false;
-    refreshSetupFacts();
-    expect(read().testedBefore).toBe(false);
-
-    // The first look brings in a chat a beta started.
-    mocks.testedBefore = true;
-    noteRecordsLookedOnce();
-    expect(read().testedBefore).toBe(true);
-
-    mocks.testedBefore = false;
-    refreshSetupFacts();
-    expect(read().testedBefore).toBe(true);
   });
 
   it.each([

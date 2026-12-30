@@ -144,7 +144,6 @@ export function createMockChatConfig(
     rootDir: WorkspaceDirSchema.parse(MOCK_WORKSPACE_DIR),
     runtimeDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.runtime),
     systemSkillsDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.systemSkills),
-    legacyTasksDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.chats),
     tempFolders: [],
     uvBinPath: AbsolutePathSchema.parse(path.resolve("/tmp/uv")),
     workFoldersDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.work),

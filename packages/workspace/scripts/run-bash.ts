@@ -208,7 +208,6 @@ const places: WorkspacePlaces = {
     path.resolve(import.meta.dirname, "../system-skills"),
   ),
   chatsDir: AbsolutePathSchema.parse(chatsDir),
-  legacyTasksDir: AbsolutePathSchema.parse(path.join(rootDir, "tasks")),
   uvBinPath,
   // The Seatbelt launcher `pnpm --filter @instrument-org/studio
   // build:mac-helper` builds, so native commands start the way the app's

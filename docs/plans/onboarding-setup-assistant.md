@@ -15,7 +15,6 @@ The facts (`SetupFacts`, `shared/setup.ts`):
 | Usable AI | `getAllAIProviderConfigs()`, with each ChatGPT, Claude and Grok account checked again (`checkAccount`): an account the check calls ready or out of usage counts, one with no paid plan does not. Claude's status is waited on with a deadline, so a Claude-only person never flashes as new. |
 | Instrument account | `hasToken()`, then `billing.status` for whether it has a plan or a running trial |
 | Has chats | the workspace has chats (`workspaceHasChats()`); the folder step's move copy keys on it |
-| Tested before | a chat in the workspace was started by a 2.0 beta (its own session's log header names the build) or came from 1.x or a `chat.db` (`workspaceTestedBefore()`); Welcome back keys on it |
 | Has a workspace | the launch opened one; false only when there was none to open (`needsPlacing`), until the folder step places it |
 | Folder settled | `workspaces.folder()` is outside app data, pinned, or has a move recorded and waiting on a restart |
 | Notifications | `mac.notifications.status`; `unknown` and `unsupported` count as done, so the step can't trap |
@@ -26,8 +25,7 @@ The steps, in order (`SETUP_STEPS`):
 
 | Step | Needed while | Done by |
 |---|---|---|
-| `welcome-back` | tested before, and setup never finished | answering it |
-| `folder` | no workspace, or the folder isn't settled | the fact, and answering it; placing a first launch's workspace answers Welcome back too |
+| `folder` | no workspace, or the folder isn't settled | the fact, and answering it |
 | `text-size` | setup never finished | answering it; Continue sets the app's zoom to the size picked |
 | `choose-ai` | no usable AI, or an Instrument account with no subscription, no running trial and no AI of its own | the fact, or answering it once a way in is ready |
 | `free-account` | usable AI and no Instrument account | answering it (Google or Not now) |
@@ -40,13 +38,13 @@ With no workspace, the folder step is the only one, whatever the record says: no
 
 Two rules keep this from trapping or nagging anyone:
 
-- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up", unless it is one asked only before finishing (Welcome back, text size, apps). Text size reaches people who finished as a dialog over the app instead, once after the update that added it (`shared/upgrade-intros.ts`): each size picked applies to the app behind it, Done keeps it, and closing it any other way goes back.
+- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up", unless it is one asked only before finishing (text size, apps). Text size reaches people who finished as a dialog over the app instead, once after the update that added it (`shared/upgrade-intros.ts`): each size picked applies to the app behind it, Done keeps it, and closing it any other way goes back.
 - **A stuck setup has a way out.** While setup is up over a workspace, Help › Skip Setup… asks, then finishes setup and loads the window again (`electron-main/lib/skip-setup.ts`). Main does all of it, so it works when setup's page doesn't. Off the Mac, where setup covers the menu bar the window draws, setup's top band has the Help menu itself (`HelpMenu`), beside the system's buttons or in the corner they leave free. That one is drawn by setup's page, so it goes with a page that freezes.
 - **Steps a person can't do here are skipped, not shown.** Notifications need macOS.
 
 `SKIP_ONBOARDING=true` hides setup without writing anything, for fixtures and smoke tests. It skips the step where the workspace is chosen, so it needs `INSTRUMENT_WORKSPACE` naming one, and the launch refuses to start without it.
 
-Welcome back is how a beta tester is found: the API has no beta flag, and its beta offer only means "account made before a cutoff, never subscribed". Their workspace is in app data with chats in it, and their finished work went to `~/Documents/Instrument`. The folder step, right after Welcome back, asks them too, and Continue moves the chats there and restarts the app; the move is recorded before the restart, so the folder reads as settled afterwards and setup picks up at the next step. That move is setup's only restart.
+Someone whose workspace is in app data, where builds before the folder step kept it, is asked for a folder too, and Continue moves the chats there and restarts the app; the move is recorded before the restart, so the folder reads as settled afterwards and setup picks up at the next step. That move is setup's only restart.
 
 ## The window
 

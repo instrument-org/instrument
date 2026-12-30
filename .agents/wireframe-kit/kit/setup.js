@@ -7,11 +7,11 @@
 // PlaceRow for the folder's iCloud Drive choice), setup-website-wait.tsx and
 // website-wait-row.tsx (a page's wait on the browser), terms-footer.tsx,
 // notification-preview.tsx, and each step in SETUP_STEPS' order
-// (step-pages.tsx): welcome-back.tsx, folder.tsx (Welcome, then the folder),
+// (step-pages.tsx): folder.tsx (Welcome, then the folder),
 // choose-ai.tsx (the choices, then the subscriptions), free-account.tsx, model.tsx,
 // apps.tsx, notifications.tsx and look.tsx (the theme, then All set); text-size.tsx, after
 // the folder, has no piece here. A first launch runs Welcome, the folder, the text size, Which AI, (a subscription's free account), the main model, the apps,
-// notifications and the theme; Welcome back stands first for someone coming from the beta.
+// notifications and the theme.
 
 /**
  * The app mark, as BrandMark draws it: the app icon from BRAND_URI, which has the icon's own
@@ -88,18 +88,6 @@ const setupRows = (rows, { cls = "mt-7" } = {}) => `
       )
       .join("")}
   </div>`;
-
-/** Welcome back, for someone who used the beta: the 96px icon over its words and Get started, no footer. */
-const setupWelcomeBack = () =>
-  setupWin({
-    body: setupPage({
-      cls: "pt-26.5",
-      hero: `<div class="mb-4">${brandMark("size-24")}</div>`,
-      title: "Welcome to the new Instrument",
-      sub: "Thanks for testing it. Your chats and files are right where you left them. Instrument now has its own plans, and it still works with your own paid ChatGPT, Claude or Grok subscription.",
-      body: `<div class="mt-8">${setupButton("Get started", { tone: "brand", w: "" })}</div>`,
-    }),
-  });
 
 /** The images setup's pictures use, as the app has them (assets/setup). */
 const SETUP_URI = {

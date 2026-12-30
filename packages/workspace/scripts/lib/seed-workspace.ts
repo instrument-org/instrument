@@ -17,7 +17,6 @@ import { ok, safeTry } from "neverthrow";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { TASKS_DIR_NAME } from "../../src/constants";
 import { resolvePathWithinChatDir } from "../../src/lib/resolve-path-within-chat-dir";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import {
@@ -127,7 +126,6 @@ export async function seedWorkspace({
       workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
     rootDir,
-    tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
   // `chatDir()` and everything that writes a chat read the installed places,
   // rather than taking them as an argument.
@@ -143,9 +141,9 @@ export async function seedWorkspace({
 
 /**
  * Seeds the fixture's chats through the records writer, and marks the
- * workspace as the app marks a new one: a launch opens a workspace with a
- * data folder and no marks as one an earlier build left, and leaves its
- * folders as they are.
+ * workspace as the app marks a new one: a launch takes one in the app's own
+ * data with no mark and no id as what 1.x or an early 2.0 beta left, and
+ * opens none.
  */
 async function seedChats({
   fixture,

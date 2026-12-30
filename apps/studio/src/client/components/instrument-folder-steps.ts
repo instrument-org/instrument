@@ -30,7 +30,6 @@ const REFUSALS: Record<MoveRefusal, string> = {
   pinned: `This copy of ${APP_NAME} is set to keep its folder where it is.`,
   taken: `It already has a folder named .instrument that ${APP_NAME} didn’t make.`,
   unreachable: "It may still be downloading. Try again in a moment.",
-  unfinished: `${APP_NAME} is still updating your folder from an earlier version. Quit and reopen ${APP_NAME}, then try again.`,
   unwritable: `${APP_NAME} doesn’t have permission to save files there.`,
 };
 

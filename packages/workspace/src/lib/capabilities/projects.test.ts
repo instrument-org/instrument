@@ -51,7 +51,6 @@ beforeEach(async () => {
   roots.push(root);
   usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
-    legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });

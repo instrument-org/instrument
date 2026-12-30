@@ -139,7 +139,6 @@ function loadedWith(step: SetupState["step"], back: SetupState["back"] = null) {
       isCheckingPlan: false,
       notificationsAskable: false,
       hasChats: false,
-      testedBefore: false,
     },
     isNewStepOnly: false,
     step,
@@ -210,7 +209,7 @@ describe("SetupHost", () => {
     const { unmount } = renderWithDefaultStore(<SetupHost />);
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     unmount();
-    loadedWith("free-account", "welcome-back");
+    loadedWith("free-account", "text-size");
     renderWithDefaultStore(<SetupHost />);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await vi.waitFor(

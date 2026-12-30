@@ -497,7 +497,7 @@ for (const mode of args.modes) {
   process.env.PATH = `${binDir}${path.delimiter}${originalPath}`;
 
   const places = {
-    ...createStubPlaces({ tasksDir: path.join(root, "tasks") }),
+    ...createStubPlaces({ rootDir: root }),
     pnpmBinPath,
     uvBinPath,
   };

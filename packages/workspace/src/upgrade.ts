@@ -15,4 +15,3 @@ export {
   type SentDraftsSettled,
   settleSentDrafts,
 } from "./lib/drafts/send";
-export { upgradeLeftoversDir } from "./lib/upgrade-leftovers";

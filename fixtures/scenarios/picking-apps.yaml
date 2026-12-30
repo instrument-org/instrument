@@ -4,4 +4,4 @@ signIns: [chatgpt]
 accountCheck: ready
 notifications: not-asked
 setup:
-  answered: [welcome-back, folder, text-size, free-account, model]
+  answered: [folder, text-size, free-account, model]

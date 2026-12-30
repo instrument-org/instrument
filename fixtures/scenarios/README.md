@@ -22,7 +22,7 @@ notifications: not-asked # optional: what macOS says (INSTRUMENT_NOTIFICATION_ST
 notificationAnswer: clicked # optional: how the prompt answers (INSTRUMENT_NOTIFICATION_ANSWER): allowed, denied, or clicked, allowed with the test notification clicked
 network: offline # optional: the network status (INSTRUMENT_NETWORK_STATUS)
 setup: # optional: setup's record; none means setup never ran
-  answered: [welcome-back, model] # the steps answered so far
+  answered: [folder, model] # the steps answered so far
   finished: true # finished, which answers every step
   addedLater: [notifications] # with finished: steps a later build added, left unanswered
 ```
@@ -33,17 +33,17 @@ Everything a scenario writes stays inside its own folders in studio-drive's cach
 
 ## The scenarios
 
-| Scenario              | State                                                                                | Setup opens on                                       |
-| --------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `new`                 | A first launch, with no workspace yet                                                | `folder`, as Welcome                                 |
-| `beta-tester`         | Chats in the app's own data, ChatGPT, finished work in Documents, no record          | `welcome-back`                                       |
-| `beta-tester-no-ai`   | Chats in the app's own data, finished work in Documents, no sign-ins, no record      | `welcome-back`, then `choose-ai` after the text size |
-| `quit-after-chatgpt`  | Picked the folder, connected ChatGPT, then quit                                      | `free-account`                                       |
-| `folder-move-pending` | A beta tester's launch that makes the move the folder step recorded                  | `text-size`                                          |
-| `picking-apps`        | Picked the folder, connected ChatGPT, answered up to the model, then quit            | `apps`                                               |
-| `own-key-and-account` | Picked the folder with a Workers AI key; boot with `--account` for a no-plan account | `model`, past the plan                               |
-| `finished`            | Setup finished, with the ChatGPT sign-in and notifications allowed                   | nothing: the app window                              |
-| `finished-new-step`   | Finished on a build without the notifications step                                   | `notifications`, as new only                         |
-| `offline`             | A first launch with no network                                                       | `folder`, as Welcome                                 |
+| Scenario              | State                                                                                | Setup opens on                                 |
+| --------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `new`                 | A first launch, with no workspace yet                                                | `folder`, as Welcome                           |
+| `beta-tester`         | Chats in the app's own data, ChatGPT, finished work in Documents, no record          | `folder`                                       |
+| `beta-tester-no-ai`   | Chats in the app's own data, finished work in Documents, no sign-ins, no record      | `folder`, then `choose-ai` after the text size |
+| `quit-after-chatgpt`  | Picked the folder, connected ChatGPT, then quit                                      | `free-account`                                 |
+| `folder-move-pending` | A beta tester's launch that makes the move the folder step recorded                  | `text-size`                                    |
+| `picking-apps`        | Picked the folder, connected ChatGPT, answered up to the model, then quit            | `apps`                                         |
+| `own-key-and-account` | Picked the folder with a Workers AI key; boot with `--account` for a no-plan account | `model`, past the plan                         |
+| `finished`            | Setup finished, with the ChatGPT sign-in and notifications allowed                   | nothing: the app window                        |
+| `finished-new-step`   | Finished on a build without the notifications step                                   | `notifications`, as new only                   |
+| `offline`             | A first launch with no network                                                       | `folder`, as Welcome                           |
 
 Check where one landed by reading `setup.live.state` over the debug port rather than by looking.

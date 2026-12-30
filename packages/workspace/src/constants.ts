@@ -67,9 +67,6 @@ export const HANDOFF_NOTES_FOLDER_NAME = "notes";
 // session kept its own: read for the chat's own session until it writes its
 // own (legacyHandoffNotesPath).
 export const HANDOFF_NOTES_FILE_NAME = "handoff-notes.md";
-// What a 1.x task's store was named, which tells a folder of 1.x tasks from
-// any other `tasks/`.
-export const LEGACY_TASK_DB_FILE_NAME = "task.db";
 
 /**
  * A draft in its folder (`.instrument/drafts/<date>/`): its front matter says

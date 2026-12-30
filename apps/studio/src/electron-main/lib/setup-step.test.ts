@@ -7,7 +7,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
-  answeredByPlacing,
   answeredStep,
   currentSetupStep,
   finishedRecord,
@@ -34,7 +33,6 @@ const NEW: SetupFacts = {
   lostFolder: null,
   notificationsAskable: true,
   hasChats: false,
-  testedBefore: false,
 };
 
 /** The same launch once the folder step placed the workspace in a picked folder. */
@@ -115,7 +113,7 @@ describe("currentSetupStep", () => {
     `);
   });
 
-  it("walks a beta tester from Welcome back through the folder move", () => {
+  it("walks someone with chats in the app's own data through the folder move", () => {
     expect(
       walk(
         {
@@ -123,13 +121,11 @@ describe("currentSetupStep", () => {
           hasChats: true,
           hasUsableAI: true,
           hasWorkspace: true,
-          testedBefore: true,
         },
         { folder: { folderSettled: true } },
       ),
     ).toMatchInlineSnapshot(`
       [
-        "welcome-back",
         "folder",
         "text-size",
         "free-account",
@@ -145,12 +141,9 @@ describe("currentSetupStep", () => {
     const finished = finishedRecord(EMPTY, AT);
     expect(currentSetupStep(NEW, finished)).toBe("folder");
     expect(isNewStepOnly(NEW, finished)).toBe(false);
-    expect(
-      currentSetupStep(
-        { ...NEW, hasUsableAI: true, testedBefore: true },
-        EMPTY,
-      ),
-    ).toBe("folder");
+    expect(currentSetupStep({ ...NEW, hasUsableAI: true }, EMPTY)).toBe(
+      "folder",
+    );
     expect(currentSetupStep(PLACED, finished)).toBeNull();
   });
 
@@ -228,42 +221,19 @@ describe("currentSetupStep", () => {
       null,
     ],
     [
-      "a beta tester's first launch",
+      "chats in the app's own data, setup never run",
       {
         hasChats: true,
         hasUsableAI: true,
         hasWorkspace: true,
-        testedBefore: true,
       },
       EMPTY,
-      "welcome-back",
-    ],
-    [
-      "a beta tester who quit after Welcome back",
-      {
-        hasChats: true,
-        hasUsableAI: true,
-        hasWorkspace: true,
-        testedBefore: true,
-      },
-      answered("welcome-back"),
       "folder",
     ],
     [
-      "a beta tester while the folder move waits on its restart",
-      {
-        ...PLACED,
-        hasChats: true,
-        hasUsableAI: true,
-        testedBefore: true,
-      },
-      answered("welcome-back"),
-      "text-size",
-    ],
-    [
-      "a beta tester signed out of everything",
-      { ...PLACED, hasChats: true, testedBefore: true },
-      answered("welcome-back", "text-size"),
+      "chats, and signed out of everything",
+      { ...PLACED, hasChats: true },
+      answered("text-size"),
       "choose-ai",
     ],
     [
@@ -343,7 +313,6 @@ describe("after finishing", () => {
     ["everything as it was", { hasUsableAI: true }],
     ["signed out of everything", {}],
     ["folder back in app data", { folderSettled: false, hasUsableAI: true }],
-    ["tested before", { hasChats: true, testedBefore: true }],
     [
       "an Instrument account without a plan",
       { hasInstrumentAccount: true, hasUsableAI: true },
@@ -459,16 +428,6 @@ describe("after finishing", () => {
       expect(isEveryStepAnswered({ answered: older }, "darwin")).toBe(false);
     },
   );
-
-  it("never brings Welcome back once finished", () => {
-    const { "welcome-back": _added, ...older } = finished.answered;
-    expect(
-      currentSetupStep(
-        { ...PLACED, hasChats: true, testedBefore: true },
-        { ...finished, answered: older },
-      ),
-    ).toBeNull();
-  });
 });
 
 describe("the record", () => {
@@ -495,7 +454,6 @@ describe("the record", () => {
           "model": "2026-10-01T00:00:00.000Z",
           "notifications": "2026-12-05T12:00:00.000Z",
           "text-size": "2026-12-05T12:00:00.000Z",
-          "welcome-back": "2026-12-05T12:00:00.000Z",
         },
         "finishedAt": "2026-12-05T12:00:00.000Z",
       }
@@ -509,50 +467,6 @@ describe("the record", () => {
     expect(
       finishedRecord(first, new Date("2027-01-01T00:00:00.000Z")).finishedAt,
     ).toBe(AT.toISOString());
-  });
-});
-
-describe("placing a first launch's workspace", () => {
-  // A new person picked a folder that already holds a workspace with a beta
-  // tester's chats. Placed, the facts are that workspace's: used before.
-  const OPENED: SetupFacts = {
-    ...PLACED,
-    hasChats: true,
-    testedBefore: true,
-  };
-
-  it("would greet them with Welcome back before the folder they just picked", () => {
-    expect(currentSetupStep(OPENED, EMPTY)).toBe("welcome-back");
-  });
-
-  it("goes on to the text size, past Welcome back and the folder", () => {
-    expect(currentSetupStep(OPENED, answeredByPlacing(EMPTY, AT))).toBe(
-      "text-size",
-    );
-    // Back from there greets them, as any tester's Back does; the folder,
-    // placed, is never asked again.
-    expect(stepBefore(OPENED, answeredByPlacing(EMPTY, AT), "text-size")).toBe(
-      "welcome-back",
-    );
-    expect(
-      stepBefore(PLACED, answeredByPlacing(EMPTY, AT), "text-size"),
-    ).toBeNull();
-  });
-
-  it("keeps a Welcome back answered earlier, and answers the folder", () => {
-    const earlier = answeredStep(
-      EMPTY,
-      "welcome-back",
-      new Date("2026-10-01T00:00:00.000Z"),
-    );
-    expect(answeredByPlacing(earlier, AT)).toMatchInlineSnapshot(`
-      {
-        "answered": {
-          "folder": "2026-12-05T12:00:00.000Z",
-          "welcome-back": "2026-10-01T00:00:00.000Z",
-        },
-      }
-    `);
   });
 });
 
@@ -573,7 +487,6 @@ describe("setupStateFrom", () => {
             "isCheckingPlan": false,
             "lostFolder": null,
             "notificationsAskable": true,
-            "testedBefore": false,
           },
           "isNewStepOnly": false,
           "step": null,
@@ -587,7 +500,7 @@ describe("setupStateFrom", () => {
   it("walks every other step with no AI when the AI step is skipped", () => {
     const skipped = new Set(["choose-ai"] as const);
     const seen: string[] = [];
-    let record = answered("welcome-back", "folder");
+    let record = answered("folder");
     let step = setupStateFrom({
       facts: PLACED,
       record,
@@ -627,15 +540,6 @@ describe("stepBefore", () => {
     const record = answered("folder", "model");
     expect(stepBefore(signedIn, record, "notifications")).toBe("model");
     expect(stepBefore(signedIn, record, "model")).toBeNull();
-  });
-
-  it("goes back from the folder to Welcome back, and from choosing AI past a moved folder", () => {
-    const tester = { ...PLACED, hasChats: true, testedBefore: true };
-    const record = answered("welcome-back");
-    expect(
-      stepBefore({ ...tester, folderSettled: false }, record, "folder"),
-    ).toBe("welcome-back");
-    expect(stepBefore(tester, record, "choose-ai")).toBe("welcome-back");
   });
 
   it("goes back to an answered step that would ask again", () => {

@@ -85,7 +85,6 @@ async function main(): Promise<number> {
       ),
     },
     rootDir,
-    tasksDir: path.join(rootDir, "tasks"),
   });
   installForScript(places);
   const apps = createMemoryAppsConfig();

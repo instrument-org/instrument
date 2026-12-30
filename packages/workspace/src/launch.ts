@@ -11,11 +11,7 @@
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.
-export {
-  KEY_FOLDER_NAMES,
-  MEMORY_FOLDER_NAME,
-  TASKS_DIR_NAME,
-} from "./constants";
+export { KEY_FOLDER_NAMES, MEMORY_FOLDER_NAME } from "./constants";
 export {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
@@ -32,12 +28,10 @@ export {
   createdWorkspacesDir,
   DEFAULT_WORKSPACE_ID,
   defaultWorkspacePath,
-  hasLegacyTask,
   entryPlacedAt,
   hasWorkspaceIdentity,
   holdsWorkspaceOf,
   isFirstLaunch,
-  isOldShape,
   liveHolderOf,
   LOCAL_ID_LENGTH,
   MACHINE_STATE_FILE_NAME,

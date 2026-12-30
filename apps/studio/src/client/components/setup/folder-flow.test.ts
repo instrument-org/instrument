@@ -131,10 +131,10 @@ describe("folderFlowStep", () => {
   it("shows the suggested folder without touching the note or a lost folder's answer", () => {
     const state = run(
       initialFolderFlow(false),
-      { note: "unfinished", type: "noted" },
+      { note: "iCloudDenied", type: "iCloudRefused" },
       { destination: documents, type: "suggestionSeen" },
     );
-    expect(state).toMatchObject({ lostPast: null, note: "unfinished" });
+    expect(state).toMatchObject({ lostPast: null, note: "iCloudDenied" });
     expect(state.picked).toBe(documents);
   });
 });

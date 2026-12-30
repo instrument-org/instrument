@@ -28,7 +28,6 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import superjson from "superjson";
 
-import { TASKS_DIR_NAME } from "../src/constants";
 import { listChildTasks } from "../src/lib/chat/children";
 import { readPermissionSettings } from "../src/lib/permissions/rules";
 import {
@@ -191,7 +190,6 @@ async function recordChat({
   const rootDir = workspaceOfRecord(chatDir);
   const places = createStubPlaces({
     rootDir: AbsolutePathSchema.parse(rootDir),
-    tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
   });
   installForScript(places);
   // Brings a log still only in the cloud down, which the index passes over.

@@ -235,7 +235,7 @@ writeFileSync(
 writeFileSync(
   path.join(checkout, "fixtures/scenarios/returning-user.yaml"),
   [
-    "description: A person who used an earlier build a few times, months ago, on the first launch of this one. Five old chats in a workspace in the app's own data, finished work in the folder an earlier build used in Documents, and no setup record. Setup opens on Welcome back.",
+    "description: A person who used an earlier build a few times, months ago, on the first launch of this one. Five old chats in a workspace in the app's own data, finished work in the folder an earlier build used in Documents, and no setup record. Setup opens on the folder.",
     "workspace: returning-user",
     "outputFolder: documents",
     "notifications: not-asked",

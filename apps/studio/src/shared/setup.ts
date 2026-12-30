@@ -9,7 +9,6 @@ import { z } from "zod";
  * (`ASKED_BEFORE_FINISHING` in `setup-step.ts`).
  */
 export const SETUP_STEPS = [
-  "welcome-back",
   "folder",
   "text-size",
   "choose-ai",
@@ -89,11 +88,6 @@ export interface SetupFacts {
   isCheckingPlan: boolean;
   /** The workspace has chats. */
   hasChats: boolean;
-  /**
-   * A chat in the workspace was started by a 2.0 beta, or came from 1.x
-   * (`workspaceTestedBefore`), so setup thanks them for testing.
-   */
-  testedBefore: boolean;
   /**
    * The workspace has a folder. False only on a first launch, until the
    * folder step places it: until then the app has no workspace running, and

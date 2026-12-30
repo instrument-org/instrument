@@ -683,18 +683,13 @@ export interface CopierService {
  */
 export type StartValues = Omit<
   WorkspacePlaces,
-  "chatsDir" | "legacyTasksDir" | "rootDir" | StartPath
+  "chatsDir" | "rootDir" | StartPath
 > & {
   [K in keyof Pick<
     WorkspacePlaces,
     StartPath
   >]: WorkspacePlaces[K] extends AbsolutePath ? string : string | undefined;
 } & {
-  /**
-   * Whether 1.x may have left tasks at the workspace's top level, which it
-   * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
-   */
-  legacyTasks?: boolean;
   rootDir: string;
 };
 

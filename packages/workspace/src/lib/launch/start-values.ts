@@ -31,9 +31,9 @@ type Named<K extends keyof StartValues> = Pick<StartValues, K> &
 /**
  * The plain values the workspace starts with (`StartValues`): which app and
  * device it runs as, its folders, and the programs it runs, from what the
- * process that starts it passes in. Where finished work goes, whether 1.x
- * tasks are looked for, the database's place in the machine folder and the
- * sandbox are the workspace's own, the same for every process.
+ * process that starts it passes in. Where finished work goes, the database's
+ * place in the machine folder and the sandbox are the workspace's own, the
+ * same for every process.
  */
 export function workspaceStartValues({
   appVersion,
@@ -71,9 +71,7 @@ export function workspaceStartValues({
     workspaceMachineDir: machineDir,
     workFoldersDir,
     knownFolders,
-    // A folder the person picked is where their finished work goes too,
-    // and only the app's own data ever held 1.x tasks.
-    legacyTasks: inAppData,
+    // A folder the person picked is where their finished work goes too.
     outputDir: inAppData ? unchosenOutputFolder(userDataDir) : rootDir,
     // Passwords and sign-ins stay out of every native command's reach.
     nativeSandbox: true,

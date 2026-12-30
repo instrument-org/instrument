@@ -87,9 +87,8 @@ describe("what crosses between main and the host", () => {
   });
 
   it("starts the host with each of its places but the folders it derives", () => {
-    // `legacyTasks` says whether there is a `legacyTasksDir`.
-    expectTypeOf<Exclude<keyof StartValues, "legacyTasks">>().toEqualTypeOf<
-      Exclude<keyof WorkspacePlaces, "chatsDir" | "legacyTasksDir">
+    expectTypeOf<keyof StartValues>().toEqualTypeOf<
+      Exclude<keyof WorkspacePlaces, "chatsDir">
     >();
   });
 

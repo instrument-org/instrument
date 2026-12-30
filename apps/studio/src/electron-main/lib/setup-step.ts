@@ -42,11 +42,7 @@ function isAnswered(
  * The steps asked only before setup finishes: someone already in the app
  * has no use for them, so a later build adding one never brings setup back.
  */
-const ASKED_BEFORE_FINISHING = new Set<SetupStep>([
-  "apps",
-  "text-size",
-  "welcome-back",
-]);
+const ASKED_BEFORE_FINISHING = new Set<SetupStep>(["apps", "text-size"]);
 
 /**
  * When each step has something to ask, by the facts and the record. A step
@@ -71,8 +67,6 @@ const NEEDED: Record<
       !facts.isCheckingPlan &&
       !facts.hasInstrumentPlan &&
       !facts.hasOwnAI),
-  "welcome-back": (facts, record) =>
-    facts.testedBefore && record.finishedAt === undefined,
 };
 
 /**
@@ -163,24 +157,6 @@ export function answeredStep(
   return {
     ...record,
     answered: { ...record.answered, [step]: at.toISOString() },
-  };
-}
-
-/**
- * The record once setup's folder step has placed a first launch's workspace:
- * the folder answered, and Welcome back too, which comes before it but was
- * never asked with no workspace. An Instrument folder with chats opened
- * there would otherwise greet the person after they picked it.
- */
-export function answeredByPlacing(record: SetupRecord, at: Date): SetupRecord {
-  const time = at.toISOString();
-  return {
-    ...record,
-    answered: {
-      "welcome-back": time,
-      ...record.answered,
-      folder: time,
-    },
   };
 }
 

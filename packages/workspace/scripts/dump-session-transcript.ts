@@ -6,7 +6,6 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chatAddressOf } from "@instrument-org/shared";
 
-import { TASKS_DIR_NAME } from "../src/constants";
 import { getSessionMarkdown } from "../src/lib/session-to-markdown";
 import { ChatReads } from "../src/lib/chat-reads";
 import {
@@ -76,7 +75,6 @@ const folderName = path.basename(dir);
 const id = ChatIdSchema.parse(folderName);
 const places = createStubPlaces({
   rootDir,
-  tasksDir: path.join(rootDir, TASKS_DIR_NAME),
 });
 installForScript(places);
 // The index passes over a log still only in the cloud (iCloud Drive), and

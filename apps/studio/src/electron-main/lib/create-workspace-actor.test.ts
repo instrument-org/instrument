@@ -85,7 +85,7 @@ vi.mock("./main-services/start-values", () => ({
   appStartValues: () => ({}),
 }));
 vi.mock("./relaunch", () => ({}));
-vi.mock("./setup-facts", () => ({ noteRecordsLookedOnce: vi.fn() }));
+vi.mock("./setup-facts", () => ({ refreshSetupFacts: vi.fn() }));
 vi.mock("./window-host-ports", () => ({
   expectWindowHostPorts: vi.fn(),
   startWindowHostPorts: vi.fn(),
@@ -120,21 +120,7 @@ afterEach(() => {
   fs.rmSync(workspace.dir, { force: true, recursive: true });
 });
 
-/** The marks of a workspace in this build's shape. */
-const THIS_SHAPE = { formatVersion: 2, layoutVersion: 9 };
-
-/** Opens a workspace whose record gives its shape as `marks`. */
-function markedWith(marks: Record<string, unknown>) {
-  const dataDir = path.join(workspace.dir, ".instrument");
-  fs.mkdirSync(dataDir);
-  fs.writeFileSync(
-    path.join(dataDir, "workspace.json"),
-    JSON.stringify({ name: "Workspace", ...marks }),
-  );
-}
-
 it("sets nothing going under a quit approved after a start that failed, until it is taken back", async () => {
-  markedWith(THIS_SHAPE);
   const { quit, start } = await launch();
   upgradeWorkspace.mockResolvedValue(undefined);
   startRecordsCopier.mockImplementationOnce(() => {
@@ -162,7 +148,6 @@ it.each([
 ])(
   "goes on once a quit approved under the upgrades is taken back %s",
   async (_case, hasStepsLeft, tries) => {
-    markedWith(THIS_SHAPE);
     const { quit, start } = await launch();
     upgradeWorkspace.mockImplementationOnce(async ({ quitUnderWay }) => {
       // Restart to Update, agreed to while a step runs.
@@ -188,19 +173,7 @@ it.each([
   },
 );
 
-it.each([
-  [
-    "brings a workspace in this build's shape the rest of the way",
-    THIS_SHAPE,
-    1,
-  ],
-  [
-    "changes nothing in the folder a 2.0 beta left",
-    { formatVersion: 1, layoutVersion: 8 },
-    0,
-  ],
-])("%s", async (_case, marks, times) => {
-  markedWith(marks);
+it("brings a workspace the rest of the way at each launch", async () => {
   upgradeWorkspace.mockResolvedValue(undefined);
   const { start } = await launch();
 
@@ -208,9 +181,9 @@ it.each([
   await settled();
 
   expect(startRuns).toHaveBeenCalledOnce();
-  expect(moveDraftsIn).toHaveBeenCalledTimes(times);
-  expect(upgradeWorkspace).toHaveBeenCalledTimes(times);
-  expect(startGettingStarted).toHaveBeenCalledTimes(times);
+  expect(moveDraftsIn).toHaveBeenCalledOnce();
+  expect(upgradeWorkspace).toHaveBeenCalledOnce();
+  expect(startGettingStarted).toHaveBeenCalledOnce();
 });
 
 it("reports a cloud file main asked for that could not be downloaded", async () => {

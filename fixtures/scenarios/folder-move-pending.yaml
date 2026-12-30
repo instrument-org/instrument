@@ -6,4 +6,4 @@ signIns: [chatgpt]
 accountCheck: ready
 notifications: not-asked
 setup:
-  answered: [welcome-back]
+  answered: []

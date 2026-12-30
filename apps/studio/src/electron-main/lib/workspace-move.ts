@@ -18,7 +18,6 @@ import {
   pathWithin,
   samePath,
   hasWorkspaceIdentity,
-  isOldShape,
   entryPlacedAt,
   liveHolderOf,
   markWorkspaceOpen,
@@ -83,8 +82,6 @@ const MoveRefusalSchema = z.enum([
   "pinned",
   /** Holds a `.instrument` folder that is not a workspace's. */
   "taken",
-  /** The workspace, in the app's data, is as 1.x or a 2.0 beta left it (`isOldShape`). */
-  "unfinished",
   /**
    * What is in it didn't read in time: still downloading from a cloud
    * service, say (`reachPickedFolder`).
@@ -163,7 +160,6 @@ const PICK_ITSELF_REFUSALS = new Set<MoveRefusal>([
   "newer",
   "not-absolute",
   "pinned",
-  "unfinished",
   "unwritable",
 ]);
 
@@ -271,9 +267,6 @@ function checkNewFolderTarget({
   if (!canWrite(path.dirname(target))) {
     return { kind: "refused", reason: "unwritable", ...warned };
   }
-  if (staysInAppData(workspace.path, userDataDir)) {
-    return { kind: "refused", reason: "unfinished", ...warned };
-  }
   return { kind: "movable", ...warned };
 }
 
@@ -337,28 +330,7 @@ export function checkMoveTarget({
   if (!canWrite(target)) {
     return refused("unwritable");
   }
-  if (staysInAppData(workspace.path, userDataDir)) {
-    return refused("unfinished");
-  }
   return { kind: "movable", ...warned };
-}
-
-/**
- * Whether a workspace is in the app's own data as 1.x or a 2.0 beta left it.
- * It stays there: the builds that convert one (3.1.17 and before) do it only
- * in the app's own data, since the top level of a folder the person picked
- * is theirs.
- */
-function staysInAppData(
-  workspacePath: string | undefined,
-  userDataDir: string,
-): boolean {
-  return (
-    workspacePath !== undefined &&
-    pathWithin(workspacePath, userDataDir) &&
-    hasWorkspaceIdentity(workspacePath) &&
-    isOldShape(workspacePath)
-  );
 }
 
 /**
@@ -680,14 +652,6 @@ function makeMove({
             `found the whole copy at ${toData} a launch cut short made`,
           );
         } else {
-          // Picked in an earlier build. It waits, still recorded, for a
-          // build that converts the workspace.
-          if (staysInAppData(from, userDataDir)) {
-            done.push(
-              `left the move to ${to}: ${from} is as a build before 2.0 left it`,
-            );
-            return { done, workspace };
-          }
           // The folder may have changed since it was picked.
           if (!isFolder(to)) {
             done.push(

@@ -21,7 +21,7 @@ import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
 import { FolderLocation, FolderNote, PlaceRow } from "../kit/folder-row";
 import { SetupRowButton } from "../kit/setup-row";
@@ -179,9 +179,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     reason: MoveRefusal,
   ) => {
     dispatch({ type: "moveEnded" });
-    if (reason === "unfinished") {
-      dispatch({ note: "unfinished", type: "noted" });
-    } else if (
+    if (
       (reason === "unwritable" || reason === "missing") &&
       path === iCloudPath
     ) {
@@ -375,16 +373,6 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     }),
   );
   const openedChats = openedSummary?.chats ?? 0;
-  const unfinishedNote = (
-    <FolderNote
-      action={{
-        label: "Keep it where it is for now",
-        onClick: onContinue,
-      }}
-      line={`Quit and reopen ${APP_NAME}, then try again. Or keep your ${APP_NAME} folder where it is for now, and move it later in Settings.`}
-      title={`${APP_NAME} is still updating your ${APP_NAME} folder from an earlier version.`}
-    />
-  );
   return (
     <SetupPageSwitch
       depth={page.kind === "welcome" ? 0 : page.kind === "choose" ? 1 : 2}
@@ -475,9 +463,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                 dispatch({ place: chosen, type: "placeChosen" });
               }}
               place={suggestedPlace}
-            >
-              {note === "unfinished" && unfinishedNote}
-            </FolderChoice>
+            />
           ) : (
             <div className="mt-8 flex w-140 max-w-full flex-col">
               <FolderLocation
@@ -537,7 +523,6 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                     title="You don’t have a Documents folder"
                   />
                 )}
-                {note === "unfinished" && unfinishedNote}
               </FolderLocation>
             </div>
           )}
@@ -557,7 +542,6 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
  * System Settings, where it is turned on or allowed.
  */
 function FolderChoice({
-  children,
   documents,
   iCloud,
   isDenied,
@@ -565,8 +549,6 @@ function FolderChoice({
   onPlace,
   place,
 }: {
-  /** A note about what Continue ran into, under the rows. */
-  children?: ReactNode;
   documents: string;
   iCloud: string | undefined;
   isDenied: boolean;
@@ -639,7 +621,6 @@ function FolderChoice({
             value="mac"
           />
         </RadioGroup>
-        {children}
       </div>
       <button
         className="self-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"

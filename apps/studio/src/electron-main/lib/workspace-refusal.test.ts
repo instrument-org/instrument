@@ -133,14 +133,8 @@ describe("inspectWorkspaceFolder", () => {
     expect(
       inspectWorkspaceFolder({ userDataDir, workspace: at(inAppData) }),
     ).toEqual({ kind: "lost", reason: "missing" });
-    // There with no workspace yet (1.x tasks), or 1.x settings to take in:
-    // opened for the migrations.
-    fs.mkdirSync(path.join(inAppData, "tasks"), { recursive: true });
-    expect(
-      inspectWorkspaceFolder({ userDataDir, workspace: at(inAppData) }),
-    ).toBeUndefined();
-    fs.rmSync(inAppData, { recursive: true });
-    fs.writeFileSync(path.join(userDataDir, "preferences.json"), "{}");
+    // There with no workspace yet.
+    fs.mkdirSync(inAppData);
     expect(
       inspectWorkspaceFolder({ userDataDir, workspace: at(inAppData) }),
     ).toBeUndefined();

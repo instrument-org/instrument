@@ -2,7 +2,6 @@ import { execa } from "execa";
 import path from "node:path";
 import readline from "node:readline/promises";
 
-import { TASKS_DIR_NAME } from "../src/constants";
 import { getChatInfos } from "../src/lib/chat-info";
 import { ChatReads } from "../src/lib/chat-reads";
 import { loadChatIndex } from "../src/lib/record-folders";
@@ -20,7 +19,6 @@ const absoluteWorkspaceDir = path.resolve(workspaceDir);
 
 const places = createStubPlaces({
   rootDir: absoluteWorkspaceDir,
-  tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
 });
 installForScript(places);
 await loadChatIndex();

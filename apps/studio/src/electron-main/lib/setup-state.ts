@@ -1,5 +1,4 @@
 import {
-  answeredByPlacing,
   answeredStep,
   finishedRecord,
   isEveryStepAnswered,
@@ -208,11 +207,11 @@ export function answerSetupStep(step: SetupStep): void {
 }
 
 /**
- * Records the folder step as answered by the workspace it placed, with
- * Welcome back answered too, so setup goes on to the step after the folder.
+ * Records the folder step as answered by the workspace it placed, so setup
+ * goes on to the step after the folder.
  */
 export function answerSetupByPlacing(): void {
-  writeRecord(answeredByPlacing(readRecord(), new Date()));
+  answerSetupStep("folder");
 }
 
 /** The object a file's JSON holds, or nothing for a file that is damaged. */
@@ -231,7 +230,7 @@ function recordIn(text: string): object | undefined {
  * The same, for a workspace the folder step opens by restarting into it
  * under another local id: written into that workspace's own machine state,
  * from its own record when it has one and this one's when not, so the
- * restart picks up after the folder rather than at Welcome back.
+ * restart picks up after the folder.
  */
 export function answerSetupIn(machineDir: string): void {
   if (machineDir === getLocalWorkspace().machineDir) {
@@ -267,7 +266,7 @@ export function answerSetupIn(machineDir: string): void {
       : readRecord();
   writeJsonAtomic(file, {
     ...state,
-    setup: answeredByPlacing(from, new Date()),
+    setup: answeredStep(from, "folder", new Date()),
   });
 }
 

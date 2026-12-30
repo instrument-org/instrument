@@ -1,3 +1,4 @@
+import { describeElement, OVER_WINDOW_UI } from "@/client/lib/wheel-target";
 import { captureException } from "@/client/lib/capture-exception";
 import { keepListening } from "@/client/lib/keep-listening";
 import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
@@ -2209,10 +2210,6 @@ function followMissedWheels(signal: AbortSignal) {
   );
 }
 
-/** What a menu, dialog or popover drawn over a page is inside, whose wheel is its own. */
-const OVER_PAGE_UI =
-  '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [data-radix-popper-content-wrapper]';
-
 function isOverShownPage(
   pooled: PooledWebview,
   target: Element | null,
@@ -2221,7 +2218,7 @@ function isOverShownPage(
   if (
     pooled.lastReportedShown !== true ||
     !target ||
-    target.closest(OVER_PAGE_UI) ||
+    target.closest(OVER_WINDOW_UI) ||
     pooled.overPage.contains(target)
   ) {
     return false;
@@ -2233,16 +2230,6 @@ function isOverShownPage(
     event.clientY >= box.top &&
     event.clientY < box.bottom
   );
-}
-
-/** An element as a log names it: its tag, id and first few classes. */
-function describeElement(element: Element) {
-  const id = element.id ? `#${element.id}` : "";
-  const classes = [...element.classList]
-    .slice(0, 4)
-    .map((name) => `.${name}`)
-    .join("");
-  return `${element.tagName.toLowerCase()}${id}${classes}`.slice(0, 200);
 }
 
 /**

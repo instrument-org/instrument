@@ -21,6 +21,7 @@ import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-c
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
+import { installChatWheels } from "@/client/lib/chat-wheels";
 import { installKeysNowhere } from "@/client/lib/keys-nowhere";
 import { installTypeToCompose } from "@/client/lib/type-to-compose";
 import { installUndoKey } from "@/client/lib/undo-toast";
@@ -205,6 +206,7 @@ export function WindowShell({
   useEffect(() => installTypeToCompose(), []);
   useEffect(() => installUndoKey(), []);
   useEffect(() => installKeysNowhere(), []);
+  useEffect(() => installChatWheels(), []);
   useEffect(() => {
     // A turn later, so the Toaster has subscribed before its toast goes up.
     const timer = setTimeout(restoreUnsentFeedback, 0);

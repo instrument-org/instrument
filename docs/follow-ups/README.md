@@ -41,6 +41,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
+- [Chats that stop scrolling](chats-that-stop-scrolling.md): open · Check after: 2027-01-27, or the next report of a chat that will not scroll · Last checked: never
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): closed 2026-12-24: rare per request, and nearly all from making room in a long chat, not a lost session · Last checked: 2026-12-24
 - [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2027-01-21, after four weeks with the check comparing words · Last checked: 2026-12-24

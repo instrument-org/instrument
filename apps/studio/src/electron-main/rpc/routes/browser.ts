@@ -671,6 +671,33 @@ const noteWheelMissedPage = base
     );
   });
 
+// A chat on screen that a person's wheels did not scroll, though it had room.
+// Told by the window at most once every 30 seconds. See
+// docs/follow-ups/chats-that-stop-scrolling.md.
+const noteChatStuck = base
+  .input(
+    z.object({
+      /** How far the wheels turned, in px: down is positive. */
+      down: z.number(),
+      framed: z.boolean(),
+      /** What the chat's scroller was doing (`ScrollMode`). */
+      mode: z.string().max(20),
+      /** The window's own element over the chat the wheels were aimed at, when not the chat. */
+      over: z.string().max(200).optional(),
+      overflow: z.string().max(20),
+      room: z.number(),
+      /** How many times it scrolled all the same, ending where it began. */
+      scrolls: z.number(),
+      scrollTop: z.number(),
+      wheels: z.number(),
+    }),
+  )
+  .handler(({ input }) => {
+    log.warn(
+      `wheel moved no chat scrollTop=${input.scrollTop} room=${input.room} wheels=${input.wheels} down=${input.down} scrolls=${input.scrolls} mode=${input.mode} overflow=${input.overflow} framed=${String(input.framed)}${input.over ? ` over=${input.over}` : ""}`,
+    );
+  });
+
 // A key a person pressed with the window in front that nothing took: the
 // keyboard was on the window's body, in a part out of sight, or on a page's
 // element its guest had let go of. Told by the window once each time the
@@ -1454,6 +1481,7 @@ export const browser = {
   syncRasterBudget,
   syncWindowInView,
   noteChordLeftAlone,
+  noteChatStuck,
   noteKeyWentNowhere,
   noteWheelMissedPage,
   turnOnAdBlocking,

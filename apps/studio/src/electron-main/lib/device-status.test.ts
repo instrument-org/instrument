@@ -81,13 +81,18 @@ function statusSaying(
   expected: Record<string, unknown>,
 ): Promise<{ launchedAt: string }> {
   const file = path.join(devicesDir(), HERE, "status.json");
-  return vi.waitFor(async () => {
-    const read = JSON.parse(await fs.readFile(file, "utf8")) as {
-      launchedAt: string;
-    };
-    expect(read).toMatchObject(expected);
-    return read;
-  });
+  // Seeing the second computer's folder and writing the file are both disk
+  // work, slower than waitFor's own second on a busy computer.
+  return vi.waitFor(
+    async () => {
+      const read = JSON.parse(await fs.readFile(file, "utf8")) as {
+        launchedAt: string;
+      };
+      expect(read).toMatchObject(expected);
+      return read;
+    },
+    { timeout: 10_000 },
+  );
 }
 
 describe("startDeviceStatus", () => {

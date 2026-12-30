@@ -1,3 +1,5 @@
+import { type ChatId } from "../../schemas/chat-id";
+
 /** What the chat, its schedule and the Settings row call it. */
 export const UPDATE_MEMORIES_NAME = "Update memories";
 
@@ -20,4 +22,20 @@ const ID = "update-memories-weekly";
  */
 export function updateMemoriesChatId(nth: number): string {
   return nth === 1 ? ID : `${ID}-${nth}`;
+}
+
+/** Which Update memories chat an id is, counting from 1; none for any other chat's. */
+function nthOf(chatId: ChatId): number | undefined {
+  const [, nth] = new RegExp(String.raw`^${ID}(?:-(\d+))?$`).exec(chatId) ?? [];
+  return nth === undefined ? (chatId === ID ? 1 : undefined) : Number(nth);
+}
+
+/** The workspace's Update memories chat among its chats: the last one made. */
+export function updateMemoriesChatAmong(
+  chatIds: readonly ChatId[],
+): ChatId | undefined {
+  return chatIds
+    .filter((chatId) => nthOf(chatId) !== undefined)
+    .toSorted((a, b) => (nthOf(a) ?? 0) - (nthOf(b) ?? 0))
+    .at(-1);
 }

@@ -261,6 +261,13 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
+      "Read recent chats once a week and save what’s worth remembering, or run it now.",
+    id: "memory-weekly-updates",
+    tab: "Memory",
+    title: "Update memories every week",
+  },
+  {
+    detail:
       "Open the folder of your memories, where each one is a file you can read or change.",
     id: "memory-folder",
     tab: "Memory",

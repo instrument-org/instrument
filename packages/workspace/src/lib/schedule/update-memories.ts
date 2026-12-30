@@ -7,9 +7,11 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type Schedule } from "../../schemas/schedule";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
+import { ChatReads } from "../chat-reads";
+import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { removeUnfinishedChat } from "../chat/branch-chat";
-import { type Chat, listChats } from "../chat/chats";
+import { type Chat, listChats, unarchiveChat } from "../chat/chats";
 import { initializeChat } from "../initialize-chat";
 import { readJsonRecord } from "../json-record-file";
 import {
@@ -18,7 +20,7 @@ import {
 } from "../model-access/default-model";
 import { findModel } from "../model-access/find-model";
 import { type ModelAccess } from "../model-access/model-access";
-import { chatIds, chatIdTaken } from "../record-folders";
+import { chatIds, chatIdTaken, sessionOfChat } from "../record-folders";
 import { type SettingChange } from "../records/chat-records";
 import { type RemovalServices } from "../remove-chat-folders";
 import { report } from "../reporter";
@@ -29,10 +31,13 @@ import {
 import { type Workspace } from "../workspace";
 import { workspaceLayout } from "../workspace-layout";
 import { workspacePlaces } from "../workspace-places";
+import { changeChatSchedule } from "./change-schedule";
+import { nextRunTimes } from "./run-times";
 import { temporal } from "./temporal";
 import {
   UPDATE_MEMORIES_INSTRUCTIONS,
   UPDATE_MEMORIES_NAME,
+  updateMemoriesChatAmong,
   updateMemoriesChatId,
 } from "./update-memories-chat";
 
@@ -177,6 +182,69 @@ async function make(
   const store = await settingsStore();
   await store.apply([{ key: UPDATE_MEMORIES_MADE, t: "set", value: {} }]);
   return chatId;
+}
+
+/**
+ * Turns the weekly update on or off, as the person asked in Settings, and
+ * answers with its chat. Off pauses it. On resumes it, puts back the schedule
+ * a stop took off, or makes a chat where there is none; an archived chat,
+ * which runs nothing, comes out of the archive. Answers with none where there
+ * is no model to make one on.
+ */
+export async function turnUpdateMemories(
+  on: boolean,
+  services: Pick<Services, "models"> & RemovalServices,
+): Promise<ChatId | undefined> {
+  const chatId = updateMemoriesChatAmong(chatIds());
+  if (chatId === undefined) {
+    const modelURI = on ? await services.models.defaultModelURI?.() : undefined;
+    return modelURI && (await makeUpdateMemoriesChat(services, modelURI));
+  }
+  const now = await chatSchedule(chatId);
+  if (on && !now) {
+    const set = await setChatSchedule(
+      chatId,
+      (await stoppedSchedule(chatId)) ?? weeklySchedule(),
+    );
+    if (set.isErr()) {
+      throw set.error;
+    }
+  } else {
+    await changeChatSchedule(chatId, { kind: on ? "resume" : "pause" });
+  }
+  if (on) {
+    await unarchiveChat(chatId);
+  }
+  return chatId;
+}
+
+/** The schedule the chat's last stop took off, running again, where it has a run left. */
+async function stoppedSchedule(chatId: ChatId): Promise<Schedule | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  const messages =
+    sessionId && (await ChatReads.transcript({ chatId, sessionId }));
+  if (!messages) {
+    return undefined;
+  }
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  const stopped = messages.value
+    .flatMap(({ parts }) => parts)
+    .flatMap((part) =>
+      part.type === "data-chatChanges" ? part.data.changes : [],
+    )
+    .findLast(
+      (change) =>
+        change.field === "schedule" &&
+        change.chat === chatId &&
+        change.after === null,
+    );
+  // `field` is what says which change it is, which `findLast` doesn't narrow by.
+  const schedule = stopped?.field === "schedule" ? stopped.before : null;
+  return schedule && nextRunTimes(schedule.rule, Date.now(), 1).length > 0
+    ? { ...schedule, paused: false }
+    : undefined;
 }
 
 /** The instructions as the chat's first message, which the app and not the person wrote. */

@@ -312,6 +312,7 @@ export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
 export { LATE_RUN_MS, nextRunTimes } from "./lib/schedule/run-times";
 export { runTitle, scheduleWords } from "./lib/schedule/schedule-words";
+export { updateMemoriesChatAmong } from "./lib/schedule/update-memories-chat";
 export {
   skippedRunKey,
   type UnfinishedRun,

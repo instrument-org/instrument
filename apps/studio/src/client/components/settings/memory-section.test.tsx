@@ -1,12 +1,17 @@
+import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { WindowContext } from "@/client/components/window/context";
 import { rightClickMenuAtom } from "@/client/components/window/right-click-menu";
+import { chatHref } from "@/shared/window/window-href";
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deletedMemoriesLine, MemorySection } from "./memory-section";
 
-const { forgets, list, toastWithUndo } = vi.hoisted(() => ({
+const { asked, forgets, list, toastWithUndo } = vi.hoisted(() => ({
+  /** Each change the page asks the workspace for: the route and what it was given. */
+  asked: vi.fn(),
   /** The memories the workspace finds to delete. */
   forgets: vi.fn<() => string[]>(),
   list: vi.fn(),
@@ -32,10 +37,12 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      mutate: (route) =>
-        route === "workspace.memory.forget"
+      mutate: (route, input) => {
+        asked(route, input);
+        return route === "workspace.memory.forget"
           ? { forgotten: forgets(), putBack: null }
-          : null,
+          : { listed: null, needsModel: false };
+      },
       query: (route) =>
         route === "workspace.memory.live.list" ? list() : null,
     },
@@ -182,5 +189,74 @@ describe("Memories", () => {
         "Deleted 3 memories",
       ]
     `);
+  });
+});
+
+describe("the weekly update", () => {
+  const CHAT = ChatIdSchema.parse("update-memories-weekly");
+  const openScreen = vi.fn();
+
+  /** The page with the Update memories chat as given, or none, among the chats. */
+  function page(chat?: { archived?: boolean; schedule?: { paused: boolean } }) {
+    const { queryClient } = renderWithProviders(
+      // `as`: only what the page asks of its window.
+      <WindowContext value={{ openScreen } as never}>
+        <MemorySection />
+      </WindowContext>,
+    );
+    act(() => {
+      queryClient.setQueryData(
+        chatListOptions().queryKey,
+        // `as`: only what the page reads of a chat.
+        [{ id: "garden" }, ...(chat ? [{ id: CHAT, ...chat }] : [])] as never,
+      );
+    });
+  }
+  const isOn = async () =>
+    (
+      await screen.findByRole("switch", { name: "Update memories every week" })
+    ).getAttribute("aria-checked");
+  const runNow = () => screen.queryByRole("button", { name: "Run Now" });
+
+  it.each([
+    ["scheduled", { schedule: { paused: false } }, "true", true],
+    ["paused", { schedule: { paused: true } }, "false", true],
+    ["stopped", {}, "false", false],
+    [
+      "archived",
+      { archived: true, schedule: { paused: false } },
+      "false",
+      false,
+    ],
+    ["deleted or never made", undefined, "false", false],
+  ])("with its chat %s", async (_state, chat, on, runs) => {
+    page(chat);
+    expect(await isOn()).toBe(on);
+    expect(runNow() !== null).toBe(runs);
+  });
+
+  it("asks for the other state on a press of the switch", async () => {
+    page({ schedule: { paused: false } });
+    await isOn();
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => {
+      expect(asked.mock.lastCall).toEqual([
+        "workspace.memory.setWeeklyUpdates",
+        { on: false },
+      ]);
+    });
+  });
+
+  it("starts a run and opens the chat on Run Now, leaving the switch alone", async () => {
+    asked.mockClear();
+    page({ schedule: { paused: true } });
+    await isOn();
+    fireEvent.click(runNow()!);
+    await waitFor(() => {
+      expect(asked.mock.calls).toEqual([
+        ["workspace.chats.runScheduleNow", { id: CHAT }],
+      ]);
+    });
+    expect(openScreen).toHaveBeenCalledWith(chatHref(CHAT));
   });
 });

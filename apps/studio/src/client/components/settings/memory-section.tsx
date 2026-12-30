@@ -24,10 +24,14 @@ import { Checkbox } from "@/client/components/ui/checkbox";
 import { Input } from "@/client/components/ui/input";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { SendKeys } from "@/client/components/send-keys";
+import { Switch } from "@/client/components/ui/switch";
 import { Textarea } from "@/client/components/ui/textarea";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { chatListOptions } from "@/client/components/window/chat-list-query";
+import {
+  chatListed,
+  chatListOptions,
+} from "@/client/components/window/chat-list-query";
 import { chatHref } from "@/shared/window/window-href";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import { useModalBack } from "@/client/hooks/use-modal-back";
@@ -65,7 +69,11 @@ import gemini from "@lobehub/icons-static-svg/icons/gemini-color.svg?raw";
 import grok from "@lobehub/icons-static-svg/icons/grok.svg?raw";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?raw";
 import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
-import { type ChatId, type Memory } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  type Memory,
+  updateMemoriesChatAmong,
+} from "@instrument-org/workspace/client";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
@@ -75,7 +83,7 @@ import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
 import { toast } from "@/client/lib/toast";
@@ -771,6 +779,7 @@ function Memories({
         {APP_NAME} will consider these memories while working and chatting with
         you. Each memory is a Markdown file in your Memory folder.
       </SettingsPageHead>
+      <WeeklyUpdates />
       {onRetry ? (
         <SettingsEmpty title="Couldn’t load your memories">
           <Button onClick={onRetry} size="sm">
@@ -921,6 +930,82 @@ function CleanUpOffer({
         >
           <XIcon />
         </Button>
+      </SettingsRow>
+    </SettingsCard>
+  );
+}
+
+/**
+ * The switch for the chat that updates the memories once a week, which reads
+ * as that chat stands: on while it is scheduled, unpaused and not archived.
+ * Run Now starts a run and opens the chat, where it has a schedule to run.
+ */
+function WeeklyUpdates() {
+  const appWindow = useContext(WindowContext);
+  const queryClient = useQueryClient();
+  const { data: chat, isSuccess } = useQuery({
+    ...chatListOptions(),
+    select: (chats) => {
+      const id = updateMemoriesChatAmong(chats.map((each) => each.id));
+      return chats.find((each) => each.id === id) ?? null;
+    },
+  });
+  const { isPending, mutate, variables } = useMutation(
+    rpcClient.workspace.memory.setWeeklyUpdates.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+      // Pending until the list has the chat as it was left, so the switch
+      // never shows what it was before the press.
+      onSuccess: async ({ listed, needsModel }) => {
+        if (needsModel) {
+          toast.info("Choose a default model first");
+        }
+        await chatListed(queryClient, listed);
+      },
+    }),
+  );
+  const { mutate: runNow } = useMutation(
+    rpcClient.workspace.chats.runScheduleNow.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t start the run", { cause: error });
+      },
+    }),
+  );
+  if (!isSuccess) {
+    return null;
+  }
+  const schedule = chat?.archived ? undefined : chat?.schedule;
+  return (
+    <SettingsCard>
+      <SettingsRow
+        description="Read recent chats once a week and save what’s worth remembering."
+        title="Update memories every week"
+        {...settingAnchor("memory-weekly-updates")}
+      >
+        {chat && schedule && appWindow && (
+          <Button
+            onClick={() => {
+              runNow({ id: chat.id });
+              appWindow.openScreen(chatHref(chat.id));
+            }}
+            size="sm"
+          >
+            Run Now
+          </Button>
+        )}
+        <Switch
+          aria-label="Update memories every week"
+          checked={
+            isPending
+              ? variables.on
+              : schedule !== undefined && !schedule.paused
+          }
+          disabled={isPending}
+          onCheckedChange={(on) => {
+            mutate({ on });
+          }}
+        />
       </SettingsRow>
     </SettingsCard>
   );

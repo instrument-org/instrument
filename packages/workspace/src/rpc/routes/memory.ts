@@ -17,7 +17,10 @@ import {
   readMemoryCleanUpSince,
   writeMemoryCleanUpSince,
 } from "../../lib/memory/memory-records";
+import { refreshChatRow } from "../../lib/chat/live-chat-list";
+import { turnUpdateMemories } from "../../lib/schedule/update-memories";
 import { publisher } from "../publisher";
+import { ListedAtSchema } from "./chats";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { undoMemoryChanges } from "../../lib/memory/undo-memory-changes";
 import { changesTo } from "../../lib/live-changes";
@@ -187,12 +190,29 @@ const undoMemoryChangesRoute = base
     return outcome;
   });
 
+/**
+ * Turns the weekly Update memories chat on or off (`turnUpdateMemories`), and
+ * answers with where the live chat list stands once its row shows it;
+ * `needsModel` where there is no chat and no model to make one on.
+ */
+const setWeeklyUpdatesRoute = base
+  .input(z.object({ on: z.boolean() }))
+  .output(z.object({ listed: ListedAtSchema, needsModel: z.boolean() }))
+  .handler(async ({ context, input }) => {
+    const chatId = await turnUpdateMemories(input.on, context.services);
+    return {
+      listed: chatId === undefined ? null : await refreshChatRow(chatId),
+      needsModel: input.on && chatId === undefined,
+    };
+  });
+
 export const memory = {
   forget: forgetMemoryRoute,
   live: { list: liveListMemoryRoute },
   locate: locateMemoryRoute,
   putBack: putBackMemoriesRoute,
   setCleanUpSince: setCleanUpSinceRoute,
+  setWeeklyUpdates: setWeeklyUpdatesRoute,
   sources: listMemorySourcesRoute,
   undoChanges: undoMemoryChangesRoute,
 };

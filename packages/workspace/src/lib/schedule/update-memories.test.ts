@@ -15,9 +15,9 @@ import { STUB_TRASH } from "../../test/helpers/stub-trash";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import { ChatReads } from "../chat-reads";
-import { chatModelURI, chatSchedule } from "../chat-settings";
+import { chatModelURI, chatSchedule, setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
-import { chatById } from "../chat/chats";
+import { archiveChat, chatById } from "../chat/chats";
 import { startsTurn } from "../chat/starts-turn";
 import { type ModelAccess } from "../model-access/model-access";
 import {
@@ -31,7 +31,11 @@ import { chatRecords, writingChatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { isTypedByUser } from "../typed-by-user";
-import { makeUpdateMemoriesChatWhenReady } from "./update-memories";
+import { changeChatSchedule, keepScheduleStop } from "./change-schedule";
+import {
+  makeUpdateMemoriesChatWhenReady,
+  turnUpdateMemories,
+} from "./update-memories";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -303,5 +307,86 @@ describe("once it was made", () => {
       (await ChatReads.transcript({ chatId: here, sessionId }))._unsafeUnwrap(),
     ).toHaveLength(1);
     expect((await chatSchedule(here))?.schedule.paused).toBe(true);
+  });
+});
+
+describe("turned on and off in Settings", () => {
+  const scheduleOf = async (chatId: ChatId | undefined) =>
+    chatId && (await chatSchedule(chatId))?.schedule;
+
+  it("makes the chat however few chats there are, and only on this ask", async () => {
+    expect(await turnUpdateMemories(false, services())).toBeUndefined();
+    expect(updateChats()).toEqual([]);
+
+    const chatId = await turnUpdateMemories(true, services());
+    expect(chatId).toBe(CHAT);
+    expect(await scheduleOf(chatId)).toMatchObject({ paused: false });
+  });
+
+  it("makes none with no model to make it on", async () => {
+    const models = { defaultModelURI: () => Promise.resolve(undefined) };
+    expect(await turnUpdateMemories(true, services(models))).toBeUndefined();
+    expect(updateChats()).toEqual([]);
+  });
+
+  it("pauses the chat's schedule and resumes it as it was", async () => {
+    const chatId = await made();
+    const before = await scheduleOf(chatId);
+    await turnUpdateMemories(false, services());
+    expect(await scheduleOf(chatId)).toEqual({ ...before, paused: true });
+    await turnUpdateMemories(true, services());
+    expect(await scheduleOf(chatId)).toEqual(before);
+  });
+
+  it("puts back the schedule the person's Stop took off, as they had changed it", async () => {
+    const chatId = await made();
+    const theirs = {
+      ...(await scheduleOf(chatId))!,
+      name: "Sundays",
+      paused: true,
+    };
+    (await setChatSchedule(chatId, theirs))._unsafeUnwrap();
+    await changeChatSchedule(chatId, { kind: "stop" });
+    await keepScheduleStop(chatId, theirs);
+
+    await turnUpdateMemories(true, services());
+    expect(await scheduleOf(chatId)).toEqual({ ...theirs, paused: false });
+  });
+
+  it("sets the weekly schedule where the one stopped has no run left", async () => {
+    const chatId = await made();
+    const weekly = (await scheduleOf(chatId))!;
+    const over = {
+      ...weekly,
+      name: "Once",
+      rule: { start: "2026-01-05T08:00:00", timeZone: "UTC" },
+    };
+    (await setChatSchedule(chatId, over))._unsafeUnwrap();
+    await changeChatSchedule(chatId, { kind: "stop" });
+    await keepScheduleStop(chatId, over);
+
+    await turnUpdateMemories(true, services());
+    expect((await scheduleOf(chatId))?.name).toBe(weekly.name);
+  });
+
+  it("takes the chat out of the archive, where it runs nothing", async () => {
+    const chatId = await made();
+    await archiveChat(chatId);
+    await turnUpdateMemories(true, services());
+    expect((await chatById(services().workspace, chatId))?.archived).toBe(
+      false,
+    );
+  });
+
+  it("makes another chat where the person deleted the last", async () => {
+    const chatId = await made();
+    const dir = recordsDir(chatId)!;
+    await writingChatRecords()?.close(chatId);
+    await markChat(dir, "delete");
+    forgetChatFolders();
+    await loadChatIndex();
+
+    expect(await turnUpdateMemories(true, services())).toBe(`${CHAT}-2`);
+    expect(updateChats()).toEqual([`${CHAT}-2`]);
   });
 });

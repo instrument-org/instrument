@@ -366,7 +366,7 @@ const liveTaskTitlesRoute = base
  * Where the live chat list stands once a request is in its rows: the run of
  * the list and its revision, or none when no list is read.
  */
-const ListedAtSchema = z
+export const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 

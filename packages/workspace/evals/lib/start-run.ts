@@ -18,6 +18,7 @@ import { type ChatId } from "../../src/schemas/chat-id";
 import { noteWindowSend } from "../../src/lib/chat/window-sends";
 import { seedChatHistory, type SeededTurn } from "./seed-chat-history";
 import { type StartsTask, startTaskForChat } from "./start-task";
+import { writtenAt } from "./written-at";
 import { report } from "../../src/lib/reporter";
 import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
@@ -34,6 +35,12 @@ export interface StartsOnRun {
   };
   /** What the run's turn starts with, as the scheduler hands it over. */
   run: SessionMessageDataPart.ScheduledRunDataPart;
+  /**
+   * When the chat was scheduled, in epoch ms: its first turn is written then
+   * and the run before at its due time, for a job that goes by what happened
+   * since its last run. Both are written now when absent.
+   */
+  scheduledAt?: number;
   /** What happened outside the chat between that reply and the run. */
   since?: () => Promise<void>;
 }
@@ -116,7 +123,10 @@ export async function startRun(
   const model = modelResult.value;
 
   const chatSession = StoreId.newSessionId();
-  const chatId: ChatId = await ensureChat(chatSession, prompt);
+  const scheduledAt = startsOnRun?.scheduledAt;
+  const chatId: ChatId = await (scheduledAt === undefined
+    ? ensureChat(chatSession, prompt)
+    : writtenAt(scheduledAt, () => ensureChat(chatSession, prompt)));
   await grantCaseFolders(chatId, folders);
   await beforeSend?.({ chatId, sessionId: chatSession });
   let sessionId = chatSession;
@@ -137,19 +147,25 @@ export async function startRun(
 
   if (startsOnRun) {
     (await setChatModel(chatId, uri))._unsafeUnwrap();
-    await seedChatHistory({
-      chatId,
-      modelURI: uri,
-      services,
-      sessionId,
-      summary: () => "",
-      turns: [
-        { ask: prompt, ...startsOnRun.answered },
-        ...(startsOnRun.before
-          ? [{ ...startsOnRun.before, ask: startsOnRun.before.run }]
-          : []),
-      ],
-    });
+    const { answered, before } = startsOnRun;
+    const seedTurn = (turn: SeededTurn, at: number | undefined) => {
+      const write = () =>
+        seedChatHistory({
+          chatId,
+          modelURI: uri,
+          services,
+          sessionId,
+          summary: () => "",
+          turns: [turn],
+        });
+      return scheduledAt === undefined || at === undefined
+        ? write()
+        : writtenAt(at, write);
+    };
+    await seedTurn({ ask: prompt, ...answered }, scheduledAt);
+    if (before) {
+      await seedTurn({ ...before, ask: before.run }, before.run.due);
+    }
     await renameChat(chatId, name);
     await startsOnRun.since?.();
     publisher.subscribe("chat.settled", ({ id }) => {

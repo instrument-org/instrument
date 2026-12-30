@@ -114,7 +114,22 @@ The link opens no web page. Main ([`hosted-page.ts`](../../apps/studio/src/elect
 
 It opens straight from the link, where a marked page a `file` link names is only shown in its folder, because of where it is. A page in the Downloads folder, or anywhere below it, reaches only itself ([`local-file-policy.ts`](../../apps/studio/src/electron-main/browser-view/local-file-policy.ts), judged by name and by where the name really leads): that folder is a pile of unrelated files a browser dropped there, so no page in it needs its neighbors, and a page from the internet opened there reads none of them. A page kept anywhere else would have its folder, which is why the copy goes nowhere else.
 
+A copy that is a guide ends with the address it came from (`withGuideAddress`), which its bar offers to share once every step is done, and opens with its first step's request written into a new chat beside it, unsent, as a press of the step's button writes it ([guides.md](guides.md#a-guide-opened-to-be-started)).
+
+Followed on the page itself in the app's own browser, the link comes straight to this road (`opensItsOwnPage`, `guest-session.ts`): the person is asked nothing, since they are in Instrument, and the system is not asked which copy of the app answers the scheme. A link to any other page, or from any other site, asks as a link to another app does.
+
 When the host answers anything but 200, sends the request elsewhere, takes too long or sends too much, nothing is kept and nothing opens: the window says `<id>.instrument.page didn’t answer`. When the page comes but Downloads takes no file, the window says so and asks to check that the folder has room. The link counts once against the gate, like a link to a file.
+
+## A page held through setup
+
+Someone new who came for a shared page gets it when setup ends ([`page-after-setup.ts`](../../apps/studio/src/electron-main/lib/page-after-setup.ts)). Setup's first and last pages show its card, and once setup is down and Getting started is in its place, the page opens in front of it as a link to it would. The page is found one of two ways:
+
+- **From the download's name.** The website names a download started on a shared page `Instrument-<code>`, ten characters of `a-z2-7`, and a browser's ` (1)` or ` 2` after it is allowed for ([`download-name.ts`](../../apps/studio/src/electron-main/lib/download-name.ts)). The app reads the name once, on a computer's first launch, and only from what the system already has written down: on macOS the mounted disk images' paths (`hdiutil info`), on Windows the installer's path in Velopack's log. Nothing opens or lists Downloads or a mounted disk. It then asks `share.instrument.page/downloads/<code>` which page the code stands for. Linux packages carry no code.
+- **From a link** to a page that arrives while setup is up.
+
+A code only picks a page: the answer is a page's id and link token, and the app fetches the page from its own host as it does for a link. An answer of any other kind, a code nothing stands for or a page that cannot be had leaves setup as it is without one. The page's id and token are kept in the machine state until setup ends, so a restart during setup loses nothing.
+
+A development build has no download, so `INSTRUMENT_DOWNLOAD_NAME` gives it a name. `INSTRUMENT_DOWNLOAD_LOOKUP` is the address a development or preview build asks in place of the website; a release reads neither.
 
 ## What keeps a link harmless
 

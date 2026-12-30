@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { guideStepsIn, guideTitleIn } from "./guide-steps";
+import { firstRequestIn, guideStepsIn, guideTitleIn } from "./guide-steps";
 
 describe("guideStepsIn", () => {
   it("reads each step's id and name as the page shows it, in file order", () => {
@@ -60,5 +60,37 @@ describe("guideTitleIn", () => {
       guideTitleIn("<title>Q&amp;A and planning &#8211;\n a guide</title>"),
     ).toBe("Q&A and planning \u2013 a guide");
     expect(guideTitleIn("<title> </title>")).toBeUndefined();
+  });
+});
+
+describe("firstRequestIn", () => {
+  const page = (button: string) => `<main>
+    <section data-step="extra" data-optional><h2>Before you start</h2></section>
+    <section data-step="find">
+      <span class="g-num">1</span>
+      <h2>Find the\n        better price <span class="g-optional">5 min</span></h2>
+      <template data-prompt>
+Open my bill &amp; read it.
+
+Then list the plans.
+</template>
+      ${button}
+    </section>
+    <section data-step="call"><button data-start>Start</button></section>
+  </main>`;
+
+  it("reads the first step's request as its own button sends it", () => {
+    expect(firstRequestIn(page("<button data-start>Start</button>"))).toEqual({
+      step: "find",
+      title: "Step 1 · Find the better price",
+      words: "Open my bill & read it.\n\nThen list the plans.",
+    });
+  });
+
+  it.each([
+    ["offers a choice", `<button data-start data-choice="a">A</button>`],
+    ["is the person's to do", "<button data-done>Done</button>"],
+  ])("reads none where the first step %s", (_, button) => {
+    expect(firstRequestIn(page(button))).toBeUndefined();
   });
 });

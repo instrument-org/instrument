@@ -368,6 +368,9 @@ export function listChatGroupInNextWindow(chat: ChatId) {
 /** The window Getting started's groups were asked of, by its web contents, which is not asked again while it may still answer. */
 let gettingStartedAskedOf: number | undefined;
 
+/** What waits for a window to have listed Getting started's groups (`whenGettingStartedListed`). */
+const awaitingGettingStarted: (() => void)[] = [];
+
 /** Getting started's groups waiting for a window, as the kept file has them. */
 function waitingGettingStarted(): GettingStartedGroups | undefined {
   return GettingStartedGroupsSchema.safeParse(
@@ -413,7 +416,19 @@ export function gettingStartedListed(
   }
   gettingStartedAskedOf = undefined;
   setKeptState("layout", GETTING_STARTED_GROUPS_KEY, undefined);
+  for (const listed of awaitingGettingStarted.splice(0)) {
+    listed();
+  }
   return waiting;
+}
+
+/** Settles once no Getting started groups wait for a window to list them. */
+export function whenGettingStartedListed(): Promise<void> {
+  return waitingGettingStarted() === undefined
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+        awaitingGettingStarted.push(resolve);
+      });
 }
 
 /** Whether a window lists a tab group, up or not. */

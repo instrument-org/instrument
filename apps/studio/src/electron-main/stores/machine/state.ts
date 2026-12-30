@@ -60,6 +60,19 @@ const MachineStateSchema = z.object({
   lastLaunchedVersion: z.string().optional(),
   lastUpdateCheck: z.number().optional(),
   /**
+   * The page that opens when setup finishes (`lib/page-after-setup.ts`):
+   * whether the download's name was read, which happens once, the code in it
+   * until the website has said what it stands for, and the page.
+   */
+  pageAfterSetup: z
+    .object({
+      code: z.string().optional(),
+      nameRead: z.boolean().optional(),
+      page: z.object({ id: z.string(), token: z.string() }).optional(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
    * What the Finder's placing left on disk under names of its own, for the
    * next launch to finish should a quit or crash come first; see
    * `lib/finder-placing/leftovers.ts`.

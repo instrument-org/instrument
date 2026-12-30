@@ -13,7 +13,7 @@ import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
 import { folderOf } from "@/shared/window/host-path";
 import { toast } from "@/client/lib/toast";
-import { isMacOS, osConventions } from "@/client/lib/utils";
+import { cn, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
@@ -24,6 +24,10 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useReducer, useState } from "react";
 
 import { FolderLocation, FolderNote, PlaceRow } from "../kit/folder-row";
+import {
+  PageAfterSetupCard,
+  usePageAfterSetup,
+} from "../kit/page-after-setup-card";
 import { SetupRowButton } from "../kit/setup-row";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
@@ -686,6 +690,7 @@ function noop() {}
  * anything is asked of the person.
  */
 function WelcomePage({ onStart }: { onStart: () => void }) {
+  const page = usePageAfterSetup();
   return (
     <SetupPage
       align="center"
@@ -698,10 +703,23 @@ function WelcomePage({ onStart }: { onStart: () => void }) {
       subtitle={`${APP_NAME} is a desktop app for doing your best work with AI. It works in your files and its own browser, and connects with all your favorite apps.`}
       title={`Welcome to ${APP_NAME}`}
     >
+      {page && (
+        <PageAfterSetupCard
+          line={
+            page.guide === null
+              ? "Your page opens after setup"
+              : "Your guide opens after setup"
+          }
+          page={page}
+        />
+      )}
       <Button
-        className="mt-10 h-10 bg-white/30 px-8 text-base text-foreground dark:bg-white/5"
+        className={cn(
+          "h-10 px-8 text-base",
+          page ? "mt-8" : "mt-10 bg-white/30 text-foreground dark:bg-white/5",
+        )}
         onClick={onStart}
-        variant="outline"
+        variant={page ? "brand" : "outline"}
       >
         Get started
       </Button>

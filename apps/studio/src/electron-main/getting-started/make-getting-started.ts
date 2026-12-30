@@ -9,7 +9,10 @@ import {
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
 import { changeProjectWells } from "@/electron-main/stores/workspace/kept-state";
-import { listGettingStarted } from "@/electron-main/windows/app-window";
+import {
+  listGettingStarted,
+  whenGettingStartedListed,
+} from "@/electron-main/windows/app-window";
 import { type Draft, type DraftOp } from "@/shared/drafts";
 import { projectWellCommand } from "@/shared/project-wells";
 import {
@@ -105,6 +108,23 @@ export function gettingStartedAfterSetup(): void {
  */
 export function gettingStartedOnLastPage(): void {
   makeWhenDue({ beforeFinish: true });
+}
+
+/** How long what opens after setup waits for Getting started. */
+const IN_PLACE_WITHIN_MS = 5000;
+
+/**
+ * Settles once Getting started, where it is being made, is listed in a
+ * window, so what opens after it is in front of the group it brings up; or
+ * after `IN_PLACE_WITHIN_MS`, so a slow or failed one holds nothing back.
+ */
+export async function gettingStartedInPlace(): Promise<void> {
+  await Promise.race([
+    running.then(whenGettingStartedListed),
+    new Promise((resolve) => {
+      setTimeout(resolve, IN_PLACE_WITHIN_MS);
+    }),
+  ]);
 }
 
 /**

@@ -11,6 +11,12 @@ import { useSetAtom } from "jotai";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
+import { type PageAfterSetup } from "@/shared/setup";
+
+import {
+  PageAfterSetupCard,
+  usePageAfterSetup,
+} from "../kit/page-after-setup-card";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
 import { type SetupStepProps } from "../step-props";
@@ -211,11 +217,22 @@ function AppPicture({ dark }: { dark: boolean }) {
   );
 }
 
+/** What the page that opens is, for its card: a guide with how long it is, or a page. */
+function kindOfPage({ guide }: PageAfterSetup) {
+  if (guide === null) {
+    return `${APP_NAME} page`;
+  }
+  return guide.steps === 0
+    ? "Guide"
+    : `Guide · ${guide.steps} ${guide.steps === 1 ? "step" : "steps"}`;
+}
+
 /** How long All set's words and logo take to rise in (`setup-logo-rise-in`). */
 const LAST_PAGE_SETTLED_MS = 1000;
 
 /**
- * The last page (frame 15): one line and one button, which finishes setup.
+ * The last page (frame 15): one line and one button, which finishes setup,
+ * and the shared page the person came for where there is one, which opens then.
  * The first name only when the Instrument account gave one. Its words rise
  * in as it arrives, and the logo rises further and slower.
  */
@@ -236,6 +253,7 @@ function AllSetPage({ onFinish }: { onFinish: () => void }) {
       window.clearTimeout(timer);
     };
   }, [reachLastPage, setOnLastPage]);
+  const page = usePageAfterSetup();
   const firstName = user?.name.trim().split(/\s+/)[0];
   return (
     <SetupPage
@@ -249,12 +267,17 @@ function AllSetPage({ onFinish }: { onFinish: () => void }) {
           : `${APP_NAME} is ready`
       }
     >
+      {page && <PageAfterSetupCard line={kindOfPage(page)} page={page} />}
       <Button
         className="mt-8 h-10 px-8 text-base"
         onClick={onFinish}
         variant="brand"
       >
-        Open {APP_NAME}
+        {page === null
+          ? `Open ${APP_NAME}`
+          : page.guide === null
+            ? "Open the page"
+            : "Start the guide"}
       </Button>
     </SetupPage>
   );

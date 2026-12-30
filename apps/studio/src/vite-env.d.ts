@@ -56,6 +56,12 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
+      /** Dev only: the address that says what a download's code stands for, in place of the website's. See lib/page-after-setup.ts. */
+      INSTRUMENT_DOWNLOAD_LOOKUP: string | undefined;
+      /** Dev only: the name of the file the app was downloaded as, which a first launch reads. See lib/page-after-setup.ts. */
+      INSTRUMENT_DOWNLOAD_NAME: string | undefined;
+      /** Windows only: the person's local application data folder. */
+      LOCALAPPDATA: string | undefined;
       /** Set on the login shell that reads the person's PATH, to when the read began; a launch carrying it during the read exits. See packages/workspace/src/lib/shell-path-probe.ts. */
       INSTRUMENT_SHELL_PATH_PROBE: string | undefined;
       /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */

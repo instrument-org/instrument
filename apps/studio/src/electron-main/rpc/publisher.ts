@@ -217,6 +217,8 @@ interface PublisherEvents {
   // Something setup reads changed, or a step was answered: the window and
   // the renderer read `readSetupState` again.
   "setup.updated": null;
+  // The page that opens when setup finishes arrived, or went.
+  "setup.page-updated": null;
   // The Grok account signed in or out, a sign-in started or ended, or its
   // token was refreshed.
   "grok-account.updated": null;

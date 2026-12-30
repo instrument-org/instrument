@@ -1,5 +1,5 @@
 import { browserSessionDir } from "@/electron-main/lib/main-place";
-import { BrowserWindow, session, type Session } from "electron";
+import { app, BrowserWindow, session, type Session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -13,6 +13,7 @@ import {
 import { routeGuestDownloads } from "./downloads";
 import { keepSessionCookies } from "./session-cookies";
 import { lastWindowInputAt, mayOpenInAnotherApp } from "./external-app-links";
+import { opensItsOwnPage } from "@/electron-main/lib/hosted-page";
 import { askToOpenInAnotherApp } from "./external-app-prompt";
 import {
   enableBrowserExtensions,
@@ -248,6 +249,14 @@ export function configureGuestSession(profileDir: string): Session {
           `link to another app refused guest=${wc.id} scheme=${URL.parse(externalURL)?.protocol ?? "none"} role=${record?.role ?? "none"} tabInputAgoMs=${record?.userInputAt ? now - record.userInputAt : "never"} windowInputAgoMs=${windowInputAt ? now - windowInputAt : "never"}`,
         );
         callback(false);
+        return;
+      }
+      // A shared page's own button to open it in Instrument: the person is in
+      // it, so there is nothing to ask, and the link goes to this instance
+      // rather than to whichever one the system gives the scheme.
+      if (opensItsOwnPage(externalURL, details.requestingUrl)) {
+        callback(false);
+        app.emit("open-url", { preventDefault: () => undefined }, externalURL);
         return;
       }
       askToOpenInAnotherApp(wc, externalURL, details.requestingUrl).then(

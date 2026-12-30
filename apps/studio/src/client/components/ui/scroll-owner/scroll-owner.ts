@@ -56,6 +56,10 @@ const SLIDE_MIN_PX = 4;
 const BRING_BACK_ROOM = 24;
 /** How long after the reader's input a scroll counts as theirs. */
 const INPUT_SCROLL_MS = 300;
+/** How far the reader scrolls up before they are headed back, past a finger settling on the trackpad. */
+const HEADED_BACK_PX = 28;
+/** How far they scroll down before they are not. */
+const HEADED_ON_PX = 8;
 /** How long the content may go without growing before an arrival counts as settled. */
 const SETTLE_MS = 250;
 /** How long the end, or the place a reader is brought back to, is held after arriving, at most, however long the content keeps growing. */
@@ -137,6 +141,14 @@ export class ScrollOwner {
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
   private scrollable: Scrollable = { end: false, start: false };
+  /** How far the reader has scrolled without turning around: up is negative. */
+  private scrolledOneWay = 0;
+  /**
+   * Which way the reader last scrolled, by their wheel and keys alone. The
+   * scroll position also moves as rows lay out and older turns land.
+   */
+  private isHeadedBack = false;
+  private isScrollingBack = false;
   private readonly listeners = new Set<() => void>();
 
   /** Where a transcript opens: at its end, or at its start. */
@@ -281,6 +293,18 @@ export class ScrollOwner {
 
   getScrollable = (): Scrollable => this.scrollable;
 
+  /** Whether the reader is above the end and last scrolled up. */
+  getIsScrollingBack = (): boolean => this.isScrollingBack;
+
+  /** Takes the reader as not scrolling back until they next scroll up. */
+  forgetScrollingBack = () => {
+    this.clearHeading();
+    if (this.isScrollingBack) {
+      this.isScrollingBack = false;
+      this.tell();
+    }
+  };
+
   /** The mode as it stands, for tests and the debug page. */
   getMode(): ScrollMode {
     return this.mode;
@@ -314,6 +338,7 @@ export class ScrollOwner {
     }
     this.stopSlide();
     this.unpin();
+    this.clearHeading();
     this.mode = { kind: "follow" };
     this.kept.place = undefined;
     if (!this.isTakingEnd) {
@@ -690,6 +715,7 @@ export class ScrollOwner {
   };
 
   private onInput = () => {
+    this.clearHeading();
     this.takeOver();
   };
 
@@ -717,12 +743,17 @@ export class ScrollOwner {
     ) {
       return;
     }
+    this.noteHeading(event.deltaY);
     this.takeOver();
   };
 
   private onKey = (event: KeyboardEvent) => {
     this.returning = null;
     if (SCROLL_KEYS.has(event.key) && event.target === this.viewport) {
+      const isUp =
+        ["ArrowUp", "Home", "PageUp"].includes(event.key) ||
+        (event.key === " " && event.shiftKey);
+      this.noteHeading(isUp ? -HEADED_BACK_PX : HEADED_ON_PX);
       this.takeOver();
     }
   };
@@ -731,9 +762,30 @@ export class ScrollOwner {
     this.returning = null;
     // A press on the viewport itself is its scrollbar. One on a row is not scrolling.
     if (event.target === this.viewport) {
+      this.clearHeading();
       this.takeOver();
     }
   };
+
+  private noteHeading(deltaY: number) {
+    if (deltaY < 0 && (this.viewport?.scrollTop ?? 0) <= 0) {
+      return;
+    }
+    if (this.scrolledOneWay * deltaY < 0) {
+      this.scrolledOneWay = 0;
+    }
+    this.scrolledOneWay += deltaY;
+    if (this.scrolledOneWay <= -HEADED_BACK_PX) {
+      this.isHeadedBack = true;
+    } else if (this.scrolledOneWay >= HEADED_ON_PX) {
+      this.isHeadedBack = false;
+    }
+  }
+
+  private clearHeading() {
+    this.scrolledOneWay = 0;
+    this.isHeadedBack = false;
+  }
 
   private takeOver() {
     this.lastInputAt = performance.now();
@@ -762,6 +814,7 @@ export class ScrollOwner {
   // -- moves ------------------------------------------------------------------
 
   private anchorTo(element: HTMLElement) {
+    this.clearHeading();
     this.unpin();
     const viewport = this.viewport;
     const before = viewport?.scrollTop ?? 0;
@@ -1013,13 +1066,20 @@ export class ScrollOwner {
       }
       element.dataset.scrollMode = this.mode.kind;
     }
-    if (
-      next.end === this.scrollable.end &&
-      next.start === this.scrollable.start
-    ) {
+    const isScrollingBack = this.isHeadedBack && next.end;
+    const isSameScrollable =
+      next.end === this.scrollable.end && next.start === this.scrollable.start;
+    if (isSameScrollable && isScrollingBack === this.isScrollingBack) {
       return;
     }
-    this.scrollable = next;
+    if (!isSameScrollable) {
+      this.scrollable = next;
+    }
+    this.isScrollingBack = isScrollingBack;
+    this.tell();
+  }
+
+  private tell() {
     for (const listener of this.listeners) {
       listener();
     }

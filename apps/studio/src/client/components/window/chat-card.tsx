@@ -11,6 +11,7 @@ import {
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
+import { useScrollingBack } from "@/client/components/ui/message-scroller";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import {
   getComputerFileUrl,
@@ -37,6 +38,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -138,7 +140,8 @@ function useCardContents(chatId: ChatId) {
  * The files, links, websites and apps of a chat, at the top right of its conversation.
  * Folded, it is how many files and links, and for a few seconds what a reply just added.
  * Open, it lists them: beside the conversation, which makes room, and over it
- * where the pane is too narrow for both. Positioned in the conversation's pane.
+ * where the pane is too narrow for both. Folded, it is out of the way while the
+ * reader scrolls back up. Positioned in the conversation's pane.
  */
 export function ChatCard({
   chatId,
@@ -159,6 +162,16 @@ export function ChatCard({
   const isBeside = hasCard && isRoomy && isOpenBeside;
   const isOver = hasCard && !isRoomy && isOpenOver;
   const isOpen = isBeside || isOver;
+  const { forget, isScrollingBack } = useScrollingBack();
+  const isAway = isScrollingBack && !isOpen;
+
+  // Folded above the end, it stays where the person just folded it until they
+  // next scroll up.
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      forget();
+    }
+  }, [forget, isOpen]);
 
   const tellBeside = useEffectEvent(onBesideChange);
   useEffect(() => {
@@ -203,6 +216,10 @@ export function ChatCard({
           className={cn(
             "absolute top-1.5 right-3 z-20 flex max-h-[min(60%,32rem)] flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground",
             isOver ? "shadow-float-md" : EDGE,
+            "transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none",
+            // The Tab key still reaches it, and brings it back.
+            isAway &&
+              "pointer-events-none -translate-y-2 opacity-0 has-focus-visible:pointer-events-auto has-focus-visible:translate-y-0 has-focus-visible:opacity-100",
           )}
           data-chat-card={isOpen ? "open" : "folded"}
           onKeyDown={(event) => {

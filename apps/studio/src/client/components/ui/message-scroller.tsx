@@ -147,6 +147,25 @@ function useMessageScrollerScrollable() {
 }
 
 /**
+ * Whether the reader is scrolling back up through the transcript, which
+ * changes only as they turn around; never outside a transcript. `forget`
+ * takes them as not, until they next scroll up.
+ */
+function useScrollingBack(): { forget: () => void; isScrollingBack: boolean } {
+  const owner = React.use(ScrollOwnerContext);
+  const read = owner?.getIsScrollingBack ?? isNever;
+  const isScrollingBack = React.useSyncExternalStore(
+    owner?.subscribe ?? listenToNothing,
+    read,
+    read,
+  );
+  return { forget: owner?.forgetScrollingBack ?? noop, isScrollingBack };
+}
+
+const isNever = () => false;
+const listenToNothing = () => noop;
+
+/**
  * Owns a transcript's scroll position (`ScrollOwner`). `autoScroll` says
  * whether anything can still arrive at the end, so following it means
  * anything; `scrollPreviousItemPeek` is the room left above a message just
@@ -610,6 +629,7 @@ export {
   useMessageScroller,
   ScrollPin,
   useMessageScrollerScrollable,
+  useScrollingBack,
   MessageScrollerButton,
   MessageScrollerContent,
   MessageScrollerFoot,

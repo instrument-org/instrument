@@ -5,6 +5,7 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { noop } from "radashi";
 import { Fragment, type RefObject, useLayoutEffect, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import {
   MessageScroller,
@@ -14,6 +15,7 @@ import {
   MessageScrollerViewport,
   useBringBackIntoView,
   useMessageScroller,
+  useScrollingBack,
 } from "../message-scroller";
 
 const PEEK = 80;
@@ -36,6 +38,17 @@ function Arm({ armRef }: { armRef: RefObject<Arming> }) {
 }
 
 const armRef: RefObject<Arming> = { current: noop };
+
+const scrollingBack: boolean[] = [];
+
+/** Notes each render `useScrollingBack` asks for. */
+function NoteScrollingBack() {
+  const { isScrollingBack } = useScrollingBack();
+  useLayoutEffect(() => {
+    scrollingBack.push(isScrollingBack);
+  });
+  return null;
+}
 
 function Harness() {
   const [sent, setSent] = useState(2);
@@ -80,6 +93,7 @@ function Harness() {
             ))}
           </MessageScrollerContent>
           <Arm armRef={armRef} />
+          <NoteScrollingBack />
         </MessageScrollerViewport>
       </MessageScroller>
     </MessageScrollerProvider>
@@ -314,6 +328,83 @@ it("keeps following when the content gets shorter for a moment", async () => {
   grow(500);
   await frames(50);
   expect(below()).toBeCloseTo(0, 0);
+});
+
+/** Turns the wheel over the transcript, which moves it by as much. */
+async function turnWheel(deltaY: number) {
+  viewport().dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY }));
+  viewport().scrollTop += deltaY;
+  await frames(20);
+}
+
+it("tells a reader scrolling back from one who turned around, once per turn", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(800);
+  await frames(50);
+  scrollingBack.length = 0;
+  // A finger settling.
+  await turnWheel(-10);
+  expect(scrollingBack).toEqual([]);
+  for (let turn = 0; turn < 6; turn++) {
+    await turnWheel(-40);
+  }
+  expect(scrollingBack).toEqual([true]);
+  await turnWheel(4);
+  expect(scrollingBack).toEqual([true]);
+  await turnWheel(6);
+  expect(scrollingBack).toEqual([true, false]);
+  await turnWheel(-40);
+  await turnWheel(-40);
+  expect(scrollingBack).toEqual([true, false, true]);
+  // The end, reached without the wheel.
+  viewport().scrollTop = viewport().scrollHeight;
+  await frames(50);
+  expect(scrollingBack).toEqual([true, false, true, false]);
+});
+
+it("reads the way the reader is headed from the keys too", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(1600);
+  await frames(50);
+  scrollingBack.length = 0;
+  viewport().focus();
+  await userEvent.keyboard("{PageUp}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true]);
+  });
+  await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true, false]);
+  });
+  await userEvent.keyboard("{Shift>} {/Shift}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true, false, true]);
+  });
+});
+
+it("takes no move of the page's own for the reader scrolling back or on", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(800);
+  await frames(50);
+  await turnWheel(-40);
+  await turnWheel(40);
+  await turnWheel(-10);
+  scrollingBack.length = 0;
+  viewport().scrollTop -= 300;
+  await frames(50);
+  expect(scrollingBack).toEqual([]);
+  await turnWheel(-40);
+  expect(scrollingBack).toEqual([true]);
+  // As older turns landing above push the view down.
+  viewport().scrollTop += 200;
+  await frames(50);
+  expect(scrollingBack).toEqual([true]);
 });
 
 let load: () => void = noop;

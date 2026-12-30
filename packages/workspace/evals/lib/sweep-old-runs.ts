@@ -13,9 +13,12 @@ import { freshRuntimeDir } from "./workspace-cleanup";
 const SCRATCH_PREFIXES = [
   `${APP_NAME_SLUG}-eval-folders-`,
   "activity-grouping-",
+  "eval-npm-project-",
   "git-over-mounts-",
   "perm-drive-",
   "perm-evals-",
+  "shelf-catalog-",
+  "text-tools-evals-",
 ];
 
 /**

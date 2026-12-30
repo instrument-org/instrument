@@ -129,6 +129,7 @@ describe("part paths", () => {
             folders: [inside("filed")],
             name: "Plan",
           },
+          was: { folder: inside("Projects/Draft"), name: "Draft" },
         },
         metadata,
         type: "data-project",

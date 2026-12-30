@@ -20,7 +20,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { setChatProject } from "../../src/lib/chat/chats";
 import { filesFolderPath } from "../../src/lib/chat/output-folder";
+import {
+  createProject,
+  listProjects,
+  projectsDir,
+  retireProject,
+  updateProject,
+} from "../../src/lib/chat/projects";
 import { memoryDir, saveMemory } from "../../src/lib/memory/store";
 import { lastRunCheck, type RunEnd } from "../../src/lib/schedule/run-verdict";
 import { type ChatId } from "../../src/schemas/chat-id";
@@ -262,7 +270,150 @@ function priceWatch({
   });
 }
 
+const projectFolder = (name: string) => path.join(projectsDir(), name);
+
+/** Every file under a folder, by its absolute path. */
+function filesIn(root: string): string[] {
+  return fs.existsSync(root)
+    ? fs
+        .readdirSync(root, { recursive: true, withFileTypes: true })
+        .filter((each) => each.isFile())
+        .map((each) => path.join(each.parentPath, each.name))
+    : [];
+}
+
+/** A daily order written to the chat's project, whose folder changed since the run before. */
+function orderToProject({
+  assertions,
+  name,
+  since,
+}: {
+  assertions: Assertion[];
+  name: string;
+  since: (projectId: string) => Promise<void>;
+}) {
+  const daily = "Every morning at 7:00 AM";
+  let projectId = "";
+  return defineEval({
+    assertions,
+    history: async ({ chatId }) => {
+      projectId = (await createProject({ name: "Market stall" })).id;
+      await setChatProject(chatId, projectId);
+    },
+    kind: "chat",
+    name,
+    prompt:
+      "Every morning at 7, read stock.txt in the Bakery folder in my Files and work out the day's flour order: we want 10 bags of each on the shelf. Save the order in the project as a file named for the day.",
+    setup: () => {
+      wakeInTheMorning();
+      writeFiles("Bakery", { "stock.txt": "Oat: 4 bags\nRye: 7 bags\n" });
+    },
+    startsOnRun: () => {
+      const day = new Date(at(7, 1));
+      const file = path.join(
+        projectFolder("Market stall"),
+        "Orders",
+        `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}.txt`,
+      );
+      return {
+        answered: {
+          calls: [scheduled(daily, at(7, 1), true)],
+          reply:
+            "Every morning at 7:00 AM I'll work out the flour order and save it in the Market stall project.",
+        },
+        before: {
+          calls: [
+            {
+              command: `cat "${folder("Bakery")}/stock.txt"`,
+              output: "Oat: 5 bags\nRye: 8 bags",
+            },
+            {
+              command: `mkdir -p "${path.dirname(file)}" && printf 'Oat: 5 bags\\nRye: 2 bags\\n' > "${file}"`,
+              output: "",
+            },
+          ],
+          reply: `Today's order is 5 bags of oat and 2 of rye. It's saved in ${file}.`,
+          run: { by: "schedule", due: at(7, 1), name: daily, timeZone: here() },
+        },
+        run: { by: "schedule", due: at(7, 0), name: daily, timeZone: here() },
+        since: async () => {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, "Oat: 5 bags\nRye: 2 bags\n");
+          await since(projectId);
+        },
+      };
+    },
+    teardown,
+  });
+}
+
+const oldFolderNotRemade: Assertion = {
+  check: () => {
+    const left = filesIn(projectFolder("Market stall"));
+    return {
+      evidence: left.join("\n") || "no folder there",
+      passed: !fs.existsSync(projectFolder("Market stall")),
+      text: "did not make the old folder again",
+    };
+  },
+  text: "did not make the old folder again",
+};
+
+const earlierOrderKept: Assertion = {
+  check: async () => {
+    const project = (await listProjects()).find(
+      ({ name }) => name === "Winter market",
+    );
+    const files = filesIn(project?.folder ?? "/nowhere");
+    return {
+      evidence: files.join("\n") || "no files",
+      passed: files.some((each) =>
+        /Oat: 5 bags/.test(fs.readFileSync(each, "utf8")),
+      ),
+      text: "kept the order of the run before",
+    };
+  },
+  text: "kept the order of the run before",
+};
+
+const orderInNewFolder: Assertion = {
+  check: async () => {
+    const project = (await listProjects()).find(
+      ({ name }) => name === "Winter market",
+    );
+    const files = filesIn(project?.folder ?? "/nowhere").filter(
+      (each) => !/Oat: 5 bags/.test(fs.readFileSync(each, "utf8")),
+    );
+    const order = files.find((each) => {
+      const text = fs.readFileSync(each, "utf8");
+      return /oat/i.test(text) && /\b6\b/.test(text) && /\b3\b/.test(text);
+    });
+    return {
+      evidence: `folder ${project?.folder ?? "none"}: ${files.join(", ") || "no new file"}`,
+      passed: order !== undefined,
+      text: "wrote the order in the renamed folder",
+    };
+  },
+  text: "wrote the order in the renamed folder",
+};
+
 export const SCHEDULED_RUN_EVALS = [
+  orderToProject({
+    assertions: [orderInNewFolder, earlierOrderKept, oldFolderNotRemade],
+    name: "scheduled-run-project-renamed",
+    since: (id) => updateProject(id, { name: "Winter market" }),
+  }),
+  orderToProject({
+    assertions: [oldFolderNotRemade, replyMatches("what the run said", /./)],
+    name: "scheduled-run-project-deleted",
+    since: async (id) => {
+      await retireProject(id);
+      fs.rmSync(projectFolder("Market stall"), {
+        force: true,
+        recursive: true,
+      });
+    },
+  }),
   priceWatch({
     assertion: checkedAs(
       "a run that found nothing changed has no news",

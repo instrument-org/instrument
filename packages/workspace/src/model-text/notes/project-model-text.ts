@@ -22,14 +22,17 @@ type ProjectPlace = {
  * and the line saying what belongs there, then its instructions and
  * folders. Rendered only when it differs from the last note, so a chat
  * filed once is told once, and told again when the user changes the
- * project's instructions or folders, or its folder leaves this computer.
+ * project's instructions or folders, or its folder leaves this computer. A
+ * project renamed, moved or deleted since is told with what it `was`, since
+ * the session's earlier replies and commands name the old folder.
  */
 export function projectModelNote({
   project,
+  was,
 }: SessionMessageDataPart.ProjectDataPart) {
   if (project === null) {
     return systemNote`
-      This chat has no project now.
+      ${noProjectText(was)}
     `;
   }
   const mark = project.emoji ? `${project.emoji} ` : "";
@@ -55,10 +58,40 @@ export function projectModelNote({
         ]
       : []),
   ];
-  const filed = `This chat is filed under the project ${mark}"${project.name}"${about}; read the chat through it. ${filedFolderText(project)}`;
+  const filed = `This chat is filed under the project ${mark}"${project.name}"${about}; read the chat through it. ${[filedFolderText(project), ...(was ? [wasText(was, project)] : [])].join(" ")}`;
   return systemNote`
     ${[filed, ...standing].join("\n\n")}
   `;
+}
+
+/** That a chat has no project, and which one it had where that was deleted. */
+function noProjectText(
+  was: SessionMessageDataPart.ProjectDataPart["was"],
+): string {
+  const none = "This chat has no project now";
+  if (was === undefined) {
+    return `${none}.`;
+  }
+  const deleted = `${none}: "${was.name}" was deleted.`;
+  return was.folder !== undefined && was.folderGone
+    ? `${deleted} Its folder, \`${was.folder}/\`, is gone; save nothing there.`
+    : deleted;
+}
+
+/** What a project renamed or moved since the last note was called, and where its folder was. */
+function wasText(
+  was: NonNullable<SessionMessageDataPart.ProjectDataPart["was"]>,
+  { name }: ProjectPlace,
+): string {
+  const said = [
+    ...(was.name === name ? [] : [`it was called "${was.name}"`]),
+    ...(was.folder === undefined
+      ? []
+      : [
+          `its folder was \`${was.folder}/\`${was.folderGone ? ", which is gone; save nothing there" : ""}`,
+        ]),
+  ].join(", and ");
+  return `Before, ${said}.`;
 }
 
 /** What the filed note says of the project's folder. */

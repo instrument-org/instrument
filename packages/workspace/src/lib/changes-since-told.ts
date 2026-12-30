@@ -61,6 +61,7 @@ export async function changesSinceTold({
     const project = await createProjectPart({
       chatId,
       createdAt,
+      history: history.messages,
       messageId,
       sessionId,
     });

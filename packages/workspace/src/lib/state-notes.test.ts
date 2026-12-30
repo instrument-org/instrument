@@ -80,6 +80,16 @@ describe("stateNotes", () => {
     `);
   });
 
+  it("says a project deleted since a rollover's last window", () => {
+    expect(
+      stateNotes()({
+        data: { project: null, was: { name: "Trips" } },
+        metadata,
+        type: "data-project",
+      }),
+    ).toContain('"Trips" was deleted');
+  });
+
   it("keeps each part's picture apart", () => {
     const said = stateNotes();
     expect(said(instructions("Use metric units."))).toContain(

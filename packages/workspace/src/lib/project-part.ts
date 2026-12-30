@@ -1,21 +1,31 @@
+import path from "node:path";
+
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema } from "../schemas/paths";
+import { type SessionMessage } from "../schemas/session/message";
+import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
 import { filedAs, type ListedProject, listProjects } from "./chat/projects";
 import { ChatReads } from "./chat-reads";
 import { pathExists } from "./path-exists";
-import { shellPath } from "./workspace-fs-layout";
+import { hostPathOf, shellPath } from "./workspace-fs-layout";
 
-/** The project the chat is filed under, named for the model, or null for none. */
+/**
+ * The project the chat is filed under, named for the model, or null for none,
+ * and what the session was last told of it where that has changed since.
+ */
 export async function createProjectPart({
   createdAt,
+  history,
   messageId,
   sessionId,
   chatId,
 }: {
   createdAt: Date;
+  /** The session's messages so far. */
+  history: readonly SessionMessage.WithParts[];
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   chatId: ChatId;
@@ -33,6 +43,21 @@ export async function createProjectPart({
     ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
     : [];
   const place = filed ? await primaryFolderFields(filed) : {};
+  const last = history
+    .flatMap((message) => message.parts)
+    .findLast((part) => part.type === "data-project")?.data.project;
+  const isSameProject =
+    last?.id !== undefined &&
+    (filed
+      ? filedAs(known, last.id)?.id === filed.id
+      : // Deleted, rather than the chat taken off it or its record not here yet.
+        known.some(
+          ({ aliasOf, id, retired }) =>
+            id === last.id && retired && aliasOf === undefined,
+        ));
+  const was = isSameProject
+    ? await projectBefore(last, filed && { ...place, name: filed.name })
+    : undefined;
   return {
     data: {
       project: filed
@@ -46,9 +71,40 @@ export async function createProjectPart({
             name: filed.name,
           }
         : null,
+      ...(was ? { was } : {}),
     },
     metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
     type: "data-project",
+  };
+}
+
+/**
+ * What the session was told of a project (`last`) that is not so any more: its
+ * name and folder, beside what they are `now`, none for a deleted one. A
+ * folder is named only where it can have been on this computer, which may not
+ * be the one the session was told on.
+ */
+async function projectBefore(
+  last: { folder?: string; name: string },
+  now: { folder?: string; name: string } | undefined,
+): Promise<SessionMessageDataPart.ProjectDataPart["was"]> {
+  const before =
+    last.folder === undefined || last.folder === now?.folder
+      ? undefined
+      : AbsolutePathSchema.safeParse(hostPathOf(last.folder)).data;
+  const isThere = before !== undefined && (await pathExists(before));
+  // One whose drive is not connected is not gone.
+  const isGone =
+    before !== undefined &&
+    !isThere &&
+    (await pathExists(AbsolutePathSchema.parse(path.dirname(before))));
+  if (now?.name === last.name && !isThere && !isGone) {
+    return undefined;
+  }
+  return {
+    ...(isThere || isGone ? { folder: last.folder } : {}),
+    ...(isGone ? { folderGone: true as const } : {}),
+    name: last.name,
   };
 }
 

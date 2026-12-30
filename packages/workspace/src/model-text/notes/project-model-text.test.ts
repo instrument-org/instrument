@@ -114,6 +114,43 @@ describe("projectModelNote", () => {
     `);
   });
 
+  it.each([
+    [
+      "renamed, its folder with it",
+      { folder: "/Users/sam/Trips", folderGone: true as const, name: "Trips" },
+      `Before, it was called "Trips", and its folder was \`/Users/sam/Trips/\`, which is gone; save nothing there.`,
+    ],
+    ["renamed alone", { name: "Trips" }, `Before, it was called "Trips".`],
+    [
+      "put in another folder, the old one still there",
+      { folder: "/Users/sam/Trips", name: "Travel" },
+      "Before, its folder was `/Users/sam/Trips/`.",
+    ],
+  ])("says what a project %s was", (_, was, text) => {
+    const folder = "/Users/sam/Travel";
+    expect(
+      projectModelNote({ project: { folder, name: "Travel" }, was }),
+    ).toContain(`every chat under it should know. ${text}\n`);
+  });
+
+  it("says a deleted project's folder is there no more only where that is so", () => {
+    const was = { folder: "/Users/sam/Trips", name: "Trips" };
+    expect(projectModelNote({ project: null, was })).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      This chat has no project now: "Trips" was deleted.
+      </instrument-system-note>"
+    `);
+    expect(
+      projectModelNote({ project: null, was: { ...was, folderGone: true } }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      This chat has no project now: "Trips" was deleted. Its folder, \`/Users/sam/Trips/\`, is gone; save nothing there.
+      </instrument-system-note>"
+    `);
+  });
+
   it("cuts long instructions on a paragraph break, naming the project's own file", () => {
     const note = projectModelNote({
       project: {

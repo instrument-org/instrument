@@ -6,7 +6,13 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import { getSheetsWasmModule } from "@extend-ai/react-xlsx/internal";
 
-import { readBaseline, type SaveBaseline, saveWorkbook } from "./xlsx-save";
+import {
+  carryEdit,
+  readBaseline,
+  type SaveBaseline,
+  saveWorkbook,
+  type WorkbookSave,
+} from "./xlsx-save";
 
 /**
  * The version of a file's bytes as the main process names it
@@ -22,46 +28,83 @@ export async function bytesVersion(bytes: Uint8Array) {
     .slice(0, 16);
 }
 
-export type XlsxSaveState =
-  | { status: SaveStatus }
-  /** The last edit needs the engine's rebuild, which would lose these. */
-  | { loses: string[]; status: "refused" }
-  /** The last edit changes this protected sheet where Excel would not allow it. */
-  | { sheet: string; status: "protected" };
+/** Why a change was taken back out of the workbook. */
+export type XlsxRefusal =
+  | Extract<WorkbookSave, { kind: "protected" | "refused" }>
+  /** The file, changed since by something else, has no place for it. */
+  | { kind: "uncarried" };
+
+/** The workbook as one edit left it. */
+type Edit = {
+  bytes: Promise<null | Uint8Array>;
+  /** The session's own undo of a refused change. */
+  isUndo: boolean;
+};
+
+/** How many times a save starts over from a file something else keeps writing. */
+const WRITE_ATTEMPTS = 3;
 
 /**
  * One open workbook's saves: each edit (a new revision of the viewer's
  * workbook) saves once editing rests, as the other live editors do, and a
- * save writes only when the file on disk is still the version opened. A file
- * something else wrote is opened again by the caller, with whatever was not
- * yet saved given up.
+ * save writes only over the version of the file this session knows.
+ *
+ * A save compares the whole workbook with the file as it was opened, so one
+ * change that can't be saved (`refused`, `protected`) would stop every save
+ * after it. The change is left out instead: the edits before it are saved as
+ * they are, and those after it are carried onto the file cell by cell
+ * (`carryEdit`). The view, which still shows the change, then catches up. The
+ * viewer's own undo takes the change back while it is the last edit; its
+ * history can't skip one under later edits, so past that the workbook is
+ * opened again from the file.
+ *
+ * A file something else wrote is opened again too, with the edits not yet
+ * saved carried onto it first.
  */
 export function createXlsxEditSession({
   hostPath,
-  onChangedOnDisk,
+  onRefused,
+  onReopen,
   onState,
   original,
+  readDisk,
   readEdited,
+  undo,
   version,
+  whenIdle,
 }: {
   hostPath: string;
-  /** The file on disk is no longer the version this session opened or saved. */
-  onChangedOnDisk: () => void;
-  onState: (state: XlsxSaveState) => void;
+  /** Changes were left out of the file and are going from the view. */
+  onRefused: (refusals: XlsxRefusal[]) => void;
+  /** The view is to be opened again from the file, which has every edit that could be saved. */
+  onReopen: (reason: { changedOnDisk: boolean }) => void;
+  onState: (state: { status: SaveStatus }) => void;
   /** The file's bytes as they were opened. */
   original: Uint8Array;
+  readDisk: () => Promise<Uint8Array>;
   /** The viewer's workbook as it stands, as the engine saves it. */
   readEdited: () => Promise<null | Uint8Array>;
+  /** Takes back the viewer's last edit, which reports it as an edit; false when it has none to take back. */
+  undo: () => boolean;
   version: string;
+  /** Settles once the view can change without losing what is being typed into a cell. */
+  whenIdle: () => Promise<void>;
 }) {
-  let disk = version;
+  /** The file as this session last read or wrote it. */
+  let disk = { bytes: original, version };
   let baseline: null | Promise<SaveBaseline> = null;
+  let ending = false;
   let destroyed = false;
+  /** Something else wrote the file, so a save can't start from `original`. */
   let changedOnDisk = false;
-  // The workbook as of the latest edit, read as the edit is made: the
-  // viewer reads it through its worker, which is gone once the viewer
-  // unmounts, and reading after that starts a worker nothing stops.
-  let latest: null | Promise<null | Uint8Array> = null;
+  /** The edits not on disk yet, oldest first. */
+  let unsaved: Edit[] = [];
+  /** The view as of the last edit a save took in; null while it is `original`. */
+  let view: null | Uint8Array = null;
+  /** The view shows what the file doesn't have, and how it catches up. */
+  let behind: "reopen" | "undo" | null = null;
+  let undoing = false;
+  let catchingUp = false;
 
   const saves = createSaveQueue({
     label: "xlsx editor",
@@ -71,57 +114,154 @@ export function createXlsxEditSession({
     save,
   });
 
-  async function save() {
-    if (changedOnDisk) {
-      return;
-    }
-    const edited = await (latest ?? readEdited()).catch(() => readEdited());
-    if (!edited) {
-      onState({ status: "saved" });
-      return;
-    }
+  /** Reads what something else wrote as the file edits are saved to. */
+  async function takeInDisk() {
+    const bytes = await readDisk();
+    disk = { bytes, version: await bytesVersion(bytes) };
+    changedOnDisk = true;
+    behind = "reopen";
+  }
+
+  /** The file with these edits made to it, and what had to be left out. */
+  async function fileWith(edits: { bytes: Uint8Array; isUndo: boolean }[]) {
     const engine = await getSheetsWasmModule();
     baseline ??= readBaseline(engine, original);
-    const result = await saveWorkbook(engine, await baseline, edited);
-    if (result.kind === "refused") {
-      onState({ loses: result.loses, status: "refused" });
-      return;
+    const base = await baseline;
+    const last = edits.at(-1);
+    const refusals: XlsxRefusal[] = [];
+    if (!last) {
+      return { behind, bytes: disk.bytes, refusals };
     }
-    if (result.kind === "protected") {
-      onState({ sheet: result.sheet, status: "protected" });
-      return;
+    const whole = changedOnDisk
+      ? undefined
+      : await saveWorkbook(engine, base, last.bytes);
+    if (whole && "bytes" in whole) {
+      return { behind: null, bytes: whole.bytes, refusals };
     }
-    const next = await bytesVersion(result.bytes);
-    if (next === disk) {
+    let next = behind;
+    let bytes = disk.bytes;
+    let before = view ?? base.rebuiltBytes;
+    for (const edit of edits) {
+      if (!changedOnDisk && (next === null || edit.isUndo)) {
+        const result =
+          whole && edit === last
+            ? whole
+            : await saveWorkbook(engine, base, edit.bytes);
+        if ("bytes" in result) {
+          bytes = result.bytes;
+          next = null;
+        } else if (edit.isUndo) {
+          // The undo took back some other edit, which is still in the file
+          // and comes back with it.
+          next = "reopen";
+        } else {
+          refusals.push(result);
+          next = edit === last ? "undo" : "reopen";
+        }
+      } else if (!edit.isUndo) {
+        next = "reopen";
+        const result = await carryEdit(engine, bytes, {
+          after: edit.bytes,
+          before,
+          defaultStyle: base.defaultStyle,
+          onlyUnchanged: changedOnDisk,
+        });
+        if ("bytes" in result) {
+          bytes = result.bytes;
+        } else if (result.kind === "not-cells") {
+          // Most often the workbook can't be saved with it either way, and
+          // that says more than the file having changed.
+          const alone = await saveWorkbook(engine, base, edit.bytes);
+          refusals.push("bytes" in alone ? { kind: "uncarried" } : alone);
+        } else {
+          refusals.push(result);
+        }
+      }
+      before = edit.bytes;
+    }
+    return { behind: next, bytes, refusals };
+  }
+
+  async function save() {
+    const taken = [...unsaved];
+    const edits: { bytes: Uint8Array; isUndo: boolean }[] = [];
+    for (const [index, { bytes, isUndo }] of taken.entries()) {
+      const read = await bytes.catch(() =>
+        // The next edit's workbook has this one's changes in it too.
+        index === taken.length - 1 ? readEdited() : null,
+      );
+      if (read) {
+        edits.push({ bytes: read, isUndo });
+      }
+    }
+    for (let attempt = 1; ; attempt++) {
+      const file = await fileWith(edits);
+      const next = await bytesVersion(file.bytes);
+      if (next !== disk.version) {
+        onState({ status: "saving" });
+        const written = await rpcClient.files.writeBytes.call({
+          baseVersion: disk.version,
+          data: new Blob([file.bytes.slice()]),
+          path: hostPath,
+        });
+        if (!written.ok) {
+          if (attempt === WRITE_ATTEMPTS) {
+            throw new Error("The file kept changing on disk");
+          }
+          await takeInDisk();
+          continue;
+        }
+        disk = { bytes: file.bytes, version: written.version };
+      }
+      unsaved = unsaved.slice(taken.length);
+      view = edits.at(-1)?.bytes ?? view;
+      behind = file.behind;
+      if (file.refusals.length > 0) {
+        onRefused(file.refusals);
+      }
+      break;
+    }
+    if (unsaved.length === 0) {
       onState({ status: "saved" });
+    }
+    if (behind) {
+      void catchUp();
+    }
+  }
+
+  /** Has the view show what the file has, once nothing is being typed and every edit is saved. */
+  async function catchUp() {
+    if (catchingUp) {
       return;
     }
-    onState({ status: "saving" });
-    const written = await rpcClient.files.writeBytes.call({
-      baseVersion: disk,
-      data: new Blob([result.bytes.slice()]),
-      path: hostPath,
-    });
-    if (!written.ok) {
-      changedOnDisk = true;
-      onChangedOnDisk();
+    catchingUp = true;
+    await whenIdle();
+    catchingUp = false;
+    // An edit made meanwhile is saved first, and its save asks again.
+    if (ending || !behind || unsaved.length > 0) {
       return;
     }
-    disk = written.version;
-    onState({ status: "saved" });
+    if (behind === "undo") {
+      undoing = true;
+      const undone = undo();
+      if (undone) {
+        return;
+      }
+      undoing = false;
+    }
+    onReopen({ changedOnDisk });
   }
 
   /** The file changed on disk (or may have): a version not this session's own is someone else's write. */
   const pull = () => {
-    if (destroyed || changedOnDisk) {
+    if (destroyed) {
       return;
     }
     saves.pull(async () => {
       const now = await rpcClient.files.bytesVersion.call({ path: hostPath });
-      if (now !== disk && !changedOnDisk) {
-        changedOnDisk = true;
-        saves.cancel();
-        onChangedOnDisk();
+      if (now !== disk.version) {
+        await takeInDisk();
+        await save();
       }
     });
   };
@@ -134,6 +274,7 @@ export function createXlsxEditSession({
       if (destroyed) {
         return;
       }
+      ending = true;
       stopFlushOnLeave();
       await saves.flush();
       destroyed = true;
@@ -141,11 +282,17 @@ export function createXlsxEditSession({
     },
     /** The workbook was edited: save it once editing rests. */
     edited: () => {
-      if (!destroyed && !changedOnDisk) {
-        latest = readEdited();
-        latest.catch(() => undefined);
-        saves.schedule();
+      if (destroyed) {
+        return;
       }
+      // Read as the edit is made: the viewer reads it through its worker,
+      // which is gone once the viewer unmounts, and reading after that
+      // starts a worker nothing stops.
+      const bytes = readEdited();
+      bytes.catch(() => undefined);
+      unsaved.push({ bytes, isUndo: undoing });
+      undoing = false;
+      saves.schedule();
     },
     flush: saves.flush,
     pull,

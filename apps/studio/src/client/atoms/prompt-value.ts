@@ -257,6 +257,47 @@ export const appendToPromptAtom = atom(
   },
 );
 
+/** Whether words end with the start of a message, whole. */
+function endsWithStart(words: string, start: string): boolean {
+  const written = words.trimEnd();
+  const text = start.trim();
+  return (
+    written.endsWith(text) &&
+    /^$|\s$/.test(written.slice(0, written.length - text.length))
+  );
+}
+
+/**
+ * Puts the start of a message a button hands over into a composer at its
+ * caret, unless its words end with it, as they do when the button is pressed
+ * again before anything is typed after it. The composer takes the caret
+ * either way.
+ */
+export function startMessageIn(editor: PromptEditorRef, start: string) {
+  editor.focus();
+  if (endsWithStart(editor.getValue(), start)) {
+    editor.moveCaretToEnd();
+    return;
+  }
+  editor.insertText(start.trim());
+}
+
+/** {@link startMessageIn} for a draft, whether or not its composer is up. */
+export const startMessageInPromptAtom = atom(
+  null,
+  (get, set, { key, start }: { key: PromptDraftKey; start: string }) => {
+    const editor = get(promptDraftRefAtom(key));
+    if (editor) {
+      startMessageIn(editor, start);
+      return;
+    }
+    flushWords(draftKeyString(key));
+    if (!endsWithStart(get(storedWordsAtom(key)), start)) {
+      set(appendToPromptAtom, { key, update: start });
+    }
+  },
+);
+
 /** What a take was spoken into: a composer, and the draft it was writing into as the take began. */
 export interface SpokenInto {
   /** Absent for a composer writing into no draft yet. */

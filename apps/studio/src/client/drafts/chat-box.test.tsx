@@ -1,5 +1,6 @@
 import {
   appendToPromptAtom,
+  startMessageInPromptAtom,
   storedWordsAtom,
   typedWordsAtom,
 } from "@/client/atoms/prompt-value";
@@ -498,6 +499,18 @@ describe("a box opened on a chat", () => {
 
     expect(store.get(storedWordsAtom({ chatId: CHAT, scope: "chat" }))).toBe(
       "Look at notes.md ",
+    );
+  });
+
+  it("takes the start of a message once, however often it is asked for, when nothing shows it", () => {
+    const { store, type } = window();
+    const key = { chatId: CHAT, scope: "chat" } as const;
+    type("Thanks.");
+    store.set(startMessageInPromptAtom, { key, start: "Change the schedule:" });
+    store.set(startMessageInPromptAtom, { key, start: "Change the schedule:" });
+
+    expect(store.get(storedWordsAtom(key))).toBe(
+      "Thanks. Change the schedule: ",
     );
   });
 });

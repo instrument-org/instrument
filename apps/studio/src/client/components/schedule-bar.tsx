@@ -1,5 +1,5 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
-import { appendToPromptAtom } from "@/client/atoms/prompt-value";
+import { startMessageInPromptAtom } from "@/client/atoms/prompt-value";
 import { useNow } from "@/client/hooks/use-now";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
@@ -510,7 +510,7 @@ function ScheduleMenu({
   const skipUnfinished = useMutation(
     rpcClient.workspace.chats.skipUnfinished.mutationOptions(),
   );
-  const putInBox = useSetAtom(appendToPromptAtom);
+  const putInBox = useSetAtom(startMessageInPromptAtom);
   const skipItem = skip && (
     <DropdownMenuItem
       onSelect={() => {
@@ -573,7 +573,7 @@ function ScheduleMenu({
           onSelect={() => {
             putInBox({
               key: { chatId, scope: "chat" },
-              update: "Change the schedule:",
+              start: "Change the schedule:",
             });
           }}
         >

@@ -32,7 +32,7 @@ import {
 import { foldName, foldWords, matchRank, NO_MATCH } from "@/shared/name-match";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   GESTURE_IDLE,
   type GestureEvent,
@@ -876,9 +876,13 @@ export function FileSystem({
                 : "full",
       );
     };
-    const observer = new ResizeObserver((observerEntries) =>
-      applyWidth(observerEntries[0]?.contentRect.width),
-    );
+    // Rendered in the frame the row resizes in, so it is never drawn at its
+    // new width still folded for the old one.
+    const observer = new ResizeObserver((observerEntries) => {
+      flushSync(() => {
+        applyWidth(observerEntries[0]?.contentRect.width);
+      });
+    });
     // Measure synchronously so the first painted layout is already correct;
     // the observer then tracks resizes.
     applyWidth(root.clientWidth);

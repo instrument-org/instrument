@@ -37,6 +37,9 @@ const mocks = vi.hoisted(() => ({
   offer: {} as Record<string, unknown>,
   open: vi.fn(),
   openLink: vi.fn(),
+  MicrophoneError: class extends Error {
+    kind = "no-microphone";
+  },
   openLogin: vi.fn(),
   openPlans: vi.fn(),
   playCue: vi.fn(),
@@ -132,7 +135,7 @@ vi.mock(import("@/client/lib/dictation-capture"), () => ({
   MicCapture: { open: mocks.open } as never,
   SampleCapture: { open: mocks.here.open } as never,
   // `as`: the hook only checks `instanceof`.
-  MicrophoneError: class extends Error {} as never,
+  MicrophoneError: mocks.MicrophoneError as never,
 }));
 
 /**
@@ -594,11 +597,58 @@ describe("useDictation", () => {
     expect(result.current.phase.kind).toBe("idle");
   });
 
-  it("opens no microphone for a start canceled while microphones were listed", async () => {
+  it.each([undefined, { deviceId: "desk", label: "Desk mic" }])(
+    "opens %o without listing the microphones",
+    async (dictationMicrophone) => {
+      mocks.preferences = { dictationMicrophone };
+      const enumerateDevices = vi.fn(() => Promise.resolve([]));
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: { enumerateDevices },
+      });
+      mocks.open.mockResolvedValue(fakeCapture());
+      const { result } = setup();
+      await startRecording(result);
+      expect(mocks.open.mock.calls).toEqual([[dictationMicrophone?.deviceId]]);
+      expect(enumerateDevices).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { listed: "Desk mic", opens: "new-id", says: 0 },
+    { listed: "Another mic", opens: undefined, says: 1 },
+  ])(
+    "looks for a microphone whose id is gone by its name, with $listed plugged in",
+    async ({ listed, opens, says }) => {
+      mocks.preferences = {
+        dictationMicrophone: { deviceId: "gone", label: "Desk mic" },
+      };
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: {
+          enumerateDevices: () =>
+            Promise.resolve([
+              { deviceId: "speaker", kind: "audiooutput", label: "Desk mic" },
+              { deviceId: "new-id", kind: "audioinput", label: listed },
+            ]),
+        },
+      });
+      mocks.open
+        .mockRejectedValueOnce(new mocks.MicrophoneError())
+        .mockResolvedValue(fakeCapture());
+      const { result } = setup();
+      await startRecording(result);
+      expect(mocks.open.mock.calls).toEqual([["gone"], [opens]]);
+      expect(mocks.toast.info).toHaveBeenCalledTimes(says);
+    },
+  );
+
+  it("opens no other microphone for a start canceled while they were listed", async () => {
     mocks.preferences = {
       dictationMicrophone: { deviceId: "gone", label: "Desk mic" },
     };
-    let listed: (value: MediaDeviceInfo[]) => void = () => undefined;
+    mocks.open.mockRejectedValue(new mocks.MicrophoneError());
+    let listed: ((value: MediaDeviceInfo[]) => void) | undefined;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: {
@@ -609,25 +659,28 @@ describe("useDictation", () => {
       },
     });
     const { result } = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     act(() => {
       result.current.start();
     });
     await waitFor(() => {
-      expect(result.current.phase.kind).toBe("starting");
+      expect(listed).toBeDefined();
     });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     act(() => {
       result.current.cancel();
     });
     await act(async () => {
-      listed([]);
+      listed?.([]);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(mocks.open).not.toHaveBeenCalled();
+    expect(mocks.open.mock.calls).toEqual([["gone"]]);
     expect(mocks.toast.info).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
     expect(result.current.phase.kind).toBe("idle");
   });
 

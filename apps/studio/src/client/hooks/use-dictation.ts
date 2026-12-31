@@ -31,6 +31,7 @@ import { toast } from "@/client/lib/toast";
 import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  type DictationMicrophone,
   type DictationStreamEvent,
   type DictationSurface,
   type DictationTrouble,
@@ -242,6 +243,39 @@ export function canCancelDictation(phase: DictationPhase): boolean {
     phase.kind === "recording" ||
     (phase.kind === "transcribing" && phase.here === true)
   );
+}
+
+/**
+ * Opens the microphone picked in Settings, or the system default. The browser
+ * lists microphones only together with speakers and cameras, which takes the
+ * first press after the app opens a second or more on a busy computer, so the
+ * list is read only when the one picked can't be opened by its id.
+ */
+async function openChosen<Capture>(
+  chosen: DictationMicrophone | undefined,
+  open: (deviceId?: string) => Promise<Capture>,
+  isCanceled: () => boolean,
+): Promise<{ capture: Capture; isMissing: boolean }> {
+  try {
+    return { capture: await open(chosen?.deviceId), isMissing: false };
+  } catch (error) {
+    if (
+      !chosen ||
+      !(error instanceof MicrophoneError) ||
+      error.kind !== "no-microphone"
+    ) {
+      throw error;
+    }
+    const devices = await navigator.mediaDevices
+      .enumerateDevices()
+      .then((all) => all.filter((device) => device.kind === "audioinput"))
+      .catch(() => []);
+    if (isCanceled()) {
+      throw error;
+    }
+    const { deviceId, missing } = resolveMicrophone(chosen, devices);
+    return { capture: await open(deviceId), isMissing: missing };
+  }
 }
 
 /**
@@ -1080,25 +1114,6 @@ export function useDictation({
       openLive(current);
     }
 
-    const devices = await navigator.mediaDevices
-      .enumerateDevices()
-      .then((all) => all.filter((device) => device.kind === "audioinput"))
-      .catch(() => []);
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphones were listed
-    if (current.ended) {
-      // Canceled while the microphones were listed: the microphone stays closed.
-      giveUp();
-      return;
-    }
-    const chosen = prefs?.dictationMicrophone;
-    const microphone = resolveMicrophone(chosen, devices);
-    if (microphone.missing && chosen) {
-      toast.info("Using the system default microphone", {
-        description: `“${microphoneName(chosen.label)}” isn’t connected right now.`,
-        id: "dictation:microphone-missing",
-      });
-    }
-
     const { here } = current;
     const playStartCue = () => {
       endStartCueWait(current);
@@ -1116,12 +1131,14 @@ export function useDictation({
       }
     };
     // Picked out here: the React Compiler takes no condition inside a `try`.
-    const open = here
-      ? () => SampleCapture.open(microphone.deviceId, hear)
-      : () => MicCapture.open(microphone.deviceId);
-    let capture: MicCapture | SampleCapture;
+    const open: (deviceId?: string) => Promise<MicCapture | SampleCapture> =
+      here
+        ? (deviceId) => SampleCapture.open(deviceId, hear)
+        : (deviceId) => MicCapture.open(deviceId);
+    const chosen = prefs?.dictationMicrophone;
+    let opened: { capture: MicCapture | SampleCapture; isMissing: boolean };
     try {
-      capture = await open();
+      opened = await openChosen(chosen, open, () => current.ended);
     } catch (error) {
       giveUp(
         error instanceof MicrophoneError
@@ -1130,11 +1147,18 @@ export function useDictation({
       );
       return;
     }
+    const { capture } = opened;
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphone opened
     if (current.ended) {
       // Canceled, or the surface went away, while the microphone opened.
       capture.cancel();
       return;
+    }
+    if (opened.isMissing && chosen) {
+      toast.info("Using the system default microphone", {
+        description: `“${microphoneName(chosen.label)}” isn’t connected right now.`,
+        id: "dictation:microphone-missing",
+      });
     }
 
     current.capture = capture;

@@ -650,8 +650,8 @@ async function putMemoriesBack(
  * Selection lives here rather than in the rows, because forgetting a dozen is
  * one decision made once: the rows report what was picked and a bar at the
  * foot of the list carries the verb, the way a mailbox does. A
- * picked set is dropped whenever the list underneath changes, since a name
- * that is gone is not a thing anyone still means to act on.
+ * memory that is gone leaves the picked set, and the rest stay picked however
+ * the list underneath changes.
  *
  * Rows sit under the chat that saved them and the day, so where a memory
  * came from is said once per run rather than on every row, and an import is
@@ -685,25 +685,14 @@ function Memories({
   const groups = groupMemories(
     memories.filter((memory) => memoryMatches(memory, query)),
   );
-  // A pick belongs to the list it was made from: once the names under it
-  // change, nothing is picked, read off the names rather than reset after
-  // the fact.
-  const names = memories.map((memory) => memory.name).join("\u0000");
-  const [pickedIn, setPickedIn] = useState<{
-    names: string;
-    set: ReadonlySet<string>;
-  }>({ names, set: new Set() });
-  const picked = pickedIn.names === names ? pickedIn.set : new Set<string>();
-  const setPicked = (
-    next:
-      | ((current: ReadonlySet<string>) => ReadonlySet<string>)
-      | ReadonlySet<string>,
-  ) => {
-    setPickedIn({
-      names,
-      set: typeof next === "function" ? next(picked) : next,
-    });
-  };
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Taken out of the set, not only out of sight, so a memory Undo restores
+  // comes back unpicked.
+  const names = new Set(memories.map((memory) => memory.name));
+  const stillThere = [...picked].filter((name) => names.has(name));
+  if (stillThere.length < picked.size) {
+    setPicked(new Set(stillThere));
+  }
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {

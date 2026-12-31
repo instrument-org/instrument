@@ -105,6 +105,36 @@ describe("Memories", () => {
     expect(boxes()).toEqual([false, false, true, false]);
   });
 
+  it("keeps the picks when a memory arrives, and lets go of one that is gone", async () => {
+    const { queryClient } = renderWithProviders(<MemorySection />);
+    await screen.findByText("Memory a");
+    const [a, , c] = screen.getAllByRole("checkbox", {
+      name: "Select this memory",
+    });
+    fireEvent.click(a!);
+    fireEvent.click(c!);
+
+    // `as`: the mock answers with no type of its own.
+    const before = list() as { memories: Memory[] };
+    const listed = (memories: Memory[]) => {
+      list.mockReturnValue({ ...before, memories });
+      act(() => void queryClient.invalidateQueries());
+    };
+    listed([memory("new", 0, IMPORT), ...before.memories]);
+    await screen.findByText("Memory new");
+    expect(boxes()).toEqual([false, true, false, true, false]);
+
+    listed(before.memories.slice(1));
+    await waitFor(() => {
+      expect(boxes()).toEqual([false, true, false]);
+    });
+    // Restored, it comes back unpicked.
+    listed(before.memories);
+    await waitFor(() => {
+      expect(boxes()).toEqual([false, false, true, false]);
+    });
+  });
+
   it("raises a memory's menu on a right-click of its ⋯", async () => {
     const { store } = renderWithProviders(<MemorySection />);
     await screen.findByText("Memory a");

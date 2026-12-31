@@ -76,7 +76,7 @@ function open(rows: Content[][], selection?: XlsxCellRange) {
     Array.from({ length: 12 }, (_, r) =>
       Array.from(
         { length: width },
-        (_, c) => sheet.getFormulaAt(r, c) ?? sheet.getCellAt(r, c).toString(),
+        (__, c) => sheet.getFormulaAt(r, c) ?? sheet.getCellAt(r, c).toString(),
       ),
     ).filter((row) => row.some((each) => each !== ""));
   return {
@@ -89,6 +89,36 @@ function open(rows: Content[][], selection?: XlsxCellRange) {
     valueAt: (row: number, col: number) => sheet.getCellAt(row, col).toString(),
   };
 }
+
+describe("sorting a table", () => {
+  it("keeps each row's formulas reading their own row", () => {
+    const { controller, read, valueAt } = open([
+      ["Item", "Price", "Count", "Total"],
+      ["Pears", 3, 10, "=B2*C2*$F$1"],
+      ["Apples", 5, 1, "=Rates!B3*C3+'Other'!A1"],
+      ["Figs", 4, 2, "=SUM(B4:C4)"],
+      [null, null, null, null],
+    ]);
+    controller.sortTable("Sales", 0, "ascending");
+    expect(read().slice(1)).toEqual([
+      ["Apples", "5", "1", "=Rates!B2*C2+'Other'!A1"],
+      ["Figs", "4", "2", "=SUM(B3:C3)"],
+      ["Pears", "3", "10", "=B4*C4*$F$1"],
+    ]);
+    expect(valueAt(2, 3)).toBe("6");
+  });
+
+  it("puts numbers before text, or after it when descending, and blanks last", () => {
+    const rows = [["Name"], ["b"], [null], [10], ["a"], [9]];
+    const sorted = (direction: "ascending" | "descending") => {
+      const { controller, read } = open(rows);
+      controller.sortTable("Sales", 0, direction);
+      return read().slice(1).flat();
+    };
+    expect(sorted("ascending")).toEqual(["9", "10", "a", "b"]);
+    expect(sorted("descending")).toEqual(["b", "a", "10", "9"]);
+  });
+});
 
 describe("filling", () => {
   const block = (r0: number, c0: number, r1: number, c1: number) => ({

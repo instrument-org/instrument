@@ -74,9 +74,9 @@ export type ShouldContinueResult = {
 export type AgentParentEvent =
   | {
       /**
-       * Messages the agent took from the session's queue and wrote into the
-       * transcript mid-turn, so the session does not run them again as turns
-       * of their own once this one ends.
+       * Messages the agent wrote into the transcript mid-turn, or that a
+       * finished reply's request read, so the session does not run any it has
+       * queued again as turns of their own once this one ends.
        */
       type: "agent.consumedSteer";
       value: { messageIds: StoreId.Message[] };
@@ -821,20 +821,19 @@ export const agentMachine = setup({
           {
             // A reply the model finished: its calls run next. A message that
             // was stored before the request read the history, as one sent
-            // while a summary was written is, has been answered by it, so it
-            // is not said again.
+            // while a summary was written is or one queued behind the message
+            // this turn began with, has been answered by it, so it is not
+            // said again. The session's queue holds some this turn was never
+            // handed, so it hears of all that was read.
             actions: [
               ({ context }) => {
                 endConnectionWait(context.sessionId);
               },
               ({ context, event: { output } }) => {
-                const messageIds = context.steeringMessages
-                  .map((message) => message.id)
-                  .filter((id) => output.read?.has(id));
-                if (messageIds.length > 0) {
+                if (output.read) {
                   context.parentRef.send({
                     type: "agent.consumedSteer",
-                    value: { messageIds },
+                    value: { messageIds: [...output.read] },
                   });
                 }
               },

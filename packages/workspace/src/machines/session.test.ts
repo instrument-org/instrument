@@ -1692,6 +1692,42 @@ describe("sessionMachine", () => {
       expect(press()).toBe(false);
     });
 
+    // Another chat's message runs as a turn of its own, whose request reads
+    // the message waiting behind it from the store and answers both.
+    it("answers a message queued behind another chat's once after stop and send", async () => {
+      const result = await startTurn([
+        writeFileChunks,
+        finishChunks,
+        replying("Done a second time."),
+      ]);
+      const sent = userMessage("");
+      const fromChat: SessionMessage.UserWithParts = {
+        ...sent,
+        parts: sent.parts.map(({ metadata }) => ({
+          data: { kind: "message", text: "The figures are ready." },
+          metadata,
+          type: "data-fromChat",
+        })),
+      };
+      const typed = userMessage("Make it about a submarine captain instead.");
+      for (const value of [fromChat, typed]) {
+        await ChatWrites.saveMessageWithParts(value, result.chatId);
+        result.actor.send({
+          model: createMockAIGatewayModel(),
+          saved: true,
+          type: "addMessage",
+          value,
+        });
+      }
+      result.actor.send({ reason: "superseded", type: "stop" });
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(shorthand).not.toContain("Done a second time.");
+      expect(shorthand.indexOf("I'm done.")).toBeGreaterThan(
+        shorthand.indexOf("submarine captain"),
+      );
+    });
+
     // Undo Send: a message taken back before the next step is never heard,
     // and never runs as a turn of its own once this one ends.
     it("drops a message taken back before the next step from the turn and the queue", async () => {

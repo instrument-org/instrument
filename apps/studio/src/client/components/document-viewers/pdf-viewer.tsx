@@ -2,6 +2,7 @@ import { keptByTab } from "@/client/lib/kept-by-tab";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import {
+  keyScroll,
   SCREEN_SCROLL_EVENT,
   SCREEN_SCROLL_SHARE,
 } from "@/client/lib/screen-scroll";
@@ -859,7 +860,10 @@ function PdfDocumentView({ editing }: { editing: null | PdfEditing }) {
             if (event.defaultPrevented) {
               return;
             }
-            const scroll = keyScroll(event, event.currentTarget.clientHeight);
+            // A key pressed in a field stays with the field.
+            const scroll = isField(event.target)
+              ? null
+              : keyScroll(event, event.currentTarget.clientHeight);
             if (scroll) {
               event.preventDefault();
               stage.scrollBy(scroll);
@@ -1109,68 +1113,6 @@ function isTextField(target: EventTarget | null) {
     target instanceof HTMLElement &&
     target.matches("input:not([type=checkbox], [type=radio]), textarea")
   );
-}
-
-const LINE_SCROLL = 40;
-/** Further than any document goes, which stops at its end. */
-const TO_THE_END = 1e9;
-
-/**
- * How far a key scrolls the pages, as it would a scroller of the browser's.
- * A key pressed in a field stays with the field.
- */
-function keyScroll(
-  event: KeyboardEvent<HTMLElement>,
-  height: number,
-): null | { behavior?: "smooth"; left?: number; top?: number } {
-  const { target } = event;
-  if (event.altKey || isField(target)) {
-    return null;
-  }
-  if (commandKeyHeld(event)) {
-    return event.key === "ArrowUp"
-      ? { top: -TO_THE_END }
-      : event.key === "ArrowDown"
-        ? { top: TO_THE_END }
-        : null;
-  }
-  const screen = height * SCREEN_SCROLL_SHARE;
-  switch (event.key) {
-    case " ": {
-      // Presses a button the keyboard is on.
-      if (target instanceof HTMLElement && target.matches("button")) {
-        return null;
-      }
-      return { behavior: "smooth", top: event.shiftKey ? -screen : screen };
-    }
-    case "ArrowDown": {
-      return { top: LINE_SCROLL };
-    }
-    case "ArrowLeft": {
-      return { left: -LINE_SCROLL };
-    }
-    case "ArrowRight": {
-      return { left: LINE_SCROLL };
-    }
-    case "ArrowUp": {
-      return { top: -LINE_SCROLL };
-    }
-    case "End": {
-      return { top: TO_THE_END };
-    }
-    case "Home": {
-      return { top: -TO_THE_END };
-    }
-    case "PageDown": {
-      return { behavior: "smooth", top: screen };
-    }
-    case "PageUp": {
-      return { behavior: "smooth", top: -screen };
-    }
-    default: {
-      return null;
-    }
-  }
 }
 
 function PdfThumbnailRail() {

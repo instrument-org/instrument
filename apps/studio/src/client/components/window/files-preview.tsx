@@ -5,6 +5,7 @@ import {
   filesListWidthAtom,
 } from "@/client/atoms/window";
 import {
+  largestScrollerIn,
   SCREEN_SCROLL_ATTRIBUTE,
   SCREEN_SCROLL_EVENT,
   SCREEN_SCROLL_SHARE,
@@ -305,7 +306,7 @@ export function useWidthOf(element: HTMLElement | null) {
 
 /**
  * Scrolls what a preview shows by most of a screen, as Space pages a
- * document: the pages of a viewer that moves them itself, else the first box
+ * document: the pages of a viewer that moves them itself, else the largest box
  * in it that scrolls. Reports whether anything could.
  */
 export function scrollPreviewByScreen(body: Element | null, by: -1 | 1) {
@@ -317,11 +318,7 @@ export function scrollPreviewByScreen(body: Element | null, by: -1 | 1) {
     pages.dispatchEvent(new CustomEvent(SCREEN_SCROLL_EVENT, { detail: by }));
     return true;
   }
-  const scroller = [...body.querySelectorAll<HTMLElement>("*")].find(
-    (element) =>
-      element.scrollHeight > element.clientHeight + 1 &&
-      /^(?:auto|scroll|overlay)$/.test(getComputedStyle(element).overflowY),
-  );
+  const scroller = largestScrollerIn(body);
   if (!scroller) {
     return false;
   }

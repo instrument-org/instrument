@@ -1,8 +1,10 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import videoUrl from "../../tests/fixtures/thirty-seconds.webm?url";
 import { FileViewer } from "./file-viewer";
+import { ThemeProvider } from "./theme-provider";
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
@@ -70,4 +72,43 @@ it("plays a video on from where it was when its file is moved, and afresh when i
   await expect.poll(() => media.currentSrc).toMatch(/version=2$/);
   await expect.poll(() => media.duration).toBe(30);
   expect(media.currentTime).toBe(0);
+});
+
+it("scrolls a file by the keys as soon as it is open", async () => {
+  const beds = Array.from({ length: 200 }, (_, bed) => `{"bed": ${bed}}`);
+  const screen = await renderInBrowser(
+    <ThemeProvider>
+      <div style={{ height: 500, width: 700 }}>
+        <FileViewer
+          className="h-full"
+          file={{
+            filename: "beds.jsonl",
+            hostPath: "/garden/beds.jsonl",
+            url: URL.createObjectURL(new Blob([beds.join("\n")])),
+          }}
+          keyboardHome
+        />
+      </div>
+    </ThemeProvider>,
+  );
+  const scroller = () => screen.container.querySelector("[role=grid]");
+  await expect
+    .poll(() => scroller()?.scrollHeight ?? 0, { timeout: 10_000 })
+    .toBeGreaterThan(1200);
+  screen.container.querySelector<HTMLElement>("[data-keyboard-home]")?.focus();
+  await userEvent.keyboard("{PageDown}");
+  await expect.poll(() => scroller()?.scrollTop).toBeGreaterThan(300);
+  await userEvent.keyboard("{End}");
+  await expect
+    .poll(() => {
+      const {
+        clientHeight = 0,
+        scrollHeight = 0,
+        scrollTop = 0,
+      } = scroller() ?? {};
+      return scrollHeight - clientHeight - scrollTop;
+    })
+    .toBeLessThan(2);
+  await userEvent.keyboard("{Home}");
+  await expect.poll(() => scroller()?.scrollTop).toBe(0);
 });

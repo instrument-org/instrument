@@ -1,3 +1,4 @@
+import { scrollFrameByKey } from "@/client/lib/screen-scroll";
 import { isPersonPresent } from "@/client/lib/person-present";
 import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
@@ -1459,6 +1460,9 @@ export function FileViewer({
           // the file, so it is text; a viewer's own toolbar and rail say not.
           <div
             className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
+            onKeyDown={(event) => {
+              scrollFrameByKey(event.nativeEvent, event.currentTarget);
+            }}
             {...homeProps}
           >
             <UpdatedNoteContext value={markUpdated}>

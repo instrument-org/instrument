@@ -11,7 +11,7 @@ import {
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
 import { getDefaultStore } from "jotai";
 import { useState } from "react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { ModelPicker } from "./model-picker";
@@ -407,7 +407,11 @@ describe("ModelPicker in a browser", () => {
       canonicalId: "claude-haiku-4.5",
       name: "Claude Haiku 4.5",
     });
-    await openPicker(workHaiku, { models: [autoModel, homeSonnet, workHaiku] });
+    const onValueChange = vi.fn();
+    await openPicker(workHaiku, {
+      models: [autoModel, homeSonnet, workHaiku],
+      onValueChange,
+    });
 
     const rail = page.getByRole("navigation", { name: "AI providers" });
     await expect
@@ -437,12 +441,102 @@ describe("ModelPicker in a browser", () => {
     await expect
       .element(page.getByRole("button", { name: "Account: sam@example.com" }))
       .toBeVisible();
+    // That account has no Haiku to move to.
+    expect(onValueChange).not.toHaveBeenCalled();
 
     await userEvent.click(
       page.getByRole("button", { name: "Manage accounts" }),
     );
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({
       settings: { setting: "claude-account", tab: "Providers" },
+    });
+  });
+
+  describe("with two Claude accounts that list the chosen model", () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const home = connection(
+      "claude-home",
+      "claude-account",
+      "sam@finchmail.example",
+    )(opus);
+    const work = connection(
+      "claude-work",
+      "claude-account",
+      "sam@harborline.example",
+    )(opus);
+    const choice = {
+      effort: "high",
+      model: "claude-opus-5.5",
+      provider: "claude-account",
+    } as ModelChoice;
+    const onValueChange = vi.fn();
+
+    /** The picker as a chat has it, on `home`, with what is picked chosen. */
+    function ChatPicker() {
+      const [uri, setURI] = useState(home.uri);
+      return (
+        <ModelPicker
+          choice={choice}
+          models={[home, work]}
+          modelURI={uri}
+          onValueChange={(next, picked) => {
+            onValueChange(next, picked);
+            setURI(next);
+          }}
+          selectedModel={[home, work].find((model) => model.uri === uri)}
+        />
+      );
+    }
+    const accounts = () =>
+      page.getByRole("button", { name: "Account: sam@finchmail.example" });
+
+    beforeEach(async () => {
+      onValueChange.mockReset();
+      claudeUsage.windows = [{ label: "5-hour", used: 18 }];
+      claudeStatus.accounts = [
+        {
+          id: "claude-home",
+          kind: "signed-in",
+          label: "sam@finchmail.example",
+          plan: "pro",
+        },
+        {
+          id: "claude-work",
+          kind: "signed-in",
+          label: "sam@harborline.example",
+          plan: "Max",
+        },
+      ];
+      await renderInBrowser(<ChatPicker />);
+      await userEvent.click(page.getByRole("combobox", { name: "Model" }));
+    });
+
+    it("moves to the same model on the account chosen by keyboard, with its choice, and stays up", async () => {
+      accounts().element().focus();
+      await userEvent.keyboard("{Enter}");
+      const item = (name: RegExp) =>
+        page.getByRole("menuitemcheckbox", { name });
+      await expect.element(item(/^sam@finchmail/)).toHaveFocus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.element(item(/^sam@harborline/)).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      expect(onValueChange.mock.calls).toEqual([[work.uri, { choice }]]);
+      await expect
+        .element(
+          page.getByRole("button", { name: "Account: sam@harborline.example" }),
+        )
+        .toHaveFocus();
+      await expect
+        .element(page.getByRole("option", { name: /Claude Opus 5\.5.*chosen/ }))
+        .toBeVisible();
+    });
+
+    it("closes only the menu on Escape, and changes nothing", async () => {
+      await userEvent.click(accounts());
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+      await expect.element(accounts()).toBeVisible();
+      expect(onValueChange).not.toHaveBeenCalled();
     });
   });
 

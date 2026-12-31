@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import {
+  chosenModelOn,
   isFoldedAway,
   isOurOwnModel,
   type PickerRow,
@@ -166,6 +167,7 @@ export function ModelPicker({
   models,
   modelURI,
   notice,
+  onAccountChange,
   onAction,
   onAddProvider,
   onChoiceChange,
@@ -219,6 +221,15 @@ export function ModelPicker({
   modelURI?: AIGatewayModelURI.Type;
   /** What the composer is saying about the chosen model, repeated over the list. */
   notice?: ModelNotice | null;
+  /**
+   * Hears the chosen model on another account of its plan, with its choice, as
+   * that account is chosen in the panel, which stays up. `onValueChange` hears
+   * it where this isn't given.
+   */
+  onAccountChange?: (
+    value: AIGatewayModelURI.Type,
+    picked: { choice: ModelChoice | undefined },
+  ) => void;
   onAction?: (action: ModelAction) => void;
   onAddProvider?: () => void;
   onChoiceChange?: (choice: ModelChoice | undefined) => void;
@@ -486,6 +497,9 @@ export function ModelPicker({
             models={models ?? []}
             modelURI={modelURI}
             notice={notice}
+            onAccountChange={(model) => {
+              (onAccountChange ?? onValueChange)(model.uri, { choice });
+            }}
             onAction={(action) => {
               // Before the action, whose dialog may take the focus.
               if (action.kind !== "retry") {
@@ -650,6 +664,7 @@ function PickerPanel({
   models,
   modelURI,
   notice,
+  onAccountChange,
   onAction,
   onAddProvider,
   onOpenLink,
@@ -667,6 +682,8 @@ function PickerPanel({
   models: AIGatewayModel.Type[];
   modelURI?: AIGatewayModelURI.Type;
   notice?: ModelNotice | null;
+  /** Hears the chosen model on another account of its plan, as that account is chosen. */
+  onAccountChange: (model: AIGatewayModel.Type) => void;
   onAction: (action: ModelAction) => void;
   onAddProvider: () => void;
   /** Closes the panel as a link in it opens a page. */
@@ -821,7 +838,15 @@ function PickerPanel({
               canManage={!isOtherComputer}
               onChoose={(id) => {
                 setOpenId(id);
-                setShowAll(false);
+                const moved = chosenModelOn({
+                  accountId: id,
+                  chosen: selectedModel?.uri ?? modelURI,
+                  models,
+                });
+                setShowAll(moved !== undefined && isFoldedAway(models, moved));
+                if (moved) {
+                  onAccountChange(moved);
+                }
               }}
               onOpenLink={onOpenLink}
               openId={opened?.id}

@@ -17,7 +17,11 @@ import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { noResultsFor } from "@/client/lib/no-results";
 import { type RailEntry } from "@/client/lib/model-picker-rail";
-import { type RailGroup, railGroups } from "@/client/lib/model-picker-rows";
+import {
+  chosenModelOn,
+  type RailGroup,
+  railGroups,
+} from "@/client/lib/model-picker-rows";
 import { cn } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import {
@@ -228,7 +232,8 @@ function useMediaRail({
  * composer's Images tab shows it: the rail and list, or with nothing that
  * makes any, the trial and Add a provider. `lead` goes before the search
  * (the composer's tabs), and over the empty state where there is no search.
- * A pick goes to `onPick`, which decides whether the panel closes.
+ * A pick goes to `onPick`, which decides whether the panel closes; the same
+ * model on another account goes to `onValueChange`, and the panel stays up.
  */
 export function MediaModelsPanel({
   initialQuery = "",
@@ -236,7 +241,7 @@ export function MediaModelsPanel({
   onClose,
   onPick,
   ...props
-}: Omit<MediaModelsProps, "onValueChange"> & {
+}: MediaModelsProps & {
   /** The search the list opens on, taken along from another tab. */
   initialQuery?: string;
   lead?: React.ReactNode;
@@ -296,6 +301,7 @@ export function MediaModelsPanel({
       lead={lead}
       modelURI={modelURI}
       models={models}
+      onAccountChange={props.onValueChange}
       onAddProvider={addProvider}
       onOpenLink={onClose}
       onPick={(model) => {
@@ -346,6 +352,7 @@ function MediaPanel({
   lead,
   modelURI,
   models,
+  onAccountChange,
   onAddProvider,
   onOpenLink,
   onPick,
@@ -360,6 +367,8 @@ function MediaPanel({
   lead?: React.ReactNode;
   modelURI: AIGatewayModelURI.Type | undefined;
   models: MediaModel[];
+  /** Hears the chosen model on another account of its plan, as that account is chosen. */
+  onAccountChange: (uri: AIGatewayModelURI.Type) => void;
   onAddProvider: () => void;
   onOpenLink: () => void;
   onPick: (model: MediaModel) => void;
@@ -420,7 +429,17 @@ function MediaPanel({
           {!searching && openedGroup && openedGroup.members.length > 1 && (
             <AccountMenu
               accounts={openedGroup.members}
-              onChoose={setOpenId}
+              onChoose={(id) => {
+                setOpenId(id);
+                const moved = chosenModelOn({
+                  accountId: id,
+                  chosen: modelURI,
+                  models,
+                });
+                if (moved) {
+                  onAccountChange(moved.uri);
+                }
+              }}
               onOpenLink={onOpenLink}
               openId={openId}
               provider={openedGroup.provider}

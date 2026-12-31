@@ -2,6 +2,7 @@ import {
   type AIGatewayModel,
   outranksRelease,
   readModelRelease,
+  readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import {
   type AIProviderType,
@@ -98,6 +99,38 @@ export function railGroups<
     }
   }
   return groups;
+}
+
+/**
+ * The chosen model on another account of its plan, which choosing that account
+ * picks. None where the account doesn't list the model or can't run it, or
+ * where the chosen model isn't on one of the plan's accounts.
+ */
+export function chosenModelOn<
+  Model extends Pick<AIGatewayModel.Type, "uri"> & { restricted?: unknown },
+>({
+  accountId,
+  chosen,
+  models,
+}: {
+  accountId: string;
+  /** The chosen model's address. */
+  chosen: string | undefined;
+  models: readonly Model[];
+}): Model | undefined {
+  const from = chosen === undefined ? null : readModelURI(chosen);
+  if (!from || from.providerConfigId === accountId) {
+    return undefined;
+  }
+  return models.find((model) => {
+    const read = readModelURI(model.uri);
+    return (
+      !model.restricted &&
+      read?.providerConfigId === accountId &&
+      read.provider === from.provider &&
+      read.canonicalId === from.canonicalId
+    );
+  });
 }
 
 const isOurs = (model: AIGatewayModel.Type) =>

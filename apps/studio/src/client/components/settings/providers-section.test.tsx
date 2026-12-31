@@ -65,9 +65,20 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
     models,
     modelURI,
     onChoiceChange,
+    onOpenChange,
     onValueChange,
+    open,
   }: ComponentProps<typeof ModelPicker>) => (
     <div aria-label="Picker" data-account={accountLabel} role="group">
+      <button
+        aria-expanded={open}
+        onClick={() => {
+          onOpenChange?.(true);
+        }}
+        type="button"
+      >
+        Open
+      </button>
       <output>{models?.find((model) => model.uri === modelURI)?.name}</output>
       {models?.map((model) => (
         <button
@@ -263,6 +274,17 @@ it.each([
     });
   },
 );
+
+it("closes the picker for the question, which an account chosen in it would leave up", async () => {
+  await settingsWith({ Flour: SOL });
+  const open = screen.getByRole("button", { name: "Open" });
+  fireEvent.click(open);
+  expect(open.getAttribute("aria-expanded")).toBe("true");
+  // As the picker says one, without closing.
+  fireEvent.click(screen.getByRole("button", { name: "Claude Sonnet 5.6" }));
+  await screen.findByRole("alertdialog");
+  expect(open.getAttribute("aria-expanded")).toBe("false");
+});
 
 it("saves nothing on Cancel", async () => {
   const { pick } = await settingsWith({ Flour: SOL });

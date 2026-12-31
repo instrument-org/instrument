@@ -1716,6 +1716,11 @@ export const PromptInput = ({
                       models={models}
                       modelURI={reached.uri}
                       notice={modelNotice}
+                      onAccountChange={(uri, picked) => {
+                        // Only a model picked runs what a note stopped.
+                        hasPicked.current = true;
+                        changeModel(uri, picked);
+                      }}
                       onAction={modelActions.act}
                       onAddProvider={() => {
                         // Opened from a note, the picker is choosing what this

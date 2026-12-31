@@ -191,6 +191,8 @@ function DefaultModelRow() {
             (scheduled) => reachModel(here, scheduled.modelURI).uri !== uri,
           );
     if (chats.length > 0) {
+      // Choosing an account leaves the picker up, which would cover the question.
+      setPickerOpen(false);
       setConfirming({ chats, choice: nextChoice, uri });
     } else {
       change(uri, nextChoice);

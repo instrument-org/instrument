@@ -51,6 +51,50 @@ describe("offersAnotherAccount", () => {
       offers: true,
       reached: "by a hosted server's sign-in",
     },
+    {
+      entry: {
+        ...site,
+        interfaces: [
+          {
+            auth: "none",
+            endpoint: "https://mcp.example.com/mcp",
+            format: "mcp",
+            name: "Example MCP server",
+          },
+        ],
+      },
+      offers: false,
+      reached: "by a hosted server that takes no sign-in",
+    },
+    {
+      entry: {
+        ...site,
+        interfaces: [
+          {
+            auth: "bearer",
+            endpoint: "http://127.0.0.1:12315/mcp",
+            format: "mcp-app",
+            name: "Example Notes",
+          },
+        ],
+      },
+      offers: false,
+      reached: "through its app on this computer, by a key",
+    },
+    {
+      entry: {
+        ...site,
+        interfaces: [
+          {
+            bundleId: "com.example.notes",
+            format: "mac-app",
+            name: "Example Notes",
+          },
+        ],
+      },
+      offers: false,
+      reached: "through one of the Mac's own apps",
+    },
   ] satisfies { entry: AppCatalogEntry; offers: boolean; reached: string }[])(
     "is $offers for a service reached $reached",
     ({ entry, offers }) => {

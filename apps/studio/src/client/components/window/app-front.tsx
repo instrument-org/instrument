@@ -450,10 +450,7 @@ export function AppFront({
       ({ id }, index, offers) =>
         offers.findIndex((other) => other.id === id) === index,
     );
-  // One of the Mac's own apps runs on a server the app ships, so connecting
-  // it installs nothing; macOS asks the person itself on first use.
-  const isBundled = app?.type === "mcp-local" && app.bundled;
-  const takesAnother = entry?.offersAnotherAccount === true && !isBundled;
+  const takesAnother = entry?.offersAnotherAccount === true;
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
   const [onlyRow] = rows.length === 1 ? rows : [];

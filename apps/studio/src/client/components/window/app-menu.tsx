@@ -226,7 +226,7 @@ function useAppMenu({
   const connections = connectionsToCheck(app);
   const hasKeys = savedKeys(app) > 0;
   // One of the Mac's own apps, of which a Mac has one, reaching every
-  // account added to it: there is no account of its own to name or add.
+  // account added to it: there is no account of its own to name.
   const isMacApp = app.type === "mcp-local" && app.bundled;
   // An app the directory names (Gmail) keeps the directory's name; one the
   // person or the agent added and named can take another.
@@ -322,8 +322,7 @@ function useAppMenu({
         </Item>
       ),
       entry?.offersAnotherAccount === true &&
-      (scope === "all" || scope === "service") &&
-      !isMacApp ? (
+      (scope === "all" || scope === "service") ? (
         <Item
           key="another"
           onSelect={() => {

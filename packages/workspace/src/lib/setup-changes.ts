@@ -9,6 +9,7 @@ import {
   PROJECT_FILE_NAME,
 } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
+import { type SkillTextChange } from "../schemas/text-edit";
 import {
   beginTurn,
   endTurn,
@@ -17,6 +18,7 @@ import {
   TurnTrackers,
 } from "./turn-context";
 import { workspacePlaces } from "./workspace-places";
+import { skillTextChange } from "./skill-text-change";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 
 /**
@@ -93,6 +95,8 @@ export interface SetupTouch {
    * before was taken, in milliseconds since the epoch.
    */
   seenSince?: number;
+  /** For a skill that was there: its `SKILL.md` before the change, where it could be read. */
+  skillText?: string;
 }
 
 type ProjectFieldChange = SessionMessageDataPart.ProjectFieldChange;
@@ -114,6 +118,8 @@ export interface SetupChange {
   name: string;
   /** A project a command changed or made, as it looked before the turn and after. */
   project?: ProjectLooks;
+  /** What a skill the turn made is for, or what the turn changed in what it says. */
+  skill?: SkillTextChange;
 }
 
 interface ProjectFolderChanges {
@@ -372,6 +378,13 @@ export async function consumeSetupChanges(
           : undefined;
       const folders =
         touch.kind === "project" ? tracker.folders.get(touch.name) : undefined;
+      const skill =
+        touch.kind === "skill" && change !== "removed"
+          ? skillTextChange({
+              after: await setupItemText("skill", touch.name),
+              before: change === "added" ? null : touch.skillText,
+            })
+          : undefined;
       return [
         {
           change,
@@ -392,6 +405,7 @@ export async function consumeSetupChanges(
                 touch.name)
               : (titles.get(touch.slug ?? "") ?? touch.name),
           ...(project ? { project } : {}),
+          ...(skill ? { skill } : {}),
         },
       ];
     }),
@@ -443,6 +457,19 @@ async function setupItemExists(
     (stats) => stats.isFile(),
     () => false,
   );
+}
+
+/** The file that says what an item is, as it reads now. */
+async function setupItemText(
+  kind: FolderSetupKind,
+  name: string,
+): Promise<string | undefined> {
+  const file = path.join(
+    SETUP_KINDS[kind].folder(),
+    SETUP_KINDS[kind].marker(name),
+  );
+  // oxlint-disable-next-line studio/no-read-error-as-missing -- any failure means the text is unknown, which the card says nothing of
+  return fs.readFile(file, "utf8").catch(() => undefined);
 }
 
 /** A setup folder as a mounted filesystem names it. */
@@ -542,14 +569,24 @@ export function setupTrackingFs(
   const touchOf = async (
     folder: SetupFolder,
     name: string | undefined,
-  ): Promise<SetupTouch | undefined> =>
-    name === undefined || name === "" || name === "."
-      ? undefined
-      : {
-          existedBefore: await delegate.exists(presenceOf(folder, name)),
-          kind: folder.kind,
-          name,
-        };
+  ): Promise<SetupTouch | undefined> => {
+    if (name === undefined || name === "" || name === ".") {
+      return undefined;
+    }
+    const presence = presenceOf(folder, name);
+    const existedBefore = await delegate.exists(presence);
+    const skillText =
+      existedBefore && folder.kind === "skill"
+        ? // oxlint-disable-next-line studio/no-read-error-as-missing -- any failure means the text is unknown, which the card says nothing of
+          await delegate.readFile(presence).catch(() => undefined)
+        : undefined;
+    return {
+      existedBefore,
+      kind: folder.kind,
+      name,
+      ...(skillText !== undefined && { skillText }),
+    };
+  };
 
   /** What a write to `target` touches, read before the write runs. */
   const touchesOf = async (

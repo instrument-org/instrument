@@ -83,6 +83,18 @@ describe.skipIf(process.platform === "win32")(
       ).resolves.toEqual([{ change: "added", kind: "skill", name: "brief" }]);
     });
 
+    it("says what a program changed in a skill that was there", async () => {
+      await expect(
+        changesOf(`write-skill ${path.join(skillsDir, "tidy")}`),
+      ).resolves.toMatchObject([
+        {
+          change: "changed",
+          name: "tidy",
+          skill: { edits: [{ after: "brief", before: "tidy" }] },
+        },
+      ]);
+    });
+
     it("leaves a change made between calls to whoever made it", async () => {
       await fs.writeFile(path.join(skillsDir, "tidy", "run.sh"), "echo\n");
       // The program ran, so the folders were read around it, and its own

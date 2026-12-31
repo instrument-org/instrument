@@ -214,9 +214,11 @@ export function OneChangeCard({
  * `lead` is a mark of the thing's own, right before the name: the heading's
  * icon is the only one at the box's left edge.
  * `quiet` is for a thing gone or put back, and `struck` strikes its lines
- * through once the card is undone.
+ * through once the card is undone. A line is one row high, or up to three
+ * where it `wraps`.
  */
 export function ChangeRow({
+  children,
   lead,
   lines,
   name,
@@ -225,9 +227,11 @@ export function ChangeRow({
   quiet = false,
   struck = false,
 }: {
+  /** What stands under the lines, for a change words of its own can't say. */
+  children?: ReactNode;
   /** Absent for a thing with no mark of its own. */
   lead?: ReactNode;
-  lines: readonly { key: string; words: ReactNode }[];
+  lines: readonly { key: string; words: ReactNode; wraps?: boolean }[];
   name: ReactNode;
   /** What a click on the name opens, where that has no address of its own (a dialog); `opens` for a page. */
   onOpen?: () => void;
@@ -270,7 +274,8 @@ export function ChangeRow({
       {lines.map((line) => (
         <span
           className={cn(
-            "block truncate text-xs leading-4 text-faint-foreground",
+            "text-xs leading-4 text-faint-foreground",
+            line.wraps ? "line-clamp-3" : "block truncate",
             struck && "line-through",
           )}
           key={line.key}
@@ -278,6 +283,7 @@ export function ChangeRow({
           {line.words}
         </span>
       ))}
+      {children}
     </li>
   );
 }

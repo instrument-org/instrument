@@ -9,7 +9,11 @@ import {
   type SetupTouch,
   WORKSPACE_INSTRUCTIONS,
 } from "./setup-changes";
-import { filesUnder, fingerprintOf } from "./folder-fingerprint";
+import {
+  type FileStamp,
+  filesUnder,
+  fingerprintOf,
+} from "./folder-fingerprint";
 import { workspacePlaces } from "./workspace-places";
 
 /**
@@ -35,6 +39,8 @@ interface SetupItem {
   kind: SetupKind;
   name: string;
   present: boolean;
+  /** A skill's `SKILL.md`, where its contents could be read. */
+  skillText?: string;
 }
 
 export async function snapshotSetup(
@@ -65,11 +71,15 @@ export async function snapshotSetup(
         const files = await filesUnder(path.join(dir, entry.name), {
           hashed: (file) => file === marker,
         });
+        const stamp = files.find((file) => file.path === marker);
+        const skillText =
+          stamp && (await skillTextOf(path.join(dir, entry.name), stamp));
         add({
           fingerprint: fingerprintOf(files),
           kind: "skill",
           name: entry.name,
-          present: files.some((file) => file.path === marker),
+          present: stamp !== undefined,
+          ...(skillText !== undefined && { skillText }),
         });
       }
     })(),
@@ -135,10 +145,39 @@ export function setupTouchesBetween(
         existedBefore: was?.present ?? false,
         kind: item.kind,
         name: item.name,
+        ...(was?.skillText !== undefined && { skillText: was.skillText }),
       });
     }
   }
   return touches;
+}
+
+/** Each skill's `SKILL.md` as last read, by the skill's folder, with the stamp it had. */
+const SKILL_TEXTS = new Map<string, { stamp: string; text: string }>();
+
+/**
+ * A skill's `SKILL.md`, read once per stamp, so a snapshot where no skill
+ * changed reads none. One stamped by its size and time alone (`filesUnder`),
+ * large or only in the cloud, is not read.
+ */
+async function skillTextOf(
+  folder: string,
+  { content: stamp, path: marker }: FileStamp,
+): Promise<string | undefined> {
+  if (stamp.includes(":")) {
+    return undefined;
+  }
+  const known = SKILL_TEXTS.get(folder);
+  if (known?.stamp === stamp) {
+    return known.text;
+  }
+  const file = path.join(folder, marker);
+  // oxlint-disable-next-line studio/no-read-error-as-missing -- any failure means the text is unknown, which the card says nothing of
+  const text = await fs.readFile(file, "utf8").catch(() => undefined);
+  if (text !== undefined) {
+    SKILL_TEXTS.set(folder, { stamp, text });
+  }
+  return text;
 }
 
 /**

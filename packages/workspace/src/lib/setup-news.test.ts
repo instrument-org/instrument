@@ -90,8 +90,8 @@ describe("setupTouchesBetween", () => {
       ),
     ).toEqual([
       { existedBefore: true, kind: "memory", name: "mornings" },
-      { existedBefore: true, kind: "skill", name: "stale" },
-      { existedBefore: true, kind: "skill", name: "tidy" },
+      { existedBefore: true, kind: "skill", name: "stale", skillText: "x\n" },
+      { existedBefore: true, kind: "skill", name: "tidy", skillText: "x\n" },
     ]);
   });
 

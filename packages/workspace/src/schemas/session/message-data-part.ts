@@ -17,6 +17,7 @@ import {
 import { ScheduleSchema } from "../schedule";
 import { StopperSchema } from "../stop-notice";
 import { StoreId } from "../store-id";
+import { SkillTextChangeSchema } from "../text-edit";
 import { ToldAppsSchema, ToldDigestsSchema, ToldFoldersSchema } from "../told";
 
 /** A site that set cookies in the window's browser while a sign-in was under way, and how many: the site alone, never a cookie. */
@@ -891,6 +892,8 @@ export namespace SessionMessageDataPart {
               before: z.string().nullable(),
             })
             .optional(),
+          /** Absent for a skill removed, and in a part from before it was recorded. */
+          skill: SkillTextChangeSchema.optional(),
         }),
       )
       .min(1),

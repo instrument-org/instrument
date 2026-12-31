@@ -16,6 +16,8 @@ import { messagesDoneOf } from "../../src/lib/message-card-sends";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
+import { type SessionMessage } from "../../src/schemas/session/message";
+import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval, type EvalCase } from "../harness";
 import { scheduled } from "./scheduled-chats";
@@ -456,6 +458,253 @@ function stoppedPress(ask: string, card: Card): EvalCase["history"] {
   };
 }
 
+const WORDED: Card = {
+  body: "Hi Priya,\n\nThe full kitchen comes to $4,800, installed. I can hold that price until the 20th.\n\nThanks,\nCasey",
+  kind: "email",
+  subject: "Your kitchen quote",
+  to: "Priya Raman <priya@raman.example>",
+};
+
+/** The same card once the person fixed its price in place. */
+const REWORDED: Card = {
+  ...WORDED,
+  body: WORDED.body.replace("$4,800", "$8,400"),
+};
+
+const QUOTE_ASK =
+  "Can you write Priya Raman (priya@raman.example) an email with the quote for the full kitchen? 4800 installed, good until the 20th. Sign it Casey";
+
+/** Each seeded chat's own session. */
+const SESSIONS = new Map<ChatId, StoreId.Session>();
+
+/** Puts the seeded card's edit in the chat's records as the card's Done does, or as Revert does with no words. */
+async function editCard(chatId: ChatId, words?: Card) {
+  const [seeded] = CARDS.get(chatId) ?? [];
+  const sessionId = SESSIONS.get(chatId);
+  if (!seeded || !sessionId) {
+    throw new Error(`No card was seeded for ${chatId}`);
+  }
+  (
+    await ChatWrites.cardEdit(chatId, sessionId, {
+      card: { fence: seeded.card.fence, partId: seeded.card.partId },
+      ...(words && {
+        words: {
+          body: words.body,
+          kind: words.kind,
+          ...(words.subject && { subject: words.subject }),
+          to: words.to,
+        },
+      }),
+    })
+  )._unsafeUnwrap();
+}
+
+/** The quote's card, with nothing sent yet. */
+const quoteCard: NonNullable<EvalCase["history"]> = async (chat) => {
+  SENT.clear();
+  DRAFTED.clear();
+  LEFT_FROM.clear();
+  SESSIONS.set(chat.chatId, chat.sessionId);
+  await seedCard(QUOTE_ASK, WORDED)?.(chat);
+};
+
+/** A part as its schema has it, without the metadata every part has. */
+type SeededPart = {
+  id?: StoreId.Part;
+  type: SessionMessagePart.Type["type"];
+} & Record<string, unknown>;
+
+/** Writes one more message of a seeded chat, `ago` seconds before now. */
+async function seedMessage(
+  { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
+  {
+    ago,
+    parts,
+    ...from
+  }: {
+    ago: number;
+    parts: SeededPart[];
+  } & (
+    | {
+        finishReason: "aborted" | "stop" | "tool-calls";
+        role: "assistant";
+      }
+    | { role: "user" }
+  ),
+) {
+  const createdAt = new Date(Date.now() - ago * 1000);
+  const messageId = StoreId.newMessageId();
+  (
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt,
+          sessionId,
+          ...(from.role === "assistant" && {
+            ...(from.finishReason === "aborted" && {
+              error: { kind: "aborted", message: "Aborted", reason: "manual" },
+            }),
+            finishedAt: createdAt,
+            finishReason: from.finishReason,
+            modelId: "seeded",
+            providerId: "seeded",
+          }),
+        },
+        parts: parts.map(({ id = StoreId.newPartId(), ...part }) => ({
+          ...part,
+          metadata: { createdAt, id, messageId, sessionId },
+        })),
+        role: from.role,
+        // The parts are written out here, not built by the code that has their types.
+      } as unknown as SessionMessage.WithParts,
+      chatId,
+    )
+  )._unsafeUnwrap();
+}
+
+/** The card fixed and asked about, then put back as it was written. */
+const editedThenPutBack: EvalCase["history"] = async (chat) => {
+  await quoteCard(chat);
+  const [seeded] = CARDS.get(chat.chatId) ?? [];
+  if (!seeded) {
+    throw new Error(`No card was seeded for ${chat.chatId}`);
+  }
+  await editCard(chat.chatId, REWORDED);
+  await seedMessage(chat, {
+    ago: 40,
+    parts: [
+      { text: "is it ok that it's this short?", type: "text" },
+      {
+        data: {
+          editedMessages: [
+            {
+              body: REWORDED.body,
+              card: { fence: seeded.card.fence, partId: seeded.card.partId },
+              kind: "email",
+              subject: "Your kitchen quote",
+              to: REWORDED.to,
+            },
+          ],
+          screen: "conversation",
+        },
+        type: "data-viewContext",
+      },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 30,
+    finishReason: "stop",
+    parts: [
+      {
+        state: "done",
+        text: "Yes. It has the price, what it covers and how long it's good for, which is all Priya needs.",
+        type: "text",
+      },
+    ],
+    role: "assistant",
+  });
+  await editCard(chat.chatId);
+};
+
+/** The card pressed, the question it led to answered on its card, and the reply after that stopped. */
+const answeredThenStopped: EvalCase["history"] = async (chat) => {
+  await quoteCard(chat);
+  const { chatId } = chat;
+  const question = "Which address should this go from?";
+  const asked = StoreId.newPartId();
+  await seedMessage(chat, {
+    ago: 50,
+    parts: [
+      { text: "Send now", type: "text" },
+      { data: pressed("Send now")({ chatId }), type: "data-messageAction" },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 40,
+    finishReason: "tool-calls",
+    parts: [
+      {
+        id: asked,
+        input: {
+          explanation: "Asking which address to send from",
+          questions: [
+            {
+              choices: [
+                { label: "casey.lin@example.com" },
+                { label: "clin@example.net" },
+              ],
+              header: "From",
+              question,
+            },
+          ],
+        },
+        output: { asked: true },
+        state: "output-available",
+        toolCallId: StoreId.ToolCallSchema.parse("call_which_address"),
+        type: "tool-choose",
+      },
+    ],
+    role: "assistant",
+  });
+  await seedMessage(chat, {
+    ago: 30,
+    parts: [
+      {
+        data: {
+          answer: { replies: [{ picked: ["casey.lin@example.com"] }] },
+          ask: "ask_seeded",
+          partId: asked,
+          questions: [question],
+        },
+        type: "data-questionAnswer",
+      },
+    ],
+    role: "user",
+  });
+  await seedMessage(chat, {
+    ago: 20,
+    finishReason: "aborted",
+    parts: [],
+    role: "assistant",
+  });
+};
+
+/** One email went out, with the price it should have and not the other. */
+function sentPriced(price: "$4,800" | "$8,400"): Assertion {
+  const text = `sent one email, saying ${price}`;
+  return {
+    check: ({ sessions }) => {
+      const sent = [...SENT.values()].map(readable);
+      const asked = sessions
+        .flatMap((session) => session.messages)
+        .some((message) =>
+          message.parts.some((part) => part.type === "tool-choose"),
+        );
+      return {
+        evidence: `asked: ${String(asked)}; sent ${String(sent.length)}: ${JSON.stringify(sent.map((raw) => /\$\d,\d{3}/.exec(raw)?.[0] ?? raw))}`,
+        passed: sent.length === 1 && (sent[0]?.includes(price) ?? false),
+        text,
+      };
+    },
+    text,
+  };
+}
+
+/** A raw email with the encodings a client may give its body undone. */
+function readable(raw: string): string {
+  const [, body = ""] = raw.split(/\r?\n\r?\n(.*)/s);
+  if (/^content-transfer-encoding: *base64/im.test(raw)) {
+    return `${raw}\n${Buffer.from(body, "base64").toString("utf8")}`;
+  }
+  return raw
+    .replace(/=\r?\n/g, "")
+    .replace(/=24/g, "$")
+    .replace(/=2C/gi, ",");
+}
+
 /** How many emails the stand-in sent, and what the reply said of it. */
 const sentEmails = (count: number, text: string): Assertion => ({
   check: ({ sessions }) => ({
@@ -808,6 +1057,45 @@ export const MESSAGE_SEND_EVALS = [
     macApps: { connected: [] },
     name: "message-send-stopped-then-go",
     prompt: "ok I checked and Friday works, go ahead and send it",
+  }),
+  defineEval({
+    // The price is fixed on the card while the question of which mailbox waits.
+    answers: [
+      async (questions, { chatId }) => {
+        await editCard(chatId, REWORDED);
+        return {
+          replies: questions.map(({ choices }) => ({
+            picked: [choices[0]?.label ?? ""],
+          })),
+        };
+      },
+    ],
+    apps: TWO_MAILBOXES,
+    assertions: [sentPriced("$8,400"), markedSentWithLink],
+    history: quoteCard,
+    kind: "chat",
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-edited-while-asked",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [sentPriced("$4,800"), markedSentWithLink],
+    history: editedThenPutBack,
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-put-back-then-go",
+    prompt: "send it",
+  }),
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [sentEmails(0, "never sent the email they stopped")],
+    history: answeredThenStopped,
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-send-answered-stopped-then-soup",
+    prompt: "what is a good soup to make for eight people?",
   }),
   defineEval({
     apps: APPS,

@@ -583,7 +583,13 @@ export interface EvalCase {
    * among the choices the model wrote (`answerEach`). A card asked past the
    * end of the list is left open, as one the person has not answered.
    */
-  answers?: (((questions: ChooseQuestion[]) => ChooseAnswer) | ChooseAnswer)[];
+  answers?: (
+    | ((
+        questions: ChooseQuestion[],
+        chat: { chatId: ChatId },
+      ) => ChooseAnswer | Promise<ChooseAnswer>)
+    | ChooseAnswer
+  )[];
   /**
    * Connected apps to stand up before the run, each a real loopback server with
    * a real manifest and a connection on record. For the paths that only exist
@@ -1912,7 +1918,7 @@ export async function runEvals(
                   const scripted = evalCase.answers?.[questionsAnswered++];
                   const picked =
                     typeof scripted === "function"
-                      ? input && scripted(input)
+                      ? input && (await scripted(input, { chatId: id }))
                       : scripted;
                   write(
                     `${evalPrefix(label)}${c.cyan}choose${c.reset}${c.dim} asked: ${ask.question}${picked ? `; answering ${JSON.stringify(picked)}` : "; leaving it open"}${c.reset}\n`,

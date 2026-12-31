@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type CommandRun } from "./command-runs";
+import { type CommandRun, keptStderr } from "./command-runs";
 import { hiddenErrors } from "./hidden-errors";
 
 const run = (
@@ -50,12 +50,41 @@ describe("hiddenErrors", () => {
       "fatal: ambiguous argument 'abc': unknown revision",
     ],
     [
-      "the last line where none says it is an error",
-      run("pnpm", 1, "$ node find-user.ts\nNo user sam"),
-      "No user sam",
+      "the first and last lines where none says it is an error, the last being it",
+      run(
+        "pnpm",
+        1,
+        `$ node find-user.ts\n${"Reading people…\n".repeat(100)}No user sam`,
+      ),
+      "$ node find-user.ts; No user sam",
     ],
-  ])("names %s", (_what, row, error) => {
-    expect(hiddenErrors([row], "")).toEqual({
+    [
+      "the first and last lines, the first being it",
+      run(
+        "pnpm",
+        1,
+        `\nUnknown option: 'filtre'\n${"  --filter <name>  Only this one\n".repeat(100)}See https://pnpm.example/filtering`,
+      ),
+      "Unknown option: 'filtre'; See https://pnpm.example/filtering",
+    ],
+    [
+      "the program's error over a line of its log that opens with its name",
+      run(
+        "npm",
+        1,
+        "npm error code E404\nnpm error A full log is in: /tmp/debug.log",
+      ),
+      "npm error code E404; npm error A full log is in: /tmp/debug.log",
+    ],
+    [
+      "what one of the app's own commands said went wrong, whatever follows it",
+      run("instrument", 1, 'instrument app: {\n  "code": 404\n}\nTry it so.', {
+        error: '{\n  "code": 404\n}',
+      }),
+      '{ "code": 404 }',
+    ],
+  ])("names %s", (_what, { stderr = "", ...row }, error) => {
+    expect(hiddenErrors([{ ...row, stderr: keptStderr(stderr) }], "")).toEqual({
       failed: [{ error, exitCode: row.exitCode, name: row.name }],
       more: 0,
     });
@@ -90,6 +119,12 @@ describe("hiddenErrors", () => {
   it("leaves out an error the output shows, its end cut off", () => {
     const row = run("rg", 2, `rg: ${"a/".repeat(60)}: No such file`);
     expect(hiddenErrors([row], `rg: ${"a/".repeat(45)}`).failed).toEqual([]);
+  });
+
+  it("leaves out an own command's error the output shows over several lines", () => {
+    const error = '{\n  "code": 404\n}';
+    const row = run("instrument", 1, error, { error });
+    expect(hiddenErrors([row], `instrument app: ${error}`).failed).toEqual([]);
   });
 
   it("names a missing start beside folders a find passed over", () => {

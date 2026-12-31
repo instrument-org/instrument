@@ -23,6 +23,7 @@ import { managedPythonInterpreter } from "../run-uv";
 import { shellPath } from "../shell-path";
 import { workspacePlaces } from "../workspace-places";
 import { hostPathOf } from "../workspace-fs-layout";
+import { recordError } from "./command-runs";
 // oxlint-disable-next-line studio/native-command-helper -- the page render reads a PDF by path and is never piped anything
 import { execShim } from "./exec-shim";
 import { currentShellOutputSink } from "./output-sink";
@@ -212,6 +213,7 @@ export function createOfficeCommand(chatId: ChatId) {
       }
     } catch (error) {
       if (error instanceof UsageError) {
+        recordError(error.message);
         return {
           exitCode: 2,
           stderr: `office: ${error.message}\n${OFFICE_USAGE}`,

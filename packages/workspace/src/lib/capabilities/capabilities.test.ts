@@ -16,6 +16,11 @@ import {
   withAppGuideHandOffs,
 } from "../apps/guide-hand-off";
 import { runtimeLayout } from "../runtime-dir";
+import {
+  CommandRuns,
+  runDispatched,
+  withCommandRuns,
+} from "../shell-commands/command-runs";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import {
   type WindowPictures,
@@ -23,7 +28,12 @@ import {
 } from "../shell-commands/window-pictures";
 import { cliSubcommands, generatedCommand } from "./cli";
 import { type CapabilityScope, capabilityContexts } from "./context";
-import { type Capability, CapabilityFailure, defineCapability } from "./define";
+import {
+  type Capability,
+  CapabilityFailure,
+  defineCapability,
+  HintedFailure,
+} from "./define";
 import { unavailableReason } from "./admit";
 import { describeCapabilities, dispatch } from "./dispatch";
 import { CAPABILITIES } from "./registry";
@@ -106,7 +116,11 @@ const echo = defineCapability({
   run: (input) =>
     input.app === "broken"
       ? Promise.reject(new CapabilityFailure("the service said no."))
-      : Promise.resolve(z.json().parse(input)),
+      : input.app === "strict"
+        ? Promise.reject(
+            new HintedFailure("no such page.", "\nThe tool refused the call."),
+          )
+        : Promise.resolve(z.json().parse(input)),
   summary: "Hands its input back.",
   surfaces: {
     cli: {
@@ -194,7 +208,7 @@ const REGISTRY: readonly Capability[] = [
   picture,
 ];
 
-async function cli(args: string[], stdin = "") {
+async function cli(args: string[], stdin = "", runs = new CommandRuns()) {
   const command = generatedCommand(
     {
       name: "instrument test",
@@ -209,14 +223,18 @@ async function cli(args: string[], stdin = "") {
   const asks: string[] = [];
   const result = await withRaisedAsks(asks, () =>
     withAppGuideHandOffs(recorded, () =>
-      command.execute(
-        args,
-        createCommandContext({
-          cwd: "/work",
-          env: new Map(),
-          fs,
-          stdin: stdin ? encodeUtf8ToBytes(stdin) : EMPTY_BYTES,
-        }),
+      withCommandRuns(runs, () =>
+        runDispatched("instrument", "instrument", () =>
+          command.execute(
+            args,
+            createCommandContext({
+              cwd: "/work",
+              env: new Map(),
+              fs,
+              stdin: stdin ? encodeUtf8ToBytes(stdin) : EMPTY_BYTES,
+            }),
+          ),
+        ),
       ),
     ),
   );
@@ -224,6 +242,30 @@ async function cli(args: string[], stdin = "") {
 }
 
 describe("the generated command line", () => {
+  it.each([
+    ["an unknown subcommand", ["nope"], 'unknown subcommand "nope".'],
+    [
+      "an unknown flag",
+      ["echo", "beacon", "--nope"],
+      "unknown flag --nope on `instrument test echo`.",
+    ],
+    ["a failure with a hint after it", ["echo", "strict"], "no such page."],
+    [
+      "a guide to read first",
+      ["echo", "guided"],
+      expect.stringMatching(
+        /^Not sent \(exit 3\): before the first request to "guided", its guide\..*stops here again\.$/s,
+      ),
+    ],
+  ])(
+    "records what went wrong apart from what follows it: %s",
+    async (_what, args, error) => {
+      const runs = new CommandRuns();
+      await cli(args, "", runs);
+      expect(runs.rows()).toMatchObject([{ error, failed: 1 }]);
+    },
+  );
+
   it("reads positional words, typed flags, repeated flags and pairs", async () => {
     const result = await cli([
       "echo",

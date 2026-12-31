@@ -12,9 +12,12 @@ import { createBashEnv } from "./create-bash-env";
 import {
   type CommandRun,
   CommandRuns,
+  keptStderr,
   MAX_COMMAND_RUN_ROWS,
+  runDispatched,
   withCommandRuns,
 } from "./shell-commands/command-runs";
+import { systemNote } from "../model-text/notes/system-note";
 import { type WorkspaceServices } from "./workspace-services";
 import { usePlaces } from "../test/helpers/use-places";
 
@@ -311,6 +314,55 @@ describe("command runs", () => {
       `);
     },
   );
+});
+
+it.each([
+  ["instrument nosuch", 'unknown command "nosuch".'],
+  ["documents search --nope kite", "unknown option --nope"],
+  ["office nosuch", "unknown subcommand nosuch"],
+])(
+  "records what `%s` said went wrong apart from its usage",
+  async (command, error) => {
+    const rows = await runsOf(`${command} 2>/dev/null; true`);
+    expect(rows).toEqual([expect.objectContaining({ error, failed: 1 })]);
+  },
+);
+
+describe("keptStderr", () => {
+  it("keeps whole lines of a long one's start and end", () => {
+    const line = (index: number) => `line ${index} ${"x".repeat(50)}`;
+    const lines = Array.from({ length: 100 }, (_, index) => line(index));
+    const kept = keptStderr(`\n${lines.join("\n")}\n`).split("\n");
+    expect(kept.filter((each) => each !== "…")).toEqual([
+      ...lines.slice(0, 3),
+      ...lines.slice(-5),
+    ]);
+  });
+
+  it("stays bounded for one long line", () => {
+    expect(keptStderr("x".repeat(100_000)).length).toBeLessThan(510);
+  });
+
+  it.each([
+    [
+      "its own words, without the note the app adds after them",
+      `No package.json here\n${systemNote`The -g flag was left out.`}\n`,
+      "No package.json here",
+    ],
+    [
+      "the note's words, where it said nothing else",
+      `${systemNote`Links are refused here.`}\n`,
+      "Links are refused here.",
+    ],
+  ])("records of a failed run %s", async (_what, stderr, kept) => {
+    const runs = new CommandRuns();
+    await withCommandRuns(runs, () =>
+      runDispatched("pnpm", "bundled", () =>
+        Promise.resolve({ exitCode: 1, stderr, stdout: "" }),
+      ),
+    );
+    expect(runs.rows()).toMatchObject([{ stderr: kept }]);
+  });
 });
 
 describe("CommandRuns", () => {

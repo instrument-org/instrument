@@ -311,8 +311,8 @@ const bashOutputSchema = z.object({
    */
   ran: z.array(CommandRunSchema).optional(),
   /**
-   * The end of what a call that exited non-zero wrote to stderr, whatever
-   * wrote it; for the session log, never the model, which reads `output`.
+   * The start and end of what a call that exited non-zero wrote to stderr,
+   * whatever wrote it; for the session log, never the model, which reads `output`.
    */
   stderr: z.string().optional(),
   /**

@@ -181,6 +181,8 @@ export interface CapabilityErrorReply {
   command?: CommandEnd;
   kind: CapabilityErrorKind;
   message: string;
+  /** What went wrong, where `message` goes on past that to a hint or a guide. */
+  problem?: string;
   /** For a request the service answered with an error, its answer. */
   response?: ServiceAnswer;
 }
@@ -201,6 +203,18 @@ export class CapabilityFailure extends Error {
   }
 }
 
+/** A failure whose message goes on from what went wrong to what to do about it. */
+export class HintedFailure extends CapabilityFailure {
+  constructor(
+    /** What went wrong, ahead of the hint. */
+    readonly problem: string,
+    hint: string,
+  ) {
+    super(`${problem}${hint}`);
+    this.name = "HintedFailure";
+  }
+}
+
 /** The failure of a call whose work was a command: how it ended goes with the error. */
 export class CommandFailure extends CapabilityFailure {
   constructor(
@@ -213,12 +227,13 @@ export class CommandFailure extends CapabilityFailure {
 }
 
 /** The failure of a request a service answered with an error: its answer goes with it. */
-export class ServiceFailure extends CapabilityFailure {
+export class ServiceFailure extends HintedFailure {
   constructor(
-    message: string,
+    problem: string,
+    hint: string,
     readonly response: ServiceAnswer,
   ) {
-    super(message);
+    super(problem, hint);
     this.name = "ServiceFailure";
   }
 }

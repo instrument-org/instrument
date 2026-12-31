@@ -4,6 +4,7 @@ import { isPlainObject } from "radashi";
 import { z } from "zod";
 
 import { INSTRUMENT_COMMAND } from "../../model-text/commands/instrument-command";
+import { recordError } from "../shell-commands/command-runs";
 import { subprocessStdin } from "../shell-commands/utils";
 import { type WindowPictures } from "../shell-commands/window-pictures";
 import { refusedForRole, unavailableReason } from "./admit";
@@ -530,7 +531,10 @@ function cliSubcommand(
         ),
       );
       if ("error" in answer) {
-        const { kind, message } = answer.error;
+        const { kind, message, problem } = answer.error;
+        if (problem !== undefined) {
+          recordError(problem);
+        }
         if (kind === "read-first" || kind === "card") {
           // On stderr, so nothing downstream of a pipe takes it for a result.
           return {
@@ -734,7 +738,9 @@ export function generatedCommand(
       };
     }
     if (!subcommand) {
-      return failure(`${name}: unknown subcommand "${chosen}".\n\n${whole()}`);
+      const error = `unknown subcommand "${chosen}".`;
+      recordError(error);
+      return failure(`${name}: ${error}\n\n${whole()}`);
     }
     try {
       return await runSubcommand(subcommand, rest, scope, ctx, {

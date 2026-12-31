@@ -120,6 +120,7 @@ import {
   defineCapability,
   type Gate,
   type GuidePart,
+  HintedFailure,
   partsText,
   type Role,
   ServiceFailure,
@@ -893,8 +894,11 @@ export const appsCall = defineCapability({
         `App call failed: ${app.slug} ${tool} (${result.error.reason})`,
       );
       if (tooManyRequests(result.error.cause)) {
-        throw new CapabilityFailure(
-          `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
+        throw new HintedFailure(
+          redact(result.error.message),
+          result.error.cause instanceof AppPausedError
+            ? ""
+            : `\n${TOO_MANY_HINT}`,
         );
       }
       await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
@@ -922,7 +926,7 @@ export const appsCall = defineCapability({
             : clientRefused(result.error.cause)
               ? ` ${clientRefusedNext(app.slug, webInsteadUrl(app.slug, manifest))}`
               : (next[result.error.reason] ?? "");
-      throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
+      throw new HintedFailure(redact(result.error.message), hint);
     }
     const {
       argumentProblem,
@@ -953,8 +957,9 @@ export const appsCall = defineCapability({
       const undone = argumentProblem
         ? undefined
         : await stepUndoneAfterFailedCall(apps, app.slug, ctx.signal);
-      throw new CapabilityFailure(
-        `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
+      throw new HintedFailure(
+        redact(text),
+        `\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
     }
     if (macApp?.changesSettings) {
@@ -1635,7 +1640,8 @@ export const appsRequest = defineCapability({
           ? TOO_MANY_HINT
           : "";
       throw new ServiceFailure(
-        `${statusLine(method, output)}${text}\n${truncatedNote(output)}${next}`,
+        `${statusLine(method, output)}${text}`,
+        `\n${truncatedNote(output)}${next}`,
         { body: output.body, headers: output.headers, status: output.status },
       );
     }

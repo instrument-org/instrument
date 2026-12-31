@@ -2,6 +2,11 @@ import type { ExecResult } from "just-bash";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 
+import {
+  systemNoteBody,
+  withoutSystemNotes,
+} from "../../model-text/notes/system-note";
+
 /**
  * What answered one command name in a bash call, recorded where the code
  * decides it, so a session log says which implementation ran and under what
@@ -45,10 +50,16 @@ export const CommandRunSchema = z.object({
   /** The status the row's last failed run ended with. */
   exitCode: z.number().optional(),
   /**
-   * The end of what the row's last failed run wrote to stderr, read before the
-   * shell applies a redirect such as `2>/dev/null`. Never its stdout.
+   * The start and end of what the row's last failed run wrote to stderr
+   * ({@link keptStderr}), read before the shell applies a redirect such as
+   * `2>/dev/null`, without the app's system notes. Never its stdout.
    */
   stderr: z.string().optional(),
+  /**
+   * What the row's last failed run, one of the app's own commands, said went
+   * wrong, where its stderr goes on past that to its usage or what to do next.
+   */
+  error: z.string().optional(),
   /**
    * Each refusal the app's rules gave the row's runs for a path the command
    * named, as the command wrote it to stderr. Kept whatever a redirect or a
@@ -76,12 +87,25 @@ const CUT_OFF_STATUS = 141;
 /** The most refusals one row keeps. */
 const MAX_REFUSALS = 8;
 
-/** The most of a failed run's stderr a record keeps: its end, where the error is. */
-const KEPT_STDERR = 500;
+/** The most of the start of a failed run's stderr a record keeps, where one that goes on to its usage says the error. */
+const KEPT_STDERR_START = 200;
 
-/** The end of what a failed run wrote to stderr, as a record keeps it. */
+/** The most of its end, where one that printed its progress says it. */
+const KEPT_STDERR_END = 300;
+
+/**
+ * What a record keeps of what a failed run wrote to stderr: all of it, or its
+ * start and its end around a `…`, each in whole lines unless one line is all
+ * that fits.
+ */
 export function keptStderr(stderr: string): string {
-  return stderr.slice(-KEPT_STDERR).trimEnd();
+  const text = stderr.replace(/^\s*\n/, "").trimEnd();
+  if (text.length <= KEPT_STDERR_START + KEPT_STDERR_END) {
+    return text;
+  }
+  const start = text.slice(0, KEPT_STDERR_START).replace(/\n[^\n]*$/, "");
+  const end = text.slice(-KEPT_STDERR_END).replace(/^[^\n]*\n/, "");
+  return `${start}\n…\n${end}`;
 }
 
 function keyOf(run: RunKey): string {
@@ -118,7 +142,12 @@ export class CommandRuns {
   }
 
   /** One run of a recorded row ended in failure. */
-  recordFailure(run: RunKey, exitCode: number, stderr?: string): void {
+  recordFailure(
+    run: RunKey,
+    exitCode: number,
+    stderr?: string,
+    error?: string,
+  ): void {
     const row = this.local.get(keyOf(run));
     if (!row) {
       return;
@@ -129,6 +158,11 @@ export class CommandRuns {
       row.stderr = stderr;
     } else {
       delete row.stderr;
+    }
+    if (error) {
+      row.error = error;
+    } else {
+      delete row.error;
     }
   }
 
@@ -170,6 +204,7 @@ export class CommandRuns {
           seen.failed = (seen.failed ?? 0) + row.failed;
           seen.exitCode = row.exitCode;
           seen.stderr = row.stderr;
+          seen.error = row.error;
         }
         if (row.refused) {
           seen.refused = withRefusals(seen.refused, row.refused);
@@ -216,6 +251,8 @@ export function recordUsedPath(hostPath: string): void {
 /** One of the app's commands, running. */
 interface Dispatch {
   name: string;
+  /** What it said went wrong, filed on its row if it fails. */
+  error?: string;
   /** The row its end belongs to: the last it recorded. */
   run?: RunKey;
   /** What the app's rules refused it, filed on its row when it ends. */
@@ -251,10 +288,19 @@ export async function runDispatched(
       runs?.recordRefusals(row(), dispatch.refused);
     }
   };
+  const fileFailure = (exitCode: number, stderr: string) => {
+    runs?.recordFailure(
+      row(),
+      exitCode,
+      // One that says nothing but a note says why in it.
+      keptStderr(withoutSystemNotes(stderr).trim() || systemNoteBody(stderr)),
+      dispatch.error && keptStderr(dispatch.error),
+    );
+  };
   const ended = (result: ExecResult) => {
     fileRefusals();
     if (result.exitCode !== 0 && result.exitCode !== CUT_OFF_STATUS) {
-      runs?.recordFailure(row(), result.exitCode, keptStderr(result.stderr));
+      fileFailure(result.exitCode, result.stderr);
     }
     return result;
   };
@@ -264,11 +310,7 @@ export async function runDispatched(
   } catch (error) {
     fileRefusals();
     // The shell turns what a command throws into a status of 1.
-    runs?.recordFailure(
-      row(),
-      1,
-      keptStderr(error instanceof Error ? error.message : String(error)),
-    );
+    fileFailure(1, error instanceof Error ? error.message : String(error));
     throw error;
   }
   row();
@@ -294,6 +336,17 @@ export function recordRefusals(refusals: readonly string[]): void {
     return;
   }
   dispatch.refused = [...(dispatch.refused ?? []), ...refusals];
+}
+
+/**
+ * What the running command, one of the app's own, says went wrong, where its
+ * stderr goes on past that: a usage, a hint, a guide.
+ */
+export function recordError(error: string): void {
+  const dispatch = dispatchStorage.getStore();
+  if (dispatch) {
+    dispatch.error = error;
+  }
 }
 
 /** A process started for the running command, held as `sandbox` says. */

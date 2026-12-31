@@ -23,6 +23,13 @@ const MAX_ERROR_CHARS = 200;
 /** Enough of a line to tell the output has it, though a later stage cut its end. */
 const SHOWN_CHARS = 80;
 
+/**
+ * What follows a command's name on a line it signed: a colon, or its
+ * subcommand and one (`instrument app: …`), and not the words of a usage line
+ * (`instrument app request <app> …`).
+ */
+const SIGNATURE_END = /^(?: [\w-]+)?: /;
+
 /** Commands whose status 1 is an answer (no match, a difference), not a failure. */
 const ANSWERS_WITH_ONE = new Set(["cmp", "diff", "grep", "rg", "which"]);
 
@@ -53,9 +60,11 @@ export function hiddenErrors(
     if (!runFailed(run) || run.name === AGENT_BROWSER_COMMAND.name) {
       continue;
     }
-    const error = errorLines(run)
+    const lines =
+      run.error === undefined ? errorLines(run) : linesOf(run.error);
+    const error = lines
       .filter((line) => !output.includes(line.slice(0, SHOWN_CHARS)))
-      .join("; ");
+      .join(run.error === undefined ? "; " : " ");
     // One command can leave two rows, as `python3` running `python` does, the
     // one the agent typed last.
     if (error !== "") {
@@ -72,16 +81,23 @@ export function hiddenErrors(
   };
 }
 
+function linesOf(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
 /**
  * The lines of a run's stderr that say what went wrong: the last that calls
  * itself an error (`fatal: …`, `KeyError: …`), else each the command signed
- * (`rg: a: No such file or directory`), else the last.
+ * (`rg: a: No such file or directory`), else the first and the last, since a
+ * program says it ahead of its help or after its progress.
  */
 function errorLines({ name, refused = [], stderr = "" }: CommandRun): string[] {
-  const written = stderr.split("\n").map((line) => line.trim());
+  const written = linesOf(stderr);
   const lines = written.filter(
     (line) =>
-      line !== "" &&
       !refused.some((refusal) => refusal.includes(line)) &&
       !(name === "find" && isUnopenedFolder(line)),
   );
@@ -91,14 +107,17 @@ function errorLines({ name, refused = [], stderr = "" }: CommandRun): string[] {
   }
   const command = path.basename(name);
   const signed = lines.filter(
-    (line) => line.startsWith(command) && line.includes(": "),
+    (line) =>
+      line.startsWith(command) &&
+      SIGNATURE_END.test(line.slice(command.length)),
   );
   if (signed.length > 0) {
     return [...new Set(signed)];
   }
-  // The rest can open with the end of a cut line, so only stderr's own last
-  // line is quoted.
-  return lines.at(-1) === written.at(-1) ? lines.slice(-1) : [];
+  // Where stderr ends with what another note says, that is why it failed.
+  return lines.at(-1) === written.at(-1)
+    ? [...new Set([...lines.slice(0, 1), ...lines.slice(-1)])]
+    : [];
 }
 
 /** An error cut in the middle, since the reason is at its end and what it is about at its start. */

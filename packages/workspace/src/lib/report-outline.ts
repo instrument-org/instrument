@@ -490,7 +490,7 @@ const SAID = ["explanation", "activity"];
 /**
  * What of a `ran` row goes as written (`CommandRunSchema`): a command's name
  * is no more than `program` says, the source, sandbox and reason are enums,
- * and `stderr` is the end of a failed run's, for every program alike.
+ * and `stderr` is the start and end of a failed run's, for every program alike.
  */
 const RUN_FIELDS = [
   "count",

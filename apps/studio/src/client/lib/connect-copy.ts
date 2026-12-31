@@ -304,7 +304,11 @@ export function connectToast(
     case "ready": {
       return {
         description: hasPlan
-          ? readyLine(provider, modelName)
+          ? // A new default model is news; where its models are gives way to
+            // which of several accounts it was.
+            modelName === undefined && outcome.account !== undefined
+            ? outcome.account.label
+            : readyLine(provider, modelName)
           : included && `You can use ${included} with any AI.`,
         isError: false,
         title:

@@ -7,12 +7,17 @@ import { type ModelAccess } from "./model-access";
 const mocks = vi.hoisted(() => ({
   checkAccountInHost: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
-  chatGPTAccounts: [] as { id: string; state: string }[],
+  chatGPTAccounts: [] as { id: string; label?: string; state: string }[],
   claudeRead: true,
   claudeStatus: vi.fn(),
   claudeUsage: vi.fn(),
   defaultModel: undefined as string | undefined,
-  grokAccounts: [] as { id: string; plan?: string; state: string }[],
+  grokAccounts: [] as {
+    id: string;
+    label?: string;
+    plan?: string;
+    state: string;
+  }[],
   models: vi.fn(),
   setChatGPT: vi.fn(),
   setClaude: vi.fn(),
@@ -301,6 +306,39 @@ describe("connectAccount", () => {
       outcome: { kind: "ready", plan: "max" },
     });
   });
+
+  it.each([
+    ["chatgpt", "gpt-1"],
+    ["claude", "claude-2"],
+    ["grok", "grok-1"],
+  ] as const)(
+    "names a ready %s account only when it is one of several",
+    async (provider, id) => {
+      const work: Record<"id" | "kind" | "label" | "state", string> = {
+        id,
+        kind: "signed-in",
+        label: "sam@harborline.example",
+        state: "signed-in",
+      };
+      const have = (...accounts: (typeof work)[]) => {
+        mocks.chatGPTAccounts = accounts;
+        mocks.grokAccounts = accounts;
+        mocks.claudeStatus.mockResolvedValue({ accounts, kind: "signed-in" });
+      };
+      const connect = () => connectAccount(access, { accountId: id, provider });
+
+      have(work);
+      const alone = await connect();
+      expect(alone.outcome.kind).toBe("ready");
+      expect(alone.outcome).not.toHaveProperty("account");
+
+      have({ ...work, id: "personal", label: "sam@finchmail.example" }, work);
+      expect((await connect()).outcome).toMatchObject({
+        account: { id, label: "sam@harborline.example" },
+        kind: "ready",
+      });
+    },
+  );
 
   it("leaves a chosen default alone for a ready account", async () => {
     mocks.defaultModel = "someone/else";

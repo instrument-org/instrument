@@ -52,10 +52,12 @@ export type ConnectOutcome =
   /** Signed in, and the plan hit its limit; usage comes back at `resetsAt`. */
   | { kind: "out-of-usage"; resetsAt?: string }
   /**
-   * Ready to run on. `invite`: the Instrument sign-in claimed one, which
-   * setup greets the person with.
+   * Ready to run on. `account`: which account it is and what it is called,
+   * when the person has several of the subscription. `invite`: the
+   * Instrument sign-in claimed one, which setup greets the person with.
    */
   | {
+      account?: { id: string; label: string };
       invite?: ClaimedInvite;
       kind: "ready";
       plan?: string;

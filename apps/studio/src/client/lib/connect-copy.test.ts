@@ -179,6 +179,17 @@ describe("connectLine and connectToast", () => {
     });
   });
 
+  it("names which of several accounts was connected where the line would say nothing new", () => {
+    const account = { id: "work", label: "sam@harborline.example" };
+    const line = (outcome: ConnectOutcome, modelName?: string) =>
+      connectToast(outcome, "claude", { modelName })?.description;
+    expect(line({ account, kind: "ready" })).toBe(account.label);
+    expect(line({ kind: "ready" })).toBe("Its models are in the model picker.");
+    expect(line({ account, kind: "ready" }, "Opus")).toBe(
+      "New chats use Opus from your subscription.",
+    );
+  });
+
   it("offers to try again after a sign-in to the wrong account", () => {
     expect(
       connectToast(

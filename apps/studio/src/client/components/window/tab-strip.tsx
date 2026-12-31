@@ -1,4 +1,4 @@
-import { HoverPicture } from "./hover-picture";
+import { HOVER_CARD_DELAY, HoverPicture } from "./hover-picture";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   type SharedTooltipLook,
@@ -1172,8 +1172,7 @@ function Tab({
 const TAB_TOOLTIP_LOOK: SharedTooltipLook = {
   align: "start",
   className: "rounded-xl shadow-float-lg",
-  // Radix's default, which the strip's own tooltips open after.
-  delay: 700,
+  delay: HOVER_CARD_DELAY,
   kind: "tab",
 };
 

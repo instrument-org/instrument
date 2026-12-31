@@ -1,5 +1,8 @@
 import { type SharedTooltipLook } from "@/client/components/toolbar-tooltip-surface";
 
+/** How long the pointer rests on a tab or a tab group before its card shows. */
+export const HOVER_CARD_DELAY = 450;
+
 /**
  * A row's picture in the list's shared tooltip: beside the row from its top,
  * sliding from row to row. After the first, the rows reached show theirs at
@@ -8,7 +11,7 @@ import { type SharedTooltipLook } from "@/client/components/toolbar-tooltip-surf
 export const GROUP_PICTURE_LOOK: SharedTooltipLook = {
   align: "start",
   className: "rounded-lg shadow-float-lg",
-  delay: 450,
+  delay: HOVER_CARD_DELAY,
   kind: "group",
   side: "right",
 };

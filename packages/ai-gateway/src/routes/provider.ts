@@ -28,6 +28,7 @@ import {
   isStaleThinkingRefusal,
 } from "../lib/providers/anthropic-stale-thinking";
 import { apiURL } from "../lib/providers/api-url";
+import { baseURLWithDefault } from "../lib/providers/base-url-with-default";
 import { withoutEncryptedReasoning } from "../lib/providers/encrypted-reasoning";
 import {
   guardResponsesStream,
@@ -291,6 +292,21 @@ async function requestSends(
         signal,
       });
   }
+  if (config.type === "openai-compatible" && body) {
+    const asTyped = new URL(`${baseURLWithDefault(config)}${path}`);
+    asTyped.search = url.search;
+    if (asTyped.href !== url.href) {
+      const held = await holdBody(body);
+      return () =>
+        sendFallingBackToAddressAsTyped(url, {
+          asTyped,
+          body: held,
+          headers,
+          method,
+          signal,
+        });
+    }
+  }
   if (config.type === OUR_PROVIDER_CONFIG.type && body) {
     return sendHeldBody(url, {
       body: await holdBody(body),
@@ -308,6 +324,33 @@ async function requestSends(
       method,
       signal,
     });
+}
+
+/**
+ * Sends a request under the server's /v1, where its models are listed, and
+ * once more to the address as typed when /v1 has no such route: Perplexity
+ * lists its models at /v1/models and answers chats only at /chat/completions.
+ * A 404 can also be about the model, so when both addresses answer with one,
+ * the first is passed on.
+ */
+async function sendFallingBackToAddressAsTyped(
+  url: URL,
+  {
+    asTyped,
+    ...request
+  }: { asTyped: URL } & Parameters<typeof sendHeldBody>[1],
+): Promise<Response> {
+  const response = await sendHeldBody(url, request)();
+  if (response.status !== 404) {
+    return response;
+  }
+  const second = await sendHeldBody(asTyped, request)();
+  if (second.status === 404) {
+    await second.body?.cancel();
+    return response;
+  }
+  await response.body?.cancel();
+  return second;
 }
 
 /**

@@ -300,6 +300,58 @@ describe("Workers AI session affinity", () => {
   });
 });
 
+describe("a server of the person's own at an address with no /v1", () => {
+  const body = JSON.stringify({ messages: [], model: "sonar" });
+
+  /** A chat sent to a server that answers only at these paths. */
+  async function chatWith(answers: Record<string, () => Response>) {
+    const sent: { body: string; path: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const request = new Request(input, init);
+        const { pathname } = new URL(request.url);
+        sent.push({ body: await request.text(), path: pathname });
+        return (
+          answers[pathname]?.() ?? new Response("no route", { status: 404 })
+        );
+      }),
+    );
+    const response = await gatewayWith({
+      apiKey: "key",
+      baseURL: "https://models.example.test",
+      cacheIdentifier: "own",
+      id: AIProviderConfigId("own"),
+      type: "openai-compatible",
+    }).request(`${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/own/chat/completions`, {
+      body,
+      method: "POST",
+    });
+    return { sent, text: await response.text() };
+  }
+
+  // Perplexity lists models under /v1 and chats only outside it.
+  it("sends the whole chat to the address as typed when /v1 has no chats", async () => {
+    expect(
+      await chatWith({ "/chat/completions": () => new Response("answered") }),
+    ).toEqual({
+      sent: [
+        { body, path: "/v1/chat/completions" },
+        { body, path: "/chat/completions" },
+      ],
+      text: "answered",
+    });
+  });
+
+  it("passes on what /v1 said when neither address has the chat", async () => {
+    const { text } = await chatWith({
+      "/v1/chat/completions": () =>
+        new Response("no such model", { status: 404 }),
+    });
+    expect(text).toBe("no such model");
+  });
+});
+
 describe("OpenCode", () => {
   it.each([
     {

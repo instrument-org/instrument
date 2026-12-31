@@ -3,6 +3,7 @@ import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { SlashPrefixedPathSchema } from "../../schemas/slash-prefixed-path";
 import { baseURLWithDefault } from "./base-url-with-default";
+import { openAICompatibleURL } from "./openai-compatible-url";
 
 // If needed, modifies the default base URL to point at the provider's own API
 export function apiURL({
@@ -38,6 +39,14 @@ export function apiURL({
       return `${baseURL}${adjustedPath}`;
     }
 
+    // The root the key check and the model list use.
+    case "jan":
+    case "lmstudio":
+    case "localai":
+    case "openai-compatible": {
+      return openAICompatibleURL({ config, path });
+    }
+
     case "minimax": {
       // Models are listed on MiniMax's OpenAI-compatible API, and replies come
       // from the Anthropic-compatible one beside it, which keeps a model's
@@ -46,6 +55,12 @@ export function apiURL({
         return `${baseURL.replace(/\/v1$/, "")}/anthropic/v1${path}`;
       }
       return `${baseURL}${path}`;
+    }
+
+    case "ollama": {
+      // Chats use Ollama's own API, beside the OpenAI-compatible one that an
+      // address ending in /v1 names.
+      return `${baseURL.replace(/\/v1$/, "")}${path}`;
     }
 
     case "vercel": {
@@ -63,13 +78,8 @@ export function apiURL({
     case "grok-account":
     case "groq":
     case "huggingface":
-    case "jan":
-    case "lmstudio":
-    case "localai":
     case "mistral":
     case "novita":
-    case "ollama":
-    case "openai-compatible":
     case "together":
     case "x-ai":
     case "z-ai": {

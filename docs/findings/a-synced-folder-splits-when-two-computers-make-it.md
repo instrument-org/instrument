@@ -19,9 +19,21 @@ The copier reads both halves of a split folder, and nothing in either is moved, 
 
 - Drafts in a second `.instrument/`: main reads and writes them in the folder itself, not through the copier.
 - A second folder of one chat or one device (`<chat> (1)/`). One computer makes each, so nothing is known to split them.
-- A second folder named with a computer's name after a hyphen (`.instrument-LAPTOP`), which a person's own `.instrument-backup` reads the same as. Which services name folders so has not been measured.
+- A second folder named with a computer's name after a hyphen (`.instrument-LAPTOP`), which a person's own `.instrument-backup` reads the same as. No service is known to name folders so (below).
 
-A copy of a log or a synced store's file beside its original is read (`COPY_SUFFIXES` in [`file-names.ts`](../../packages/workspace/src/lib/records/file-names.ts)), and so is a draft in a day's second folder, since a draft is told by its id. Of the services, Syncthing is known to merge two folders of one name; what OneDrive, Dropbox and Google Drive do with folders two computers each made has not been measured, and Google Drive allows two folders of one name. Whether iCloud for Windows ever lists a folder's record before its sibling folders is not known.
+A copy of a log or a synced store's file beside its original is read (`COPY_SUFFIXES` in [`file-names.ts`](../../packages/workspace/src/lib/records/file-names.ts)), and so is a draft in a day's second folder, since a draft is told by its id. What each service does with a folder two computers each made is under [What each service does](#what-each-service-does). Whether iCloud for Windows ever lists a folder's record before its sibling folders is not known.
+
+## What each service does
+
+Only iCloud for Windows has been seen splitting a workspace. The rest is read from documentation and from public repositories on GitHub, where people commit what a sync service did to a folder they keep code in. No one has made the collision on purpose with a real account.
+
+- **iCloud for Windows** keeps both and renames one, `(1).instrument`.
+- **OneDrive** most likely merges them. It renames files with the computer's name all the time (`.idea/workspace-DESKTOP-….xml`, `.vscode/settings-DESKTOP-….json`, hundreds of them), and eight repositories with 25 such files had no folder named so. Searches for `.vscode`, `.idea` and `__pycache__` folders with `-DESKTOP`, and for `.vscode` and `.idea` ones with `-LAPTOP`, found none. A folder's path is unique there. Against it, a [Microsoft moderator's answer](https://learn.microsoft.com/en-us/answers/questions/5655076/duplicate-onedrive-folders-appearing-with-my-devic) says folders can get the device's name too, citing an article that speaks only of files.
+- **Google Drive** can split them, since two folders there may share a name. [One report](https://github.com/jsboige/roo-extensions/issues/5958) lists a whole folder as `Synchronisation (1)` beside files with `(1)`. Files also get `[Conflict]`.
+- **Dropbox** is not known. Its help pages describe a renamed folder only for selective sync, letter case, spaces and character encoding, and call a "conflicted copy" a file.
+- **Syncthing** merges them.
+
+Folders named both ways, `.git (1)` and `(1).git`, are common in those repositories, from Windows and, for the first, Macs. Which service made each can't be told from the repository. `isFolderCopyName` reads both.
 
 ## How other apps deal with it
 

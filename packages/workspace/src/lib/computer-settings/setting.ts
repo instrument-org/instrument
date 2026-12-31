@@ -19,6 +19,8 @@ interface Reading<T> {
   afterChange?: string;
   /** False where setting this value again would not bring back what is there now. */
   restorable?: false;
+  /** Set where the value is the main screen's and another screen has a different one. */
+  screensDiffer?: true;
   value: T;
 }
 
@@ -62,7 +64,9 @@ export interface SettingHere {
   /** The value now, or undefined where this computer has nothing to set. */
   value: (
     on: SettingContext,
-  ) => Promise<undefined | { label: string; value: unknown }>;
+  ) => Promise<
+    undefined | { label: string; screensDiffer?: true; value: unknown }
+  >;
 }
 
 /** One setting a chat may read and set. */
@@ -161,7 +165,13 @@ export function defineSetting<T>({
     title: way.title,
     value: async (on) => {
       const reading = await way.read(on);
-      return reading && { label: label(reading.value), value: reading.value };
+      return (
+        reading && {
+          label: label(reading.value),
+          ...(reading.screensDiffer && { screensDiffer: true }),
+          value: reading.value,
+        }
+      );
     },
   });
   return {

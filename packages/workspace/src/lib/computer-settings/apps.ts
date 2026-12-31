@@ -44,6 +44,8 @@ export const ListSettingsAnswerSchema = z.object({
     z.object({
       choices: z.array(z.string()).optional(),
       id: z.string(),
+      /** The value is the main screen's, and another screen has a different one. */
+      screensDiffer: z.literal(true).optional(),
       takes: z.string(),
       title: z.string(),
       /** Why the value is null. */
@@ -123,6 +125,7 @@ function settingsTools(
             settings.push({
               ...about,
               ...(choices && { choices }),
+              ...(now?.screensDiffer && { screensDiffer: true }),
               ...(now === undefined && {
                 unavailable: "This computer has none to set.",
               }),

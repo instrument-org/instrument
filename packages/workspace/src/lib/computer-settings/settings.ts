@@ -291,10 +291,10 @@ export const COMPUTER_SETTINGS: readonly ComputerSetting[] = [
             ),
           );
         const [main = null, ...others] = pictures;
+        const screensDiffer = others.some((each) => each !== main);
         return {
-          ...(main === null ||
-          !isOnePicture(main) ||
-          others.some((each) => each !== main)
+          ...(screensDiffer && { screensDiffer: true }),
+          ...(main === null || !isOnePicture(main) || screensDiffer
             ? {
                 afterChange:
                   "The wallpaper before was not one picture on every screen (a moving, shuffled or built-in one), so it can't be undone here; the person picks it again in Wallpaper settings.",

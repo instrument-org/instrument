@@ -21,6 +21,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import { z } from "zod";
 
 import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -154,6 +155,13 @@ async function chatWith(
   };
 }
 
+/** Each screen's picture in the stand-in's store. */
+async function wallpapers(): Promise<unknown[]> {
+  const stored: unknown = JSON.parse(await readFile(standIn.store, "utf8"));
+  return z.object({ wallpapers: z.array(z.unknown()) }).parse(stored)
+    .wallpapers;
+}
+
 // The Mac's own program, which only a Mac has.
 describe.runIf(process.platform === "darwin")(
   "the shortcuts command beside the connected Shortcuts app",
@@ -269,6 +277,38 @@ describe("a call to a Mac app", () => {
     expect(await undo()).toMatchObject({ skipped: 0, undone: 2 });
     // Off again, so neither holds what the change set.
     expect(await undo()).toMatchObject({ skipped: 2, undone: 0 });
+  }, 60_000);
+
+  it("isn't undone over a wallpaper the person gave another screen since", async () => {
+    const chat = await chatWith("mac-app-wallpaper", "system-settings");
+    const picture = path.join(workDir(chat.chatId), "new.png");
+    await writeFile(picture, "image");
+    const turn = { id: chat.chatId, sessionId: chat.sessionId };
+    beginTurn(turn);
+    beginSettingChangeTracking(turn);
+    const set = await withTurnContext(turn, () =>
+      chat.exec(
+        `instrument app call system-settings set_settings '{"wallpaper": "new.png"}'`,
+      ),
+    );
+    expect(set.result.stderr).toBe("");
+    const changes = consumeSettingChanges(turn);
+    expect(changes).toMatchObject([{ id: "computer:wallpaper" }]);
+
+    const [main] = await wallpapers();
+    await writeFile(
+      standIn.store,
+      JSON.stringify({ wallpapers: [main, "/a/holiday.jpg"] }),
+    );
+    expect(await undoSettingChanges({}, changes)).toMatchObject({ undone: 0 });
+    expect(await wallpapers()).toEqual([main, "/a/holiday.jpg"]);
+
+    await writeFile(
+      standIn.store,
+      JSON.stringify({ wallpapers: [main, main] }),
+    );
+    expect(await undoSettingChanges({}, changes)).toMatchObject({ undone: 1 });
+    expect(await wallpapers()).toEqual(["/a/old.jpg", "/a/old.jpg"]);
   }, 60_000);
 
   it("leaves a task's settings change to the chat", async () => {

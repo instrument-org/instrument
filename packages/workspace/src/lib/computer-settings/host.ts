@@ -70,7 +70,11 @@ async function runSettingsTool(
   return JSON.parse(stdout);
 }
 
-/** Each setting's value now by its card's id, as a change holds it, without the ones that can't be read. */
+/**
+ * Each setting's value now by its card's id, as a change holds it, without
+ * the ones that can't be read or that differ between screens: a change holds
+ * one value for every screen, so none of those still stands.
+ */
 export async function computerSettingValues(
   ids: readonly string[],
 ): Promise<Map<string, string>> {
@@ -84,8 +88,10 @@ export async function computerSettingValues(
     await runSettingsTool("list_settings", { only }),
   );
   return new Map(
-    settings.flatMap(({ id, value }) =>
-      value === null ? [] : [[`${PREFIX}${id}`, JSON.stringify(value)]],
+    settings.flatMap(({ id, screensDiffer, value }) =>
+      value === null || screensDiffer
+        ? []
+        : [[`${PREFIX}${id}`, JSON.stringify(value)]],
     ),
   );
 }

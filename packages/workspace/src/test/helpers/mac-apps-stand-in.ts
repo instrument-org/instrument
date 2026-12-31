@@ -128,6 +128,8 @@ const StoreSchema = z.object({
   settings: z.record(z.string(), z.boolean()).default({}),
   /** The sound devices System Settings set, by their direction. */
   sound: z.record(z.string(), z.string()).default({}),
+  /** Each screen's picture, the main one's first. */
+  wallpapers: z.array(z.string()).default(["/a/old.jpg", "/a/old.jpg"]),
 });
 
 type Store = z.output<typeof StoreSchema>;
@@ -1115,8 +1117,17 @@ function musicAnswer(script: string, values: string[]): RunResult {
   );
 }
 
-/** What a script of System Settings' would print, for the preferences that are on or off, all off to begin with. */
+/** What a script of System Settings' would print, for the wallpaper and the preferences that are on or off, all off to begin with. */
 function settingsAnswer(script: string, values: string[]): string {
+  if (script.includes("desktopImageURLForScreen")) {
+    return JSON.stringify(readStore().wallpapers);
+  }
+  if (script.includes("setDesktopImageURLForScreen")) {
+    changeStore((store) => {
+      store.wallpapers = store.wallpapers.map(() => values[0] ?? "");
+    });
+    return "";
+  }
   const property = /(?:dark mode|autohide)/.exec(script)?.[0] ?? "";
   const [value] = values;
   if (value === undefined) {

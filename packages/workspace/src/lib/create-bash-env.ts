@@ -103,6 +103,8 @@ import {
   SOFFICE_COMMAND,
 } from "../model-text/commands/office-command";
 import { downloadedOffice } from "./office/install";
+import { createSpeakCommand } from "./shell-commands/speak";
+import { SPEAK_COMMAND } from "../model-text/commands/speak-command";
 import { createDarklineCommand } from "./shell-commands/darkline";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
 import { DARKLINE_PATH } from "./darkline";
@@ -613,6 +615,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     // Named in `office`'s description.
     listInDescription: false,
     name: SOFFICE_COMMAND.name,
+  },
+  {
+    description: SPEAK_COMMAND.description,
+    factory: ({ chatId }) => createSpeakCommand(chatId),
+    listInDescription: true,
+    name: SPEAK_COMMAND.name,
   },
   {
     description: "Refuses AppleScript the agent writes.",

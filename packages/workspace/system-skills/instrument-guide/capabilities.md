@@ -50,6 +50,7 @@ Programs Instrument runs on the person's files, on every computer. Programs the 
 - **darkline**: PDFs: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
 - **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
+- **speak**: Speech from English text, made on this computer with no key or download: `speak "Hello" --out hello.mp3`, `--file <text file>` for long text, `--script <file>` for several voices, `speak voices` lists the 42 voices.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
 
 ## Skills
@@ -71,6 +72,7 @@ Instructions the app ships, which Instrument reads when the work calls for one. 
 - **powerpoint**: For any job on a PowerPoint deck (.pptx), new, from a template, or sent by the person. Load it first, before opening or building the file.
 - **skill-creator**: Create, revise, or install a reusable agent skill, from a user's workflow, domain knowledge, tool instructions, or a skill published elsewhere. Use whenever a user wants to create, capture, package, edit, or turn something into a skill, or to install one from a link (skills.sh, a GitHub repository, a gist) or with `npx skills`.
 - **spreadsheet**: For any job on a spreadsheet or data file, new or sent by the person: Excel (.xlsx), Numbers, CSV, TSV, Parquet. Load it first, before opening or building the file: new budgets and trackers, a figure changed with the rest kept, totals worked out again.
+- **text-to-speech**: Turn text into spoken audio with the `speak` command: narration, voiceovers, read-aloud versions of documents, podcasts and dialogues with several voices, as WAV or MP3. English only, made on this computer with no key.
 - **wireframe**: Use when asked to wireframe, mock up or sketch a product screen or UI flow, or when an interface is being argued about in prose. Draws software as true-size frames across states, with callouts and captions, in one self-contained HTML page, or as one live prototype screen to click through or replay. Also use it to read a wireframe someone sent as a link.
 
 ## Services

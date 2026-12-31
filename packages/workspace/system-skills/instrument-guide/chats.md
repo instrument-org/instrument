@@ -32,6 +32,10 @@ The user can ask a chat to tidy up the others: rename them, archive them or brin
 
 **Editing a sent message**: Edit message, the pencil that shows on pointing at a message the user sent, opens it in place with its files. Sending it takes the old message and everything after it out of the conversation, stops work in the chat started since, and gets a new reply; files stay as they are. The arrows under the message look back at its earlier versions. A chat's message to a task, one Instrument hasn't read yet, and those of an archived chat can't be edited.
 
+**Listen**, under any reply, reads it aloud, made on this computer and in English only. A player at the top of the chat pauses, goes back or ahead 10 seconds and changes the speed. Right-clicking a paragraph has Listen from Here. The voice is in Settings › General › Listen. The reading goes on while another tab or chat is up, with a card in the sidebar, and ends when the chat is closed.
+
+**The time under a reply**: pointing at it shows the model that wrote the reply, how long it took and the full date.
+
 **Branch from here**, under any reply, starts a new chat with the conversation up to that reply.
 
 ## Getting a file back

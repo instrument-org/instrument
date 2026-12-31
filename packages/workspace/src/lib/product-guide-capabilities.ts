@@ -7,6 +7,7 @@ import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { OFFICE_COMMAND } from "../model-text/commands/office-command";
+import { SPEAK_COMMAND } from "../model-text/commands/speak-command";
 import { PICTURES_COMMAND } from "../model-text/commands/pictures-command";
 import { PRINTERS_COMMAND } from "../model-text/commands/printers-command";
 import { PROJECTS_COMMAND } from "../model-text/commands/projects-command";
@@ -65,6 +66,7 @@ const PROGRAMS = [
   DARKLINE_COMMAND,
   OFFICE_COMMAND,
   FFMPEG_COMMAND,
+  SPEAK_COMMAND,
   SEVEN_ZIP_COMMAND,
 ];
 

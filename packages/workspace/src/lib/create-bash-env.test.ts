@@ -71,6 +71,7 @@ describe("createBashDescription", () => {
         "darkline",
         "documents",
         "office",
+        "speak",
         "pnpm",
         "pnx",
         "uv",

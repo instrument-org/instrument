@@ -470,9 +470,9 @@ export const STATES = {
     run: async (h) => {
       await h.bookmarksBar(false);
       await h.chatAlone(h.chats.pricing);
-      await h.app.rpc("apps.setUp", { add: true, slug: "costco" });
+      await h.app.rpc("workspace.apps.setUp", { add: true, slug: "costco" });
       await h.app.rpc("apps.markWebSignedIn", { slug: "costco" });
-      h.after(() => h.app.rpc("apps.remove", { slug: "costco" }));
+      h.after(() => h.app.rpc("workspace.apps.remove", { slug: "costco" }));
       await h.app.words.press("Meta+n");
       await h.go("/apps/costco", 1500);
       h.after(() => h.oneGroup());

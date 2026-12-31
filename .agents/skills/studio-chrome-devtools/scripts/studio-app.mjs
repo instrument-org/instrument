@@ -987,7 +987,7 @@ export async function connect({
         (value) => ({ nodes: value.nodes }),
       ),
 
-    /** Route, tabs, and any open dialog. `path` is authoritative. */
+    /** The address of the tab up (`path`), and any open dialog. */
     state: (label = "state") => step(label, () => drive("state()")),
 
     // --- waiting ------------------------------------------------------

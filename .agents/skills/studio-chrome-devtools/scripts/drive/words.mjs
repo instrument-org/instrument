@@ -1590,7 +1590,7 @@ export function createWords(app, config = {}) {
       return evaluate("(({ api }, at = (px) => Math.round(px * (api?.pageZoom?.() ?? 1))) => ({ width: at(innerWidth), height: at(innerHeight) }))(window)");
     });
 
-  /** @word goto(address, { newTab }): opens a screen (/chats, instrument://settings/general) or a web page (https://…, file://…) in the tab up; fails for an address that is no screen */
+  /** @word goto(address, { newTab }): brings up a screen (/chats, instrument://settings/general), in the tab already at it when there is one, or opens a web page (https://…, file://…); fails for an address that is no screen */
   const goto = (address, { newTab = false } = {}) =>
     step(`goto ${address}`, async () => {
       if (/^(?:https?|file):/i.test(address)) {

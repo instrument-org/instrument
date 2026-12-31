@@ -3279,7 +3279,8 @@ async function targetNamed(app) {
     app.cdp,
     "window.__studioDrive.state()",
   );
-  const url = new URL(routePath ?? "/", "app://studio");
+  // A web page's own address is not one of the app's.
+  const url = new URL(routePath?.startsWith("/") ? routePath : "/", "app://studio");
   const chat = /^\/chats\/([^/]+)$/.exec(url.pathname);
   if (chat) {
     return { target: { chatId: decodeURIComponent(chat[1]) } };

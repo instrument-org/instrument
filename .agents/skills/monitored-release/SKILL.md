@@ -51,7 +51,7 @@ That run covers this platform alone, and a landing reaches main before CI has ru
 ```bash
 gh run list --workflow ci.yml --commit <sha> --json databaseId,headBranch,status,conclusion
 git push origin <sha>:refs/heads/land/release-<version>
-gh run watch <id> --exit-status
+node scripts/ci-state.ts --run land/release-<version> --wait # from the repo root, in the background: what failed and why, exit 0 only when it passed
 git push origin --delete land/release-<version>
 ```
 
@@ -79,16 +79,18 @@ Run a failure once more with `gh run rerun <id> --failed`. One that fails again 
 
 When a change adds something people will ask about, add a question in the same shape. Keep the set to questions a person would ask, with answers that can be read off the code.
 
-**6. Check that every button takes a press.** A drag area under a control moves the window instead of pressing it, and neither a screenshot nor CI's smoke test shows that (`docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md`). From the verify worktree, so it reads what you are about to tag, walk setup over a workspace and sweep the app's screens, about two minutes:
+**6. Check that every button takes a press.** A drag area under a control moves the window instead of pressing it, and neither a screenshot nor CI's smoke test shows that (`docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md`). From the verify worktree, so it reads what you are about to tag, walk setup over a workspace, then sweep the app's screens on a workspace with a chat and a task, about three minutes:
 
 ```bash
 scripts/studio-drive boot --purpose "release drag" --scenario quit-after-chatgpt
 scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/drag-audit.mjs --args '{"setup":true}' --scenario quit-after-chatgpt --quiet
-scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --scenario quit-after-chatgpt --quiet
 scripts/studio-drive stop --scenario quit-after-chatgpt
+scripts/studio-drive boot --purpose "release sweep" --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --workspace documents --quiet
+scripts/studio-drive stop --workspace documents
 ```
 
-`clean: false` from the audit, or a `window drag` problem from the sweep, names the control and the drag area over it, and holds the tag: a button nobody can press is a broken release.
+`clean: false` from the audit, or a `window drag` problem from the sweep, names the control and the drag area over it, and holds the tag: a button nobody can press is a broken release. A `not shown` or an exception from the sweep is a screen that did not open: open it yourself before tagging.
 
 Booting the packaged app is CI's job, not yours. Past step 6, boot locally only when the release turns on something a boot would expose, and then use `studio-drive.mjs boot --purpose <purpose> --workspace <fixture>` for a disposable instance. Never drive an instance you did not start; someone is using it.
 
@@ -132,7 +134,7 @@ The script runs `git fetch origin --tags` without `--force` before it bumps anyt
 
 ```bash
 gh run list --workflow=release.yml --limit 3
-gh run watch <id> --exit-status
+node scripts/ci-state.ts --run <id> --wait # from the repo root, in the background
 ```
 
 Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. The smoke test boots the packaged app, runs a bash command from inside the archive, and exercises the vendored binaries the sandbox shells out to.

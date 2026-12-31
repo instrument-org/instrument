@@ -35,12 +35,10 @@
 //
 // A page is awake while parked under 5 s, asleep once its guest is hidden
 // (`visibility: hidden` on its container), and discarded once its guest is
-// gone. `discard` says how a page is discarded: "close" (the default) ends its
-// guest through `workspace.browser.close`, which leaves the tab loading its
-// address again when shown but keeps none of its history; a
+// gone, which `debug.drive.discardPage` does as the app does it. With a
 // `memoryLevelFile` (the file the instance was booted with as
-// `INSTRUMENT_MEMORY_LEVEL_FILE`) waits 10 minutes and lets a critical memory
-// level discard them, which is the app's own path.
+// `INSTRUMENT_MEMORY_LEVEL_FILE`) the run waits 10 minutes and lets a critical
+// memory level choose the pages, by the app's own clocks.
 //
 // Resizes sample every frame of the window, after its layout, for whether the
 // guest's box is its slot's box: frames, frames in disagreement, the largest
@@ -202,9 +200,15 @@ const IN_WINDOW = `(() => {
     observers.forEach((observer) => observer.disconnect());
     feel.sampling?.();
   };
-  const tabOf = (webview) => decodeURIComponent((webview.getAttribute("partition") ?? "").split(":").pop());
+  const targetOf = (webview) => decodeURIComponent((webview.getAttribute("partition") ?? "").split(":").pop());
+  // A guest goes by its tab's visit, which is the tab's own id only on its first.
+  const tabOf = (webview) => {
+    const target = targetOf(webview);
+    const tab = window.__studioDrive.windowTabs().tabs.tabs.find((each) => (each.visitId ?? each.id) === target);
+    return tab?.id ?? target;
+  };
   const isGuest = (node) =>
-    node instanceof HTMLElement && !("spare" in node.dataset) && node.firstElementChild?.tagName === "WEBVIEW" && tabOf(node.firstElementChild).startsWith("tab_");
+    node instanceof HTMLElement && !("spare" in node.dataset) && node.firstElementChild?.tagName === "WEBVIEW" && targetOf(node.firstElementChild).startsWith("tab_");
   const containers = () => [...document.querySelectorAll("body > div")].filter(isGuest);
   const styleOf = (container) => ({
     opacity: container.style.opacity,
@@ -261,6 +265,7 @@ const IN_WINDOW = `(() => {
       loading,
       shown: container.style.pointerEvents === "auto",
       tab: tabOf(webview),
+      target: targetOf(webview),
       url,
     };
   });
@@ -759,8 +764,10 @@ export default async (app, args = {}) => {
     if (args.memoryLevelFile) {
       writeFileSync(args.memoryLevelFile, "critical");
     } else {
-      for (const tab of tabs) {
-        await rpc("workspace.browser.close", { targetId: tab });
+      for (const { tab, target } of await guests()) {
+        if (tabs.includes(tab)) {
+          await rpc("debug.drive.discardPage", { targetId: target });
+        }
       }
     }
     // A normal level is read each minute, then each reading closes one page

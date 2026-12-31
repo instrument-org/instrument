@@ -189,8 +189,16 @@ const pressAsAgent = driven
     }
   });
 
+/** Discards the page of a tab out of sight, as its clock or low memory does; one on screen or in a popup stays. */
+const discardPage = driven
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) =>
+    getBrowserViewManager().browser.discardTarget(input.targetId),
+  );
+
 export const drive = {
   answerDialog,
+  discardPage,
   dismissMenu,
   handOverLink,
   held,

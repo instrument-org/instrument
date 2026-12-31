@@ -10,10 +10,11 @@
 // spell (so the check waits out that spell first, about 5s); and a thumb
 // button over the frame steps the tab back and forward; and, on a second
 // page whose frame shows a paragraph, a selection in the frame and the
-// frame's text reach what the window reads of the page for a message and for
-// an agent (`browser.readPageWords`, `browser.readPageText`). Returns each check's
-// outcome and fails when any is wrong. Reads the development log, so it runs
-// against a development instance only.
+// frame's text reach what the window reads of the page for a message
+// (`browser.readPageWords`) and what an agent reads of it (`instrument window
+// read`, run as the newest chat, so the workspace needs one: `--workspace
+// documents`). Returns each check's outcome and fails when any is wrong. Reads
+// the development log, so it runs against a development instance only.
 const http = await import("node:http");
 const { execFileSync } = await import("node:child_process");
 const { readFileSync, statSync } = await import("node:fs");
@@ -112,10 +113,12 @@ try {
     return read?.selection ? read : null;
   }, { timeout: 3000 }).catch(() => rpc("browser.readPageWords", { targetId }));
   check("a selection in the frame reaches a message", String(words?.selection).includes("Tuesday"), words);
-  const text = await rpc("browser.readPageText", { targetId });
+  const { rows } = await rpc("workspace.chats.live.rows");
+  const { id: chatId, sessionId } = await rpc("workspace.chats.byId", { id: rows.at(-1).id });
+  const { stdout: text } = await rpc("workspace.debug.runBash", { chatId, command: `instrument window read ${targetId}`, sessionId });
   check(
     "the frame's text reaches an agent's read",
-    String(text).includes(`[in a frame from 127.0.0.1:${port}]\nThe launch moves to Tuesday.`),
+    text.includes(`[in a frame from 127.0.0.1:${port}]\nThe launch moves to Tuesday.`),
     text,
   );
 } finally {

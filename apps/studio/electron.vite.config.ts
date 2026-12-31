@@ -826,10 +826,11 @@ export default defineConfig(({ command }) => {
           "@extend-ai/react-docx > utif",
           "@xmldom/xmldom",
           "react-dom/server",
-          // The scan of the source misses this one icon, so the first window
-          // to draw it finds it late and reloads, which a run with the
+          // The scan of the source misses these icons, so the first window
+          // to draw one finds it late and reloads, which a run with the
           // renderer frozen (DISABLE_DEV_HMR) cannot take.
           "@phosphor-icons/react/Link",
+          "@phosphor-icons/react/Plug",
         ],
         rolldownOptions: {
           // Dependencies like TanStack Router open their files with "use

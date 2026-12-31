@@ -843,9 +843,9 @@ function BillingNote({
 /**
  * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
  * comes back, with Change model leading, since it is what gets the chat going
- * now, and where to see its usage beside it (ChatGPT's own page, or the
- * plan's row in Settings), or Add credits on Claude's page when it needs
- * usage credits. Try again is the quiet one: usage bought on the provider's
+ * now, and where to see its usage beside it (the plan's row in Settings), or
+ * Add credits on Claude's page when it needs usage credits. At a ChatGPT
+ * usage limit its own usage page leads, as OpenAI asks of apps. Try again is the quiet one: usage bought on the provider's
  * site comes back before any reset it named, and otherwise it stops again.
  * Continue once the reset has passed or the connection has answered since.
  * A limit with no reset time, once stale, says only that it stopped the chat,
@@ -885,6 +885,17 @@ function PlanAccountNote({
     account,
     usageBack,
   });
+  const lead = stop.kind === "usage-limit" &&
+    stop.provider === "chatgpt-account" && (
+      <ReplyNoteButton
+        kind="filled"
+        onClick={() => {
+          openUsage();
+        }}
+      >
+        Manage usage
+      </ReplyNoteButton>
+    );
   if (isStale) {
     return (
       <ReplyNote
@@ -954,7 +965,7 @@ function PlanAccountNote({
               Try again
             </ReplyNoteButton>
           )}
-          {stop.kind === "credits-required" ? (
+          {lead ? null : stop.kind === "credits-required" ? (
             // Claude's own page, where usage credits are bought.
             <ReplyNoteButton
               onClick={() => {
@@ -972,14 +983,6 @@ function PlanAccountNote({
             >
               Use another account
             </ReplyNoteButton>
-          ) : stop.provider === "chatgpt-account" ? (
-            <ReplyNoteButton
-              onClick={() => {
-                openUsage();
-              }}
-            >
-              Manage usage
-            </ReplyNoteButton>
           ) : (
             <ReplyNoteButton
               onClick={() => {
@@ -995,13 +998,14 @@ function PlanAccountNote({
             </ReplyNoteButton>
           )}
           <ReplyNoteButton
-            kind="filled"
+            kind={lead ? "outlined" : "filled"}
             onClick={() => {
               context.openModelPicker(onContinue);
             }}
           >
             Change model
           </ReplyNoteButton>
+          {lead}
         </>
       }
       data-plan-account-note={stop.kind}

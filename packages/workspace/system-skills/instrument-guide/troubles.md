@@ -36,7 +36,7 @@ For a subscription, Sign in opens its sign-in in the browser, and its row in Set
 
 A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage bought on the provider's site counts at once, so Try again can work before the reset. The note says when the limit resets only where the provider said.
 
-- Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Try again, Manage usage, Change model]
+- Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Try again, Change model, Manage usage]
 - Limit reached (Claude): “Stopped: Claude usage limit reached.” Over the reply box: **You’ve reached your Claude usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/claude-account), Change model]
 - Limit reached (Grok): “Stopped: Grok usage limit reached.” Over the reply box: **You’ve reached your Grok usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/grok-account), Change model]
 - No reset time, hours later: “Stopped: <provider> usage limit reached.” Over the reply box: **You reached your <provider> usage limit earlier today.** [Change model, Try again]

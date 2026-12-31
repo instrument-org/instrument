@@ -1108,9 +1108,12 @@ describe("the chat's billing notice", () => {
       />,
     );
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Manage usage" }),
-    );
+    await screen.findByRole("button", { name: "Manage usage" });
+    // The filled one is last.
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Try again", "Change model", "Manage usage"]);
+    fireEvent.click(screen.getByRole("button", { name: "Manage usage" }));
     await vi.waitFor(() => {
       expect(openLink.mock.calls[0]?.[0]).toEqual({
         url: "https://chatgpt.com/settings/usage",

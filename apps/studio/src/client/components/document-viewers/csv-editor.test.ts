@@ -114,11 +114,11 @@ it("undoes each of several rows that read the same once they moved", async () =>
 
 // Undoing a value that needed quotes leaves its field quoted, and a new
 // column changes the text of every row: neither changes what a row says.
-it("undoes the person's earlier edits after a quoted value and a new column", () => {
+it("undoes the person's earlier edits after a quoted value and a new column", async () => {
   open("name,amount\nAnn,10\n");
   setCell(1, 1, "11");
   setCell(1, 0, "Lee, Ann");
-  session.apply({ kind: "addColumn", name: "status" });
+  await writeFromOutside('name,amount,status\n"Lee, Ann",11,\n');
 
   session.undo();
   session.undo();
@@ -263,4 +263,126 @@ it("renames a column of an earlier table by its name, or not at all once it is g
   expect(onNotes).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ lost: 1 }),
   );
+});
+
+/** The rows of the open table, by their numbers on screen, as an edit names them. */
+function rowRefs(...rows: number[]) {
+  const doc = session.doc();
+  return rows.map((row) => {
+    const record = doc.rowRecords[row] ?? -1;
+    return { key: recordKey(doc, record), record };
+  });
+}
+
+it("undoes and redoes rows and columns in the order they were edited, to the byte", () => {
+  open('name,qty\r\nTea,3\r\n\r\n"Milk, oat",1\r\nCocoa,2\r\nRice,9');
+  const steps = [
+    () => {
+      setCell(1, 1, "4");
+    },
+    // The first row and the last two, with a blank line between them.
+    () => {
+      session.apply({ kind: "deleteRows", refs: rowRefs(0, 2, 3) });
+    },
+    () => {
+      const [ref] = rowRefs(0);
+      if (ref) {
+        session.apply({ kind: "insertRow", ref, where: "below" });
+      }
+    },
+    () => {
+      session.apply({ kind: "addColumn", name: "Column 3" });
+    },
+  ];
+  const texts = [session.doc().text];
+  for (const step of steps) {
+    step();
+    texts.push(session.doc().text);
+  }
+  expect(new Set(texts).size).toBe(5);
+
+  for (const text of texts.slice(0, -1).toReversed()) {
+    session.undo();
+    expect(session.doc().text).toBe(text);
+  }
+  for (const text of texts.slice(1)) {
+    session.redo();
+    expect(session.doc().text).toBe(text);
+  }
+  expect(onRefused).not.toHaveBeenCalled();
+});
+
+it("restores deleted rows to a file someone else sorted, and not under other columns", async () => {
+  const deleteTea = () => {
+    open("name,qty\nTea,3\nMilk,1\nRice,9\n");
+    session.apply({ kind: "deleteRows", refs: rowRefs(0) });
+  };
+  deleteTea();
+  await writeFromOutside("name,qty,note\nRice,9,\nMilk,1,low\n");
+  session.undo();
+  expect(session.doc().text).toBe(
+    "name,qty,note\nTea,3\nRice,9,\nMilk,1,low\n",
+  );
+  await session.destroy();
+
+  deleteTea();
+  const reordered = "qty,name\n1,Milk\n9,Rice\n";
+  await writeFromOutside(reordered);
+  session.undo();
+  expect(session.doc().text).toBe(reordered);
+  expect(onRefused).toHaveBeenCalledExactlyOnceWith("undo");
+});
+
+it("keeps an added row or column that someone else filled in", async () => {
+  open("name\nTea\n");
+  session.apply({ kind: "addColumn", name: "Column 2" });
+  const [ref] = rowRefs(0);
+  if (ref) {
+    session.apply({ kind: "insertRow", ref, where: "below" });
+  }
+  const filled = "name,Column 2\nTea,hot\nMilk,\n";
+  await writeFromOutside(filled);
+
+  session.undo();
+  session.undo();
+  expect(session.doc().text).toBe(filled);
+  expect(onRefused).toHaveBeenCalledTimes(2);
+});
+
+it("restores a deleted row only while it is missing", async () => {
+  const deleteTea = () => {
+    open("name,qty\nTea,3\nMilk,1\nTea,3\n");
+    session.apply({ kind: "deleteRows", refs: rowRefs(0) });
+  };
+  deleteTea();
+  // Someone else's version from before the delete, with a column of its own.
+  const back = "name,qty,note\nTea,3,hot\nMilk,2,\nTea,3,\n";
+  await writeFromOutside(back);
+  session.undo();
+  expect(session.doc().text).toBe(back);
+  expect(onRefused).toHaveBeenCalledExactlyOnceWith("undo");
+  await session.destroy();
+
+  deleteTea();
+  await writeFromOutside("name,qty\nMilk,2\nTea,3\n");
+  session.undo();
+  expect(session.doc().text).toBe("name,qty\nTea,3\nMilk,2\nTea,3\n");
+});
+
+it("leaves a row someone else changed alone after an unsaved delete and its undo", async () => {
+  open("name,qty\nTea,3\nMilk,1\n");
+  session.apply({ kind: "deleteRows", refs: rowRefs(0) });
+  session.undo();
+  setCell(2, 1, "5");
+  onNotes.mockReset();
+  disk.text = "name,qty\nTea,4\nMilk,1\n";
+  disk.version += 1;
+  session.pull();
+  await session.flush();
+  expect(session.doc().text).toBe("name,qty\nTea,4\nMilk,5\n");
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith({
+    byPosition: 0,
+    keptYours: 0,
+    lost: 0,
+  });
 });

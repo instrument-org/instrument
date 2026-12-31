@@ -50,7 +50,19 @@ export type CsvEdit =
     }
   | { kind: "addColumn"; name: string }
   | { kind: "deleteRows"; refs: RecordRef[] }
-  | { kind: "insertRow"; ref: RecordRef; where: "above" | "below" };
+  | { column: number; kind: "dropEmptyColumn"; name: string }
+  | { kind: "insertRow"; ref: RecordRef; where: "above" | "below" }
+  | {
+      /** The column names the rows were written under. */
+      header: string[];
+      kind: "restoreRows";
+      /** Rows that stood together, as text, and the record above them. */
+      runs: { above: RecordRef; rows: string[] }[];
+      /** How many rows said what each deleted one did, once those were gone. */
+      standing: ReadonlyMap<string, number>;
+      /** How many columns the rows were written across. */
+      width: number;
+    };
 
 export interface ReplayNotes {
   /** Cells whose row or column had to be found by position rather than by its text. */
@@ -134,11 +146,7 @@ export function applyEdit(
           ...cell,
           before: current,
           column,
-          ref: {
-            ...cell.ref,
-            key: recordKey(doc, at.record),
-            record: at.record,
-          },
+          ref: refTo(doc, at.record),
         });
       }
       return {
@@ -169,6 +177,17 @@ export function applyEdit(
         ),
       };
     }
+    case "dropEmptyColumn": {
+      const column = findEmptyColumn(doc, edit);
+      if (column === null) {
+        notes.lost += 1;
+        return null;
+      }
+      return {
+        edit: { ...edit, column },
+        text: applySplices(doc.text, spliceDropColumn(doc, column)),
+      };
+    }
     case "insertRow": {
       const at = locate(doc, edit.ref);
       if (!at) {
@@ -186,6 +205,54 @@ export function applyEdit(
         text: applySplices(doc.text, [
           spliceInsertRow(doc, at.record, edit.where),
         ]),
+      };
+    }
+    case "restoreRows": {
+      const header = doc.values[doc.headerRecord];
+      // Under other columns the values would read as something else.
+      if (!header || edit.header.some((name, i) => header[i] !== name)) {
+        notes.lost += edit.runs.length;
+        return null;
+      }
+      const sayingOf = (row: string) =>
+        saying(parseCsv(row, doc.delimiter).values[0]);
+      // Rows someone else has already brought back.
+      const back = countRows(
+        doc,
+        new Set(edit.runs.flatMap(({ rows }) => rows.map(sayingOf))),
+        edit.width,
+      );
+      for (const [said, count] of edit.standing) {
+        back.set(said, (back.get(said) ?? 0) - count);
+      }
+      const runs = edit.runs.flatMap(({ above, rows }) => {
+        const missing = rows.filter((row) => {
+          const said = sayingOf(row);
+          const count = back.get(said) ?? 0;
+          back.set(said, count - 1);
+          return count <= 0;
+        });
+        const record = locate(doc, above)?.record ?? doc.values.length - 1;
+        return missing.length > 0
+          ? [{ above: refTo(doc, record), rows: missing }]
+          : [];
+      });
+      if (runs.length === 0) {
+        return null;
+      }
+      return {
+        edit: { ...edit, runs },
+        text: applySplices(
+          doc.text,
+          runs.map(({ above, rows }) => {
+            const { end } = recordSpan(doc, above.record);
+            return {
+              from: end,
+              insert: rows.map((row) => doc.eol + row).join(""),
+              to: end,
+            };
+          }),
+        ),
       };
     }
   }
@@ -270,16 +337,19 @@ export function detectDelimiter(filename: string, text: string) {
 }
 
 /**
- * An edit to cells restated for another version of the file, each of its rows
- * found by what the row says, wherever it now is; null when any of them is
+ * An edit restated for another version of the file, each row it changes or
+ * deletes found by what the row says, wherever it now is; null when any is
  * gone or says something else. Quoting and empty fields at a row's end don't
  * count: undoing a cell can leave its field quoted, and a new column adds an
  * empty one to every row. A renamed column is found by the name it was given.
  */
 export function findEditedRows(
   doc: CsvDocument,
-  edit: Extract<CsvEdit, { kind: "cells" }>,
-): null | typeof edit {
+  edit: CsvEdit,
+): CsvEdit | null {
+  if (edit.kind !== "cells" && edit.kind !== "deleteRows") {
+    return edit;
+  }
   const recordsBySaying = group(doc.rowRecords, (record) =>
     saying(doc.values[record]),
   );
@@ -303,6 +373,17 @@ export function findEditedRows(
     const isBelow = below - ref.record <= ref.record - above;
     return records.splice(isBelow ? low : low - 1, 1)[0];
   };
+  if (edit.kind === "deleteRows") {
+    const refs: RecordRef[] = [];
+    for (const ref of edit.refs) {
+      const record = take(ref);
+      if (record === undefined) {
+        return null;
+      }
+      refs.push(refTo(doc, record));
+    }
+    return { kind: "deleteRows", refs };
+  }
   const header = doc.values[doc.headerRecord] ?? [];
   const found = new Map<number, number>();
   for (const { before, column, ref } of edit.cells) {
@@ -330,11 +411,106 @@ export function findEditedRows(
         // The row says the same, so the cell is where it was in it, whatever
         // its column is called.
         header: header[cell.column] ?? "",
-        ref: { ...cell.ref, key: recordKey(doc, record), record },
+        ref: refTo(doc, record),
       };
     }),
     kind: "cells",
   };
+}
+
+/** The edit that takes back `edit`, which made `after` out of `before`. */
+export function inverseOf(
+  edit: CsvEdit,
+  before: CsvDocument,
+  after: CsvDocument,
+): CsvEdit {
+  switch (edit.kind) {
+    case "addColumn": {
+      return {
+        column: widthOf(before),
+        kind: "dropEmptyColumn",
+        name: edit.name,
+      };
+    }
+    case "cells": {
+      return {
+        cells: edit.cells.map((cell) => ({
+          ...cell,
+          before: cell.value,
+          ref: refTo(after, cell.ref.record),
+          value: cell.before,
+        })),
+        kind: "cells",
+      };
+    }
+    case "deleteRows": {
+      const records = [...new Set(edit.refs.map((ref) => ref.record))].toSorted(
+        (a, b) => a - b,
+      );
+      const runs: Extract<CsvEdit, { kind: "restoreRows" }>["runs"] = [];
+      let last = -1;
+      for (const [deletedAbove, record] of records.entries()) {
+        const row = recordKey(before, record);
+        const run = runs.at(-1);
+        if (run && record === last + 1) {
+          run.rows.push(row);
+        } else {
+          runs.push({
+            above: refTo(after, record - deletedAbove - 1),
+            rows: [row],
+          });
+        }
+        last = record;
+      }
+      return {
+        header: before.values[before.headerRecord] ?? [],
+        kind: "restoreRows",
+        runs,
+        standing: countRows(
+          after,
+          new Set(records.map((record) => saying(before.values[record]))),
+          widthOf(before),
+        ),
+        width: widthOf(before),
+      };
+    }
+    case "dropEmptyColumn": {
+      return { kind: "addColumn", name: edit.name };
+    }
+    case "insertRow": {
+      const { record } = edit.ref;
+      return {
+        kind: "deleteRows",
+        refs: [refTo(after, edit.where === "above" ? record : record + 1)],
+      };
+    }
+    case "restoreRows": {
+      const refs: RecordRef[] = [];
+      for (const { above, rows } of edit.runs.toSorted(
+        (a, b) => a.above.record - b.above.record,
+      )) {
+        const first = above.record + refs.length + 1;
+        refs.push(...rows.map((_, i) => refTo(after, first + i)));
+      }
+      return { kind: "deleteRows", refs };
+    }
+  }
+}
+
+/** How many rows say each of `sayings` in their first `width` columns. */
+function countRows(
+  doc: CsvDocument,
+  sayings: ReadonlySet<string>,
+  width: number,
+) {
+  const counts = new Map<string, number>();
+  for (const record of doc.rowRecords) {
+    const said = saying(doc.values[record]?.slice(0, width));
+    if (sayings.has(said)) {
+      counts.set(said, (counts.get(said) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 /** What a row says, for comparing two: its values, less the empty ones at its end. */
@@ -505,6 +681,15 @@ export function recordKey(doc: CsvDocument, record: number) {
   return doc.text.slice(start, end);
 }
 
+/** A record as an edit names it. */
+export function refTo(doc: CsvDocument, record: number): RecordRef {
+  return {
+    isHeader: record === doc.headerRecord,
+    key: recordKey(doc, record),
+    record,
+  };
+}
+
 /**
  * Each of `records` in `before` as a row of `after` to edit: found by its text,
  * or by what it says in the columns both versions have. Null when it can't be
@@ -519,11 +704,7 @@ export function findRows(
   const refs = new Map<number, null | RecordRef>();
   let shared: null | ReturnType<typeof sharedRows> = null;
   for (const record of records) {
-    const ref = {
-      isHeader: record === before.headerRecord,
-      key: recordKey(before, record),
-      record,
-    };
+    const ref = refTo(before, record);
     if (before === after || ref.isHeader || locate(after, ref)?.exact) {
       refs.set(record, ref);
       continue;
@@ -538,7 +719,7 @@ export function findRows(
       matches.length === 1 &&
       shared.recordsBefore[said]?.length === 1
     ) {
-      refs.set(record, { key: recordKey(after, match), record: match });
+      refs.set(record, refTo(after, match));
     } else if (standing === said) {
       refs.set(record, ref);
     } else {
@@ -602,10 +783,34 @@ export function replayEdits(
   const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost: 0 };
   let doc = theirs;
   const restated: CsvEdit[] = [];
-  for (const edit of edits) {
+  // Rows left in place because someone else changed them under a delete.
+  const undeleted: string[] = [];
+  for (const made of edits) {
+    let edit = made;
+    if (edit.kind === "restoreRows") {
+      // Undoing a delete that was not made: neither is anything to do or report.
+      const runs = edit.runs.map(({ above, rows }) => ({
+        above,
+        rows: rows.filter((row) => {
+          const at = undeleted.indexOf(row);
+          if (at !== -1) {
+            undeleted.splice(at, 1);
+            notes.lost -= 1;
+          }
+          return at === -1;
+        }),
+      }));
+      edit = { ...edit, runs };
+    }
     const applied = applyEdit(doc, edit, notes);
     if (!applied) {
       continue;
+    }
+    if (edit.kind === "deleteRows" && applied.edit.kind === "deleteRows") {
+      const deleted = new Set(applied.edit.refs.map(({ key }) => key));
+      undeleted.push(
+        ...edit.refs.flatMap(({ key }) => (deleted.has(key) ? [] : [key])),
+      );
     }
     restated.push(applied.edit);
     if (applied.text !== doc.text) {
@@ -714,6 +919,23 @@ export function spliceDeleteRows(
   return splices;
 }
 
+/** Takes out one column after the first, from every row that reaches it. */
+function spliceDropColumn(doc: CsvDocument, column: number): Splice[] {
+  return [doc.headerRecord, ...doc.rowRecords].flatMap((record) => {
+    const first = doc.recordField[record] ?? 0;
+    const count = (doc.recordField[record + 1] ?? first) - first;
+    if (column >= count) {
+      return [];
+    }
+    const from = doc.fieldEnd[first + column - 1] ?? 0;
+    const to = doc.fieldEnd[first + column] ?? from;
+    // A blank left as the row's only field is quoted, as `spliceCell` does.
+    return count === 2 && from === doc.fieldStart[first]
+      ? [{ from, insert: '""', to }]
+      : [{ from, insert: "", to }];
+  });
+}
+
 /** An empty record as wide as the table, next to `record`: delimiters, or quotes in a table of one column. */
 export function spliceInsertRow(
   doc: CsvDocument,
@@ -766,6 +988,18 @@ function encodeField(doc: CsvDocument, value: string, forceQuote: boolean) {
     text.includes("\n") ||
     text.includes("\r");
   return needs || forceQuote ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** Where an added column now is, or null when it is gone or has something in it. */
+function findEmptyColumn(
+  doc: CsvDocument,
+  { column, name }: { column: number; name: string },
+) {
+  const header = doc.values[doc.headerRecord] ?? [];
+  const at = header[column] === name ? column : header.lastIndexOf(name);
+  return at < 1 || doc.rowRecords.some((record) => doc.values[record]?.[at])
+    ? null
+    : at;
 }
 
 /**

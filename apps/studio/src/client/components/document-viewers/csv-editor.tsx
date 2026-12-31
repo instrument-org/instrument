@@ -45,10 +45,11 @@ import {
   detectDelimiter,
   findEditedRows,
   findRows,
+  inverseOf,
   lastLineOf,
   lineOf,
   parseCsv,
-  recordKey,
+  refTo,
   replayEdits,
   type ReplayNotes,
   widthOf,
@@ -76,7 +77,7 @@ const cellOfAsk = new Map<string, { column: number; row: number }>();
  */
 export const MAX_EDITABLE_ROWS = 100_000;
 export const MAX_EDITABLE_LENGTH = 16 * 1024 * 1024;
-/** Cell edits kept for undo. */
+/** Edits kept for undo. */
 const UNDO_DEPTH = 100;
 
 const NO_FLASH: ReadonlySet<string> = new Set();
@@ -89,9 +90,6 @@ declare global {
     __csvEditors?: Record<string, CsvSession>;
   }
 }
-
-/** A batch of cell edits as it can be undone: the cells, and their record's text afterwards. */
-type UndoEntry = Extract<CsvEdit, { kind: "cells" }>;
 
 /**
  * A delimited text file open as a table that can be edited in place, saved as
@@ -183,8 +181,9 @@ export function createCsvSession(options: {
   // The person's edits since the text on disk, restated against `local`'s
   // history so they can be made again on a version someone else wrote.
   let pending: CsvEdit[] = [];
-  const undoStack: UndoEntry[] = [];
-  let redoStack: UndoEntry[] = [];
+  // Each entry is the edit that takes one back.
+  const undoStack: CsvEdit[] = [];
+  let redoStack: CsvEdit[] = [];
   let destroyed = false;
 
   const saves = createSaveQueue({
@@ -257,11 +256,9 @@ export function createCsvSession(options: {
     });
   };
 
-  /** Makes one edit on the table as it stands, and saves it. */
-  const apply = (edit: CsvEdit, lost = 0) => {
-    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost };
+  /** Makes one edit on the table as it stands, and saves it; returns the edit that takes it back. */
+  const apply = (edit: CsvEdit, notes: ReplayNotes) => {
     const applied = applyEdit(local, edit, notes);
-    options.onNotes(notes);
     if (!applied || applied.text === local.text) {
       return null;
     }
@@ -270,19 +267,22 @@ export function createCsvSession(options: {
     pending.push(applied.edit);
     options.onChange(local);
     scheduleSave();
-    return { after: local, before, edit: applied.edit };
+    return inverseOf(applied.edit, before, local);
   };
 
-  /** The cells of an applied edit, as the edit that puts them back. */
-  const inverse = (entry: UndoEntry, after: CsvDocument): UndoEntry => ({
-    cells: entry.cells.map((cell) => ({
-      ...cell,
-      before: cell.value,
-      ref: { ...cell.ref, key: recordKey(after, cell.ref.record) },
-      value: cell.before,
-    })),
-    kind: "cells",
-  });
+  /** Makes one of the person's edits, which can be undone. */
+  const change = (edit: CsvEdit, lost = 0) => {
+    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost };
+    const inverse = apply(edit, notes);
+    options.onNotes(notes);
+    if (inverse) {
+      undoStack.push(inverse);
+      if (undoStack.length > UNDO_DEPTH) {
+        undoStack.shift();
+      }
+      redoStack = [];
+    }
+  };
 
   /** Sets cells, by record in `source`: the table as it was drawn when they were edited. */
   const setCells = (
@@ -309,17 +309,10 @@ export function createCsvSession(options: {
             },
           ];
     });
-    const done = apply(
+    change(
       { cells, kind: "cells" },
       changes.filter(({ record }) => rows.get(record) === null).length,
     );
-    if (done?.edit.kind === "cells") {
-      undoStack.push(inverse(done.edit, done.after));
-      if (undoStack.length > UNDO_DEPTH) {
-        undoStack.shift();
-      }
-      redoStack = [];
-    }
   };
 
   const step = (kind: "redo" | "undo") => {
@@ -330,21 +323,20 @@ export function createCsvSession(options: {
       return;
     }
     const edit = findEditedRows(local, entry);
-    if (!edit) {
+    const inverse =
+      edit && apply(edit, { byPosition: 0, keptYours: 0, lost: 0 });
+    if (!inverse) {
       options.onRefused(kind);
       return;
     }
-    const done = apply(edit);
-    if (done?.edit.kind === "cells") {
-      to.push(inverse(done.edit, done.after));
-    }
+    to.push(inverse);
   };
 
   const stopFlushOnLeave = flushOnLeave(saves.flush);
 
   return {
     apply: (edit: CsvEdit) => {
-      apply(edit);
+      change(edit);
     },
     /** Saves what is unsaved, then stops. */
     destroy: async () => {
@@ -547,9 +539,7 @@ function LiveTable({
               kind: "deleteRows",
               refs: picked.flatMap((row) => {
                 const record = doc.rowRecords[row];
-                return record === undefined
-                  ? []
-                  : [{ key: recordKey(doc, record), record }];
+                return record === undefined ? [] : [refTo(doc, record)];
               }),
             });
           },
@@ -558,7 +548,7 @@ function LiveTable({
             if (record !== undefined) {
               session.apply({
                 kind: "insertRow",
-                ref: { key: recordKey(doc, record), record },
+                ref: refTo(doc, record),
                 where,
               });
             }

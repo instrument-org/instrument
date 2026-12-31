@@ -1,5 +1,6 @@
 import { letGo, moveBy, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
+import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -188,4 +189,47 @@ it("writes an open cell to the row it was opened in when the table changes under
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => columnText(0)).toEqual(["date"]);
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it("undoes the delete of the last row, then the edit before it", async () => {
+  const nothing = () => {
+    // Only the undo matters here.
+  };
+  const undone = vi.fn();
+  function Table() {
+    const [tableRows, setTableRows] = useState([["pear", "1"]]);
+    const onUndo = () => {
+      undone();
+      setTableRows([["pear", "1"]]);
+    };
+    return (
+      <div className="flex h-96 w-[48rem] flex-col">
+        <DataGrid
+          columns={columns}
+          editing={{
+            flashed: new Set(),
+            onAddColumn: nothing,
+            onChange: nothing,
+            onDeleteRows: () => {
+              setTableRows([]);
+            },
+            onInsertRow: nothing,
+            onRedo: nothing,
+            onRenameColumn: nothing,
+            onUndo,
+          }}
+          rows={tableRows}
+        />
+      </div>
+    );
+  }
+  await renderInBrowser(<Table />);
+  await userEvent.click(page.getByText("pear"));
+  await userEvent.click(page.getByText("pear"), { button: "right" });
+  await userEvent.click(page.getByText("Delete Row"));
+  await expect.element(page.getByText("This table has no rows.")).toBeVisible();
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await expect.element(page.getByText("pear")).toBeVisible();
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  expect(undone).toHaveBeenCalledTimes(2);
 });

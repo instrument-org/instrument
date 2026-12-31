@@ -217,6 +217,15 @@ export function DataGrid({
   // an inline callback ref is a new function every render, so React detaches
   // and reattaches it each time, and the virtualizers can read the null.
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  // Whether the empty table had focus as it went, for the grid that takes its
+  // place when an undo restores its rows, so the next undo reaches it too.
+  const emptyHadFocus = useRef(false);
+  useEffect(() => {
+    if (grid && emptyHadFocus.current) {
+      emptyHadFocus.current = false;
+      grid.focus({ preventScroll: true });
+    }
+  }, [grid]);
 
   const measured = useMemo(
     () => measureColumns({ columns, rows }),
@@ -524,23 +533,30 @@ export function DataGrid({
     }
   };
 
+  /** The platform's undo and redo. Reports whether it acted. */
+  const undoKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!edit || !commandKeyHeld(event) || event.key.toLowerCase() !== "z") {
+      return false;
+    }
+    event.preventDefault();
+    if (event.shiftKey) {
+      edit.onRedo();
+    } else {
+      edit.onUndo();
+    }
+    return true;
+  };
+
   /**
    * The keys that edit rather than move: Enter or F2 opens the focused cell,
    * typing opens it on what was typed, Delete empties the selection, and the
-   * platform's undo and redo take back cell edits. Reports whether it acted.
+   * platform's undo and redo step through the edits. Reports whether it acted.
    */
   const editKey = (event: KeyboardEvent<HTMLDivElement>, at: CellPosition) => {
     if (!edit) {
       return false;
     }
-    const mod = commandKeyHeld(event);
-    if (mod && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        edit.onRedo();
-      } else {
-        edit.onUndo();
-      }
+    if (undoKey(event)) {
       return true;
     }
     if (!selection) {
@@ -569,7 +585,7 @@ export function DataGrid({
       clearSelection();
       return true;
     }
-    if (event.key.length === 1 && !mod && !event.altKey) {
+    if (event.key.length === 1 && !commandKeyHeld(event) && !event.altKey) {
       event.preventDefault();
       startEdit(at, event.key);
       return true;
@@ -746,7 +762,21 @@ export function DataGrid({
       </ViewerToolbar>
 
       {emptyState ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+        <div
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center outline-none"
+          onKeyDown={undoKey}
+          ref={
+            edit
+              ? (element) => {
+                  focusIfUnfocused(element);
+                  return () => {
+                    emptyHadFocus.current = document.activeElement === element;
+                  };
+                }
+              : undefined
+          }
+          tabIndex={edit ? -1 : undefined}
+        >
           <p className="text-sm text-muted-foreground">{emptyState.text}</p>
           {emptyState.label && (
             <Button onClick={emptyState.onAct} size="sm" variant="outline">
@@ -1302,6 +1332,16 @@ function copyBlock(block: null | string[][], format?: TableCopyFormat) {
       logger.error("Copying the selection failed", error);
     });
   return true;
+}
+
+/**
+ * Takes the focus a grid had when its last row was deleted, so undo still
+ * reaches it, and leaves focus that is somewhere else.
+ */
+function focusIfUnfocused(element: HTMLElement | null) {
+  if (document.activeElement === document.body) {
+    element?.focus({ preventScroll: true });
+  }
 }
 
 /**

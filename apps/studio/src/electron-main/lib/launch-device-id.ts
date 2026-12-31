@@ -1,5 +1,4 @@
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   DEVICE_FILE_NAME,
   type DeviceId,
@@ -77,11 +76,9 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
       device: deviceId,
       devicesDir,
       file: {
-        // Read only for the flag's Settings page, since it starts a process.
-        form:
-          getWorkspaceFeatures().other_computers === true
-            ? await readComputerForm()
-            : undefined,
+        // Nothing at launch waits on this write, so the process it starts to
+        // read the battery holds up no window.
+        form: await readComputerForm(),
         // What the launch chose this device's id for.
         hardware: getMachineState().get("hardwareId"),
         home: os.homedir(),

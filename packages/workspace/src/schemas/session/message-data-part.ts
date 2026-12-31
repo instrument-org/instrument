@@ -1128,6 +1128,8 @@ export namespace SessionMessageDataPart {
     }),
     cc: z.string().optional(),
     done: z.object({ as: z.string(), link: z.string().optional() }).optional(),
+    /** The account it goes from, absent where the card names none and from builds before cards did. */
+    from: z.string().optional(),
     kind: z.enum(["email", "text", "chat", "post", "comment", "other"]),
     subject: z.string().optional(),
     to: z.string().optional(),
@@ -1165,6 +1167,8 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
+    /** Absent where the card names no account, and from builds before cards did. */
+    from: z.string().optional(),
     kind: z.enum([...MessageSendDataPartSchema.shape.kind.options, "prompt"]),
     subject: z.string().optional(),
     to: z.string().optional(),

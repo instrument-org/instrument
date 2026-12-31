@@ -31,6 +31,7 @@ export function editedCardModelNote({
 }): string {
   const card = `your ${CARD_KIND[edited.kind]} card (${edited.card.partId}:${edited.card.fence})`;
   const lines = [
+    edited.from === undefined ? undefined : `From: ${edited.from}`,
     edited.to === undefined ? undefined : `To: ${edited.to}`,
     edited.cc === undefined ? undefined : `Cc: ${edited.cc}`,
     edited.bcc === undefined ? undefined : `Bcc: ${edited.bcc}`,

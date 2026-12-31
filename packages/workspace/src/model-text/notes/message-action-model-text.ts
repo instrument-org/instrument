@@ -92,6 +92,7 @@ function madeBefore({
 /** A message as its card showed it: who it goes to, then its words. */
 function shownWords(data: SessionMessageDataPart.MessageSendDataPart): string {
   const head = [
+    data.from === undefined ? undefined : `From: ${data.from}`,
     data.to === undefined ? undefined : `To: ${data.to}`,
     data.cc === undefined ? undefined : `Cc: ${data.cc}`,
     data.bcc === undefined ? undefined : `Bcc: ${data.bcc}`,
@@ -123,7 +124,9 @@ export function messageActionModelNote({
     data.kind === "email"
       ? "they have more than one address it could go from"
       : "more than one app or account could be where it goes";
-  const ask = ` If ${unsure} and the chat doesn't say which, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
+  const ask = messages.every((each) => each.from !== undefined)
+    ? ` It goes from the account "From" names and no other: if you can't use that one, ask which with \`${TOOL_NAMES.choose}\` before sending.`
+    : ` If ${unsure} and the chat doesn't say which, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
   const isSet = messages.length > 1;
   const mark = `${MESSAGE_COMMAND.name} done --card ${isSet ? "<its card>" : cardOf(data)} --as "<what came of it, such as Drafted or Sent>"`;
   const run =

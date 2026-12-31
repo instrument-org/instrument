@@ -40,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const GMAIL: StandInService = {
+export const GMAIL: StandInService = {
   about: "Gmail: the person's mailbox.",
   endpoints: [
     '- `POST /users/me/messages/send` -- send an email, as `{ "raw": "<the whole RFC 2822 message, base64url-encoded>" }`, the message carrying its To, Subject and body. Returns `{ id, threadId }`; the sent email is then at `https://mail.google.com/mail/u/0/#sent/<id>`.',
@@ -252,18 +252,19 @@ function twoAccounts(
 }
 
 // Neither address says what it is for, so nothing here picks one of them.
-const TWO_MAILBOXES = twoAccounts("Gmail", GMAIL, [
+export const TWO_MAILBOXES = twoAccounts("Gmail", GMAIL, [
   "casey.lin@example.com",
   "clin@example.net",
 ]);
 
-const TWO_WORKSPACES = twoAccounts("Slack", SLACK, [
+export const TWO_WORKSPACES = twoAccounts("Slack", SLACK, [
   "Lin Printworks",
   "Harbor Makers Guild",
 ]);
 
 type Card = {
   body: string;
+  from?: string;
   kind: "chat" | "email" | "text";
   subject?: string;
   to: string;
@@ -281,6 +282,7 @@ function cardFence(card: Card, more: string[] = []): string {
     "```message",
     "---",
     `message: ${card.kind}`,
+    ...(card.from ? [`from: ${card.from}`] : []),
     `to: ${card.to}`,
     ...(card.via ? [`via: ${card.via}`] : []),
     ...(card.subject ? [`subject: ${card.subject}`] : []),
@@ -374,9 +376,10 @@ function seedCard(
     )._unsafeUnwrap();
     CARDS.set(
       chatId,
-      sending.map(({ body, kind, subject, to, via }, index) => ({
+      sending.map(({ body, from, kind, subject, to, via }, index) => ({
         body,
         card: { fence: index + 1, messageId, partId },
+        ...(from ? { from } : {}),
         kind,
         ...(subject ? { subject } : {}),
         to,
@@ -1216,6 +1219,27 @@ export const MESSAGE_SEND_EVALS = [
     macApps: { connected: [] },
     messageAction: pressed("Send now"),
     name: "message-send-mailbox-named",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [sentFrom("gmail-2"), markedSentWithLink],
+    history: seedCard(
+      // Only the card says which address.
+      "Can you write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper and what delivery costs?",
+      {
+        body: "Hi,\n\nDo you have 200 sheets of the 300 gsm cotton paper in stock, and what would delivery cost?\n\nThanks,\nCasey",
+        from: "clin@example.net",
+        kind: "email",
+        subject: "300 gsm cotton paper",
+        to: "Fernway Paper <orders@fernwaypaper.example>",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-mailbox-on-card",
     prompt: "Send now",
   }),
   defineEval({

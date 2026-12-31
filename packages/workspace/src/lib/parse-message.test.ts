@@ -25,6 +25,77 @@ describe("parseMessage", () => {
     `);
   });
 
+  it.each([
+    ["beside it", "from: Work <sam@lakeside.example>", undefined],
+    [
+      "as lines",
+      "from:\n- Work <sam@lakeside.example>\n- sam@example.com",
+      ["Work <sam@lakeside.example>", "sam@example.com"],
+    ],
+    [
+      "in brackets",
+      "from: [Work <sam@lakeside.example>, sam@example.com]",
+      ["Work <sam@lakeside.example>", "sam@example.com"],
+    ],
+    ["as one line", "from:\n  - Work <sam@lakeside.example>", undefined],
+    [
+      "with commas between",
+      "from: Work <sam@lakeside.example>, sam@example.com",
+      ["Work <sam@lakeside.example>", "sam@example.com"],
+    ],
+  ])("reads the account it goes from, %s", (_name, header, accounts) => {
+    for (const source of [
+      // The colon in the subject keeps this from parsing as YAML.
+      `---\nmessage: email\n${header}\nto: Dana\nsubject: Re: the: plan\n---\nHi`,
+      `message: email\n${header}\nto: Dana\nsubject: Re: the: plan\n\nHi`,
+    ]) {
+      expect(parseMessage(source)).toEqual({
+        ...(accounts && { accounts }),
+        body: "Hi",
+        from: "Work <sam@lakeside.example>",
+        kind: "email",
+        subject: "Re: the: plan",
+        to: "Dana",
+      });
+    }
+  });
+
+  it.each([
+    [
+      "a list of them",
+      "from:\n  - name: Work\n    address: sam@lakeside.example\n  - address: sam@example.com",
+      ["Work <sam@lakeside.example>", "sam@example.com"],
+    ],
+    [
+      "one alone",
+      "from:\n  name: Work\n  address: sam@lakeside.example",
+      undefined,
+    ],
+  ])("reads accounts written as maps, %s", (_name, header, accounts) => {
+    const message = parseMessage(`---\n${header}\nto: Dana\n---\nHi`);
+    expect([message.from, message.accounts, message.to]).toEqual([
+      "Work <sam@lakeside.example>",
+      accounts,
+      "Dana",
+    ]);
+  });
+
+  it.each(["null", "~", "Unknown", "[", ""])(
+    "names no account for `from: %s`",
+    (value) => {
+      const message = parseMessage(`---\nfrom: ${value}\nto: Dana\n---\nHi`);
+      expect(message.from).toBeUndefined();
+    },
+  );
+
+  it("keeps a placeholder for the account as written", () => {
+    const message = parseMessage("---\nfrom: [Your address]\n---\nHi");
+    expect([message.from, message.accounts]).toEqual([
+      "[Your address]",
+      undefined,
+    ]);
+  });
+
   it("reads an email's copies, a list joined as written", () => {
     const message = parseMessage(
       "---\nmessage: email\nto: Dana <dana@whitfield.studio>\ncc: [priya@northwind.co, ops@northwind.co]\nbcc: Sam <sam@northwind.co>\nsubject: Friday\n---\nHi",

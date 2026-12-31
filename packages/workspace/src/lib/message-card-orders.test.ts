@@ -23,11 +23,12 @@ const modelURI = AIGatewayModelURI.Schema.parse(
 
 const WRITTEN = "The full kitchen comes to $4,800.";
 const FIXED = "The full kitchen comes to $8,400.";
-const REPLY = `Here it is.\n\n\`\`\`message\n---\nmessage: email\nto: Dana <dana@example.com>\nsubject: Your quote\n---\n${WRITTEN}\n\`\`\``;
+const REPLY = `Here it is.\n\n\`\`\`message\n---\nmessage: email\nfrom:\n- jo@studio.example\n- jo@home.example\nto: Dana <dana@example.com>\nsubject: Your quote\n---\n${WRITTEN}\n\`\`\``;
 const CANCELED = "cancels that press";
 
-const words = (body: string) => ({
+const words = (body: string, from?: string) => ({
   body,
+  ...(from !== undefined && { from }),
   kind: "email" as const,
   subject: "Your quote",
   to: "Dana <dana@example.com>",
@@ -134,8 +135,13 @@ async function chatWithCard() {
 
   const sends = async (
     prompt: string,
-    more: {
+    {
+      readsAccounts = true,
+      ...more
+    }: {
       messageAction?: SessionMessageDataPart.MessageActionDataPart;
+      /** False writes the message as a build from before cards named an account. */
+      readsAccounts?: boolean;
     } = {},
   ) => {
     tick();
@@ -151,6 +157,13 @@ async function chatWithCard() {
     )._unsafeUnwrap();
     if (!message || !("role" in message)) {
       throw new Error("expected a message");
+    }
+    for (const part of readsAccounts ? [] : message.parts) {
+      if (part.type === "data-viewContext") {
+        part.data.editedMessages = part.data.editedMessages?.map(
+          ({ from: _from, ...edited }) => edited,
+        );
+      }
     }
     (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     return message.id;
@@ -178,13 +191,20 @@ async function chatWithCard() {
       );
       return message.id;
     },
-    edits: async (body: string | undefined) => {
+    edits: async (body: string | undefined, from?: string) => {
       tick();
       const edit: MessageCardEdit = {
         card,
-        ...(body !== undefined && { words: words(body) }),
+        ...(body !== undefined && { words: words(body, from) }),
       };
       (await ChatWrites.cardEdit(chatId, sessionId, edit))._unsafeUnwrap();
+    },
+    /** The card's edits the next message is the first to tell of. */
+    goingAlong: async () => {
+      const at = { chatId, sessionId };
+      return messageCardStates(
+        (await ChatReads.history(at))._unsafeUnwrap(),
+      ).untold((await ChatReads.cardEdits(at))._unsafeUnwrap());
     },
     /** What the model reads of each message, by its id. */
     heard: async () => {
@@ -297,6 +317,42 @@ describe("what the agent hears of a message card after its button is pressed", (
     const heard = await chat.heard();
     expect(heard(first)).toContain(FIXED);
     expect(heard(second)).toContain(WRITTEN);
+    expect(heard(second)).not.toContain(FIXED);
+  });
+
+  it("hears that another account was picked, and nothing of an edit from a build that read none", async () => {
+    const chat = await chatWithCard();
+    await chat.edits(WRITTEN);
+    expect(await chat.goingAlong()).toEqual([]);
+    const first = await chat.sends("is it too long?");
+    await chat.replies({ text: "No." });
+    await chat.edits(WRITTEN, "jo@home.example");
+    const second = await chat.sends("send it");
+
+    const heard = await chat.heard();
+    expect(heard(first)).not.toContain(WRITTEN);
+    expect(heard(second)).toContain("From: jo@home.example");
+  });
+
+  it("hears nothing of the account a build that read none left off a press", async () => {
+    const chat = await chatWithCard();
+    await chat.presses(WRITTEN);
+    await chat.replies({ text: "I can't reach Gmail." });
+    await chat.edits(WRITTEN, "jo@studio.example");
+    const next = await chat.sends("try again");
+
+    expect((await chat.heard())(next)).not.toContain("From:");
+  });
+
+  it("hears once of an edit that a build that read no account told it of", async () => {
+    const chat = await chatWithCard();
+    await chat.edits(FIXED);
+    const first = await chat.sends("is it too long?", { readsAccounts: false });
+    await chat.replies({ text: "No." });
+    const second = await chat.sends("send it");
+
+    const heard = await chat.heard();
+    expect(heard(first)).toContain(FIXED);
     expect(heard(second)).not.toContain(FIXED);
   });
 

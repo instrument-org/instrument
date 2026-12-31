@@ -1,6 +1,5 @@
 import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
-import { CopyButton } from "@/client/components/copy-button";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
@@ -82,13 +81,7 @@ import { useAtomValue } from "jotai";
 import { useKeptById } from "@/client/lib/kept-by-id";
 import { keptAtom } from "@/client/lib/kept-state";
 
-import {
-  ChatBox,
-  ChatBoxActions,
-  ChatBoxBody,
-  ChatBoxHead,
-  ChatBoxIcon,
-} from "./chat-box";
+import { ChatBox, ChatBoxActions, ChatBoxIcon } from "./chat-box";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
   isSameMessage,
@@ -102,6 +95,13 @@ import {
   useBlankStop,
   WithBlanks,
 } from "./message-blanks";
+import {
+  AccountName,
+  LineHead,
+  MailRow,
+  NamesAndAddresses,
+  PartCopyButton,
+} from "./message-card-rows";
 import { messageKindOf } from "./message-kind";
 import {
   type EditStretch,
@@ -115,15 +115,13 @@ import {
   revisedMessageKey,
 } from "./transcript/message-edit-sources";
 import { AppIcon } from "./window/app-icon";
-import { useAppsBySlug } from "./window/apps-by-slug";
+import { appNamed, useAppsBySlug } from "./window/apps-by-slug";
 import { chatListed } from "./window/chat-list-query";
 import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
 import { useProjectsById } from "./window/projects-by-id";
 import { chatHref } from "@/shared/window/window-href";
-
-const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 /**
  * The ways out of a message: Copy takes the whole, and on macOS Share hands
@@ -170,7 +168,7 @@ function MessageActions({
   const message = getMessage();
   if (!part || !sends || fence === undefined) {
     return (
-      <ChatBoxActions>
+      <CardButtons isRow={isRow}>
         <CopyWholeButton getMessage={getMessage} />
         {canShare && (
           <Button onClick={shareIt} size="compact" variant="brand">
@@ -178,7 +176,7 @@ function MessageActions({
             Share
           </Button>
         )}
-      </ChatBoxActions>
+      </CardButtons>
     );
   }
 
@@ -204,7 +202,10 @@ function MessageActions({
   if (done) {
     const { link, next } = done;
     return (
-      <ChatBoxActions start={<DoneAs as={done.as} at={new Date(done.at)} />}>
+      <CardButtons
+        isRow={isRow}
+        start={<DoneAs as={done.as} at={new Date(done.at)} />}
+      >
         <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
         {link && <SentLinkButton kind={kind} link={link} />}
         {next && (
@@ -216,31 +217,32 @@ function MessageActions({
             variant={isRow ? "secondary" : "brand"}
           />
         )}
-      </ChatBoxActions>
+      </CardButtons>
     );
   }
 
   const actions = messageActionsOf(message);
   if (actions.length === 0 && doing === undefined) {
     return (
-      <ChatBoxActions>
+      <CardButtons isRow={isRow}>
         {editButton}
         <CopyWholeButton
           getMessage={getMessage}
           isIcon={isRow}
           variant={isRow ? "secondary" : "brand"}
         />
-      </ChatBoxActions>
+      </CardButtons>
     );
   }
   const blanksLeft = blanks.hasStopped
     ? blanksIn(message.to, message.subject, message.body)
     : 0;
   return (
-    <ChatBoxActions
+    <CardButtons
+      isRow={isRow}
       start={
         blanksLeft > 0 ? (
-          <span className="text-xs text-faint-foreground">
+          <span className="text-[13px] text-muted-foreground">
             {blanksLeft === 1
               ? "1 blank left"
               : `${String(blanksLeft)} blanks left`}
@@ -263,6 +265,28 @@ function MessageActions({
         variant={isRow ? "secondary" : "brand"}
         shareRow={shareRow}
       />
+    </CardButtons>
+  );
+}
+
+/** A card's buttons, along its foot or, for one of several, at the end of the bar that heads it. */
+function CardButtons({
+  children,
+  isRow = false,
+  start,
+}: {
+  children: ReactNode;
+  isRow?: boolean;
+  start?: ReactNode;
+}) {
+  return isRow ? (
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+      {start !== undefined && <div className="mr-1.5">{start}</div>}
+      {children}
+    </div>
+  ) : (
+    <ChatBoxActions className="mt-0 ml-0 px-4 pt-4 pb-3.5" start={start}>
+      {children}
     </ChatBoxActions>
   );
 }
@@ -519,7 +543,12 @@ export function MessageCard({
   const sentWords =
     state?.words ??
     (promptSent?.body === undefined ? undefined : { body: promptSent.body });
-  const base = sentWords ? withWords(revised, sentWords) : revised;
+  // One of a set whose first message alone names the account goes from it too.
+  const written =
+    revised.from === undefined && joined?.from !== undefined
+      ? { ...revised, from: joined.from }
+      : revised;
+  const base = sentWords ? withWords(written, sentWords) : written;
   const isDone =
     card !== undefined &&
     !isPrompt &&
@@ -546,10 +575,9 @@ export function MessageCard({
   const message = isEdited ? withWords(base, edited) : base;
   // A blank is a field, which a mark across it would cut.
   const stretches =
-    isSameMessage(message, revised) && blanksIn(message.body) === 0
+    isSameButAccount(message, revised) && blanksIn(message.body) === 0
       ? edit?.stretches
       : undefined;
-  const kind = messageKindOf(message.kind);
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
   const isSending =
@@ -579,13 +607,6 @@ export function MessageCard({
     !isSent &&
     part !== undefined &&
     revisedMessages.has(revisedMessageKey(part.metadata.id, revised));
-  const onWords = joined?.onWords;
-  const place = joined?.fence;
-  useEffect(() => {
-    if (onWords && place !== undefined) {
-      onWords(place, message);
-    }
-  });
   const setEdited = (
     next: MessageWords,
   ): SessionMessageDataPart.EditedMessage | undefined => {
@@ -602,6 +623,19 @@ export function MessageCard({
     editCard({ card, id: chatId, ...(words && { words }) });
     return { ...wordsOf(next), card, kind: editKind };
   };
+  const pickAccount =
+    editable && !isEditing && !isSending && !showsOriginal
+      ? (from: string) => {
+          setEdited({ ...wordsOf(message), from });
+        }
+      : undefined;
+  const onWords = joined?.onWords;
+  const place = joined?.fence;
+  useEffect(() => {
+    if (onWords && place !== undefined) {
+      onWords(place, message, pickAccount);
+    }
+  });
   const fill = (field: "body" | "subject" | "to") =>
     fills
       ? (text: string) => {
@@ -679,21 +713,20 @@ export function MessageCard({
     isEditing &&
     message.kind === "email" &&
     (draft.cc === undefined || draft.bcc === undefined);
-  const showsEdited = editable && isEdited && !isEditing;
+  // The account's own menu shows which was picked, so that alone is no edit to look back from.
+  const showsEdited =
+    editable && isEdited && !isEditing && !isSameButAccount(message, base);
   // One menu at a time: the person's edit has its own, with its own original.
   const showsRevision =
     edit !== undefined && settled && !isEditing && !showsEdited;
-  const headLabel =
-    message.kind === "prompt" ? undefined : messageHead(message);
-
   if (isFolded) {
     return (
       <button
         className={cn(
           "not-prose flex w-full min-w-0 items-center gap-2.5 py-2 text-left text-[13px] leading-5 text-muted-foreground hover:text-foreground",
           joined
-            ? "border-b border-border/60 px-2.75"
-            : "my-2 chat-box px-3.5 first:mt-0 last:mb-0",
+            ? "border-b border-border/60 px-4"
+            : "my-2 chat-box px-4 first:mt-0 last:mb-0",
         )}
         onClick={() => {
           setIsOpened(true);
@@ -701,7 +734,7 @@ export function MessageCard({
         type="button"
       >
         <ChatBoxIcon>
-          {!joined && <MessageMark glyph={kind.icon} via={message.via} />}
+          {!joined && <MessageMark message={message} />}
         </ChatBoxIcon>
         <span className="shrink-0">Earlier version</span>
         <span className="min-w-0 flex-1 truncate">
@@ -714,9 +747,9 @@ export function MessageCard({
 
   // One each often share the subject the set's own head has.
   const subject =
-    joined && shown.subject === joined.title ? "" : (shown.subject ?? "");
+    joined && shown.subject === joined.subject ? "" : (shown.subject ?? "");
   const bodyWords = (
-    <p className="text-sm/5.5 whitespace-pre-wrap" dir="auto">
+    <p className="text-[15px]/6 whitespace-pre-wrap" dir="auto">
       {stretches ? (
         <EditedBody stretches={stretches} />
       ) : shown.body && isStreaming ? (
@@ -730,7 +763,7 @@ export function MessageCard({
   );
 
   const editingButtons = (
-    <ChatBoxActions className={cn(joined && !joined.isOneEach && "ml-0")}>
+    <CardButtons isRow={joined !== undefined}>
       <CancelButton
         onClick={() => {
           setDraft(undefined);
@@ -749,7 +782,7 @@ export function MessageCard({
         Done
         <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
       </Button>
-    </ChatBoxActions>
+    </CardButtons>
   );
   const editedMenu = showsEdited && (
     <EditedMenu
@@ -766,7 +799,7 @@ export function MessageCard({
   const bodyField = isEditing && (
     <InlineField
       block
-      className="text-sm/5.5"
+      className="text-[15px]/6"
       focusAtEnd
       label="Body"
       multiline
@@ -787,7 +820,7 @@ export function MessageCard({
     return (
       <div
         className={cn(
-          "group/message relative flex gap-2.5 px-2.75 focus-within:bg-foreground/3 hover:bg-foreground/3",
+          "group/message relative flex gap-3 px-4 focus-within:bg-foreground/3 hover:bg-foreground/3",
           boxClassName,
         )}
         data-changes={changes}
@@ -797,7 +830,7 @@ export function MessageCard({
       >
         <div
           aria-hidden
-          className="flex w-5 shrink-0 flex-col items-center text-[11px] font-medium text-muted-foreground tabular-nums"
+          className="flex w-5 shrink-0 flex-col items-center text-[13px] font-medium text-muted-foreground tabular-nums"
         >
           <span
             className={cn(
@@ -805,17 +838,18 @@ export function MessageCard({
               joined.place > 1 && "bg-foreground/12",
             )}
           />
-          <span className="grid size-5 shrink-0 place-items-center">
+          <span className="grid h-6 shrink-0 place-items-center">
             {joined.place}
           </span>
           {!joined.isLast && <span className="w-0.5 flex-1 bg-foreground/12" />}
         </div>
         <div className="min-w-0 flex-1 py-2.5">
           {bodyField || bodyWords}
-          {isEditing
-            ? editingButtons
-            : settled &&
-              (message.actions?.length ?? 0) > 0 && (
+          {(isEditing || (settled && (message.actions?.length ?? 0) > 0)) && (
+            <div className="mt-2 flex">
+              {isEditing ? (
+                editingButtons
+              ) : (
                 <MessageActions
                   cardRef={cardRef}
                   fence={fence}
@@ -824,6 +858,8 @@ export function MessageCard({
                   kind={message.kind}
                 />
               )}
+            </div>
+          )}
         </div>
         {editedMenu && (
           <div className="shrink-0 py-2 text-xs text-muted-foreground">
@@ -831,7 +867,7 @@ export function MessageCard({
           </div>
         )}
         {settled && !isEditing && (
-          <div className="absolute -top-5 right-2.5 z-10 flex items-center rounded-lg bg-popover p-0.5 opacity-0 shadow-float-sm group-focus-within/message:opacity-100 group-hover/message:opacity-100">
+          <div className="absolute -top-5 right-3.5 z-10 flex items-center rounded-lg bg-popover p-0.5 opacity-0 shadow-float-sm group-focus-within/message:opacity-100 group-hover/message:opacity-100">
             {editButton}
             <CopyWholeButton getMessage={() => shown} isIcon />
           </div>
@@ -840,14 +876,214 @@ export function MessageCard({
     );
   }
 
+  const headEnd =
+    file || addsCopies || showsRevision || showsEdited ? (
+      <span className="-my-0.5 flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+        {addsCopies && (
+          <>
+            {draft.cc === undefined && (
+              <Button
+                onClick={() => {
+                  addField("cc");
+                }}
+                size="xs"
+                variant="ghost-muted"
+              >
+                Cc
+              </Button>
+            )}
+            {draft.bcc === undefined && (
+              <Button
+                onClick={() => {
+                  addField("bcc");
+                }}
+                size="xs"
+                variant="ghost-muted"
+              >
+                Bcc
+              </Button>
+            )}
+          </>
+        )}
+        {file && (
+          <button
+            className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground"
+            onClick={file.open}
+            type="button"
+          >
+            <span className="truncate">{file.name}</span>
+            <ArrowUpRightIcon className="size-3.5 shrink-0" />
+          </button>
+        )}
+        {showsRevision && (
+          <RevisionMenu
+            canShowChanges={stretches !== undefined}
+            getOriginal={() => ({
+              ...revised,
+              body: edit.original.body,
+              subject: edit.original.subject,
+            })}
+            onShowChanges={setShowsChanges}
+            showsChanges={showsChanges}
+          />
+        )}
+        {editedMenu}
+      </span>
+    ) : undefined;
+  // One the agent calls something else ("support reply") says so in a line.
+  const isMail =
+    message.kind === "email" && /^$|email$/i.test(message.called ?? "");
+  // An email's fields each have a row. Anything else is headed by who it is
+  // for and where it goes from, and one of a set by who it is for.
+  const heads: readonly CardField[] =
+    joined || !isMail ? (joined ? ["to"] : ["from", "to"]) : [];
+  const words: MessageWords = isEditing ? draft : { ...shown, subject };
+  const showsField = (field: CardField) =>
+    isEditing
+      ? draft[field] !== undefined ||
+        (isMail && field === "subject") ||
+        (field === "to" && editsTo)
+      : Boolean(words[field]) ||
+        // The two every email has keep their rows while they are written.
+        (isMail &&
+          isStreaming &&
+          !joined &&
+          (field === "to" || field === "subject"));
+  const rows = CARD_FIELDS.filter(
+    (field) =>
+      !heads.includes(field) &&
+      !(field === "from" && joined?.from !== undefined) &&
+      showsField(field),
+  );
+  const isLine = !joined && !(isMail && rows.length > 0);
+  const endsRow = isLine || joined ? undefined : isEditing ? "to" : rows[0];
+  const valueOf = (field: CardField, className?: string): ReactNode => {
+    const value = words[field] ?? "";
+    if (field === "from" && value !== "" && (!isEditing || shown.accounts)) {
+      return (
+        <AccountName
+          account={value}
+          accounts={shown.accounts}
+          isPlain={isLine}
+          onPick={isEditing ? setField("from") : pickAccount}
+        />
+      );
+    }
+    if (isEditing) {
+      return (
+        <InlineField
+          className={className}
+          label={FIELD_LABEL[field]}
+          onChange={setField(field)}
+          placeholder={heads.includes(field) ? FIELD_LABEL[field] : undefined}
+          ref={field === "cc" ? ccRef : field === "bcc" ? bccRef : undefined}
+          value={value}
+        />
+      );
+    }
+    if (field !== "subject") {
+      return (
+        <NamesAndAddresses
+          copies={field !== "from"}
+          isPlain={isLine && heads.includes(field)}
+          onFill={field === "to" ? fill("to") : undefined}
+          text={value}
+        />
+      );
+    }
+    return (
+      <span className={cn("min-w-0 flex-1", className)} dir="auto">
+        {isStreaming ? (
+          <ArrivingWords stretches={arrivingStretches} text={value} />
+        ) : (
+          <WithBlanks onFill={fill("subject")} text={value} />
+        )}
+      </span>
+    );
+  };
+  const fieldRows = rows.map((field) => (
+    <MailRow
+      copy={
+        field === "subject" && !isEditing && subject !== ""
+          ? {
+              label: "Copy subject",
+              onCopy: () => navigator.clipboard.writeText(subject),
+            }
+          : undefined
+      }
+      end={field === endsRow ? headEnd : undefined}
+      key={field}
+      label={FIELD_LABEL[field]}
+    >
+      {valueOf(field, field === "subject" ? "font-semibold" : undefined)}
+    </MailRow>
+  ));
+  // As wide as their words, since they stand beside others on their line.
+  const inLine = "max-w-full min-w-24 flex-none";
+  const where = placeOf(message);
+  const lineTitle =
+    message.kind === "prompt" ? (
+      <span className="flex min-w-0 items-baseline gap-1 font-normal text-muted-foreground">
+        {isEditing && editsTo ? (
+          <>
+            <span className="shrink-0">Message for</span>
+            {valueOf("to", cn(inLine, "font-medium text-foreground"))}
+          </>
+        ) : (
+          <span className="min-w-0">
+            <PromptFor to={shown.to} />
+          </span>
+        )}
+      </span>
+    ) : showsField("to") ? (
+      valueOf("to", inLine)
+    ) : (
+      messageHead(message)
+    );
+  const buttons = !settled ? undefined : isEditing ? (
+    editingButtons
+  ) : shown !== message ? (
+    <CardButtons isRow={joined !== undefined}>
+      <CopyWholeButton getMessage={() => shown} label="Copy original" />
+      <Button
+        onClick={() => {
+          setShowsOriginal(false);
+        }}
+        size="compact"
+        variant="secondary"
+      >
+        <EyeIcon />
+        Show edited
+      </Button>
+    </CardButtons>
+  ) : message.kind === "prompt" ? (
+    <PromptActions
+      editButton={editButton}
+      fence={fence}
+      message={message}
+      onSent={() => {
+        // The sent mark keeps the words from here on.
+        setEdited(base);
+      }}
+    />
+  ) : (
+    <MessageActions
+      cardRef={cardRef}
+      editButton={editButton}
+      fence={fence}
+      getMessage={() => message}
+      isRow={joined !== undefined}
+      kind={message.kind}
+    />
+  );
+
   const Frame = joined ? "div" : ChatBox;
   return (
     <Frame
       className={cn(
         boxClassName,
-        joined
-          ? "px-2.75 py-2.5"
-          : "not-prose my-2 text-card-foreground first:mt-0 last:mb-0",
+        !joined &&
+          "not-prose my-2 px-0 py-0 text-card-foreground first:mt-0 last:mb-0",
         isEditing &&
           !joined &&
           "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
@@ -858,235 +1094,82 @@ export function MessageCard({
       data-message-blanks
       {...(joined ? {} : { isWide: true })}
     >
-      <ChatBoxHead
-        end={
-          file || addsCopies || showsRevision || showsEdited ? (
-            <span className="-my-1 flex items-center gap-0.5 text-muted-foreground">
-              {addsCopies && (
-                <>
-                  {draft.cc === undefined && (
-                    <Button
-                      onClick={() => {
-                        addField("cc");
-                      }}
-                      size="xs"
-                      variant="ghost-muted"
-                    >
-                      Cc
-                    </Button>
-                  )}
-                  {draft.bcc === undefined && (
-                    <Button
-                      onClick={() => {
-                        addField("bcc");
-                      }}
-                      size="xs"
-                      variant="ghost-muted"
-                    >
-                      Bcc
-                    </Button>
-                  )}
-                </>
-              )}
-              {file && (
-                <button
-                  className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground"
-                  onClick={file.open}
-                  type="button"
-                >
-                  <span className="truncate">{file.name}</span>
-                  <ArrowUpRightIcon className="size-3.5 shrink-0" />
-                </button>
-              )}
-              {showsRevision && (
-                <RevisionMenu
-                  canShowChanges={stretches !== undefined}
-                  getOriginal={() => ({
-                    ...revised,
-                    body: edit.original.body,
-                    subject: edit.original.subject,
-                  })}
-                  onShowChanges={setShowsChanges}
-                  showsChanges={showsChanges}
-                />
-              )}
-              {editedMenu}
-            </span>
-          ) : undefined
-        }
-        icon={
-          joined ? null : <MessageMark glyph={kind.icon} via={message.via} />
-        }
-        title={
-          // Wraps, so every recipient of a long list stays in view.
-          <span className="block text-[13px] font-normal wrap-break-word text-muted-foreground">
-            {isEditing && editsTo ? (
-              // The recipients become a field where they stand.
-              <span className="flex min-w-0 items-baseline gap-1">
-                <span className="shrink-0">
-                  {joined
-                    ? "To"
-                    : headLabel === undefined
-                      ? "Message for"
-                      : `${headLabel} to`}
-                </span>
-                <InlineField
-                  className="font-medium text-foreground"
-                  label="To"
-                  onChange={setField("to")}
-                  value={draft.to ?? ""}
-                />
-              </span>
-            ) : (
-              <>
-                {headLabel === undefined ? (
-                  <PromptFor to={shown.to} />
-                ) : (
-                  <>
-                    {joined ? undefined : headLabel}
-                    {shown.to && (
-                      <>
-                        {joined ? "To " : " to "}
-                        <Recipient onFill={fill("to")} to={shown.to} />
-                      </>
-                    )}
-                    {shown.cc && (
-                      <>
-                        {", cc "}
-                        <Recipient to={shown.cc} />
-                      </>
-                    )}
-                    {shown.bcc && (
-                      <>
-                        {", bcc "}
-                        <Recipient to={shown.bcc} />
-                      </>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </span>
-        }
-      />
-      {isEditing ? (
-        <>
-          {(["cc", "bcc"] as const).map(
-            (field) =>
-              draft[field] !== undefined && (
-                <EditRow key={field} label={field === "cc" ? "Cc" : "Bcc"}>
-                  <InlineField
-                    label={field === "cc" ? "Cc" : "Bcc"}
-                    onChange={setField(field)}
-                    ref={field === "cc" ? ccRef : bccRef}
-                    value={draft[field]}
-                  />
-                </EditRow>
-              ),
-          )}
-          {(message.kind === "email" || draft.subject !== undefined) && (
-            <EditRow label="Subject">
-              <InlineField
-                className="font-medium"
-                label="Subject"
-                onChange={setField("subject")}
-                value={draft.subject ?? ""}
-              />
-            </EditRow>
-          )}
-          <ChatBoxBody className="mt-2">{bodyField}</ChatBoxBody>
-        </>
-      ) : (
-        <>
-          {subject !== "" && (
-            <CopyablePart
-              label="Copy subject"
-              onCopy={() => navigator.clipboard.writeText(subject)}
-            >
-              <p className="flex items-baseline text-sm/5.5">
-                <span className="mr-1 shrink-0 text-muted-foreground">
-                  Subject
-                </span>{" "}
-                <span className="min-w-0 flex-1 font-medium" dir="auto">
-                  {isStreaming ? (
-                    <ArrivingWords
-                      stretches={arrivingStretches}
-                      text={subject}
-                    />
-                  ) : (
-                    <WithBlanks onFill={fill("subject")} text={subject} />
-                  )}
-                </span>
-              </p>
-            </CopyablePart>
-          )}
-          {subject !== "" ? (
-            <CopyablePart
+      {joined ? (
+        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 bg-foreground/5 px-4 py-1.5">
+          <div className="flex min-w-0 flex-[1_1_12rem] text-[15px]/5">
+            {showsField("to") ? valueOf("to") : messageHead(message)}
+          </div>
+          {headEnd}
+          {buttons}
+        </div>
+      ) : isLine ? (
+        <LineHead
+          details={
+            message.kind === "prompt"
+              ? []
+              : [
+                  showsField("to") && where,
+                  showsField("from") && valueOf("from", cn(inLine, "min-w-40")),
+                ]
+          }
+          end={headEnd}
+          icon={<MessageMark message={message} />}
+          title={lineTitle}
+        />
+      ) : undefined}
+      {rows.length > 0 && <div className="px-4 pt-1">{fieldRows}</div>}
+      <div
+        className={cn(
+          "group/part relative mx-4 pt-3",
+          (joined || !buttons) && "pb-4",
+        )}
+      >
+        {bodyField || bodyWords}
+        {
+          // With no subject, Copy already takes just the body.
+          !isEditing && subject !== "" && (
+            <PartCopyButton
+              className="top-2.5"
               label="Copy body"
               onCopy={() => copyWords(shown.body, shown.kind)}
-            >
-              {bodyWords}
-            </CopyablePart>
-          ) : (
-            // With no subject, Copy already takes just the body.
-            <ChatBoxBody className={joined ? "mt-1" : "mt-2"}>
-              {bodyWords}
-            </ChatBoxBody>
-          )}
-        </>
-      )}
-      {settled &&
-        (isEditing ? (
-          editingButtons
-        ) : shown !== message ? (
-          <ChatBoxActions>
-            <CopyWholeButton getMessage={() => shown} label="Copy original" />
-            <Button
-              onClick={() => {
-                setShowsOriginal(false);
-              }}
-              size="compact"
-              variant="secondary"
-            >
-              <EyeIcon />
-              Show edited
-            </Button>
-          </ChatBoxActions>
-        ) : message.kind === "prompt" ? (
-          <PromptActions
-            editButton={editButton}
-            fence={fence}
-            message={message}
-            onSent={() => {
-              // The sent mark keeps the words from here on.
-              setEdited(base);
-            }}
-          />
-        ) : (
-          <MessageActions
-            cardRef={cardRef}
-            editButton={editButton}
-            fence={fence}
-            getMessage={() => message}
-            isRow={joined !== undefined}
-            kind={message.kind}
-          />
-        ))}
+            />
+          )
+        }
+      </div>
+      {!joined && buttons}
     </Frame>
   );
 }
+
+/** The fields over a card's body, in the order they stand. */
+const CARD_FIELDS = ["from", "to", "cc", "bcc", "subject"] as const;
+type CardField = (typeof CARD_FIELDS)[number];
+
+const FIELD_LABEL: Record<CardField, string> = {
+  bcc: "Bcc",
+  cc: "Cc",
+  from: "From",
+  subject: "Subject",
+  to: "To",
+};
 
 /** Where a message is in the set whose card it is drawn in. */
 interface JoinedPlace {
   fence: number;
   isLast: boolean;
+  /** The account the set's head says they all go from. */
+  from: string | undefined;
   isOneEach: boolean;
-  /** Told the message as its card shows it, whenever it is drawn. */
-  onWords: (fence: number, message: MessageDraft) => void;
+  /** Told the message as its card shows it, and how to change its account while it can, whenever it is drawn. */
+  onWords: (
+    fence: number,
+    message: MessageDraft,
+    pickAccount: ((account: string) => void) | undefined,
+  ) => void;
   /** Its number in the set, from 1. */
   place: number;
-  /** What the set's head says it is. */
-  title: string | undefined;
+  /** The subject the set's head says they share. */
+  subject: string | undefined;
 }
 
 /**
@@ -1105,6 +1188,8 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   const drafts = useAtomValue(cardDraftsAtom);
   const [isOpened, setIsOpened] = useState(false);
   const words = useRef(new Map<number, MessageDraft>());
+  const accountPicks = useRef(new Map<number, (account: string) => void>());
+  const [pickedAccount, setPickedAccount] = useState<string>();
   const cardRef = useRef<HTMLDivElement>(null);
   const blanks = useBlankStop(cardRef);
   const [first] = messages;
@@ -1134,7 +1219,14 @@ function MessageSetCard({ set }: { set: MessageSet }) {
       ? subject
       : undefined;
   const heading = shared ?? title;
-  const mark = <MessageMark glyph={kind.icon} via={first.message.via} />;
+  const { from } = first.message;
+  // The first's stands for one that names none.
+  const sharedFrom = messages.every(
+    ({ message }) => (message.from ?? from) === from,
+  )
+    ? from
+    : undefined;
+  const mark = <MessageMark message={first.message} />;
   if (
     isRewritten &&
     !isOpened &&
@@ -1143,7 +1235,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   ) {
     return (
       <button
-        className="not-prose my-2 flex w-full min-w-0 items-center gap-2.5 chat-box px-3.5 py-2 text-left text-[13px] leading-5 text-muted-foreground first:mt-0 last:mb-0 hover:text-foreground"
+        className="not-prose my-2 flex w-full min-w-0 items-center gap-2.5 chat-box px-4 py-2 text-left text-[13px] leading-5 text-muted-foreground first:mt-0 last:mb-0 hover:text-foreground"
         onClick={() => {
           setIsOpened(true);
         }}
@@ -1187,32 +1279,54 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   const outcome = isOneEach ? undefined : states[0]?.done;
   const offers = sends && left.length > 0 && together.length > 0;
   const next = left.length === 0 ? outcome?.next : undefined;
+  const isMail = first.message.kind === "email";
+  const account = sharedFrom !== undefined && (
+    <AccountName
+      account={pickedAccount ?? sharedFrom}
+      key="account"
+      accounts={first.message.accounts}
+      isPlain={!isMail}
+      onPick={
+        // One already done went from the account it says.
+        sends && !isArriving && !isBusy && !states.some(({ done }) => done)
+          ? (picked) => {
+              for (const pick of accountPicks.current.values()) {
+                pick(picked);
+              }
+            }
+          : undefined
+      }
+    />
+  );
   return (
     <ChatBox
-      className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
+      className="not-prose my-2 px-0 py-0 text-card-foreground first:mt-0 last:mb-0"
       isWide
       ref={cardRef}
     >
-      <ChatBoxHead
-        className="px-2.75 pb-1"
-        icon={mark}
-        title={
-          <span className="block text-[13px] font-normal wrap-break-word text-muted-foreground">
-            {messages.length > 1 &&
-              (shared !== undefined || heading === undefined) &&
-              `${name} `}
-            {heading !== undefined && (
-              <span className="font-medium text-foreground">{heading}</span>
-            )}
-            {!isOneEach && first.message.to && (
-              <>
-                {" to "}
-                <Recipient to={first.message.to} />
-              </>
-            )}
-          </span>
-        }
-      />
+      {isMail && (account || shared !== undefined) ? (
+        <div className="px-4 pt-1">
+          {account && <MailRow label="From">{account}</MailRow>}
+          {shared !== undefined && (
+            <MailRow label="Subject">
+              <span className="font-semibold" dir="auto">
+                {shared}
+              </span>
+            </MailRow>
+          )}
+        </div>
+      ) : (
+        <LineHead
+          details={[
+            !isOneEach && first.message.to && (
+              <NamesAndAddresses copies key="to" text={first.message.to} />
+            ),
+            account,
+          ]}
+          icon={mark}
+          title={heading ?? name}
+        />
+      )}
       {states.map(({ fence, isArriving: isStreaming, message }, index) => (
         <MessageCard
           edit={
@@ -1223,13 +1337,22 @@ function MessageSetCard({ set }: { set: MessageSet }) {
           isStreaming={isStreaming}
           joined={{
             fence,
+            from: sharedFrom,
             isLast: index === states.length - 1,
             isOneEach,
-            onWords: (at, now) => {
+            onWords: (at, now, pickAccount) => {
               words.current.set(at, now);
+              if (pickAccount) {
+                accountPicks.current.set(at, pickAccount);
+              } else {
+                accountPicks.current.delete(at);
+              }
+              if (at === first.fence) {
+                setPickedAccount(now.from);
+              }
             },
             place: index + 1,
-            title: heading,
+            subject: shared,
           }}
           key={fence}
           message={message}
@@ -1238,9 +1361,8 @@ function MessageSetCard({ set }: { set: MessageSet }) {
       {!isArriving && (
         <ChatBoxActions
           className={cn(
-            "mt-0 ml-0 px-2.75 pt-1 pb-3",
-            isOneEach &&
-              "rounded-b-xl border-t border-border/60 bg-foreground/2.5 py-2.5",
+            "mt-0 ml-0 px-4 pb-3.5",
+            isOneEach ? "border-t border-border/60 pt-3" : "pt-1",
           )}
           start={
             left.length === 0 && outcome ? (
@@ -1324,13 +1446,23 @@ function wordsOf(message: MessageWords): MessageWords {
   return {
     body: message.body,
     ...(message.subject !== undefined && { subject: message.subject }),
+    ...(message.from !== undefined && { from: message.from }),
     ...(message.to !== undefined && { to: message.to }),
     ...(message.cc !== undefined && { cc: message.cc }),
     ...(message.bcc !== undefined && { bcc: message.bcc }),
   };
 }
 
-/** A message with other words and recipients, keeping what it is and where it goes. */
+/** Whether two versions of a card say the same to the same people, whichever account they go from. */
+function isSameButAccount(a: MessageWords, b: MessageWords): boolean {
+  return isSameMessage({ ...a, from: b.from }, b);
+}
+
+/**
+ * A message with other words and recipients, keeping what it is and where it
+ * goes. Its account is only ever changed for another, so words that name none,
+ * as from a build that did not read it, leave the one the message has.
+ */
 function withWords(message: MessageDraft, words: MessageWords): MessageDraft {
   const {
     bcc: _bcc,
@@ -1343,14 +1475,15 @@ function withWords(message: MessageDraft, words: MessageWords): MessageDraft {
   return { ...rest, ...wordsOf(words) };
 }
 
-/** Recipients as typed, trimmed, and gone where the field was left empty. */
+/** Recipients and the account as typed, trimmed, and gone where the field was left empty. */
 function trimmedRecipients(words: MessageWords): MessageWords {
-  const { bcc, cc, to, ...rest } = words;
+  const { bcc, cc, from, to, ...rest } = words;
   const trimmed = (value: string | undefined) => value?.trim() || undefined;
   return wordsOf({
     ...rest,
     bcc: trimmed(bcc),
     cc: trimmed(cc),
+    from: trimmed(from),
     to: trimmed(to),
   });
 }
@@ -1474,16 +1607,6 @@ function EditedMenu({
   );
 }
 
-/** A row of the card being edited, laid out as the subject's row is when read. */
-function EditRow({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <ChatBoxBody className="mt-2 flex items-baseline text-sm/5.5">
-      <span className="mr-1 shrink-0 text-muted-foreground">{label}</span>
-      {children}
-    </ChatBoxBody>
-  );
-}
-
 /**
  * One of the card's words made editable where it stands: the same type and
  * wrap as when read, on a faint ground that the padding extends past the
@@ -1496,6 +1619,7 @@ function InlineField({
   label,
   multiline = false,
   onChange,
+  placeholder,
   ref,
   value,
 }: {
@@ -1507,6 +1631,8 @@ function InlineField({
   label: string;
   multiline?: boolean;
   onChange: (value: string) => void;
+  /** What it is for, where nothing beside it says. */
+  placeholder?: string | undefined;
   ref?: Ref<HTMLTextAreaElement>;
   value: string;
 }) {
@@ -1527,6 +1653,7 @@ function InlineField({
         className,
       )}
       dir="auto"
+      placeholder={placeholder}
       onChange={(event) => {
         onChange(
           multiline
@@ -1580,6 +1707,7 @@ const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
           bcc: z.string().optional(),
           body: z.string(),
           cc: z.string().optional(),
+          from: z.string().optional(),
           subject: z.string().optional(),
           to: z.string().optional(),
         }),
@@ -1765,9 +1893,9 @@ function PromptActions({
   const getMessage = () => message;
   if (!part || !chatId || fence === undefined) {
     return (
-      <ChatBoxActions>
+      <CardButtons>
         <CopyWholeButton getMessage={getMessage} variant="brand" />
-      </ChatBoxActions>
+      </CardButtons>
     );
   }
   const sent = promptSentAt(part.metadata, fence);
@@ -1820,7 +1948,7 @@ function PromptActions({
   if (sent) {
     const at = new Date(sent.at);
     return (
-      <ChatBoxActions start={<SentAt at={at} />}>
+      <CardButtons start={<SentAt at={at} />}>
         <CopyWholeButton getMessage={getMessage} />
         <Button
           onClick={(event) => {
@@ -1832,11 +1960,11 @@ function PromptActions({
           <ChatCircleIcon />
           Open chat
         </Button>
-      </ChatBoxActions>
+      </CardButtons>
     );
   }
   return (
-    <ChatBoxActions>
+    <CardButtons>
       {editButton}
       <CopyWholeButton getMessage={getMessage} />
       <Button
@@ -1847,7 +1975,7 @@ function PromptActions({
       >
         Send
       </Button>
-    </ChatBoxActions>
+    </CardButtons>
   );
 }
 
@@ -1859,7 +1987,7 @@ function PromptActions({
 function DoneAs({ as, at }: { as: string; at: Date }) {
   return (
     <span
-      className="text-xs text-faint-foreground tabular-nums"
+      className="text-[13px] text-muted-foreground tabular-nums"
       title={formatAbsoluteTime(at)}
     >
       {/\d/.test(as) ? as : `${as} ${sentTime(at)}`}
@@ -1871,7 +1999,7 @@ function DoneAs({ as, at }: { as: string; at: Date }) {
 function SentAt({ at }: { at: Date }) {
   return (
     <span
-      className="text-xs text-faint-foreground tabular-nums"
+      className="text-[13px] text-muted-foreground tabular-nums"
       title={formatAbsoluteTime(at)}
     >
       Sent {sentTime(at)}
@@ -1881,20 +2009,21 @@ function SentAt({ at }: { at: Date }) {
 
 /**
  * What leads a card's head: the logo of the app the message goes to, where
- * the workspace or the directory has one by the name the agent wrote, or the
- * glyph of its kind.
+ * the workspace or the directory has the one the agent named (`appNamed`), or
+ * the glyph of its kind.
  */
-function MessageMark({ glyph, via }: { glyph: ReactNode; via?: string }) {
-  const apps = useAppsBySlug();
-  const name = via?.trim().toLowerCase();
-  const app = name
-    ? [...apps.values()].find((each) => each.name.toLowerCase() === name)
-    : undefined;
+function MessageMark({
+  message: { called, kind, via },
+}: {
+  message: MessageDraft;
+}) {
+  const app = appNamed(via ?? called, useAppsBySlug());
+  const glyph = messageKindOf(kind).icon;
   return app ? (
     // The words beside it say the app's name.
     <span aria-hidden className="contents">
       <AppIcon
-        className="size-4.5"
+        className="size-5"
         fallback={glyph}
         icon={app.icon}
         name={app.name}
@@ -1930,6 +2059,17 @@ function messageHead({ called, kind, via }: MessageDraft): string {
   return `${head.charAt(0).toUpperCase()}${head.slice(1)}`;
 }
 
+/** Where a message goes, beside the name of who it is for: "Slack", or what it is where that says more. */
+function placeOf(message: MessageDraft): string {
+  const { called, kind, via } = message;
+  const head = messageHead(message);
+  return via &&
+    ((kind === "chat" && !called) ||
+      head.toLowerCase() === `${via} message`.toLowerCase())
+    ? via
+    : head;
+}
+
 function pluralOf(name: string): string {
   return /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
 }
@@ -1941,89 +2081,6 @@ function sentTime(at: Date): string {
     return timeOfDay(at);
   }
   return dayOfYear(at, now);
-}
-
-/** An address that copies when clicked, saying so in its tooltip. */
-function CopyableAddress({ address }: { address: string }) {
-  const [open, setOpen] = useState(false);
-  const { active: copied, trigger } = useTimedFlag();
-  return (
-    // A press closes a tooltip, so it is held open while it says the copy
-    // happened.
-    <Tooltip onOpenChange={setOpen} open={open || copied}>
-      <TooltipTrigger asChild>
-        <button
-          className="text-left font-medium text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
-          data-slot="message-address"
-          onClick={() => {
-            void navigator.clipboard.writeText(address).then(trigger);
-          }}
-          type="button"
-        >
-          {address}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{copied ? "Copied" : "Copy address"}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * A part of the message with its own copy control, floated in the part's top
- * corner while hovered so the text keeps the card's full width.
- */
-function CopyablePart({
-  children,
-  label,
-  onCopy,
-}: {
-  children: ReactNode;
-  /** What the control copies, as its name: "Copy subject". */
-  label: string;
-  onCopy: () => Promise<void>;
-}) {
-  return (
-    <ChatBoxBody className="group/part relative mt-2">
-      {children}
-      <CopyButton
-        className="absolute top-0 right-0 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
-        iconSize={13}
-        label={label}
-        onCopy={onCopy}
-      />
-    </ChatBoxBody>
-  );
-}
-
-/**
- * Who the message is for, as written. A name or a team is only read, so only
- * an email address copies: it is the one part the user would paste somewhere.
- */
-function Recipient({
-  onFill,
-  to,
-}: {
-  onFill?: (to: string) => void;
-  to: string;
-}) {
-  if (to.match(ADDRESS) === null) {
-    return (
-      <span className="font-medium text-foreground">
-        <WithBlanks onFill={onFill} text={to} />
-      </span>
-    );
-  }
-  // A capturing split leaves every address at an odd index.
-  const parts = to.split(new RegExp(`(${ADDRESS.source})`));
-  return parts.map((part, index) =>
-    index % 2 === 1 ? (
-      <CopyableAddress address={part} key={index} />
-    ) : (
-      <span className="font-medium text-foreground" key={index}>
-        <WithBlanks text={part} />
-      </span>
-    ),
-  );
 }
 
 /**

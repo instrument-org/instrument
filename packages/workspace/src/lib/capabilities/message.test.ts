@@ -318,6 +318,23 @@ describe("the note on a pressed button", () => {
     `);
   });
 
+  it("names the account the card shows, in place of asking which", () => {
+    const note = messageActionModelNote({
+      action: "Send now",
+      messages: [
+        {
+          body: "Hi",
+          card,
+          from: "Work <sam@lakeside.example>",
+          kind: "email",
+          to: "Dana",
+        },
+      ],
+    });
+    expect(note).toContain("From: Work <sam@lakeside.example>\nTo: Dana");
+    expect(note).not.toContain("more than one address");
+  });
+
   it("sends the draft made before as it stands, and not the card's words again", () => {
     expect(
       messageActionModelNote({

@@ -94,6 +94,7 @@ function isSameDraft(a: MessageDraft, b: MessageDraft): boolean {
     a.body === b.body &&
     a.kind === b.kind &&
     a.subject === b.subject &&
+    a.from === b.from &&
     a.to === b.to &&
     a.cc === b.cc &&
     a.bcc === b.bcc &&

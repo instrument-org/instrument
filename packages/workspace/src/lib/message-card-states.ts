@@ -10,7 +10,10 @@ import { promptsSentOf } from "./prompt-card";
 
 type EditedMessage = SessionMessageDataPart.EditedMessage;
 type CardPlace = EditedMessage["card"];
-type CardWords = Pick<EditedMessage, "bcc" | "body" | "cc" | "subject" | "to">;
+type CardWords = Pick<
+  EditedMessage,
+  "bcc" | "body" | "cc" | "from" | "subject" | "to"
+>;
 
 /** Where a message card stands, once a button on it was pressed or it was marked done. */
 export interface MessageCardState {
@@ -284,8 +287,9 @@ export function messageCardStates({
     );
     const canceled = hearCancels({ parts, pressedNow });
     for (const { action, messages: pressed, part } of presses) {
-      for (const { card, ...words } of pressed) {
+      for (const { card, ...taken } of pressed) {
         const tracked = cardAt(card);
+        const words = withAccount(taken, writtenOn(card));
         tracked.press = { action, at: metadata.createdAt, id, part, words };
         tracked.told = words;
         tracked.words = words;
@@ -356,9 +360,10 @@ export function messageCardStates({
   function hearEdits(parts: Parts): ToldCardEdit[] {
     return parts.flatMap((part) =>
       part.type === "data-viewContext"
-        ? (part.data.editedMessages ?? []).flatMap((edited) => {
-            const tracked = cardAt(edited.card);
-            const written = writtenOn(edited.card);
+        ? (part.data.editedMessages ?? []).flatMap((each) => {
+            const tracked = cardAt(each.card);
+            const written = writtenOn(each.card);
+            const edited = withAccount(each, written);
             if (isSame(tracked.told ?? written, edited)) {
               return [];
             }
@@ -433,7 +438,7 @@ function wordsAsEdited(
   written: ReturnType<typeof messageAtFence>,
 ): EditedMessage | undefined {
   if (words) {
-    return { ...words, card };
+    return withAccount({ ...words, card }, written);
   }
   const kind = SessionMessageDataPart.EditedMessageSchema.shape.kind.safeParse(
     written?.kind,
@@ -444,10 +449,25 @@ function wordsAsEdited(
     : undefined;
 }
 
-function onlyWords({ bcc, body, cc, subject, to }: CardWords): CardWords {
+/**
+ * A card's words with the account the agent wrote where they name none: a
+ * card's account is only ever changed for another, so a press or an edit with
+ * none is from a build that did not read it.
+ */
+function withAccount<Words extends CardWords>(
+  words: Words,
+  written: { from?: string } | undefined,
+): Words {
+  return words.from === undefined && written?.from !== undefined
+    ? { ...words, from: written.from }
+    : words;
+}
+
+function onlyWords({ bcc, body, cc, from, subject, to }: CardWords): CardWords {
   return {
     body,
     ...(subject !== undefined && { subject }),
+    ...(from !== undefined && { from }),
     ...(to !== undefined && { to }),
     ...(cc !== undefined && { cc }),
     ...(bcc !== undefined && { bcc }),
@@ -460,6 +480,7 @@ function isSame(a: CardWords | undefined, b: CardWords): boolean {
     a !== undefined &&
     a.body === b.body &&
     a.subject === b.subject &&
+    a.from === b.from &&
     a.to === b.to &&
     a.cc === b.cc &&
     a.bcc === b.bcc

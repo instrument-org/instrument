@@ -119,7 +119,9 @@ const EXPECTED: Record<ReplyBlockName, (example: string) => number> = {
 const writtenSettings = (name: ReplyBlockName, example: string) => {
   if (name === "message") {
     const front = /^---\n([\s\S]*?)\n---/.exec(example)?.[1] ?? "";
-    return lines(front).map((line) => line.split(":")[0]?.trim() ?? "");
+    return lines(front)
+      .filter((line) => !line.startsWith("- "))
+      .map((line) => line.split(":")[0]?.trim() ?? "");
   }
   if (REPLY_BLOCKS[name].settings.length === 0) {
     return [];

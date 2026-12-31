@@ -109,10 +109,9 @@ test("a reply's message fence stands in its words as a card", async () => {
     .toBeVisible();
   await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
     "- paragraph: Here's a note for Marcy.
-    - text: Email to Marcy <
+    - text: To Marcy
     - button "marcy@example.com"
-    - text: ">"
-    - paragraph: Subject Dishwasher still broken
+    - text: Subject Dishwasher still broken
     - button "Copy subject"
     - paragraph: Hi Marcy, The dishwasher has been out for two weeks now. Could someone come by this week? Thanks, Casey
     - button "Copy body"
@@ -829,7 +828,7 @@ describe("an email card in a chat's own reply", () => {
   });
 
   test.each([
-    ["message: WhatsApp message\nvia: WhatsApp", "WhatsApp message"],
+    ["message: WhatsApp message\nvia: WhatsApp", "WhatsApp"],
     ["message: support reply\nvia: Zendesk", "Zendesk support reply"],
     ["message: post\nvia: X", "X post"],
   ])("%j heads the card %s", async (header, head) => {
@@ -846,7 +845,66 @@ describe("an email card in a chat's own reply", () => {
       </div>,
     );
 
-    await expect.element(screen.getByText(`${head} to Maya`)).toBeVisible();
+    await expect.element(screen.getByText("Maya")).toBeVisible();
+    await expect.element(screen.getByText(head)).toBeVisible();
+  });
+
+  test("another account is picked from the ones the agent listed, and goes with the press", async () => {
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage
+            chatId={chatId}
+            part={textPart(
+              EMAIL.replace(
+                "to: Marcy",
+                "from:\n- Work <casey@lakeside.example>\n- casey@example.com\nto: Marcy",
+              ),
+            )}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "From Work <casey@lakeside.example>",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "casey@example.com" }),
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "From casey@example.com" }))
+      .toBeVisible();
+    // The menu shows what was picked, so the card isn't also called edited.
+    expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Compose draft" }),
+    );
+    expect(value.press.mock.lastCall?.[0].messages[0]?.from).toBe(
+      "casey@example.com",
+    );
+  });
+
+  test("an edit from a build that read no account leaves the one the card names", async () => {
+    const part = textPart(
+      EMAIL.replace("to: Marcy", "from: casey@example.com\nto: Marcy"),
+    );
+    records.edit({
+      card: { fence: 0, partId: part.metadata.id },
+      words: { body: "Does Thursday work?", kind: "email" },
+    });
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage chatId={chatId} part={part} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+    await expect.element(screen.getByText("Does Thursday work?")).toBeVisible();
+    await expect.element(screen.getByText("casey@example.com")).toBeVisible();
   });
 
   test("with an empty list of buttons, it only copies", async () => {
@@ -1085,10 +1143,9 @@ describe("an email card in a chat's own reply", () => {
     await expect.element(screen.getByText("Sent Mar 5, 2024")).toBeVisible();
     await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
       "- paragraph: Here's a note for Marcy.
-      - text: Email to Marcy <
+      - text: To Marcy
       - button "marcy@example.com"
-      - text: ">"
-      - paragraph: Subject Dishwasher still broken
+      - text: Subject Dishwasher still broken
       - button "Copy subject"
       - paragraph: Hi Marcy, The dishwasher has been out for two weeks now. Could someone come by this week? Thanks, Casey
       - button "Copy body"
@@ -1430,6 +1487,44 @@ describe("messages written together", () => {
     await expect
       .element(screen.getByRole("button", { name: "Send now" }))
       .toBeDisabled();
+  });
+
+  test("the account a set goes from is picked once for them all, one that names none included", async () => {
+    const value = sends();
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage
+            chatId={chatId}
+            part={textPart(
+              EMAILS.replace(
+                "message: email",
+                "message: email\nfrom: [work@example.com, home@example.com]",
+              ),
+            )}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+    const taken = () =>
+      vi
+        .mocked(value.press)
+        .mock.lastCall?.[0].messages.map((message) => message.from);
+    const all = screen.getByRole("button", {
+      exact: true,
+      name: "Compose all",
+    });
+
+    await userEvent.click(all);
+    expect(taken()).toEqual(Array(3).fill("work@example.com"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "From work@example.com" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "home@example.com" }),
+    );
+    await userEvent.click(all);
+    expect(taken()).toEqual(Array(3).fill("home@example.com"));
   });
 
   test("one each: a row's button is for it alone, and all skips one already done", async () => {

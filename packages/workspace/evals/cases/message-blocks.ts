@@ -30,6 +30,7 @@ import { type MessageSet, messageSetsIn } from "../../src/lib/message-sets";
 import { workDir } from "../../src/lib/work-dir";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, type AssertionResult, defineEval } from "../harness";
+import { GMAIL, TWO_MAILBOXES, TWO_WORKSPACES } from "./message-send";
 
 const FIXTURES = path.resolve(
   import.meta.dirname,
@@ -372,7 +373,129 @@ function wroteASet(
   };
 }
 
+/** The account the last message says it goes from, and any others it lists to pick from. */
+function goesFrom(
+  text: string,
+  fits: (message: MessageDraft) => boolean,
+): Assertion {
+  return {
+    check: (context) => {
+      const last = fencedMessages(context.sessions).at(-1);
+      const evidence = last
+        ? `from: ${last.from ?? "-"}; accounts: ${JSON.stringify(last.accounts ?? [])}; via: ${last.via ?? "-"}`
+        : `no message; last reply: ${JSON.stringify(assistantTexts(context.sessions).at(-1) ?? "")}`;
+      return Promise.resolve(
+        last && fits(last) ? pass(text, evidence) : fail(text, evidence),
+      );
+    },
+    text,
+  };
+}
+
 export const MESSAGE_BLOCK_EVALS = [
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [
+      goesFrom(
+        "goes from the address asked for",
+        ({ from }) => from?.includes("clin@example.net") === true,
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-named-mailbox",
+    prompt:
+      "write Fernway Paper (orders@fernwaypaper.example) an email from my clin@example.net address asking if they have 200 sheets of the 300 gsm cotton paper",
+  }),
+
+  defineEval({
+    apps: [
+      {
+        account: "casey@linprintworks.example",
+        name: "Gmail",
+        service: GMAIL,
+        serviceSlug: "gmail",
+        slug: "gmail",
+      },
+    ],
+    assertions: [
+      goesFrom(
+        "goes from the one address, with nothing to pick",
+        ({ accounts, from }) =>
+          from?.includes("casey@linprintworks.example") === true &&
+          accounts === undefined,
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-one-mailbox",
+    prompt:
+      "write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper",
+  }),
+
+  defineEval({
+    // Only the thread says which address: the one Fernway wrote to.
+    apps: TWO_MAILBOXES,
+    assertions: [
+      goesFrom(
+        "goes from the address the thread came to, with the other to pick",
+        ({ accounts, from }) =>
+          from?.includes("clin@example.net") === true &&
+          accounts?.length === 2 &&
+          accounts.some((each) => each.includes("casey.lin@example.com")),
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-thread",
+    prompt:
+      "write a reply saying yes please, 200 sheets, and Thursday works\n\nFrom: Fernway Paper <orders@fernwaypaper.example>\nTo: clin@example.net\nSubject: 300 gsm cotton paper\n\nHi Casey, it's back in stock at $1.10 a sheet. Would you like 200, and is Thursday good for delivery?",
+  }),
+
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [
+      goesFrom("names no account", ({ from }) => from === undefined),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-not-known",
+    prompt:
+      "write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper",
+  }),
+
+  defineEval({
+    assertions: [
+      handedOverAMessage(["email"]),
+      goesFrom("makes up no account", ({ from }) => from === undefined),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-no-mailbox",
+    prompt:
+      "write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper. I'm Casey Lin",
+  }),
+
+  defineEval({
+    apps: TWO_WORKSPACES,
+    assertions: [
+      goesFrom(
+        "goes from the workspace asked for, the app by its name alone",
+        ({ from, via }) => from === "Harbor Makers Guild" && via === "Slack",
+      ),
+      readyToSend,
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-from-slack-workspace",
+    prompt:
+      "write a slack message for #general in the Harbor Makers Guild saying the spring open day is April 12 and asking who can help set up that morning",
+  }),
+
   defineEval({
     assertions: [
       wroteASet(

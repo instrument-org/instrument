@@ -61,7 +61,7 @@ export function messageCardKey({
 /** What of a message card the person can edit: its words and who it goes to. */
 export type MessageWords = Pick<
   MessageDraft,
-  "bcc" | "body" | "cc" | "subject" | "to"
+  "bcc" | "body" | "cc" | "from" | "subject" | "to"
 >;
 
 /** Whether two versions of a card would send the same thing. */
@@ -69,6 +69,7 @@ export function isSameMessage(a: MessageWords, b: MessageWords): boolean {
   return (
     a.body === b.body &&
     a.subject === b.subject &&
+    a.from === b.from &&
     a.to === b.to &&
     a.cc === b.cc &&
     a.bcc === b.bcc

@@ -121,6 +121,31 @@ export async function removeOutsideLink(id: string): Promise<void> {
   await (await whenOpen()).remove(id);
 }
 
+/** Puts back what the last clearing of the list took. */
+let undoClear: (() => Promise<void>) | undefined;
+
+/**
+ * Takes off the list what links opened from `since` on, or all of it. Nothing
+ * while links are not listed. Where they are and the list could not be opened
+ * it throws, so nobody is told the list was cleared.
+ */
+export async function clearOutsideLinks(since?: number): Promise<void> {
+  if (!store) {
+    if (listsOutsideLinks()) {
+      throw new Error("The list of links is not open");
+    }
+    return;
+  }
+  undoClear = await store.clear(since);
+}
+
+/** Puts back what the last clearing took, once. */
+export async function restoreOutsideLinks(): Promise<void> {
+  const undo = undoClear;
+  undoClear = undefined;
+  await undo?.();
+}
+
 /** Follows the files and folders the app renamed or moved to where `where` says each went. Nothing while the list is not open. */
 export async function moveOutsideLinks(
   where: (hostPath: string) => string,

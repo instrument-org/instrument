@@ -37,9 +37,11 @@ const stream = vi.hoisted(() => {
   };
 });
 const remove = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const clear = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const undoClear = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
 // The real client, but for the command stream, which the test feeds, and
-// taking a link off the list, which main would do.
+// taking links off the list, which main would do.
 vi.mock("@/client/rpc/client", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/client/rpc/client")>();
   const over = <T extends object>(target: T, key: string, value: unknown): T =>
@@ -56,7 +58,13 @@ vi.mock("@/client/rpc/client", async (importOriginal) => {
     rpcClient: over(
       over(client, "window", over(client.window, "events", events)),
       "outsideLinks",
-      over(client.outsideLinks, "remove", { call: remove }),
+      over(
+        over(over(client.outsideLinks, "remove", { call: remove }), "clear", {
+          call: clear,
+        }),
+        "undoClear",
+        { call: undoClear },
+      ),
     ),
   };
 });
@@ -180,6 +188,18 @@ it("opens a row in the tab's place, and takes one off the list from its menu", a
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove from Links" }).click();
   expect(remove).toHaveBeenCalledWith({ id: "link0" });
+});
+
+it("clears the list from the section's heading, which the toast undoes", async () => {
+  await windowWithLinks([PLAN]);
+  await openLink(fileHref(PLAN));
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  await page.getByText("Recent links").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Clear All Links" }).click();
+  expect(clear).toHaveBeenCalledOnce();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(undoClear).toHaveBeenCalledOnce();
 });
 
 it("draws the look and headings picked from the whole list's view menu, and finds by topic", async () => {

@@ -20,6 +20,10 @@ vi.mock("@/electron-main/browser-view/download-list", () => ({
 vi.mock("@/electron-main/browser-view/history-store", () => ({
   getHistoryStore: () => ({ clearFileOpens: vi.fn() }),
 }));
+const clearOutsideLinks = vi.hoisted(() => vi.fn());
+vi.mock("@/electron-main/outside-links/serve-outside-links", () => ({
+  clearOutsideLinks,
+}));
 vi.mock("electron", () => ({ app: {}, BrowserWindow: {}, dialog: {} }));
 vi.mock("@/electron-main/windows/calling-window", () => ({
   getCallingWindow: vi.fn(),
@@ -115,3 +119,12 @@ it.each([
     expect(ROWS.map(takes)).toEqual(taken);
   },
 );
+
+it("clears the list of links with what the person opened, and only then", async () => {
+  clearOutsideLinks.mockClear();
+  const boxes = { changes: true, requests: false, since: 5 };
+  await call(activity.clear, { ...boxes, opened: false }, options);
+  expect(clearOutsideLinks).not.toHaveBeenCalled();
+  await call(activity.clear, { ...boxes, opened: true }, options);
+  expect(clearOutsideLinks).toHaveBeenCalledWith(5);
+});

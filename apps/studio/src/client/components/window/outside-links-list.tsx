@@ -9,6 +9,8 @@ import { useTheme } from "@/client/components/theme-provider";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import {
@@ -44,7 +46,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, type ReactElement, useState } from "react";
 
 import { AddressMark } from "./app-chip";
 import { bookmarkClicks, type OpenAddress } from "./bookmark-menu";
@@ -319,6 +321,40 @@ function OutsideLinkRow({
   );
 }
 
+/** The menu a heading over links has, `children` being the heading: it empties the list, which the toast can undo. */
+export function LinksHeadingMenu({ children }: { children: ReactElement }) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onSelect={clearLinks}>
+          {OUTSIDE_LINKS_LABELS.clear}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+function clearLinks() {
+  rpcClient.outsideLinks.clear.call().then(
+    () => {
+      toast("Links cleared", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            rpcClient.outsideLinks.undoClear.call().catch((error: unknown) => {
+              toast.error("Couldn’t restore your links", { cause: error });
+            });
+          },
+        },
+      });
+    },
+    (error: unknown) => {
+      toast.error("Couldn’t clear your links", { cause: error });
+    },
+  );
+}
+
 /** Where a link with no topic is, in a word or two: a page's site, or the folder a file is in. */
 function placeLabel(url: string): string {
   const target = targetOfAddress(url);
@@ -462,14 +498,16 @@ export function AllOutsideLinks({
         >
           {(line) =>
             line.kind === "heading" ? (
-              <h3
-                className={cn(
-                  "flex h-6 shrink-0 items-center px-2 text-xs font-medium text-muted-foreground",
-                  !line.isFirst && "mt-2",
-                )}
-              >
-                <span className="truncate">{line.heading}</span>
-              </h3>
+              <LinksHeadingMenu>
+                <h3
+                  className={cn(
+                    "flex h-6 shrink-0 items-center px-2 text-xs font-medium text-muted-foreground",
+                    !line.isFirst && "mt-2",
+                  )}
+                >
+                  <span className="truncate">{line.heading}</span>
+                </h3>
+              </LinksHeadingMenu>
             ) : (
               row(line.link, { grouping, look })
             )

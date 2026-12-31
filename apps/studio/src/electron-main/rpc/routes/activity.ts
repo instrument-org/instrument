@@ -9,6 +9,7 @@ import {
   againOnNextRun,
   hostClient,
 } from "@/electron-main/lib/workspace-host-client";
+import { clearOutsideLinks } from "@/electron-main/outside-links/serve-outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { isListedAction, showOfAction, SHOWS } from "@/shared/history-show";
@@ -165,8 +166,8 @@ const summary = base
 /**
  * Clears from `since` (all time when absent) what the person picked. What
  * they opened is the action log's folders and chats, the history's file
- * opens, which takes the recent files, and the finished downloads on the
- * download list; what they changed is the rest of the action log, but for
+ * opens, which takes the recent files, the finished downloads on the
+ * download list, and the list of links from outside; what they changed is the rest of the action log, but for
  * the permission rows neither box takes. The AI
  * requests are this computer's alone, since another device's are its own to
  * write.
@@ -201,6 +202,7 @@ const clear = base
     if (opened) {
       getHistoryStore().clearFileOpens(input.since);
       clearDownloads(input.since);
+      await clearOutsideLinks(input.since);
     }
     if (input.requests) {
       await hostClient().internal.activity.clearOwnActivity({

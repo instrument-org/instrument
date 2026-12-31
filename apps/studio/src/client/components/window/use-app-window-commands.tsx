@@ -636,7 +636,7 @@ export function useAppWindowCommands({
         } else {
           browser?.pageInPlaceOf(up, href);
         }
-        groups.show(group, { at: [at?.id ?? up.id] });
+        groups.show(group);
       },
       openScreen: (href) => {
         const chat = chatOfHref(href);

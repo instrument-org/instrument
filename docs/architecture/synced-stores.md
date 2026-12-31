@@ -63,6 +63,8 @@ The `outsidelinks` store has the files, folders and pages that links from outsid
 
 A key per thing, `link/<hash of its address>`, whose value is its address, when a link last opened it (`at`), the topic its link named, and `hosted` for the copy of a page from instrument.page. The key comes from the address, so opening one again writes the same key, and the same file opened on two computers is one entry. For that the address is one every computer can read (`keptAddressOf`): `workspace:<path>` for what is in the Instrument folder, `home:<path>` for what is elsewhere in the home folder, and the address itself for anything else, such as a website or a file on another disk. Each computer puts its own folders in as it reads (`addressHere`). A move of the Instrument folder therefore rewrites nothing. A file or folder the app renames or moves is followed by writing it under its new key (`moveOutsideLinks`), only while the list is open. One moved outside the app stays listed, and opens the page of a file that isn't there.
 
+Clear All Links, on the right-click menu of the list's headings, empties it on every computer, and its toast's Undo puts back what it took (`clearOutsideLinks`, `restoreOutsideLinks`). Clear History's "Files and chats you opened" takes the ones a link last opened in the time picked. As with any key deleted from a synced store, the lines that named it stay in each device's file.
+
 A write keeps the fields of a value it does not know, and the order of the list is `at`, so a link opened again is first without any other key being written.
 
 ## Dismissals

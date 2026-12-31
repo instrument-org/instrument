@@ -9,6 +9,8 @@
 export const OUTSIDE_LINKS_LABELS = {
   /** The whole list, over it. */
   all: "All links",
+  /** The menu row that empties the list. */
+  clear: "Clear All Links",
   /** The tab group links open in. */
   group: "Links",
   /** The side panel's section of the newest. */

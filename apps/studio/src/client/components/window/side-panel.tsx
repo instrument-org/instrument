@@ -197,6 +197,7 @@ import {
 } from "./side-panel-order";
 import {
   AllOutsideLinks,
+  LinksHeadingMenu,
   useOutsideLinkRow,
   useOutsideLinks,
   useShownLinks,
@@ -1901,12 +1902,16 @@ function OutsideLinksSection({
   const row = useOutsideLinkRow({ group, now, open, openScreen });
   return (
     <>
-      <Heading
-        all={{ label: OUTSIDE_LINKS_LABELS.seeAll, onClick: onAll }}
-        fold={fold}
-      >
-        {OUTSIDE_LINKS_LABELS.recent}
-      </Heading>
+      <LinksHeadingMenu>
+        <div className="shrink-0 not-first:mt-2">
+          <Heading
+            all={{ label: OUTSIDE_LINKS_LABELS.seeAll, onClick: onAll }}
+            fold={fold}
+          >
+            {OUTSIDE_LINKS_LABELS.recent}
+          </Heading>
+        </div>
+      </LinksHeadingMenu>
       <FitRows>{shown.map((link) => row(link))}</FitRows>
     </>
   );

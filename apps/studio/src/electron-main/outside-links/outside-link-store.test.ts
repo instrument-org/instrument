@@ -165,3 +165,23 @@ it("keeps both of two files that traded names", async () => {
     Second: "file:///Users/sam/a.html",
   });
 });
+
+it("clears what was opened since a time, and puts it back but for one opened again", async () => {
+  let at = 0;
+  const { links } = await listOn(HERE, () => (at += 1000));
+  for (const name of ["a", "b", "c"]) {
+    await links.add([{ url: `https://example.com/${name}` }], "Bread");
+  }
+  const shown = () => links.list().map((link) => [link.url.slice(-1), link.at]);
+  const undo = await links.clear(2000);
+  expect(shown()).toEqual([["a", 1000]]);
+  await links.add([{ url: "https://example.com/b" }]);
+  await undo();
+  expect(shown()).toEqual([
+    ["b", 4000],
+    ["c", 3000],
+    ["a", 1000],
+  ]);
+  await links.clear();
+  expect(shown()).toEqual([]);
+});

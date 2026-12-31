@@ -98,6 +98,27 @@ export function createOutsideLinkStore({
           }),
         );
       }),
+    /**
+     * Takes off the list what links opened from `since` on, or all of it, and
+     * answers with what puts those back, but for one opened again meanwhile.
+     */
+    clear: (since?: number): Promise<() => Promise<void>> =>
+      store.exclusive(async () => {
+        const taken = [...store.entries(PREFIX)].filter(
+          ([, value]) =>
+            since === undefined ||
+            (LinkValueSchema.safeParse(value).data?.at ?? 0) >= since,
+        );
+        await store.apply(taken.map(([key]): SyncedOp => ({ key, t: "del" })));
+        return () =>
+          store.exclusive(async () => {
+            await store.apply(
+              taken.flatMap(([key, value]): SyncedOp[] =>
+                store.get(key) === undefined ? [{ key, t: "set", value }] : [],
+              ),
+            );
+          });
+      }),
     close: stop,
     /** Every one, newest first, at its address on this computer. */
     list: (): OutsideLinkItem[] =>

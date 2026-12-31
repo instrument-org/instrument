@@ -16,7 +16,8 @@
 #
 # What is checked is `git diff <target>...HEAD`, so a batch of branches is
 # checked as one change; `moved` checks the types and the given files' lint
-# and related tests. A failing test in a file the change does not touch runs
+# and related tests. Of the tests a change reaches, at most the
+# RELATED_TESTS_LIMIT nearest it run. A failing test in a file the change does not touch runs
 # once more, and then on the target, before it fails the landing, and is
 # logged as flaky either way.
 # Exits nonzero on the first failing check.
@@ -144,7 +145,8 @@ log_line() {
   echo "$(date +%FT%T) $*" >> "$dir/log"
 }
 
-# Runs `vitest related` in a package and, when it fails only in test files the
+# Runs `vitest related` on the given changed files in a package, or `vitest run`
+# on the given tests, and, when it fails only in test files the
 # change does not touch, runs those files once more on their own: other
 # sessions' timing tests fail under a landing's load, and a landing should not
 # stop on them. Each is logged as `flaky <file>` whether the second run passes
@@ -153,16 +155,16 @@ log_line() {
 # change broke them. A failed test file the change touches, a failure the
 # report names no file for, or one that passes on the target fails the
 # landing, and its last lines say which it was.
-vitest_related() {
-  local package=$1
-  shift
+vitest_in() {
+  local package=$1 command=$2
+  shift 2
   local report again status=0 asked=0 failed file untouched=() touched=false projects=()
   while [[ "${1:-}" == --project ]]; do
     projects+=("$1" "$2")
     shift 2
   done
   report=$(mktemp "${TMPDIR:-/tmp}/land-vitest.XXXXXX")
-  (cd "$package" && CI=true pnpm exec vitest related --run --passWithNoTests --maxWorkers=40% \
+  (cd "$package" && CI=true pnpm exec vitest "$command" --run --passWithNoTests --maxWorkers=40% \
     --reporter=default --reporter=json --outputFile.json="$report" ${projects[@]+"${projects[@]}"} "$@") || status=$?
   if ((status == 0)); then
     rm -f "$report"
@@ -247,14 +249,21 @@ fails_on_target() {
   ((status != 0))
 }
 
+# The most test files a landing runs, across the packages. What a change
+# reaches grows with the code: one import added to a file every test loads can
+# take it from a few hundred to all of them. CI runs every test after the push.
+RELATED_TESTS_LIMIT=250
+
 # The tests that import one of the given changed files, and the ones marked
 # `// land: every landing`, which read source as text and so are related to no
 # change, run in the package that owns them and in the projects its test:ci
 # runs (Studio's browser project is not). A changed file in another package is
 # handed over too, by its path from here, so the tests of the packages that
-# import it run.
+# import it run. Past RELATED_TESTS_LIMIT, the nearest by import distance run
+# (scripts/nearest-tests.ts), and all of them when that can't tell which.
 related_tests() {
-  local list=$1 package up files projects
+  local list=$1 package up files projects dir command runs
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/land-related.XXXXXX")
   for package in apps/studio packages/workspace packages/ai-gateway packages/shared scripts; do
     up=$(sed -E 's#[^/]+#..#g' <<< "$package")
     files=$({
@@ -263,12 +272,30 @@ related_tests() {
       grep -E '^packages/.*\.(ts|tsx)$' <<< "$list" | grep -v "^$package/" | sed "s#^#$up/#" || true
     } | sort -u)
     if [[ -n "$files" && -f "$package/vitest.config.ts" ]]; then
+      echo "$package"$'\t'"$(tr '\n' '\t' <<< "$files" | sed $'s/\t$//')" >> "$dir/changed"
+    fi
+  done
+  if [[ -f "$dir/changed" ]] &&
+    ! node scripts/nearest-tests.ts "$RELATED_TESTS_LIMIT" "$dir/nearest" < "$dir/changed"; then
+    echo "land: could not tell which tests are nearest the change; running every related one"
+    rm -f "$dir/nearest"
+  fi
+  command=related
+  runs=$(cat "$dir/changed" 2> /dev/null || true)
+  if [[ -s "$dir/nearest" ]]; then
+    command=run
+    runs=$(cat "$dir/nearest")
+  fi
+  rm -rf "$dir"
+  for package in apps/studio packages/workspace packages/ai-gateway packages/shared scripts; do
+    files=$(grep "^$package"$'\t' <<< "$runs" | cut -f2- | tr '\t' '\n' || true)
+    if [[ -n "$files" ]]; then
       projects=()
       if [[ "$package" == "apps/studio" ]]; then
         projects=(--project node --project dom)
       fi
       # shellcheck disable=SC2086
-      vitest_related "$package" ${projects[@]+"${projects[@]}"} $files
+      vitest_in "$package" "$command" ${projects[@]+"${projects[@]}"} $files
     fi
   done
 }

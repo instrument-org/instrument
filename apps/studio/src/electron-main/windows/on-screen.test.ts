@@ -13,10 +13,11 @@ vi.mock("electron", () => ({ default: {} }));
 
 function fakeWindow() {
   const calls: string[] = [];
-  let focus = () => {};
+  const heard = new Map<string, () => void>();
   return {
     calls,
-    focus: () => focus(),
+    focus: () => heard.get("focus")?.(),
+    restore: () => heard.get("restore")?.(),
     window: {
       isDestroyed: () => false,
       maximize: () => calls.push("maximize"),
@@ -24,7 +25,7 @@ function fakeWindow() {
       moveTop: () => calls.push("moveTop"),
       once: (event: string, listener: () => void) => {
         calls.push(`once ${event}`);
-        focus = listener;
+        heard.set(event, listener);
       },
       setAlwaysOnTop: (flag: boolean, level?: string, relative?: number) => {
         calls.push(
@@ -164,7 +165,7 @@ describe("putting a window on screen", () => {
   );
 
   it.each([
-    ["minimized", ["minimize"], false],
+    ["minimized", ["once restore", "minimize"], false],
     ["hidden", [], true],
   ] as const)(
     "brings a packaged build's window back %s after an automatic restart",
@@ -184,6 +185,15 @@ describe("putting a window on screen", () => {
       expect(later.calls).toEqual(["show"]);
     },
   );
+
+  it("maximizes a window brought back minimized as the person restores it", async () => {
+    const { comeBackAsLeft, putOnScreen } = await load({ dev: false });
+    comeBackAsLeft("minimized");
+    const { calls, restore, window } = fakeWindow();
+    putOnScreen(window, { maximized: true });
+    restore();
+    expect(calls).toEqual(["once restore", "minimize", "maximize"]);
+  });
 
   it("ignores the agent's variables in a packaged build", async () => {
     const { isDrivenInstance, putOnScreen } = await load({

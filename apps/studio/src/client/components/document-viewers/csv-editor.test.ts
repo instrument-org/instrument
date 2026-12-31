@@ -27,6 +27,7 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
+const onNotes = vi.fn();
 const onRefused = vi.fn();
 let session: ReturnType<typeof createCsvSession>;
 
@@ -38,7 +39,7 @@ function open(text: string) {
     hostPath: "/payments.csv",
     initial: { content: text, version: "0" },
     onChange: () => {},
-    onNotes: () => {},
+    onNotes,
     onRefused,
     onStatus: () => {},
     onUnsaveable: () => {},
@@ -65,6 +66,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await session.destroy();
+  onNotes.mockReset();
   onRefused.mockReset();
   vi.unstubAllGlobals();
 });
@@ -125,4 +127,82 @@ it("undoes the person's earlier edits after a quoted value and a new column", ()
     ["Ann", "10", ""],
   ]);
   expect(onRefused).not.toHaveBeenCalled();
+});
+
+// The cell was opened before the file changed, and its value comes after.
+it("sets a cell of an earlier table in its own row, or drops it when another row took its place", async () => {
+  open("item,price\nMilk,1\nTea,2\nCoffee,3\n");
+  const drawn = session.doc();
+  const setTea = (value: string) => {
+    onNotes.mockReset();
+    session.setCells(drawn, [{ column: 1, record: 2, value }]);
+  };
+
+  await writeFromOutside("item,price\nTea,2\nCoffee,3\nMilk,1\n");
+  setTea("5");
+  expect(session.doc().text).toBe("item,price\nTea,5\nCoffee,3\nMilk,1\n");
+
+  // The row is still there and says something else: written, with a note.
+  await writeFromOutside("item,price\nMilk,1\nGreen tea,2\nCoffee,3\n");
+  setTea("6");
+  expect(session.doc().text).toBe(
+    "item,price\nMilk,1\nGreen tea,6\nCoffee,3\n",
+  );
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ byPosition: 1, lost: 0 }),
+  );
+
+  const without = "item,price\nMilk,1\nCoffee,3\n";
+  await writeFromOutside(without);
+  setTea("7");
+  expect(session.doc().text).toBe(without);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ lost: 1 }),
+  );
+});
+
+it("sets a cell past the header's last column with nothing to report", () => {
+  open("Sales January\nitem,qty,price\nTea,3,5\n");
+  setCell(2, 2, "6");
+  expect(session.doc().text).toBe("Sales January\nitem,qty,price\nTea,3,6\n");
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith({
+    byPosition: 0,
+    keptYours: 0,
+    lost: 0,
+  });
+});
+
+it("sets a cell of an earlier table in its own row after a column was added and the rows sorted", async () => {
+  open("item,price\nMilk,1\nTea,2\nCoffee,3\n");
+  const drawn = session.doc();
+  await writeFromOutside("item,price,cat\nCoffee,3,x\nMilk,1,y\nTea,2,z\n");
+  session.setCells(drawn, [{ column: 1, record: 2, value: "9" }]);
+  expect(session.doc().text).toBe(
+    "item,price,cat\nCoffee,3,x\nMilk,1,y\nTea,9,z\n",
+  );
+
+  // Tea says something else too, so Milk in its place is all there is to go by.
+  const changed = "item,price,cat\nCoffee,3,x\nMilk,1,y\nTea,4,z\n";
+  await writeFromOutside(changed);
+  onNotes.mockReset();
+  session.setCells(drawn, [{ column: 1, record: 2, value: "9" }]);
+  expect(session.doc().text).toBe(changed);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ lost: 1 }),
+  );
+});
+
+// By the one column still shared, the row in its place reads the same.
+it("asks for a check when an earlier table's row can't be told from others", async () => {
+  open("item,state\nMilk,open\nTea,open\n");
+  const drawn = session.doc();
+  await writeFromOutside("product,state\nGreen tea,open\nOat milk,open\n");
+  onNotes.mockReset();
+  session.setCells(drawn, [{ column: 1, record: 2, value: "done" }]);
+  expect(session.doc().text).toBe(
+    "product,state\nGreen tea,open\nOat milk,done\n",
+  );
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ byPosition: 1 }),
+  );
 });

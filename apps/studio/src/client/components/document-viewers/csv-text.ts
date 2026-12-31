@@ -3,7 +3,7 @@
 // line endings, a byte-order mark and a trailing newline all stay as the file
 // had them, because nothing here ever serializes a table back out.
 import Papa from "papaparse";
-import { group } from "radashi";
+import { group, isEqual } from "radashi";
 
 const QUOTE = 34; // "
 const CR = 13;
@@ -106,8 +106,9 @@ export function applyEdit(
           continue;
         }
         let column = cell.column;
-        if (header[column] !== cell.header) {
-          const named = header.indexOf(cell.header);
+        // A column past the end of the header has no name to find it by.
+        if ((header[column] ?? "") !== cell.header) {
+          const named = cell.header === "" ? -1 : header.indexOf(cell.header);
           if (named !== -1) {
             column = named;
           }
@@ -480,6 +481,91 @@ export function parseCsv(text: string, delimiter: string): CsvDocument {
 export function recordKey(doc: CsvDocument, record: number) {
   const { end, start } = recordSpan(doc, record);
   return doc.text.slice(start, end);
+}
+
+/**
+ * Each of `records` in `before` as a row of `after` to edit: found by its text,
+ * or by what it says in the columns both versions have. Null when it can't be
+ * told from another row, or another of `before`'s rows stands in its place,
+ * where an edit found by position would be made to the wrong row.
+ */
+export function findRows(
+  before: CsvDocument,
+  after: CsvDocument,
+  records: number[],
+): ReadonlyMap<number, null | RecordRef> {
+  const refs = new Map<number, null | RecordRef>();
+  let shared: null | ReturnType<typeof sharedRows> = null;
+  for (const record of records) {
+    const ref = { key: recordKey(before, record), record };
+    if (
+      before === after ||
+      record === before.headerRecord ||
+      locate(after, ref)?.exact
+    ) {
+      refs.set(record, ref);
+      continue;
+    }
+    shared ??= sharedRows(before, after);
+    const said = shared.before.get(record) ?? "";
+    const standing = shared.after.get(record);
+    const matches = shared.recordsAfter[said] ?? [];
+    const [match] = matches;
+    if (
+      match !== undefined &&
+      matches.length === 1 &&
+      shared.recordsBefore[said]?.length === 1
+    ) {
+      refs.set(record, { key: recordKey(after, match), record: match });
+    } else if (standing === said) {
+      refs.set(record, ref);
+    } else {
+      const isAnother =
+        standing !== undefined && shared.recordsBefore[standing] !== undefined;
+      refs.set(record, match !== undefined || isAnother ? null : ref);
+    }
+  }
+  return refs;
+}
+
+/** What each row of two versions says in the columns both have, by record and back. */
+function sharedRows(before: CsvDocument, after: CsvDocument) {
+  const namesBefore = before.values[before.headerRecord] ?? [];
+  const namesAfter = after.values[after.headerRecord] ?? [];
+  const isSameHeader = isEqual(namesBefore, namesAfter);
+  const pairs: { from: number; to: number }[] = [];
+  for (let from = 0; from < widthOf(before); from += 1) {
+    const name = namesBefore[from] ?? "";
+    const to = isSameHeader ? from : namesAfter.indexOf(name);
+    const isNamed =
+      name !== "" &&
+      to !== -1 &&
+      namesBefore.indexOf(name) === namesBefore.lastIndexOf(name) &&
+      to === namesAfter.lastIndexOf(name);
+    if (isSameHeader || isNamed) {
+      pairs.push({ from, to });
+    }
+  }
+  const read = (doc: CsvDocument, side: "from" | "to") => {
+    // With no column in both there is nothing to compare rows by.
+    const records = pairs.length > 0 ? doc.rowRecords : [];
+    const said = new Map(
+      records.map((record) => [
+        record,
+        JSON.stringify(
+          pairs.map((pair) => doc.values[record]?.[pair[side]] ?? ""),
+        ),
+      ]),
+    );
+    return { records: group(records, (r) => said.get(r) ?? ""), said };
+  };
+  const [from, to] = [read(before, "from"), read(after, "to")];
+  return {
+    after: to.said,
+    before: from.said,
+    recordsAfter: to.records,
+    recordsBefore: from.records,
+  };
 }
 
 /**

@@ -137,6 +137,8 @@ interface CellPosition {
 /** A cell open for typing, by its place on screen; row -1 is the header. */
 interface EditingCell extends CellPosition {
   draft: string;
+  /** The table when the cell opened, which stays on screen until it closes. */
+  table: { columns: GridColumn[]; edit: GridEditing; rows: CellValue[][] };
 }
 
 /**
@@ -159,13 +161,13 @@ interface EditingCell extends CellPosition {
  * without it a forty-column export costs more per frame than a long one does.
  */
 export function DataGrid({
-  columns,
-  editing: edit,
+  columns: latestColumns,
+  editing: latestEdit,
   marks,
   note,
   onAsk,
   revealRef,
-  rows,
+  rows: latestRows,
   title,
 }: {
   columns: GridColumn[];
@@ -198,6 +200,13 @@ export function DataGrid({
     focus: CellPosition;
   }>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
+  // A file written from elsewhere while a cell is open can move its row, so
+  // the table under an open cell waits, and what was typed goes to the row it
+  // was typed in.
+  const { columns, edit, rows } =
+    editing && latestEdit
+      ? editing.table
+      : { columns: latestColumns, edit: latestEdit, rows: latestRows };
   // Whether a pointer is building a selection, so the Comment button waits for
   // the drag to finish rather than chasing it.
   const [dragging, setDragging] = useState(false);
@@ -424,7 +433,11 @@ export function DataGrid({
       return;
     }
     scrollToCell(position);
-    setEditing({ ...position, draft: typed ?? valueAt(position) });
+    setEditing({
+      ...position,
+      draft: typed ?? valueAt(position),
+      table: { columns, edit, rows },
+    });
   };
 
   /**

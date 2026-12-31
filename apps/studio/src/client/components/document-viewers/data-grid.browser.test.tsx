@@ -1,6 +1,6 @@
 import { letGo, moveBy, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import "../../styles/globals.css";
@@ -142,4 +142,50 @@ it("types after a line break in a cell where the break is", async () => {
   // The next key, before another frame, as a dictation or an agent types it.
   document.execCommand("insertText", false, "X");
   await expect.poll(() => cell.value).toBe("ap\nXple");
+});
+
+it("writes an open cell to the row it was opened in when the table changes under it", async () => {
+  const nothing = () => {
+    // Only cell changes matter here.
+  };
+  const onChange = vi.fn();
+  // Each table names itself in the changes made to it, as the file's does.
+  const gridOf = (table: string, tableRows: CellValue[][]) => (
+    <div className="flex h-96 w-[48rem] flex-col">
+      <DataGrid
+        columns={columns}
+        editing={{
+          flashed: new Set(),
+          onAddColumn: nothing,
+          onChange: (changes) => {
+            onChange(table, changes);
+          },
+          onDeleteRows: nothing,
+          onInsertRow: nothing,
+          onRedo: nothing,
+          onRenameColumn: nothing,
+          onUndo: nothing,
+        }}
+        rows={tableRows}
+      />
+    </div>
+  );
+  const screen = await renderInBrowser(gridOf("opened", rows));
+  await userEvent.dblClick(page.getByText("apple"));
+  await userEvent.fill(page.getByLabelText("Cell"), "plum");
+  await screen.rerender(gridOf("written", [["new", "1"], ...rows]));
+  await userEvent.keyboard("{Enter}");
+
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("opened", [
+    { column: 0, row: 1, value: "plum" },
+  ]);
+  await expect.poll(() => columnText(0)[0]).toBe("new");
+
+  // Opened and left as it was, over a cell someone else changed meanwhile.
+  onChange.mockReset();
+  await userEvent.dblClick(page.getByText("fig"));
+  await screen.rerender(gridOf("written again", [["date", "9"]]));
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => columnText(0)).toEqual(["date"]);
+  expect(onChange).not.toHaveBeenCalled();
 });

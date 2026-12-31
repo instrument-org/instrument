@@ -44,6 +44,7 @@ import {
   type CsvEdit,
   detectDelimiter,
   findEditedRows,
+  findRows,
   lastLineOf,
   lineOf,
   parseCsv,
@@ -257,9 +258,10 @@ export function createCsvSession(options: {
   };
 
   /** Makes one edit on the table as it stands, and saves it. */
-  const apply = (edit: CsvEdit) => {
-    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost: 0 };
+  const apply = (edit: CsvEdit, lost = 0) => {
+    const notes: ReplayNotes = { byPosition: 0, keptYours: 0, lost };
     const applied = applyEdit(local, edit, notes);
+    options.onNotes(notes);
     if (!applied || applied.text === local.text) {
       return null;
     }
@@ -288,20 +290,29 @@ export function createCsvSession(options: {
     changes: { column: number; record: number; value: string }[],
   ) => {
     const header = source.values[source.headerRecord] ?? [];
-    const cells = changes.flatMap(({ column, record, value }) =>
-      record < 0
+    const rows = findRows(
+      source,
+      local,
+      changes.map(({ record }) => record),
+    );
+    const cells = changes.flatMap(({ column, record, value }) => {
+      const ref = rows.get(record);
+      return record < 0 || !ref
         ? []
         : [
             {
               before: source.values[record]?.[column] ?? "",
               column,
               header: header[column] ?? "",
-              ref: { key: recordKey(source, record), record },
+              ref,
               value,
             },
-          ],
+          ];
+    });
+    const done = apply(
+      { cells, kind: "cells" },
+      changes.filter(({ record }) => rows.get(record) === null).length,
     );
-    const done = apply({ cells, kind: "cells" });
     if (done?.edit.kind === "cells") {
       undoStack.push(inverse(done.edit, done.after));
       if (undoStack.length > UNDO_DEPTH) {

@@ -41,7 +41,7 @@ export async function withRelativeTargets(bytes: Uint8Array) {
  * refer to (`A:A`, `1:1`) given an end, without which the engine calculates
  * them as errors. `withWholeReferences` reads a formula back as it was.
  */
-export async function withCalculableReferences(bytes: Uint8Array) {
+async function withCalculableReferences(bytes: Uint8Array) {
   return withParts(bytes, async (names, read) => {
     const parts = new Map<string, string>();
     for (const name of names) {

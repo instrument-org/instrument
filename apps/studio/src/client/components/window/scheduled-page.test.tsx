@@ -75,7 +75,8 @@ const IMAC = "dev_1MAC1MAC" as Schedule["runsOn"];
 const daily = {
   recurrenceRules: [{ frequency: "daily" as const }],
   start: "2026-01-01T08:00:00",
-  timeZone: "UTC",
+  // The computer's own zone, which the words leave out.
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 };
 const chat = (title: string, schedule: Partial<Schedule> = {}, rest = {}) => ({
   archived: false,
@@ -190,7 +191,7 @@ it("names no computer while this is the only one", async () => {
   state.chats = [chat("Flour prices"), chat("Holiday hours", { paused: true })];
   await show();
   expect(linesIn("2 scheduled chats")).toEqual([
-    "Every day at 8:00 AM UTC",
+    "Every day at 8:00 AM",
     "Paused",
   ]);
 });
@@ -207,7 +208,7 @@ it("says a closed computer won't run its chats, and moves them all here at once"
   expect(linesIn("4 scheduled chats")).toEqual([
     "Instrument is closed on Nora’s iMac",
     "Instrument is closed on Nora’s iMac",
-    expect.stringMatching(/^Every day at 8:00 AM UTC on this /),
+    expect.stringMatching(/^Every day at 8:00 AM on this /),
     "Paused on Nora’s iMac",
   ]);
   await press(screen.getByRole("button", { name: "Move All 2 Here" }));

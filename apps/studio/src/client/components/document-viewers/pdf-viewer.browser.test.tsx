@@ -214,3 +214,28 @@ it("turns a page its PDF turns on its side", async () => {
   );
   expect([Math.round(turn.a), Math.round(turn.b)]).toEqual([0, 1]);
 });
+
+// The scroll that holds the view's middle is made on the next frame, so pages
+// resized any later than the press show another part of the document first.
+it("resizes the pages in the press that zooms them", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="long.pdf" url={pdfOf(4)} />
+    </div>,
+  );
+  const zoomIn = page.getByRole("button", { name: "Zoom In" });
+  await expect.element(zoomIn, { timeout: 10_000 }).toBeEnabled();
+  const sheet = await vi.waitFor(
+    () => {
+      const found = document.querySelector("[data-file-scroller] .bg-white");
+      if (!found) {
+        throw new Error("the document has not laid out yet");
+      }
+      return found;
+    },
+    { timeout: 10_000 },
+  );
+  const before = sheet.getBoundingClientRect().width;
+  zoomIn.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(sheet.getBoundingClientRect().width).toBeGreaterThan(before);
+});

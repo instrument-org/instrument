@@ -67,6 +67,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
 import { useAskSelection } from "./ask-selection-context";
@@ -610,6 +611,15 @@ function PdfDocumentView({
     });
   }, [scroll, search]);
 
+  // The plugin scrolls to hold the middle of the view on the next frame,
+  // whether or not React has resized the pages by then, and a frame with only
+  // one of the two shows another part of the document.
+  const zoomTo = (level: number | ZoomMode) => {
+    flushSync(() => {
+      zoom?.requestZoom(level);
+    });
+  };
+
   return (
     <>
       <ViewerToolbar>
@@ -635,11 +645,9 @@ function PdfDocumentView({
           // though fit is the mode PDFs open in.
           isFit={zoomState.zoomLevel === ZoomMode.FitWidth}
           onFit={() => {
-            zoom?.requestZoom(ZoomMode.FitWidth);
+            zoomTo(ZoomMode.FitWidth);
           }}
-          onZoomChange={(level) => {
-            zoom?.requestZoom(level);
-          }}
+          onZoomChange={zoomTo}
           zoom={zoomState.currentZoomLevel}
         />
         <ViewerFindControl

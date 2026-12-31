@@ -39,4 +39,9 @@ export function unsupportedFunctionsNote(
   return `! ${cells} ${cells === 1 ? "cell uses" : "cells use"} functions LibreOffice does not compute${functions.length > 0 ? ` (${functions.join(", ")})` : ""}; Excel computes them when the file opens. Their cached values are left empty.`;
 }
 
+/** The note after a CSV is converted, for columns of digits that are not numbers in the result. */
+export function textColumnsNote(columns: readonly string[]): string {
+  return `  stored as text, so no digits are lost: ${columns.join(", ")}`;
+}
+
 export const PAGES_NOTE = "  read the pages with the file tool to see them";

@@ -9,10 +9,12 @@ import {
   officeUnavailable,
   PAGES_NOTE,
   SOFFICE_COMMAND,
+  textColumnsNote,
   unsupportedFunctionsNote,
 } from "../../model-text/commands/office-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { filterShellOutput } from "../filter-shell-output";
+import { csvImport } from "../office/csv-import";
 import { ensureOffice, type OfficeInstall } from "../office/install";
 import { writeBack } from "../office/recalc";
 import { linkSoffice, runSoffice } from "../office/run";
@@ -559,7 +561,12 @@ class OfficeRun {
     // Each file's time before the call, so a file written over one of the
     // same name counts as written and one left as it was does not.
     const before = await this.modifiedTimes(outDir.spelled);
+    const csv =
+      file.extension === ".csv"
+        ? csvImport(await this.ctx.fs.readFileBuffer(file.spelled))
+        : undefined;
     const result = await this.soffice(install, [
+      ...(csv ? [`--infilter=${csv.filter}`] : []),
       "--convert-to",
       to === "csv" ? CSV_EVERY_SHEET : to,
       "--outdir",
@@ -581,6 +588,9 @@ class OfficeRun {
       this.out.lines.push(
         `✓ ${this.display(nodePath.posix.join(outDir.spelled, name))}`,
       );
+    }
+    if (csv && csv.textColumns.length > 0) {
+      this.out.lines.push(textColumnsNote(csv.textColumns));
     }
   }
 

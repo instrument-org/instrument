@@ -19,9 +19,10 @@ grep -Eq -- "$commit" <<< "$(field command)" || exit 0
 
 # A commit in another repository follows that repository's rules. The folder is
 # the last cd or git -C before the commit, else the session's; one that can't be
-# read, such as a shell variable, counts as this repository.
+# read, such as a shell variable, counts as this repository. -I keeps Python from
+# loading a module, such as a json.py, out of the folder the session is in.
 here=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
-there=$(python3 -c '
+there=$(python3 -I -c '
 import json, os, re, subprocess, sys
 data = json.load(sys.stdin)
 command = data["tool_input"]["command"]
@@ -52,7 +53,7 @@ grep -Eq "\"skill\":\"([^\"]*:)?instrument-commit-message\"|\"file_path\":\"[^\"
 
 skill="$(dirname "${BASH_SOURCE[0]}")/../../.agents/skills/instrument-commit-message/SKILL.md"
 reason="Check this commit message against the rules below, then commit again; git log has older subjects that break them, so do not copy those. Later commits in this session go through. $marker:"
-python3 - "$reason" "$skill" << 'PY' || exit 0
+python3 -I - "$reason" "$skill" << 'PY' || exit 0
 import json, sys
 reason, skill = sys.argv[1], sys.argv[2]
 text = open(skill).read()

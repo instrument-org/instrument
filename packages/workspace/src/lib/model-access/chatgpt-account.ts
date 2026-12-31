@@ -5,6 +5,7 @@ import {
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
   type PlanSignInOpensIn,
   type SignInOutcome,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import {
   createHash,
@@ -163,10 +164,19 @@ export interface ChatGPTAccountsStatus {
  * How a sign-in ended, and the account it landed on when it signed in. A
  * sign-in that went wrong rejects instead, with what went wrong.
  */
-export interface ChatGPTSignInResult {
-  account?: ChatGPTAccountStatus;
-  outcome: Exclude<SignInOutcome, "expired" | "failed" | "sign-up-refused">;
-}
+export type ChatGPTSignInResult =
+  | {
+      account?: ChatGPTAccountStatus;
+      outcome: Exclude<
+        SignInOutcome,
+        "expired" | "failed" | "sign-up-refused" | "wrong-account"
+      >;
+    }
+  | {
+      account?: undefined;
+      outcome: "wrong-account";
+      wrongAccount: WrongAccount;
+    };
 
 /**
  * A provider config for each account that may use its plan. The token in each
@@ -703,9 +713,18 @@ async function runSignIn({
     setup,
   });
   if (target && claims.sub !== target.subject) {
-    throw new Error(
-      `Signed in to a different ChatGPT account than ${target.email ?? "this one"}. Add it as another account instead.`,
-    );
+    const all = registrations();
+    const here = all.find((candidate) => candidate.subject === claims.sub);
+    return {
+      outcome: "wrong-account",
+      wrongAccount: {
+        asked: labelFor(target, all),
+        kind: "different-account",
+        signedIn: here
+          ? labelFor(here, all)
+          : (claims.email ?? CHATGPT_ACCOUNT_PROVIDER_CONFIG.displayName),
+      },
+    };
   }
 
   // A registration OpenAI handed back again, for an account this host already

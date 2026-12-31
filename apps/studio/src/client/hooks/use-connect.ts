@@ -228,6 +228,9 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
           { signal },
         );
       }
+      case "wrong-account": {
+        return { outcome: result.wrongAccount };
+      }
     }
   },
 });
@@ -268,9 +271,13 @@ const claudeConnect: ConnectRun<ClaudeInput> = connectRun({
       .catch((error: unknown) => ({
         account: undefined,
         error: error instanceof Error ? error.message : String(error),
+        wrongAccount: undefined,
       }));
     if (signedIn.error !== undefined) {
       return { outcome: { kind: "failed", message: signedIn.error } };
+    }
+    if (signedIn.wrongAccount) {
+      return { outcome: signedIn.wrongAccount };
     }
     if (signedIn.account?.kind === "not-a-plan") {
       // Signed in to an API key or a cloud provider rather than a plan.
@@ -303,6 +310,7 @@ export function useClaudeConnect(options?: FlowOptions) {
 
 type GrokInput =
   | (PlanInput & {
+      accountId?: string;
       chatId?: ChatId;
       forApp?: string;
       forVideo?: MediaSession;
@@ -311,7 +319,8 @@ type GrokInput =
 
 /**
  * Signing in with Grok through xAI's device code. xAI names the plan at
- * sign-in, so an account without a paid plan answers at once.
+ * sign-in, so an account without a paid plan answers at once. `accountId`
+ * signs in to that account again.
  * `forApp` is the app whose card row asked for the plan, which a sign-in
  * turned down on xAI's page turns down too, and `chatId` the chat whose card
  * it is on. `forVideo` is the session that goes on with its video once signed in.
@@ -327,6 +336,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
     const result = await rpcClient.workspace.grokAccount.signIn
       .call(
         {
+          accountId: input?.accountId,
           chatId: input?.chatId,
           forApp: input?.forApp,
           forVideo: input?.forVideo,
@@ -340,6 +350,9 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
       }));
     if (result.outcome === "failed") {
       return { outcome: { kind: "failed", message: result.error } };
+    }
+    if (result.outcome === "wrong-account") {
+      return { outcome: result.wrongAccount };
     }
     if (result.outcome !== "signed-in") {
       return { outcome: { kind: result.outcome } };

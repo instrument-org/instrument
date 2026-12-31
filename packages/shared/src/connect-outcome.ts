@@ -17,12 +17,21 @@ export type ConnectProvider = "chatgpt" | "claude" | "grok" | "instrument";
 export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
 
 /**
+ * A sign-in the browser finished as an account it was not for, so no account
+ * here changed.
+ */
+export type WrongAccount =
+  /** Signing in to `asked` again came back as `signedIn`. */
+  { asked: string; kind: "different-account"; signedIn: string };
+
+/**
  * How connecting a provider ended, sign-in and account check together, in
  * the one vocabulary every surface draws from: setup, the Add a provider
  * sheet, Settings and the notes above the reply box. Network trouble is not
  * an answer of its own; the window's network pill says it.
  */
 export type ConnectOutcome =
+  | WrongAccount
   /**
    * Given up in the app, or replaced by a newer attempt. `signedIn`: the
    * Instrument sign-in itself went through, and no plan came of the website.

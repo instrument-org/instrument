@@ -1,6 +1,7 @@
 import {
   type ConnectOutcome,
   type ConnectProvider,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import { type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
@@ -94,6 +95,14 @@ export function waitingPageCopy(
   }
 }
 
+/** What a sign-in the browser finished as the wrong account says, wherever it shows. */
+function wrongAccountCopy(outcome: WrongAccount, provider: ConnectProvider) {
+  return {
+    line: `You signed in to ${outcome.signedIn}. Sign in to ${outcome.asked} to keep using it here.`,
+    title: `That’s a different ${CONNECT_NAMES[provider]} account`,
+  };
+}
+
 /** A page's title and the line under it. */
 export function connectPageCopy(
   outcome: ConnectOutcome,
@@ -102,6 +111,10 @@ export function connectPageCopy(
 ): ConnectPageCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "different-account": {
+      const { line, title } = wrongAccountCopy(outcome, provider);
+      return { subtitle: line, title };
+    }
     case "canceled": {
       return undefined;
     }
@@ -179,6 +192,9 @@ export function connectLine(
 ): string | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "different-account": {
+      return wrongAccountCopy(outcome, provider).line;
+    }
     case "canceled":
     case "ready": {
       return undefined;
@@ -228,6 +244,15 @@ export function connectToast(
 ): ConnectToastCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "different-account": {
+      const { line, title } = wrongAccountCopy(outcome, provider);
+      return {
+        description: line,
+        isError: true,
+        retry: "Try again",
+        title,
+      };
+    }
     case "canceled": {
       return undefined;
     }

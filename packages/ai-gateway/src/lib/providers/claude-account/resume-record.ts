@@ -42,6 +42,9 @@ const ResumeRecordSchema = z.object({
 
 export type ResumeRecord = z.output<typeof ResumeRecordSchema>;
 
+/** The folders of a Claude Code config folder a session resumes from. */
+export const RESUME_FOLDERS = ["projects", "instrument-sessions"] as const;
+
 /**
  * The working folder every process runs in. Claude Code files a session's
  * transcript under it, so it has to stay the same for a resume to find one.

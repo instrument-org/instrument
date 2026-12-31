@@ -58,15 +58,13 @@ export function usePlanConnect() {
     const opensIn = where === "link" ? where : "external";
     setStartedIn((current) => ({ ...current, [provider]: opensIn }));
     const started =
-      provider === "chatgpt"
-        ? flows.chatgpt.start({ ...(accountId && { accountId }), opensIn })
-        : provider === "claude"
-          ? flows.claude.start({
-              ...(accountId && { accountId }),
-              ...(another === true && { another }),
-              opensIn,
-            })
-          : flows.grok.start({ opensIn });
+      provider === "claude"
+        ? flows.claude.start({
+            ...(accountId && { accountId }),
+            ...(another === true && { another }),
+            opensIn,
+          })
+        : flows[provider].start({ ...(accountId && { accountId }), opensIn });
     void started.then((result) => {
       if (result) {
         showConnectToast(result, provider, () => {

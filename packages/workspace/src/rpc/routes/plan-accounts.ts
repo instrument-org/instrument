@@ -151,7 +151,8 @@ export const grokAccount = {
   },
   /**
    * Signs in with a Grok account in the browser, through xAI's device code,
-   * adding it when it is new. Answers how it ended, with what went wrong when
+   * adding it when it is new; `accountId` is as ChatGPT's.
+   * Answers how it ended, with what went wrong when
    * it failed. A plan signed in is what X's search runs on, so X hears of it
    * (`grokPlanSignedInHere`); one turned down on xAI's page turns down the
    * plan row of the app that asked for it, if one did, and leaves that app's
@@ -161,6 +162,7 @@ export const grokAccount = {
   signIn: base
     .input(
       z.object({
+        accountId: z.string().optional(),
         /** The chat whose card the row is on. */
         chatId: ChatIdSchema.optional(),
         /** The app whose sign-in card row asked for the plan. */
@@ -175,7 +177,7 @@ export const grokAccount = {
     .handler(
       async ({
         context,
-        input: { chatId, forApp, forVideo, opensIn },
+        input: { accountId, chatId, forApp, forVideo, opensIn },
       }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
         const { apps, models } = context.services;
         try {
@@ -184,7 +186,11 @@ export const grokAccount = {
               plan: "grok",
             });
           }
-          const result = await signInWithGrok({ models, opensIn });
+          const result = await signInWithGrok({
+            accountId,
+            models,
+            opensIn,
+          });
           if (result.outcome === "signed-in" && result.account) {
             await forgetTurnedOff(result.account.id);
           }

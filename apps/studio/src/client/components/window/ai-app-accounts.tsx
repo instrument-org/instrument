@@ -389,7 +389,9 @@ function usePlan({
                   ? account.line
                   : // A sign-in that just ended says why; before that, where
                     // the account stands.
-                    ((account === single ? answer : undefined) ?? account.line)
+                    ((account === single || account.id === signIn.accountId
+                      ? answer
+                      : undefined) ?? account.line)
             }
             title={`${name} subscription`}
           />

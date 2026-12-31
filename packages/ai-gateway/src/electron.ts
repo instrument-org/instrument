@@ -25,6 +25,7 @@ export {
   claudeCodeEnvironment,
   setClaudeCodeSystemProxy,
 } from "./lib/providers/claude-account/environment";
+export { RESUME_FOLDERS } from "./lib/providers/claude-account/resume-record";
 export {
   CLAUDE_WEB_SEARCH_TOOL_NAME,
   ClaudeWebSearchResultSchema,

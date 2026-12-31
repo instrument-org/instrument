@@ -11,11 +11,17 @@ import { lostClaudeSignIn } from "@/electron-main/lib/lost-claude-sign-in";
 import { noteSignedOut, signedOutAccounts } from "@/electron-main/lib/notices";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
+import {
+  claudeAccountRecords,
+  forgetClaudeAccountRecord,
+  updateClaudeAccountRecord,
+} from "@/electron-main/stores/workspace/claude-accounts";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   type AIGatewayProviderConfig,
   claudeCodeEnvironment,
   fetchClaudeAccountUsage,
+  RESUME_FOLDERS,
   startClaudeCodeSignIn,
   UnusableCodeError,
 } from "@instrument-org/ai-gateway/electron";
@@ -25,6 +31,7 @@ import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
   type PlanSignInOpensIn,
   WORKSPACE_MACHINE_ENTRIES,
+  type WrongAccount,
 } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
@@ -52,6 +59,13 @@ const REPLACE_WAIT_MS = 30_000;
  */
 const FIRST_ACCOUNT_ID = CLAUDE_ACCOUNT_PROVIDER_CONFIG.id;
 
+/**
+ * What an account's folder has that lasts from one sign-in to the next: its
+ * chats' transcripts and its settings. Claude Code fills the rest in for
+ * whoever is signed in.
+ */
+const LASTING_ENTRIES: readonly string[] = [...RESUME_FOLDERS, "settings.json"];
+
 /** What `claude auth status` prints, read without touching any credential. */
 const AuthStatusSchema = z.object({
   authMethod: z.string().optional(),
@@ -73,11 +87,15 @@ type ClaudeCodeInstall =
 /** What our copy of Claude Code said of one account folder's sign-in. */
 type SignInReading =
   | {
+      /** Whose the sign-in was, for as long as Claude Code says once it has run out. */
+      email?: string | undefined;
       /** Signed in once, but the sign-in has run out and needs doing again. */
       expired?: boolean;
       kind: "signed-out";
       /** What the account was called while it was signed in, when known. */
       label?: string;
+      orgId?: string | undefined;
+      orgName?: string | undefined;
     }
   // Signed in, but to an API key or a cloud provider rather than a plan.
   | { authMethod: string; kind: "not-a-plan" }
@@ -88,6 +106,8 @@ type SignInReading =
       orgName: string | undefined;
       plan: string | undefined;
     };
+
+type SignedInReading = Extract<SignInReading, { kind: "signed-in" }>;
 
 /** One Claude account kept here, signed in or needing a sign-in again. */
 export type ClaudeAccount = SignInReading & {
@@ -138,6 +158,11 @@ let readings = new Map<string, SignInReading>();
  * keep their reading before it and are never reused for a new account.
  */
 let unreadable = new Set<string>();
+/**
+ * Accounts whose folder is signed in to as somebody else, by who that is.
+ * Each stays signed out, so nothing set to it runs on the other's plan.
+ */
+let signedInAsOther = new Map<string, SignedInReading>();
 let install: ClaudeCodeInstall | undefined;
 let lastRefresh = 0;
 /** Whether every account folder has been read, at the last read or one before it (`claudeAccountsRead`). */
@@ -146,8 +171,32 @@ let refreshing: Promise<ClaudeAccountStatus> | undefined;
 let finishing = false;
 /** The account the person is signing out of, so signed out is what they asked for. */
 let signingOut: string | undefined;
-/** The account folder the newest sign-in is for. */
-let signInTarget: string = FIRST_ACCOUNT_ID;
+
+/** One press of Sign in. */
+interface SignInAttempt {
+  /** The account it signs in to, or the id a new one gets. */
+  id: string;
+  /**
+   * For whichever account the browser signs in to. Its folder is left out of
+   * the accounts until the sign-in ends.
+   */
+  isNew: boolean;
+  isSettled: boolean;
+}
+
+/** The newest sign-in. */
+let attempt: SignInAttempt = {
+  id: FIRST_ACCOUNT_ID,
+  isNew: false,
+  isSettled: true,
+};
+/** What came of a sign-in: the account it ended on, or whose it was when it was not for them. */
+interface SettledSignIn {
+  accountId?: string;
+  wrongAccount?: WrongAccount;
+}
+/** Settles once the last sign-in to end has been read back and placed. */
+let settled: Promise<SettledSignIn> = Promise.resolve({});
 /** Where the newest sign-in's page opened: one outside the app brings the window forward as it lands. */
 let signInOpensIn: PlanSignInOpensIn = "external";
 
@@ -158,15 +207,16 @@ const signIn = createActor(
         running?.cancel();
       },
       ended: () => {
-        void refreshClaudeAccountStatus({ force: true }).then(() => {
+        settled = settleSignIn(attempt).then((result) => {
           finishing = false;
           announce();
-          if (
-            readings.get(signInTarget)?.kind === "signed-in" &&
-            signInOpensIn !== "app"
-          ) {
+          const isSignedIn =
+            result.accountId !== undefined &&
+            readings.get(result.accountId)?.kind === "signed-in";
+          if ((isSignedIn || result.wrongAccount) && signInOpensIn !== "app") {
             focusAppWindow();
           }
+          return result;
         });
       },
       // Forward at once, while the status is still being read back from
@@ -188,7 +238,7 @@ const signIn = createActor(
       ),
       restart: fromPromise(async ({ input, signal }) => {
         const replacement = await startClaudeCodeSignIn({
-          configDir: accountDir(signInTarget),
+          configDir: accountDir(attempt.id),
           executablePath: input.executablePath,
         }).catch((error: unknown) => {
           log.warn("Couldn't restart Claude sign-in", error);
@@ -230,6 +280,10 @@ function moreAccountsDir() {
  * changes which account their own Claude Code uses, and theirs never signs
  * this one out. Claude Code keeps each folder's sign-in apart, so each
  * account is a folder of its own.
+ *
+ * A folder is never moved or renamed: on macOS Claude Code keeps the sign-in
+ * in the keychain under a hash of the folder's path, so a moved one is signed
+ * out.
  */
 function accountDir(id: string) {
   return id === FIRST_ACCOUNT_ID
@@ -237,7 +291,7 @@ function accountDir(id: string) {
     : path.join(moreAccountsDir(), id);
 }
 
-/** The account folders on disk, the first account's first, then by when each was added. */
+/** The accounts with a folder on disk, the first account first, then by when each was added. */
 async function accountFolderIds(): Promise<string[]> {
   const [first, more] = await Promise.all([
     stat(accountDir(FIRST_ACCOUNT_ID)).then(
@@ -318,8 +372,15 @@ function labelFor(
   return position > 0 ? `${base} (${String(position + 1)})` : base;
 }
 
+/** Whether an id's folder is one a sign-in still under way is adding an account in. */
+function isJoining(id: string) {
+  return attempt.isNew && !attempt.isSettled && attempt.id === id;
+}
+
 function accounts(): ClaudeAccount[] {
-  const listed = [...readings].filter(([, reading]) => isAccount(reading));
+  const listed = [...readings].filter(
+    ([id, reading]) => !isJoining(id) && isAccount(reading),
+  );
   return listed.map(([id, reading]) => ({
     ...reading,
     id,
@@ -371,7 +432,7 @@ export function claudeAccountStatus(): ClaudeAccountStatus {
     install,
     signInLink: snapshot.context.signIn?.linkForAnotherDevice,
     signingIn,
-    signingInTo: signingIn ? signInTarget : undefined,
+    signingInTo: signingIn ? attempt.id : undefined,
   };
 }
 
@@ -432,6 +493,7 @@ export function refreshClaudeAccountStatus({
         );
         readings = next.readings;
         unreadable = next.unreadable;
+        signedInAsOther = next.signedInAsOther;
         noteSignedOut(
           CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
           accounts().flatMap((account) =>
@@ -522,6 +584,7 @@ async function readStatus(): Promise<{
   /** Whether there is an account folder, whatever its sign-in. */
   hasAccounts: boolean;
   readings: Map<string, SignInReading> | undefined;
+  signedInAsOther: Map<string, SignedInReading>;
   unreadable: Set<string>;
 }> {
   const installed = await installedCopy();
@@ -538,6 +601,9 @@ async function readStatus(): Promise<{
     executablePath: installed,
     hasAccounts: ids.length > 0,
     readings: read && new Map(read.map(({ id, reading }) => [id, reading])),
+    signedInAsOther: new Map(
+      read?.flatMap(({ id, other }) => (other ? [[id, other]] : [])),
+    ),
     unreadable: new Set(
       read?.filter(({ readable }) => !readable).map(({ id }) => id),
     ),
@@ -547,13 +613,18 @@ async function readStatus(): Promise<{
 /**
  * One account folder's sign-in. One that was signed in, or already noted as
  * signed out without the person asking, reads as expired until a sign-in or
- * the person's own sign-out (`lostClaudeSignIn`). A folder Claude Code
- * could not answer for keeps its last reading.
+ * the person's own sign-out (`lostClaudeSignIn`), and so does one signed in
+ * to as somebody else, who `other` then is. A folder Claude Code could not
+ * answer for keeps its last reading.
  */
 async function readAccount(
   installed: string,
   id: string,
-): Promise<{ readable: boolean; reading: SignInReading }> {
+): Promise<{
+  other?: SignedInReading;
+  readable: boolean;
+  reading: SignInReading;
+}> {
   const before = readings.get(id);
   let next: SignInReading;
   try {
@@ -563,6 +634,34 @@ async function readAccount(
     return { readable: false, reading: before ?? { kind: "signed-out" } };
   }
   const noted = signedOutAccounts().find((account) => account.id === id);
+  const known = claudeAccountRecords()[id];
+  const label =
+    (before?.kind === "signed-in"
+      ? before.email
+      : before?.kind === "signed-out"
+        ? before.label
+        : noted?.label) ?? known?.email;
+  if (
+    next.kind === "signed-in" &&
+    noted !== undefined &&
+    known !== undefined &&
+    isSameAccount(known, next) === false
+  ) {
+    return {
+      other: next,
+      readable: true,
+      reading: { expired: true, kind: "signed-out", ...(label && { label }) },
+    };
+  }
+  if (
+    next.kind !== "not-a-plan" &&
+    next.email !== undefined &&
+    (next.kind === "signed-in" || known === undefined) &&
+    !isJoining(id)
+  ) {
+    const { email, orgId, orgName } = next;
+    updateClaudeAccountRecord(id, { email, orgId, orgName });
+  }
   const lost = lostClaudeSignIn({
     before: before ?? { kind: "signed-out" },
     next,
@@ -572,16 +671,32 @@ async function readAccount(
   if (!lost || next.kind !== "signed-out") {
     return { readable: true, reading: next };
   }
-  const label =
-    before?.kind === "signed-in"
-      ? before.email
-      : before?.kind === "signed-out"
-        ? before.label
-        : noted?.label;
   return {
     readable: true,
-    reading: { ...next, expired: true, ...(label && { label }) },
+    reading: {
+      ...next,
+      expired: true,
+      ...((label ?? next.email) && { label: label ?? next.email }),
+    },
   };
+}
+
+/**
+ * Whether two readings are of one Claude account, or undefined when they
+ * don't say. The same address can be in two organizations, each a plan of its
+ * own, so the address alone never says they are.
+ */
+function isSameAccount(
+  a: { email?: string | undefined; orgId?: string | undefined },
+  b: { email?: string | undefined; orgId?: string | undefined },
+): boolean | undefined {
+  if (a.email && b.email && a.email.toLowerCase() !== b.email.toLowerCase()) {
+    return false;
+  }
+  if (!a.orgId || !b.orgId) {
+    return undefined;
+  }
+  return a.orgId === b.orgId ? (a.email && b.email ? true : undefined) : false;
 }
 
 async function readSignIn(
@@ -601,14 +716,17 @@ async function readSignIn(
   // The JSON still says signed in for a sign-in that has run out, until a
   // request tries to renew it; the text status says "Expired".
   const text = await statusOutput(installed, id, ["auth", "status", "--text"]);
-  if (/\bExpired\b/i.test(text)) {
-    return { expired: true, kind: "signed-out" };
-  }
-  return {
+  const whose = {
     email: parsed.email ?? undefined,
-    kind: "signed-in",
     orgId: parsed.orgId ?? undefined,
     orgName: parsed.orgName ?? undefined,
+  };
+  if (/\bExpired\b/i.test(text)) {
+    return { ...whose, expired: true, kind: "signed-out" };
+  }
+  return {
+    ...whose,
+    kind: "signed-in",
     plan: planName(text) ?? parsed.subscriptionType ?? undefined,
   };
 }
@@ -650,7 +768,8 @@ async function statusOutput(installed: string, id: string, args: string[]) {
 }
 
 /**
- * Sign in to Claude in the folder of account `id`: install our copy of
+ * Sign in to Claude in the folder of account `id`, or in a new one for
+ * whichever account the browser signs in to: install our copy of
  * Claude Code if it is not in yet, then start its own sign-in and open
  * Anthropic's page in the browser. The page returns to Claude Code, which
  * stores the sign-in itself; this only notices it finish and brings the app
@@ -677,10 +796,14 @@ async function openClaudeSignIn(
   const installed = current.executablePath;
   try {
     signIn.send({ type: "cancel" });
-    signInTarget = id ?? newAccountId();
-    await mkdir(accountDir(signInTarget), { recursive: true });
+    attempt = {
+      id: id ?? newAccountId(),
+      isNew: id === undefined,
+      isSettled: false,
+    };
+    await mkdir(accountDir(attempt.id), { recursive: true });
     const started = await startClaudeCodeSignIn({
-      configDir: accountDir(signInTarget),
+      configDir: accountDir(attempt.id),
       executablePath: installed,
     });
     signInOpensIn = opensIn;
@@ -697,6 +820,7 @@ async function openClaudeSignIn(
     return { error: undefined };
   } catch (error) {
     log.warn("Couldn't start Claude sign-in", error);
+    attempt.isSettled = true;
     return {
       error:
         "Claude Code couldn’t start its sign-in. Try again, or restart Instrument if it keeps happening.",
@@ -705,12 +829,100 @@ async function openClaudeSignIn(
 }
 
 /**
+ * Reads back a sign-in that ended. One to an account by name that came back
+ * as somebody else is signed out again.
+ */
+async function settleSignIn(ended: SignInAttempt): Promise<SettledSignIn> {
+  await refreshClaudeAccountStatus({ force: true });
+  // A newer sign-in may be in the same folder.
+  if (ended !== attempt) {
+    return {};
+  }
+  try {
+    const result = ended.isNew ? undefined : await turnAwayOther(ended.id);
+    if (result) {
+      await refreshClaudeAccountStatus({ force: true });
+    }
+    return result ?? { accountId: ended.id };
+  } finally {
+    ended.isSettled = true;
+  }
+}
+
+/**
+ * Signs `id`'s folder out of somebody else's account and clears what Claude
+ * Code kept of it there, or answers nothing where it is not in one. After a
+ * sign-out that failed the folder stays as it is, since what it says of whose
+ * the sign-in is keeps the account from being used.
+ */
+async function turnAwayOther(id: string): Promise<SettledSignIn | undefined> {
+  const other = signedInAsOther.get(id);
+  if (!other) {
+    return undefined;
+  }
+  const words = differentAccountLabels(id, other);
+  const dir = accountDir(id);
+  if (await logOut(dir)) {
+    await clearSignIn(dir);
+  }
+  return { wrongAccount: { ...words, kind: "different-account" } };
+}
+
+/** Removes what Claude Code wrote in a folder for whoever was signed in to it. */
+async function clearSignIn(dir: string) {
+  try {
+    const entries = await readdir(dir);
+    await Promise.all(
+      entries
+        .filter((name) => !LASTING_ENTRIES.includes(name))
+        .map((name) => removeDir(path.join(dir, name))),
+    );
+  } catch (error) {
+    log.warn("Couldn't clear a Claude account's folder", error);
+  }
+}
+
+/** What to call the account asked for and the one that came back, side by side. */
+function differentAccountLabels(id: string, other: SignedInReading) {
+  const listed = accounts();
+  const name = CLAUDE_ACCOUNT_PROVIDER_CONFIG.displayName;
+  const asked = listed.find((account) => account.id === id)?.label ?? name;
+  const signedIn =
+    listed.find(
+      (account) =>
+        account.kind === "signed-in" && isSameAccount(account, other) === true,
+    )?.label ??
+    other.email ??
+    name;
+  if (asked !== signedIn) {
+    return { asked, signedIn };
+  }
+  // One address in two organizations.
+  const known: SignInReading = {
+    email: other.email,
+    kind: "signed-in",
+    orgId: undefined,
+    orgName: claudeAccountRecords()[id]?.orgName,
+    plan: undefined,
+  };
+  const pair: [string, SignInReading][] = [
+    [id, known],
+    ["", other],
+  ];
+  return {
+    asked: labelFor(id, known, pair),
+    signedIn: labelFor("", other, pair),
+  };
+}
+
+/**
  * Sign in to Claude and wait for it to end: once the browser sign-in
  * finishes, is canceled or runs out, with the account read back from Claude
  * Code. `accountId` signs in to that account again, and `another` adds an
  * account; with neither, an account signed in already answers at once.
  * Answers why the sign-in could not start, if it could not, and the account
- * it ended on.
+ * it ended on, or `wrongAccount` when the browser came back as one it was
+ * not for.
  */
 export async function signInToClaude({
   accountId,
@@ -724,6 +936,7 @@ export async function signInToClaude({
   account: ClaudeAccount | undefined;
   error: string | undefined;
   status: ClaudeAccountStatus;
+  wrongAccount?: WrongAccount;
 }> {
   const before = await refreshClaudeAccountStatus({ force: true });
   const ready = before.accounts.find((account) =>
@@ -752,16 +965,21 @@ export async function signInToClaude({
       status,
     };
   }
-  const target = signInTarget;
   await waitFor(signIn, (snapshot) => snapshot.matches("idle"), {
     timeout: Infinity,
   });
-  const after = await refreshClaudeAccountStatus({ force: true });
-  const account = after.accounts.find((each) => each.id === target);
+  const { accountId: endedOn, wrongAccount } = await settled;
+  const after = claudeAccountStatus();
+  const account = after.accounts.find((each) => each.id === endedOn);
   if (account?.kind === "signed-in") {
     recordPersonAction({ did: "signed in", kind: "account", name: "Claude" });
   }
-  return { account, error: undefined, status: after };
+  return {
+    account,
+    error: undefined,
+    status: after,
+    ...(wrongAccount && { wrongAccount }),
+  };
 }
 
 /**
@@ -810,32 +1028,46 @@ export async function submitClaudeSignInCode(
  * Claude Code refused keeps the folder, whose sign-in may still be there.
  */
 export async function signOutOfClaude(id: string) {
-  const installed = await installedCopy();
   signingOut = id;
   try {
-    const signedOut =
-      installed === undefined ||
-      (await run(installed, ["auth", "logout"], {
-        env: cliEnv(id),
-        timeout: 15_000,
-      }).then(
-        () => true,
-        (error: unknown) => {
-          log.warn("Claude Code's sign-out failed", error);
-          return false;
-        },
-      ));
-    if (signedOut) {
-      await rm(accountDir(id), { force: true, recursive: true }).catch(
-        (error: unknown) => {
-          log.warn("Couldn't remove a Claude account's folder", error);
-        },
-      );
+    const isSignedOut = await logOut(accountDir(id));
+    if (isSignedOut) {
+      await removeDir(accountDir(id));
     }
-    return await refreshClaudeAccountStatus({ force: true });
+    const status = await refreshClaudeAccountStatus({ force: true });
+    // After the read, since one under way before it records whose it was.
+    if (isSignedOut) {
+      forgetClaudeAccountRecord(id);
+    }
+    return status;
   } finally {
     signingOut = undefined;
   }
+}
+
+/** Claude Code's own sign-out of the account signed in to in a folder. Answers whether it went through. */
+async function logOut(configDir: string): Promise<boolean> {
+  const installed = await installedCopy();
+  return (
+    installed === undefined ||
+    (await run(installed, ["auth", "logout"], {
+      env: claudeCodeEnvironment(configDir),
+      timeout: 15_000,
+    }).then(
+      () => true,
+      (error: unknown) => {
+        log.warn("Claude Code's sign-out failed", error);
+        return false;
+      },
+    ))
+  );
+}
+
+/** Removes an account's folder, or something in it. */
+async function removeDir(dir: string) {
+  await rm(dir, { force: true, recursive: true }).catch((error: unknown) => {
+    log.warn("Couldn't remove a Claude account's files", error);
+  });
 }
 
 /** Give up on a sign-in still waiting on the browser. */

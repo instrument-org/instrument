@@ -1189,6 +1189,12 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           ? d.body.slice(last.end)
           : "\n";
 
+      // A rule the file would start with, with a `---` line anywhere below it,
+      // reads as front matter, so it is written as the rule nothing else reads.
+      if (d.fm === "" && splitFrontMatter(text).ok) {
+        text = text.replace("---", "***");
+      }
+
       // Check: the spliced file must mean what the editor shows. Where it does
       // not, re-serialize the preserved neighbors of the first mismatch. The
       // analysis of the spliced text is kept: after the save it is the disk's.

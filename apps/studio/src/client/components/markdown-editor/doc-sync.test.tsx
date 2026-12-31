@@ -80,6 +80,27 @@ describe("splicedBody", () => {
     expect(save(disk, disk)).toBe(disk);
   });
 
+  it.each([
+    [
+      "the title above it is deleted",
+      "# Trip\n\n---\n\nPack light.\n\n---\n\nLeave at nine.\n",
+      "---\n\nPack light.\n\n---\n\nLeave at nine.\n",
+    ],
+    [
+      "a second divider is added below it",
+      "---\n\nPack light.\n\nLeave at nine.\n",
+      "---\n\nPack light.\n\n---\n\nLeave at nine.\n",
+    ],
+  ])(
+    "writes a divider the file starts with so it is not read as properties, when %s",
+    (_name, disk, edited) => {
+      const text = save(disk, edited);
+      expect(text).toBe("***\n\nPack light.\n\n---\n\nLeave at nine.\n");
+      const sync = createDocSync({ parse, serialize, view: () => view });
+      expect(sync.loadDisk(text, "2").fm).toBe("");
+    },
+  );
+
   it("keeps a list's untouched items byte for byte when one item changes", () => {
     expect(
       save(

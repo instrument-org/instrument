@@ -3,6 +3,7 @@ import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { PageFavicon } from "@/client/components/favicon";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
+import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-icons";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { cn } from "@/client/lib/utils";
 import {
@@ -101,7 +102,10 @@ export function appName(app: BuiltInApp): string {
 
 const CHAT_MARK_CLASS_NAME = "size-3.5 shrink-0 text-foreground/70";
 
-/** A built-in app's mark: the chat bubble for Chat, Files' folder, and each page's own. */
+/**
+ * A built-in app's mark: the chat bubble for Chat, Files' folder, each page's
+ * own, and for Memory and Skills the icon of their page in Settings.
+ */
 export function AppMark({
   app,
   className,
@@ -124,7 +128,13 @@ export function AppMark({
       </span>
     );
   }
-  const Icon = isScreenName(app) ? SCREEN_MARKS[app] : GenericAppIcon;
+  const Icon = isScreenName(app)
+    ? SCREEN_MARKS[app]
+    : app === "memory"
+      ? SETTINGS_TAB_ICONS.Memory
+      : app === "skills"
+        ? SETTINGS_TAB_ICONS.Skills
+        : GenericAppIcon;
   return (
     <Icon className={cn("size-3.5 shrink-0 text-foreground/70", className)} />
   );
@@ -273,7 +283,9 @@ export const FIELD_CHIP_PRESSED =
 /**
  * The mark an address wears wherever it is kept, the mark its tab wears: a
  * site's icon, a folder's or a file's mark, a chat's type icon,
- * and a built-in page's own; a place inside an app wears the app's mark.
+ * and a built-in page's own; a place inside an app wears the app's mark. A
+ * memory or a skill opens in a Settings tab, and wears the icon of its page
+ * there in place of the tab's gear.
  */
 export function AddressMark({
   address,
@@ -335,6 +347,9 @@ function appOfHref(href: string): BuiltInApp {
     case "memory": {
       return "memory";
     }
+    case "project": {
+      return "projects";
+    }
     case "skill": {
       return "skills";
     }
@@ -353,7 +368,6 @@ function appOfHref(href: string): BuiltInApp {
     case "extensions":
     case "group":
     case "help":
-    case "project":
     case "projects":
     case "scheduled":
     case "settings":

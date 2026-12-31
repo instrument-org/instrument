@@ -16,7 +16,7 @@ People who run Instrument on more than one computer ask for work that belongs on
 
 ## Feature flag
 
-One Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), kept per computer in its machine folder's `preferences.json`. It covers only the asking side: with it off a computer shows no picker and starts nothing on another computer. Every computer answers what another device asks of it whether its flag is on or off, so the flag is not an opt-in. Settings › Computers lists the computers either way once a second one uses the folder.
+One Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), kept per computer in its machine folder's `preferences.json`. It covers two things, both on the asking side: the message box's computer picker, and chats starting tasks on another computer (`task new --on`, `instrument computers` and its line to the agent, and what a computer's page says of the tasks and messages it takes). With it off a computer shows no picker and starts nothing on another computer. Every computer answers what another device asks of it whether its flag is on or off, so the flag is not an opt-in. Settings › Computers is there for everyone once a second computer uses the folder, and so is choosing where a [scheduled chat](../architecture/scheduled-chats.md) runs.
 
 ## What changes on disk
 

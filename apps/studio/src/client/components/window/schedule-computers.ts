@@ -84,18 +84,24 @@ export function useScheduleComputers(
   };
 }
 
-/** The computer a device is on, among `computers`: its own entry, or the one of another install there. */
+/** The computer a device is on, among `computers`. */
 function computerWith(
   computers: readonly WorkspaceDevice[],
   device: Schedule["runsOn"],
 ): WorkspaceDevice | undefined {
-  return computers.find(
-    (each) => each.device === device || each.installs.includes(device),
-  );
+  return computers.find((each) => runsOnComputer(each, device));
+}
+
+/** Whether a schedule that names `device` runs on a computer: its own device, or another install there. */
+export function runsOnComputer(
+  { device: own, installs }: WorkspaceDevice,
+  device: Schedule["runsOn"],
+): boolean {
+  return own === device || installs.includes(device);
 }
 
 /** Why a computer runs nothing now: a build that writes no status runs no schedules at all. */
-function awayOf({
+export function awayOf({
   isBehind,
   state,
 }: WorkspaceDevice): ScheduleComputer["away"] {

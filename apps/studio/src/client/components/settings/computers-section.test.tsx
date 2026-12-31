@@ -3,15 +3,21 @@ import { workspaceDevice } from "@/tests/workspace-device";
 import { listedApp } from "@/tests/listed-app";
 import { featuresAtom } from "@/client/atoms/features";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
+import { Temporal } from "temporal-polyfill";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../../tests/render";
+import { chatListOptions } from "../window/chat-list-query";
 import {
   ComputerPage,
+  ComputersSection,
   computerRowLine,
   type WorkspaceDevice,
 } from "./computers-section";
+
+// Electron's V8 has Temporal; the Node that runs the tests has none.
+if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
 
 const NOW = new Date(2026, 11, 20, 14, 0).getTime();
 const DAY = 24 * 60 * 60 * 1000;
@@ -114,11 +120,31 @@ function app(slug: string, name: string, status: App["status"]): App {
   }) as App;
 }
 
+/** A chat with a daily run at `hour`, UTC, on the laptop unless said otherwise. */
+const scheduled = (title: string, hour: string, over: object = {}) => ({
+  archived: false,
+  id: title,
+  schedule: {
+    name: title,
+    paused: false,
+    rule: {
+      recurrenceRules: [{ frequency: "daily" }],
+      start: `2026-01-01T${hour}:00:00`,
+      timeZone: "UTC",
+    },
+    runsOn: LAPTOP.device,
+    ...over,
+  },
+  title,
+});
+
 function showPage({
+  chats = [],
   computer,
   flag = true,
   running = [],
 }: {
+  chats?: object[];
   computer: WorkspaceDevice;
   flag?: boolean;
   running?: RPCOutput["workspace"]["devices"]["running"] extends AsyncIterable<
@@ -143,6 +169,7 @@ function showPage({
       chat_files: false,
       chat_times: false,
     });
+    queryClient.setQueryData(chatListOptions().queryKey, chats as never);
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {
       version: "3.1.8",
     } as never);
@@ -197,6 +224,36 @@ function row(title: string): HTMLElement {
   return found;
 }
 
+describe("the list of computers", () => {
+  it("opens another computer's page only where there is something on it", async () => {
+    const old = workspaceDevice({
+      device: "dev_0XDPC000",
+      name: "Old PC",
+      platform: "win32",
+      seenAt: NOW - 11 * DAY,
+    });
+    const { queryClient } = renderWithProviders(<ComputersSection />);
+    const seed = (chats: object[]) => {
+      act(() => {
+        queryClient.setQueryData(chatListOptions().queryKey, chats as never);
+        queryClient.setQueryData(
+          rpcClient.workspace.devices.live.experimental_liveOptions().queryKey,
+          [HERE, LAPTOP, old],
+        );
+      });
+    };
+    seed([]);
+    expect(await screen.findByText("Old PC")).toBeDefined();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual([expect.stringMatching(/^Laptop/)]);
+    seed([scheduled("Flour prices", "08", { runsOn: old.device })]);
+    expect(
+      await screen.findByRole("button", { name: /^Old PC/ }),
+    ).toBeDefined();
+  });
+});
+
 describe("a computer's page", () => {
   // The page reads the clock for "Since 9:46 AM", so pin it to the day the
   // fixtures are written for.
@@ -243,6 +300,44 @@ describe("a computer's page", () => {
         (name) => name.textContent,
       ),
     ).toEqual(["Notion", "Slack", "Linear", "HubSpot"]);
+  });
+
+  it("lists the scheduled chats it runs, soonest first and paused last, and says they wait while it is closed", async () => {
+    const chats = [
+      scheduled("Unpaid invoices", "09"),
+      scheduled("Flour prices", "08"),
+      scheduled("Holiday hours", "07", { paused: true }),
+      scheduled("Runs here", "08", { runsOn: HERE.device }),
+    ];
+    const closed = "These won’t run until Instrument is open on Laptop.";
+    const titles = () =>
+      within(
+        screen
+          .getByRole("heading", { name: /^Scheduled chats/ })
+          .closest("section")!,
+      )
+        .getAllByRole("button")
+        .map((each) => each.textContent);
+    showPage({ chats, computer: LAPTOP });
+    await screen.findByText("Notion");
+    expect(titles()).toEqual([
+      expect.stringMatching(/^Flour prices.* at /),
+      expect.stringMatching(/^Unpaid invoices.* at /),
+      "Holiday hoursPaused",
+    ]);
+    expect(screen.queryByText(closed)).toBeNull();
+    cleanup();
+
+    showPage({
+      chats,
+      computer: { ...LAPTOP, state: { ...LAPTOP.state!, state: "closed" } },
+    });
+    expect(await screen.findByText(closed)).toBeDefined();
+    cleanup();
+
+    showPage({ computer: LAPTOP });
+    await screen.findByText("Notion");
+    expect(screen.queryByText("Scheduled chats")).toBeNull();
   });
 
   it("offers Connect here only for an app connected there, on its setup here, and not connected here", async () => {

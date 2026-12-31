@@ -101,9 +101,9 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 
 ### Computers (`computers`)
 
-The computers using your Instrument folder, and whether each is awake.
+The computers using your Instrument folder, whether each is awake, and the scheduled chats each runs.
 
-The sidebar lists this page only when the Other Computers flag is on in developer mode and a second computer uses the Instrument folder, though a link opens it either way.
+The sidebar lists this page only when a second computer uses the Instrument folder, though a link opens it either way.
 
 ### About (`about`)
 

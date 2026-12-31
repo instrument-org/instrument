@@ -75,7 +75,8 @@ export const FEATURE_METADATA: Record<
     title: "Frame Profiler",
   },
   other_computers: {
-    description: "Let chats start tasks on your other computers.",
+    description:
+      "Choose which of your computers answers a message, and let chats start tasks on your other computers.",
     title: "Other Computers",
   },
   outside_links: {

@@ -53,6 +53,8 @@ describe("pageEffect", () => {
     },
     { args: ["find", "label", "Email", "fill", "a@b.c"], effect: "none" },
     { args: ["tab", "new", "https://example.com"], effect: "changes" },
+    { args: ["tab", "2"], effect: "changes" },
+    { args: ["tab", "close"], effect: "leaves" },
     { args: ["tab", "list"], effect: "none" },
     { args: ["dialog", "accept"], effect: "changes" },
     { args: ["fill", "@e2", "text"], effect: "none" },
@@ -122,10 +124,33 @@ describe("BrowserFollowUp", () => {
       steps: [{ args: ["click", "@e9"], exitCode: 1 }],
     },
     { name: "no change at all", steps: [{ args: ["get", "url"] }] },
+    {
+      name: "a tab close, a click before it included",
+      steps: [{ args: ["click", "@e1"] }, { args: ["tab", "close", "tab_a"] }],
+    },
   ])("attaches nothing after $name", async ({ steps }) => {
     const { followUp, read } = run(steps);
     expect(await followUp.take(signal)).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      after: "click",
+      name: "a click after a tab close",
+      steps: [{ args: ["tab", "close"] }, { args: ["click", "@e2"] }],
+    },
+    {
+      after: "open",
+      name: "a change before a tab close that failed",
+      steps: [
+        { args: ["open", "x.html"] },
+        { args: ["tab", "close", "tab_a"], exitCode: 1 },
+      ],
+    },
+  ])("snapshots after $name", async ({ after, steps }) => {
+    const { followUp } = run(steps);
+    expect((await followUp.take(signal))?.after).toBe(after);
   });
 
   it("names the last change, not the first", async () => {

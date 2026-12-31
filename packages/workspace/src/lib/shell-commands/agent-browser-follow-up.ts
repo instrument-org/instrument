@@ -515,8 +515,12 @@ const METADATA_GETS = new Set([
  * does. `reads` is anything that shows the model the page, after which a
  * snapshot would repeat what it is reading. `get url` and `get title` are not
  * reads of that kind: a model checks them after a click and then snapshots.
+ * `leaves` is closing a tab: the page that comes up in its place is not one
+ * the command opened or acted on.
  */
-export function pageEffect(args: string[]): "changes" | "none" | "reads" {
+export function pageEffect(
+  args: string[],
+): "changes" | "leaves" | "none" | "reads" {
   const { subArgs, subcommand } = parseAgentBrowserArgs(args);
   if (subcommand === undefined) {
     return "none";
@@ -526,6 +530,9 @@ export function pageEffect(args: string[]): "changes" | "none" | "reads" {
     return "changes";
   }
   if (subcommand === "tab") {
+    if (rest[0] === "close") {
+      return "leaves";
+    }
     return rest.length === 0 || rest[0] === "list" ? "none" : "changes";
   }
   if (subcommand === "dialog") {
@@ -737,8 +744,9 @@ export function failureLine(stderr: string, stdout: string): string {
 /**
  * One bash call's record of whether the page still needs showing. Each
  * successful command that changes the page replaces what is pending with a way
- * to snapshot it; each read clears it; everything else leaves it alone, so the
- * last change wins and a chain ending in a read attaches nothing.
+ * to snapshot it; each read clears it, and so does closing a tab; everything
+ * else leaves it alone, so the last change wins and a chain ending in a read
+ * attaches nothing.
  */
 export class BrowserFollowUp {
   /** The call's failed commands, the earliest first, up to {@link MAX_BROWSER_FAILURES}. */
@@ -851,6 +859,10 @@ export class BrowserFollowUp {
       if (showsPageText(args)) {
         this.#unread = undefined;
       }
+    } else if (effect === "leaves" && exitCode === 0) {
+      // A page changed earlier in the call would be read off the tab now in
+      // front, and named as the page after that change.
+      this.clear();
     } else if (effect === "changes" && exitCode === 0) {
       const { subcommand = "" } = parseAgentBrowserArgs(args);
       this.#pending = { after: subcommand, read };
@@ -880,8 +892,8 @@ export class BrowserFollowUp {
   }
 
   /**
-   * Drops what is pending: the session's browser has no tab left to read,
-   * and a read would have agent-browser open a blank one.
+   * Drops what is pending: the tab it was in closed. Where that was the
+   * session's last, a read would have agent-browser open a blank one.
    */
   clear() {
     this.#pending = undefined;

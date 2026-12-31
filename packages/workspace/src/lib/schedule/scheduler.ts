@@ -1,5 +1,5 @@
 import ms from "ms";
-import { unique } from "radashi";
+import { isEqual, unique } from "radashi";
 
 import { SCHEDULED_RUN_NUDGES } from "../../model-text/notes/scheduled-run-model-text";
 import { type ChatId } from "../../schemas/chat-id";
@@ -63,7 +63,7 @@ export interface ScheduledChat {
   archivedSpans?: readonly TimeSpan[];
   chatId: ChatId;
   schedule: Schedule;
-  /** When the setting was written, in epoch ms: no run time before it is caught up. */
+  /** When the setting was written, in epoch ms: no run time before it is caught up, but for one waiting as it was edited. */
   setAt: number;
 }
 
@@ -76,8 +76,36 @@ export interface RunUnderWay {
 }
 
 /** A schedule's instructions, as a run's part takes them. */
-function instructionsOf({ instructions }: Schedule) {
+function instructionsOf({ instructions }: Pick<Schedule, "instructions">) {
   return instructions === undefined ? {} : { instructions };
+}
+
+/** The rule's run times after `from` and at or before `to`, soonest first. */
+function runTimesBetween(rule: Schedule["rule"], from: number, to: number) {
+  const times: number[] = [];
+  for (const time of runTimes(rule, from)) {
+    if (time > to) {
+      break;
+    }
+    times.push(time);
+  }
+  return times;
+}
+
+/** What a schedule's own run for `due` starts with, naming the run times `skipped` before it. */
+function dueRun(
+  { name, rule, ...schedule }: Schedule,
+  due: number,
+  skipped: readonly number[],
+): ScheduledRunPart {
+  return {
+    by: "schedule",
+    due,
+    ...instructionsOf(schedule),
+    name: runTitle(rule, due) ?? name,
+    ...(skipped.length > 0 ? { skipped: [...skipped] } : {}),
+    timeZone: rule.timeZone,
+  };
 }
 
 /** What a run the person asks for starts with. */
@@ -240,6 +268,11 @@ interface Timed extends ScheduledChat {
   busyElsewhere?: boolean;
   /** The latest run time run or skipped; none read yet. */
   handledThrough?: number;
+  /**
+   * The run times that waited to be run as the schedule was edited and that
+   * its rule still has, oldest first: owed though they are from before `setAt`.
+   */
+  kept: number[];
   /** What its records say of its latest run; absent until read, and again once it may have changed. */
   lastRun?: LastRun;
   /** How many times `lastRun` was forgotten, so a read under way then isn't kept. */
@@ -267,7 +300,10 @@ interface Start {
   asked?: true;
   chatId: ChatId;
   part: ScheduledRunPart;
-  /** The `setAt` of the schedule it came from: a start from one since changed is dropped. */
+  /**
+   * The `setAt` of the schedule it came from, or of the edit it was kept
+   * through: a start from a schedule since changed is dropped.
+   */
   setAt: number;
   /** When to try one the person asked for again, on the monotonic clock, once its chat was found at work. */
   triedAgainAt?: number;
@@ -282,7 +318,8 @@ interface Start {
  * launch or a sleep and keeps {@link START_GAP_MS} between starts. A run time that comes while the
  * chat works, here or on another computer, stays owed until that turn is
  * over. One that comes while the chat's last run is under way or queued is
- * skipped and named by its next run.
+ * skipped and named by its next run. One waiting as its schedule is edited
+ * runs by the schedule as edited, while its rule still has that time.
  * Owns nothing but timing: a run is an ordinary turn `startRun` starts.
  */
 export function createScheduler(deps: SchedulerDeps) {
@@ -557,19 +594,95 @@ export function createScheduler(deps: SchedulerDeps) {
     }
     // Those skipped since it was queued come after it, so are found again too.
     chat.handledThrough = due - 1;
+    chat.kept = stillRunTimes(chat, [due, ...chat.skipped, ...chat.kept]);
     chat.skipped = skipped;
     looksAgain = true;
     arm();
   }
 
-  /** The time after which a run time of the chat's is owed a run. */
-  function owedAfter({ handledThrough, setAt }: Timed, now: number) {
-    return Math.max(
+  /** The chat's run times that have come and are owed a run, oldest first. */
+  function owedTimes(
+    { handledThrough, kept, schedule, setAt }: Timed,
+    now: number,
+  ) {
+    const after = Math.max(
       now - CATCH_UP_MS,
       deps.launchedAt,
-      setAt,
       handledThrough ?? Number.NEGATIVE_INFINITY,
     );
+    return [
+      ...kept.filter((time) => time > after),
+      ...runTimesBetween(schedule.rule, Math.max(after, setAt), now),
+    ];
+  }
+
+  /** Those of `times`, oldest first, from before the schedule was set that its rule has. */
+  function stillRunTimes(
+    { schedule, setAt }: ScheduledChat,
+    times: readonly number[],
+  ) {
+    const [first] = times;
+    if (first === undefined || first > setAt) {
+      return [];
+    }
+    const has = new Set(runTimesBetween(schedule.rule, first - 1, setAt));
+    return times.filter((time) => has.has(time));
+  }
+
+  /**
+   * Whether `read` is the chat's schedule edited, which leaves what waits to
+   * be run waiting. One that was or is paused or another computer's is not,
+   * nor one with nothing changed but when it was set, as a pause and a resume
+   * between two reads leave it.
+   */
+  function isEdit(had: ScheduledChat, read: ScheduledChat) {
+    return (
+      [had, read].every(
+        ({ schedule }) => !schedule.paused && schedule.runsOn === deps.deviceId,
+      ) && !isEqual(had.schedule, read.schedule)
+    );
+  }
+
+  /**
+   * The run times owed as the schedule was edited that stay so: none once
+   * the latest, the one that would get the run, is no longer a run time.
+   */
+  function keptThrough(had: Timed, read: ScheduledChat) {
+    const owed = owedTimes(had, Date.now());
+    const due = owed.at(-1);
+    return due !== undefined &&
+      runTimesBetween(read.schedule.rule, due - 1, due).length > 0
+      ? stillRunTimes(read, owed)
+      : [];
+  }
+
+  /**
+   * Has the chat's own start in the queue run by the schedule as it was
+   * edited (`isEdited`), and takes it out where its time is no longer a run
+   * time or the schedule was changed otherwise.
+   */
+  function updateQueued(
+    { chatId, schedule, setAt }: ScheduledChat,
+    isEdited: boolean,
+  ) {
+    const start = queue.find(
+      (queued) => !queued.asked && queued.chatId === chatId,
+    );
+    if (!start || start.setAt === setAt) {
+      return;
+    }
+    const { due, skipped = [] } = start.part;
+    if (
+      isEdited &&
+      due !== undefined &&
+      runTimesBetween(schedule.rule, due - 1, due).length > 0
+    ) {
+      // In place: the queue finds the start it is about to begin by identity.
+      start.part = dueRun(schedule, due, skipped);
+      start.setAt = setAt;
+    } else {
+      queue.splice(queue.indexOf(start), 1);
+    }
   }
 
   /**
@@ -600,34 +713,24 @@ export function createScheduler(deps: SchedulerDeps) {
 
   /** The chat's latest run time that has come and is owed a run. */
   function owedTime(chat: Timed, now: number) {
-    return lastRunTimeBetween(chat.schedule.rule, owedAfter(chat, now), now);
+    return owedTimes(chat, now).at(-1);
   }
 
-  /** Has the run times after `from` count as dealt with through `due`, which gets the run, the ones before it skipped. */
-  function dealWith(chat: Timed, from: number, due: number) {
-    const missed: number[] = [];
-    for (const time of runTimes(chat.schedule.rule, from)) {
-      if (time >= due) {
-        break;
-      }
-      missed.push(time);
-    }
-    skip(chat, missed);
+  /** Has the run times owed count as dealt with through `due`, which gets the run, the ones before it skipped. */
+  function dealWith(chat: Timed, now: number, due: number) {
+    skip(
+      chat,
+      owedTimes(chat, now).filter((time) => time < due),
+    );
     chat.handledThrough = due;
+    chat.kept = [];
   }
 
   /** What the run for `due` starts with, naming the run times skipped since the last one. */
   function runDue(chat: Timed, due: number): ScheduledRunPart {
     const { schedule, skipped } = chat;
     chat.skipped = [];
-    return {
-      by: "schedule",
-      due,
-      ...instructionsOf(schedule),
-      name: runTitle(schedule.rule, due) ?? schedule.name,
-      ...(skipped.length > 0 ? { skipped } : {}),
-      timeZone: schedule.rule.timeZone,
-    };
+    return dueRun(schedule, due, skipped);
   }
 
   /**
@@ -655,7 +758,7 @@ export function createScheduler(deps: SchedulerDeps) {
     if (due === undefined) {
       return undefined;
     }
-    dealWith(chat, owedAfter(chat, now), due);
+    dealWith(chat, now, due);
     return runDue(chat, due);
   }
 
@@ -741,7 +844,11 @@ export function createScheduler(deps: SchedulerDeps) {
         looksAgain = true;
         continue;
       }
-      dealWith(chat, owedAfter(chat, now), due);
+      // Its schedule changed while this waited, which looks at it again.
+      if (chats.get(chatId) !== chat) {
+        continue;
+      }
+      dealWith(chat, now, due);
       if (hasRun) {
         deps.log(`Skipping ${chatId}'s run: its last one is not over`);
         skip(chat, [due]);
@@ -913,7 +1020,7 @@ export function createScheduler(deps: SchedulerDeps) {
         if (!start) {
           continue;
         }
-        const { asked, chatId, part } = start;
+        const { asked, chatId } = start;
         // Read while it is in the queue, where a Run Now can still take it.
         const mayStart = !isOff(start) && !running.has(chatId);
         const isChatBusy = mayStart && (await isBusy(chatId));
@@ -921,7 +1028,7 @@ export function createScheduler(deps: SchedulerDeps) {
           mayStart &&
           !asked &&
           !isChatBusy &&
-          (await isDealtWith(part, chatId));
+          (await isDealtWith(start.part, chatId));
         if (asked && isChatBusy) {
           start.triedAgainAt = performance.now() + RECHECK_MS;
           continue;
@@ -940,6 +1047,8 @@ export function createScheduler(deps: SchedulerDeps) {
           continue;
         }
         queue.splice(index, 1);
+        // Read only here: an edit of the schedule meanwhile changes it.
+        const { part } = start;
         const chat = chats.get(chatId);
         if (
           !chat ||
@@ -1118,7 +1227,12 @@ export function createScheduler(deps: SchedulerDeps) {
     ) {
       startsAfter = performance.now() + syncWaitMs;
       for (const chat of await deps.listSchedules()) {
-        chats.set(chat.chatId, { ...chat, lastRunForgotten: 0, skipped: [] });
+        chats.set(chat.chatId, {
+          ...chat,
+          kept: [],
+          lastRunForgotten: 0,
+          skipped: [],
+        });
       }
       const takenUp = await Promise.all(
         cutOff.map(async ({ chatId, cutOffBefore, due }) => {
@@ -1185,9 +1299,12 @@ export function createScheduler(deps: SchedulerDeps) {
       ) {
         return;
       }
+      const isEdited = had !== undefined && isEdit(had, read);
+      updateQueued(read, isEdited);
       chats.set(chatId, {
         ...read,
         handledThrough: had?.handledThrough,
+        kept: isEdited ? keptThrough(had, read) : [],
         lastRunForgotten: 0,
         skipped: had?.skipped ?? [],
       });

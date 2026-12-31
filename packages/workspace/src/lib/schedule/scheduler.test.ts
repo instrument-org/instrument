@@ -959,6 +959,190 @@ describe("the scheduler", () => {
     expect(runs()).toEqual([]);
   });
 
+  describe.each(["queued", "owed"] as const)(
+    "a run %s as its schedule is changed",
+    (held) => {
+      const EDITED = {
+        ...HOURLY,
+        instructions: "Read the business page.",
+        name: "Business news",
+      };
+      /** The 8:00 run waiting at 8:02, and the 7:00 before it skipped; `release` lets it start. */
+      const waiting = async () => {
+        vi.setSystemTime(at("08:00:10"));
+        const chats = [
+          { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        ];
+        const made = harness({ chats, lastRunDue: at("06:00:00") });
+        if (held === "queued") {
+          made.state.memory = "critical";
+        } else {
+          made.state.working.add(NEWS);
+        }
+        await made.scheduler.start();
+        await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+        return {
+          ...made,
+          change: async (schedule: Schedule) => {
+            chats[0] = { chatId: NEWS, schedule, setAt: Date.now() };
+            await made.scheduler.scheduleChanged(NEWS);
+          },
+          release: async () => {
+            made.state.memory = "normal";
+            made.state.working.delete(NEWS);
+            await vi.advanceTimersByTimeAsync(ms("3 minutes"));
+            await made.scheduler.settled(NEWS);
+            await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+          },
+        };
+      };
+      const RUN = {
+        by: "schedule",
+        chatId: NEWS,
+        due: "2026-12-07T13:00:00.000Z",
+        instructions: "Read the business page.",
+        name: "Business news",
+        skipped: ["2026-12-07T12:00:00.000Z"],
+        timeZone: "America/New_York",
+      };
+
+      it("starts once, by the schedule as last edited", async () => {
+        const { change, release, runs, scheduler } = await waiting();
+        await change({ ...HOURLY, name: "Morning news" });
+        await vi.advanceTimersByTimeAsync(ms("1 minute"));
+        // One date skipped, and one added that passed before the edit.
+        await change({
+          ...EDITED,
+          rule: {
+            ...HOURLY.rule,
+            recurrenceOverrides: {
+              "2026-12-07T08:01:00": {},
+              "2026-12-07T15:00:00": { excluded: true },
+            },
+          },
+        });
+        expect(scheduler.waitingRuns()).toEqual([NEWS]);
+        expect(await scheduler.hasRunOwed()).toBe(true);
+        await release();
+        expect(runs()).toEqual([RUN]);
+      });
+
+      it("is the one Run Now starts, by the schedule as edited", async () => {
+        const { change, release, runs, scheduler, state } = await waiting();
+        await change(EDITED);
+        state.working.delete(NEWS);
+        expect(await scheduler.runNow(NEWS)).toBe(true);
+        await release();
+        expect(runs()).toEqual([{ ...RUN, by: "person" }]);
+      });
+
+      it("is dropped once its time is no longer one of the rule's", async () => {
+        const { change, release, runs } = await waiting();
+        await change({
+          ...EDITED,
+          rule: {
+            ...HOURLY.rule,
+            recurrenceOverrides: { "2026-12-07T08:00:00": { excluded: true } },
+          },
+        });
+        await release();
+        expect(runs()).toEqual([]);
+      });
+
+      it.each([
+        ["paused and resumed", true],
+        ["paused and resumed before either was read", false],
+      ])("is dropped once its schedule was %s", async (_, isPauseRead) => {
+        const { change, release, runs } = await waiting();
+        if (isPauseRead) {
+          await change({ ...EDITED, paused: true });
+        }
+        await change(isPauseRead ? EDITED : { ...HOURLY });
+        await release();
+        expect(runs()).toEqual([]);
+      });
+
+      it("is dropped where another computer ran it since the edit", async () => {
+        const { change, release, runs, state } = await waiting();
+        await change(EDITED);
+        state.lastRunDue.set(NEWS, at("08:00:00"));
+        await release();
+        expect(runs()).toEqual([]);
+      });
+    },
+  );
+
+  it("starts a queued run edited as its chat began working once that turn is over", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }];
+    const { runs, scheduler, state } = harness({
+      chats,
+      lastRunDue: at("07:00:00"),
+    });
+    state.memory = "critical";
+    await scheduler.start();
+    const edited = { ...HOURLY, name: "Business news" };
+    chats[0] = { chatId: NEWS, schedule: edited, setAt: Date.now() };
+    await scheduler.scheduleChanged(NEWS);
+    state.working.add(NEWS);
+    state.memory = "normal";
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs()).toEqual([]);
+    state.working.delete(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs()).toEqual([
+      expect.objectContaining({
+        due: "2026-12-07T13:00:00.000Z",
+        name: "Business news",
+      }),
+    ]);
+  });
+
+  it.each(["look", "queue"] as const)(
+    "starts a run once by a schedule edited while the %s reads its chat",
+    async (reader) => {
+      vi.setSystemTime(at("08:00:10"));
+      const chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }];
+      const { deps, runs, scheduler, state } = harness({
+        chats,
+        lastRunDue: at("07:00:00"),
+      });
+      state.memory = "critical";
+      if (reader === "queue") {
+        await scheduler.start();
+      }
+      const isElsewhere = deps.isWorkingElsewhere;
+      let answer: () => void = () => undefined;
+      deps.isWorkingElsewhere = () =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve(false);
+          };
+        });
+      const starting = reader === "look" ? scheduler.start() : undefined;
+      if (reader === "queue") {
+        state.memory = "normal";
+      }
+      await vi.advanceTimersByTimeAsync(ms("30 seconds"));
+      expect(runs()).toEqual([]);
+      deps.isWorkingElsewhere = isElsewhere;
+      const edited = { ...HOURLY, name: "Business news" };
+      chats[0] = { chatId: NEWS, schedule: edited, setAt: Date.now() };
+      const changed = scheduler.scheduleChanged(NEWS);
+      await vi.advanceTimersByTimeAsync(0);
+      answer();
+      await starting;
+      await changed;
+      state.memory = "normal";
+      await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+      await scheduler.settled(NEWS);
+      await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+      expect(runs().map(({ due, name }) => ({ due, name }))).toEqual([
+        { due: "2026-12-07T13:00:00.000Z", name: "Business news" },
+      ]);
+    },
+  );
+
   it("owes a run from its run time until it is over, whatever it waits for", async () => {
     vi.setSystemTime(at("07:59:30"));
     const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });

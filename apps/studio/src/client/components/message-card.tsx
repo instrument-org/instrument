@@ -65,6 +65,7 @@ import { isSameDay } from "date-fns/isSameDay";
 import {
   type ReactNode,
   type Ref,
+  type RefObject,
   useContext,
   useEffect,
   useRef,
@@ -96,6 +97,12 @@ import {
   MessageCardSendsContext,
   type MessageWords,
 } from "./message-card-sends";
+import {
+  blanksIn,
+  blankStretches,
+  useBlankStop,
+  WithBlanks,
+} from "./message-blanks";
 import { messageKindOf } from "./message-kind";
 import {
   type EditStretch,
@@ -133,12 +140,15 @@ const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
  * buttons to press again.
  */
 function MessageActions({
+  cardRef,
   editButton,
   fence,
   getMessage,
   isRow = false,
   kind,
 }: {
+  /** The card, whose blanks a press goes to first. */
+  cardRef: RefObject<HTMLDivElement | null>;
   /** Edit, where the card can be edited, set after any status line. */
   editButton?: ReactNode;
   /** The card's place among its reply's message fences, where Send asks the agent. */
@@ -152,6 +162,7 @@ function MessageActions({
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
+  const blanks = useBlankStop(cardRef);
 
   const shareIt = () => {
     share.mutate({ text: getMessage().body });
@@ -223,8 +234,21 @@ function MessageActions({
       </ChatBoxActions>
     );
   }
+  const blanksLeft = blanks.hasStopped
+    ? blanksIn(message.to, message.subject, message.body)
+    : 0;
   return (
-    <ChatBoxActions>
+    <ChatBoxActions
+      start={
+        blanksLeft > 0 ? (
+          <span className="text-xs text-faint-foreground">
+            {blanksLeft === 1
+              ? "1 blank left"
+              : `${String(blanksLeft)} blanks left`}
+          </span>
+        ) : undefined
+      }
+    >
       {editButton}
       <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
       <ActionButtons
@@ -236,6 +260,7 @@ function MessageActions({
             : doing
         }
         onPress={press}
+        stopsAtBlank={blanks.stop}
         variant={isRow ? "secondary" : "brand"}
         shareRow={shareRow}
       />
@@ -280,6 +305,7 @@ function ActionButtons({
   doing,
   isDisabled = false,
   onPress,
+  stopsAtBlank,
   variant,
   shareRow,
 }: {
@@ -287,17 +313,27 @@ function ActionButtons({
   doing: string | undefined;
   isDisabled?: boolean;
   onPress: (action: string) => void;
+  /** Goes to a blank left in the words and says so, in place of the press. */
+  stopsAtBlank?: () => boolean;
   variant: "brand" | "secondary";
   shareRow?: ReactNode;
 }) {
   const [first, ...rest] = actions;
   const isOff = isDisabled || doing !== undefined;
+  const isAtBlank = useRef(false);
+  const press = (action: string) => {
+    isAtBlank.current = stopsAtBlank?.() ?? false;
+    if (!isAtBlank.current) {
+      onPress(action);
+    }
+  };
   const main = (
     <Button
+      data-message-press
       disabled={isOff}
       onClick={() => {
         if (first !== undefined) {
-          onPress(first);
+          press(first);
         }
       }}
       size="compact"
@@ -328,12 +364,22 @@ function ActionButtons({
             <CaretDownIcon />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="bottom">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            // The keyboard is in the blank the press went to.
+            if (isAtBlank.current) {
+              event.preventDefault();
+              isAtBlank.current = false;
+            }
+          }}
+          side="bottom"
+        >
           {rest.map((action) => (
             <DropdownMenuItem
               key={action}
               onSelect={() => {
-                onPress(action);
+                press(action);
               }}
             >
               {action}
@@ -494,9 +540,11 @@ export function MessageCard({
   const edited = pending && pending.over === stored ? pending.words : stored;
   const isEdited = edited !== undefined && !isSameMessage(edited, base);
   const message = isEdited ? withWords(base, edited) : base;
-  const stretches = isSameMessage(message, revised)
-    ? edit?.stretches
-    : undefined;
+  // A blank is a field, which a mark across it would cut.
+  const stretches =
+    isSameMessage(message, revised) && blanksIn(message.body) === 0
+      ? edit?.stretches
+      : undefined;
   const kind = messageKindOf(message.kind);
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
@@ -510,6 +558,10 @@ export function MessageCard({
     editKind !== undefined &&
     !(isPrompt ? promptSent : messageDoneAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
+  // A prompt's brackets are often its own to keep.
+  const fills =
+    editable && !isPrompt && !isEditing && !isSending && !showsOriginal;
+  const cardRef = useRef<HTMLDivElement>(null);
   const isSent = isPrompt
     ? promptSent !== undefined
     : lastPress !== undefined ||
@@ -546,6 +598,12 @@ export function MessageCard({
     editCard({ ...finished, id: chatId });
     return finished;
   };
+  const fill = (field: "body" | "subject" | "to") =>
+    fills
+      ? (text: string) => {
+          setEdited({ ...wordsOf(message), [field]: text });
+        }
+      : undefined;
   const editButton = editable && (
     <Button
       aria-label={joined ? "Edit" : undefined}
@@ -656,7 +714,7 @@ export function MessageCard({
       ) : shown.body && isStreaming ? (
         <ArrivingWords stretches={arrivingStretches} text={shown.body} />
       ) : shown.body ? (
-        <BodyWords text={shown.body} />
+        <BodyWords onFill={fill("body")} text={shown.body} />
       ) : (
         " "
       )}
@@ -720,6 +778,8 @@ export function MessageCard({
         )}
         data-changes={changes}
         onKeyDown={isEditing ? formKeys : undefined}
+        ref={cardRef}
+        data-message-blanks
       >
         <div
           aria-hidden
@@ -743,6 +803,7 @@ export function MessageCard({
             : settled &&
               (message.actions?.length ?? 0) > 0 && (
                 <MessageActions
+                  cardRef={cardRef}
                   fence={fence}
                   getMessage={() => message}
                   isRow
@@ -779,6 +840,8 @@ export function MessageCard({
       )}
       data-changes={changes}
       onKeyDown={isEditing ? formKeys : undefined}
+      ref={cardRef}
+      data-message-blanks
       {...(joined ? {} : { isWide: true })}
     >
       <ChatBoxHead
@@ -870,7 +933,7 @@ export function MessageCard({
                     {shown.to && (
                       <>
                         {joined ? "To " : " to "}
-                        <Recipient to={shown.to} />
+                        <Recipient onFill={fill("to")} to={shown.to} />
                       </>
                     )}
                     {shown.cc && (
@@ -937,7 +1000,7 @@ export function MessageCard({
                       text={subject}
                     />
                   ) : (
-                    <WithPlaceholders text={subject} />
+                    <WithBlanks onFill={fill("subject")} text={subject} />
                   )}
                 </span>
               </p>
@@ -987,6 +1050,7 @@ export function MessageCard({
           />
         ) : (
           <MessageActions
+            cardRef={cardRef}
             editButton={editButton}
             fence={fence}
             getMessage={() => message}
@@ -1027,6 +1091,8 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   const drafts = useAtomValue(cardDraftsAtom);
   const [isOpened, setIsOpened] = useState(false);
   const words = useRef(new Map<number, MessageDraft>());
+  const cardRef = useRef<HTMLDivElement>(null);
+  const blanks = useBlankStop(cardRef);
   const [first] = messages;
   if (!part || !first) {
     return null;
@@ -1111,6 +1177,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
     <ChatBox
       className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
       isWide
+      ref={cardRef}
     >
       <ChatBoxHead
         className="px-2.75 pb-1"
@@ -1189,6 +1256,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
               doing={doing}
               isDisabled={isBusy}
               onPress={press}
+              stopsAtBlank={blanks.stop}
               variant="brand"
             />
           )}
@@ -1915,7 +1983,20 @@ function CopyablePart({
  * Who the message is for, as written. A name or a team is only read, so only
  * an email address copies: it is the one part the user would paste somewhere.
  */
-function Recipient({ to }: { to: string }) {
+function Recipient({
+  onFill,
+  to,
+}: {
+  onFill?: (to: string) => void;
+  to: string;
+}) {
+  if (to.match(ADDRESS) === null) {
+    return (
+      <span className="font-medium text-foreground">
+        <WithBlanks onFill={onFill} text={to} />
+      </span>
+    );
+  }
   // A capturing split leaves every address at an odd index.
   const parts = to.split(new RegExp(`(${ADDRESS.source})`));
   return parts.map((part, index) =>
@@ -1923,32 +2004,21 @@ function Recipient({ to }: { to: string }) {
       <CopyableAddress address={part} key={index} />
     ) : (
       <span className="font-medium text-foreground" key={index}>
-        <WithPlaceholders text={part} />
+        <WithBlanks text={part} />
       </span>
     ),
   );
 }
 
-// A bracketed fill-in the agent left for the person, `[Landlord's name]`;
-// not a link's label, which a `(` follows.
-const PLACEHOLDER = /(\[[^[\]\n]+\](?!\())/;
-
 /**
- * Text cut at its links and placeholders for `ArrivingWords`: a link as its
- * underlined label and a placeholder muted. A link still being written never
+ * Text cut at its links and blanks for `ArrivingWords`: a link as its
+ * underlined label and a blank muted. A link still being written never
  * gets here, since the reply leaves it out until it is whole.
  */
 function arrivingStretches(text: string) {
   return messageStretches(text).flatMap((stretch) =>
     stretch.href === undefined
-      ? // A capturing split leaves every placeholder at an odd index.
-        stretch.text
-          .split(PLACEHOLDER)
-          .map((part, index) =>
-            index % 2 === 1
-              ? { className: "text-muted-foreground", text: part }
-              : { text: part },
-          )
+      ? blankStretches(stretch.text)
       : [
           {
             className:
@@ -1959,29 +2029,44 @@ function arrivingStretches(text: string) {
   );
 }
 
-/** A message's body, each link in it one to open and each placeholder muted. */
-function BodyWords({ text }: { text: string }) {
-  return messageStretches(text).map(({ href, text: words }, index) =>
+/**
+ * A message's body, each link in it one to open and each blank a field to
+ * fill, `onFill` getting the whole body back. Without it a blank is only muted.
+ */
+function BodyWords({
+  onFill,
+  text,
+}: {
+  onFill?: (text: string) => void;
+  text: string;
+}) {
+  const stretches = messageStretches(text);
+  return stretches.map(({ href, text: words }, index) =>
     href === undefined ? (
-      <WithPlaceholders key={index} text={words} />
+      <WithBlanks
+        key={index}
+        onFill={
+          onFill &&
+          ((filled) => {
+            onFill(
+              stretches
+                .map((each, at) =>
+                  at === index
+                    ? filled
+                    : each.href === undefined
+                      ? each.text
+                      : `[${each.text}](${each.href})`,
+                )
+                .join(""),
+            );
+          })
+        }
+        text={words}
+      />
     ) : (
       <InlineLink href={href} key={index}>
         {words}
       </InlineLink>
-    ),
-  );
-}
-
-/** Text with each placeholder in it muted, so it reads as a blank to fill. */
-function WithPlaceholders({ text }: { text: string }) {
-  // A capturing split leaves every placeholder at an odd index.
-  return text.split(PLACEHOLDER).map((part, index) =>
-    index % 2 === 1 ? (
-      <span className="text-muted-foreground" key={index}>
-        {part}
-      </span>
-    ) : (
-      part
     ),
   );
 }

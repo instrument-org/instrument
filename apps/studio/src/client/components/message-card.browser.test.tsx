@@ -1237,6 +1237,111 @@ describe("messages written together", () => {
     });
   });
 
+  describe("blanks", () => {
+    const BLANKS = [
+      "```message",
+      "---",
+      "message: email",
+      "to: Marcy <marcy@example.com>",
+      "subject: Visit on [day]",
+      "---",
+      "Could someone come by on [day] around [time]? The code is rows[key].",
+      "```",
+    ].join("\n");
+    const show = async (reply = BLANKS) => {
+      const value = sends();
+      const screen = await renderInBrowser(
+        <div style={{ width: 560 }}>
+          <MessageCardSendsContext value={value}>
+            <AssistantMessage chatId={chatId} part={textPart(reply)} />
+          </MessageCardSendsContext>
+        </div>,
+      );
+      return { screen, value };
+    };
+    const field =
+      (screen: Awaited<ReturnType<typeof show>>["screen"]) => (name: string) =>
+        screen.getByRole("textbox", { exact: true, name });
+
+    test("each is typed over where it stands, Tab going to the next", async () => {
+      const { screen, value } = await show();
+      const blank = field(screen);
+
+      await userEvent.click(blank("day").nth(0));
+      await userEvent.keyboard("Tuesday{Tab}");
+      await expect.element(screen.getByText("Visit on Tuesday")).toBeVisible();
+      await userEvent.click(blank("day"));
+      await userEvent.keyboard("Tuesday{Tab}10 AM{Enter}");
+      await expect
+        .element(
+          screen.getByText(
+            "Could someone come by on Tuesday around 10 AM? The code is rows[key].",
+          ),
+        )
+        .toBeVisible();
+
+      // Enter in the last one went to the card's button.
+      await userEvent.keyboard("{Enter}");
+      expect(
+        vi.mocked(value.press).mock.lastCall?.[0].messages[0],
+      ).toMatchObject({
+        body: "Could someone come by on Tuesday around 10 AM? The code is rows[key].",
+        subject: "Visit on Tuesday",
+      });
+    });
+
+    test("one on each side of a link is filled with the link left as it was", async () => {
+      const { screen, value } = await show(
+        [
+          "```message",
+          "---",
+          "message: email",
+          "to: Marcy <marcy@example.com>",
+          "---",
+          "Ask [their name] for [the menu](https://example.com/menu) by [day].",
+          "```",
+        ].join("\n"),
+      );
+      await userEvent.click(field(screen)("their name"));
+      await userEvent.keyboard("Ana{Enter}Friday{Enter}{Enter}");
+      await expect
+        .element(screen.getByRole("link", { name: "the menu" }))
+        .toBeVisible();
+      expect(
+        vi.mocked(value.press).mock.lastCall?.[0].messages[0],
+      ).toMatchObject({
+        body: "Ask Ana for [the menu](https://example.com/menu) by Friday.",
+      });
+    });
+
+    test("a button goes to one left first, and pressed again goes ahead", async () => {
+      const { screen, value } = await show();
+      const blank = field(screen);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "More actions" }),
+      );
+      await userEvent.click(screen.getByRole("menuitem", { name: "Send now" }));
+      await expect.element(screen.getByText("3 blanks left")).toBeVisible();
+      await expect.element(blank("day").nth(0)).toHaveFocus();
+      expect(value.press).not.toHaveBeenCalled();
+
+      // Filling one asks once more for the rest.
+      await userEvent.keyboard("Tuesday");
+      const draft = screen.getByRole("button", {
+        exact: true,
+        name: "Compose draft",
+      });
+      await userEvent.click(draft);
+      await expect.element(screen.getByText("2 blanks left")).toBeVisible();
+      expect(value.press).not.toHaveBeenCalled();
+      await userEvent.click(draft);
+      expect(value.press).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "Compose draft" }),
+      );
+    });
+  });
+
   test("a drafted card offers the step left, and its press says what was made", async () => {
     const part = textPart(EMAIL);
     const link = "https://mail.example.com/drafts/19ad";

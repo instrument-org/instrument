@@ -887,7 +887,8 @@ function reportNotes(notes: ReplayNotes, hostPath: string) {
     toast("Some edits were not applied", {
       ...about,
       description:
-        "Instrument removed or changed rows you edited or deleted before your change was saved.",
+        // copy: jeremy
+        "Instrument removed or changed rows or columns you edited or deleted before your change was saved.",
     });
   }
 }

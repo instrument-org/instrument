@@ -43,6 +43,7 @@ import {
   replyInBox,
   replyLinksAtom,
   swapInReplyAtom,
+  takeBackOpeningDraftAtom,
   takeBackReplyAtom,
   takeUpArrivedReplyAtom,
   takeUpBoxAtom,
@@ -59,7 +60,6 @@ import {
   applyDraftOpsAtom,
   claimDraftAgainAtom,
   draftsAtom,
-  releaseDraftAtom,
   updateDraftAtom,
 } from "@/client/drafts/store";
 import { captureException } from "@/client/lib/capture-exception";
@@ -1071,10 +1071,10 @@ export function ChatConversation({
   const beginReplySend = useSetAtom(beginReplySendAtom);
   const failReplySend = useSetAtom(failReplySendAtom);
   const keepUnsentReply = useSetAtom(keepUnsentReplyAtom);
-  const releaseDraft = useSetAtom(releaseDraftAtom);
   const applyDraftOps = useSetAtom(applyDraftOpsAtom);
   const swapInReplyDraft = useSetAtom(swapInReplyAtom);
   const takeBackReply = useSetAtom(takeBackReplyAtom);
+  const takeBackOpeningDraft = useSetAtom(takeBackOpeningDraftAtom);
   const takeUpBox = useSetAtom(takeUpBoxAtom);
   const boxChat = draftKey.scope === "chat" ? draftKey.chatId : undefined;
   // What the box's handlers read of its reply: its id and what it names,
@@ -1303,8 +1303,9 @@ export function ChatConversation({
    * the box, one message per line, so a run of queued messages comes back as
    * one. A chat's opening draft, coming back alone with nothing typed since
    * and no reply waiting, turns the tab back into the new chat it was sent
-   * from, and the chat, left with nothing, is removed. Two presses of Stop
-   * can both be answered with one draft, which the first gives back.
+   * from, or waits among the drafts where the chat's last tab has closed, and
+   * the chat, left with nothing, is removed. Two presses of Stop can both be answered
+   * with one draft, which the first gives back.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
     const stored = store.get(draftsAtom).filter(isOnItsWay);
@@ -1325,15 +1326,13 @@ export function ChatConversation({
       shown?.prompt.trim() === "" &&
       shown.items.length === 0;
     const router = tabId === undefined ? undefined : getGroupTabRouter(tabId);
+    const isTabHere = router !== undefined;
     if (
-      draft.chatId === undefined &&
       more.length === 0 &&
-      isEmptyNow &&
-      router !== undefined &&
-      repliesOf(store.get(draftsAtom), replyChatId).length === 0
+      (isTabHere ? isEmptyNow : shown === undefined) &&
+      takeBackOpeningDraft({ chatId: replyChatId, draftId, isTabHere })
     ) {
-      releaseDraft(draftId);
-      router.history.replace(newChatHref(draftId));
+      router?.history.replace(newChatHref(draftId));
       discardChat(queryClient, replyChatId).catch(captureException);
       return;
     }

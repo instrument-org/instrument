@@ -14,6 +14,9 @@ import { ulid } from "ulid";
 
 import { type DraftLink, draftLinksOf } from "@/shared/window/draft-links";
 
+import { windowTabsAtom } from "@/client/components/window/window-tabs";
+import { chatShownIn } from "@/shared/window/tab-model";
+
 import { cancelWords, flushWords } from "./settle-words";
 import { applyDraftOpsAtom, draftsAtom, releaseDraftAtom } from "./store";
 
@@ -423,6 +426,44 @@ export const swapInReplyAtom = atom(
     ]);
     set(bindBoxAtom, { chatId, draftId: picked.id });
     return picked;
+  },
+);
+
+/**
+ * The draft that opened a chat, its message taken back, a new chat's again
+ * where the chat has nothing else: no reply waiting, or typed since. Sent from
+ * a tab that is not in this window (`isTabHere`), it stays the chat's while
+ * any window has a tab on the chat, which removing it would close. Answers
+ * whether it is a new chat's, which leaves a chat to remove.
+ */
+export const takeBackOpeningDraftAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      chatId,
+      draftId,
+      isTabHere,
+    }: { chatId: ChatId; draftId: string; isTabHere: boolean },
+  ): boolean => {
+    if (
+      !isTabHere &&
+      get(windowTabsAtom).tabs.some((tab) => chatShownIn(tab) === chatId)
+    ) {
+      return false;
+    }
+    const drafts = get(draftsAtom);
+    const draft = drafts.find((each) => each.id === draftId);
+    if (
+      draft === undefined ||
+      draft.chatId !== undefined ||
+      repliesOf(drafts, chatId).length > 0
+    ) {
+      return false;
+    }
+    set(releaseDraftAtom, draftId);
+    return true;
   },
 );
 

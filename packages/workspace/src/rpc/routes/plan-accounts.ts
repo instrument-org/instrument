@@ -58,7 +58,7 @@ function recordSignIn(name: string, outcome: string) {
   }
 }
 
-/** An account signed out of is no longer one turned off. */
+/** An account signed out of or in to is no longer one turned off. */
 async function forgetTurnedOff(accountId: string) {
   await setConnectionEnabled(accountId, true).catch(() => {
     // A file that can't be written keeps the stale entry, which names no connection.
@@ -111,6 +111,9 @@ export const chatgptAccount = {
             redirectURI,
           });
           recordSignIn("ChatGPT", result.outcome);
+          if (result.outcome === "signed-in" && result.account) {
+            await forgetTurnedOff(result.account.id);
+          }
           return result;
         } catch (error) {
           recordSignIn("ChatGPT", "failed");
@@ -182,6 +185,9 @@ export const grokAccount = {
             });
           }
           const result = await signInWithGrok({ models, opensIn });
+          if (result.outcome === "signed-in" && result.account) {
+            await forgetTurnedOff(result.account.id);
+          }
           if (
             result.outcome === "signed-in" &&
             result.account?.state === "signed-in"

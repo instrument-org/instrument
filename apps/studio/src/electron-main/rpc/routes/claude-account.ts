@@ -61,7 +61,13 @@ const signIn = base
       opensIn: PlanSignInOpensInSchema,
     }),
   )
-  .handler(({ input }) => signInToClaude(input));
+  .handler(async ({ input }) => {
+    const signedIn = await signInToClaude(input);
+    if (signedIn.account?.kind === "signed-in") {
+      await forgetTurnedOff(signedIn.account.id);
+    }
+    return signedIn;
+  });
 
 /**
  * Passes the waiting sign-in the code Anthropic's page showed on another
@@ -88,7 +94,6 @@ const signOut = base
       return claudeAccountStatus();
     }
     const status = await signOutOfClaude(id);
-    // Signing in again later starts the account on.
     await forgetTurnedOff(id);
     return status;
   });

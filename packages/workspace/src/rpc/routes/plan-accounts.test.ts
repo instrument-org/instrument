@@ -9,7 +9,7 @@ import { type ModelAccess } from "../../lib/model-access/model-access";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NOOP_MODEL_CACHES } from "../../test/helpers/noop-model-caches";
 import { spyOnReports } from "../../test/helpers/report-spy";
-import { grokAccount } from "./plan-accounts";
+import { chatgptAccount, grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
   appChanged: vi.fn(() => Promise.resolve()),
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
   recordAction: vi.fn(() => true),
   setConnectionEnabled: vi.fn(() => Promise.resolve(true)),
+  signInWithChatGPT: vi.fn(),
   signInWithGrok: vi.fn(),
   videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
@@ -34,6 +35,13 @@ vi.mock("../../lib/model-access/grok-account", () => ({
   signInWithGrok: mocks.signInWithGrok,
   signOutOfGrok: vi.fn(),
 }));
+vi.mock(
+  import("../../lib/model-access/chatgpt-account"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    signInWithChatGPT: mocks.signInWithChatGPT,
+  }),
+);
 vi.mock(
   import("../../lib/model-access/provider-connections"),
   async (importOriginal) => ({
@@ -65,6 +73,12 @@ vi.mock(import("../../lib/chat/sign-in-wake"), async (importOriginal) => ({
 const apps = createMemoryAppsConfig();
 const models: ModelAccess = {
   getAIProviderConfigs: () => [],
+  planSignIns: {
+    chatGPTRedirectURI: () => Promise.resolve("http://127.0.0.1/callback"),
+    focusApp: vi.fn(),
+    openPage: () => Promise.resolve(),
+    setup: () => Promise.resolve(undefined),
+  },
   ...NOOP_MODEL_CACHES,
 };
 
@@ -211,6 +225,31 @@ describe("grokAccount.signIn from a video's card", () => {
       expect(mocks.videoProviderConnected.mock.calls).toEqual(woken);
     },
   );
+});
+
+describe("signing in to an account turned off", () => {
+  it("turns it on again, and leaves it off after a sign-in given up", async () => {
+    mocks.signInWithChatGPT.mockResolvedValue({ outcome: "canceled" });
+    await call(chatgptAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockResolvedValue({ outcome: "canceled" });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    expect(mocks.setConnectionEnabled).not.toHaveBeenCalled();
+
+    mocks.signInWithChatGPT.mockResolvedValue({
+      account: { ...account("signed-in"), id: "c1" },
+      outcome: "signed-in",
+    });
+    await call(chatgptAccount.signIn, { opensIn: "app" }, options);
+    mocks.signInWithGrok.mockResolvedValue({
+      account: account("signed-in"),
+      outcome: "signed-in",
+    });
+    await call(grokAccount.signIn, { opensIn: "app" }, options);
+    expect(mocks.setConnectionEnabled.mock.calls).toEqual([
+      ["c1", true],
+      ["g1", true],
+    ]);
+  });
 });
 
 describe("grokAccount.signOut", () => {

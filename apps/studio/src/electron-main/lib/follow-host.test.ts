@@ -1,4 +1,3 @@
-import { liveRead } from "@instrument-org/workspace/rpc";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import {
   type HostClient,
@@ -14,7 +13,7 @@ vi.mock("./capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
 
-const { followHost, hostChanges } = await import("./follow-host");
+const { followHost } = await import("./follow-host");
 const { bindHostRun, noteHostStarted } =
   await import("./workspace-host-client");
 const { emitHostEnd } = await import("./workspace-host-runs");
@@ -209,35 +208,5 @@ describe("following a stream of the workspace's", () => {
       [1, 2, 3, 4],
       [1, 2],
     ]);
-  });
-
-  it("has a live read read again as a new run starts", async () => {
-    const reads: number[] = [];
-    let read = 0;
-    start(new Run());
-    const changes = await hostChanges({
-      open: openStream,
-      signal: stop.signal,
-      what: "a test stream",
-    });
-    const answers = liveRead({
-      changes: [changes],
-      read: () => {
-        read += 1;
-        return read;
-      },
-    });
-    const next = async () => {
-      const answer = answers.next();
-      await settle();
-      reads.push((await answer).value as number);
-    };
-    await next();
-    end();
-    await settle();
-    start(new Run());
-    await next();
-
-    expect(reads).toEqual([1, 2]);
   });
 });

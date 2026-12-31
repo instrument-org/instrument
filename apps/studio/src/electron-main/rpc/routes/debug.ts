@@ -18,7 +18,6 @@ import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { leftOutNotice } from "@instrument-org/workspace/chats";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
-import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   DEV_INSTANCE_COLORS,
   isDevInstanceColor,
@@ -27,7 +26,7 @@ import { worktreeName } from "@/electron-main/lib/worktree-name";
 import { freezesSinceLaunch } from "@/electron-main/lib/freeze-watchdog";
 import { stallsSinceLaunch } from "@/electron-main/lib/main-thread-stalls";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
-import { app, shell } from "electron";
+import { app } from "electron";
 import path from "node:path";
 import { z } from "zod";
 
@@ -380,21 +379,6 @@ const processMemory = devOnly.handler(() =>
   })),
 );
 
-async function openFolder(folderPath: string) {
-  const errorMessage = await openPathOnComputer(folderPath);
-  if (errorMessage) {
-    shell.showItemInFolder(folderPath);
-  }
-}
-
-const openUserDataFolder = devOnly.input(z.void()).handler(() => {
-  return openFolder(app.getPath("userData"));
-});
-
-const openWorkspaceFolder = devOnly.input(z.void()).handler(() => {
-  return openFolder(getWorkspaceFolder());
-});
-
 const toggleDevTools = devOnly.input(z.void()).handler(({ context }) => {
   getCallingWindow(context.webContentsId)?.webContents.toggleDevTools();
 });
@@ -418,8 +402,6 @@ export const debug = {
   getQuitGuardForced,
   host,
   mainStalls,
-  openUserDataFolder,
-  openWorkspaceFolder,
   processMemory,
   setQuitGuardForced,
   systemInfo,

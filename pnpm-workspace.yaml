@@ -63,12 +63,11 @@ ignoredOptionalDependencies:
 # The age gate guards what floats in through ranges and transitive deps. A
 # deliberate upgrade to a named release does not wait it out: add `pkg@x.y.z`
 # below with a line saying why. An exact entry goes inert once that version is
-# past the cutoff, and later releases still wait.
+# past the cutoff, and later releases still wait. For agent-browser, whose
+# native binaries are packages of their own, name `agent-browser@x.y.z` and
+# each `@agent-browser/cli-<platform>@x.y.z` in the lockfile.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - agent-browser
-  # agent-browser's native binary, one package per platform, published with it.
-  - "@agent-browser/cli-*"
   # Document-viewer libraries pinned to exact pre-1.0 versions. The viewers are
   # written against these exact releases, so a newer publish is a deliberate
   # upgrade rather than something to float onto.

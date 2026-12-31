@@ -26,12 +26,16 @@ export function chatBadgeOf(
 export type ChatNeed = "unread" | ChatBadge;
 
 /** Strongest first. */
-const NEEDS = ["asking", "stopped", "unread"] as const satisfies ChatNeed[];
+export const NEEDS = [
+  "asking",
+  "stopped",
+  "unread",
+] as const satisfies ChatNeed[];
 
 /**
  * The strongest thing any of these chats has for the person, which a chat's
- * dot, a tab group, a folded project, the hidden sidebar's button and the
- * menu bar's menu all go by. Work is none of them, since it asks nothing.
+ * dot, a tab group, a folded project and the menu bar's menu all go by. Work
+ * is none of them, since it asks nothing.
  */
 export function chatNeedOf(
   chats: readonly (Pick<Chat, "status" | "unread"> | undefined)[],
@@ -43,4 +47,17 @@ export function chatNeedOf(
     ]),
   );
   return NEEDS.find((need) => needs.has(need));
+}
+
+/**
+ * What a chat has that the person has yet to deal with: a question until it is
+ * answered, and a stop or a reply until it is seen. The hidden sidebar's
+ * button goes by it, where one chat that failed long ago would otherwise hide
+ * every new reply. The chat's own dot still says it stopped (`chatNeedOf`).
+ */
+export function pendingNeedOf(
+  chat: Pick<Chat, "status" | "unread">,
+): ChatNeed | undefined {
+  const need = chatNeedOf([chat]);
+  return need === "stopped" && !chat.unread ? undefined : need;
 }

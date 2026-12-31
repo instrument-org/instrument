@@ -2,19 +2,25 @@ import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
-/** What an icon's dot is colored for: a question or a warning, something that stopped or broke, or something new. */
-export type DotTone = "asking" | "stopped" | "unread";
+/**
+ * What an icon's dot is colored for: a question, something that stopped or
+ * broke, or something new. `warning` is the app's own trouble, an exclamation
+ * mark in the dot's place, so a plain dot can always mean a chat.
+ */
+export type DotTone = "asking" | "stopped" | "unread" | "warning";
 
 const DOT_FILL: Record<DotTone, string> = {
   asking: "fill-warning-500",
   stopped: "fill-destructive",
   unread: "fill-brand-500 dark:fill-brand-400",
+  warning: "fill-warning-500",
 };
 
 const HALO: Record<DotTone, string> = {
   asking: "stroke-warning-500",
   stopped: "stroke-destructive",
   unread: "stroke-brand-500 dark:stroke-brand-400",
+  warning: "stroke-warning-500",
 };
 
 /**
@@ -22,6 +28,9 @@ const HALO: Record<DotTone, string> = {
  * outline's top right, reaching 16 past the icon's box at its top and right.
  */
 const DOT = { r: 60, x: 212, y: 48 };
+
+/** The exclamation mark's disc, wide enough for the mark to read at 16px. */
+const WARNING = { r: 76, x: 206, y: 54 };
 
 /** The dot's center in the icon's box, which it grows from and shrinks to. */
 const DOT_ORIGIN = {
@@ -46,7 +55,8 @@ function clearingAt(size: number): string {
  * doesn't darken where its lines meet. Shortening a line with dashes instead
  * lands off by up to a pixel at these sizes, where curves are measured
  * coarsely. `ring` is the open drawing with everything but its circle folded
- * away, which is how an icon looks as a spinner becomes it.
+ * away, which is how an icon looks as a spinner becomes it. `wide` ends
+ * clear of the larger exclamation mark.
  */
 const SHAPES = {
   // The far end shrinks away under the dot, which stands in for it.
@@ -83,8 +93,12 @@ const SHAPES = {
     open: "M224,137V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H122a8,8,0,0,1,0,0M88,48v160",
     whole:
       "M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216a8,8,0,0,1,8,8M88,48v160",
+    wide: "M224,160V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H100a8,8,0,0,1,0,0M88,48v160",
   },
-} satisfies Record<string, { open: string; ring?: string; whole: string }>;
+} satisfies Record<
+  string,
+  { open: string; ring?: string; whole: string; wide?: string }
+>;
 
 export type DottedShape = keyof typeof SHAPES;
 
@@ -117,8 +131,17 @@ export function IconWithDot({
   /** The icon's size, in px. */
   size: 14 | 16;
 }) {
-  const drawing: { open: string; ring?: string; whole: string } = SHAPES[shape];
-  const lines = dot ? drawing.open : drawing.whole;
+  const drawing: {
+    open: string;
+    ring?: string;
+    whole: string;
+    wide?: string;
+  } = SHAPES[shape];
+  const lines = !dot
+    ? drawing.whole
+    : dot === "warning"
+      ? (drawing.wide ?? drawing.open)
+      : drawing.open;
   const pathRef = useRef<SVGPathElement>(null);
   const isBusy = busyMark !== undefined;
   const wasBusy = useRef(isBusy);
@@ -230,20 +253,35 @@ export function IconDot({
             "transition-[fill] duration-200 ease-out motion-reduce:transition-none",
             dot ? DOT_FILL[dot] : "fill-transparent",
           )}
+          isWarning={dot === "warning"}
         />
       </span>
     </>
   );
 }
 
-function DotCircle({ className }: { className: string }) {
+function DotCircle({
+  className,
+  isWarning = false,
+}: {
+  className: string;
+  isWarning?: boolean;
+}) {
+  const { r, x, y } = isWarning ? WARNING : DOT;
   return (
     <svg
       aria-hidden
       className="absolute inset-0 size-full overflow-visible"
       viewBox="0 0 256 256"
     >
-      <circle className={className} cx={DOT.x} cy={DOT.y} r={DOT.r} />
+      <circle className={className} cx={x} cy={y} r={r} />
+      {isWarning && (
+        <path
+          className="fill-none stroke-white stroke-22"
+          d={`M${x},${y - 38}v42M${x},${y + 34}v0.1`}
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }

@@ -2,17 +2,20 @@ import { PopoverContent } from "@/client/components/ui/popover";
 import { cn } from "@/client/lib/utils";
 import { type CSSProperties, type ReactNode } from "react";
 
-/** A floating panel in the window's theme, rising from what opened it. */
+/** A floating panel in the window's theme, at what opened it. */
 export function StripPopover({
   align,
   children,
   className,
+  side = "top",
   sideOffset,
   style,
 }: {
   align: "end" | "start";
   children: ReactNode;
   className?: string;
+  /** Which side of what opened it: over it, unless it stands at the window's top. */
+  side?: "bottom" | "top";
   sideOffset?: number;
   style?: CSSProperties;
 }) {
@@ -33,7 +36,7 @@ export function StripPopover({
           event.currentTarget.focus({ preventScroll: true });
         }
       }}
-      side="top"
+      side={side}
       sideOffset={sideOffset}
       style={style}
     >

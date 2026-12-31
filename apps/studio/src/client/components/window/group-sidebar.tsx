@@ -5,6 +5,7 @@ import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import {
+  sidebarOpenAtom,
   SIDEBAR_WIDTH_DEFAULT,
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
@@ -59,6 +60,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -106,7 +108,10 @@ import {
 import { Slot } from "@radix-ui/react-slot";
 import { GROUP_PICTURE_LOOK, HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./tab-pictures";
+import { washRows } from "./group-arrival";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
+import { useWaitingChats } from "./use-waiting-chats";
+import { unique } from "radashi";
 import { GroupLeadItems } from "./group-lead-items";
 import { ChatTabRenameField } from "./chat-tab-menu";
 import { stopHere } from "./row-shell";
@@ -795,6 +800,7 @@ export function GroupSidebar({
         setSpaceMenu({ x: event.clientX, y: event.clientY });
       }}
     >
+      <LightWaitingRows nav={navRef} />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <SidebarTop />
         <div className="flex min-h-0 flex-1 flex-col">
@@ -1058,25 +1064,67 @@ function useGroupUpInView(
       return;
     }
     const frame = requestAnimationFrame(() => {
-      const row = nav.current?.querySelector<HTMLElement>(
-        `[data-group-row="${CSS.escape(groupUp)}"]`,
-      );
-      const list = row?.closest<HTMLElement>("[data-group-list]");
-      if (!row || !list) {
-        return;
-      }
-      const shown = list.getBoundingClientRect();
-      const at = row.getBoundingClientRect();
-      if (at.top < shown.top) {
-        list.scrollTop -= shown.top - at.top;
-      } else if (at.bottom > shown.bottom) {
-        list.scrollTop += at.bottom - shown.bottom;
-      }
+      bringRowIntoView(nav.current, groupUp);
     });
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [groupUp, nav]);
+}
+
+/** Scrolls the list just far enough to show a group's row. */
+function bringRowIntoView(nav: HTMLElement | null, group: string) {
+  const row = nav?.querySelector<HTMLElement>(
+    `[data-group-row="${CSS.escape(group)}"]`,
+  );
+  const list = row?.closest<HTMLElement>("[data-group-list]");
+  if (!row || !list) {
+    return;
+  }
+  const shown = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.top < shown.top) {
+    list.scrollTop -= shown.top - at.top;
+  } else if (at.bottom > shown.bottom) {
+    list.scrollTop += at.bottom - shown.bottom;
+  }
+}
+
+/** How long after the sidebar starts to slide out its rows wash, so the wash isn't spent on the slide. */
+const WASH_AFTER_SLIDE_MS = 200;
+
+/**
+ * As the sidebar comes back, washes the rows of the chats its button's dot
+ * stood for, with the most pressing one scrolled into view. Draws nothing: a
+ * component of its own, so the chats it reads never draw the list again.
+ */
+function LightWaitingRows({ nav }: { nav: RefObject<HTMLElement | null> }) {
+  const isOpen = useAtomValue(sidebarOpenAtom);
+  const chats = useWaitingChats();
+  const wasOpen = useRef(isOpen);
+  const light = useEffectEvent(() => {
+    const groups = unique(chats.map(({ group }) => group));
+    const [first] = groups;
+    if (first === undefined) {
+      return;
+    }
+    bringRowIntoView(nav.current, first);
+    return setTimeout(() => {
+      washRows(groups);
+    }, WASH_AFTER_SLIDE_MS);
+  });
+  useEffect(() => {
+    const isComingBack = isOpen && !wasOpen.current;
+    wasOpen.current = isOpen;
+    if (!isComingBack) {
+      return;
+    }
+    const timer = light();
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isOpen]);
+  return null;
 }
 
 /**

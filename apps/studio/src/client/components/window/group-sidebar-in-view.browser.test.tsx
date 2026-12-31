@@ -2,11 +2,19 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { getDefaultStore } from "jotai";
-import { expect, it } from "vitest";
+import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom } from "./window-tabs";
+
+const waits = vi.hoisted(() => ({ chats: [] as unknown[] }));
+vi.mock("./use-waiting-chats", () => ({ useWaitingChats: () => waits.chats }));
+afterEach(() => {
+  waits.chats = [];
+});
 
 /** Whether the row of the group up shows whole in the sidebar's list. */
 function isUpRowInView() {
@@ -75,6 +83,52 @@ it("keeps the row of the group up in view as the list gets shorter", async () =>
   // The list gets shorter, as it does when the window is made shorter.
   list.style.height = "70px";
   await expect.poll(isUpRowInView).toBe(true);
+});
+
+it("scrolls to a waiting chat's row and washes it as the sidebar comes back", async () => {
+  const list = await renderLongList();
+  const last = [...list.querySelectorAll<HTMLElement>("[data-group-row]")].at(
+    -1,
+  );
+  const washed: (string | undefined)[] = [];
+  const watcher = new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      if (
+        target instanceof HTMLElement &&
+        target.hasAttribute("data-arrival-wash")
+      ) {
+        washed.push(target.dataset.groupRow);
+      }
+    }
+  });
+  watcher.observe(list, {
+    attributeFilter: ["data-arrival-wash"],
+    subtree: true,
+  });
+  waits.chats = [
+    {
+      chat: {
+        id: ChatIdSchema.parse("2026-09-16-garden"),
+        sessionId: StoreId.newSessionId(),
+        status: "waiting",
+        title: "Garden",
+        unread: true,
+        working: false,
+      },
+      group: last?.dataset.groupRow,
+      need: "asking",
+      tabId: "garden",
+    },
+  ];
+  getDefaultStore().set(sidebarOpenAtom, false);
+  await settled();
+  list.scrollTo({ top: 0 });
+  getDefaultStore().set(sidebarOpenAtom, true);
+  await expect.poll(() => washed).toEqual([last?.dataset.groupRow]);
+  watcher.disconnect();
+  expect(last?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    list.getBoundingClientRect().bottom + 1,
+  );
 });
 
 it("keeps another tab's mark beside the title on a row that is one line in a short window", async () => {

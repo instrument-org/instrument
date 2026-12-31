@@ -1,7 +1,8 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useLayoutEffect, useRef } from "react";
 
-import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
+import { type ChatNeed, NEEDS, pendingNeedOf } from "@/shared/chat-need";
+import { sort, unique } from "radashi";
 import { type Chat } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import {
@@ -104,13 +105,21 @@ export function useGroupLeadUpkeep(
   });
 }
 
+/** A chat with something for the person, and the tab it is in. */
+export interface WaitingChat {
+  chat: Chat;
+  group: string;
+  need: ChatNeed;
+  tabId: string;
+}
+
 /**
- * What the chats in these groups have for the person, for the button that
- * brings the sidebar back: the strongest thing any of their rows would show
- * (`chatNeedOf`). In a tab up in the group on screen, a reply is left out,
- * since it is seen, and a mark the user set is not.
+ * The chats in these groups with something the person has yet to deal with
+ * (`pendingNeedOf`), the most pressing first and each once, for the button
+ * that brings the sidebar back. A chat up on screen is left out, since what
+ * it has is seen, unless the user marked it unread.
  */
-export function needInGroups({
+export function waitingChatsIn({
   chats,
   groupUp,
   groups,
@@ -118,19 +127,30 @@ export function needInGroups({
   chats: readonly Chat[];
   groupUp: string | undefined;
   groups: readonly { group: string; layout: GroupLayout }[];
-}): ChatNeed | undefined {
+}): WaitingChat[] {
   const byId = new Map(chats.map((chat) => [chat.id, chat]));
-  return chatNeedOf(
+  const onScreen = new Set(
     groups.flatMap(({ group, layout }) =>
-      (rowSidesOf(layout) ?? []).flatMap((side) =>
-        side.tabs.map((tab) => {
-          const id = chatOfTab(tab);
-          const chat = id && byId.get(id);
-          return chat && group === groupUp && side.up.id === tab.id
-            ? { ...chat, unread: chat.unread && chat.unreadByUser }
-            : chat;
-        }),
-      ),
+      group === groupUp
+        ? (rowSidesOf(layout) ?? []).map((side) => chatOfTab(side.up))
+        : [],
     ),
+  );
+  const waiting = groups.flatMap(({ group, layout }) =>
+    (rowSidesOf(layout) ?? []).flatMap((side) =>
+      side.tabs.flatMap((tab): WaitingChat[] => {
+        const id = chatOfTab(tab);
+        const chat = id && byId.get(id);
+        if (!chat || (onScreen.has(chat.id) && !chat.unreadByUser)) {
+          return [];
+        }
+        const need = pendingNeedOf(chat);
+        return need ? [{ chat, group, need, tabId: tab.id }] : [];
+      }),
+    ),
+  );
+  return unique(
+    sort(waiting, ({ need }) => NEEDS.indexOf(need)),
+    ({ chat }) => chat.id,
   );
 }

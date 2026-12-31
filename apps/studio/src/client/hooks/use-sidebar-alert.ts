@@ -1,6 +1,5 @@
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
 import { rpcClient } from "@/client/rpc/client";
-import { type ChatNeed } from "@/shared/chat-need";
 import { type BellNotice } from "@/shared/notices";
 import { useQuery } from "@tanstack/react-query";
 
@@ -62,25 +61,17 @@ export function isUpdateOnItsWay(status: string | undefined) {
   );
 }
 
-/** What the sidebar's button can say while the sidebar is away. */
-export type SidebarAlert =
-  | "cant-reach"
-  | "cant-update"
-  | "offline"
-  | "problem"
-  | ChatNeed;
+/** The app's own trouble that shows in the sidebar, which its button says while the sidebar is away. */
+export type AppAlert = "cant-reach" | "cant-update" | "offline" | "problem";
 
 /**
- * The one thing the sidebar's button says while the sidebar is away, the
- * first of these that waits in it: a warning for the connection or a build
- * that can't update (the amber pills in its top row and foot), a problem the
- * ? holds (a crash to report, a critical notice), then what its chats have for
- * the person (`need`): a question, a turn that stopped short, a reply unseen.
- * What is only new in Help (a notice, an update ready) stays on the ?.
+ * The app's own trouble that waits in the sidebar, the most pressing first:
+ * a warning for the connection or a build that can't update (the amber pills
+ * in its top row and foot), then a problem the ? holds (a crash to report, a
+ * critical notice). What is only new in Help (a notice, an update ready)
+ * stays on the ?.
  */
-export function useSidebarAlert(
-  need: ChatNeed | undefined,
-): SidebarAlert | null {
+export function useAppAlerts(): AppAlert[] {
   const network = useNetworkStatus();
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
@@ -89,14 +80,15 @@ export function useSidebarAlert(
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
   );
   const help = useHelpDot();
+  const alerts: AppAlert[] = [];
   if (network && network.status !== "online") {
-    return network.status === "offline" ? "offline" : "cant-reach";
+    alerts.push(network.status === "offline" ? "offline" : "cant-reach");
   }
   if (stuckBuild && !isUpdateOnItsWay(updateState?.type)) {
-    return "cant-update";
+    alerts.push("cant-update");
   }
   if (help === "problem") {
-    return "problem";
+    alerts.push("problem");
   }
-  return need ?? null;
+  return alerts;
 }

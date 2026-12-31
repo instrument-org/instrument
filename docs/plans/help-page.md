@@ -24,4 +24,4 @@ What's new (`/help/whats-new`), Keyboard shortcuts (`/help/shortcuts`) and About
 - **Seen** is Help being the tab up in the window with the keyboard. While it is the tab up, in any group, the toasts go away and none shows.
 - **Crashes and hangs** never toast, as before: a card and a red dot.
 - **An update ready** where it installs by itself is the ?'s dot and Help's lead card, after the same day's wait the pill had (`showsReady`); the Update pill stays only where it can't (a Linux package), and for Can't update.
-- **The sidebar's button**, while the sidebar is hidden, carries the ?'s dot as it carried the bell's (`useSidebarAlert`).
+- **The sidebar's button**, while the sidebar is hidden, carries the ?'s dot as it carried the bell's (`useAppAlerts`).

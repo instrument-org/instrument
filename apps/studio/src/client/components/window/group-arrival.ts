@@ -205,6 +205,19 @@ export function washArrival(group: string, tabKey?: string) {
   washWait = requestAnimationFrame(attempt);
 }
 
+/**
+ * Washes these groups' rows in the sidebar, as an arrival from outside does,
+ * for what waited in them while the sidebar was away.
+ */
+export function washRows(groups: readonly string[]) {
+  for (const group of groups) {
+    const row = shown(`[data-group-row="${CSS.escape(group)}"]`);
+    if (row) {
+      wash(row);
+    }
+  }
+}
+
 /** The frame the latest wash waits on for what it lights to be drawn. */
 let washWait = 0;
 

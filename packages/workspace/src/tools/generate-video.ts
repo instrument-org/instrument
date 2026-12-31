@@ -108,13 +108,11 @@ const generateVideoCapability = defineCapability({
       description: dedent`
         Makes a short video with an AI video model, in the background: the call returns once the request is taken, and the file reaches the chat by itself some minutes later.
 
-        Use it for a video that has to look real or imagined: a scene, a shot, a photo brought to life. Make exact motion with code instead: an animated chart or diagram, an animated explainer, titles, clips cut, captioned or joined, a slideshow.
+        Use it for a video that has to look real or imagined: a scene, a shot, a photo brought to life (pass it in ${INPUT_PARAMS.startImage}). Make exact motion with code: an animated chart or explainer, titles, clips cut, captioned or joined, a slideshow.
 
-        The user pays for every video. Make one per call and only as many as they asked for, and never retry one that failed or came out wrong unless they say so.
+        The user pays for every video. Make one per call and only as many as they asked for, and never retry one that failed or came out wrong unless they say so. A look nobody has seen yet is cheaper to settle as a picture first.
 
-        To bring a picture to life, pass it in ${INPUT_PARAMS.startImage}. A look nobody has seen yet is cheaper to settle as a picture first.
-
-        The lengths, shapes and resolutions it takes are in your system information, or in the latest note that changed them.
+        Your system information has the lengths, shapes and resolutions it takes.
       `,
       execute: ({ chatId, input, partId, sessionId, signal }, services) =>
         startVideo({ chatId, input, partId, services, sessionId, signal }),

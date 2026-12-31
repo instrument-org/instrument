@@ -29,6 +29,12 @@ export interface SeededTurn {
   hoursAgo?: number;
   /** The input tokens the reply's request reported; none when absent. */
   inputTokens?: number;
+  /** Calls of other tools the reply made after its commands, each as the records keep one. */
+  parts?: readonly ((at: {
+    createdAt: Date;
+    messageId: StoreId.Message;
+    sessionId: StoreId.Session;
+  }) => SessionMessagePart.Type)[];
   /** The reply the chat gave. */
   reply: string;
   /** What the window showed as the message was sent. */
@@ -166,14 +172,25 @@ export async function seedChatHistory({
       sessionId,
     };
     // A message for each step, as a turn stores them.
-    for (const { command, output } of turn.calls ?? []) {
+    const steps = [
+      ...(turn.calls ?? []).map(
+        ({ command, output }) =>
+          (id: StoreId.Message) =>
+            bashCall(id, sessionId, createdAt, command, output),
+      ),
+      ...(turn.parts ?? []).map(
+        (part) => (messageId: StoreId.Message) =>
+          part({ createdAt, messageId, sessionId }),
+      ),
+    ];
+    for (const step of steps) {
       const id = StoreId.newMessageId();
       (
         await ChatWrites.saveMessageWithParts(
           {
             id,
             metadata: { ...metadata, finishReason: "tool-calls" },
-            parts: [bashCall(id, sessionId, createdAt, command, output)],
+            parts: [step(id)],
             role: "assistant",
           },
           chatId,

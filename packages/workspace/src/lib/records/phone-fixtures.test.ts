@@ -340,6 +340,45 @@ describe("a computer reading the phone's logs", () => {
     expect(told.join("")).toContain("https://example.com/frost-dates");
   });
 
+  it("takes a chat the phone branched, its copied turns over, and says where the chat it came from is", async () => {
+    const chat = await placed("branch");
+    const { messages } = (await ChatReads.history(chat))._unsafeUnwrap();
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+    ]);
+    const session = (await ChatReads.session(chat))._unsafeUnwrap();
+    expect(session.title).toBe("Garden beds 2");
+    expect(session.project).toBe("prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1");
+    expect(
+      sessionTurns(chat.fold.chat, chat.sessionId).map(
+        ({ standing }) => standing,
+      ),
+    ).toEqual(["over"]);
+    const [written] = messages.at(-1)?.parts ?? [];
+    const note = written && localPart(written, rootDir);
+    if (note?.type !== "data-branchedFrom") {
+      throw new Error("The branch doesn't end with its note");
+    }
+    const from = "2026-12-19-garden-beds-7m2c";
+    expect(note.data).toEqual({
+      chat: from,
+      records: path.join(rootDir, ".instrument", "chats", from),
+      title: "Garden beds",
+      work: `~/.instrument/work/*/${from}`,
+    });
+
+    const { actions, ran } = actionsFor();
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actions,
+      new Date(chat.at.getTime() + 5000),
+    );
+    expect(ran).toEqual([]);
+  });
+
   it("stops the turn it runs for the phone", async () => {
     const chat = await placed("stop");
     expect(await states(chat)).toEqual([

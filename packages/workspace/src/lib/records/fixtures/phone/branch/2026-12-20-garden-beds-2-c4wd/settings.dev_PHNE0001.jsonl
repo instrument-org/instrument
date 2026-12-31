@@ -1,0 +1,3 @@
+{"t":"set","seq":0,"at":"2026-12-20T17:00:00.000Z","device":"dev_PHNE0001","field":"title","session":"ses_01MAA6BR405Q8S1V4X7Z0B3D6F","value":{"auto":false,"text":"Garden beds 2"}}
+{"t":"set","seq":1,"at":"2026-12-20T17:00:00.000Z","device":"dev_PHNE0001","field":"project","session":"ses_01MAA6BR405Q8S1V4X7Z0B3D6F","value":"prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1"}
+{"t":"set","seq":2,"at":"2026-12-20T17:00:00.000Z","device":"dev_PHNE0001","field":"computer","session":"ses_01MAA6BR405Q8S1V4X7Z0B3D6F","value":"dev_DESK0001"}

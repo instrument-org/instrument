@@ -857,9 +857,13 @@ const downloads = {
     resumeDownload(input.id);
   }),
   /** Downloads a stopped or failed one again, in the in-app browser's session. */
-  retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
-    retryDownload(input.id, (url, from) =>
-      retryDownloadFrom(configureGuestSession(browserSessionDir()), url, from),
+  retry: base.input(z.object({ id: z.string() })).handler(async ({ input }) => {
+    await retryDownload(input.id, (download, from) =>
+      retryDownloadFrom(
+        configureGuestSession(browserSessionDir()),
+        download,
+        from,
+      ),
     );
   }),
 };

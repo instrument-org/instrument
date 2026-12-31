@@ -5,7 +5,7 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/schemas";
-import type { Session, WebContents } from "electron";
+import type { DownloadItem, Session, WebContents } from "electron";
 
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
@@ -13,10 +13,16 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearDownloads, listDownloads } from "./download-list";
+import {
+  clearDownloads,
+  listDownloads,
+  retryDownload,
+  trackDownload,
+} from "./download-list";
 import {
   applyDownloadBehavior,
   captureDownloadWillBeginGuid,
+  downloadForExtension,
   downloadFromPage,
   holdsDownloadEvent,
   retryDownloadFrom,
@@ -352,14 +358,19 @@ function makeSession() {
 
 describe("routeGuestDownloads", () => {
   describe("a download the person asked for again", () => {
-    it("lands in their Downloads folder though no page's guest asked for it", () => {
+    it("lands in their Downloads folder though no page's guest asked for it", async () => {
       const stray = makeEntry();
       const { session, trigger } = makeSession();
       routeGuestDownloads(session, lookupIn(new Map()));
 
-      expect(retryDownloadFrom(session, "https://example.com/report.pdf")).toBe(
-        true,
-      );
+      expect(
+        await retryDownloadFrom(session, {
+          filename: "report.pdf",
+          id: "stopped",
+          path: path.join(home.downloads, "report.pdf"),
+          url: "https://example.com/report.pdf",
+        }),
+      ).toBe(true);
       const item = makeFakeItem();
       trigger(item, stray);
 
@@ -367,6 +378,122 @@ describe("routeGuestDownloads", () => {
       expect(item.setSavePath).toHaveBeenCalledWith(
         path.join(home.downloads, "report.pdf"),
       );
+    });
+
+    it.each([
+      ["in it, under the name they gave it", true],
+      ["wherever they say, once it is gone", false],
+    ])("saved in a folder they chose goes %s", async (_where, isThere) => {
+      const chosen = path.join(home.dir, "Taxes");
+      if (isThere) {
+        fs.mkdirSync(chosen);
+      }
+      const { session, triggerWithoutPage } = makeSession();
+      routeGuestDownloads(session, lookupIn(new Map()));
+
+      await retryDownloadFrom(session, {
+        filename: "2025.pdf",
+        id: "stopped",
+        path: path.join(chosen, "2025.pdf"),
+        url: "https://example.com/report.pdf",
+      });
+      const item = makeFakeItem();
+      triggerWithoutPage(item);
+
+      expect(item.savePath).toBe(isThere ? path.join(chosen, "2025.pdf") : "");
+      expect(item.setSaveDialogOptions.mock.calls).toEqual(
+        isThere ? [] : [[{ defaultPath: "2025.pdf" }]],
+      );
+      expect(fs.existsSync(chosen)).toBe(isThere);
+    });
+
+    it.each([
+      ["the question where to save is canceled", "cancelled"],
+      ["its request fails before they answer", "interrupted"],
+    ])("stays on the list to try again when %s", async (_what, state) => {
+      const gone = path.join(home.dir, "Disk", "2025.pdf");
+      const { session, triggerWithoutPage } = makeSession();
+      routeGuestDownloads(session, lookupIn(new Map()));
+      const stopped = makeFakeItem();
+      trackDownload(stopped as unknown as DownloadItem, gone, {
+        filename: "2025.pdf",
+      });
+      stopped.emit("done", {}, "cancelled");
+      const row = listDownloads()[0];
+      const rowNow = () => listDownloads().find(({ id }) => id === row?.id);
+      const tryAgain = () =>
+        retryDownload(row?.id ?? "", (download, from) =>
+          retryDownloadFrom(session, download, from),
+        );
+
+      await tryAgain();
+      const item = makeFakeItem();
+      triggerWithoutPage(item);
+      // The question is up, and one is enough.
+      await tryAgain();
+      expect(session.downloadURL).toHaveBeenCalledTimes(1);
+      expect(rowNow()).toEqual(row);
+      item.emit("done", {}, state);
+      expect(rowNow()).toEqual(row);
+
+      fs.mkdirSync(path.dirname(gone));
+      await tryAgain();
+      triggerWithoutPage(makeFakeItem());
+      expect(rowNow()).toBeUndefined();
+      expect(listDownloads()[0]).toMatchObject({
+        path: gone,
+        state: "progressing",
+      });
+    });
+
+    it("saved by an extension under a name of its own keeps that name", async () => {
+      const { session, triggerWithoutPage } = makeSession();
+      routeGuestDownloads(session, lookupIn(new Map()));
+      const url = "https://example.com/report.pdf";
+      downloadForExtension(
+        session,
+        url,
+        {},
+        {
+          conflictAction: "uniquify",
+          extensionId: "invoices",
+          filename: "Invoices/2025-01.pdf",
+          saveAs: false,
+          started: () => undefined,
+        },
+      );
+      const stopped = makeFakeItem();
+      triggerWithoutPage(stopped);
+      stopped.emit("done", {}, "cancelled");
+
+      await retryDownload(listDownloads()[0]?.id ?? "", (download, from) =>
+        retryDownloadFrom(session, download, from),
+      );
+      const item = makeFakeItem();
+      triggerWithoutPage(item);
+
+      expect(item.savePath).toBe(
+        path.join(home.downloads, "Invoices", "2025-01.pdf"),
+      );
+    });
+
+    it("an agent saved in its own folder lands in their Downloads folder", async () => {
+      const work = path.join(home.dir, "work");
+      fs.mkdirSync(work);
+      const { session, triggerWithoutPage } = makeSession();
+      routeGuestDownloads(session, lookupIn(new Map()));
+
+      await retryDownloadFrom(session, {
+        agent: true,
+        filename: "report.pdf",
+        id: "stopped",
+        path: path.join(work, "report.pdf"),
+        url: "https://example.com/report.pdf",
+      });
+      const item = makeFakeItem();
+      triggerWithoutPage(item);
+
+      expect(item.savePath).toBe(path.join(home.downloads, "report.pdf"));
     });
 
     it("lands in their Downloads folder when no page started it", () => {
@@ -384,9 +511,16 @@ describe("routeGuestDownloads", () => {
 
     it.each(["file:///Users/someone/report.pdf", "blob:https://example.com/1"])(
       "is not asked of %s, which only its page downloads",
-      (url) => {
+      async (url) => {
         const { session } = makeSession();
-        expect(retryDownloadFrom(session, url)).toBe(false);
+        expect(
+          await retryDownloadFrom(session, {
+            filename: "report.pdf",
+            id: "stopped",
+            path: null,
+            url,
+          }),
+        ).toBe(false);
       },
     );
   });
@@ -1752,7 +1886,14 @@ describe("a page an agent asked for at an address", () => {
 });
 
 describe("retryDownloadFrom a page that is still open", () => {
-  it("starts the retry from that page's guest", () => {
+  const zip = {
+    filename: "a.zip",
+    id: "stopped",
+    path: null,
+    url: "https://example.com/a.zip",
+  };
+
+  it("starts the retry from that page's guest", async () => {
     const entry = makeEntry();
     const downloadURL = vi.fn();
     const record = recordOf(entry, { committed: true });
@@ -1765,7 +1906,7 @@ describe("retryDownloadFrom a page that is still open", () => {
     };
     const { session } = makeSession();
 
-    retryDownloadFrom(session, "https://example.com/a.zip", TARGET_ID, {
+    await retryDownloadFrom(session, zip, TARGET_ID, {
       records: () => [fromPage].values(),
     });
 
@@ -1773,10 +1914,10 @@ describe("retryDownloadFrom a page that is still open", () => {
     expect(session.downloadURL).not.toHaveBeenCalled();
   });
 
-  it("starts it from the session once that page is gone", () => {
+  it("starts it from the session once that page is gone", async () => {
     const { session } = makeSession();
 
-    retryDownloadFrom(session, "https://example.com/a.zip", TARGET_ID, {
+    await retryDownloadFrom(session, zip, TARGET_ID, {
       records: () => [].values(),
     });
 

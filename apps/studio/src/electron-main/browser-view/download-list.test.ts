@@ -1,7 +1,15 @@
 import type { DownloadItem } from "electron";
 
 import { EventEmitter } from "node:events";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // The list's saved copy, in memory; kept across a fresh import of the module,
 // which is what a relaunch looks like to it.
@@ -67,7 +75,37 @@ beforeEach(() => {
   saved.writes = 0;
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("download list", () => {
+  it("starts one download again once, until it is on the list in its row's place or never begins", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const list = await launch();
+    const download = makeItem();
+    list.trackDownload(download.item, "/nowhere/report.pdf");
+    download.cancel();
+    const id = list.listDownloads()[0]?.id ?? "";
+    const start = vi.fn(() => Promise.resolve(true));
+
+    await Promise.all([
+      list.retryDownload(id, start),
+      list.retryDownload(id, start),
+    ]);
+
+    expect(start).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    await list.retryDownload(id, start);
+    expect(start).toHaveBeenCalledTimes(2);
+
+    list.trackDownload(makeItem().item, "/nowhere/again.pdf", { replaces: id });
+    expect(list.listDownloads().map(({ path }) => path)).toEqual([
+      "/nowhere/again.pdf",
+    ]);
+  });
+
   it("follows a download's progress to the end", async () => {
     const list = await launch();
     const download = makeItem();

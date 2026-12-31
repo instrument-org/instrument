@@ -95,7 +95,9 @@ function update(id: string, patch: Partial<BrowserDownload>) {
  * it began because no folder took it. `agent` marks one an agent saved in
  * its work folder, which is not the person's own. `filename` is the name the
  * list shows, the transfer's own without it; an asked download shows the
- * name the person gave it. Returns its id on the list.
+ * name the person gave it. `replaces` is the stopped or failed download this
+ * one tries again, whose row it takes the place of as it joins the list.
+ * Returns its id on the list.
  */
 export function trackDownload(
   item: DownloadItem,
@@ -105,14 +107,20 @@ export function trackDownload(
     asked = false,
     filename = item.getFilename(),
     origin = null,
+    replaces,
   }: {
     agent?: boolean;
     asked?: boolean;
     filename?: string;
     origin?: DownloadOrigin | null;
+    replaces?: string;
   } = {},
 ): string {
   const id = crypto.randomUUID();
+  if (replaces !== undefined) {
+    // Its row waits for as long as the person takes to say where it goes.
+    retrying.set(replaces, Infinity);
+  }
   let listed = false;
   const putOnList = (path: null | string) => {
     listed = true;
@@ -130,9 +138,14 @@ export function trackDownload(
       totalBytes: item.getTotalBytes(),
       url: item.getURL(),
     };
-    const finished = list().filter((entry) => !running.has(entry.id));
+    if (replaces !== undefined) {
+      retrying.delete(replaces);
+      origins.delete(replaces);
+    }
+    const others = list().filter((entry) => entry.id !== replaces);
+    const finished = others.filter((entry) => !running.has(entry.id));
     const dropped = new Set(finished.slice(KEEP - 1).map((entry) => entry.id));
-    downloads = [download, ...list().filter((entry) => !dropped.has(entry.id))];
+    downloads = [download, ...others.filter((entry) => !dropped.has(entry.id))];
     changed();
   };
   if (!savePath && !asked) {
@@ -164,6 +177,9 @@ export function trackDownload(
   item.once("done", (_event, state) => {
     running.delete(id);
     if (!listOncePlaced()) {
+      if (replaces !== undefined) {
+        retrying.delete(replaces);
+      }
       return;
     }
     update(id, {
@@ -315,26 +331,45 @@ export function removeDownloads(ids: readonly string[]) {
   changed();
 }
 
+/** How long a retry is given to begin before Try again starts another. */
+const RETRY_BEGINS_MS = 30_000;
+
+// The downloads being tried again, each until when a second press starts
+// nothing.
+const retrying = new Map<string, number>();
+
 /**
- * Starts a download that stopped or failed again from its address, the new
- * download taking its row's place, as a browser's Retry does. `start` begins
- * the download, from the page it started from (`from`, its target) when this
- * run still knows it, and says whether it could.
+ * Starts a download that stopped or failed again from its address, as a
+ * browser's Retry does. Its row stays until the new download takes its place
+ * on the list (`trackDownload`'s `replaces`), so one that never gets there,
+ * its save question canceled or its request failed, can be tried again.
+ * `start` begins the download, from the page it started from (`from`, its
+ * target) when this run still knows it, and says whether it could.
  */
-export function retryDownload(
+export async function retryDownload(
   id: string,
-  start: (url: string, from: string | undefined) => boolean,
+  start: (
+    download: BrowserDownload,
+    from: string | undefined,
+  ) => Promise<boolean>,
 ) {
   const download = list().find((each) => each.id === id);
   if (
     download === undefined ||
     running.has(id) ||
+    (retrying.get(id) ?? 0) > Date.now() ||
     (download.state !== "canceled" && download.state !== "failed")
   ) {
     return;
   }
-  if (start(download.url, origins.get(id)?.targetId)) {
-    removeDownload(id);
+  retrying.set(id, Date.now() + RETRY_BEGINS_MS);
+  let started = false;
+  try {
+    started = await start(download, origins.get(id)?.targetId);
+  } finally {
+    if (!started) {
+      retrying.delete(id);
+    }
   }
 }
 

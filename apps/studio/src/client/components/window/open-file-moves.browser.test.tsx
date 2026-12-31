@@ -6,10 +6,14 @@ import { hearTabsChanged, readKept } from "@/client/lib/kept-state";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, movedFilesAddress } from "@/shared/computer-href";
+import { fileUrlOf } from "@/shared/file-url";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { pathAfterMoves } from "@/shared/window/host-path";
+import { getDefaultStore } from "jotai";
 import { page, userEvent } from "vitest/browser";
 import { beforeEach, expect, it, vi } from "vitest";
+
+import { windowTabsAtom } from "./window-tabs";
 
 // A file being typed in goes on in the same editor when it is renamed or
 // moved, whoever moves it: the caret, what is typed as it moves and the file
@@ -27,6 +31,15 @@ const disk = vi.hoisted(() => {
   };
   return { files, movedTo: new Map<string, string>(), read };
 });
+const main = vi.hoisted(() => ({
+  movePage: vi.fn(() => Promise.resolve()),
+  openGuest: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/client/rpc/main-client", async () => ({
+  mainClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    browser: { movePage: { call: main.movePage } },
+  }),
+}));
 
 vi.mock("@/client/rpc/client", async () => {
   const answers = {
@@ -55,6 +68,7 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
       {
+        browser: { open: { call: main.openGuest } },
         files: {
           movedTo: {
             call: ({ path }: { path: string }) =>
@@ -251,4 +265,28 @@ it("starts a new editor on another file put where the open one was", async () =>
   window.__studioDrive?.goto(fileHref("/Users/sam/Garden/list.js"));
   await expect.element(page.getByText("beans")).toBeVisible();
   expect(document.querySelector(".cm-content")).not.toBe(opened);
+}, 60_000);
+
+it("leaves an HTML file's page up as another program moves the file", async () => {
+  const from = "/Users/sam/Garden/form.html";
+  const to = "/Users/sam/Yard/form.html";
+  await openFile(from, "<input>");
+  const pages = () =>
+    getDefaultStore()
+      .get(windowTabsAtom)
+      .tabs.flatMap((tab) => (tab.kind === "page" ? [tab.url] : []));
+  await vi.waitFor(() => {
+    expect(pages()).toEqual([fileUrlOf(from)]);
+  });
+  main.openGuest.mockClear();
+
+  await moveFromOutside(from, to);
+  await vi.waitFor(() => {
+    expect(pages()).toEqual([fileUrlOf(to)]);
+  });
+  await settled();
+  expect(main.movePage).toHaveBeenCalledWith(
+    expect.objectContaining({ from, to }),
+  );
+  expect(main.openGuest).not.toHaveBeenCalled();
 }, 60_000);

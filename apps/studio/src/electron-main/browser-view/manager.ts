@@ -593,6 +593,11 @@ export interface BrowserViewManager {
   // with unsaved input stays as it is until it is next loaded, by a reload
   // say, which goes to where the file is.
   movePages: (where: (hostPath: string) => string) => void;
+  // The same for one page, whose file another program moved.
+  movePage: (
+    targetId: BrowserTargetId,
+    where: (hostPath: string) => string,
+  ) => void;
   // Zoom a guest for the agent's side, keeping its zoom to its own tab from
   // then on rather than to every page of its site, so it never reaches the
   // person's own tabs on the same site. One call, so the zoom is never set
@@ -2611,6 +2616,25 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("did-navigate", onNavigate);
   }
 
+  function movePage(
+    targetId: BrowserTargetId,
+    where: (hostPath: string) => string,
+  ) {
+    const guest = liveGuestOf(targetId);
+    const url = guest && movedGuestUrl(guest, guest.getURL());
+    if (!guest || !url || movedHostAddress(url, where) === url) {
+      return;
+    }
+    if (noteGuestMoved(guest, (address) => movedHostAddress(address, where))) {
+      sendLoadsWhereMoved(guest);
+    }
+    void hasUnsavedInput(guest).then((isUnsaved) => {
+      if (!isUnsaved && !guest.isDestroyed()) {
+        loadWhereMoved(guest, guest.getURL());
+      }
+    });
+  }
+
   /**
    * Keeps a guest's history, standing on its page at `url`, for the page that
    * comes back at that address as `as`: a guest about to close, or with
@@ -3760,23 +3784,10 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     movePages: (where) => {
       for (const { targetId } of entries.values()) {
-        const guest = liveGuestOf(targetId);
-        const url = guest && movedGuestUrl(guest, guest.getURL());
-        if (!guest || !url || movedHostAddress(url, where) === url) {
-          continue;
-        }
-        if (
-          noteGuestMoved(guest, (address) => movedHostAddress(address, where))
-        ) {
-          sendLoadsWhereMoved(guest);
-        }
-        void hasUnsavedInput(guest).then((isUnsaved) => {
-          if (!isUnsaved && !guest.isDestroyed()) {
-            loadWhereMoved(guest, guest.getURL());
-          }
-        });
+        movePage(targetId, where);
       }
     },
+    movePage,
     bindHost,
     whenNoHost: (open) => {
       openHost = open;

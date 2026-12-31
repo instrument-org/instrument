@@ -19,6 +19,12 @@ const FILE_URL = "file:///Users/mac-user/site/index.html";
 /** The page each file tab draws in its viewer, by the file tab's id. */
 const PAGE_OF: Record<string, string> = { files: StoreId.newTabId() };
 
+const guest_ = vi.hoisted(() => ({ url: "" }));
+
+const main_ = vi.hoisted(() => ({
+  movePage: vi.fn(() => Promise.resolve()),
+}));
+
 const browser_ = vi.hoisted(() => ({
   navigateTab: vi.fn<(id: string, url: string) => void>(),
   openOrFocus: vi.fn(),
@@ -30,9 +36,17 @@ const window_ = vi.hoisted(() => ({
 }));
 
 vi.mock("@/client/lib/browser-pool", () => ({
-  getGuest: () => null,
+  getGuest: () => (guest_.url === "" ? null : { url: () => guest_.url }),
   goGuest: () => false,
   onPageThumb: () => () => undefined,
+}));
+vi.mock("@/client/rpc/main-client", () => ({
+  mainClient: {
+    browser: {
+      keepHistory: { call: () => Promise.resolve() },
+      movePage: { call: main_.movePage },
+    },
+  },
 }));
 vi.mock("./page-hosts", () => ({ usePageHost: () => undefined }));
 vi.mock("./context", () => ({
@@ -61,6 +75,7 @@ describe("useHostedPage", () => {
   beforeEach(() => {
     window_.close.mockClear();
     window_.tabs = [hostedPage("files")];
+    guest_.url = "";
   });
 
   // A group draws only the tab up on each side, so switching tabs there
@@ -142,6 +157,34 @@ describe("useHostedPage", () => {
     window_.tabs = [{ ...hostedPage("files"), url: moved }];
     rerender({ url: moved });
     expect(browser_.navigateTab).not.toHaveBeenCalled();
+  });
+
+  // Main's word that the page is at the new address can come after the tab is.
+  it("leaves a page up on a file another program renamed, and hands it to main", () => {
+    guest_.url = `${FILE_URL}#notes`;
+    const { rerender, result } = renderHook(
+      ({ url }: { url: string }) =>
+        useHostedPage({
+          drawnIn: { tab: "files" },
+          host: { chrome: false, isActive: true },
+          url,
+        }),
+      { initialProps: { url: FILE_URL } },
+    );
+    browser_.navigateTab.mockClear();
+    const from = "/Users/mac-user/site/index.html";
+    const to = "/Users/mac-user/site/home.html";
+    result.current.followFile({ from, to });
+    rerender({ url: `file://${to}` });
+    expect(browser_.navigateTab).not.toHaveBeenCalled();
+    expect(main_.movePage.mock.calls).toEqual([
+      [{ from, targetId: PAGE_OF.files, to }],
+    ]);
+
+    // Another file is still opened.
+    const other = FILE_URL.replace("/site/", "/garden/");
+    rerender({ url: other });
+    expect(browser_.navigateTab.mock.calls).toEqual([[PAGE_OF.files, other]]);
   });
 });
 

@@ -93,6 +93,7 @@ import {
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
 import { app, Menu, nativeTheme } from "electron";
+import { pathAfterMoves } from "@/shared/window/host-path";
 import { z } from "zod";
 
 // Every recorded target and whether its guest has attached yet. The renderer
@@ -635,6 +636,24 @@ const clearHistory = base
   .handler(({ context, input }) => {
     if (isForHost(context.webContentsId, input.targetId)) {
       getBrowserViewManager().clearHistoryOf(input.targetId);
+    }
+  });
+
+// A page whose file its tab found at a new path, moved by another program.
+const movePage = base
+  .input(
+    z.object({
+      from: z.string().min(1),
+      targetId: BrowserTargetIdSchema,
+      to: z.string().min(1),
+    }),
+  )
+  .handler(({ context, input: { from, targetId, to } }) => {
+    if (isForHost(context.webContentsId, targetId)) {
+      getBrowserViewManager().movePage(
+        targetId,
+        pathAfterMoves([{ from, to }]),
+      );
     }
   });
 
@@ -1577,6 +1596,7 @@ export const browser = {
   keepHistory,
   reopenPages,
   clearHistory,
+  movePage,
   syncGuestSurface,
   returnsKeyboard,
   syncHostFocus,

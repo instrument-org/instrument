@@ -91,6 +91,7 @@ function schema(older: boolean): string {
     "error INTEGER DEFAULT 0",
     "is_read INTEGER DEFAULT 0",
     "is_audio_message INTEGER DEFAULT 0",
+    "service TEXT",
     "item_type INTEGER DEFAULT 0",
     "associated_message_guid TEXT",
     "associated_message_type INTEGER DEFAULT 0",
@@ -120,6 +121,8 @@ export interface FixtureMessage {
   /** In Recently Deleted: out of its chat, kept for recovery. */
   deleted?: boolean;
   edited?: boolean;
+  /** Messages' error for a send that failed. */
+  error?: number;
   /** The sender's handle row, or undefined for the person's own message. */
   from?: number;
   /** A reaction to the message at this row: its type (2000 loved, 3000 a love taken back), and an emoji for 2006. */
@@ -128,6 +131,8 @@ export interface FixtureMessage {
   read?: string;
   /** The row of the message this one answers inline. */
   replyTo?: number;
+  /** What it went by, `iMessage` where none is given. */
+  service?: "RCS" | "SMS";
   text?: string;
   /** Unsent, as `date_retracted` records it, or as macOS 15 does, by `rp` in `message_summary_info` alone. */
   unsent?: "summary" | boolean;
@@ -142,7 +147,8 @@ export interface FixtureMessage {
 export function writeMessagesDatabase(
   file: string,
   fixture: {
-    chats: { handles: number[]; name?: string }[];
+    /** `service` is what a chat began as, which Messages never changes. */
+    chats: { handles: number[]; name?: string; service?: "SMS" }[];
     handles: string[];
     messages: FixtureMessage[];
     older?: boolean;
@@ -160,11 +166,12 @@ export function writeMessagesDatabase(
   fixture.chats.forEach((chat, index) => {
     database
       .prepare(
-        "INSERT INTO chat (guid, style, service_name, display_name) VALUES (?, ?, 'iMessage', ?)",
+        "INSERT INTO chat (guid, style, service_name, display_name) VALUES (?, ?, ?, ?)",
       )
       .run(
         `chat${index + 1}`,
         chat.handles.length > 1 ? 43 : 45,
+        chat.service ?? "iMessage",
         chat.name ?? "",
       );
     for (const handle of chat.handles) {
@@ -186,11 +193,13 @@ export function writeMessagesDatabase(
         cache_has_attachments: message.attachments ? 1 : 0,
         date,
         date_read: message.read === undefined ? 0 : appleNanosOf(message.read),
+        error: message.error ?? 0,
         guid: `m${id}`,
         handle_id: message.from ?? 0,
         is_audio_message: message.audio ? 1 : 0,
         is_from_me: message.from === undefined ? 1 : 0,
         is_read: message.read === undefined ? 0 : 1,
+        service: message.service ?? "iMessage",
         text: message.text ?? null,
         ...(!older && {
           associated_message_emoji: message.reaction?.emoji ?? null,

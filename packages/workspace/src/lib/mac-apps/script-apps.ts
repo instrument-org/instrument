@@ -1355,7 +1355,14 @@ function sendOutcome(
   said: string;
   status: "delivered" | "missing" | "sending" | "sent" | null;
 } {
-  const how = sms ? "as a text" : "by iMessage";
+  const service = status === "missing" ? null : (status?.service ?? null);
+  const asked = sms ? "as a text" : "by iMessage";
+  const how =
+    service === null
+      ? asked
+      : service === "SMS" || service === "RCS"
+        ? `as a text (${service})${sms ? "" : ", though it was sent to go by iMessage: tell the person"}`
+        : `by ${service}`;
   if (status === null) {
     return { said: `Messages is sending it to ${to} ${how}.`, status: null };
   }
@@ -1413,6 +1420,29 @@ function sendHandle(context: ToolContext, to: string): string {
       );
     }
     return spellings[0] ?? written;
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * Refuses a text to someone whose conversation is iMessage, which would show
+ * there as a green bubble nobody can take back.
+ */
+function refuseTextOverIMessage(context: ToolContext, to: string) {
+  const { backend } = context;
+  let database;
+  try {
+    database = backend.messagesHistory.openMessages(backend.messagesDatabase);
+  } catch {
+    return;
+  }
+  try {
+    if (backend.messagesHistory.serviceWith(database, to) === "iMessage") {
+      throw new ToolRefusal(
+        `the conversation with ${to} is iMessage, so nothing was sent. Leave sms out to send it there. A person who wants it to go as a text can send it from Messages.`,
+      );
+    }
   } finally {
     database.close();
   }
@@ -1620,7 +1650,10 @@ export const MESSAGES_APP: MacAppDefinition = {
       description:
         "Send a message to one person, as an iMessage, or as a text with sms, which needs their iPhone to forward texts to this Mac. Send only what the person asked you to send, worded as they saw it.",
       input: {
-        sms: z.boolean().optional(),
+        sms: z.boolean().optional().meta({
+          description:
+            "Send it as a text: only where list_conversations gives the conversation's service as SMS or RCS, or the person has no iMessage. Being asked to text someone isn't a reason.",
+        }),
         text: z.string().trim().min(1),
         to: z
           .string()
@@ -1631,6 +1664,7 @@ export const MESSAGES_APP: MacAppDefinition = {
       output: {
         inHistory: z.boolean().nullable(),
         note: z.string(),
+        service: z.string().nullable(),
         sms: z.boolean(),
         status: z.enum(["delivered", "missing", "sending", "sent"]).nullable(),
         to: z.string(),
@@ -1639,6 +1673,9 @@ export const MESSAGES_APP: MacAppDefinition = {
       run: async (input, context) => {
         const sms = input.sms === true;
         const to = sendHandle(context, input.to);
+        if (sms) {
+          refuseTextOverIMessage(context, to);
+        }
         // A second back, since Messages' dates and this clock round apart.
         const since = new Date(Date.now() - 1000);
         await runScript(
@@ -1661,6 +1698,8 @@ export const MESSAGES_APP: MacAppDefinition = {
           structured: {
             inHistory: found === null ? null : found !== "missing",
             note: outcome.said,
+            service:
+              found === null || found === "missing" ? null : found.service,
             sms,
             status: outcome.status,
             to,

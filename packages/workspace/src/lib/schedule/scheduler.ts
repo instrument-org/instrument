@@ -504,16 +504,28 @@ export function createScheduler(deps: SchedulerDeps) {
   }
 
   /**
-   * Has the run times the chat's records say are run through count as dealt
-   * with. Read as each one is owed and again as its run is about to start,
-   * since the person may have run it on another computer meanwhile. Rejects
-   * when the records can't be read.
+   * The time the chat's run times are run or skipped through, on any
+   * computer. Read as each one is owed and again as its run is about to
+   * start, since the person may have run or skipped it on another computer
+   * meanwhile. Rejects when the chat's records can't be read.
    */
+  async function readThrough(chatId: ChatId) {
+    const [ran, skipped] = await Promise.all([
+      deps.lastRunDue(chatId),
+      readSkipped(),
+    ]);
+    return Math.max(
+      ran ?? Number.NEGATIVE_INFINITY,
+      skipped.get(chatId) ?? Number.NEGATIVE_INFINITY,
+    );
+  }
+
+  /** Has the run times run or skipped on any computer (`readThrough`) count as dealt with. */
   async function readHandled(chat: Timed) {
-    const ran = await deps.lastRunDue(chat.chatId);
+    const through = await readThrough(chat.chatId);
     chat.handledThrough = Math.max(
       chat.handledThrough ?? Number.NEGATIVE_INFINITY,
-      ran ?? Number.NEGATIVE_INFINITY,
+      through,
     );
   }
 
@@ -750,11 +762,10 @@ export function createScheduler(deps: SchedulerDeps) {
     );
   }
 
-  /** Whether the chat's records say a queued run's time is run, as one started on another computer since would have it. */
-  async function wasRunSince({ due }: ScheduledRunPart, chatId: ChatId) {
+  /** Whether a queued run's time was run or skipped on another computer since it was queued. */
+  async function isDealtWith({ due }: ScheduledRunPart, chatId: ChatId) {
     try {
-      const ran = await deps.lastRunDue(chatId);
-      return due !== undefined && ran !== undefined && due <= ran;
+      return due !== undefined && due <= (await readThrough(chatId));
     } catch (error) {
       // It was read as the run was queued.
       deps.log(`Could not read ${chatId}: ${String(error)}`);
@@ -834,11 +845,11 @@ export function createScheduler(deps: SchedulerDeps) {
         // Read while it is in the queue, where a Run Now can still take it.
         const mayStart = !isOff(start) && !running.has(chatId);
         const isChatBusy = mayStart && (await isBusy(chatId));
-        const wasRun =
+        const isPast =
           mayStart &&
           !asked &&
           !isChatBusy &&
-          (await wasRunSince(part, chatId));
+          (await isDealtWith(part, chatId));
         if (asked && isChatBusy) {
           start.triedAgainAt = performance.now() + RECHECK_MS;
           continue;
@@ -859,8 +870,8 @@ export function createScheduler(deps: SchedulerDeps) {
         if (
           !chat ||
           isOff(start) ||
-          // It ran while this waited its turn, or the person took it up.
-          wasRun ||
+          // It ran while this waited its turn, or the person took it up or skipped it.
+          isPast ||
           (asked && !unfinished)
         ) {
           deps.unfinishedRunsChanged();

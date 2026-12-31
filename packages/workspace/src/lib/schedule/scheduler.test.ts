@@ -995,6 +995,21 @@ describe("the scheduler", () => {
         expect(runs()).toEqual([]);
       });
 
+      it("isn't run once a skip made on another computer meanwhile arrives", async () => {
+        const { runs, scheduler, state } = await back([
+          { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        ]);
+        await vi.advanceTimersByTimeAsync(SYNC_WAIT_MS - 1000);
+        state.skipped.set(NEWS, at("08:05:00"));
+        await vi.advanceTimersByTimeAsync(ms("5 minutes"));
+        expect(runs()).toEqual([]);
+        expect(await scheduler.hasRunOwed()).toBe(false);
+        await vi.advanceTimersByTimeAsync(ms("40 minutes"));
+        expect(runs()).toEqual([
+          expect.objectContaining({ due: "2026-12-07T14:00:00.000Z" }),
+        ]);
+      });
+
       it("isn't run once a run started on another computer since then arrives", async () => {
         const { runs, scheduler, state } = await back([
           { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },

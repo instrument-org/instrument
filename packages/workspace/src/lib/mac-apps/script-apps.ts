@@ -1502,7 +1502,9 @@ export const MESSAGES_APP: MacAppDefinition = {
           description:
             "Only messages whose text has this, in any case, with or without accents.",
         }),
-        until: HistoryDate("Before this date"),
+        until: HistoryDate(
+          "Before this date, itself left out, so the day after the last one wanted",
+        ),
         with: z.string().min(1).optional().meta({
           description:
             "A person, by name as Contacts has it or a phone number or email: their messages anywhere, and the person's replies in their one-to-one conversation.",

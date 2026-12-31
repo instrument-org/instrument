@@ -4,12 +4,7 @@ import { type DatabaseSync } from "node:sqlite";
 import { foldText } from "@instrument-org/shared/name-match";
 
 import { CALL_HISTORY_FOLDER } from "../permissions/ask-target";
-import {
-  APPLE_EPOCH,
-  appleSeconds,
-  appleSecondsThrough,
-  isoWithOffset,
-} from "./apple-dates";
+import { APPLE_EPOCH, appleRange, isoWithOffset } from "./apple-dates";
 import { handleKey, isHandleSpelling, sameHandle } from "./messages-people";
 import {
   expandHome,
@@ -242,10 +237,12 @@ function matching(
       );
     }
   }
-  const from =
-    search.from === undefined ? -Infinity : appleSeconds(search.from, "from");
-  const to =
-    search.to === undefined ? Infinity : appleSecondsThrough(search.to, "to");
+  const { from, to } = appleRange(search);
+  if ((search.max_seconds ?? Infinity) < (search.min_seconds ?? 0)) {
+    throw new ToolRefusal(
+      "max_seconds is less than min_seconds, so no call can be that long.",
+    );
+  }
   const service = search.service && foldText(search.service);
   const inScope = calls.filter(
     (call) =>

@@ -160,12 +160,12 @@ func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
     return limit
   }
   var predicates: [NSPredicate] = []
-  if byDate, let from = given["from"] {
-    predicates.append(NSPredicate(format: "creationDate >= %@", parseDate(from) as NSDate))
-  }
-  if byDate, let to = given["to"] {
-    predicates.append(
-      NSPredicate(format: "creationDate < %@", parseDate(to, endOfDay: true) as NSDate))
+  if byDate {
+    let (from, to) = dateRange(from: "from", to: "to")
+    if let from {
+      predicates.append(NSPredicate(format: "creationDate >= %@", from as NSDate))
+    }
+    if let to { predicates.append(NSPredicate(format: "creationDate < %@", to as NSDate)) }
   }
   if given["favorites"] != nil {
     predicates.append(NSPredicate(format: "favorite == YES"))

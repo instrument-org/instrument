@@ -8,7 +8,12 @@ import {
 
 import { foldText } from "@instrument-org/shared/name-match";
 import { MESSAGES_FOLDER } from "../permissions/ask-target";
-import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
+import {
+  APPLE_EPOCH,
+  appleSeconds,
+  isoWithOffset,
+  refuseEmptyRange,
+} from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
 import {
   checkCopiesFolder,
@@ -225,6 +230,15 @@ function chatsWith(
     )
     .all(...handles)
     .map((row) => Number(row.id));
+}
+
+/** Refuses a conversation's id Messages has none by, whose empty answer would read as an empty conversation. */
+function refuseUnknownChat(database: DatabaseSync, chat: number) {
+  if (!database.prepare("SELECT 1 FROM chat WHERE ROWID = ?").get(chat)) {
+    throw new ToolRefusal(
+      `no conversation has the id ${chat}. list_conversations gives each one's.`,
+    );
+  }
 }
 
 /** A row's words: the `text` column, or the `attributedBody` most messages on recent macOS keep them in. */
@@ -547,6 +561,15 @@ export function searchMessages(
   search: MessageSearch,
 ): HistoryMessage[] {
   const { database } = history;
+  if (search.since !== undefined && search.until !== undefined) {
+    refuseEmptyRange(
+      {
+        from: appleSeconds(search.since, "since"),
+        to: appleSeconds(search.until, "until"),
+      },
+      { from: "since", to: "until" },
+    );
+  }
   const reader = messageReader(history);
   const where = [`NOT (${REACTION})`, "m.item_type = 0", reader.live];
   const values: SQLInputValue[] = [];
@@ -564,6 +587,7 @@ export function searchMessages(
     values.push(...handles, ...oneToOne);
   }
   if (search.chat !== undefined) {
+    refuseUnknownChat(database, search.chat);
     where.push("cmj.chat_id = ?");
     values.push(search.chat);
   }
@@ -628,6 +652,7 @@ export function readConversation(
   const { database } = history;
   let chats: number[];
   if (options.chat !== undefined) {
+    refuseUnknownChat(database, options.chat);
     chats = [options.chat];
   } else if (options.with !== undefined) {
     chats = chatsWith(history, options.with, true);

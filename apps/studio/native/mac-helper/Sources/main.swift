@@ -185,6 +185,19 @@ func parseDate(_ text: String, endOfDay: Bool = false) -> Date {
     "\(text) is not a date this reads: today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30.")
 }
 
+/// The bounds of a range, the last day included, each nil when not given.
+/// Bounds nothing can fall between are refused, since an empty answer would
+/// read as there being nothing.
+func dateRange(from start: String, to end: String) -> (from: Date?, to: Date?) {
+  let from = given[start].map { parseDate($0) }
+  let to = given[end].map { parseDate($0, endOfDay: true) }
+  if let from, let to, to <= from {
+    fail(
+      "--\(end) \(given[end] ?? "") is not after --\(start) \(given[start] ?? ""), so nothing can fall between them.")
+  }
+  return (from, to)
+}
+
 func iso(_ date: Date?) -> Any {
   guard let date else { return NSNull() }
   let formatter = ISO8601DateFormatter()
@@ -310,14 +323,16 @@ case "delete-list":
   emit(await deleteListAnswer())
 
 case "events":
-  await requireAccess(to: .event)
-  let from = parseDate(given["from"] ?? "today")
-  let to = parseDate(given["to"] ?? given["from"] ?? "today", endOfDay: true)
+  let range = dateRange(from: "from", to: "to")
+  let from = range.from ?? parseDate("today")
+  let to = range.to ?? parseDate(given["from"] ?? "today", endOfDay: true)
+  if to <= from { fail("The range ends before it starts; give --from and --to.") }
   // One query spans at most four years; past that EventKit quietly answers
   // with less.
   if to.timeIntervalSince(from) > 4 * 365 * 24 * 3600 {
     fail("A range of more than four years is more than one query answers; narrow --from and --to.")
   }
+  await requireAccess(to: .event)
   let calendars = calendarNamed(given["calendar"], account: given["account"], for: .event).map {
     [$0]
   }
@@ -331,29 +346,31 @@ case "events":
   emit(limited(found.sorted { $0.startDate < $1.startDate }).map(eventAnswer))
 
 case "reminders":
+  let (after, before) = dateRange(from: "due-after", to: "due-before")
   await requireAccess(to: .reminder)
   let lists = calendarNamed(given["list"], account: given["account"], for: .reminder).map {
     [$0]
   }
-  let after = given["due-after"].map { parseDate($0) }
-  let before = given["due-before"].map { parseDate($0, endOfDay: true) }
   let all = given["all"] != nil
   let predicate =
     all
     ? store.predicateForReminders(in: lists)
     : store.predicateForIncompleteReminders(
-      withDueDateStarting: after, ending: before, calendars: lists)
+      withDueDateStarting: after.map(gregorian.startOfDay), ending: before, calendars: lists)
   func due(_ reminder: EKReminder) -> Date? {
     reminder.dueDateComponents.flatMap { gregorian.date(from: $0) }
   }
-  // The predicate for every reminder takes no due range, so the range is
-  // applied here as the other one applies it: a bound leaves out undated ones.
+  // The predicate for every reminder takes no due range, and the other one's
+  // starts with the whole first day, so the range is applied here: a bound
+  // leaves out undated ones, and one due on a day with no time is due until
+  // that day ends.
   let found = await fetchReminders(predicate).filter { reminder in
     guard reminder.calendar != nil, matches(given["search"], [reminder.title, reminder.notes])
     else { return false }
-    guard all, after != nil || before != nil else { return true }
+    guard after != nil || before != nil else { return true }
     guard let at = due(reminder) else { return false }
-    return (after.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
+    let from = reminder.dueDateComponents?.hour == nil ? after.map(gregorian.startOfDay) : after
+    return (from.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
   }
   // EventKit fetches in no order; soonest due first, undated last, so a
   // limit keeps the soonest. Reminders with the same due, or none, are in

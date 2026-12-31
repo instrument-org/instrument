@@ -147,6 +147,14 @@ describe("search_history", () => {
     expect(structured.pages?.map((page) => page.title)).toEqual(found);
   });
 
+  it("refuses dates that end before they start", async () => {
+    const { text } = await call("search_history", {
+      from: "2026-09-05",
+      to: "2026-09-04",
+    });
+    expect(text).toContain("to is not after from");
+  });
+
   it("counts only the visits in the dates asked for", async () => {
     const { structured } = await call("search_history", {
       to: "2026-09-01T23:00:00Z",

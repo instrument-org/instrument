@@ -280,6 +280,18 @@ describe("search_messages", () => {
     expect(result.isError).toBe(true);
   });
 
+  it.each([
+    [{ since: "2026-10-06", until: "2026-10-06" }, "until is not after since"],
+    [{ since: "2026-10-06", until: "2026-10-01" }, "until is not after since"],
+    [{ chat: 99 }, "no conversation has the id 99"],
+  ])("refuses %j, which no message could match", async (args, said) => {
+    const result = await call("search_messages", args);
+    expect(result).toMatchObject({
+      content: [{ text: expect.stringContaining(said) }],
+      isError: true,
+    });
+  });
+
   it("refuses a name no contact has", async () => {
     const result = await call("search_messages", { with: "Taylor" });
     expect(result.isError).toBe(true);

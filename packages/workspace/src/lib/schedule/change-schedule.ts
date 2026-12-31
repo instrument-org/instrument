@@ -107,7 +107,11 @@ export async function keepScheduleStop(
   if (messages.isErr()) {
     throw messages.error;
   }
-  const newest = messages.value.at(-1);
+  // A first turn's session context stands after its first reply, and the chat
+  // never shows it.
+  const newest = messages.value.findLast(
+    ({ role }) => role !== "session-context",
+  );
   if (!newest) {
     return;
   }

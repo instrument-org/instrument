@@ -8,6 +8,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type Schedule } from "../../schemas/schedule";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
+import { writeBaseline } from "../../test/helpers/told-history";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { workspacePlaces } from "../workspace-places";
@@ -92,7 +93,7 @@ describe("keepScheduleStop", () => {
     });
   });
 
-  it("keeps the Stop on the chat's newest message, as the person's", async () => {
+  it("keeps the Stop on the newest message the chat shows, as the person's", async () => {
     const sessionId = StoreId.newSessionId();
     const chatId = await chatFor(sessionId);
     const said = async (text: string) => {
@@ -124,11 +125,14 @@ describe("keepScheduleStop", () => {
     };
     await said("Check the prices every morning");
     const id = await said("Thanks");
+    // As the first turn leaves it: newest of all, and never shown.
+    await writeBaseline(chatId, sessionId);
     await keepScheduleStop(chatId, schedule);
     const messages = (
       await ChatReads.transcript({ chatId, sessionId })
     )._unsafeUnwrap();
-    expect(messages.at(-1)?.parts.at(-1)).toMatchObject({
+    const newest = messages.find((message) => message.id === id);
+    expect(newest?.parts.at(-1)).toMatchObject({
       data: {
         by: "person",
         changes: [

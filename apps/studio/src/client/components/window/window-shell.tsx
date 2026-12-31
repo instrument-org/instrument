@@ -247,9 +247,10 @@ export function WindowShell({
   const [
     defaultModelURI,
     setDefaultModelURI,
-    saveDefaultModelURI,
+    ,
     defaultModelChoice,
     setDefaultModelChoice,
+    saveSentModelURI,
   ] = useDefaultModelURI();
   const drafts = useAtomValue(draftsAtom);
   const { setRowElement } = useRowElement();
@@ -471,7 +472,7 @@ export function WindowShell({
     openDraftInChat: (id) => {
       appTabs.navigate(newChatHref(id));
     },
-    saveDefaultModelURI,
+    saveSentModelURI,
     projects,
     windowTabs,
   });

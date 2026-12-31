@@ -90,6 +90,33 @@ it("saves a pick in the next run where the host's run ended under it", async () 
   expect(toastError).not.toHaveBeenCalled();
 });
 
+it("saves only the choice for a model sent with and not picked", async () => {
+  save.mockClear();
+  const { result } = renderModel();
+  await waitFor(() => {
+    expect(result.current[0]).toBe(SAVED);
+  });
+  act(() => {
+    result.current[5](SAVED, undefined);
+  });
+  act(() => {
+    result.current[1](SAVED);
+  });
+  act(() => {
+    result.current[5](SAVED, undefined);
+  });
+  await waitFor(() => {
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+  // `as`: the fake's calls are typed as taking nothing.
+  const calls = save.mock.calls as unknown as [
+    route: string,
+    input: { onlyChoice: boolean },
+  ][];
+  expect(calls.map(([, input]) => input.onlyChoice)).toEqual([true, false]);
+  save.mockClear();
+});
+
 it("goes back to the default that stands where a pick was not saved, and says so", async () => {
   save.mockRejectedValueOnce(new Error("the store cannot open"));
   const { result } = renderModel();

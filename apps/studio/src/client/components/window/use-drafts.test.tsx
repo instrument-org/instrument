@@ -105,7 +105,7 @@ function Drafts({
       isOpen: true,
       openDraftInChat,
       projects: [],
-      saveDefaultModelURI: () => undefined,
+      saveSentModelURI: () => undefined,
       windowTabs: { allTabs: [TAB], replace: () => undefined },
     }),
   );

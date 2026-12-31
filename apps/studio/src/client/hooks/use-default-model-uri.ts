@@ -94,6 +94,20 @@ export function useDefaultModelURI() {
     saveDefaultModel({ choice, modelURI: uri });
   };
 
+  /** Saves the model a new chat was sent with, which may only have been gone along with. */
+  const saveSentModelURI = (
+    uri: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => {
+    saveDefaultModel({
+      choice,
+      modelURI: uri,
+      // Going along with the model new chats start on is no pick of it: that
+      // one may only be in use while the default can't be reached.
+      onlyChoice: localModelURI === undefined && uri === serverModelURI,
+    });
+  };
+
   // What was chosen for the model, beside it: it names the model it is for,
   // so it says nothing once another is the default.
   const choice = localChoice ? localChoice.choice : serverChoice;
@@ -101,5 +115,12 @@ export function useDefaultModelURI() {
     setLocalChoice({ choice: next });
   };
 
-  return [modelURI, setModelURI, saveModelURI, choice, setChoice] as const;
+  return [
+    modelURI,
+    setModelURI,
+    saveModelURI,
+    choice,
+    setChoice,
+    saveSentModelURI,
+  ] as const;
 }

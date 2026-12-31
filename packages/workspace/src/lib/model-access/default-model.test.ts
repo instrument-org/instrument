@@ -314,6 +314,24 @@ describe("effectiveDefaultModelURI with the chosen model's connection turned off
       expect(await effectiveDefaultModelURI(access)).toBe(to.uri);
     },
   );
+
+  it("comes back once its connection is on again, though a chat was sent on the fallback", async () => {
+    state.token = "token-stand-in";
+    recordHostedFeatures({}, { state: "plan-required" });
+    state.connected = ["openrouter"];
+    await defaultSetBy("person", gpt.uri);
+    state.disabled = ["chatgpt-account"];
+    const fallback = await effectiveDefaultModelURI(access);
+    expect(fallback).toBe(keyModel.uri);
+    await saveDefaultModelAsPerson(access, keyModel.uri, { onlyChoice: true });
+    state.disabled = [];
+    expect(await effectiveDefaultModelURI(access)).toBe(gpt.uri);
+
+    state.disabled = ["chatgpt-account"];
+    await saveDefaultModelAsPerson(access, keyModel.uri);
+    state.disabled = [];
+    expect(await effectiveDefaultModelURI(access)).toBe(keyModel.uri);
+  });
 });
 
 describe("an app-set Auto beside ChatGPT, by what the account's state is", () => {

@@ -6,6 +6,7 @@ import {
   type AIGatewayModel,
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/client";
+import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -43,6 +44,11 @@ const uri = (author: string, model: string, provider: string) =>
 const SOL = uri("openai", "gpt-6.1-sol", "chatgpt-account");
 const LUNA = uri("openai", "gpt-6-luna", "chatgpt-account");
 const SONNET = uri("anthropic", "claude-sonnet-5.6", "claude-account");
+const HIGH = ModelChoiceSchema.parse({
+  effort: "high",
+  model: "gpt-6.1-sol",
+  provider: "chatgpt-account",
+});
 const NAMES = new Map([
   [SOL, "GPT-6.1 Sol"],
   [LUNA, "GPT-6 Luna"],
@@ -57,6 +63,7 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
   ModelPicker: ({
     models,
     modelURI,
+    onChoiceChange,
     onValueChange,
   }: ComponentProps<typeof ModelPicker>) => (
     <div aria-label="Picker" role="group">
@@ -72,6 +79,14 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
           {model.name}
         </button>
       ))}
+      <button
+        onClick={() => {
+          onChoiceChange?.(HIGH);
+        }}
+        type="button"
+      >
+        High
+      </button>
     </div>
   ),
 }));
@@ -230,6 +245,20 @@ it("changes nothing, and says so, where an unchecked chat can't be kept on its m
   });
   expect(saved).toEqual([]);
 });
+
+it.each([
+  ["the model shown", "GPT-6.1 Sol", undefined],
+  ["its effort alone", "High", HIGH],
+])(
+  "saves %s as a pick, since it may only stand in for the default",
+  async (_name, button, choice) => {
+    const { pick } = await settingsWith({});
+    pick(button);
+    await waitFor(() => {
+      expect(saved).toEqual([["default", { choice, modelURI: SOL }]]);
+    });
+  },
+);
 
 it("saves nothing on Cancel", async () => {
   const { pick } = await settingsWith({ Flour: SOL });

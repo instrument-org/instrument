@@ -94,6 +94,8 @@ const setDefaultModelURI = base
       /** What was chosen for it, for the next new chat to open with. */
       choice: ModelChoiceSchema.optional(),
       modelURI: AIGatewayModelURI.Schema,
+      /** Whether the model was only gone along with, so just `choice` is saved, and only where the model is the default. */
+      onlyChoice: z.boolean().optional(),
       /** The Instrument model this one stands in for until a plan starts. */
       standsInFor: AIGatewayModelURI.Schema.optional(),
     }),

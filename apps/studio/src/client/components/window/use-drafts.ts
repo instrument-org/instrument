@@ -93,7 +93,7 @@ export function useDrafts({
   isOpen,
   layoutOf,
   openDraftInChat,
-  saveDefaultModelURI,
+  saveSentModelURI,
   projects,
   windowTabs,
 }: {
@@ -116,7 +116,7 @@ export function useDrafts({
   /** Puts the tab up on the Chat screen writing a draft, beside the chat list. */
   openDraftInChat: (id: string) => void;
   /** Keeps the model a chat was started with as the one the next draft opens with. */
-  saveDefaultModelURI: ReturnType<typeof useDefaultModelURI>[2];
+  saveSentModelURI: ReturnType<typeof useDefaultModelURI>[5];
   /** The projects, for the one the inbox stands in. */
   projects: Project[];
   windowTabs: Pick<ReturnType<typeof useWindowTabs>, "allTabs" | "replace">;
@@ -381,7 +381,7 @@ export function useDrafts({
     const opened = holdSendsUntilOpened(sessionId);
     setStartingIds((current) => new Set(current).add(id));
     // The model chosen for the chat is the one the next draft opens with.
-    saveDefaultModelURI(send.modelURI, send.modelChoice);
+    saveSentModelURI(send.modelURI, send.modelChoice);
     // What was marked in files and moved to this draft goes as its asks.
     const marked = stagedAsks.filter((ask) => ask.destination?.draftId === id);
     const asks = asksPart(marked, folders);

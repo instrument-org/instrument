@@ -9,7 +9,7 @@ describe("messageGapModelNote", () => {
     expect(messageGapModelNote({ minutes: 60 })).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user last wrote in this chat about 1 hour ago. Answer what they say now, and offer what you still owed them.
+      The user last wrote in this chat about 1 hour ago.
       </instrument-system-note>"
     `);
   });
@@ -18,7 +18,7 @@ describe("messageGapModelNote", () => {
     expect(messageGapModelNote({ minutes: 22 * 60 })).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user last wrote in this chat about 22 hours ago. Answer what they say now, and offer what you still owed them.
+      The user last wrote in this chat about 22 hours ago.
       </instrument-system-note>"
     `);
   });
@@ -28,7 +28,7 @@ describe("messageGapModelNote", () => {
       .toMatchInlineSnapshot(`
         "
         <instrument-system-note>
-        The user last wrote in this chat about 3 days ago. Answer what they say now, and offer what you still owed them.
+        The user last wrote in this chat about 3 days ago.
         </instrument-system-note>"
       `);
   });

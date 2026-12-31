@@ -3347,7 +3347,7 @@ exports[`the notes a stored data part renders > messageGap 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-The user last wrote in this chat about 2 hours ago. Answer what they say now, and offer what you still owed them.
+The user last wrote in this chat about 2 hours ago.
 </instrument-system-note>",
   ],
 ]

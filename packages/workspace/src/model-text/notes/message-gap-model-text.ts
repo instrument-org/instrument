@@ -4,10 +4,8 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { systemNote } from "./system-note";
 
 /**
- * Tells the model the user went away and came back.
- *
- * Says the gap and what it means for work the agent owed from before it:
- * the note is read at the one moment that matters.
+ * Tells the model the user went away and came back, and for how long. What
+ * that means for work it owed from before is the agent's to judge.
  */
 export function messageGapModelNote(
   data: SessionMessageDataPart.MessageGapDataPart,
@@ -20,6 +18,6 @@ export function messageGapModelNote(
   );
 
   return systemNote`
-    The user last wrote in this chat about ${gap} ago. Answer what they say now, and offer what you still owed them.
+    The user last wrote in this chat about ${gap} ago.
   `;
 }

@@ -23,6 +23,12 @@ export const CopierStartSchema = z.object({
   downloader: z.string().optional(),
   /** The workspace's `.instrument/`. */
   folderDataDir: z.string(),
+  /**
+   * Until when (epoch ms) its `chats/` and `devices/` may still be on their
+   * way from another computer, so the copier makes neither: one made here
+   * first makes the sync service name the one that arrives something else.
+   */
+  foldersMayArriveUntil: z.number().optional(),
   /** The workspace's machine folder, whose `records/` is the local copy. */
   machineDir: z.string(),
   workspaceDbFile: z.string().optional(),

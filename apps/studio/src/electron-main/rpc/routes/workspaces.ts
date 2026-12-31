@@ -20,7 +20,11 @@ import {
   reachPickedFolder,
   reachWorkspaceRecord,
 } from "@/electron-main/lib/reach-workspace-record";
-import { beginCloudWait, cloudWaitedFor } from "@/electron-main/lib/cloud-wait";
+import {
+  beginCloudWait,
+  beginCloudWaitIn,
+  cloudWaitedFor,
+} from "@/electron-main/lib/cloud-wait";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -746,7 +750,11 @@ const place = base
         userDataDir: getUserDataDir(),
       });
       if (how.kind === "restart") {
-        answerSetupIn(workspaceMachineDirOf(getUserDataDir(), how.id));
+        const machineDir = workspaceMachineDirOf(getUserDataDir(), how.id);
+        answerSetupIn(machineDir);
+        if (hadRecord) {
+          beginCloudWaitIn(machineDir);
+        }
         // Nothing runs yet, so there is nothing to ask about or stop.
         return {
           kind: (await restartNow()) ? "relaunching" : "on-next-launch",
@@ -762,6 +770,14 @@ const place = base
       );
       // The record a launch with a folder reads, the machine-wide one taken in.
       rereadSetupRecord();
+      if (!hadRecord && input.openAnyway === true) {
+        // Made here, so the copier doesn't wait for another computer's
+        // (`foldersMayArriveUntil`): this `.instrument/` never gets them.
+        const { chatsDir, devicesDir } = workspaceLayout(input.path);
+        for (const dir of [chatsDir, devicesDir]) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+      }
       // A new workspace has nothing of another computer's to wait for.
       if (hadRecord || input.openAnyway === true) {
         beginCloudWait();
@@ -878,8 +894,12 @@ const open = base
     }
     const fromSetup = isSetupUp();
     const choose = () => {
+      const machineDir = workspaceMachineDirOf(getUserDataDir(), registered.id);
       if (fromSetup) {
-        answerSetupIn(workspaceMachineDirOf(getUserDataDir(), registered.id));
+        answerSetupIn(machineDir);
+      }
+      if (registered.id !== getResolvedWorkspace().id) {
+        beginCloudWaitIn(machineDir);
       }
       updateRegistry(getUserDataDir(), (registry) => ({
         ...registry,

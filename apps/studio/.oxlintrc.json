@@ -449,8 +449,8 @@
             // copied into it); and an empty file in a folder picked for the
             // workspace, proving it writable.
             "src/electron-main/lib/app-catalog.ts": 1,
+            "src/electron-main/lib/change-state-in.ts": 1,
             "src/electron-main/lib/model-settings.ts": 1,
-            "src/electron-main/lib/setup-state.ts": 1,
             "src/electron-main/lib/workspace-management.ts": 2,
             // An empty file proving Downloads writable on the click that
             // saves, which also raises macOS's question then; its caller picks
@@ -546,8 +546,8 @@
         "src/electron-main/lib/main-thread-freezes.ts",
         "src/electron-main/lib/problem-reports.ts",
         "src/electron-main/lib/register-crash-diagnostics.ts",
+        "src/electron-main/lib/change-state-in.ts",
         "src/electron-main/lib/setup-dbus-env.ts",
-        "src/electron-main/lib/setup-state.ts",
         "src/electron-main/lib/update-bridge.ts",
         "src/electron-main/lib/update-velopack.ts",
         "src/electron-main/lib/update.ts",

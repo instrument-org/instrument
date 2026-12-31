@@ -113,7 +113,10 @@ const logLine = (seq: number) =>
  * them, with a sync service that keeps the files in `evicted` by name only.
  * Each start of the copier is a new one over the same folders.
  */
-function copierAndClient(options: CopierOptions = {}) {
+function copierAndClient({
+  foldersMayArriveUntil,
+  ...options
+}: CopierOptions & { foldersMayArriveUntil?: number } = {}) {
   const evicted = new Set<string>();
   const copiers: Copier[] = [];
   /** Ends the copier running now, as a process that crashed or was killed ends. */
@@ -127,6 +130,7 @@ function copierAndClient(options: CopierOptions = {}) {
       {
         device: DEVICE_A,
         folderDataDir: dataDir(),
+        foldersMayArriveUntil,
         machineDir: machineDir(),
       },
       pair.copier,
@@ -1762,6 +1766,55 @@ describe("the copier, through main's client", () => {
 });
 
 /** What the service does to the workspace folder, and what of it is a delete. */
+describe("a workspace whose chats and devices may still be arriving", () => {
+  const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+  const inFolder = () => fs.readdirSync(dataDir()).toSorted();
+  const ownFile = path.join(DEVICE_A, "device.json");
+
+  it("makes neither folder, and sends to each once it is here", async () => {
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    write(path.join(local().devicesDir, ownFile), "{}");
+    const { client, copier } = copierAndClient({
+      foldersMayArriveUntil: Date.now() + ms("1 day"),
+      watch: true,
+    });
+    await client.settled();
+    expect(inFolder()).toEqual(["workspace.json"]);
+    expect(await copier()?.status()).toMatchObject({ toSend: 2 });
+
+    fs.mkdirSync(dataDir("devices", DEVICE_B), { recursive: true });
+    await client.settled();
+    expect(read(dataDir("devices", ownFile))).toBe("{}");
+    expect(inFolder()).toEqual(["devices", "workspace.json"]);
+    // Not in step while its chats may still come.
+    expect((await copier()?.status())?.syncedAt).toBeUndefined();
+
+    fs.mkdirSync(dataDir("chats"));
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
+  it("makes both once the wait has lasted its time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient({
+      foldersMayArriveUntil: Date.now() + ms("1 day"),
+      lookEveryMs: 5,
+    });
+    await client.settled();
+    expect(inFolder()).toEqual(["workspace.json"]);
+
+    vi.setSystemTime(Date.now() + ms("1 day"));
+    await vi.waitFor(async () => {
+      await copier()?.chats.sendGroup(CHAT);
+      expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+    });
+  });
+});
+
 describe("a workspace folder that goes missing or is emptied", () => {
   const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
   const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;

@@ -68,6 +68,10 @@ import {
  * the copier looks for it every 15 seconds, and what waits goes out once it
  * is back.
  *
+ * While `chats/` or `devices/` may still be on its way from another computer
+ * (`foldersMayArriveUntil`), the copier doesn't make it: what goes in it
+ * waits in the local copy, and the copier looks for it every 15 seconds.
+ *
  * Once its first look is done, it removes the task records a 1.x upgrade set
  * aside in the machine folder, once they are four weeks old
  * (`upgrade-leftovers.ts`).
@@ -105,6 +109,8 @@ const PASS_EVERY_MS = ms("30 seconds");
 /** A look main asks for comes at most this often. */
 const ASKED_LOOK_MS = ms("10 seconds");
 const STATUS_EVERY_MS = ms("1 second");
+/** How long a look for `chats/` and `devices/` waits on the workspace folder. */
+const FOLDERS_LOOK_MS = ms("10 seconds");
 /** How many downloads of other devices' files are asked for at once: each costs a request and a stat a second. */
 const DOWNLOADS_AT_ONCE = 8;
 /** How long a download is waited for before it is asked for again at a later look. */
@@ -155,6 +161,9 @@ export function runCopier(
   /** Whether the rows are read: until then the copier neither sends nor takes in, so nothing reads them as empty. */
   let rowsRead = false;
   const gate = new FolderGate();
+  /** Whether `chats/` or `devices/` isn't in the workspace folder yet and may still arrive. */
+  let foldersMayArrive = Date.now() < (start.foldersMayArriveUntil ?? 0);
+  const folderMayArrive = () => foldersMayArrive;
   const isKept =
     options.isKeptByNameOnly ??
     ((_file: string, stats: fs.Stats) => keptByNameOnly(stats));
@@ -188,6 +197,7 @@ export function runCopier(
     downloadListing,
     downloadsAtOnce: DOWNLOADS_AT_ONCE,
     folderDir: folderDevices,
+    folderMayArrive,
     gate,
     isKeptByNameOnly: isKept,
     kinds: DEVICES_KINDS,
@@ -230,6 +240,7 @@ export function runCopier(
     downloadListing,
     downloadsAtOnce: DOWNLOADS_AT_ONCE,
     folderDir: folderChats,
+    folderMayArrive,
     gate,
     isKeptByNameOnly: isKept,
     kinds: chatKinds(device),
@@ -276,6 +287,65 @@ export function runCopier(
     }
   };
 
+  const stops: (() => void)[] = [];
+  /** Watches the workspace folder's `devices/` and `chats/`, making each where it isn't there and the workspace's record is. */
+  const watchFolders = () => {
+    if (closed || !(options.watch ?? true)) {
+      return;
+    }
+    const makes = [workspaceRecord, placeholderOf(workspaceRecord)].some(
+      (file) => fs.existsSync(file),
+    );
+    stops.push(
+      watchGroups(
+        folderDevices,
+        (groups) => {
+          if (rowsRead && groups.size > 0) {
+            void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
+          }
+        },
+        { makes },
+      ),
+      watchGroups(
+        folderChats,
+        (groups) => {
+          for (const chat of rowsRead ? groups : []) {
+            void chats.takeInGroup(chat).catch(() => undefined);
+          }
+        },
+        { makes },
+      ),
+    );
+  };
+  /** Ends the wait for `chats/` and `devices/` once both are here, or it has lasted its time, and watches them. */
+  const lookForFolders = async () => {
+    if (!foldersMayArrive) {
+      return;
+    }
+    const areHere = await gate
+      .run(
+        start.folderDataDir,
+        async () => {
+          const found = await Promise.all(
+            [folderDevices, folderChats].map((dir) =>
+              fs.promises.stat(dir).catch(() => undefined),
+            ),
+          );
+          return found.every((stats) => stats?.isDirectory());
+        },
+        FOLDERS_LOOK_MS,
+      )
+      .catch(() => false);
+    // Asked again: another look may have ended the wait meanwhile.
+    if (
+      folderMayArrive() &&
+      (areHere || Date.now() >= (start.foldersMayArriveUntil ?? 0))
+    ) {
+      foldersMayArrive = false;
+      watchFolders();
+    }
+  };
+
   let closed = false;
   /** The first look and what follows it, once they are done. */
   let started: Promise<void> = Promise.resolve();
@@ -297,6 +367,7 @@ export function runCopier(
     lastLook = Date.now();
     looks += 1;
     try {
+      await lookForFolders();
       await removeTrashed();
       await chats.putBackWaiting();
       await Promise.all([
@@ -537,30 +608,12 @@ export function runCopier(
     }
   });
 
-  const stops: (() => void)[] = [stopChanged, stopChatsChanged];
+  stops.push(stopChanged, stopChatsChanged);
+  if (!foldersMayArrive) {
+    watchFolders();
+  }
   if (options.watch ?? true) {
-    const makes = [workspaceRecord, placeholderOf(workspaceRecord)].some(
-      (file) => fs.existsSync(file),
-    );
     stops.push(
-      watchGroups(
-        folderDevices,
-        (groups) => {
-          if (rowsRead && groups.size > 0) {
-            void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
-          }
-        },
-        { makes },
-      ),
-      watchGroups(
-        folderChats,
-        (groups) => {
-          for (const chat of rowsRead ? groups : []) {
-            void chats.takeInGroup(chat).catch(() => undefined);
-          }
-        },
-        { makes },
-      ),
       watchGroups(
         local.chatsDir,
         (groups) => {
@@ -598,8 +651,8 @@ export function runCopier(
     if (rowsRead) {
       void devices.takeInNotDownloaded().catch(onError);
       void chats.takeInNotDownloaded().catch(onError);
-      if (chats.isFolderMissing) {
-        // Nothing watched says the folder is back.
+      if (chats.isFolderMissing || foldersMayArrive) {
+        // Nothing watched says the folder is back, or here.
         void lookAtAll().catch(onError);
       }
     }
@@ -648,6 +701,7 @@ export function runCopier(
       lookedOnce &&
       !gate.isShut &&
       !chats.isFolderMissing &&
+      !foldersMayArrive &&
       unlisted.length === 0 &&
       arriving.length === 0 &&
       downloads === 0 &&
@@ -715,6 +769,7 @@ export function runCopier(
     })
     .then(async () => {
       lastLook = Date.now();
+      await lookForFolders();
       await Promise.all([devices.start(), chats.start()]);
       await sayHeld();
       await lookForOtherDevice();

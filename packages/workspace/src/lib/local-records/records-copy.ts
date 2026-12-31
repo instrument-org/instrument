@@ -224,6 +224,8 @@ export interface RecordsCopyOptions {
   folderMs?: number;
   /** The folder in the workspace's `.instrument/` this copies: `devices`, `chats`. */
   folderDir: string;
+  /** Whether `folderDir`, not there, may still arrive from another computer: it is never made while it may, and what would be sent waits. */
+  folderMayArrive?: () => boolean;
   /** The gate every operation on the workspace folder goes through, shared by the copies of one process. */
   gate?: FolderGate;
   /** Whether a file's contents are only in the cloud (`keptByNameOnly`). */
@@ -432,6 +434,7 @@ export class RecordsCopy implements DevicesCopy {
   readonly #removedDir: string | undefined;
   readonly #trashedFromFolderDir: string | undefined;
   readonly #unlistedDir: string | undefined;
+  readonly #folderMayArrive: () => boolean;
   readonly #workspaceRecord: string | undefined;
   /** Whether the workspace folder was missing when last looked for ({@link #workspaceIsThere}). */
   #folderMissing = false;
@@ -478,13 +481,17 @@ export class RecordsCopy implements DevicesCopy {
    * something of it was sent or taken in was removed by another device (a
    * chat trashed there), so it is not made again: that would bring the
    * group back with only this device's files in it. None is made while the
-   * workspace folder is missing. Runs inside the gate.
+   * workspace folder is missing, or the copied folder may still arrive
+   * (`folderMayArrive`). Runs inside the gate.
    */
   readonly #makeFolderDir = async (dir: string): Promise<void> => {
     if (
       this.#workspaceRecord !== undefined &&
       !(await hasWorkspaceRecord(this.#workspaceRecord))
     ) {
+      throw new FolderHeldUpError(dir);
+    }
+    if (this.#folderMayArrive() && !(await exists(this.folderDir))) {
       throw new FolderHeldUpError(dir);
     }
     const [group = ""] = path.relative(this.folderDir, dir).split(path.sep);
@@ -521,6 +528,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#downloadsAtOnce = options.downloadsAtOnce ?? DOWNLOADS_AT_ONCE;
     this.#ownDownloadsAtOnce =
       options.ownDownloadsAtOnce ?? OWN_DOWNLOADS_AT_ONCE;
+    this.#folderMayArrive = options.folderMayArrive ?? (() => false);
     this.#folderMs = options.folderMs ?? FOLDER_MS;
     this.#gate = options.gate ?? new FolderGate();
     this.#isKept =
@@ -2642,8 +2650,13 @@ export class RecordsCopy implements DevicesCopy {
   async #sendWaiting(): Promise<void> {
     const files = [...this.#toSend];
     this.#toSend.clear();
-    if (files.length > 0 && (await this.#workspaceIsThere()) === false) {
-      // Sent by the first pass over what changed once the folder is back.
+    if (
+      files.length > 0 &&
+      ((await this.#workspaceIsThere()) === false ||
+        (this.#folderMayArrive() && !(await this.#folderHas(this.folderDir))))
+    ) {
+      // Sent by the first pass over what changed once the folder is back, or
+      // here.
       for (const file of files) {
         this.#heldBack.add(file);
       }

@@ -288,6 +288,10 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
     });
     expect(readWorkspaceIdentity(dir).id).toBeDefined();
     expect(await cloudWait()).toBe("icloud-drive");
+    // Here, so the copier waits for neither.
+    expect(listing(path.join(dir, ".instrument"))).toEqual(
+      expect.arrayContaining(["chats", "devices"]),
+    );
   });
 
   it.each([
@@ -380,6 +384,19 @@ describe("workspaces.open, from Settings", () => {
     });
     expect(readWorkspaceIdentity(mine).id).toBeDefined();
     expect(mocks.answerSetupIn).not.toHaveBeenCalled();
+    // What another computer put in it may still be arriving, for the launch
+    // that opens it.
+    expect(
+      JSON.parse(
+        fs.readFileSync(
+          path.join(
+            workspaceMachineDirOf(mocks.userDataDir, "other"),
+            "state.json",
+          ),
+          "utf8",
+        ),
+      ),
+    ).toEqual({ cloudWaitSince: expect.any(Number) });
   });
 
   it("re-points the same workspace found where it moved, keeping its local id", async () => {

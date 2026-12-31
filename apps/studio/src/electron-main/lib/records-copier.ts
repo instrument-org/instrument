@@ -12,7 +12,7 @@ import path from "node:path";
 
 import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
-import { followCloudWait } from "./cloud-wait";
+import { cloudWaitUntil, followCloudWait } from "./cloud-wait";
 import { captureFor, captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
@@ -44,6 +44,7 @@ export function startRecordsCopier({
   const script = recordsCopierPath();
   const machineDir = workspaceMachineDir();
   const folderDataDir = workspaceLayout(rootDir).dataDir;
+  const foldersMayArriveUntil = cloudWaitUntil();
   const client = new CopierClient({
     connect: () =>
       spawnCopier({
@@ -54,6 +55,7 @@ export function startRecordsCopier({
           device: deviceId,
           ...(launcher && { downloader: launcher }),
           folderDataDir,
+          ...(foldersMayArriveUntil !== undefined && { foldersMayArriveUntil }),
           machineDir,
           workspaceDbFile: workspaceDbFileOf(machineDir),
         },

@@ -58,8 +58,12 @@ type WordCounts = {
 };
 
 /** A Word document as text, one line to a paragraph or a table's row. */
-export function readWord(pkg: OfficePackage, main: string): WordText {
-  return new WordReader(pkg, main).read();
+export function readWord(
+  pkg: OfficePackage,
+  main: string,
+  { marksAfter = false }: { marksAfter?: boolean } = {},
+): WordText {
+  return new WordReader(pkg, main, marksAfter).read();
 }
 
 class WordReader {
@@ -89,10 +93,12 @@ class WordReader {
 
   private readonly pkg: OfficePackage;
   private readonly main: string;
+  private readonly marksAfter: boolean;
 
-  constructor(pkg: OfficePackage, main: string) {
+  constructor(pkg: OfficePackage, main: string, marksAfter: boolean) {
     this.pkg = pkg;
     this.main = main;
+    this.marksAfter = marksAfter;
     this.part = main;
     const extra = (type: string, what: string) =>
       kids(pkg.extra(pkg.partOf(main, type), what))[0];
@@ -231,7 +237,9 @@ class WordReader {
     const apart: string[] = [];
     const label = this.numbering.label(properties);
     this.inline(el, segments, apart, new Map(), undefined);
-    const text = this.marked(segments, level > 0).trim();
+    const marked = this.marked(segments, level > 0).trim();
+    const text =
+      this.marksAfter && marked !== "" ? wordsThenMarks(segments) : marked;
     if (text === "") {
       return apart.map((block) => ({ text: block }));
     }
@@ -668,6 +676,62 @@ class WordReader {
     }
     return rows;
   }
+}
+
+/**
+ * A paragraph as it reads with its changes accepted, then on the same line its
+ * notes, its marks and how it read before the changes.
+ */
+function wordsThenMarks(segments: Segment[]): string {
+  const said = (skip: RegExp) =>
+    segments
+      .map(({ change = "", hidden, note, text }) =>
+        // A break keeps its place, so lines are numbered as `marked` has them.
+        note || hidden || skip.test(change)
+          ? note
+            ? ""
+            : text.replaceAll(/[^\n]/g, "")
+          : text,
+      )
+      .join("")
+      .trim();
+  const now = said(/deleted/);
+  const before = said(/inserted/);
+  const after = segments.flatMap(({ note, text }) =>
+    note ? [text.trim()] : [],
+  );
+  for (const mark of ["change", "hidden", "highlight", "strike"] as const) {
+    let last: { text: string; value: string } | undefined;
+    const groups: { text: string; value: string }[] = [];
+    for (const segment of segments) {
+      if (segment.note) {
+        continue;
+      }
+      const value = segment[mark];
+      if (value === undefined) {
+        last = undefined;
+      } else if (last?.value === value) {
+        last.text += segment.text;
+      } else {
+        last = { text: segment.text, value };
+        groups.push(last);
+      }
+    }
+    after.push(
+      ...groups
+        .filter(({ text }) => text.trim() !== "")
+        .map(
+          ({ text, value }) =>
+            `[${mark === "strike" ? "struck through" : value}: ${text}]`,
+        ),
+    );
+  }
+  if (now !== "" && before !== "" && before !== now) {
+    after.push(`[before the tracked changes: ${before}]`);
+  }
+  return [now, ...after.map((each) => each.replaceAll("\n", " "))]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** An equation in one line, with a fraction's and a power's shape kept: `(a+b)/(2)`, `x^(2)`. */

@@ -36,8 +36,12 @@ type DeckCounts = {
 };
 
 /** A deck as text, slide by slide in the order it presents them. */
-export function readPowerPoint(pkg: OfficePackage, main: string): DeckText {
-  return new DeckReader(pkg, main).read();
+export function readPowerPoint(
+  pkg: OfficePackage,
+  main: string,
+  { marksAfter = false }: { marksAfter?: boolean } = {},
+): DeckText {
+  return new DeckReader(pkg, main, marksAfter).read();
 }
 
 class DeckReader {
@@ -62,10 +66,12 @@ class DeckReader {
 
   private readonly pkg: OfficePackage;
   private readonly main: string;
+  private readonly marksAfter: boolean;
 
-  constructor(pkg: OfficePackage, main: string) {
+  constructor(pkg: OfficePackage, main: string, marksAfter: boolean) {
     this.pkg = pkg;
     this.main = main;
+    this.marksAfter = marksAfter;
   }
 
   read(): DeckText {
@@ -328,6 +334,7 @@ class DeckReader {
     return all(el, "p")
       .map((p) => {
         const depth = Number(attr(kid(p, "pPr"), "lvl") ?? 0);
+        const after: string[] = [];
         const text = kids(p)
           .map((run) => {
             if (run.name === "br") {
@@ -348,6 +355,18 @@ class DeckReader {
             const link = kid(properties, "hlinkClick");
             const address =
               link && this.pkg.related(this.part, relationId(link));
+            if (this.marksAfter) {
+              if (struck && said.trim()) {
+                after.push(` [struck through: ${said}]`);
+              }
+              if (color && said.trim()) {
+                after.push(` [highlighted #${color}: ${said}]`);
+              }
+              if (address?.external && address.target !== said) {
+                after.push(` (${address.target})`);
+              }
+              return said;
+            }
             const marked = [
               struck && said.trim() ? `~~${said}~~` : said,
               address?.external && address.target !== said
@@ -359,7 +378,9 @@ class DeckReader {
               : marked;
           })
           .join("");
-        return text.trim() === "" ? "" : `${"  ".repeat(depth)}${text}`;
+        return text.trim() === ""
+          ? ""
+          : `${"  ".repeat(depth)}${text}${after.join("")}`;
       })
       .filter(Boolean)
       .join("\n");

@@ -55,6 +55,7 @@ async function readAsKind(
     asked: { limit: undefined, offset: undefined, room: Infinity },
     bytes,
     filePath,
+    marksAfter: true,
     officeNote: "",
     slides: undefined,
   });

@@ -68,19 +68,11 @@ export function tabMembersIn(
 }
 
 /**
- * What one ask changes: each member that is different after it, by the file
- * and key it is kept under, a member that is gone as `undefined`. Nothing
- * for an ask that names no change, changes nothing, or cannot be applied to
- * the tabs as they are.
+ * What one ask changes, and what its change answers (`TabOpValue`). Changes
+ * are each member that is different after it, by the file and key it is kept
+ * under, a member that is gone as `undefined`. Nothing for an ask that names
+ * no change, changes nothing, or cannot be applied to the tabs as they are.
  */
-export function changesOfAsk(
-  members: ReadonlyMap<string, unknown>,
-  ask: TabsAsk,
-): TabsChanged["changes"] {
-  return outcomeOfAsk(members, ask).changes;
-}
-
-/** What one ask changes (`changesOfAsk`), and what its change answers (`TabOpValue`). */
 export function outcomeOfAsk(
   members: ReadonlyMap<string, unknown>,
   ask: TabsAsk,

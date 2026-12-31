@@ -1,9 +1,5 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import {
-  emptyTabsModel,
-  forgetClosed,
-  withGroupCameBack,
-} from "@/shared/tabs-model";
+import { emptyTabsModel, withGroupCameBack } from "@/shared/tabs-model";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { unlistedTabGroups, WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
@@ -24,7 +20,11 @@ import {
   type WindowTabs,
 } from "@/shared/window/tab-model";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
-import { listedWith, listedWithout } from "@/shared/window/tab-group-list-ops";
+import { appTabCommand, applyAppTabCommand } from "@/shared/window/app-tab-ops";
+import {
+  listedWith,
+  TAB_GROUP_LIST_OPS,
+} from "@/shared/window/tab-group-list-ops";
 import {
   applyTabCommand,
   type TabOp,
@@ -63,6 +63,11 @@ export interface WindowViolation {
   detail: string;
   rule: WindowRule;
 }
+
+/** A list of groups without one, as closing it unlists it. */
+const unlisted = (list: readonly string[], group: string) => [
+  ...(TAB_GROUP_LIST_OPS.unlistGroups(list, { groups: [group] }) ?? []),
+];
 
 /** How many closed windows can come back (windows.md, Coming back). */
 const KEPT_CLOSED_WINDOWS = 10;
@@ -275,7 +280,7 @@ export class Windows {
 
   /** `drop` in `useTabGroupActions`: off the window's list, its tabs and record gone. */
   private drop(win: Win, group: string) {
-    win.list = listedWithout(win.list, group);
+    win.list = unlisted(win.list, group);
     this.run(group, "dropGroup", group);
   }
 
@@ -354,7 +359,7 @@ export class Windows {
         this.moveTab(to, tab.id, group);
         // `useLetGoOfWholeGroup`: the window it left lets go of its group.
         if (whole) {
-          win.list = listedWithout(win.list, from);
+          win.list = unlisted(win.list, from);
         }
         return `${win.id}: move ${tab.id} into ${to.id}’s ${group}`;
       }
@@ -368,7 +373,7 @@ export class Windows {
         const was = this.layouts([group]);
         // Listed there before this window lets go (`sendGroupTabToWindow`).
         to.list = listedWith(to.list, group);
-        win.list = listedWithout(win.list, group);
+        win.list = unlisted(win.list, group);
         this.same("moveKeeps", this.layouts([group]), was, group);
         return `${win.id}: move group ${group} to ${to.id}`;
       }
@@ -409,7 +414,7 @@ export class Windows {
           list: [group],
           open: true,
         });
-        win.list = listedWithout(win.list, group);
+        win.list = unlisted(win.list, group);
         this.same("moveKeeps", this.layouts([group]), was, group);
         return `${win.id}: move group ${group} to a new window`;
       }
@@ -456,7 +461,10 @@ export class Windows {
         if (!win || !entry) {
           return undefined;
         }
-        win.closed = forgetClosed(win.closed, { id: entry.id });
+        win.closed = applyAppTabCommand(
+          win.closed,
+          appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
+        );
         // `reopenClosed` in use-reopen-closed.ts.
         const reopening = reopeningOf(entry, {
           again: (tab) => reopenedTab(tab, this.id("again")),

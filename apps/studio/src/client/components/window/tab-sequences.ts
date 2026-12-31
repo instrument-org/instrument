@@ -1,9 +1,6 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import {
-  emptyTabsModel,
-  forgetClosed,
-  withGroupCameBack,
-} from "@/shared/tabs-model";
+import { emptyTabsModel, withGroupCameBack } from "@/shared/tabs-model";
+import { appTabCommand, applyAppTabCommand } from "@/shared/window/app-tab-ops";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -1161,7 +1158,10 @@ export class Window {
     if (!entry) {
       return;
     }
-    this.closed = forgetClosed(this.closed, { id: entry.id });
+    this.closed = applyAppTabCommand(
+      this.closed,
+      appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
+    );
     const reopening = reopeningOf(entry, {
       again: (tab) => reopenedTab(tab, this.id("again")),
       isOpen: (group) => this.groups.includes(group),

@@ -13,7 +13,7 @@ import {
   withTabClosed,
 } from "./closed-tabs";
 import { closedSideOf } from "./closed-entry";
-import { listedWith, listedWithout } from "./tab-group-list-ops";
+import { listedWith, TAB_GROUP_LIST_OPS } from "./tab-group-list-ops";
 import {
   closeTab,
   groupLayoutOf,
@@ -23,6 +23,11 @@ import {
   type WindowTabs,
 } from "./tab-model";
 import { newChatHref } from "./window-href";
+
+/** A list of groups without one, as closing it unlists it. */
+const unlisted = (list: readonly string[], group: string) => [
+  ...(TAB_GROUP_LIST_OPS.unlistGroups(list, { groups: [group] }) ?? []),
+];
 
 const G = "group";
 const page = (id: string, side?: 1): WindowTab => ({
@@ -171,7 +176,7 @@ describe("a tab group closed and reopened", () => {
     }
     return {
       listed: listedWith(
-        between(listedWithout(listed, group)),
+        between(unlisted(listed, group)),
         "again",
         reopening.place,
       ),
@@ -189,7 +194,7 @@ describe("a tab group closed and reopened", () => {
   it("goes under the group that was above it when the one below has closed", () => {
     expect(
       listedAfterReopen(["a", "b", "c", "d"], "c", (list) =>
-        listedWithout(list, "d"),
+        unlisted(list, "d"),
       ).listed,
     ).toEqual(["a", "b", "again"]);
   });

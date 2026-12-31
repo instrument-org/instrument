@@ -789,7 +789,11 @@ const VIEWERS = {
   },
 } satisfies Record<FileType, ViewerEntry>;
 
-/** Whether a file of this type opens as an editor in its own tab. */
+/**
+ * Whether a file of this type opens as an editor in its own tab.
+ *
+ * @testonly
+ */
 export function opensAsEditor(fileType: FileType): boolean {
   const viewer: ViewerEntry = VIEWERS[fileType];
   return viewer.edits === true;

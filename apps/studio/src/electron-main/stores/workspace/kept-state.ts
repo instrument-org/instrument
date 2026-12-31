@@ -799,22 +799,6 @@ export function tellTabGroupListChange(
   tellTabsChanged(contents, changeTabGroupList(windowId, command));
 }
 
-/**
- * The groups a window lists set whole by main, as a carried strip takes
- * another window's, kept as every change to them is (`keepTabGroupList`)
- * and told to the window's page.
- */
-export function tellTabGroupList(
-  windowId: string,
-  contents: Electron.WebContents,
-  value: unknown,
-) {
-  tellTabsChanged(
-    contents,
-    keepTabGroupList(windowId, keptTabGroupsOf(value) ?? null),
-  );
-}
-
 function tellTabsChanged(
   contents: Electron.WebContents,
   changes: TabsChanged["changes"],

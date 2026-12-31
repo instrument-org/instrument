@@ -263,6 +263,8 @@ export function forgetRuns(): void {
 /**
  * Whether a run of the host process has started and not ended, so a message
  * told now reaches it whatever `INBOX` says of its type.
+ *
+ * @testonly
  */
 export function isHostRunStarted(): boolean {
   return startedRun !== undefined;

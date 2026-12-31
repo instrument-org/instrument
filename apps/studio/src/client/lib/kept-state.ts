@@ -310,6 +310,8 @@ function isChange<T extends object | null>(
  * and one default store: a kept atom there holds the last test's value until
  * a component mounts it and it reads again, which is after the next window's
  * first render.
+ *
+ * @testonly
  */
 export function clearKeptState() {
   values = new Map();

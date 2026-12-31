@@ -84,7 +84,11 @@ export const recentlyClosedAtom = atom((get) => {
       );
 });
 
-/** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
+/**
+ * The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time.
+ *
+ * @testonly
+ */
 export const seedAppTabsAtom = appTabs.seed;
 
 /**

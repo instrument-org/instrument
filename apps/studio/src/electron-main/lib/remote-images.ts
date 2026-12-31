@@ -293,7 +293,11 @@ export async function remoteImageResponse(
   });
 }
 
-/** Forgets what this launch fetched and read, for tests. */
+/**
+ * Forgets what this launch fetched and read, for tests.
+ *
+ * @testonly
+ */
 export function forgetRemoteImages() {
   kept.clear();
   keptBytes = 0;

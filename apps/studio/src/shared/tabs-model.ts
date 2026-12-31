@@ -244,14 +244,6 @@ export function closeGroupSide(
   };
 }
 
-/** The closed list without one entry, by its id: one reopened. */
-export function forgetClosed(model: TabsModel, { id }: { id: TabId }) {
-  return {
-    ...model,
-    recentlyClosed: model.recentlyClosed.filter((each) => each.id !== id),
-  };
-}
-
 /**
  * The closed list after a tab group on it came back, under the new id a group
  * comes back with (`to`): what closed in the group before it goes back into

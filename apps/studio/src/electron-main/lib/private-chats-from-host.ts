@@ -17,6 +17,8 @@ const forgottenListeners = new Set<(chatIds: ChatId[]) => void>();
  * until the current run's first snapshot, and again once that run or its
  * stream ends, so a check made without a snapshot never takes a private
  * chat for a normal one.
+ *
+ * @public
  */
 export function isPrivateChat(chatId: ChatId): boolean {
   return named?.has(chatId) ?? true;
@@ -26,6 +28,8 @@ export function isPrivateChat(chatId: ChatId): boolean {
  * Calls `listener` with the private chats a run of the host had when it
  * ended, which ended with it, for the private windows that showed them;
  * answers the unsubscribe.
+ *
+ * @public
  */
 export function onPrivateChatsForgotten(
   listener: (chatIds: ChatId[]) => void,

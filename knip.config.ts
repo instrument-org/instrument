@@ -1,7 +1,7 @@
 import type { KnipConfig } from "knip";
 
 // A `!` suffix marks a pattern as production, i.e. kept under `knip --production`
-// (`pnpm check:unused:production`), which drops test files and everything they
+// (knip.production.config.ts), which drops test files and everything they
 // reach. Every non-test entry carries it so that run reports the code whose only
 // consumers are tests. `"!<pattern>!"` is the inverse: negated in production only,
 // which is how test support files stay out of that run without being ignored in
@@ -11,7 +11,7 @@ import type { KnipConfig } from "knip";
 // adds), restated so a workspace can pair it with a production-only negation.
 const projectFiles = "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}!";
 
-const config: KnipConfig = {
+const config = {
   // The 2.0 wireframe kit's .js files are page scripts build.mjs reads as text, not modules.
   ignore: [
     "registry/**/*",
@@ -34,6 +34,7 @@ const config: KnipConfig = {
   workspaces: {
     ".": {
       entry: [
+        "knip.production.config.ts!",
         "scripts/*.ts!",
         // A fixture too big to write by hand is written by its own script.
         "fixtures/workspaces/*/generate.ts!",
@@ -64,6 +65,8 @@ const config: KnipConfig = {
         // Copied into Getting started's project for its agent to run, with the agent shell's `instrument` global.
         "src/electron-main/getting-started/pages/**/*.mjs!",
         "electron-builder.ts!",
+        // Built by name into the spreadsheet worker by electron.vite.config.ts.
+        "src/client/components/document-viewers/xlsx-worker-dom.ts!",
         "validate-env.ts!",
       ],
       ignoreBinaries: [
@@ -91,7 +94,21 @@ const config: KnipConfig = {
         "@/*": ["src/*"],
       },
       postcss: true, // Not getting picked up by the plugin
-      project: [projectFiles, "!src/tests/**!"],
+      project: [
+        projectFiles,
+        "!src/tests/**!",
+        // What the sequence tests play, and the product guide's reference and
+        // what the agent is told of each screen, which tests write and check.
+        "!src/client/components/window/{tab,window}-sequences.ts!",
+        "!src/client/lib/product-guide{,-files}.ts!",
+        "!src/client/components/settings/{agent-answers,settings-for-chats}.ts!",
+        "!src/client/components/window/agent-answers.ts!",
+        // The build's own: the production run leaves out electron.vite.config.ts,
+        // which uses them.
+        "!electron-builder/**!",
+        "!src/content-security-policy.ts!",
+        "!vitest.smoke.config.ts!",
+      ],
     },
     "packages/ai-gateway": {
       project: [projectFiles, "!src/test/**!"],
@@ -147,6 +164,6 @@ const config: KnipConfig = {
       project: [projectFiles, "!src/test/**!"],
     },
   },
-};
+} satisfies KnipConfig;
 
 export default config;

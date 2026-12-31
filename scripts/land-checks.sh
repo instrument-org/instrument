@@ -125,9 +125,10 @@ check_docs() {
   node scripts/docs.ts || fail "docs/ has broken links or a stale index; fix what is printed (\`pnpm fix\` rewrites the indexes)"
 }
 # Unused code anywhere, as CI checks it: deleting a caller leaves an export
-# unused in a file the branch never opened.
+# unused in a file the branch never opened. What only tests use in Studio
+# counts too (knip.production.config.ts).
 check_unused() {
-  pnpm exec knip || fail "knip finds unused code, printed above"
+  pnpm check:unused || fail "knip finds unused code, or code only tests use, printed above; knip.production.config.ts says how to mark a test helper"
 }
 # What Studio loads before its first window, against its budget, as CI checks
 # it.

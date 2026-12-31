@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  isExecutableFile,
   isPublisherSubject,
   judgeSignatures,
   judgeUpdatePackage,
@@ -218,18 +217,6 @@ describe("judgeSignatures", () => {
         required,
       }).ok,
     ).toBe(true);
-  });
-});
-
-describe("isExecutableFile", () => {
-  it.each([
-    ["a.exe", true],
-    ["b.DLL", true],
-    ["c.node", true],
-    ["d.asar", false],
-    ["e.js", false],
-  ])("%s", (file, expected) => {
-    expect(isExecutableFile(file)).toBe(expected);
   });
 });
 

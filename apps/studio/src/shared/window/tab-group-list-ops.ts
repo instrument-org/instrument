@@ -33,11 +33,6 @@ export function listedWith(
   return rest.toSpliced(after + 1, 0, group);
 }
 
-/** A window's groups without one. */
-export function listedWithout(list: Listed, group: string): string[] {
-  return (list ?? []).filter((entry) => entry !== group);
-}
-
 export const TAB_GROUP_LIST_OPS = {
   /** One group listed, at the top or at a place (`listedWith`). */
   listGroup: (

@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { changesOfAsk, outcomeOfAsk, tabMembersIn } from "./tab-service";
+import { outcomeOfAsk, tabMembersIn } from "./tab-service";
 
 const GROUP = "group:a";
 const OTHER = "group:b";
@@ -30,7 +30,7 @@ function owner(tabs: WindowTabs) {
   const members = new Map<string, unknown>(splitTabGroups(tabs));
   return {
     ask: (ask: TabsAsk): TabsChanged["changes"] => {
-      const changes = changesOfAsk(members, ask);
+      const { changes } = outcomeOfAsk(members, ask);
       for (const [, key, value] of changes) {
         const member = key.slice(PREFIX.length);
         if (value === undefined) {
@@ -227,7 +227,7 @@ describe("the one owner of every tab", () => {
         },
       ],
     };
-    const changes = changesOfAsk(new Map([[GROUP, member]]), {
+    const { changes } = outcomeOfAsk(new Map([[GROUP, member]]), {
       command: { args: [GROUP, { share: 0.5 }], op: "withGroupOwn" },
       id: "first:1",
     });

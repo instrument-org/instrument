@@ -64,7 +64,7 @@ import {
 } from "./agent-page-opens";
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
 import { type ClosedEntry, closedListOf } from "./closed-list";
-import { changesOfAsk, outcomeOfAsk, tabMembersIn } from "./tab-service";
+import { outcomeOfAsk, tabMembersIn } from "./tab-service";
 
 // A window's modules load again for each page, and the RPC client would
 // open a channel each time, holding every copy; nothing here calls it.
@@ -78,7 +78,7 @@ vi.mock("@/client/rpc/client", async () => ({
  * at once over what main last told it, main applies every ask in the order
  * it arrives, and once everything has arrived each window shows what main
  * keeps. The windows are the real `window-tabs.ts`, one module each, and
- * main is `changesOfAsk` over the kept members as `serve-tab-asks.ts` runs it.
+ * main is `outcomeOfAsk` over the kept members as `serve-tab-asks.ts` runs it.
  * The agent also opens pages beside its chat's tab and gives a page it made
  * its tab, each as main answers it (`agentPageOpen`), then marked as its own,
  * with no window open as well, where a chat with no tab is given a group of
@@ -296,7 +296,7 @@ function mainProcess(initial: Map<string, unknown>) {
     ]);
   return {
     ask: (window: undefined | WindowName, ask: TabsAsk) => {
-      const changes = changesOfAsk(membersOf(window), ask);
+      const { changes } = outcomeOfAsk(membersOf(window), ask);
       keep(window, changes);
       return changes;
     },

@@ -17,7 +17,11 @@
 // every approval on the computer waits until sandboxd is restarted
 // (docs/findings/sandboxd-deadlocks-at-64-approvals.md).
 
-/** Approvals in flight at which sandboxd stops answering any. */
+/**
+ * Approvals in flight at which sandboxd stops answering any.
+ *
+ * @testonly
+ */
 export const SANDBOXD_APPROVAL_LIMIT = 64;
 
 /**

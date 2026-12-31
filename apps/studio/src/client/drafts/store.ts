@@ -61,6 +61,8 @@ const mirror = createOpMirror({ bridge, show: showDrafts });
 /**
  * Takes in a snapshot from main: it is what the drafts are, and each of this
  * window's batches it says main applied is off the stack.
+ *
+ * @testonly
  */
 export function rebase(
   sync: Sync,
@@ -70,7 +72,11 @@ export function rebase(
   return rebaseMirror(sync, snapshot, client);
 }
 
-/** The drafts a window shows: main's, with its own batches still on their way applied over them. */
+/**
+ * The drafts a window shows: main's, with its own batches still on their way applied over them.
+ *
+ * @testonly
+ */
 export function shownDrafts(sync: Sync): Draft[] {
   return shownOf(sync, showDrafts);
 }
@@ -219,6 +225,8 @@ export const hasReplyWaitingAtom = atomFamily((chatId: ChatId) =>
 /**
  * Starts the drafts over with these, for tests, which share one module
  * between them. Only where there is no main to own them.
+ *
+ * @testonly
  */
 export function resetDrafts(drafts: Draft[] = []) {
   bridge.reset?.(drafts);

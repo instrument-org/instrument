@@ -15,7 +15,8 @@ import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { readPermissionSettings, type Rules, rulesFor } from "./rules";
+import { placePaths } from "./places";
+import { reachOf, readPermissionSettings, type Rules, rulesFor } from "./rules";
 
 /**
  * The rules one chat's shell is held to: Settings › Permissions, the chat's
@@ -75,6 +76,21 @@ export async function chatReach(
     folders,
     rules: await chatRules({ chatId, folders, partId, sessionId }),
   };
+}
+
+/**
+ * The drives on a Windows computer, but the one Windows runs from, that the
+ * agent asks for before reading: each a drive letter nothing in the shell
+ * lists. None elsewhere, where drives are folders in a folder it can look for.
+ */
+export function drivesThatAsk(rules: Rules): string[] {
+  if (process.platform !== "win32") {
+    return [];
+  }
+  const drives = placePaths(rules.home).find((place) => place.id === "drives");
+  return (drives?.paths ?? []).filter(
+    (drive) => reachOf(rules, drive, "read").level === "ask",
+  );
 }
 
 /**

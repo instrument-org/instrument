@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { usePlaces } from "../test/helpers/use-places";
 import { MountedFolder } from "../schemas/mounted-folder";
 import {
   AbsolutePathSchema,
@@ -14,7 +13,7 @@ import {
   WorkspaceDirSchema,
 } from "../schemas/paths";
 import { ChatIdSchema } from "../schemas/chat-id";
-import { chatReach } from "./permissions/chat-rules";
+import { chatReach, chatRules, drivesThatAsk } from "./permissions/chat-rules";
 import { updatePermissionSettings } from "./permissions/rules";
 import { RG_DISK_PATH } from "./ripgrep";
 import { createDuCommand } from "./shell-commands/du";
@@ -27,7 +26,14 @@ import {
   reachedPath,
   shellPath,
 } from "./workspace-fs-layout";
+import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspaceLayout } from "./workspace-layout";
+
+const config = getWorkspaceConfig();
+/** Gives this file's workspace the folders named, over the ones it has. */
+const usePlaces = (places: Partial<typeof config>) => {
+  setWorkspaceConfig({ ...config, ...places });
+};
 
 const undo: (() => void)[] = [];
 
@@ -155,12 +161,18 @@ describe.each(drives)("$kind nobody has allowed", ({ there: found }) => {
       return bash.exec(`cat '${shellPath(file)}'`);
     };
 
+    it("is a drive the agent is told to ask for", async () => {
+      expect(drivesThatAsk(await chatRules({ chatId }))).toContain(root);
+      expect((await cat()).stdout).toBe("");
+    });
+
     it("is read once folders are used without asking", async () => {
       await updatePermissionSettings((settings) => ({
         ...settings,
         dangerouslyAllowEveryFolder: true,
       }));
       expect(await cat()).toMatchObject({ stderr: "", stdout: "needle" });
+      expect(drivesThatAsk(await chatRules({ chatId }))).not.toContain(root);
     });
 
     it("stays closed when marked Not allowed among drives that are Allowed", async () => {

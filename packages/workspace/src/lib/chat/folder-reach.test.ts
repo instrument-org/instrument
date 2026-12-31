@@ -36,20 +36,20 @@ vi.mock(import("./projects"), async (importOriginal) => ({
 }));
 vi.mock(import("../permissions/rules"), async (importOriginal) => ({
   ...(await importOriginal()),
+  readChatPermissions: () =>
+    Promise.resolve({
+      appGrants: [],
+      denials: world.denials.map((target) => ({
+        deniedAt: new Date(0),
+        kind: "folder" as const,
+        target,
+      })),
+      grants: [],
+    }),
   readPermissionSettings: () =>
     Promise.resolve({
       apps: [],
-      chats: {
-        "chat-reach": {
-          appGrants: [],
-          denials: world.denials.map((target) => ({
-            deniedAt: new Date(0),
-            kind: "folder" as const,
-            target,
-          })),
-          grants: [],
-        },
-      },
+      chats: {},
       projects: {},
       folders: world.folders.map(({ level, path: folderPath }) => ({
         addedAt: new Date(0),

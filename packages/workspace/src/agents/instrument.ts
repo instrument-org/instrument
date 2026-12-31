@@ -7,7 +7,7 @@ import { buildAvailableSkillsContext } from "../model-text/context/available-ski
 import { buildFoldersText } from "../model-text/context/build-folders-text";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
-import { folderReach } from "../lib/chat/folder-reach";
+import { chatReach, drivesThatAsk } from "../lib/permissions/chat-rules";
 import { endOfTurnNote } from "../lib/end-of-turn-checks";
 import { keepTurnLinkedTabs } from "../lib/chat/turn-linked-tabs";
 import {
@@ -116,10 +116,22 @@ export const instrumentAgent = setupAgent({
       text: systemPrompt(),
     });
 
-    const reached = Object.values(await folderReach(chatId));
+    const { folders, rules } = await chatReach(chatId);
+    const reached = Object.values(folders);
+    const askFirst = drivesThatAsk(rules);
+    const driveNames =
+      askFirst.length > 0
+        ? await getWorkspaceConfig()
+            .driveNames?.(askFirst)
+            .catch(() => undefined)
+        : undefined;
     const foldersText =
       reached.length > 0
         ? buildFoldersText({
+            drivesThatAsk: askFirst.map((drive) => ({
+              name: driveNames?.[drive],
+              path: drive,
+            })),
             folders: reached.map((folder) => ({ path: folder.path })),
             intro: FOLDERS_INTRO,
           })

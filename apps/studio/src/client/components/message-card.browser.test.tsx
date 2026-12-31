@@ -5,6 +5,7 @@ import {
   type SessionMessagePart,
   StoreId,
   ChatIdSchema,
+  type MessageCardState,
 } from "@instrument-org/workspace/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -227,7 +228,7 @@ test("a draft for a profile has Edit, and its Send asks the chat to put it there
   );
   const value = {
     doing: vi.fn(() => undefined),
-    lastPress: vi.fn(() => undefined),
+    stateOf: vi.fn(() => undefined),
     press:
       vi.fn<(pressed: SessionMessageDataPart.MessageActionDataPart) => void>(),
   };
@@ -279,7 +280,7 @@ describe("a Slack message card in a chat's own reply", () => {
     const part = textPart(SLACK);
     const value = {
       doing: vi.fn(() => undefined),
-      lastPress: vi.fn(() => undefined),
+      stateOf: vi.fn(() => undefined),
       press:
         vi.fn<
           (pressed: SessionMessageDataPart.MessageActionDataPart) => void
@@ -323,7 +324,7 @@ describe("a Slack message card in a chat's own reply", () => {
           <MessageCardSendsContext
             value={{
               doing: vi.fn(() => undefined),
-              lastPress: vi.fn(() => undefined),
+              stateOf: vi.fn(() => undefined),
               press:
                 vi.fn<
                   (
@@ -378,7 +379,7 @@ describe("cards in one reply with the same words", () => {
     ].join("\n");
   const sends = () => ({
     doing: vi.fn(() => undefined),
-    lastPress: vi.fn(() => undefined),
+    stateOf: vi.fn(() => undefined),
     press:
       vi.fn<(pressed: SessionMessageDataPart.MessageActionDataPart) => void>(),
   });
@@ -451,11 +452,20 @@ describe("cards in one reply with the same words", () => {
 describe("an email card in a chat's own reply", () => {
   function sends(
     doing?: string,
-    lastPress?: SessionMessageDataPart.MessageSendDataPart,
+    words?: MessageCardState["words"],
+    state: MessageCardState["state"] = "over",
   ) {
     return {
       doing: vi.fn(() => doing),
-      lastPress: vi.fn(() => lastPress),
+      stateOf: vi.fn(
+        (): MessageCardState | undefined =>
+          words && {
+            card: { fence: 0, partId: StoreId.newPartId() },
+            resumes: false,
+            state,
+            words,
+          },
+      ),
       press:
         vi.fn<
           (pressed: SessionMessageDataPart.MessageActionDataPart) => void
@@ -684,7 +694,7 @@ describe("an email card in a chat's own reply", () => {
       <MessageCardSendsContext
         value={{
           doing: vi.fn(() => undefined),
-          lastPress: vi.fn(() => undefined),
+          stateOf: vi.fn(() => undefined),
           press: vi.fn(),
         }}
       >
@@ -747,12 +757,6 @@ describe("an email card in a chat's own reply", () => {
         <MessageCardSendsContext
           value={sends(undefined, {
             body: "Hi Marcy, does Thursday work?",
-            card: {
-              fence: 0,
-              messageId: part.metadata.messageId,
-              partId: part.metadata.id,
-            },
-            kind: "email",
             subject: "Dishwasher",
           })}
         >
@@ -988,6 +992,69 @@ describe("an email card in a chat's own reply", () => {
       .toBeDisabled();
   });
 
+  test("a form open as its turn goes on keeps its words and saves none until the turn is over", async () => {
+    const part = textPart(EMAIL);
+    const draw = (doing?: string) => (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends(doing)}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    const screen = await renderInBrowser(draw());
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const body = screen.getByRole("textbox", { name: "Body" });
+    await userEvent.fill(body, "Hi Marcy, any news?");
+    await screen.rerender(draw("Compose draft"));
+
+    await expect
+      .element(screen.getByRole("button", { name: /^Done/ }))
+      .toBeDisabled();
+    await userEvent.click(body);
+    await userEvent.keyboard("{ControlOrMeta>}{Enter}{/ControlOrMeta}");
+    expect(records.read()).toEqual([]);
+
+    await screen.rerender(draw());
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(records.read()).toMatchObject([{ body: "Hi Marcy, any news?" }]);
+  });
+
+  test("once marked sent, it shows what went out over an edit made after", async () => {
+    const part = textPart(EMAIL);
+    records.edit({
+      card: { fence: 0, partId: part.metadata.id },
+      words: { body: "Too late.", kind: "email" },
+    });
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext
+          value={sends(undefined, { body: "Does Thursday work?" }, "done")}
+        >
+          <AssistantMessage
+            chatId={chatId}
+            part={{
+              ...part,
+              metadata: {
+                ...part.metadata,
+                messagesDone: [
+                  {
+                    as: "Sent",
+                    asked: StoreId.newMessageId(),
+                    at: "2024-03-05T11:31:00.000Z",
+                    fence: 0,
+                  },
+                ],
+              },
+            }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText("Does Thursday work?")).toBeVisible();
+    expect(screen.getByText("Too late.").all()).toEqual([]);
+  });
+
   test("once marked sent, it says when and opens the sent email", async () => {
     const part = textPart(EMAIL);
     const screen = await renderInBrowser(
@@ -1162,7 +1229,7 @@ describe("messages written together", () => {
   > {
     return {
       doing: vi.fn(() => undefined),
-      lastPress: vi.fn(() => undefined),
+      stateOf: vi.fn(() => undefined),
       press:
         vi.fn<
           (pressed: SessionMessageDataPart.MessageActionDataPart) => void

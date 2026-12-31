@@ -9,7 +9,7 @@ import { systemNote } from "./system-note";
  */
 export function stoppedPressModelNote(
   action: string,
-  cards: readonly SessionMessageDataPart.MessageSendDataPart["card"][],
+  cards: readonly SessionMessageDataPart.EditedMessage["card"][],
 ): string {
   const named = cards
     .map(({ fence, partId }) => `${partId}:${String(fence)}`)

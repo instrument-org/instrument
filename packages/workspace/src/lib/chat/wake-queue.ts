@@ -13,6 +13,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type Stopper } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
+import { untoldCardEdits, viewingWithEdits } from "../card-edits-part";
 import { changesSinceTold } from "../changes-since-told";
 import { readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
@@ -443,7 +444,8 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
  * keeps the last layout it had and the next send carries the group as it
  * stands. With them, a run of the chat's schedule that starts a turn also
  * carries what changed since the session was last told, as a message the
- * person sends does.
+ * person sends does. Every wake carries the message cards the person edited
+ * since then, read last, so an edit just before the click that woke it is in it.
  */
 export async function saveNote(
   chatId: ChatId,
@@ -517,6 +519,19 @@ export async function saveNote(
     ],
     role: "user",
   };
+  const viewing =
+    history &&
+    viewingWithEdits(
+      undefined,
+      await untoldCardEdits({ chatId, history, sessionId }),
+    );
+  if (viewing) {
+    message.parts.push({
+      data: viewing,
+      metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+      type: "data-viewContext",
+    });
+  }
 
   // Written now, so the note shows in the conversation the moment it fires,
   // whatever the chat is in the middle of.

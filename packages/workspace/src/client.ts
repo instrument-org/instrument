@@ -244,7 +244,9 @@ export {
   messageFenceOf,
 } from "./lib/message-card-sends";
 export { type MessageSet, messageSetsIn } from "./lib/message-sets";
+export { type MessageCardState } from "./lib/message-card-states";
 export { type UntoldEdits } from "./lib/untold-edits";
+export { type MessageCardEdit } from "./schemas/message-card-edit";
 export { type ReplyError } from "./lib/transcript/reply-errors";
 export {
   chatFilePageFromHref,

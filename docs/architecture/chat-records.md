@@ -115,6 +115,23 @@ The iPhone app, or anything else that reads the logs itself, comes to the same a
 
 `inferred-turns.ts` is called in one place, and goes whole, with rule 12, once no chat worth reading needs it.
 
+## Message cards
+
+Where a [message card](reply-language.md) stands from the press of a button on it until it is sent is worked out from the chat's records each time, never written down: `messageCardStates` (`lib/message-card-states.ts`) reads the messages, the `cardEdit` records and the `stop` records, and the card, the reply box and the notes the agent is given all use its answer. Nothing else decides whether a press still stands or an edit has been told.
+
+A card is named by its reply's text part and its place among that part's message fences. In the order things happened:
+
+1. A `data-messageAction` part (or an older `data-messageSend`) presses a button on each card it names, with the words it took. The card is `sending`.
+2. A reply that asks a question while it is on a card leaves the card `waiting`. A `data-questionAnswer` naming that call, or a message the person types, makes it `sending` again, whatever other turns ran in between.
+3. A reply that ends the turn without a mark leaves it `over`, and the buttons can be pressed again. A turn tried again, with no message between, is on the card again.
+4. A `messagesDone` entry on the reply's text part marks it `done` from its `at`, for the message it names in `asked`: the one that pressed it, or the one that asked for it in words. A mark for a message before the last press is for the press before.
+5. A person's `stop` cancels every press not yet done, a waiting one included, and the next message tells the agent so. Two things are not that: a message sent to be read at once, which ends a step and not the work, and the person taking a page over, which holds the press until they give it back.
+6. An edit is news when the card would read differently from what the agent was last told: the words of the press, of the last edit it was told of, or the ones it wrote. An edit with no words puts the card back as the press before it took it, or as written where there was none.
+
+Whatever starts the chat's next turn carries the edits the agent has not been told of, as `editedMessages` in a `data-viewContext` part: a message, a clicked answer, a schedule or a task's report. The workspace adds it as it writes that message (`untoldCardEdits`), so no window has to. The person can leave an edit out of a message they type. While a press stands, the note says that these words take the place of the press's.
+
+A card that is done shows the words the agent was last told, whatever was edited after, and can't be edited. While the agent is on a card, its Edit, Done and buttons are off; while it waits on the person, Edit is there.
+
 ## Deleted chats
 
 A chat's own session can say the person deleted it, and that they took the delete back:

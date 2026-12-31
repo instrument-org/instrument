@@ -8,6 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
+import { messageCardEditsSaved } from "../hooks/use-message-card-edits";
 import { noteLeft } from "../lib/carry";
 import { cn } from "../lib/utils";
 import { ComposerDock, DOCKED_CARD_ENTRY } from "./composer-dock";
@@ -49,24 +50,26 @@ export function useQuestionDock(chatId: ChatId) {
   );
   const send = (askId: string, answered: ChooseOutput) => {
     setSent((all) => new Set(all).add(askId));
-    sendAnswer(
-      { answer: answered, askId, id: chatId },
-      {
-        onSuccess: () => {
-          forgetDrafts(askId);
+    void messageCardEditsSaved(chatId).then(() => {
+      sendAnswer(
+        { answer: answered, askId, id: chatId },
+        {
+          onSuccess: () => {
+            forgetDrafts(askId);
+          },
+          onError: (error) => {
+            setSent((all) => {
+              const left = new Set(all);
+              left.delete(askId);
+              return left;
+            });
+            toast.error("Couldn’t send your answer", {
+              cause: error,
+            });
+          },
         },
-        onError: (error) => {
-          setSent((all) => {
-            const left = new Set(all);
-            left.delete(askId);
-            return left;
-          });
-          toast.error("Couldn’t send your answer", {
-            cause: error,
-          });
-        },
-      },
-    );
+      );
+    });
   };
   // Which question the card on show has up, by its index, as the card last
   // said: read when a reply is sent, never drawn.
@@ -113,8 +116,11 @@ export function useQuestionDock(chatId: ChatId) {
  */
 export function QuestionDock({
   dock: { docked, isAnswered, send, setShown },
+  onAnswer,
 }: {
   dock: ReturnType<typeof useQuestionDock>;
+  /** Told of an answer or a skip as it is clicked, before it is sent. */
+  onAnswer?: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   // The card whose place its answered one in the chat has come from, so the
@@ -160,6 +166,7 @@ export function QuestionDock({
                       setTaken(card.id);
                     },
                   );
+                  onAnswer?.();
                   send(card.id, answered);
                 }}
                 onShown={(at) => {

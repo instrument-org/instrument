@@ -19,6 +19,7 @@ import { dedent } from "radashi";
 import { z } from "zod";
 
 import { CHAT_FOLDER_NAMES } from "../../constants";
+import { editedCardModelNote } from "../../model-text/notes/edited-card-model-text";
 import { appEventModelNote } from "../../model-text/notes/app-event-model-text";
 import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-text";
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
@@ -59,7 +60,11 @@ import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { maxStepsModelNote } from "../../model-text/notes/max-steps-model-text";
 import { messageActionModelNote } from "../../model-text/notes/message-action-model-text";
 import { stoppedPressModelNote } from "../../model-text/notes/stopped-press-model-text";
-import { stoppedPresses } from "../../lib/stopped-presses";
+import {
+  cardNewsOn,
+  messageCardStates,
+  type MessageCardStates,
+} from "../../lib/message-card-states";
 import { guideStepModelNote } from "../../model-text/notes/guide-step-model-text";
 import { pickedFilesModelLine } from "../../model-text/notes/picked-files-model-text";
 import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-text";
@@ -490,6 +495,12 @@ export namespace SessionMessage {
   export interface ModelNoteOptions {
     attachmentsDir?: string;
     /**
+     * Where the chat's message cards stand, read from the whole of its
+     * records; worked out from `messages` alone where absent, which leaves out
+     * a Stop only its own record says.
+     */
+    cardStates?: Pick<MessageCardStates, "news">;
+    /**
      * Where this computer keeps the chats apart from the workspace folder,
      * as the agent spells each: `folder` is the workspace's `.instrument/chats/`,
      * which the agent is refused, and `local` the local copy it reads. A
@@ -596,6 +607,7 @@ export namespace SessionMessage {
     messages: WithParts[],
     {
       attachmentsDir,
+      cardStates,
       chatsCopy,
       onNote,
       onOtherComputer,
@@ -692,7 +704,7 @@ export namespace SessionMessage {
         },
       ),
     );
-    const pressesStopped = stoppedPresses(messages);
+    const { news } = cardStates ?? messageCardStates({ messages });
     let lastUserAt = Number.NEGATIVE_INFINITY;
     return messages.map((message) => {
       const maxStepsPart = message.parts.find(
@@ -865,12 +877,12 @@ export namespace SessionMessage {
           inject(said?.text, said?.part);
         }
 
-        const stoppedPress = pressesStopped.get(message.id);
-        if (stoppedPress) {
-          inject(
-            stoppedPressModelNote(stoppedPress.action, stoppedPress.cards),
-            stoppedPress.part,
-          );
+        const { canceled, edits } = cardNewsOn({ news }, message.id);
+        for (const { action, cards, part } of canceled) {
+          inject(stoppedPressModelNote(action, cards), part);
+        }
+        for (const { part, ...edit } of edits) {
+          inject(editedCardModelNote(edit), part);
         }
 
         inject(pendingMaxStepsNote?.text, pendingMaxStepsNote?.part);

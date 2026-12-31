@@ -26,6 +26,7 @@ import { sharedQueryClient } from "@/client/lib/tab-router";
 import { buildFrames } from "@/client/routes/debug/-transcript/frames";
 import { prose, stop, user } from "@/client/routes/debug/-transcript/script";
 import { rpcClient } from "@/client/rpc/client";
+import type * as MainLink from "@/client/rpc/main-link";
 import { type Draft, type DraftStageRequest } from "@/shared/drafts";
 
 import { chatListOptions } from "./chat-list-query";
@@ -35,8 +36,9 @@ import { type Chat } from "./chats";
 // main: what the reply holds, waits for and gives up is worked out in
 // `chat-box.ts` and `draft-staging.ts`, and only the chat's screen joins them.
 
-const { create, stage, trash } = vi.hoisted(() => ({
+const { create, saveEdit, stage, trash } = vi.hoisted(() => ({
   create: vi.fn<(message: unknown) => Promise<unknown>>(),
+  saveEdit: vi.fn<(edit: unknown) => Promise<void>>(),
   stage:
     vi.fn<
       (request: DraftStageRequest) => Promise<{ path: string; size: number }>
@@ -47,6 +49,14 @@ vi.mock("@/client/lib/message-sends", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   createMessageInOrderOptions: () => ({ mutationFn: create }),
 }));
+vi.mock("@/client/rpc/main-link", async (importOriginal) => {
+  const { mainLink, ...rest } = await importOriginal<typeof MainLink>();
+  const call: typeof mainLink.call = (path, input, options) =>
+    path.join(".") === "workspace.chats.cardEdit"
+      ? saveEdit(input)
+      : mainLink.call(path, input, options);
+  return { ...rest, mainLink: { call } };
+});
 vi.mock("@/client/drafts/store", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   stageIntoDraft: stage,
@@ -107,6 +117,7 @@ beforeEach(async () => {
   );
   stage.mockImplementation(store.stageIntoDraft);
   create.mockResolvedValue({});
+  saveEdit.mockResolvedValue(undefined);
   trash.mockResolvedValue(undefined);
 });
 
@@ -331,19 +342,35 @@ async function editFirstEmail() {
   return form;
 }
 
-it("sends the words in a message card's open edit form with a typed message, and closes the form", async () => {
+it("saves the words in a message card's open edit form ahead of a typed message, and closes the form", async () => {
+  let saved = () => {};
+  saveEdit.mockReturnValue(
+    new Promise((resolve) => {
+      saved = resolve;
+    }),
+  );
   const form = await editFirstEmail();
   press("Send");
+  await vi.waitFor(() => {
+    expect(saveEdit).toHaveBeenCalledOnce();
+  });
+  expect(saveEdit.mock.lastCall?.[0]).toMatchObject({
+    words: {
+      body: "Berth 12 is $5,400.",
+      kind: "email",
+      subject: "Berth 12",
+    },
+  });
+  await settled();
+  // The workspace tells the agent of the edits its records have by then.
+  expect(create).not.toHaveBeenCalled();
+  saved();
   await vi.waitFor(() => {
     expect(create).toHaveBeenCalledOnce();
   });
   expect(create.mock.lastCall?.[0]).toMatchObject({
+    cardEditsLeftOut: [],
     prompt: "Thanks",
-    viewing: {
-      editedMessages: [
-        { body: "Berth 12 is $5,400.", kind: "email", subject: "Berth 12" },
-      ],
-    },
   });
   await settled();
   expect(form.isConnected).toBe(false);

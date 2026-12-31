@@ -13,7 +13,8 @@ import {
  * `as` says what came of it in a word or a few ("Drafted", "Scheduled for
  * Monday, 9 AM"), with when, the address of what it made where it has one,
  * the button the card then offers where a step is left (`next`, "Send now"
- * after a draft), and the person's message that asked for it. Kept on the reply's text part,
+ * after a draft), and the person's message that asked for it, by a press of
+ * its button or in words. Kept on the reply's text part,
  * under {@link MESSAGES_DONE_KEY} in its metadata, one entry per card by the
  * card's place among the part's message fences, so every device shows it. A
  * build that does not know the key keeps it as it was written.
@@ -105,10 +106,14 @@ export function messageAtFence(
   text: string,
   fence: number,
 ): MessageDraft | undefined {
-  const match = [...text.matchAll(MESSAGE_FENCE)][fence];
-  return match === undefined
-    ? undefined
-    : parseMessage(match.groups?.body ?? "");
+  return messagesInFences(text)[fence];
+}
+
+/** Every message of a reply's message fences, in order. */
+export function messagesInFences(text: string): MessageDraft[] {
+  return [...text.matchAll(MESSAGE_FENCE)].map((match) =>
+    parseMessage(match.groups?.body ?? ""),
+  );
 }
 
 /** Every card of a reply whose button the agent did, as its part's metadata keeps them. */

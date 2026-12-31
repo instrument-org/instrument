@@ -91,7 +91,6 @@ import {
 } from "./chat-box";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
-  type FinishedCardEdit,
   isSameMessage,
   messageCardKey,
   MessageCardSendsContext,
@@ -510,18 +509,23 @@ export function MessageCard({
       : undefined;
   const key = card && messageCardKey(card);
   const [draft, setDraft] = useKeptById(cardDraftsAtom, key);
-  // Once a button is pressed, the card shows what the press took.
-  const lastPress = card && !isPrompt ? sends?.lastPress(card) : undefined;
+  // Once a button is pressed, the card shows what the press took, and once it
+  // is done, what the agent was told to send.
+  const state = card && !isPrompt ? sends?.stateOf(card) : undefined;
   const promptSent =
     card && isPrompt
       ? promptSentAt(part?.metadata ?? {}, card.fence)
       : undefined;
   const sentWords =
-    lastPress ??
+    state?.words ??
     (promptSent?.body === undefined ? undefined : { body: promptSent.body });
   const base = sentWords ? withWords(revised, sentWords) : revised;
+  const isDone =
+    card !== undefined &&
+    !isPrompt &&
+    messageDoneAt(part?.metadata ?? {}, card.fence) !== undefined;
   const stored =
-    key === undefined
+    key === undefined || isDone
       ? undefined
       : edits?.find((each) => messageCardKey(each.card) === key);
   // Shown at once, and only while the records still hold what it was set
@@ -556,7 +560,8 @@ export function MessageCard({
     card !== undefined &&
     chatId !== undefined &&
     editKind !== undefined &&
-    !(isPrompt ? promptSent : messageDoneAt(part?.metadata ?? {}, card.fence));
+    !isDone &&
+    promptSent === undefined;
   const isEditing = editable && draft !== undefined;
   // A prompt's brackets are often its own to keep.
   const fills =
@@ -564,9 +569,7 @@ export function MessageCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const isSent = isPrompt
     ? promptSent !== undefined
-    : lastPress !== undefined ||
-      (card !== undefined &&
-        messageDoneAt(part?.metadata ?? {}, card.fence) !== undefined);
+    : state !== undefined || isDone;
   const isFolded =
     settled &&
     (joined === undefined || joined.isOneEach) &&
@@ -583,7 +586,9 @@ export function MessageCard({
       onWords(place, message);
     }
   });
-  const setEdited = (next: MessageWords): FinishedCardEdit | undefined => {
+  const setEdited = (
+    next: MessageWords,
+  ): SessionMessageDataPart.EditedMessage | undefined => {
     if (key === undefined || !card || !chatId || !editKind) {
       return undefined;
     }
@@ -594,9 +599,8 @@ export function MessageCard({
       return undefined;
     }
     setPending({ over: stored, words });
-    const finished = { card, ...(words && { words }) };
-    editCard({ ...finished, id: chatId });
-    return finished;
+    editCard({ card, id: chatId, ...(words && { words }) });
+    return { ...wordsOf(next), card, kind: editKind };
   };
   const fill = (field: "body" | "subject" | "to") =>
     fills
@@ -620,6 +624,10 @@ export function MessageCard({
     </Button>
   );
   const finishEditing = () => {
+    // The agent is on the words the card has, so the form waits for it.
+    if (isSending) {
+      return undefined;
+    }
     const words = draft && trimmedRecipients(draft);
     setDraft(undefined);
     return words && !isSameMessage(words, message)
@@ -732,7 +740,12 @@ export function MessageCard({
       >
         Cancel
       </CancelButton>
-      <Button onClick={finishEditing} size="compact" variant="brand">
+      <Button
+        disabled={isSending}
+        onClick={finishEditing}
+        size="compact"
+        variant="brand"
+      >
         Done
         <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
       </Button>
@@ -741,6 +754,7 @@ export function MessageCard({
   const editedMenu = showsEdited && (
     <EditedMenu
       getOriginal={() => base}
+      isRevertDisabled={isSending}
       onRevert={() => {
         setShowsOriginal(false);
         setEdited(base);
@@ -1106,7 +1120,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
     isArriving,
     isRevised: revisedMessages.has(revisedMessageKey(partId, message)),
     message,
-    wasPressed: sends?.lastPress({ fence, partId }) !== undefined,
+    wasPressed: sends?.stateOf({ fence, partId }) !== undefined,
   }));
   const isArriving = states.some((state) => state.isArriving);
   const isRewritten = isOneEach
@@ -1406,11 +1420,13 @@ function RevisionMenu({
  */
 function EditedMenu({
   getOriginal,
+  isRevertDisabled,
   onRevert,
   onShowOriginal,
   showsOriginal,
 }: {
   getOriginal: () => MessageDraft;
+  isRevertDisabled: boolean;
   onRevert: () => void;
   onShowOriginal: (shows: boolean) => void;
   showsOriginal: boolean;
@@ -1449,7 +1465,7 @@ function EditedMenu({
           Copy Original
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onRevert}>
+        <DropdownMenuItem disabled={isRevertDisabled} onSelect={onRevert}>
           <ArrowCounterClockwiseIcon className="size-4" />
           Revert to Original
         </DropdownMenuItem>

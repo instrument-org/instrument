@@ -48,7 +48,8 @@ import {
  * conflict copies included, into its sessions, their messages and parts.
  *
  * - The newest snapshot of a message, a part, a rollover, a stop, or each
- *   thing a session was told wins, and so does an ask's.
+ *   thing a session was told wins, and so does an ask's. When the person
+ *   stopped the session is kept of every stop.
  *   Messages are ordered by id, parts by id under their message. Every
  *   answer to an ask is kept, in place order, since the first one wins, and
  *   every begin and end of a turn, which are read in pairs.
@@ -156,6 +157,8 @@ export interface FoldedSession {
   stopped?: { at: Date; by: Stopper };
   /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
   stops?: SessionStop[];
+  /** Every time the person stopped the session, from any device, oldest first. */
+  personStops?: Date[];
   /**
    * Every begin and end of a turn of the session's, from every device, in
    * log order, but those of a message since taken out: what
@@ -235,6 +238,8 @@ interface SessionState {
   sites?: Newest<string[]>;
   /** Each device's newest stop. */
   stops: Map<DeviceId, Newest<SessionStop>>;
+  /** When the person stopped it, each time. */
+  personStops: Date[];
   turnRecords: Newest<TurnRecord>[];
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
@@ -813,6 +818,9 @@ export class ChatFold {
           },
           place,
         );
+        if (record.by === "person") {
+          session.personStops.push(record.at);
+        }
         break;
       case "turnBegan":
         session.turnRecords.push({
@@ -998,6 +1006,7 @@ export class ChatFold {
       rollovers: new Map(),
       seqs: new Map(),
       stops: new Map(),
+      personStops: [],
       ticks: new Map(),
       touched: new Set(),
       turnRecords: [],
@@ -1081,18 +1090,22 @@ export interface SessionHistory {
    * moves only by a rollover of its own.
    */
   rollover?: FoldedSession["rollover"];
+  /** When the person stopped the session, and for a task its parent before it began, oldest first. */
+  stops?: Date[];
 }
 
 /** A history with nothing inherited: a chat's, every message its own. */
 export function ownHistory(
   messages: SessionMessage.WithParts[],
   rollover?: FoldedSession["rollover"],
+  stops?: Date[],
 ): SessionHistory {
   return {
     inherited: [],
     messages,
     own: messages,
     ...(rollover && { rollover }),
+    ...(stops && { stops }),
   };
 }
 
@@ -1117,6 +1130,7 @@ export function mapHistory(
     messages: mapped(history.messages),
     own: mapped(history.own),
     ...(history.rollover && { rollover: history.rollover }),
+    ...(history.stops && { stops: history.stops }),
   };
 }
 
@@ -1138,7 +1152,7 @@ export function historyOf(
       return ownHistory([]);
     }
     visited.add(id);
-    const { forkedAt, parent, rollover } = found;
+    const { forkedAt, parent, personStops, rollover } = found;
     // The parent's baseline as the task began goes with it wherever its id
     // sorts: a chat's first turn writes it as its first step's request is
     // made, after that step's id was taken, so it sorts after a task forked
@@ -1150,9 +1164,12 @@ export function historyOf(
       undefined,
     );
     if (parent === undefined || forkedAt === undefined) {
-      return ownHistory(found.messages, rollover);
+      return ownHistory(found.messages, rollover, personStops);
     }
-    const parentHistory = history(parent, visited).messages;
+    const { messages: parentHistory, stops: parentStops = [] } = history(
+      parent,
+      visited,
+    );
     const beganAt = found.messages.find((message) => message.id === began)
       ?.metadata.createdAt;
     const inherited = [
@@ -1178,6 +1195,10 @@ export function historyOf(
       ),
       own: found.messages,
       ...(rollover && { rollover }),
+      stops: [
+        ...parentStops.filter((at) => beganAt === undefined || at < beganAt),
+        ...(personStops ?? []),
+      ],
     };
   };
   return history(session, new Set());
@@ -1300,6 +1321,11 @@ function folded(
     }),
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
+    ...(session.personStops.length > 0 && {
+      personStops: session.personStops.toSorted(
+        (a, b) => a.getTime() - b.getTime(),
+      ),
+    }),
     ...(turnRecords.length > 0 && { turnRecords }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),

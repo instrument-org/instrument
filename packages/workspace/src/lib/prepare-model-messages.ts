@@ -56,6 +56,7 @@ import {
 } from "./model-change";
 import { modelWindow } from "./model-window";
 import { checklistTicksSinceTold } from "./checklist-ticks";
+import { messageCardStates } from "./message-card-states";
 import { limitModelMedia } from "./limit-model-media";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
@@ -850,6 +851,7 @@ export async function prepareModelMessages({
     TOOLS_FOR_MODEL_OUTPUT,
     {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
+      cardStates: messageCardStates(history),
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
       onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),

@@ -5,6 +5,7 @@ import { SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { MESSAGES_DONE_KEY } from "./message-card-sends";
+import { cardNewsOn, messageCardStates } from "./message-card-states";
 
 const at = new Date("2026-12-30T10:00:00Z");
 const sessionId = StoreId.newSessionId();
@@ -19,7 +20,7 @@ const meta = (messageId: StoreId.Message, id = StoreId.newPartId()) => ({
   sessionId,
 });
 
-/** The reply with the card, marked done for the press or not. */
+/** The reply with the card, marked done for the press a second message holds, or not. */
 const card = (isDone = false) =>
   reply({
     id: cardMessage,
@@ -29,7 +30,12 @@ const card = (isDone = false) =>
           ...meta(cardMessage, cardPart),
           ...(isDone && {
             [MESSAGES_DONE_KEY]: [
-              { as: "Sent", asked: pressId, at: at.toISOString(), fence: 0 },
+              {
+                as: "Sent",
+                asked: pressId,
+                at: new Date(at.getTime() + 1500).toISOString(),
+                fence: 0,
+              },
             ],
           }),
         },
@@ -102,10 +108,19 @@ function typed(text: string): SessionMessage.WithParts {
 const stopped = (reason: SessionMessage.AbortReason = "manual") =>
   reply({ error: { kind: "aborted", message: "Aborted", reason } });
 
-/** The place of each message told that the press was stopped. */
-function toldOn(messages: SessionMessage.WithParts[]): number[] {
+/** The place of each message told that the press was stopped, each a second after the last. */
+function toldOn(written: SessionMessage.WithParts[]): number[] {
+  const messages = written.map((message, index) => ({
+    ...message,
+    metadata: {
+      ...message.metadata,
+      createdAt: new Date(at.getTime() + index * 1000),
+    },
+    // Spreading the union loses which metadata goes with which role.
+  })) as SessionMessage.WithParts[];
   const told: number[] = [];
   SessionMessage.toUIMessages(messages, {
+    cardStates: messageCardStates({ messages }),
     onNote: ({ carriedOn, text }) => {
       if (text.includes("cancels that press")) {
         told.push(messages.findIndex(({ id }) => id === carriedOn));
@@ -166,5 +181,70 @@ describe("a press on a message card the person stopped", () => {
     ],
   ])("still stands when %s", (_when, messages) => {
     expect(toldOn(messages)).toEqual([]);
+  });
+});
+
+describe("an edit the agent is told of", () => {
+  it("is news once, and again only once the card reads differently", () => {
+    const messages = ["Hi Dana", "Hi Dana", "Hello Dana"].map((body, index) => {
+      const id = StoreId.newMessageId();
+      return {
+        id,
+        metadata: { createdAt: new Date(at.getTime() + index), sessionId },
+        parts: [
+          {
+            data: {
+              editedMessages: [
+                {
+                  body,
+                  card: { fence: 0, partId: cardPart },
+                  kind: "email" as const,
+                },
+              ],
+              screen: "conversation" as const,
+            },
+            metadata: meta(id),
+            type: "data-viewContext" as const,
+          },
+        ],
+        role: "user" as const,
+      };
+    });
+    const states = messageCardStates({ messages });
+    expect(
+      messages.map(({ id }) => cardNewsOn(states, id).edits.length),
+    ).toEqual([1, 0, 1]);
+  });
+});
+
+describe("a press held while the person has the page", () => {
+  const takeover = (stage: "returned" | "taken"): SessionMessage.WithParts => {
+    const id = StoreId.newMessageId();
+    return {
+      id,
+      metadata: { createdAt: at, sessionId },
+      parts: [
+        {
+          data: {
+            page: { title: "Checkout", url: "https://shop.example/checkout" },
+            stage,
+            tab: "tab_1",
+          },
+          metadata: meta(id),
+          type: "data-pageTakeover",
+        },
+      ],
+      role: "user",
+    };
+  };
+  const held = [card(), press(), stopped(), takeover("taken")];
+
+  it("is not called off, and goes on once they give the page back", () => {
+    expect(toldOn(held)).toEqual([]);
+    expect(toldOn([...held, takeover("returned"), typed("ok")])).toEqual([]);
+  });
+
+  it("is called off by what they say in place of giving it back", () => {
+    expect(toldOn([...held, typed("never mind")])).toEqual([4]);
   });
 });

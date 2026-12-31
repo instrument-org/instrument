@@ -107,7 +107,6 @@ import {
   type LayoutRead,
   type SessionMessageDataPart,
   type SessionMessagePart,
-  type StepPart,
   StoreId,
   type ChatId,
   type TakenBack,
@@ -189,7 +188,8 @@ import { glide } from "../ui/scroll-owner/scroll-owner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
 import {
-  useMessageCardEdits,
+  messageCardEditsSaved,
+  useMessageCardStates,
   useUntoldEdits,
 } from "@/client/hooks/use-message-card-edits";
 import {
@@ -197,9 +197,6 @@ import {
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
-  editsIn,
-  type FinishedCardEdit,
-  isSameMessage,
   MessageCardSendsContext,
   messageCardKey,
   openCardForms,
@@ -264,17 +261,6 @@ const noReplyLinksAtom = atom(undefined);
 
 /** The most the transcript and the composer are wide: `max-w-3xl`. */
 const COLUMN_MAX_PX = 768;
-
-/** What the person pressed on a message card, where the part is that. */
-function pressOf(
-  part: SessionMessagePart.Type | StepPart,
-): SessionMessageDataPart.MessageActionDataPart | undefined {
-  return part.type === "data-messageAction"
-    ? part.data
-    : part.type === "data-messageSend"
-      ? { action: "Send", messages: [part.data] }
-      : undefined;
-}
 
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
@@ -683,6 +669,7 @@ export function ChatConversation({
   );
   const [isBoxEmpty, setIsBoxEmpty] = useState(true);
   const questionDock = useQuestionDock(id);
+  const cardStates = useMessageCardStates(id);
   // Read here too, so turning it off takes a standing suggestion away at once.
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -778,7 +765,8 @@ export function ChatConversation({
   const messageError = messagesQuery.error;
   // What stands under a chat's last reply (its suggested next messages, the
   // line reopening its tabs, the cards over the reply box) would push it up by
-  // coming a moment later, and a finished task reads as starting until the
+  // coming a moment later, a sent message card would show the words it was
+  // written with, and a finished task reads as starting until the
   // chat's tasks are in.
   const { isPending: isLeftOpenPending } = useQuery(leftOpenOptions(chatId));
   const { isPending: isTasksPending } = useChatTasks(chatId);
@@ -788,7 +776,8 @@ export function ChatConversation({
       !isLeftOpenPending &&
       !isNextPending &&
       !isTasksPending &&
-      questionDock.isAnswered,
+      questionDock.isAnswered &&
+      cardStates !== undefined,
     isReady: messagesQuery.data !== undefined,
   });
   const isLoadingMessages = messagesQuery.isLoading || isHeldForRest;
@@ -1062,7 +1051,6 @@ export function ChatConversation({
   // The reply the box is writing into, where it is writing into a chat's:
   // the message says which draft it came from, and the draft goes once that
   // message is written.
-  const cardEdits = useMessageCardEdits(id);
   const untoldNow = useUntoldEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
@@ -1460,9 +1448,9 @@ export function ChatConversation({
     : undefined;
 
   // Ahead of the handlers that read them: with this state hook between
-  // them and `lastPresses`, the compiler keeps none of those handlers.
+  // them and `cardStatesByKey`, the compiler keeps none of those handlers.
   // A card's button, from the press until the message it sent is stored: its
-  // words, the cards it is for, and how many messages the transcript had then.
+  // words and the cards it is for, each with the press it had before.
   // The person's edits, by key, they took out of the next message, and the
   // ones a message on its way carries.
   const [editsLeftOut, setEditsLeftOut] = useState<readonly string[]>([]);
@@ -1470,41 +1458,11 @@ export function ChatConversation({
   const [cardForms] = useState(openCardForms);
   const [pressedCard, setPressedCard] = useState<{
     action: string;
-    after: number;
-    keys: string[];
+    before: Map<string, string | undefined>;
   }>();
-  // What the person last pressed a button on took, by card, and the button's
-  // words for each card the agent may still be doing: pressed since the last
-  // turn ended, or by the newest message of theirs.
-  const lastPresses = new Map<
-    string,
-    SessionMessageDataPart.MessageSendDataPart
-  >();
-  const beingDone = new Map<string, string>();
-  const markBeingDone = (
-    press: SessionMessageDataPart.MessageActionDataPart,
-  ) => {
-    for (const { card } of press.messages) {
-      beingDone.set(messageCardKey(card), press.action);
-    }
-  };
-  const pressesIn = (parts: readonly (SessionMessagePart.Type | StepPart)[]) =>
-    parts.map((part) => pressOf(part)).filter((press) => press !== undefined);
-  for (const message of messages) {
-    if (message.role === "user") {
-      for (const press of pressesIn(message.parts)) {
-        markBeingDone(press);
-        for (const pressed of press.messages) {
-          lastPresses.set(messageCardKey(pressed.card), pressed);
-        }
-      }
-    } else if (
-      message.metadata.finishReason !== "tool-calls" &&
-      message.metadata.finishReason !== "unknown"
-    ) {
-      beingDone.clear();
-    }
-  }
+  const cardStatesByKey = new Map(
+    cardStates?.map((state) => [messageCardKey(state.card), state]),
+  );
   const listAnswers = new Map(
     messages.flatMap((message) =>
       message.parts.flatMap((part) =>
@@ -1514,19 +1472,6 @@ export function ChatConversation({
       ),
     ),
   );
-  const newest = messages.findLast((message) => message.role === "user");
-  for (const press of pressesIn(newest?.parts ?? [])) {
-    markBeingDone(press);
-  }
-  // An edit a press already took is in the message that carries it. The
-  // window has only the last turns, so an older press is read from `taken`.
-  const takenCards = new Set(untoldNow?.taken.map(messageCardKey));
-  const standingCardEdits = (cardEdits ?? []).filter((edited) => {
-    const pressed = lastPresses.get(messageCardKey(edited.card));
-    return pressed
-      ? !isSameMessage(pressed, edited)
-      : !takenCards.has(messageCardKey(edited.card));
-  });
   const untold = untoldNow ? editsOf(untoldNow) : [];
   // Kept only while the agent has yet to be told, so the same change made
   // again later counts as one.
@@ -1544,52 +1489,38 @@ export function ChatConversation({
   const goingAlong = untold.filter(
     ({ key }) => !editsLeftOut.includes(key) && !editsOnTheWay.includes(key),
   );
+  const leftOut = untold.filter(({ key }) => editsLeftOut.includes(key));
+  /** The edited cards a message leaves out, but those `finished` by sending it. */
+  const cardEditsLeftOut = (
+    finished: readonly SessionMessageDataPart.EditedMessage[],
+  ) =>
+    leftOut.flatMap((edit) =>
+      edit.kind === "card" &&
+      !finished.some(
+        ({ card }) => messageCardKey(card) === messageCardKey(edit.card.card),
+      )
+        ? [edit.card.card]
+        : [],
+    );
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
-   * chat's message cards the person edited and has not sent, leaving out
-   * the ones whose button this message carries and any edit they took out of
-   * the message, and with the edits `finished` by sending it. With nothing else said, the
+   * ticks they took out of the message. With nothing else said, the
    * conversation is what was in view.
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
-    pressing?: SessionMessageDataPart.MessageActionDataPart,
-    finished: readonly FinishedCardEdit[] = [],
   ) => {
     const question = questionDock.questionOnScreen();
-    const leftOut = untold.filter(({ key }) => editsLeftOut.includes(key));
-    const editedMessages = [
-      ...standingCardEdits.filter(
-        (edited) =>
-          !leftOut.some(
-            (edit) =>
-              edit.kind === "card" &&
-              messageCardKey(edit.card.card) === messageCardKey(edited.card),
-          ) &&
-          !pressing?.messages.some(
-            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
-          ) &&
-          !finished.some(
-            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
-          ),
-      ),
-      ...editsIn(finished),
-    ];
     const ticksLeftOut = leftOut.flatMap((edit) =>
       edit.kind === "tick" ? [edit.tick] : [],
     );
-    if (
-      question === undefined &&
-      editedMessages.length === 0 &&
-      ticksLeftOut.length === 0
-    ) {
+    if (question === undefined && ticksLeftOut.length === 0) {
       return viewing;
     }
     return {
       ...(viewing ?? { screen: "conversation" as const }),
       ...(question && { question }),
-      ...(editedMessages.length > 0 && { editedMessages }),
       ...(ticksLeftOut.length > 0 && { ticksLeftOut }),
     };
   };
@@ -1650,9 +1581,10 @@ export function ChatConversation({
     };
     const layout = layoutContext();
     void sendInOrder(id, (earlier) =>
-      Promise.all([sendContext(), earlier]).then(
+      Promise.all([sendContext(), earlier, messageCardEditsSaved(id)]).then(
         ([viewing]) =>
           sendMessage({
+            cardEditsLeftOut: cardEditsLeftOut(finished),
             id,
             ...(layout ? { layout } : {}),
             ...(listAnswer && { listAnswer }),
@@ -1663,7 +1595,7 @@ export function ChatConversation({
             ...(runOn && { runOn }),
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withCardsOnScreen(viewing, messageAction, finished),
+            viewing: withCardsOnScreen(viewing),
           }).then(noop, failed),
         (error: unknown) => {
           failed();
@@ -1693,6 +1625,10 @@ export function ChatConversation({
       isAgentAlive ||
       isFollowingSubmit ||
       shownMessages.length > messages.length);
+  // One that never became a message, as when Stop took it back.
+  if (pressedCard && !isTranscriptRunning) {
+    setPressedCard(undefined);
+  }
   const messageCardSends =
     draftKey.scope === "chat" && !isLookingBack && !isArchived
       ? {
@@ -1701,16 +1637,17 @@ export function ChatConversation({
             if (!isTranscriptRunning) {
               return undefined;
             }
+            const state = cardStatesByKey.get(key);
             if (
-              pressedCard?.keys.includes(key) &&
-              pressedCard.after === messages.length
+              pressedCard?.before.has(key) &&
+              pressedCard.before.get(key) === state?.press
             ) {
               return pressedCard.action;
             }
-            return beingDone.get(key);
+            return state?.state === "sending" || state?.resumes
+              ? state.action
+              : undefined;
           },
-          lastPress: (card: { fence: number; partId: string }) =>
-            lastPresses.get(messageCardKey(card)),
           onFormOpen: cardForms.onFormOpen,
           press: (
             messageAction: SessionMessageDataPart.MessageActionDataPart,
@@ -1724,13 +1661,17 @@ export function ChatConversation({
             if (sent) {
               setPressedCard({
                 action: messageAction.action,
-                after: messages.length,
-                keys: messageAction.messages.map(({ card }) =>
-                  messageCardKey(card),
+                before: new Map(
+                  messageAction.messages.map(({ card }) => {
+                    const key = messageCardKey(card);
+                    return [key, cardStatesByKey.get(key)?.press];
+                  }),
                 ),
               });
             }
           },
+          stateOf: (card: { fence: number; partId: string }) =>
+            cardStatesByKey.get(messageCardKey(card)),
         }
       : undefined;
 
@@ -2208,7 +2149,7 @@ export function ChatConversation({
         const finished = cardForms.finishAll();
         const sentEdits = [
           ...goingAlong,
-          ...editsOf({ cards: editsIn(finished), ticks: [] }),
+          ...editsOf({ cards: finished, ticks: [] }),
         ].map(({ key }) => key);
         setEditsOnTheWay((now) => [...now, ...sentEdits]);
         const giveBackUnsent = () => {
@@ -2232,6 +2173,7 @@ export function ChatConversation({
             copied,
             outgoing && staging.whenRemoved(outgoing.draftId),
             earlier,
+            messageCardEditsSaved(id),
           ]).then(
             ([viewing, asksSent, sentElsewhere, filesSent]) => {
               if (outgoing && sentElsewhere && draftKey.scope === "chat") {
@@ -2263,6 +2205,7 @@ export function ChatConversation({
                 return undefined;
               }
               return sendMessage({
+                cardEditsLeftOut: cardEditsLeftOut(finished),
                 ...(asksSent ? { asks: asksSent } : {}),
                 files: filesSent,
                 folders,
@@ -2279,14 +2222,10 @@ export function ChatConversation({
                 ...(nextSteps.length > 0 && {
                   suggestions: { lines: [...nextSteps] },
                 }),
-                viewing: withDraftLinks(
-                  withCardsOnScreen(viewing, undefined, finished),
-                  links,
-                  {
-                    chatTitle: (chat) => shell?.chatTitles.get(chat),
-                    screen: "conversation",
-                  },
-                ),
+                viewing: withDraftLinks(withCardsOnScreen(viewing), links, {
+                  chatTitle: (chat) => shell?.chatTitles.get(chat),
+                  screen: "conversation",
+                }),
               }).then(noop, giveBackUnsent);
             },
             (error: unknown) => {
@@ -2652,7 +2591,10 @@ export function ChatConversation({
                   sendMessage={sendNextStep}
                   sendPicked={sendPicked}
                 />
-                <QuestionDock dock={questionDock} />
+                <QuestionDock
+                  dock={questionDock}
+                  onAnswer={cardForms.finishAll}
+                />
                 {!isLookingBack && (
                   <ScheduleBar
                     bar={scheduleBar}

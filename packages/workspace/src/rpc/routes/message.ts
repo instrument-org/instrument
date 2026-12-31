@@ -265,6 +265,10 @@ const create = base
     z.object({
       /** Places in files the user marked, with what to change at each. */
       asks: SessionMessageDataPart.AsksDataPartSchema.optional(),
+      /** The edited message cards the person took out of the message. */
+      cardEditsLeftOut: SessionMessageDataPart.EditedMessageSchema.shape.card
+        .array()
+        .optional(),
       files: z.array(FileUpload.Schema).optional(),
       folders: z.array(z.object({ path: z.string() })).optional(),
       /**
@@ -346,6 +350,7 @@ const create = base
       errors,
       input: {
         asks,
+        cardEditsLeftOut,
         edits,
         files,
         folders,
@@ -493,6 +498,7 @@ const create = base
             });
             const made = await newMessage({
               asks,
+              cardEditsLeftOut,
               elsewhere: true,
               files: sending.files,
               folders: sending.folders,
@@ -679,6 +685,7 @@ const create = base
                     });
             const messageResult = await newMessage({
               asks,
+              cardEditsLeftOut,
               files: sending.files,
               folders: sending.folders,
               ...(fromDraft ? { fromDraft } : {}),

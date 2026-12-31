@@ -1,4 +1,5 @@
 import {
+  type MessageCardState,
   type MessageDraft,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
@@ -16,36 +17,23 @@ export const MessageCardSendsContext = createContext<
   | {
       /** The words of the card's button the agent is doing now, or nothing. */
       doing: (card: { fence: number; partId: string }) => string | undefined;
-      /** What the person's last press on a card took, which it shows from then on. */
-      lastPress: (card: {
-        fence: number;
-        partId: string;
-      }) => SessionMessageDataPart.MessageSendDataPart | undefined;
       /** Has the next message the person types finish a card's edit form while it is open, until the returned call. */
       onFormOpen?: (finish: FinishCardForm) => () => void;
       press: (pressed: SessionMessageDataPart.MessageActionDataPart) => void;
+      /** Where a card stands and the words it shows, once a button on it was pressed or it was marked done. */
+      stateOf: (card: {
+        fence: number;
+        partId: string;
+      }) => MessageCardState | undefined;
     }
 >(undefined);
 
-/** A card's edit as its form just saved it, with no words where that put the card back as written. */
-export interface FinishedCardEdit {
-  card: SessionMessageDataPart.EditedMessage["card"];
-  words?: Omit<SessionMessageDataPart.EditedMessage, "card">;
-}
+/** Closes a card's open edit form as Done does, and returns the card as it then reads; nothing where it changed no words. */
+export type FinishCardForm = () =>
+  | SessionMessageDataPart.EditedMessage
+  | undefined;
 
-/** Closes a card's open edit form as Done does; nothing where it changed no words. */
-export type FinishCardForm = () => FinishedCardEdit | undefined;
-
-/** The cards a send's finished forms left edited, as the message tells of them. */
-export function editsIn(
-  finished: readonly FinishedCardEdit[],
-): SessionMessageDataPart.EditedMessage[] {
-  return finished.flatMap(({ card, words }) =>
-    words ? [{ ...words, card }] : [],
-  );
-}
-
-/** The edit forms open on a chat's message cards, for a message on its way to finish. */
+/** The edit forms open on a chat's message cards, for a message or an answer on its way to finish. */
 export function openCardForms() {
   const forms = new Set<FinishCardForm>();
   return {

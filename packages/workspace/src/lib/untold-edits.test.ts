@@ -19,6 +19,13 @@ const edited = (
   to: "Dana <dana@example.com>",
 });
 
+/** The card as it stands once the person made it read so. */
+const edit = ({ card, ...words }: SessionMessageDataPart.EditedMessage) => ({
+  at,
+  card,
+  words,
+});
+
 const tick = (item: string, checked = true) => ({
   at,
   checked,
@@ -56,9 +63,11 @@ const fences = (
   cardEdits: SessionMessageDataPart.EditedMessage[],
   messages: SessionMessage.WithParts[],
 ) =>
-  untoldEdits({ cardEdits, messages, ticks: [] }).cards.map(
-    ({ card }) => card.fence,
-  );
+  untoldEdits({
+    cardEdits: cardEdits.map(edit),
+    history: { messages },
+    ticks: [],
+  }).cards.map(({ card }) => card.fence);
 
 describe("untoldEdits", () => {
   it("leaves out a card as last told, until its words change again", () => {
@@ -72,7 +81,7 @@ describe("untoldEdits", () => {
     expect(fences([edited(0, "Hello"), edited(1)], told)).toEqual([0, 1]);
   });
 
-  it("names a card whose button took the edit as taken, until its words change", () => {
+  it("leaves out a card whose button took the edit, until its words change", () => {
     const messages = [
       sentWith({
         data: { editedMessages: [edited(1)], screen: "conversation" },
@@ -93,16 +102,14 @@ describe("untoldEdits", () => {
       }),
     ];
     const read = (first: SessionMessageDataPart.EditedMessage) =>
-      untoldEdits({ cardEdits: [first, edited(1)], messages, ticks: [] });
+      untoldEdits({
+        cardEdits: [edit(first), edit(edited(1))],
+        history: { messages },
+        ticks: [],
+      }).cards;
     // The second was told and never pressed, so it still stands unsent.
-    expect(read(edited(0))).toMatchObject({
-      cards: [],
-      taken: [{ fence: 0, partId }],
-    });
-    expect(read(edited(0, "Hello"))).toMatchObject({
-      cards: [{ body: "Hello" }],
-      taken: [],
-    });
+    expect(read(edited(0))).toEqual([]);
+    expect(read(edited(0, "Hello"))).toMatchObject([{ body: "Hello" }]);
   });
 
   it("names a told tick once it is undone, and never one left out of a message", () => {
@@ -122,7 +129,7 @@ describe("untoldEdits", () => {
     expect(
       untoldEdits({
         cardEdits: [],
-        messages,
+        history: { messages },
         ticks: [tick("Book the venue", false), tick("Order the cake")],
       }).ticks,
     ).toEqual([{ checked: false, item: "Book the venue", part: partId }]);
@@ -152,7 +159,7 @@ describe("untoldEdits", () => {
     expect(
       untoldEdits({
         cardEdits: [],
-        messages: [reply],
+        history: { messages: [reply] },
         ticks: [tick("Tax scans")],
       }).ticks,
     ).toEqual([]);

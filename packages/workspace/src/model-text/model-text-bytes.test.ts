@@ -84,6 +84,7 @@ import * as systemNote from "./notes/system-note";
 import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
 import { scheduleModelNote } from "./notes/schedule-model-text";
+import { editedCardModelNote } from "./notes/edited-card-model-text";
 import { stoppedPressModelNote } from "./notes/stopped-press-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
@@ -301,6 +302,17 @@ const MODULES = {
  * today's size, so an ordinary edit fits and a run of additions does not.
  */
 const MAX_SYSTEM_PROMPT_CHARACTERS = 42_500;
+
+const EDITED = {
+  body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+  card: {
+    fence: 0,
+    partId: StoreId.PartSchema.parse("prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F"),
+  },
+  kind: "email" as const,
+  subject: "Dishwasher still broken",
+  to: "Marcy <marcy@example.com>",
+};
 
 describe.skipIf(WINDOWS)("the system prompt", () => {
   it("is pinned", () => {
@@ -826,9 +838,6 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       stoppedPress: stoppedPressModelNote("Send now", [
         {
           fence: 0,
-          messageId: StoreId.MessageSchema.parse(
-            "msg_01M0000000000000000000000R",
-          ),
           partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
         },
       ]),
@@ -841,6 +850,18 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           times: "Every day at 8:00 AM",
           timeZone: "America/New_York",
         },
+      }),
+      editedCard: editedCardModelNote({ edited: EDITED, isRevert: false }),
+      editedPressedCard: editedCardModelNote({
+        edited: EDITED,
+        isRevert: false,
+        pressed: "Send now",
+      }),
+      revertedCard: editedCardModelNote({ edited: EDITED, isRevert: true }),
+      revertedPressedCard: editedCardModelNote({
+        edited: EDITED,
+        isRevert: true,
+        pressed: "Send now",
       }),
       scheduleStopped: undoneChanges.scheduleStoppedModelNote({
         by: "person",

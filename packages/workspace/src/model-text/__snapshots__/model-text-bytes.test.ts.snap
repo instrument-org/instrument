@@ -1510,6 +1510,34 @@ Read from them when you need a file it made. Put new work in this chat's own fol
   "cutOffElsewhere": "<instrument-system-note>
 The unfinished work above was being done on Laptop, another of the user's computers, which went to sleep partway through. It has been asked to stop there, and you are on this computer now. What it did last may not be above. Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.
 </instrument-system-note>",
+  "editedCard": "
+<instrument-system-note>
+The user edited your email card (prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F:0) in place and hasn't sent it. It now reads:
+To: Marcy <marcy@example.com>
+Subject: Dishwasher still broken
+
+Hi Marcy,
+
+Could someone come by Thursday?
+
+Casey
+
+Revise from this version and keep their changes.
+</instrument-system-note>",
+  "editedPressedCard": "
+<instrument-system-note>
+The user edited your email card (prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F:0) in place after pressing "Send now" on it. It now reads:
+To: Marcy <marcy@example.com>
+Subject: Dishwasher still broken
+
+Hi Marcy,
+
+Could someone come by Thursday?
+
+Casey
+
+These words replace the ones from the press: do what that button says with these, exactly as written. If the earlier words already went out, tell the user.
+</instrument-system-note>",
   "environmentChange": "
 <instrument-system-note>
 These facts about the computer changed since the system information above was written, which they supersede:
@@ -1756,6 +1784,34 @@ Your last 3 steps made the same tool calls and got the same results. The turn is
   "restoredFile": "
 <instrument-system-note>
 The user restored /Users/mac-user/Instrument/faq.md to v2. That is the file now, v6, kept at /Users/mac-user/.instrument/work/Instrument/chat/Versions/faq.md/v6.md.
+</instrument-system-note>",
+  "revertedCard": "
+<instrument-system-note>
+The user put your email card (prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F:0) back as you first wrote it, dropping their edits, and hasn't sent it. It now reads:
+To: Marcy <marcy@example.com>
+Subject: Dishwasher still broken
+
+Hi Marcy,
+
+Could someone come by Thursday?
+
+Casey
+
+Go by this version.
+</instrument-system-note>",
+  "revertedPressedCard": "
+<instrument-system-note>
+The user put your email card (prt_01JF8Z9Q4M7N2X3V5B6C7D8E9F:0) back as you first wrote it after pressing "Send now" on it. It now reads:
+To: Marcy <marcy@example.com>
+Subject: Dishwasher still broken
+
+Hi Marcy,
+
+Could someone come by Thursday?
+
+Casey
+
+These words replace the ones from the press: do what that button says with these, exactly as written. If the earlier words already went out, tell the user.
 </instrument-system-note>",
   "runningRouterModel": "Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id openrouter). You are still Instrument, the agent. Asked what model you are, name the model plainly.",
   "schedulePaused": "
@@ -2030,7 +2086,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   Sam
   \`\`\`
 
-  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one. When the user tells you in words to send a card's message, finish by running \`instrument message done --card last --as Sent --link <the sent message>\`: until you do, the card still offers to send it, and they could send it twice.
 
   Two or more messages in one reply are one fence each, straight after one another with nothing between, which the app shows as one card: the first always has \`together\`, the buttons for all of them, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each:
 
@@ -2313,7 +2369,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   Sam
   \`\`\`
 
-  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one. When the user tells you in words to send a card's message, finish by running \`instrument message done --card last --as Sent --link <the sent message>\`: until you do, the card still offers to send it, and they could send it twice.
 
   Two or more messages in one reply are one fence each, straight after one another with nothing between, which the app shows as one card: the first always has \`together\`, the buttons for all of them, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each:
 
@@ -2623,7 +2679,7 @@ exports[`the exported text constants > messageCommand 1`] = `
 {
   "MESSAGE_CARDS_ARE_THE_CHATS": "only the chat marks its message cards done. Say in your report what you did.",
   "MESSAGE_COMMAND": {
-    "description": "Message cards in your replies: \`instrument message done --card <card> --as <what came of it> [--link <url>] [--next <button>]\` marks one done once you did what the button the user pressed on it says.",
+    "description": "Message cards in your replies: \`instrument message done --card <card> --as <what came of it> [--link <url>] [--next <button>]\` marks one done once you did what the button the user pressed on it says, or sent it because they said so (\`--card last\` is the last one you wrote).",
     "name": "instrument message",
     "summary": "Mark a message card done once you did what its pressed button says.",
     "word": "message",
@@ -4201,7 +4257,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   Sam
   \`\`\`
 
-  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`instrument chats new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one. When the user tells you in words to send a card's message, finish by running \`instrument message done --card last --as Sent --link <the sent message>\`: until you do, the card still offers to send it, and they could send it twice.
 
   Two or more messages in one reply are one fence each, straight after one another with nothing between, which the app shows as one card: the first always has \`together\`, the buttons for all of them, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each:
 

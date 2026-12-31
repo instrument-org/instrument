@@ -619,9 +619,9 @@ export function PromptEditor({
    */
   onCommandEnter?: () => void;
   /**
-   * What Shift with the command key and Enter does, given only while it
-   * does something: a chat gives it while its agent works, to send the
-   * message once the agent is done.
+   * What Shift with the command key and Enter does in place of sending,
+   * given only while it should: a chat gives it while its agent works, to
+   * send the message once the agent is done.
    */
   onShiftCommandEnter?: () => void;
   /** Escape in the box, when no menu of its own takes it. */
@@ -948,9 +948,15 @@ export function PromptEditor({
           event.preventDefault();
           return true;
         }
-        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        if (
+          event.key === "Enter" &&
+          (!event.shiftKey || commandKeyHeld(event)) &&
+          !event.isComposing
+        ) {
           event.preventDefault();
-          if (!(commandKeyHeld(event) && onCommandEnterEvent())) {
+          if (
+            !(commandKeyHeld(event) && !event.shiftKey && onCommandEnterEvent())
+          ) {
             onSubmitEvent();
           }
           return true;

@@ -53,7 +53,7 @@ No cut is made with fewer than four model turns since the last one. Without that
 | The person's messages, newest first, with what they picked, attached or answered | 40,000 characters together. The newest message is kept with everything on it; the newest that asks for something is shortened if it has to be, never dropped |
 | The model's replies, newest first, words only | 20,000 characters, or a tenth of a small window |
 | Workspace instructions, and the project's | 40,000 characters each, then a line naming the file with the rest |
-| Memory, told whole again | 64 memories of 2,000 characters |
+| Memory, told whole again | 32,000 characters of memories in full, 8,000 of the starts of the next and 8,000 of the names of the rest |
 | The newest of each other standing note: the tabs, the projects, the schedule, folder skills | One of each, the size of what is there |
 | The step whose results the model had not read | That one step, each result shortened |
 | The summary, and the agent's handoff notes | 8,000 tokens, and 8,000 characters |

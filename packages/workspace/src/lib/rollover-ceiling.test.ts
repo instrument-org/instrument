@@ -12,7 +12,6 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
-import { STUB_TRASH } from "../test/helpers/stub-trash";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { applyContextRollover } from "./apply-context-rollover";
@@ -21,7 +20,7 @@ import { createProject } from "./chat/projects";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { ensureChatSession } from "./create-session";
-import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
+import { memoryDir } from "./memory/store";
 import { newMessage } from "./new-message";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
@@ -122,6 +121,8 @@ const ordinary = createMockAIGatewayModel({
   contextLength: 200_000,
 });
 
+const MEMORY_CHARACTERS = 1_900;
+
 /**
  * A chat with the workspace's instructions, a project's and memory all past
  * what their notes hold, answered by a provider that refuses a request over
@@ -139,18 +140,20 @@ async function fullestChat(name: string) {
   const rules = "Never change the original scans. ".repeat(10_000);
   await fs.writeFile(path.join(folder, "AGENTS.md"), rules);
   await fs.writeFile(path.join(root, "AGENTS.md"), rules);
-  const memories = Array.from({ length: 70 }, (_, n) => `memory-${n}`);
-  for (const memory of memories) {
-    await saveMemory(memoryDir(), {
-      name: memory,
-      text: `${memory} ${"m".repeat(1_900)}`,
-    });
-  }
+  // Written as files, since saving and forgetting them one at a time took
+  // longer than the turns do.
+  await fs.mkdir(memoryDir(), { recursive: true });
+  await Promise.all(
+    Array.from({ length: 70 }, (_, n) =>
+      fs.writeFile(
+        path.join(memoryDir(), `memory-${n}.md`),
+        "m".repeat(MEMORY_CHARACTERS),
+      ),
+    ),
+  );
   onTestFinished(async () => {
     await fs.rm(path.join(root, "AGENTS.md"));
-    for (const memory of memories) {
-      await forgetMemory(memoryDir(), memory, { trash: STUB_TRASH });
-    }
+    await fs.rm(memoryDir(), { recursive: true });
   });
   const project = await createProject({ folder, name });
   await setChatProject(chatId, project.id);
@@ -243,8 +246,13 @@ async function fullestChat(name: string) {
           signal: AbortSignal.timeout(30_000),
         })
       )._unsafeUnwrap();
-      const inputTokens =
-        FRONT_TOKENS + Math.ceil(JSON.stringify(request).length / 4);
+      const sent = JSON.stringify(request);
+      // The chat stands for one whose notes are full, before a cut and after.
+      expect(sent).toContain("m".repeat(MEMORY_CHARACTERS));
+      expect(
+        sent.split("Never change the original scans.").length,
+      ).toBeGreaterThan(2_000);
+      const inputTokens = FRONT_TOKENS + Math.ceil(sent.length / 4);
       if (inputTokens <= (model.contextLength ?? Infinity)) {
         await reply(model, { inputTokens, text: "w".repeat(characters) });
         return true;
@@ -305,8 +313,8 @@ it("answers every message of a long chat with every note at its fullest", async 
   const chat = await fullestChat("fullest-long");
   const cuts = new Set<string | undefined>();
   const answered: boolean[] = [];
-  for (let n = 0; n < 24; n++) {
-    answered.push(await chat.turn(ordinary, 60_000));
+  for (let n = 0; n < 12; n++) {
+    answered.push(await chat.turn(ordinary, 120_000));
     cuts.add(await chat.boundary());
   }
 

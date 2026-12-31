@@ -109,9 +109,16 @@ export function FilesScreen({
    */
   step: SettledStep;
 }) {
+  // The window's tab this screen is in, when it is the tab's own route.
+  const appTabId = useTabId();
+  // The tab of a chat's or a draft's group this screen is in, when it is
+  // not one of the window's own.
+  const groupTab = useGroupTab();
+  // The tab this screen is in, of a group or the window's own.
+  const tabId = groupTab?.id ?? appTabId;
   // Where the tab stands is the address's alone; every change to it goes
   // through `go`.
-  const { arrivals, go, step: here } = useFilesStep(routed);
+  const { arrivals, go, opened, step: here } = useFilesStep(routed, tabId);
   const {
     file,
     fromLink,
@@ -135,17 +142,10 @@ export function FilesScreen({
   // Changes to the tabs only: nothing here is drawn from them, so a change
   // to them leaves the screen as it is.
   const changeTabs = useWindowTabsChange();
-  // The window's tab this screen is in, when it is the tab's own route, and
-  // whether that tab is the one up.
-  const appTabId = useTabId();
+  // Whether the window's tab this screen is in is the one up.
   const isActiveTab = useIsActiveTab();
   const router = useRouter();
-  // The tab of a chat's or a draft's group this screen is in, when it is
-  // not one of the window's own.
-  const groupTab = useGroupTab();
   const { isShown } = useTabStanding();
-  // The tab this screen is in, of a group or the window's own.
-  const tabId = groupTab?.id ?? appTabId;
   const leaveFile = () => {
     // The tab's own history; or, at its start, a group's tab closes and a
     // window tab goes to the folder the file is in.
@@ -835,7 +835,10 @@ export function FilesScreen({
                       editable
                       file={viewerFile}
                       keyboardHome
-                      key={activeFile.hostPath}
+                      // One viewer for as long as the file is open, so an
+                      // editor goes on as it was when the file is renamed or
+                      // moved.
+                      key={opened}
                       {...(page === undefined ? {} : { atPage: page })}
                       {...(time === undefined ? {} : { atTime: time })}
                       onInfo={fileInfo.openOnFile}

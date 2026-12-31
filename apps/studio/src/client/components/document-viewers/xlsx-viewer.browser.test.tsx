@@ -15,16 +15,21 @@ import { userEvent } from "vitest/browser";
 import "../../styles/globals.css";
 import budgetUrl from "../../../tests/fixtures/xlsx/openpyxl-budget.xlsx?url";
 import { bytesVersion } from "./xlsx-edit-session";
-import { XlsxViewer } from "./xlsx-viewer";
+import { MAX_EDITABLE_BYTES, XlsxViewer } from "./xlsx-viewer";
 
-const disk = vi.hoisted(() => ({ bytes: new Uint8Array() as Uint8Array }));
+const disk = vi.hoisted(() => ({
+  bytes: new Uint8Array() as Uint8Array,
+  /** Where the last save was written. */
+  path: "",
+}));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       bytesVersion: { call: () => bytesVersion(disk.bytes) },
       writeBytes: {
-        call: async (input: { data: Blob }) => {
+        call: async (input: { data: Blob; path: string }) => {
+          disk.path = input.path;
           disk.bytes = new Uint8Array(await input.data.arrayBuffer());
           return { ok: true, version: await bytesVersion(disk.bytes) };
         },
@@ -162,4 +167,93 @@ it("goes on typing in the cell it was in after something else wrote the file, un
   await userEvent.keyboard("95{Enter}");
   await finishAllBeforeLeaving();
   expect(await cellOnDisk("F4")).toBe("95");
+});
+
+it("goes on typing in the open cell when the file is moved, and saves it where it went", async () => {
+  disk.bytes = new Uint8Array(await (await fetch(budgetUrl)).arrayBuffer());
+  const at = (hostPath: string) => (
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer
+        editable
+        filename="budget.xlsx"
+        hostPath={hostPath}
+        url={`${budgetUrl}?at=${hostPath}`}
+      />
+    </div>
+  );
+  const screen = await renderInBrowser(at("/shop/budget.xlsx"));
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  const opened = grid.element();
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("9");
+  await screen.rerender(at("/store/budget.xlsx"));
+  await userEvent.keyboard("1{Enter}");
+  await userEvent.keyboard("{ArrowDown}92{Enter}");
+  await finishAllBeforeLeaving();
+
+  expect(grid.element()).toBe(opened);
+  expect(await cellOnDisk("B3")).toBe("91");
+  expect(await cellOnDisk("B4")).toBe("92");
+  expect(disk.path).toBe("/store/budget.xlsx");
+});
+
+it("reads a workbook too large to edit again when it is written, not when it is moved", async () => {
+  const load = window.fetch.bind(window);
+  const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });
+  const small = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
+  for (const entry of await new ZipReader(
+    new Uint8ArrayReader(small),
+  ).getEntries()) {
+    if (!entry.directory) {
+      const bytes = await entry.getData(new Uint8ArrayWriter());
+      await writer.add(entry.filename, new Uint8ArrayReader(bytes));
+    }
+  }
+  await writer.add(
+    "xl/media/plan.bin",
+    new Uint8ArrayReader(new Uint8Array(MAX_EDITABLE_BYTES)),
+  );
+  const large = await writer.close();
+  const read: string[] = [];
+  vi.spyOn(window, "fetch").mockImplementation((input, init) => {
+    const { host, pathname, search } = new URL(String(input), location.href);
+    if (host !== "computer.test") {
+      return load(input, init);
+    }
+    read.push(`${pathname}${search}`);
+    return Promise.resolve(new Response(large.slice()));
+  });
+  const at = (hostPath: string, address: string) => (
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer
+        editable
+        filename="budget.xlsx"
+        hostPath={hostPath}
+        url={`http://computer.test${address}`}
+      />
+    </div>
+  );
+  const screen = await renderInBrowser(
+    at("/shop/budget.xlsx", "/shop/budget.xlsx?version=1"),
+  );
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  const opened = grid.element();
+
+  // Moved while its tab is behind another, which goes on with the URL it had.
+  await screen.rerender(
+    at("/store/budget.xlsx", "/shop/budget.xlsx?version=1"),
+  );
+  await screen.rerender(
+    at("/store/budget.xlsx", "/store/budget.xlsx?version=1"),
+  );
+  expect(grid.element()).toBe(opened);
+
+  await screen.rerender(
+    at("/store/budget.xlsx", "/store/budget.xlsx?version=2"),
+  );
+  await expect
+    .poll(() => read)
+    .toEqual(["/shop/budget.xlsx?version=1", "/store/budget.xlsx?version=2"]);
 });

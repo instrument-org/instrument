@@ -19,6 +19,7 @@ import { CANT_SAVE_TEXT_FORMAT } from "@/client/components/read-only-note";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
 import { syntaxLanguages } from "@/shared/syntax-highlight";
+import { shownName } from "@instrument-org/shared";
 import { history } from "@codemirror/commands";
 import {
   bracketMatching,
@@ -222,7 +223,8 @@ const flashField = StateField.define<DecorationSet>({
 });
 
 export function createCodeSession(options: CodeSessionOptions) {
-  const { hostPath, initial, parent } = options;
+  const { initial, parent } = options;
+  let { filename, hostPath } = options;
   const form = textForm(initial.content);
   let disk: DiskState = {
     form,
@@ -562,27 +564,36 @@ export function createCodeSession(options: CodeSessionOptions) {
         options.readOnly ? [] : askTooltip(ask),
         sessionListener,
         normalizeBreaks,
-        EditorView.contentAttributes.of({
-          "aria-label": options.filename,
+        EditorView.contentAttributes.of(() => ({
+          "aria-label": filename,
           spellcheck: "false",
-        }),
+        })),
       ],
     }),
   );
 
   // The language is read from the file's name and loaded on demand; the file
   // is on screen as plain text until it arrives.
-  const description = LanguageDescription.matchFilename(
-    syntaxLanguages,
-    options.filename,
-  );
-  if (description && options.variant === "code") {
-    void description.load().then(
+  let description: LanguageDescription | null = null;
+  const readLanguage = () => {
+    const named =
+      options.variant === "code"
+        ? LanguageDescription.matchFilename(syntaxLanguages, filename)
+        : null;
+    if (named === description) {
+      return;
+    }
+    description = named;
+    if (!named) {
+      view.dispatch({ effects: language.reconfigure([]) });
+      return;
+    }
+    void named.load().then(
       (support) => {
-        if (destroyed) {
+        if (destroyed || named !== description) {
           return;
         }
-        const properties = propertyColors(description.name);
+        const properties = propertyColors(named.name);
         view.dispatch({
           effects: language.reconfigure([
             support,
@@ -597,10 +608,11 @@ export function createCodeSession(options: CodeSessionOptions) {
         });
       },
       (error: unknown) => {
-        logger.debug("code editor: no language for", options.filename, error);
+        logger.debug("code editor: no language for", filename, error);
       },
     );
-  }
+  };
+  readLanguage();
 
   const stopFlushOnLeave = flushOnLeave(saves.flush, view.dom);
 
@@ -642,6 +654,16 @@ export function createCodeSession(options: CodeSessionOptions) {
     },
     disk: () => disk,
     flush: saves.flush,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next === hostPath) {
+        return;
+      }
+      hostPath = next;
+      filename = shownName(next);
+      readLanguage();
+      saves.moved();
+    },
     /** Whether nothing is waiting to be written. */
     idle: async () => (await saves.idle()) && currentText() === disk.text,
     pull,

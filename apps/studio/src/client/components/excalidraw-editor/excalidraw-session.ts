@@ -56,7 +56,8 @@ export function createExcalidrawSession(options: {
   onExternalChange: (change: { changed: number; conflicts: number }) => void;
   onStatus: (status: SaveStatus, detail?: string) => void;
 }) {
-  const { api, hostPath } = options;
+  const { api } = options;
+  let { hostPath } = options;
   let disk = { scene: options.initial.scene, version: options.initial.version };
   let destroyed = false;
   let closing = false;
@@ -331,6 +332,13 @@ export function createExcalidrawSession(options: {
     },
     disk: () => disk,
     flush: saves.flush,
+    /** The file was renamed or moved: it goes on being drawn on, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next !== hostPath) {
+        hostPath = next;
+        saves.moved();
+      }
+    },
     onCanvasChange,
     pull,
     /** Saves again now, after a save that failed. */

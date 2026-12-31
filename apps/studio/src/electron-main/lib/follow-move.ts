@@ -58,7 +58,7 @@ export function followMove(
     // Ahead of the tabs: a window reads a file tab's address back from the
     // page it draws, and sends a page standing elsewhere to the tab's file.
     getBrowserViewManager().movePages(where);
-    moveKeptPaths(where, { exceptTab });
+    moveKeptPaths(where, { exceptTab, moves });
   });
 }
 

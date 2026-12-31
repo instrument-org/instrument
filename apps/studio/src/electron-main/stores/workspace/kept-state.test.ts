@@ -370,7 +370,8 @@ it("moves the paths the windows keep while they are open, and tells each what is
     [{ webContents: open }, { webContents: spare }] as never,
   );
 
-  moveKeptPaths((hostPath) => hostPath.replace(from, to));
+  const moved = { exceptTab: "tab_a", moves: [{ from, to }] };
+  moveKeptPaths((hostPath) => hostPath.replace(from, to), moved);
 
   const shared = [
     ["groups", `${WINDOW_TABS_KEY}/group:a`, tabsAt(to)],
@@ -379,12 +380,12 @@ it("moves the paths the windows keep while they are open, and tells each what is
   expect(open.send.mock.calls).toEqual([
     [
       KEPT_STATE_CHANNEL.tabsChanged,
-      { changes: [...shared, ["window", APP_TABS_KEY, tabsAt(to)]] },
+      { changes: [...shared, ["window", APP_TABS_KEY, tabsAt(to)]], moved },
     ],
   ]);
   // A window that names none of its own hears what every window shares.
   expect(spare.send.mock.calls).toEqual([
-    [KEPT_STATE_CHANNEL.tabsChanged, { changes: shared }],
+    [KEPT_STATE_CHANNEL.tabsChanged, { changes: shared, moved }],
   ]);
   // And one closed to come back comes back where the folder is.
   expect(getWindowKeptState("closed", APP_TABS_KEY)).toEqual(tabsAt(to));

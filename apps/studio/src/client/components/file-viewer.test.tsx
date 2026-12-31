@@ -242,6 +242,33 @@ describe("FileViewer for a file with no extension", () => {
   });
 });
 
+// Its version is when the file was written, which a rename or a move keeps. A
+// tab behind another goes on with the URL it had, its path already the new one.
+describe("FileViewer's note that its file was updated", () => {
+  it("says a write, and nothing of a move", async () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const at = (hostPath: string, address: string) => (
+      <FileViewer
+        file={{
+          filename: "bed.xyz",
+          hostPath,
+          url: `instrument://computer-test${address}`,
+        }}
+      />
+    );
+    const shown = renderWithProviders(
+      at("/garden/bed.xyz", "/garden/bed.xyz?version=1"),
+    );
+    shown.rerender(at("/yard/bed.xyz", "/garden/bed.xyz?version=1"));
+    shown.rerender(at("/yard/bed.xyz", "/yard/bed.xyz?version=1"));
+    expect(screen.queryByText("Updated")).toBeNull();
+
+    shown.rerender(at("/yard/bed.xyz", "/yard/bed.xyz?version=2"));
+    expect(await screen.findByText("Updated")).toBeTruthy();
+    focus.mockRestore();
+  });
+});
+
 // A `.ts` or `.mts` is TypeScript or an MPEG transport stream, so its first
 // bytes say which.
 describe("FileViewer for a .mts file", () => {

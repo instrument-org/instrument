@@ -144,7 +144,8 @@ const BLOCK_NAMES: Record<string, string> = {
 const ASK_ICON = `<span class="md-ask">${instrumentMark(14)}<span>Comment</span></span>`;
 
 export async function createEditorSession(options: EditorSessionOptions) {
-  const { hostPath, initial, root } = options;
+  const { initial, root } = options;
+  let { hostPath } = options;
   let crepe: Crepe | null = null;
   let viewRef: EditorView | null = null;
   const view = () => {
@@ -402,7 +403,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const images = imageView(options.findImageSrc, options.onOpenLink);
 
   /** The folder a file given to the file is put in and linked from: the file's own. */
-  const folder = options.hostPath.replace(/[^/\\]*$/, "");
+  const folder = () => hostPath.replace(/[^/\\]*$/, "");
 
   /** The slash menu's Image and File: the system's picker, then the files go in as a drop would put them. */
   const pickFiles = (accept: string) => {
@@ -413,7 +414,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     input.addEventListener("change", () => {
       const files = [...(input.files ?? [])];
       if (files.length > 0) {
-        void insertFiles(view(), folder, files);
+        void insertFiles(view(), folder(), files);
       }
     });
     input.click();
@@ -437,7 +438,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
   const htmlContainerPlugin = $prose(() => htmlStructurePlugin());
   const links = linksPlugin({
     folder,
-    hostPath,
+    hostPath: () => hostPath,
     open: options.onOpenLink,
     root,
   });
@@ -642,7 +643,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(htmlView)
     .use(htmlContainerPlugin)
     .use(nearCaretPlugin)
-    .use(links)
+    .use(links.plugin)
     .use(linkFoldsPlugin())
     .use(highlightSyntax)
     .use(highlightMark)
@@ -747,6 +748,14 @@ export async function createEditorSession(options: EditorSessionOptions) {
     idle: async () =>
       (await saves.idle()) && disk !== null && currentText() === disk.text,
     lastSplice: sync.lastSplice,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next !== hostPath) {
+        hostPath = next;
+        links.moved();
+        saves.moved();
+      }
+    },
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {

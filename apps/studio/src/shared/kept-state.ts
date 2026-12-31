@@ -157,6 +157,15 @@ export interface TabGuestOpen {
 export interface TabsChanged {
   answers?: string;
   changes: [file: KeptFile, key: string, value: unknown][];
+  /** The files and folders whose rename or move made the changes, where one did. */
+  moved?: FilesMoved;
+}
+
+/** Files and folders the app renamed or moved while the windows are open. */
+export interface FilesMoved {
+  /** The Files tab it was done in, which follows it itself (`followMove`). */
+  exceptTab?: string | undefined;
+  moves: readonly { from: string; to: string }[];
 }
 
 /**

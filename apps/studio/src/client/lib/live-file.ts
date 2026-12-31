@@ -1,15 +1,16 @@
 /**
- * The plumbing every live file editor shares (Markdown, code, CSV): the disk
- * queue its saves and reads run through, the save that follows the person
- * leaving, and the watch that pulls the agent's writes in.
+ * The plumbing every live file editor shares (Markdown, code, CSV): the read
+ * it opens on, the disk queue its saves and reads run through, the save that
+ * follows the person leaving, the watch that pulls the agent's writes in, and
+ * the file's renames and moves.
  */
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
-import { flushFileWrites } from "@/client/lib/file-flush";
+import { flushFileWrites, registerFileFlush } from "@/client/lib/file-flush";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export type SaveStatus = "error" | "saved" | "saving" | "unsaved";
 
@@ -81,13 +82,30 @@ export function createSaveQueue({
   onStatus: (status: SaveStatus, detail?: string) => void;
   save: () => Promise<void>;
 }) {
+  // The last status said was a failure's.
+  let isFailing = false;
   const disk = createDiskQueue({
     label,
     onError: (message) => {
+      isFailing = true;
       onStatus("error", message);
     },
   });
   const enqueue = disk.run;
+  /** How many times the file has been renamed or moved. */
+  let moves = 0;
+  /** Runs `task`, or `again` where it failed because the file moved out from under it. */
+  const againIfMoved = async (task: () => Promise<void>, again: () => void) => {
+    const before = moves;
+    try {
+      await task();
+    } catch (error) {
+      if (moves === before) {
+        throw error;
+      }
+      again();
+    }
+  };
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saveQueued = false;
@@ -101,18 +119,48 @@ export function createSaveQueue({
     saveQueued = true;
     void enqueue(async () => {
       saveQueued = false;
-      try {
-        await save();
-        saveFailed = false;
-      } catch (error) {
-        saveFailed = true;
-        throw error;
-      }
+      await againIfMoved(
+        async () => {
+          try {
+            await save();
+            saveFailed = false;
+            isFailing = false;
+          } catch (error) {
+            saveFailed = true;
+            throw error;
+          }
+        },
+        () => {
+          schedule(0);
+        },
+      );
     });
   };
 
   // Read through a call: a save can schedule another while a flush awaits.
   const saveWaiting = () => saveQueued || saveTimer !== undefined;
+
+  const pull = (read: () => Promise<void>) => {
+    disk.pull(() =>
+      againIfMoved(read, () => {
+        pull(read);
+      }),
+    );
+  };
+  const schedule = (ms = SAVE_DEBOUNCE_MS) => {
+    clearTimeout(saveTimer);
+    pendingSince ||= Date.now();
+    isFailing = false;
+    onStatus("unsaved");
+    saveTimer = setTimeout(
+      () => {
+        saveTimer = undefined;
+        pendingSince = 0;
+        queueSave();
+      },
+      Math.max(0, Math.min(ms, pendingSince + SAVE_MAX_WAIT_MS - Date.now())),
+    );
+  };
 
   return {
     /** Stops a scheduled save from running. */
@@ -147,22 +195,17 @@ export function createSaveQueue({
       await disk.settled();
       return !saveQueued && saveTimer === undefined;
     },
-    /** Queues a read of the disk; one already waiting covers this one. */
-    pull: disk.pull,
-    /** Marks the file unsaved and saves it once editing rests for `ms`. */
-    schedule: (ms = SAVE_DEBOUNCE_MS) => {
-      clearTimeout(saveTimer);
-      pendingSince ||= Date.now();
-      onStatus("unsaved");
-      saveTimer = setTimeout(
-        () => {
-          saveTimer = undefined;
-          pendingSince = 0;
-          queueSave();
-        },
-        Math.max(0, Math.min(ms, pendingSince + SAVE_MAX_WAIT_MS - Date.now())),
-      );
+    /** The file was renamed or moved: what failed at its old path is tried again. */
+    moved: () => {
+      moves += 1;
+      if (isFailing) {
+        schedule(0);
+      }
     },
+    /** Queues a read of the disk; one already waiting covers this one. */
+    pull,
+    /** Marks the file unsaved and saves it once editing rests for `ms`. */
+    schedule,
   };
 }
 
@@ -202,6 +245,52 @@ export function flushOnLeave(flush: () => Promise<void>, editor?: HTMLElement) {
     document.removeEventListener("visibilitychange", onHide);
     leave();
   };
+}
+
+/**
+ * The file as an editor opens on it: read once as the editor mounts, since
+ * another view of it may have just left its own read in the cache from before
+ * it saved, and kept through a rename or a move, which the editor's session
+ * follows (`useSessionOnFile`). `data` is undefined until it is read.
+ */
+export function useOpenedFile(hostPath: string) {
+  const [readAt, setReadAt] = useState(hostPath);
+  const { data, error, isFetchedAfterMount } = useQuery({
+    ...rpcClient.files.read.queryOptions({ input: { path: readAt } }),
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+  });
+  const opened = isFetchedAfterMount ? data : undefined;
+  if (opened === undefined && readAt !== hostPath) {
+    setReadAt(hostPath);
+  }
+  return {
+    data: opened,
+    error: isFetchedAfterMount && !data ? error : null,
+  };
+}
+
+/**
+ * Keeps an open editor's session on its file: told where the file is each time
+ * it is renamed or moved, and its unsaved words within reach by that path
+ * (`file-flush.ts`).
+ */
+export function useSessionOnFile(
+  hostPath: string,
+  session: null | {
+    flush: () => Promise<unknown>;
+    moveTo: (hostPath: string) => void;
+  },
+) {
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+    session.moveTo(hostPath);
+    return registerFileFlush(hostPath, session.flush);
+  }, [hostPath, session]);
 }
 
 /**

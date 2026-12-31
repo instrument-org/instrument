@@ -25,7 +25,7 @@ export function CsvViewer({
   url: string;
 }) {
   if (editable && hostPath) {
-    return <CsvEditor filename={filename} hostPath={hostPath} key={hostPath} />;
+    return <CsvEditor filename={filename} hostPath={hostPath} />;
   }
   return <CsvReader filename={filename} url={url} />;
 }

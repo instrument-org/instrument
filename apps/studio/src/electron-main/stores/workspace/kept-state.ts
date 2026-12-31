@@ -44,6 +44,7 @@ import {
   isNamedByLink,
   isKeptFile,
   KEPT_STATE_CHANNEL,
+  type FilesMoved,
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
@@ -817,10 +818,12 @@ export function tellTabGroupList(
 function tellTabsChanged(
   contents: Electron.WebContents,
   changes: TabsChanged["changes"],
+  moved?: FilesMoved,
 ) {
   if (changes.length > 0 && !contents.isDestroyed()) {
     contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
       changes,
+      ...(moved ? { moved } : {}),
     } satisfies TabsChanged);
   }
 }
@@ -849,12 +852,12 @@ export function changeProjectWells(
 /**
  * Puts the files and folders every window keeps where `where` says they are
  * now (`rewriteFolderAddresses`), while the windows are open: each open one
- * is told, and a tab standing at a moved file or folder goes on to where it
- * is.
+ * is told, with what moved, and a tab standing at a moved file or folder goes
+ * on to where it is.
  */
 export function moveKeptPaths(
   where: (hostPath: string) => string,
-  except: { exceptTab?: string | undefined } = {},
+  moved?: FilesMoved,
 ) {
   const moveIn = (
     store: ReturnType<typeof createKeptStateStore>,
@@ -863,8 +866,8 @@ export function moveKeptPaths(
     files.flatMap((file) =>
       Object.entries(store.snapshot()[file] ?? {}).flatMap(
         ([key, kept]): TabsChanged["changes"] => {
-          const { moved, value } = movedPathsIn(kept, where, except);
-          if (moved === 0) {
+          const { moved: count, value } = movedPathsIn(kept, where, moved);
+          if (count === 0) {
             return [];
           }
           store.set(file, key, value);
@@ -884,10 +887,14 @@ export function moveKeptPaths(
   }
   for (const { webContents } of BrowserWindow.getAllWindows()) {
     const windowId = appWindowIdOf(webContents.id);
-    tellTabsChanged(webContents, [
-      ...shared,
-      ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
-    ]);
+    tellTabsChanged(
+      webContents,
+      [
+        ...shared,
+        ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
+      ],
+      moved,
+    );
   }
 }
 

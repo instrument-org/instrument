@@ -13,17 +13,17 @@ import {
   useFileAsks,
 } from "@/client/components/window/staged-asks";
 import { useAskCard } from "@/client/components/window/use-ask-card";
-import { registerFileFlush } from "@/client/lib/file-flush";
 import {
   AGENT_FLASH_MS,
   createSaveQueue,
   flushOnLeave,
   type SaveStatus,
+  useOpenedFile,
   usePullOnDiskChange,
+  useSessionOnFile,
 } from "@/client/lib/live-file";
 import { rpcClient } from "@/client/rpc/client";
 import { type ReferenceElement } from "@floating-ui/dom";
-import { useQuery } from "@tanstack/react-query";
 import {
   useContext,
   useEffect,
@@ -107,7 +107,8 @@ declare global {
  * endings, its byte-order mark and its trailing newline (see csv-text.ts).
  * An agent's write lands in place, keeping the scroll and the selection, and
  * lights up the cells it changed; edits not yet saved are made again on top
- * of it.
+ * of it. A `hostPath` that changes is the file renamed or moved, and the table
+ * goes on as it was.
  */
 export function CsvEditor({
   filename,
@@ -116,21 +117,12 @@ export function CsvEditor({
   filename: string;
   hostPath: string;
 }) {
-  const initial = useQuery({
-    ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
-
-  // Another view of the file may have just left its own read in the cache,
-  // from before it saved; the document starts from a read of this mount's.
-  if (initial.isLoading || !initial.isFetchedAfterMount) {
-    return <FileLoading />;
+  const initial = useOpenedFile(hostPath);
+  if (initial.error) {
+    throw initial.error;
   }
-  if (initial.error || !initial.data) {
-    throw initial.error ?? new Error("Could not read the file");
+  if (!initial.data) {
+    return <FileLoading />;
   }
   return (
     <LiveTable filename={filename} hostPath={hostPath} initial={initial.data} />
@@ -181,7 +173,7 @@ export function createCsvSession(options: {
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
 }) {
-  const { hostPath } = options;
+  let { hostPath } = options;
   let disk = {
     text: options.initial.content,
     version: options.initial.version,
@@ -419,6 +411,13 @@ export function createCsvSession(options: {
     doc: () => local,
     flush,
     follow,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (path: string) => {
+      if (path !== hostPath) {
+        hostPath = path;
+        saves.moved();
+      }
+    },
     /** Whether nothing is waiting to be written. */
     idle: async () => (await saves.idle()) && local.text === disk.text,
     pull,
@@ -477,6 +476,7 @@ function LiveTable({
     }
   });
 
+  useSessionOnFile(hostPath, session);
   const modifiedAt = usePullOnDiskChange(hostPath, session, {
     enabled: session !== null,
   });
@@ -487,6 +487,8 @@ function LiveTable({
   const onUpdated = useEffectEvent(() => {
     markUpdated(modifiedAt);
   });
+
+  const hostPathNow = useEffectEvent(() => hostPath);
 
   const startSession = useEffectEvent(() => {
     if (unsaveable || readOnlyReason(doc)) {
@@ -510,14 +512,14 @@ function LiveTable({
         }
       },
       onNotes: (notes) => {
-        reportNotes(notes, hostPath);
+        reportNotes(notes, hostPathNow());
       },
       onRefused: (step) => {
         toast.error(
           step === "undo" ? "Couldn’t undo that" : "Couldn’t redo that",
           {
             description: "The row has changed since you edited it.",
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           },
         );
       },
@@ -529,27 +531,24 @@ function LiveTable({
         if (saveStatus === "error") {
           toast.error("Couldn’t save your changes", {
             cause: detail,
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           });
         }
       },
     });
     setSession(next);
-    const unregister = registerFileFlush(hostPath, next.flush);
-    if (import.meta.env.DEV) {
-      const editors = window.__csvEditors ?? {};
-      editors[hostPath] = next;
-      window.__csvEditors = editors;
-    }
     return () => {
-      unregister();
       clearTimeout(flashTimer);
       void next.destroy();
     };
   });
-  // The session is the file's for the component's life; the caller keys the
-  // component on the path.
+  // The session is the file's for the component's life, wherever it moves.
   useEffect(() => startSession(), []);
+  useEffect(() => {
+    if (session && import.meta.env.DEV) {
+      window.__csvEditors = { ...window.__csvEditors, [hostPath]: session };
+    }
+  }, [hostPath, session]);
 
   const width = widthOf(doc);
   const header = doc.values[doc.headerRecord] ?? [];

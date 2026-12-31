@@ -1,5 +1,6 @@
 import type { FileSystemView } from "@/client/components/extend/file-system-types";
 
+import { movedBelowRoot } from "@/shared/computer-href";
 import { isInside } from "@/shared/window/host-path";
 
 /**
@@ -359,6 +360,20 @@ function applied(
   }
 }
 
+/** The step a tab stands at once `where` says its paths have moved, as `movedFilesAddress` moves its address. */
+export function movedStep(
+  step: SettledStep,
+  where: (hostPath: string) => string,
+  home: string,
+): SettledStep {
+  return {
+    ...step,
+    file: step.file === undefined ? undefined : where(step.file),
+    root: where(step.root),
+    ...movedBelowRoot(step, where, home),
+  };
+}
+
 /**
  * What the tab shows, against what its address says. The address is the
  * one owner of where the tab stands, but the router renders each change to
@@ -370,6 +385,11 @@ function applied(
 export type ShownStep = {
   /** How many times the address moved on its own: back, forward, a place. */
   arrivals: number;
+  /**
+   * How many files the tab has opened, which tells one from the next: a file
+   * renamed or moved while it is open is still the same one.
+   */
+  opened: number;
   /** The address as the tab last read it. */
   routed: SettledStep;
   /** The steps written and not yet read back, oldest first. */
@@ -386,12 +406,25 @@ export type ShownStep = {
 
 /** A tab showing what its address says. */
 export function shownStepOf(routed: SettledStep): ShownStep {
-  return { arrivals: 0, routed, sent: [], step: routed };
+  return { arrivals: 0, opened: 0, routed, sent: [], step: routed };
 }
 
-/** A step written: shown at once, and kept until the address reads it back. */
-export function sentStep(shown: ShownStep, step: SettledStep): ShownStep {
-  return { ...shown, sent: [...shown.sent, step], step };
+/**
+ * A step written: shown at once, and kept until the address reads it back.
+ * `isMove` is a step that only follows the file on screen to its new path.
+ */
+export function sentStep(
+  shown: ShownStep,
+  step: SettledStep,
+  { isMove = false }: { isMove?: boolean } = {},
+): ShownStep {
+  return {
+    ...shown,
+    opened:
+      isMove || step.file === shown.step.file ? shown.opened : shown.opened + 1,
+    sent: [...shown.sent, step],
+    step,
+  };
 }
 
 /** A folder a drag opened: where the tab stood before the first of them is kept. */
@@ -444,6 +477,7 @@ export function routedStep(shown: ShownStep, routed: SettledStep): ShownStep {
   }
   return {
     arrivals: shown.arrivals + 1,
+    opened: routed.file === shown.step.file ? shown.opened : shown.opened + 1,
     routed,
     sent: [],
     step: routed,

@@ -166,7 +166,7 @@ export function movedFilesAddress(
  * below its root: nothing where they are at the same place below the root,
  * wherever the root itself went.
  */
-function movedBelowRoot(
+export function movedBelowRoot(
   { path, root, select }: { path?: unknown; root?: unknown; select?: unknown },
   where: (hostPath: string) => string,
   home: string | undefined,

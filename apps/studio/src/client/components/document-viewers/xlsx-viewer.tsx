@@ -2,10 +2,14 @@ import { fileLine } from "@/client/components/toast-leads";
 import { ReadOnlyNote } from "@/client/components/read-only-note";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useMarkUpdated } from "@/client/components/updated-note";
+import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { displayLocale } from "@/client/lib/display-locale";
-import { registerFileFlush } from "@/client/lib/file-flush";
 import { isKeyboardNowhere } from "@/client/lib/keyboard-home";
-import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
+import {
+  type SaveStatus,
+  usePullOnDiskChange,
+  useSessionOnFile,
+} from "@/client/lib/live-file";
 import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -82,7 +86,8 @@ export function workbookReadOnlyNote(
 /**
  * A workbook. Where the surface is the file's own place (its tab), it is
  * edited in place and saved as it is edited; a glance at the file (Quick
- * Look) only reads it.
+ * Look) only reads it. A `hostPath` that changes is the file renamed or moved,
+ * and the workbook goes on as it was.
  */
 export function XlsxViewer({
   editable = false,
@@ -98,8 +103,10 @@ export function XlsxViewer({
   const extension = filename.split(".").at(-1)?.toLowerCase();
   const edits = editable && hostPath !== undefined && extension === "xlsx";
   // An edited workbook is read again only when something else writes it,
-  // never on its own saves, which also move the URL's version.
+  // never on its own saves, which also move the URL's version, or a move of
+  // the file.
   const [reads, setReads] = useState(0);
+  const [viewer] = useState(() => crypto.randomUUID());
   /** Where the workbook stood when it was last opened again. */
   const [place, setPlace] = useState<CellPlace | null>(null);
   // The engine is handed bytes rather than the URL so the package can be
@@ -115,7 +122,10 @@ export function XlsxViewer({
         version: edits ? await bytesVersion(original) : "",
       };
     },
-    queryKey: edits ? ["xlsx-file", hostPath, reads] : ["xlsx-file", url],
+    // Read for this viewer alone: under its path, another file put where this
+    // one was would be read into this one's workbook.
+    queryKey: edits ? ["xlsx-file", viewer, reads] : ["xlsx-file", url],
+    ...(edits ? { gcTime: 0 } : {}),
     // A read again would open the workbook anew, taking the person's undo
     // history and an unsaved edit's note with it; writes from elsewhere
     // arrive through the session and the URL's version.
@@ -128,11 +138,13 @@ export function XlsxViewer({
     data !== undefined &&
     data.original.byteLength <= MAX_EDITABLE_BYTES;
   // With no saves of its own to tell apart, a workbook too large to edit is
-  // read again whenever the file's version moves, as a viewer is.
-  const [shownUrl, setShownUrl] = useState(url);
-  if (shownUrl !== url) {
-    setShownUrl(url);
-    if (edits && !saves) {
+  // read again whenever the file's version changes, as a viewer is. A rename
+  // or a move keeps the version.
+  const version = versionOfComputerFileUrl(url);
+  const [shownVersion, setShownVersion] = useState(version);
+  if (version !== "" && version !== shownVersion) {
+    setShownVersion(version);
+    if (edits && !saves && shownVersion !== "") {
       setReads((count) => count + 1);
     }
   }
@@ -466,6 +478,7 @@ function useXlsxSaves({
     controller.undo();
     return true;
   });
+  const fileNow = useEffectEvent(() => editing);
   const { revision } = controller;
   const seen = useRef(revision);
   const isReported = useEffectEvent(() => revision === seen.current);
@@ -495,6 +508,8 @@ function useXlsxSaves({
     if (!editing) {
       return;
     }
+    const line = () =>
+      fileLine({ path: fileNow()?.hostPath ?? editing.hostPath });
     const next = createXlsxEditSession({
       commitCell: () => {
         // Drawn at once, as the effect below reports the edit once it is.
@@ -506,7 +521,7 @@ function useXlsxSaves({
           refusals.length === 1 ? "Change undone" : "Changes undone",
           {
             description: [...new Set(refusals.map(refusalSentence))].join(" "),
-            line: fileLine({ path: editing.hostPath }),
+            line: line(),
           },
         );
       },
@@ -519,22 +534,18 @@ function useXlsxSaves({
       onState: (saveState) => {
         setStatus(saveState.status);
         if (saveState.status === "error") {
-          toast.error("Couldn’t save your changes", {
-            line: fileLine({ path: editing.hostPath }),
-          });
+          toast.error("Couldn’t save your changes", { line: line() });
         }
       },
       original: editing.original,
-      readDisk: editing.readDisk,
+      readDisk: () => (fileNow() ?? editing).readDisk(),
       readEdited,
       undo,
       version: editing.version,
       whenIdle,
     });
     setSession(next);
-    const unregister = registerFileFlush(editing.hostPath, next.flush);
     return () => {
-      unregister();
       void next.destroy();
     };
   });
@@ -542,6 +553,7 @@ function useXlsxSaves({
   // component on the version it opened.
   useEffect(() => start(), []);
 
+  useSessionOnFile(editing?.hostPath ?? "", session);
   usePullOnDiskChange(editing?.hostPath ?? "", session, {
     enabled: session !== null,
   });

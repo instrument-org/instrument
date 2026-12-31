@@ -26,9 +26,13 @@ import {
 } from "@/client/hooks/use-file-image-kinds";
 import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import { type ImageSourceKind } from "@/client/lib/image-policy";
-import { registerFileFlush } from "@/client/lib/file-flush";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
-import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
+import {
+  type SaveStatus,
+  useOpenedFile,
+  usePullOnDiskChange,
+  useSessionOnFile,
+} from "@/client/lib/live-file";
 import { isMermaidLanguage } from "@/client/lib/mermaid";
 import { rpcClient } from "@/client/rpc/client";
 import { splitFrontMatter } from "@instrument-org/shared";
@@ -38,7 +42,6 @@ import {
   parseMessage,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
-import { useQuery } from "@tanstack/react-query";
 import {
   useContext,
   useEffect,
@@ -95,6 +98,9 @@ declare global {
  * A message document (front matter with `message:`) wears the message card's
  * chrome around the editor: its kind, who it is to and its subject, editable
  * and written back into the front matter, and the card's Copy and Send.
+ *
+ * A `hostPath` that changes is the file renamed or moved, and the editor goes
+ * on as it was.
  */
 export function MarkdownEditor({
   hostPath,
@@ -104,28 +110,25 @@ export function MarkdownEditor({
   /** Shows the file without editing it, as a look at it or a past version of it. */
   readOnly?: boolean;
 }) {
-  const initial = useQuery({
-    ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
+  const initial = useOpenedFile(hostPath);
   // Set once the file on disk changes to an encoding the app only reads.
   const [unsaveable, setUnsaveable] = useState(false);
-  const imageKinds = useFileImageKinds(hostPath, { relative: true });
-
-  // Another view of the file may have just left its own read in the cache,
-  // from before it saved; the document starts from a read of this mount's.
-  if (initial.isLoading || !initial.isFetchedAfterMount || !imageKinds) {
-    return <FileLoading />;
+  // By the mark the file had as it opened, which goes with it as it moves.
+  const kindsNow = useFileImageKinds(hostPath, { relative: true });
+  const [imageKinds, setImageKinds] = useState(kindsNow);
+  if (!imageKinds && kindsNow) {
+    setImageKinds(kindsNow);
   }
-  if (initial.error || !initial.data) {
+
+  if (initial.error) {
     return (
       <div className="p-8 text-sm text-destructive">
-        {initial.error?.message ?? "Couldn’t read the file"}
+        {initial.error.message}
       </div>
     );
+  }
+  if (!initial.data || !imageKinds) {
+    return <FileLoading />;
   }
   // A file in an encoding the app only reads is shown as it is, and says so.
   const canSave = initial.data.saveable && !unsaveable;
@@ -322,14 +325,16 @@ function LiveDocument({
       closeFloatsOf(root);
     };
   }, [isShown]);
+  useSessionOnFile(hostPath, session);
   const modifiedAt = usePullOnDiskChange(hostPath, session);
+  const hostPathNow = useEffectEvent(() => hostPath);
 
   /** Which way a change the agent made lies, when it is out of view. */
-  const noteChange = (change: ExternalChange) => {
+  const noteChange = useEffectEvent((change: ExternalChange) => {
     changedRef.current = change.element;
     if (change.keptYours) {
       toast("Kept your version", {
-        ...aboutFile({ path: hostPath }),
+        ...aboutFile({ path: hostPathNow() }),
         description: change.result,
       });
     }
@@ -347,7 +352,7 @@ function LiveDocument({
           ? "above"
           : null,
     );
-  };
+  });
 
   // Off the session's own deps, so saying the file was updated never starts
   // the editor over.
@@ -362,10 +367,8 @@ function LiveDocument({
       return;
     }
     let live = true;
-    let unregister: (() => void) | undefined;
     let fenceId = 0;
-    const folder = hostPath.replace(/[^/\\]*$/, "");
-    const findImage = imageFinder(hostPath, folder);
+    const findImage = imageFinder(hostPathNow);
     const created = createEditorSession({
       hostPath,
       initial,
@@ -402,7 +405,7 @@ function LiveDocument({
         if (next === "error") {
           toast.error("Couldn’t save your changes", {
             cause: detail,
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: hostPathNow() }),
           });
         }
       },
@@ -428,10 +431,11 @@ function LiveDocument({
       readOnly,
       // A web image the file's kinds take is fetched by main.
       findImageSrc: (src) =>
-        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ?? findImage(src),
+        fetchedImageSrc(src, { hostPath: hostPathNow(), kinds: imageKinds }) ??
+        findImage(src),
       resolveSrc: (src) =>
-        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ??
-        resolveImageSrc(src, folder),
+        fetchedImageSrc(src, { hostPath: hostPathNow(), kinds: imageKinds }) ??
+        resolveImageSrc(src, folderPrefixOf(hostPathNow())),
       root,
     });
     void created.then(
@@ -439,12 +443,6 @@ function LiveDocument({
         if (live) {
           setSession(next);
           setStarting(false);
-          if (!readOnly) {
-            unregister = registerFileFlush(hostPath, next.flush);
-          }
-          if (import.meta.env.DEV) {
-            exposeForTests(hostPath, next);
-          }
         } else {
           void next.destroy();
         }
@@ -456,13 +454,16 @@ function LiveDocument({
     );
     return () => {
       live = false;
-      unregister?.();
       void created.then((next) => next.destroy());
     };
   });
-  // The session is the file's for the component's life; the caller keys the
-  // component on the path.
+  // The session is the file's for the component's life, wherever it moves.
   useEffect(() => startSession(), []);
+  useEffect(() => {
+    if (session && import.meta.env.DEV) {
+      exposeForTests(hostPath, session);
+    }
+  }, [hostPath, session]);
 
   // Finds the elements the code blocks made for their fences. A block's
   // preview is drawn afresh on every edit; the fences it replaced have left
@@ -641,27 +642,36 @@ function resolveImageSrc(src: string, folder: string): string {
   return path === undefined ? "" : getComputerFileAddress(path);
 }
 
+/** The folder a file is in, up to and including its last separator. */
+function folderPrefixOf(hostPath: string): string {
+  return hostPath.replace(/[^/\\]*$/, "");
+}
+
 /** How long the editor keeps where it found an image, so one in a paragraph being typed in is not looked for on every key. */
 const IMAGE_FOUND_MS = 3000;
 
 /**
  * An image's address as `resolveImageSrc` has it, except that a path is
  * looked for by the main process, which also looks around the file's
- * Obsidian vault the way Obsidian does (`files.findImage`).
+ * Obsidian vault the way Obsidian does (`files.findImage`). `hostPathNow` is
+ * where the file is as each is looked for.
  */
 function imageFinder(
-  hostPath: string,
-  folder: string,
+  hostPathNow: () => string,
 ): (src: string) => Promise<string> | string {
-  const found = new Map<string, { at: number; url: Promise<string> }>();
+  const found = new Map<
+    string,
+    { at: number; from: string; url: Promise<string> }
+  >();
   return (src) => {
-    const resolved = resolveImageSrc(src, folder);
+    const hostPath = hostPathNow();
+    const resolved = resolveImageSrc(src, folderPrefixOf(hostPath));
     const path = resolved && !/^data:/i.test(src) ? pathOfSrc(src) : "";
     if (!path) {
       return resolved;
     }
     const kept = found.get(src);
-    if (kept && Date.now() - kept.at < IMAGE_FOUND_MS) {
+    if (kept?.from === hostPath && Date.now() - kept.at < IMAGE_FOUND_MS) {
       return kept.url;
     }
     const url = rpcClient.files.findImage
@@ -670,7 +680,7 @@ function imageFinder(
         (image) => getComputerFileAddress(image.path),
         () => resolved,
       );
-    found.set(src, { at: Date.now(), url });
+    found.set(src, { at: Date.now(), from: hostPath, url });
     return url;
   };
 }

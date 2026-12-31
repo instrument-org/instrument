@@ -12,12 +12,14 @@ import { useAskMarks } from "@/client/components/window/ask-marks";
 import { linesLabel } from "@/client/components/window/staged-asks";
 import { useAskCard } from "@/client/components/window/use-ask-card";
 import { useFindTarget } from "@/client/hooks/use-find-target";
-import { registerFileFlush } from "@/client/lib/file-flush";
-import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
-import { rpcClient } from "@/client/rpc/client";
+import {
+  type SaveStatus,
+  useOpenedFile,
+  usePullOnDiskChange,
+  useSessionOnFile,
+} from "@/client/lib/live-file";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { useQuery } from "@tanstack/react-query";
 import {
   useEffect,
   useEffectEvent,
@@ -58,6 +60,8 @@ declare global {
  * caret without entering undo and lights up the lines it changed; off screen,
  * a pill says which way. A file too large or too long in the line to edit
  * well, or one that is not text, is shown read only with a note saying why.
+ * A `hostPath` that changes is the file renamed or moved, and the editor goes
+ * on as it was.
  */
 export function CodeFileEditor({
   filename,
@@ -70,25 +74,16 @@ export function CodeFileEditor({
   variant: "code" | "text";
   wrapLines: boolean;
 }) {
-  const initial = useQuery({
-    ...rpcClient.files.read.queryOptions({ input: { path: hostPath } }),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  });
-
-  // Another view of the file may have just left its own read in the cache,
-  // from before it saved; the document starts from a read of this mount's.
-  if (initial.isLoading || !initial.isFetchedAfterMount) {
-    return <FileLoading />;
-  }
-  if (initial.error || !initial.data) {
+  const initial = useOpenedFile(hostPath);
+  if (initial.error) {
     return (
       <div className="p-8 text-sm text-destructive">
-        {initial.error?.message ?? "Couldn’t read the file"}
+        {initial.error.message}
       </div>
     );
+  }
+  if (!initial.data) {
+    return <FileLoading />;
   }
   return (
     <LiveCodeDocument
@@ -142,6 +137,7 @@ function LiveCodeDocument({
     askRef.current = { begin, mark };
   });
 
+  useSessionOnFile(hostPath, session);
   const modifiedAt = usePullOnDiskChange(hostPath, session);
   // The editor's own keymap answers ⌘F and ⌘G with the caret in it; this is
   // the same card and the same steps for a press anywhere else in the viewer.
@@ -170,6 +166,8 @@ function LiveCodeDocument({
     markUpdated(modifiedAt);
   });
 
+  const fileNow = useEffectEvent(() => ({ filename, hostPath }));
+
   const startSession = useEffectEvent(() => {
     const parent = rootRef.current;
     if (!parent) {
@@ -196,8 +194,8 @@ function LiveCodeDocument({
         onUpdated();
         if (change.overlapped) {
           toast("Kept both edits", {
-            description: `You and Instrument changed the same lines of ${filename}.`,
-            lead: <FileLead path={hostPath} />,
+            description: `You and Instrument changed the same lines of ${fileNow().filename}.`,
+            lead: <FileLead path={fileNow().hostPath} />,
           });
         }
         // Measured once the editor has laid the change out.
@@ -211,7 +209,7 @@ function LiveCodeDocument({
         if (next === "error") {
           toast.error("Couldn’t save your changes", {
             cause: detail,
-            line: fileLine({ path: hostPath }),
+            line: fileLine({ path: fileNow().hostPath }),
           });
         }
       },
@@ -224,21 +222,21 @@ function LiveCodeDocument({
       wrapLines,
     });
     setSession(created);
-    const unregister = registerFileFlush(hostPath, created.flush);
-    if (import.meta.env.DEV) {
-      exposeForTests(hostPath, created);
-    }
     return () => {
-      unregister();
-      if (import.meta.env.DEV) {
-        exposeForTests(hostPath, null);
-      }
       void created.destroy();
     };
   });
-  // The session is the file's for the component's life; the caller keys the
-  // component on the path.
+  // The session is the file's for the component's life, wherever it moves.
   useEffect(() => startSession(), []);
+  useEffect(() => {
+    if (!session || !import.meta.env.DEV) {
+      return;
+    }
+    exposeForTests(hostPath, session);
+    return () => {
+      exposeForTests(hostPath, null);
+    };
+  }, [hostPath, session]);
 
   // The pill goes once the change is in view, however it got there.
   useEffect(() => {

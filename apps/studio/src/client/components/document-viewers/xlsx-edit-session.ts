@@ -63,7 +63,7 @@ const WRITE_ATTEMPTS = 3;
  */
 export function createXlsxEditSession({
   commitCell,
-  hostPath,
+  hostPath: openedAt,
   onRefused,
   onReopen,
   onState,
@@ -93,6 +93,7 @@ export function createXlsxEditSession({
   /** Settles once the view can change without losing what is being typed into a cell. */
   whenIdle: () => Promise<void>;
 }) {
+  let hostPath = openedAt;
   /** The file as this session last read or wrote it. */
   let disk = { bytes: original, version };
   let baseline: null | Promise<SaveBaseline> = null;
@@ -302,6 +303,13 @@ export function createXlsxEditSession({
       saves.schedule();
     },
     flush,
+    /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
+    moveTo: (next: string) => {
+      if (next !== hostPath) {
+        hostPath = next;
+        saves.moved();
+      }
+    },
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {

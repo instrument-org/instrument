@@ -304,7 +304,9 @@ function useFileText(url: string) {
  * leaves it open: a file with no extension and no type given is text when they
  * read as text, as a `2024` or a `notes` someone wrote does, and a `.ts` or
  * `.mts` is code when they do and a video when they don't. Undefined while
- * those are read.
+ * those are first read. A read that fails leaves the file as it was last read,
+ * since an open file that is moved is gone from its old address before its new
+ * one is known.
  */
 function useFileType(file: ViewerFile): FileType | undefined {
   const named = getFileType(file);
@@ -329,16 +331,21 @@ function useFileType(file: ViewerFile): FileType | undefined {
     queryKey: ["file-looks-like-text", file.url],
     retry: false,
   });
+  const [lastRead, setLastRead] = useState(isText.data);
+  if (isText.data !== undefined && isText.data !== lastRead) {
+    setLastRead(isText.data);
+  }
+  const looksText = isText.data ?? lastRead;
   if (!reads) {
     return named;
   }
-  if (isText.isPending) {
+  if (looksText === undefined && isText.isPending) {
     return undefined;
   }
   if (codeOrVideo) {
-    return isText.data === true ? "code" : "video";
+    return looksText === true ? "code" : "video";
   }
-  return isText.data === true ? "text" : named;
+  return looksText === true ? "text" : named;
 }
 
 async function fileLooksLikeText(
@@ -346,7 +353,10 @@ async function fileLooksLikeText(
   signal: AbortSignal,
 ): Promise<boolean> {
   const response = await fetch(url, { signal });
-  if (!response.ok || !response.body) {
+  if (!response.ok) {
+    throw new Error(`Failed to read file: ${response.statusText}`);
+  }
+  if (!response.body) {
     return false;
   }
   const reader = response.body.getReader();
@@ -580,10 +590,7 @@ const VIEWERS = {
         >
           <div className="absolute inset-0">
             <Suspense fallback={<FileLoading />}>
-              <ExcalidrawFileEditor
-                hostPath={context.file.hostPath}
-                key={context.file.hostPath}
-              />
+              <ExcalidrawFileEditor hostPath={context.file.hostPath} />
             </Suspense>
           </div>
         </ViewerSurface>
@@ -649,16 +656,12 @@ const VIEWERS = {
   markdown: {
     hasToolbar: false,
     edits: true,
-    // Keyed on the file rather than its URL: the URL carries the mtime, so a
-    // save of the file being read would start the editor over, while a
-    // different file should start at the top with an outline of its own. A
-    // file that can't be edited here, a look at it or a past version of it,
+    // A file that can't be edited here, a look at it or a past version of it,
     // is the same editor, read-only.
     render: (context) => (
       <Suspense fallback={<FileLoading />}>
         <MarkdownEditor
           hostPath={context.file.hostPath}
-          key={context.file.hostPath}
           readOnly={!context.editable}
         />
       </Suspense>
@@ -825,7 +828,7 @@ function renderCode({ file, wrapLines }: ViewerContext) {
 /**
  * A code or text file as a live editor. It fills the scroll container and
  * scrolls itself, which is what lets it draw only the lines in view of a
- * long file. Keyed on the file for the same reason the Markdown editor is.
+ * long file.
  */
 function renderCodeEditor(
   { file, wrapLines }: ViewerContext,
@@ -837,7 +840,7 @@ function renderCodeEditor(
         <CodeFileEditor
           filename={file.filename}
           hostPath={file.hostPath}
-          key={file.hostPath}
+          key={variant}
           variant={variant}
           wrapLines={wrapLines}
         />
@@ -901,6 +904,11 @@ const fileViewerHeaderActionClassName = cn(
   "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
 );
 
+/**
+ * A file, viewed or edited. The caller keys it on the file it opened: a
+ * `hostPath` that changes under one viewer is that same file renamed or moved,
+ * which a live editor in it goes on editing as it was.
+ */
 export function FileViewer({
   atPage,
   atTime,
@@ -999,6 +1007,12 @@ export function FileViewer({
   const [mediaErrorType, setMediaErrorType] = useState<string | undefined>();
   const [imageErrorUrl, setImageErrorUrl] = useState<null | string>(null);
   const imageLoadError = imageErrorUrl === url;
+  // A video or sound that stopped as its file moved plays from its new path.
+  const [mediaPath, setMediaPath] = useState(hostPath);
+  if (mediaPath !== hostPath) {
+    setMediaPath(hostPath);
+    setMediaLoadError(false);
+  }
   const contentRef = useRef<HTMLDivElement>(null);
   // How many of the viewer's rows are up to take the name and Open
   // (`nameInRow`); with none, the viewer draws a row of its own for them.
@@ -1053,7 +1067,8 @@ export function FileViewer({
   // often their own save, so they say when a write came from elsewhere
   // through `UpdatedNoteContext`; every other view is replaced whole by the
   // new version. The watch's first answer only adds a version to a URL that
-  // had none, and is not a write.
+  // had none, and is not a write; nor is a rename or a move, which keeps the
+  // version.
   const pullsWrites =
     editable &&
     (showsSource ||
@@ -1066,16 +1081,20 @@ export function FileViewer({
       (fileType === "html" && page === undefined));
   const updated = useUpdatedNote();
   const { mark: markUpdated } = updated;
-  const shownUrl = useRef(url);
+  const version = versionOfComputerFileUrl(url);
+  const shownVersion = useRef(version);
   useEffect(() => {
-    const before = shownUrl.current;
-    shownUrl.current = url;
-    if (before !== url && /[?&]version=/.test(before) && !pullsWrites) {
-      // The version is when the file was written, for a write said late.
-      const version = Number(/[?&]version=([^&]*)/.exec(url)?.[1]);
-      markUpdated(Number.isFinite(version) ? version : undefined);
+    const before = shownVersion.current;
+    if (version === "" || version === before) {
+      return;
     }
-  }, [markUpdated, pullsWrites, url]);
+    shownVersion.current = version;
+    if (before !== "" && !pullsWrites) {
+      // The version is when the file was written, for a write said late.
+      const writtenAt = Number(version);
+      markUpdated(Number.isFinite(writtenAt) ? writtenAt : undefined);
+    }
+  }, [markUpdated, pullsWrites, version]);
   const fileActions = useFileActionVisibility(file);
   // In the tab's row, the controls the row folds come first in the menu.
   const folded = useFoldedRowItems();

@@ -110,16 +110,19 @@ export function* runTimes(
       continue;
     }
     last = time;
+    const runsAt = time.toZonedDateTime(rule.timeZone, {
+      disambiguation: "compatible",
+    });
     if (
       dropped.has(keyOf(time)) ||
+      // A skip names the time shown, which for a time the clock skips is the
+      // one after the gap.
+      dropped.has(keyOf(runsAt.toPlainDateTime())) ||
       excluding.some((excluded) => excludes(excluded, time))
     ) {
       continue;
     }
-    waiting.push(
-      time.toZonedDateTime(rule.timeZone, { disambiguation: "compatible" })
-        .epochMilliseconds,
-    );
+    waiting.push(runsAt.epochMilliseconds);
     // Before the gap for a skipped time, and the time itself for any other.
     yield* waitingThrough(
       time.toZonedDateTime(rule.timeZone, { disambiguation: "earlier" })

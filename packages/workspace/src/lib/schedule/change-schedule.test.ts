@@ -52,6 +52,18 @@ describe("changedSchedule", () => {
     ]);
   });
 
+  it("skips a run the start of daylight saving moves, and none after it", () => {
+    const early: Schedule = {
+      ...schedule,
+      rule: { ...schedule.rule, start: "2027-03-12T02:30:00" },
+    };
+    const from = Date.parse("2027-03-13T12:00:00Z");
+    const [moved = 0, after] = nextRunTimes(early.rule, from, 2);
+    expect(new Date(moved).toISOString()).toBe("2027-03-14T07:30:00.000Z");
+    const skipped = changedSchedule(early, { at: moved, kind: "skip" });
+    expect(skipped && nextRunTimes(skipped.rule, from, 1)).toEqual([after]);
+  });
+
   it("moves a schedule here and back, with nothing else about it changed", () => {
     const paused = { ...schedule, paused: true };
     const here = changedSchedule(paused, { kind: "move" });

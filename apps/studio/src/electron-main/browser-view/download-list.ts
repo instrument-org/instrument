@@ -10,6 +10,7 @@ import {
 import nodePath from "node:path";
 
 import { isDownloadFileThere, lookForDownloadFiles } from "./download-files";
+import { needsSpace, watchSpace } from "./download-space";
 
 // How many finished downloads the list keeps before dropping the oldest, for
 // Activity to read back past what the popover shows.
@@ -183,6 +184,10 @@ export function trackDownload(
     });
     progressed();
   });
+  watchSpace(item, {
+    folder: () => nodePath.dirname(placed() ?? ""),
+    onChange: tell,
+  });
   item.once("done", (_event, state) => {
     running.delete(id);
     receivedAt.delete(id);
@@ -281,6 +286,8 @@ export async function readDownloads() {
 export function listDownloads(): (BrowserDownload & {
   canResume: boolean;
   exists: boolean;
+  /** Stopped with too little space on its disk for the rest of it. */
+  needsSpace: boolean;
   origin?: DownloadOrigin;
   paused: boolean;
 })[] {
@@ -288,11 +295,17 @@ export function listDownloads(): (BrowserDownload & {
     .slice(0, SHOWN)
     .map((download) => ({
       ...download,
+      needsSpace: isShortOfSpace(download.id),
       ...(origins.has(download.id) ? { origin: origins.get(download.id) } : {}),
       canResume: running.get(download.id)?.canResume() ?? false,
       paused: running.get(download.id)?.isPaused() ?? false,
       exists: isDownloadThere(download),
     }));
+}
+
+function isShortOfSpace(id: string): boolean {
+  const item = running.get(id);
+  return item !== undefined && needsSpace(item);
 }
 
 /** The file names of the downloads still running, newest first. */

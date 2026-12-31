@@ -579,7 +579,9 @@ function statusLine(download: Download): string {
       : formatByteSize(receivedBytes);
   }
   if (state === "interrupted") {
-    return "Waiting for connection";
+    return download.needsSpace
+      ? "Not enough disk space"
+      : "Waiting for connection";
   }
   if (state === "canceled") {
     return "Stopped";

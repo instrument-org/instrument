@@ -1,6 +1,7 @@
 import type { DownloadItem } from "electron";
 
 import { EventEmitter } from "node:events";
+import fs from "node:fs/promises";
 import {
   afterEach,
   beforeAll,
@@ -76,6 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -120,6 +122,28 @@ describe("download list", () => {
 
     download.finish();
     expect(list.runningDownloads()).toEqual([]);
+  });
+
+  it("says a download its full disk stopped needs space, and saves none of it", async () => {
+    // Only what the look reads is given.
+    vi.spyOn(fs, "statfs").mockResolvedValue({
+      bavail: 1000,
+      blocks: 1000,
+      bsize: 1,
+    } as unknown as Awaited<ReturnType<typeof fs.statfs>>);
+    const list = await launch();
+    const download = makeItem();
+    list.trackDownload(download.item, "/nowhere/report.pdf");
+    download.progress(512);
+    download.interrupt();
+    await vi.waitFor(() => {
+      expect(list.listDownloads()[0]?.needsSpace).toBe(true);
+    });
+    expect(fs.statfs).toHaveBeenCalledWith("/nowhere");
+
+    download.finish();
+    expect(list.listDownloads()[0]?.needsSpace).toBe(false);
+    expect(JSON.stringify(saved.downloads)).not.toContain("needsSpace");
   });
 
   it("follows a download's progress to the end", async () => {

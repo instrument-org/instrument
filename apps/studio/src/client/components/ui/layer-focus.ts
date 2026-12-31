@@ -2,6 +2,7 @@ import type { Ref } from "react";
 
 import { focusScreenHome, isKeyboardNowhere } from "@/client/lib/keyboard-home";
 import { isShown } from "@/client/lib/keyboard-place";
+import { focusComposer } from "@/client/lib/type-to-compose";
 
 /**
  * Where the keyboard goes as a menu, popover, select or dialog closes: back
@@ -73,7 +74,9 @@ export function returnFocus(
   }
   const place = places.find((each) => each.isConnected && isShown(each));
   if (place) {
-    place.focus({ preventScroll: true });
+    if (!focusComposer(place)) {
+      place.focus({ preventScroll: true });
+    }
   } else {
     focusScreenHome({ leaving: false });
   }

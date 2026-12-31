@@ -1249,6 +1249,9 @@ export function PromptEditor({
       }
     };
     const unsetComposer = setComposer(view.dom, {
+      focus: () => {
+        view.focus();
+      },
       showRestingCaret,
       takeKeyboard: () => {
         showRestingCaret(false);

@@ -1,4 +1,4 @@
-// turn end: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
+// turn end, regenerating: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import fs from "node:fs/promises";
 import os from "node:os";

@@ -8,6 +8,8 @@
 # <path>=<copy> commits <copy>'s contents as <path>, for committing only part
 # of a file's edits. Nothing else in the working tree or the shared index goes
 # in, and the shared index comes out matching the commit for those paths.
+# The files the named ones regenerate go in too, and are printed
+# (scripts/regenerate-staged.ts).
 # Files go in formatted, as the pre-commit hook formats them for `git commit`
 # (scripts/format-staged.sh).
 # A lint error in one of them refuses the commit (scripts/lint-staged.sh).
@@ -92,15 +94,19 @@ paths=$(cut -f1 <<< "$specs" | LC_ALL=C sort -u)
 # the old version would have the next plain `git commit` undo this one.
 match_index() {
   local tries=0
-  until tr '\n' '\0' <<< "$paths" | xargs -0 git reset -q -- 2> /dev/null; do
+  until { echo "$paths"; cat "$took"; } | tr '\n' '\0' | xargs -0 git reset -q -- 2> /dev/null; do
     tries=$((tries + 1))
     if ((tries >= 60)); then
-      echo "commit: the commit landed, but the shared index stayed locked and still has the old version of its files; do not commit again, run: git reset -q -- $(tr '\n' ' ' <<< "$paths")" >&2
+      echo "commit: the commit landed, but the shared index stayed locked and still has the old version of its files; do not commit again, run: git reset -q -- $({ echo "$paths"; cat "$took"; } | tr '\n' ' ')" >&2
       return 0
     fi
     sleep 0.5
   done
 }
+
+# The files a commit takes beside its named paths, a line each.
+took="$index_dir/took"
+: > "$took"
 
 subject=$(head -1 "$message")
 # commit-tree is plumbing and ignores commit.gpgsign, so a commit is signed
@@ -131,6 +137,7 @@ if [[ -n "$amend" ]]; then
       fi
     done <<< "$specs"
   fi
+  node "$top/scripts/regenerate-staged.ts" "$parent" "$took" || true
   "$top/scripts/lint-staged.sh" "$parent"
   "$top/scripts/format-staged.sh" "$parent"
   node "$top/scripts/copy-marks.ts" "$message" "$parent"
@@ -174,6 +181,7 @@ for attempt in 1 2 3 4 5; do
   [[ -n "$staged" ]] || fail "none of the named paths differ from HEAD"
   unchanged=$(LC_ALL=C comm -23 <(echo "$paths") <(echo "$staged"))
   [[ -z "$unchanged" ]] || fail "these named paths do not differ from HEAD: $unchanged"
+  node "$top/scripts/regenerate-staged.ts" "$base" "$took" || true
   "$top/scripts/lint-staged.sh" "$base"
   "$top/scripts/format-staged.sh" "$base"
   node "$top/scripts/copy-marks.ts" "$message" "$base"

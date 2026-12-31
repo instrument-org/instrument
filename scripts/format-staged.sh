@@ -79,5 +79,6 @@ git diff --cached --name-only --diff-filter=AM --no-renames -z "$base" |
 awk -F'\t' '{ split($1, f, " "); print f[1] " " f[3] "\t" $2 }' "$work/formatted" |
   git update-index --index-info
 if [[ "$hook" == true ]]; then
-  cp "$work/formatted" "$record"
+  # After what regenerate-staged.ts noted for this commit.
+  cat "$work/formatted" >> "$record"
 fi

@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# Refuses a lint error in what the commit changes (scripts/lint-staged.sh),
-# then formats what it records with oxfmt (scripts/format-staged.sh).
-# `git commit --no-verify` skips both.
+# Brings in the files the commit's changes regenerate
+# (scripts/regenerate-staged.ts), refuses a lint error in what the commit
+# changes (scripts/lint-staged.sh), then formats what it records with oxfmt
+# (scripts/format-staged.sh).
+# `git commit --no-verify` skips all three.
 scripts="$(git rev-parse --show-toplevel)/scripts"
-# A checkout of a branch from before one of these scripts has none to run.
+# What the first and last of them add, for the post-commit hook.
+record="$(git rev-parse --path-format=absolute --git-dir)/format-staged.$PPID"
+rm -f "$record"
+# A checkout of a branch from before one of these scripts has none to run. A
+# merge brings in others' commits, each with what it regenerates.
+if [[ -f "$scripts/regenerate-staged.ts" ]] && ! git rev-parse -q --verify MERGE_HEAD > /dev/null; then
+  COMMIT_PID=$PPID node "$scripts/regenerate-staged.ts" --hook || true
+fi
 if [[ -x "$scripts/lint-staged.sh" ]]; then
   "$scripts/lint-staged.sh" || exit 1
 fi

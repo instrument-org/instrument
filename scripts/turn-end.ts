@@ -94,6 +94,21 @@ export function answersFor(
   );
 }
 
+/** Whether a file is one a regenerating test writes: a snapshot of its own, or
+ * a file outside src it names. */
+export function regeneratedBy(
+  test: TurnEndTest,
+  file: string,
+  read: (file: string) => string,
+) {
+  const { base, dir } = path.posix.parse(file);
+  const name = path.posix.basename(test.file).replace(/\.test\.tsx?$/, "");
+  return dir === `${path.posix.dirname(test.file)}/__snapshots__`
+    ? base.startsWith(`${name}.`)
+    : /^(?:docs|packages\/[^/]+\/system-skills)\//.test(file) &&
+        read(test.file).includes(`${base}"`);
+}
+
 type Report = {
   testResults?: {
     assertionResults?: {
@@ -108,7 +123,7 @@ type Report = {
 };
 
 /** The nearest folder at or above a file with a vitest config, from the root. */
-function packageOf(root: string, file: string) {
+export function packageOf(root: string, file: string) {
   let folder = path.posix.dirname(file);
   while (
     folder !== "." &&
@@ -159,7 +174,7 @@ function notRegenerated(root: string, folder: string, files: string[]) {
 const opening = (message: string | undefined) =>
   (message ?? "").trim().split("\n").slice(0, 6).join("\n    ");
 
-function runTests(
+export function runTests(
   root: string,
   folder: string,
   files: string[],
@@ -227,7 +242,15 @@ function runTests(
 function changedFiles(root: string) {
   const names = execFileSync(
     "git",
-    ["diff", "--name-only", "HEAD", "--", "docs", "packages/*/system-skills/*"],
+    [
+      "diff",
+      "--name-only",
+      "HEAD",
+      "--",
+      "docs",
+      "packages/*/system-skills/*",
+      "*/__snapshots__/*",
+    ],
     { cwd: root, encoding: "utf8" },
   )
     .split("\n")

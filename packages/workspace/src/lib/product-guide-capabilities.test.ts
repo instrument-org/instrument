@@ -1,7 +1,7 @@
 // land: every landing. It reads the skills' own files as text, which `vitest
 // related` cannot trace to the change that breaks it, so `land-checks.sh tests`
 // always runs it.
-// turn end, regenerating: packages/workspace/system-skills/*/SKILL.md, registry/skills/*/SKILL.md, packages/directory/services/**
+// turn end, regenerating: packages/workspace/system-skills/*/SKILL.md, registry, registry/skills/*/SKILL.md, packages/directory/services/**, packages/workspace/src/model-text/commands/**, packages/workspace/src/lib/{product-guide-capabilities,create-bash-env,skill-names}.ts, packages/workspace/src/lib/{capabilities,mac-apps,permissions}/**
 import path from "node:path";
 import { expect, it } from "vitest";
 

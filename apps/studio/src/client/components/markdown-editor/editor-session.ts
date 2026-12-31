@@ -599,7 +599,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
       },
       [Crepe.Feature.LinkTooltip]: LINK_TOOLTIP_ICONS,
       [Crepe.Feature.Placeholder]: { mode: "block", text: "Type / for blocks" },
-      [Crepe.Feature.Table]: TABLE_ICONS,
+      [Crepe.Feature.Table]: {
+        ...TABLE_ICONS,
+        // A click puts the caret where it lands. With the cell selected
+        // whole, the next letter typed would replace what it says.
+        selectCellOnClick: false,
+      },
       [Crepe.Feature.Toolbar]: {
         ...TOOLBAR_ICONS,
         buildToolbar: (builder) => {

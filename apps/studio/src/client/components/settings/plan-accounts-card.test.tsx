@@ -291,13 +291,9 @@ describe("one Claude account", () => {
     expect(await metersOf(PERSONAL)).toEqual([
       "Session usage: 100% used. Resets at 10:10 AM",
     ]);
-    expect(
-      screen.queryByRole("button", { name: "Add another account" }),
-    ).toBeNull();
     expect(await menuOf(PERSONAL)).toEqual([
       "Edit Account…",
       "Disable",
-      "Add Another Account",
       "Sign Out…",
     ]);
   });

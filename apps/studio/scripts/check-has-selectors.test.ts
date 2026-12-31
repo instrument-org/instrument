@@ -2,7 +2,7 @@
 // renderer's source, which `vitest related` cannot trace to the change that
 // breaks it.
 // turn end: apps/studio/src/**/*.css, apps/studio/src/client/**/*.tsx with has-\[|:has\(
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import {
   FIX_HINT,
@@ -12,6 +12,10 @@ import {
   wideHasSelectors,
 } from "./check-has-selectors.ts";
 import { compileAppCss } from "./check-shadowed-css.ts";
+
+// Compiling the app's CSS is all the time goes to, and a busy computer takes
+// longer over it.
+vi.setConfig({ testTimeout: 30_000 });
 
 it("finds no :has() that is tried on every ancestor of the element its rule styles", async () => {
   const lines = wideHasSelectors(await compileAppCss());

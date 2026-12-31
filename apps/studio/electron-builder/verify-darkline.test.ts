@@ -2,13 +2,17 @@
 // `vitest related` cannot trace to the change that breaks it, and a move of the
 // registry's pin edits no file at all.
 // turn end: apps/studio/electron-builder/darkline-release.ts
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DARKLINE_VERSION, darklineProgram } from "./darkline-release";
 import { verifyDarklineBinary } from "./verify-darkline";
+
+// macOS checks a program the first time it runs, which takes a while for one
+// this size in a new checkout.
+vi.setConfig({ testTimeout: 60_000 });
 
 /** What `darkline:download` vendored for this machine. */
 const VENDORED = path.resolve(
@@ -68,16 +72,22 @@ describe("verifyDarklineBinary", () => {
 
 describe("the bundled skills", () => {
   it("are tested against the Darkline the app ships", () => {
-    const workflow = readFileSync(
-      path.resolve(
-        import.meta.dirname,
-        "../../../registry/.github/workflows/ci.yml",
-      ),
-      "utf8",
+    const file = path.resolve(
+      import.meta.dirname,
+      "../../../registry/.github/workflows/ci.yml",
     );
+    const behind =
+      "where registry/ is empty or behind its pin, run `git submodule update --init registry`";
+    expect(existsSync(file), `no skills workflow to read: ${behind}`).toBe(
+      true,
+    );
+    const workflow = readFileSync(file, "utf8");
     const installed = [
       ...workflow.matchAll(/darkline\/releases\/download\/v([\d.]+)\//g),
     ].map((match) => match[1]);
-    expect(installed).toEqual([DARKLINE_VERSION]);
+    expect(
+      installed,
+      `the skills are tested against another Darkline: ${behind}`,
+    ).toEqual([DARKLINE_VERSION]);
   });
 });

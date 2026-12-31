@@ -216,7 +216,9 @@ export function stepTabNow(
       const next = windowTabs.stepVisitOf(tab.id, sign);
       return next && { layer, tab: next };
     }
-    default: {
+    case undefined:
+    case "group":
+    case "opener": {
       return undefined;
     }
   }

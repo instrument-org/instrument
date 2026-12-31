@@ -197,6 +197,7 @@ const MAC_CHROMIUM_FOLDERS = [
 
 async function manifestPaths(host: string): Promise<string[]> {
   const file = `${host}.json`;
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: only the systems the app ships on have known manifest places
   switch (process.platform) {
     case "darwin":
       return [

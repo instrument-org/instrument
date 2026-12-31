@@ -610,7 +610,7 @@ switch (subcommand) {
     process.exit(exitCodeFor(rollup));
     break;
   }
-  default: {
+  case "run": {
     const filteredEvals = adHocEval
       ? [adHocEval]
       : EVALS.filter((e) => matchesPattern(e.name));

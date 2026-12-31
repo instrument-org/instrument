@@ -49,7 +49,29 @@ export function setProviderAuthHeaders(
       headers.set("x-goog-api-key", config.apiKey);
       break;
     }
-    default: {
+    case "cerebras":
+    case "chatgpt-account":
+    case "claude-account":
+    case "deepinfra":
+    case "deepseek":
+    case "fireworks":
+    case "grok-account":
+    case "groq":
+    case "huggingface":
+    case "instrument":
+    case "jan":
+    case "lmstudio":
+    case "localai":
+    case "mistral":
+    case "novita":
+    case "ollama":
+    case "openai":
+    case "openai-compatible":
+    case "openrouter":
+    case "together":
+    case "vercel":
+    case "x-ai":
+    case "z-ai": {
       headers.set("Authorization", `Bearer ${config.apiKey}`);
       break;
     }

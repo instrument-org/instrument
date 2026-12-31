@@ -23,7 +23,13 @@ export function opensBehindForAgent(url: string): boolean {
     case "screen": {
       return isScreenName(link.name) && link.name !== "chats";
     }
-    default: {
+    case undefined:
+    case "group":
+    case "memory":
+    case "project":
+    case "skill":
+    case "tab":
+    case "task": {
       return false;
     }
   }

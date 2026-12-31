@@ -195,7 +195,8 @@ function sdkMaker(
             status: "completed",
           };
         }
-        default: {
+        case undefined:
+        case "uploaded": {
           return { reason: "It answered with no video.", status: "failed" };
         }
       }

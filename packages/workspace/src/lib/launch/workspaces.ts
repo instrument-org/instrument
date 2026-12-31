@@ -1434,6 +1434,7 @@ function executableNameOf(pid: number): string | undefined {
       windowsHide: true,
     });
   try {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list; macOS and any other Unix answer ps, so only the exceptions are named
     switch (process.platform) {
       case "linux":
         return path.basename(fs.readlinkSync(`/proc/${pid.toString()}/exe`));

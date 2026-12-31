@@ -520,7 +520,11 @@ export function redactedAction(action: Action): Action {
         ? { ...action, name: "Tasks" }
         : action;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "setting":
+    case "update": {
       return action;
     }
   }

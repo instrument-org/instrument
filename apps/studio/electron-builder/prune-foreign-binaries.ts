@@ -52,7 +52,8 @@ function archName(arch: Arch): string | undefined {
     case Arch.x64: {
       return "x64";
     }
-    default: {
+    case Arch.armv7l:
+    case Arch.universal: {
       return;
     }
   }

@@ -569,6 +569,7 @@ async function resolveAndStoreTarget(
 async function resolveAssociatedApp(
   fullPath: string,
 ): Promise<null | ResolvedApp> {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: only the systems the app ships on can name a file's app
   switch (process.platform) {
     case "darwin": {
       return resolveDarwinTarget(fullPath);
@@ -600,6 +601,7 @@ async function resolveBrowserTarget(): Promise<FileOpenTarget> {
 }
 
 async function resolveDefaultBrowser(): Promise<null | ResolvedApp> {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and the app runs on these three alone
   switch (process.platform) {
     case "darwin": {
       return resolveDarwinTarget(BROWSER_PROBE_URL);

@@ -538,6 +538,7 @@ async function* searchWithProviderModel({
     });
 
     for await (const part of textResult.stream) {
+      // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the AI SDK's stream parts; a search answer is made only of the ones named here
       switch (part.type) {
         case "abort": {
           return;

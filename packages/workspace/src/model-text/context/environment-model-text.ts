@@ -214,6 +214,7 @@ export function platformGuidance({
         OTHER_APP_LINKS,
       ].join(" ");
     }
+    case undefined:
     default: {
       return undefined;
     }
@@ -239,6 +240,7 @@ export function savedScriptText(
     case "win32": {
       return "Your shell runs every shell script, one saved in the user's folders too.";
     }
+    case undefined:
     default: {
       return undefined;
     }

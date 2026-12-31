@@ -114,7 +114,8 @@ export function describeMessageError(
         summary: "Usage limit reached",
       };
     }
-    default: {
+    case undefined:
+    case "unknown": {
       break;
     }
   }
@@ -169,7 +170,8 @@ export function describeMessageError(
         summary: "Invalid model request",
       };
     }
-    default: {
+    case "api-call":
+    case "unknown": {
       return {
         detail: "Try again, or start a new chat.",
         summary: "Something went wrong",

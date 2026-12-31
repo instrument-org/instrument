@@ -74,6 +74,9 @@ function compareEntriesBySort(
 
       break;
     }
+    case "createdAt":
+    case "openedAt":
+    case "updatedAt":
     default: {
       result =
         entrySortTimestamp(left, sort.key) -

@@ -344,7 +344,22 @@ function appOfHref(href: string): BuiltInApp {
     case "namedScreen": {
       return screen.name;
     }
-    default: {
+    case "activity":
+    case "bookmarks":
+    case "browser":
+    case "chats":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "settings":
+    case "tabGroup":
+    case "unknown":
+    case "windowTab": {
       return screenOfHref(href)?.name ?? "";
     }
   }

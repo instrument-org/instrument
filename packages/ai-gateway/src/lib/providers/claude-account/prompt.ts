@@ -49,7 +49,8 @@ export function turnContent(
       case "user": {
         return message.content.flatMap(userPartToBlock);
       }
-      default: {
+      case "assistant":
+      case "tool": {
         return [];
       }
     }
@@ -386,7 +387,10 @@ function renderHistoryMessage(message: LanguageModelV4Message): string {
           case "tool-result": {
             return [renderToolResult(part.toolCallId, part.output)];
           }
-          default: {
+          case "custom":
+          case "file":
+          case "reasoning":
+          case "reasoning-file": {
             return [];
           }
         }

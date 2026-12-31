@@ -177,6 +177,7 @@ export function refusal(args: string[], env: Set<string>): string | undefined {
       return has("--all") || shortFlag("a")
         ? "git commit -a commits other sessions' edits"
         : undefined;
+    case undefined:
     default:
       return undefined;
   }

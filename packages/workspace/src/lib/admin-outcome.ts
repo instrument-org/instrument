@@ -39,7 +39,8 @@ export function adminOutcome(
     case "failed": {
       return { is: "failed", message: run.message };
     }
-    default: {
+    case undefined:
+    case "unknown": {
       return { is: "unknown" };
     }
   }

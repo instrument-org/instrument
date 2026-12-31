@@ -1313,7 +1313,7 @@ function stoppedStatus(
     case "requested": {
       return "killed";
     }
-    default: {
+    case undefined: {
       return undefined;
     }
   }

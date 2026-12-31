@@ -1642,7 +1642,9 @@ export function waitingLine(
     case "stale": {
       return "Changed since tested";
     }
-    default: {
+    case "connected":
+    case "needs-steps":
+    case "untested": {
       switch (firstConnectNeed(app)) {
         case "go-ahead": {
           return "Needs permission";

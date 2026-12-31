@@ -69,7 +69,7 @@ One shape over the whole tree: a decision about a closed set of kinds spread ove
 
 ## Tooling
 
-`typescript/switch-exhaustiveness-check` is on with `considerDefaultExhaustiveForUnions`, so a `default` answers for every kind added later. With that option off, 171 switches outside tests, in 132 files, leave a member out. Many are right to. A hand-made `Set` of kinds is checked by nothing, whether or not its type names the union.
+`typescript/switch-exhaustiveness-check` no longer takes a `default` for an answer: a switch over a union names every member, and a disable comment says why where the list belongs to a library or the operating system. Turning it on meant reading all 185 switches outside tests that left a member out, and about twenty members had landed in a `default` by oversight. A hand-made `Set` of kinds is checked by nothing, whether or not its type names the union.
 
 What found the last gap in the rollover's table was running the code before and after a refactor on the same random input, then changing one row at a time and expecting the comparison to fail: three rows changed nothing, because a second list still decided them.
 

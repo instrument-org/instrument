@@ -192,6 +192,8 @@ function sidesOfDuplexingMode(mode: string | null | undefined) {
       return "long";
     case "TwoSidedShortEdge":
       return "short";
+    case undefined:
+    case null:
     default:
       return undefined;
   }

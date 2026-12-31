@@ -895,7 +895,20 @@ export function richViewName(
     case "notebook": {
       return "notebook";
     }
-    default: {
+    case "archive":
+    case "audio":
+    case "code":
+    case "docx":
+    case "iwork":
+    case "parquet":
+    case "pdf":
+    case "photoshop":
+    case "pptx":
+    case "sqlite":
+    case "text":
+    case "unknown":
+    case "video":
+    case "xlsx": {
       return undefined;
     }
   }

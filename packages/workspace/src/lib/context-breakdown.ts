@@ -306,7 +306,10 @@ export async function contextText(
       case "turn": {
         return piece.kind === "messages" && piece.turn === target.index;
       }
-      default: {
+      case "instructions":
+      case "memories":
+      case "setup":
+      case "tools": {
         return piece.kind === target.kind;
       }
     }
@@ -570,7 +573,9 @@ function piecesOf(
           });
           break;
         }
-        default: {
+        case "custom":
+        case "image":
+        case "tool-approval-request": {
           break;
         }
       }

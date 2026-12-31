@@ -232,6 +232,7 @@ async function readCode(): Promise<string | undefined> {
   if (!app.isPackaged) {
     return codeInDownloadName(process.env.INSTRUMENT_DOWNLOAD_NAME ?? "");
   }
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list, and only the Mac and Windows downloads carry a code in their name
   switch (process.platform) {
     case "darwin": {
       const options = { timeout: DISK_IMAGES_TIMEOUT_MS };

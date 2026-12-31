@@ -422,7 +422,31 @@ function chatSegmentOf(href: string): string | undefined {
     case "chatOfSession": {
       return screen.session;
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return undefined;
     }
   }
@@ -570,7 +594,28 @@ export function asksForStart(asked: string, shown: string): boolean {
         (have.kind === "settings" && have.section === undefined);
       return want.section === undefined && (!isAtStart || isNarrowed);
     }
-    default: {
+    case "app":
+    case "browser":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "scheduled":
+    case "setting":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return false;
     }
   }

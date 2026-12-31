@@ -29,7 +29,18 @@ export function isGroupScreenHref(href: string): boolean {
     case "unknown": {
       return true;
     }
-    default: {
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "group":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "setting":
+    case "skill":
+    case "tabGroup":
+    case "windowTab": {
       return false;
     }
   }

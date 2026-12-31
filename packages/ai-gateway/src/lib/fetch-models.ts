@@ -83,7 +83,21 @@ export function fetchModelsForProvider(
           case "x-ai": {
             return fetchAndParseXAIModels(config, onDropped);
           }
-          default: {
+          case "cerebras":
+          case "deepinfra":
+          case "deepseek":
+          case "fireworks":
+          case "groq":
+          case "huggingface":
+          case "jan":
+          case "lmstudio":
+          case "localai":
+          case "minimax":
+          case "mistral":
+          case "novita":
+          case "ollama":
+          case "together":
+          case "z-ai": {
             return fetchAndParseOpenAICompatibleModels(config, onDropped);
           }
         }

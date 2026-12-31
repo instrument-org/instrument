@@ -1196,7 +1196,16 @@ function bookmarkTitleOf(
     case "page": {
       return splitUrl(location.url).host;
     }
-    default: {
+    case "app":
+    case "apps":
+    case "chat":
+    case "chats":
+    case "context":
+    case "debug":
+    case "missing":
+    case "newChat":
+    case "newTab":
+    case "task": {
       return (
         locationCrumbs(location, { home: window.api.homeDir }).at(-1)?.label ??
         appName(locationChip(location) ?? "")

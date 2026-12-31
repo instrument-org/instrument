@@ -54,7 +54,30 @@ export function addressOfTab(
     case "unknown": {
       return undefined;
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "context":
+    case "extensions":
+    case "group":
+    case "help":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "windowTab": {
       return instrumentAddressOf(tab.href);
     }
   }

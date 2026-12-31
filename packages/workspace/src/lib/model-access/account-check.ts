@@ -311,7 +311,8 @@ function grokOutcome(
     case "signed-in": {
       return { kind: "ready", ...(account.plan && { plan: account.plan }) };
     }
-    default: {
+    case undefined:
+    case "signed-out": {
       return { kind: "signed-out" };
     }
   }

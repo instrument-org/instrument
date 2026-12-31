@@ -330,6 +330,7 @@ async function trashFoldersFor({
   stat: Stat;
   uid: null | number;
 }) {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: every system but macOS and Windows uses the freedesktop Trash
   switch (platform) {
     case "darwin": {
       // What is trashed from iCloud Drive waits in a Trash of its own, which
@@ -472,6 +473,7 @@ function topOfTrash(trashed: string) {
  */
 function recordOf(trashed: string, platform: NodeJS.Platform) {
   const name = path.basename(trashed);
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: every system but macOS and Windows uses the freedesktop Trash
   switch (platform) {
     case "darwin": {
       return null;

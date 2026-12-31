@@ -944,6 +944,7 @@ async function collect({
   };
   let usage = emptyUsage();
   for await (const part of stream) {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the AI SDK's stream parts; a collected step keeps only text, reasoning and tool calls
     switch (part.type) {
       case "text-start":
       case "reasoning-start": {

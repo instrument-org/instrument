@@ -48,7 +48,29 @@ function TabContent() {
     // Anything else the window was sent to (a screen, a link address, an
     // address no screen answers) goes to a group's tab or where it lives
     // (`useTabGroupUpkeep`), so the window's own tab draws none of it.
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "help":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return null;
     }
   }

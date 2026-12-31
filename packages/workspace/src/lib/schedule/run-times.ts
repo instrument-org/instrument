@@ -563,7 +563,10 @@ function dayTimes(
         T.PlainTime.from({ hour: period.hour, minute, second }),
       );
     }
-    default: {
+    case "daily":
+    case "monthly":
+    case "weekly":
+    case "yearly": {
       return (rule.byHour ?? [start.hour]).flatMap((hour) =>
         (rule.byMinute ?? [start.minute]).map((minute) =>
           T.PlainTime.from({ hour, minute, second }),

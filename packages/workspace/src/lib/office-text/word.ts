@@ -325,7 +325,8 @@ class WordReader {
           case "strike": {
             return text.replace(/^(\s*)([\s\S]*?)(\s*)$/, "$1~~$2~~$3");
           }
-          default: {
+          case "hidden":
+          case "highlight": {
             return `[${value}: ${text}]`;
           }
         }

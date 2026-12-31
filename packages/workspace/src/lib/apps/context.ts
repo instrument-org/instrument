@@ -420,7 +420,9 @@ function reachOf(
     case "web": {
       return `site at ${manifest.url}`;
     }
-    default: {
+    case "api":
+    case "mcp":
+    case "mcp-local": {
       return `${reachWord(manifest)}${name}`;
     }
   }

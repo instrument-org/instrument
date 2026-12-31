@@ -91,7 +91,30 @@ export function screenActionOf({
           : "Settings",
       };
     }
-    default: {
+    case undefined:
+    case "activity":
+    case "bookmarks":
+    case "browser":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "skill":
+    case "tabGroup":
+    case "unknown":
+    case "windowTab": {
       const page = href === undefined ? undefined : screenOfHref(href);
       return page === undefined ||
         page.name === "browser" ||

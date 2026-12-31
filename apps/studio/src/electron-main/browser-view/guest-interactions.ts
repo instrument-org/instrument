@@ -459,7 +459,28 @@ function linkItems(
         );
         return;
       }
-      default: {
+      case "addToChat":
+      case "copyItem":
+      case "copyText":
+      case "cut":
+      case "duplicate":
+      case "favorite":
+      case "info":
+      case "openBrowser":
+      case "openNewGroup":
+      case "openNewTab":
+      case "openNewWindow":
+      case "openSplit":
+      case "openWith":
+      case "preview":
+      case "rename":
+      case "saveAs":
+      case "share":
+      case "showInChat":
+      case "showInFileManager":
+      case "showInFiles":
+      case "showPackageContents":
+      case "trash": {
         return;
       }
     }
@@ -592,7 +613,8 @@ function referrerFor(
     case "no-referrer-when-downgrade": {
       return downgrade ? undefined : full;
     }
-    default: {
+    case "default":
+    case "strict-origin-when-cross-origin": {
       return sameOrigin ? full : downgrade ? undefined : origin;
     }
   }

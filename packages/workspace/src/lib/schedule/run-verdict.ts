@@ -175,7 +175,12 @@ export function lastRunRefusal(
           : undefined) ?? "usage"
       );
     }
-    default: {
+    case undefined:
+    case "context-overflow":
+    case "rate-limit":
+    case "transient":
+    case "unknown":
+    case "unsendable-content": {
       return undefined;
     }
   }

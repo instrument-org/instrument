@@ -261,7 +261,23 @@ const remove = base
         case "permission": {
           break;
         }
-        default: {
+        case "account":
+        case "app":
+        case "capped":
+        case "change":
+        case "chat":
+        case "copy":
+        case "edit":
+        case "error":
+        case "folder":
+        case "move":
+        case "new-folder":
+        case "put-back":
+        case "rename":
+        case "screen":
+        case "setting":
+        case "trash":
+        case "update": {
           const line = LoggedActionSchema.safeParse(action);
           if (line.success) {
             logged.push(line.data);

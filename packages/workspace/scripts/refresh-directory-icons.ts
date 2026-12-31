@@ -209,7 +209,11 @@ async function buildIcon(
         ? { bytes, kind: "png" }
         : svgIcon(bytes.toString("utf8"));
     }
-    default: {
+    case "dashboard-icons":
+    case "lobe-icons":
+    case "logos":
+    case "svgl":
+    case "thesvg": {
       const base = collectionBase(entry.source, entry.version);
       const light = (await fetchBytes(base + entry.path)).toString("utf8");
       const dark = entry.dark

@@ -1148,7 +1148,8 @@ function wakePartOf(
             type: "data-questionAnswer",
           }
         : undefined;
-    default:
+    case "left":
+    case "sign-in":
       return undefined;
   }
 }

@@ -370,6 +370,8 @@ function connectTitle(
     case "run": {
       return `${capitalized(name)} runs on ${computer}`;
     }
+    case "none":
+    case "steps":
     default: {
       return `Connect ${name}`;
     }

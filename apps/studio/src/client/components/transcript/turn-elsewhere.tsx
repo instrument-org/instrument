@@ -171,7 +171,8 @@ export function TurnElsewhereLine({
         </ElsewhereRow>
       );
     }
-    default: {
+    case "refused":
+    case "unanswered": {
       return null;
     }
   }
@@ -223,6 +224,7 @@ function refusedTitle(
     case "unknown-kind": {
       return `${name} needs to update Instrument`;
     }
+    case undefined:
     default: {
       return `${name} couldn’t run this message`;
     }

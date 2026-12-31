@@ -116,6 +116,9 @@ function DiagnosticLog() {
       },
       onSuccess: (result) => {
         switch (result.status) {
+          case "canceled": {
+            break;
+          }
           case "failed": {
             toast.error("Couldn’t save the log");
 
@@ -139,7 +142,6 @@ function DiagnosticLog() {
 
             break;
           }
-          // No default
         }
       },
     }),

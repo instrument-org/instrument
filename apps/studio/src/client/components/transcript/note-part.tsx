@@ -150,7 +150,63 @@ export function renderDataPart(
     case "data-videoEvent": {
       return <VideoOutcomeNote data={part.data} key={part.metadata.id} />;
     }
-    default: {
+    case "data-actions":
+    case "data-adminAskOpen":
+    case "data-appEvent":
+    case "data-attachments":
+    case "data-backgroundProcesses":
+    case "data-branchedFrom":
+    case "data-browserStatus":
+    case "data-chatContext":
+    case "data-checklistTicks":
+    case "data-closedCards":
+    case "data-contextRollover":
+    case "data-dateChange":
+    case "data-diskSpace":
+    case "data-environmentChange":
+    case "data-fileVersions":
+    case "data-folderSkills":
+    case "data-fromChat":
+    case "data-groupLayout":
+    case "data-guideStep":
+    case "data-intent":
+    case "data-jobEvent":
+    case "data-layoutChanges":
+    case "data-linkedTabs":
+    case "data-listAnswer":
+    case "data-maxSteps":
+    case "data-memory":
+    case "data-messageAction":
+    case "data-messageGap":
+    case "data-messageSend":
+    case "data-modelAnswered":
+    case "data-modelChange":
+    case "data-movedFrom":
+    case "data-openQuestions":
+    case "data-openedByApp":
+    case "data-outputLimit":
+    case "data-pageTakeover":
+    case "data-project":
+    case "data-projectMentions":
+    case "data-projects":
+    case "data-questionAnswer":
+    case "data-ratingCard":
+    case "data-replyQuestion":
+    case "data-requestFailure":
+    case "data-requestNote":
+    case "data-schedule":
+    case "data-setupNews":
+    case "data-signedIn":
+    case "data-skillMentions":
+    case "data-stepFacts":
+    case "data-suggestions":
+    case "data-summarizing":
+    case "data-toolResultsCleared":
+    case "data-turnEndLayout":
+    case "data-unknown":
+    case "data-viewContext":
+    case "data-workSummary":
+    case "data-workspaceInstructions": {
       return null;
     }
   }

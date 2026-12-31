@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/switch-exhaustiveness-check -- oxlint's own list of over 160 node types: each switch picks out the few it reads */
 import {
   type Context,
   definePlugin,

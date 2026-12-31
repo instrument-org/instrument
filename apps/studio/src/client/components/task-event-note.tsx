@@ -128,6 +128,7 @@ function elsewhereLabel(
     case "notStopped": {
       return `Not stopped on ${elsewhere.computer}: `;
     }
+    case undefined:
     default: {
       return undefined;
     }

@@ -270,7 +270,8 @@ export function stoppedForText(chat: Pick<Chat, "stoppedFor">) {
       return PAYMENT_FAILED;
     case "plan":
       return PLAN_NEEDED;
-    default:
+    case undefined:
+    case "usage":
       return LIMITED;
   }
 }

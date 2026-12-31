@@ -364,7 +364,14 @@ export function connectNote(
     case "signed-out": {
       return `You’re signed out of ${name}.`;
     }
-    default: {
+    case "already-added":
+    case "canceled":
+    case "declined":
+    case "different-account":
+    case "failed":
+    case "ready":
+    case "sign-up-refused":
+    case "timed-out": {
       return undefined;
     }
   }

@@ -126,6 +126,7 @@ function decoded(
       );
     }
     // Mail gives a source a character for each byte, 8-bit words included.
+    case undefined:
     default: {
       return /^[\0-\u00FF]*$/.test(body) ? ofBytes(body, charset) : body;
     }

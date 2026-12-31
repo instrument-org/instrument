@@ -195,7 +195,11 @@ export function ConnectAppCard({
       case "failed": {
         return app.connection?.ended === "refused" ? "refused" : "failed";
       }
-      default: {
+      case "needs-approval":
+      case "needs-key":
+      case "needs-sign-in":
+      case "needs-steps":
+      case "untested": {
         return "open";
       }
     }
@@ -1025,7 +1029,11 @@ function useGrokPlanRow(enabled: boolean) {
         case "declined": {
           return "Skipped";
         }
-        default: {
+        case "failed":
+        case "open":
+        case "refused":
+        case "removed":
+        case "stale": {
           if (grokPlan.disabled !== undefined) {
             return GROK_ACCOUNT_DISABLED;
           }

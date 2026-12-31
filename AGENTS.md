@@ -166,6 +166,7 @@ A rebase, merge or switch moves a clean `registry/` to the new pin by itself (`.
 
 - Avoid casts. Prefer `satisfies`; use `as` only for genuinely different types (e.g. unknown payloads), and say why.
 - Reuse existing types/interfaces rather than redefining per file. Prefer short inline non-exported types.
+- A `switch` over a union names every member, the ones that share the last branch included, so a member added later has to be thought about (`typescript/switch-exhaustiveness-check`). Keep a `default` beneath them only where a value from outside the type can arrive, such as one read from disk or sent by a server. When the rule stops you on a member you just added, decide what it should do there before you put its label on the last branch.
 - Use `radashi` for common lodash-style functions.
 - Scripts run as `node x.ts` with Node's type stripping. `import { type X } from` still loads the module; take a type from a module that can't load under plain node with a top-level `import type`, and give relative imports their `.ts`.
 - `tsc` is TypeScript 7, the native compiler; run it through `check:types` (below), which waits for one of the two type check slots every checkout on the computer shares, or lean on built-in diagnostics. `typescript` 7 has no compiler JS API, so a tool that needs one cannot use it.

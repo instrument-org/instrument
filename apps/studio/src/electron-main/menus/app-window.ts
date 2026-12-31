@@ -999,7 +999,43 @@ function noWindowAction(
     case "reopenTab": {
       return windows.canReopenClosed ? windows.reopenClosed : undefined;
     }
-    default: {
+    case undefined:
+    case "allTabs":
+    case "archiveChat":
+    case "back":
+    case "bookmarkAllTabs":
+    case "bookmarkTab":
+    case "chooseModel":
+    case "closeGroup":
+    case "closeSplit":
+    case "closeTab":
+    case "commandMenu":
+    case "dictate":
+    case "fileInfo":
+    case "findInPage":
+    case "findNext":
+    case "findPrevious":
+    case "focusLeftSide":
+    case "focusRightSide":
+    case "forward":
+    case "hardReload":
+    case "markUnread":
+    case "newTabInSplit":
+    case "nextChat":
+    case "nextTab":
+    case "openShortcutGuide":
+    case "previousChat":
+    case "previousTab":
+    case "printPage":
+    case "reloadPage":
+    case "savePage":
+    case "search":
+    case "searchChats":
+    case "showActivity":
+    case "showBookmarks":
+    case "toggleSidePanel":
+    case "toggleSidebar":
+    case "viewSource": {
       return undefined;
     }
   }

@@ -53,7 +53,10 @@ function plainFailures(
         case "error-json": {
           return { ...part, output: { ...output, type: "json" as const } };
         }
-        default: {
+        case "content":
+        case "execution-denied":
+        case "json":
+        case "text": {
           return part;
         }
       }

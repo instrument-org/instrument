@@ -44,6 +44,7 @@ function describeRow(
           name: "Worked row",
         };
       }
+      case undefined:
       default: {
         break;
       }
@@ -88,7 +89,12 @@ function describeRow(
             name: "Words",
           };
         }
-        default: {
+        case "ask":
+        case "chat-message":
+        case "error":
+        case "task":
+        case "video-spaces":
+        case "videos": {
           return { data: { isFolded, row }, name: row.kind };
         }
       }

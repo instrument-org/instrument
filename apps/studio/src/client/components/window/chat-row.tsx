@@ -645,7 +645,9 @@ function peekLine(chat: Chat): string {
     case "limited": {
       return chat.stoppedFor ?? chat.status;
     }
-    default: {
+    case "idle":
+    case "stopped":
+    case "waiting": {
       return `${chat.status}:${chat.latest?.text ?? ""}`;
     }
   }

@@ -297,7 +297,13 @@ export function resolveStatus({
     case "installing": {
       return next;
     }
-    default: {
+    case "available":
+    case "canceled":
+    case "downloading":
+    case "error":
+    case "found":
+    case "inactive":
+    case "not-available": {
       // With a build staged, `available` and `downloading` can only be
       // electron-updater re-offering and re-validating that same version's
       // cached artifact on a poll; canceled / error / inactive / not-available

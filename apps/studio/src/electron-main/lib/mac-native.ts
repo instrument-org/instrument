@@ -227,7 +227,8 @@ export async function macAppAccess(
       case "restricted":
       case "write-only":
         return "denied";
-      default:
+      case "unknown":
+      case "unsupported":
         return "unknown";
     }
   }

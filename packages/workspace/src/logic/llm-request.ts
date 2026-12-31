@@ -1275,6 +1275,7 @@ export const llmRequestLogic = fromPromise<
       throw storageFullError;
     }
   } catch (error) {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- each case tests the caught error, and the last branch takes any error none of them match
     switch (true) {
       case error instanceof RepetitionError: {
         // Leaving the loop let go of the stream; the abort also ends the
@@ -1586,6 +1587,7 @@ function isNativeSearchPart(
   }
   // Known by not being one of ours rather than by a list of the provider's
   // names, so a search step it adds later is skipped too.
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- picks out the AI SDK stream parts that a hosted search's call is made of
   switch (part.type) {
     case "tool-input-start": {
       if (ownToolNames.has(part.toolName)) {

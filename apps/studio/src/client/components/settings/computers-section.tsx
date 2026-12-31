@@ -174,7 +174,7 @@ export function DeviceIcon({
     case "laptop": {
       return <LaptopIcon className={className} />;
     }
-    default: {
+    case undefined: {
       return <MonitorIcon className={className} />;
     }
   }
@@ -448,7 +448,7 @@ function stateTitle(computer: WorkspaceDevice, now: number): string {
     case "closed": {
       return "Closed";
     }
-    default: {
+    case undefined: {
       return computer.seenAt === undefined
         ? "Not heard from yet"
         : `Last seen ${sinceWords(new Date(computer.seenAt), now)}`;

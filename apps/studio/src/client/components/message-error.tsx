@@ -508,6 +508,13 @@ function describePlatformRefusal(
         summary: "Couldn’t check your usage",
       };
     }
+    case "concurrency-limit":
+    case "model-not-allowed":
+    case "model-not-found":
+    case "no-model-requested":
+    case "rate-limit-exceeded":
+    case "subscription-required":
+    case "usage-limit-exceeded":
     default: {
       return undefined;
     }
@@ -605,6 +612,7 @@ function modelRefusal(code: string | undefined, modelName: string | undefined) {
     case "no-model-requested": {
       return "This chat doesn’t have a model chosen.";
     }
+    case undefined:
     default: {
       return undefined;
     }

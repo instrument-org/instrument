@@ -19,7 +19,32 @@ export function openAICompatibleURL({
     case "z-ai": {
       return `${baseURL}${path}`;
     }
-    default: {
+    case "anthropic":
+    case "cerebras":
+    case "chatgpt-account":
+    case "claude-account":
+    case "deepinfra":
+    case "deepseek":
+    case "fireworks":
+    case "grok-account":
+    case "groq":
+    case "huggingface":
+    case "instrument":
+    case "jan":
+    case "lmstudio":
+    case "localai":
+    case "minimax":
+    case "mistral":
+    case "novita":
+    case "ollama":
+    case "openai":
+    case "openai-compatible":
+    case "opencode-go":
+    case "opencode-zen":
+    case "openrouter":
+    case "together":
+    case "vercel":
+    case "x-ai": {
       if (baseURL.endsWith("/v1")) {
         return `${baseURL}${path}`;
       }

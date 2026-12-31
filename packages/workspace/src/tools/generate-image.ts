@@ -635,6 +635,8 @@ function failureForModel(
         ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Leave the image for now. ${named} ${setting}`
         : `${APP_NAME} turned the image away: ${why}. Leave the images for now. ${named} ${setting}`;
     }
+    case "api-call":
+    case "provider-limitation":
     default: {
       return `${output.errorMessage}\n${named} ${setting}`;
     }

@@ -90,7 +90,19 @@ function rememberForRuns(message: InboxMessage): void {
       inFront = message;
       return;
     }
-    default:
+    case "accountSignedIn":
+    case "lookAgainAtBundledMacApps":
+    case "mainState":
+    case "mainStateChanged":
+    case "notePageDownload":
+    case "notePageFollowedLink":
+    case "notePageKept":
+    case "notePageOpenedTab":
+    case "notePageRefusedPicker":
+    case "notePersonUsedTab":
+    case "programSearchPath":
+    case "scheduledChatsResume":
+    case "videoProviderConnected":
   }
 }
 

@@ -91,6 +91,7 @@ export function tabIdentityOf(
     case "context": {
       return second === undefined ? undefined : `context:${second}`;
     }
+    case undefined:
     default: {
       return undefined;
     }

@@ -109,6 +109,7 @@ function kindOf(node: unknown): FieldKind {
         takesSeveral(additionalProperties)
         ? "pairs"
         : "json";
+    case undefined:
     default:
       return "json";
   }
@@ -192,7 +193,8 @@ function synopsisWord(field: Field, positional: boolean, rest = false): string {
         : `[--${field.flag} <key>=<value>]...`;
     case "json":
       return `[--${field.flag} '<json>']`;
-    default: {
+    case "number":
+    case "value": {
       const value = field.choices?.join("|") ?? `<${field.flag}>`;
       return field.required
         ? `--${field.flag} ${value}`
@@ -399,7 +401,9 @@ function rawInput(
       case "pairs":
         raw[field.name] = pairsOf(field, input.all(field.flag));
         break;
-      default:
+      case "json":
+      case "number":
+      case "value":
         raw[field.name] = read(field, input.value(field.flag) ?? "");
     }
   }

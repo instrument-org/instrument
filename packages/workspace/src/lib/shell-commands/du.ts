@@ -285,6 +285,7 @@ export function parseDuArgs(
           options.grandTotal = true;
           break;
         }
+        case undefined:
         default: {
           return null;
         }
@@ -337,6 +338,7 @@ export function parseDuArgs(
         case "x": {
           break;
         }
+        case undefined:
         default: {
           return null;
         }

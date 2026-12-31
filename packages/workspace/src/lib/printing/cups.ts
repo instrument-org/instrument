@@ -225,6 +225,7 @@ export function sidesOfDuplex(choice: string | undefined): Sides | undefined {
       return "long";
     case "DuplexTumble":
       return "short";
+    case undefined:
     default:
       return undefined;
   }

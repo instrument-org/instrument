@@ -99,7 +99,8 @@ export function workCardPaths({ changedFile, steps }: WorkCard): string[] {
         case "image": {
           return shows.path === undefined ? [] : [shows.path];
         }
-        default: {
+        case undefined:
+        case "page": {
           return [];
         }
       }

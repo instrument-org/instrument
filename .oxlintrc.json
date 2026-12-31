@@ -93,6 +93,7 @@
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
         "typescript/restrict-template-expressions": "off",
+        "typescript/switch-exhaustiveness-check": "off",
         "typescript/unbound-method": "off",
         "unicorn/no-thenable": "off"
       }
@@ -261,10 +262,12 @@
     ],
     "typescript/return-await": ["error", "error-handling-correctness-only"],
     // A switch that leaves out a member of a union says nothing the day the
-    // union grows. A `default` is an answer for every one, so it counts.
+    // union grows, and a `default` hides that it did. So each member is named,
+    // the ones that share the default's code too. `default` stays beneath them
+    // only where a value from outside the type can arrive.
     "typescript/switch-exhaustiveness-check": [
       "error",
-      { "considerDefaultExhaustiveForUnions": true }
+      { "considerDefaultExhaustiveForUnions": false }
     ],
     "typescript/triple-slash-reference": ["error"],
     "typescript/unbound-method": ["error"],

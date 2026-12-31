@@ -674,6 +674,7 @@ export function stopLineText(refusal: BillingRefusal) {
     case "trials-unavailable": {
       return "Stopped: free trials aren’t available right now.";
     }
+    case undefined:
     default: {
       return refusal.code === "usage-limit-exceeded"
         ? "Stopped: usage limit reached."
@@ -704,6 +705,7 @@ function recordedOutcome(reason: string | undefined) {
     case "trial-available": {
       return "plan-required";
     }
+    case undefined:
     default: {
       return undefined;
     }

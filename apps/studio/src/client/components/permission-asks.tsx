@@ -1370,7 +1370,8 @@ function cardTitle(ask: Ask, name: string): string {
           : macAppPermission(name).need;
     case "windows-blocked":
       return `Windows is blocking Instrument from changing ${name}`;
-    default:
+    case "admin-prompt":
+    case "open":
       return ask.file
         ? "Can Instrument change this file?"
         : ask.kind === "folder"

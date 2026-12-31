@@ -262,7 +262,9 @@ function saidChange(change: ProjectFieldChange): string {
     case "color": {
       return `color ${colorWord(change.before ?? undefined) ?? "none"} → ${colorWord(change.after ?? undefined) ?? "none"}`;
     }
-    default: {
+    case "about":
+    case "emoji":
+    case "icon": {
       return `${change.field} ${change.before ?? "none"} → ${change.after ?? "none"}`;
     }
   }

@@ -709,7 +709,7 @@ function stopper(stoppedBy: BackgroundProcessInfo["stoppedBy"]) {
     case "user": {
       return "the user";
     }
-    default: {
+    case undefined: {
       return "a stop nobody here asked for";
     }
   }

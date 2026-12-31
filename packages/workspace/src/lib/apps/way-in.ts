@@ -226,7 +226,13 @@ export function hasAccounts(entry: AppCatalogEntry): boolean {
     case "mcp": {
       return way.auth !== "none";
     }
-    default: {
+    case "app-bundle":
+    case "app-program":
+    case "app-scripts":
+    case "cli":
+    case "computer-settings":
+    case "extension":
+    case "mac-app": {
       return false;
     }
   }

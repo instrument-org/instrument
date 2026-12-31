@@ -77,7 +77,9 @@ export function chatLines(
       const step = chat.latest?.kind === "step" ? chat.latest.text : undefined;
       return { ...quiet(named, step ?? "Working", "work"), strong };
     }
-    default: {
+    case undefined:
+    case "idle":
+    case "stopped": {
       return {
         ...quiet(named, plain(latest), strong ? "news" : "quiet"),
         strong,

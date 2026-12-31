@@ -728,6 +728,7 @@ function fileOperandsOf(
           : operands;
       return words.slice(1).map(({ index }) => ({ index, op: "read" }));
     }
+    case undefined:
     default: {
       return [];
     }
@@ -1196,7 +1197,10 @@ export function createAgentBrowserCommand({
       case "skills": {
         return skills(invocation.words);
       }
-      default: {
+      case "headless":
+      case "info":
+      case "read":
+      case "tabs": {
         break;
       }
     }

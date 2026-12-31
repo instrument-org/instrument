@@ -33,6 +33,7 @@ export async function isFromInternet(
   } catch {
     return true;
   }
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list: every system but macOS and Windows is handled as Linux is
   switch (platform) {
     case "darwin": {
       return hasQuarantine(real);

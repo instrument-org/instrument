@@ -17,7 +17,8 @@ function sameness(action: HistoryAction): string {
     case "open-with": {
       return `open-with ${action.path} ${action.app ?? ""}`;
     }
-    default: {
+    case "download":
+    case "file": {
       return `${action.kind} ${action.path}`;
     }
   }

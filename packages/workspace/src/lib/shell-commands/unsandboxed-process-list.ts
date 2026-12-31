@@ -409,6 +409,7 @@ export function classifyProcessList(
       ? classifyTasklist(argv)
       : { allowed: false, reason: `${name}: not available here.` };
   }
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list; ps and top are offered only on macOS and Linux
   switch (platform) {
     case "darwin":
       return name === "ps" ? classifyDarwinPs(argv) : classifyDarwinTop(argv);

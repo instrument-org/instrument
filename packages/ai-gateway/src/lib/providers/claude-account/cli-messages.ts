@@ -97,6 +97,20 @@ function resultFailureKind(message: SDKResultMessage): PlanErrorKind {
     case "tool_deferred_unavailable": {
       return "invalid_request";
     }
+    case undefined:
+    case "aborted_streaming":
+    case "aborted_tools":
+    case "api_error":
+    case "background_requested":
+    case "completed":
+    case "conversation_ended":
+    case "five_hour_line_reached":
+    case "hook_stopped":
+    case "max_turns":
+    case "model_error":
+    case "stop_hook_prevented":
+    case "tool_deferred":
+    case "turn_setup_failed":
     default: {
       break;
     }
@@ -265,6 +279,8 @@ export function planError(
       case "image_error": {
         return [400, "claude_account_image_error", false];
       }
+      case "max_output_tokens":
+      case "unknown":
       default: {
         return [500, "api_error", false];
       }

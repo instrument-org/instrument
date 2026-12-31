@@ -55,7 +55,24 @@ export function apiURL({
       return `${baseURL}/v4/ai${path}`;
     }
 
-    default: {
+    case "cerebras":
+    case "claude-account":
+    case "deepinfra":
+    case "deepseek":
+    case "fireworks":
+    case "grok-account":
+    case "groq":
+    case "huggingface":
+    case "jan":
+    case "lmstudio":
+    case "localai":
+    case "mistral":
+    case "novita":
+    case "ollama":
+    case "openai-compatible":
+    case "together":
+    case "x-ai":
+    case "z-ai": {
       return `${baseURL}${path}`;
     }
   }

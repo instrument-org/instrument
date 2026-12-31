@@ -102,7 +102,33 @@ export function groupOfHref(href: string): string | undefined {
     case "group": {
       return screen.group;
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "help":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return undefined;
     }
   }
@@ -118,7 +144,29 @@ export function isChatHref(href: string): boolean {
     case "inbox": {
       return true;
     }
-    default: {
+    case "activity":
+    case "app":
+    case "apps":
+    case "bookmarks":
+    case "browser":
+    case "chats":
+    case "computer":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "help":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return false;
     }
   }
@@ -140,7 +188,30 @@ export function placeOfHref(href: string): AppPlace | undefined {
     case "apps": {
       return "apps";
     }
-    default: {
+    case "activity":
+    case "bookmarks":
+    case "chat":
+    case "chatLink":
+    case "chatOfSession":
+    case "chats":
+    case "context":
+    case "debug":
+    case "extensions":
+    case "group":
+    case "help":
+    case "inbox":
+    case "memory":
+    case "namedScreen":
+    case "project":
+    case "projects":
+    case "scheduled":
+    case "setting":
+    case "settings":
+    case "skill":
+    case "tabGroup":
+    case "task":
+    case "unknown":
+    case "windowTab": {
       return undefined;
     }
   }

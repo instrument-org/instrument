@@ -1108,7 +1108,10 @@ export function cardLine(
       return `Your Mac is asking about ${name}`;
     case "windows-blocked":
       return `Windows is blocking changes to ${name}`;
-    default:
+    case "admin-prompt":
+    case "macos-private":
+    case "macos-refused":
+    case "open":
       return `Waiting for your OK to use ${name}`;
   }
 }

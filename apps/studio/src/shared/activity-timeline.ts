@@ -623,7 +623,23 @@ export function bringsBack(entry: TimelineEntry): boolean {
     case "folder": {
       return placeOf(entry.action) !== undefined;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "copy":
+    case "download":
+    case "edit":
+    case "error":
+    case "move":
+    case "new-folder":
+    case "open-with":
+    case "permission":
+    case "put-back":
+    case "rename":
+    case "setting":
+    case "trash":
+    case "update": {
       return false;
     }
   }
@@ -686,7 +702,13 @@ function actionHaystack(action: ListedAction, words: Words): string[] {
       );
       break;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "chat":
+    case "error":
+    case "setting":
+    case "update": {
       break;
     }
   }
@@ -787,7 +809,15 @@ export function moreFromOf(
         ? undefined
         : { label: action.title, q: action.title };
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "error":
+    case "put-back":
+    case "setting":
+    case "trash":
+    case "update": {
       return undefined;
     }
   }
@@ -910,7 +940,18 @@ export function pathOfAction(action: ListedAction): string | undefined {
     case "copy": {
       return action.to;
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "chat":
+    case "error":
+    case "page":
+    case "permission":
+    case "put-back":
+    case "setting":
+    case "trash":
+    case "update": {
       return undefined;
     }
   }
@@ -925,7 +966,23 @@ export function pathKindOfAction(action: ListedAction): "file" | "folder" {
     case "copy": {
       return "folder";
     }
-    default: {
+    case "account":
+    case "app":
+    case "capped":
+    case "change":
+    case "chat":
+    case "download":
+    case "edit":
+    case "error":
+    case "file":
+    case "open-with":
+    case "page":
+    case "permission":
+    case "put-back":
+    case "rename":
+    case "setting":
+    case "trash":
+    case "update": {
       return "file";
     }
   }

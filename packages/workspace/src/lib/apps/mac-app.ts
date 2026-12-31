@@ -228,7 +228,8 @@ export async function connectionAsMacosSays(
         status: "failed",
       };
     }
-    default: {
+    case "allowed":
+    case "unknown": {
       return connection;
     }
   }

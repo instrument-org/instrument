@@ -17,6 +17,7 @@ export async function osName(
   platform: NodeJS.Platform = process.platform,
   release: string = os.release(),
 ): Promise<string> {
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Node's platform list; a system not named here reads as its platform and release
   switch (platform) {
     case "darwin": {
       const version = await readPlistString(

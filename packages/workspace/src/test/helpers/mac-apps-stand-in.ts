@@ -410,6 +410,7 @@ function photosChange(args: string[]): RunResult {
         );
       });
     }
+    case undefined:
     default: {
       const favorite = flag(args, "favorite") !== "false";
       return changeStore((store) => {
@@ -784,6 +785,7 @@ function helperAnswer(args: string[]): string {
         modes: [mode],
       });
     }
+    case undefined:
     default: {
       return "[]";
     }

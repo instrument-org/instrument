@@ -482,6 +482,12 @@ export async function pumpStep(
         }
         break;
       }
+      case "auth_status":
+      case "conversation_reset":
+      case "prompt_suggestion":
+      case "rate_limit_event":
+      case "tool_progress":
+      case "tool_use_summary":
       default: {
         break;
       }
@@ -506,6 +512,7 @@ function finishReasonOf(
     case "refusal": {
       return { raw: stopReason, unified: "content-filter" };
     }
+    case null:
     default: {
       return { raw: stopReason ?? undefined, unified: "other" };
     }

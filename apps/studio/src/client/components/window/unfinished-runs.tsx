@@ -234,7 +234,7 @@ function isWorthRunning(
     case "usage": {
       return chat.status !== "limited";
     }
-    default: {
+    case undefined: {
       return true;
     }
   }

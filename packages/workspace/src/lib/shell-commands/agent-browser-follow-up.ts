@@ -670,6 +670,7 @@ export function showsPageText(args: string[]): boolean {
     case "snapshot": {
       return !rest.includes("-i") && !rest.includes("--interactive");
     }
+    case undefined:
     default: {
       return subcommand !== undefined && READS.has(subcommand);
     }

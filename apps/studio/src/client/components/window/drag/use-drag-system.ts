@@ -394,7 +394,16 @@ function useLander(
         }
         return;
       }
-      default: {
+      case "attach":
+      case "bookmarks":
+      case "favorite":
+      case "into":
+      case "newTab":
+      case "replace":
+      case "section":
+      case "side":
+      case "strip":
+      case "unfavorite": {
         return;
       }
     }
@@ -439,7 +448,15 @@ function useLander(
           }
           return;
         }
-        default: {
+        case "attach":
+        case "bookmarks":
+        case "favorite":
+        case "into":
+        case "newTab":
+        case "replace":
+        case "section":
+        case "swap":
+        case "unfavorite": {
           return;
         }
       }
@@ -476,7 +493,15 @@ function useLander(
         }
         return;
       }
-      default: {
+      case "attach":
+      case "bookmarks":
+      case "favorite":
+      case "into":
+      case "newTab":
+      case "replace":
+      case "section":
+      case "swap":
+      case "unfavorite": {
         return;
       }
     }
@@ -1058,7 +1083,14 @@ function heldLandingOf(
         ? { group: landing.drop.group, kind: "group" }
         : { at: landing.drop.place, kind: "new" };
     }
-    default: {
+    case "attach":
+    case "favorite":
+    case "into":
+    case "newTab":
+    case "replace":
+    case "section":
+    case "swap":
+    case "unfavorite": {
       return undefined;
     }
   }

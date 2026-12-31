@@ -36,6 +36,7 @@ describe("record file names", () => {
   it.each<[string, string, RecordFileName]>([
     ["iCloud Drive", `${log} 2.jsonl`, logName(1, " 2")],
     ["iCloud Drive, a later log", `${log}.2 3.jsonl`, logName(2, " 3")],
+    ["iCloud for Windows", `${log}(1).jsonl`, logName(1, "(1)")],
     [
       "Dropbox",
       `${log} (Alex's conflicted copy 2026-10-14).jsonl`,

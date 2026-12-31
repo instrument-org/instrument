@@ -10,10 +10,10 @@ import { DEVICE_ID_PATTERN, type DeviceId, DeviceIdSchema } from "./device-id";
  *     settings.<device>.jsonl         every per-chat value one device set
  *
  * A copy keeps the name and adds to it before `.jsonl`: iCloud Drive ` 2`,
- * Dropbox ` (… conflicted copy …)`, OneDrive `-<computer name>`, Syncthing
- * `.sync-conflict-<date>-<time>-<device>`. Every file has one writer, so a
- * copy holds the same records as its original, or fewer; a fold reads it as
- * another copy of that file.
+ * or `(1)` on Windows, Dropbox ` (… conflicted copy …)`, OneDrive
+ * `-<computer name>`, Syncthing `.sync-conflict-<date>-<time>-<device>`.
+ * Every file has one writer, so a copy holds the same records as its
+ * original, or fewer; a fold reads it as another copy of that file.
  */
 
 /**
@@ -58,7 +58,7 @@ export type RecordFileName =
 /** What a sync engine adds to a name it keeps two versions under. */
 const COPY_PATTERN = [
   " [0-9]+",
-  " \\([^)]*\\)",
+  " ?\\([^)]*\\)",
   "-[^.]+",
   "\\.sync-conflict-[0-9]{8}-[0-9]{6}-[0-9A-Z]+",
 ]

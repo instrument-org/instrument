@@ -38,6 +38,7 @@ import { installChatRecords, writingChatRecords } from "./installed-records";
 import { localPart } from "./part-paths";
 import { parseLogLine, parseSettingLine, recordLine } from "./record";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
+import { editedMessageNote } from "../../model-text/notes/edited-message-model-text";
 import { type SessionTurn, sessionTurns } from "./session-turns";
 import { viewContextModelNote } from "../../model-text/notes/view-context-model-text";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
@@ -379,6 +380,46 @@ describe("a computer reading the phone's logs", () => {
       new Date(chat.at.getTime() + 5000),
     );
     expect(ran).toEqual([]);
+  });
+
+  it("takes a message the phone edited in place of the earlier one, which it keeps with its reply", async () => {
+    const chat = await placed("edit");
+    const edited = StoreId.MessageSchema.parse(
+      "msg_01MAA9D7H0A3A3A3A3A3A3A3A3",
+    );
+    const { messages } = (await ChatReads.history(chat))._unsafeUnwrap();
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+    ]);
+    const sent = messages.at(-1);
+    if (sent?.role !== "user") {
+      throw new Error("The edited message isn't the chat's last");
+    }
+    expect(sent.metadata.earlierVersions).toEqual([edited]);
+    expect(
+      sent.parts.flatMap((part) =>
+        part.type === "data-intent" ? [part.data.text] : [],
+      ),
+    ).toEqual([editedMessageNote([])]);
+    const earlier = (
+      await ChatReads.versionTranscript({ ...chat, edited })
+    )._unsafeUnwrap();
+    expect(earlier.map((message) => message.id)).toEqual([
+      edited,
+      "msg_01MAA9D7H0A4A4A4A4A4A4A4A4",
+    ]);
+
+    // Its file is still the earlier message's copy, which this computer has.
+    const { actions, ran } = actionsFor();
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actions,
+      new Date(chat.at.getTime() + 5000),
+    );
+    expect(ran).toEqual([sent.id]);
   });
 
   it("stops the turn it runs for the phone", async () => {

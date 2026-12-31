@@ -65,6 +65,8 @@ const state = vi.hoisted(() => ({
   /** What the next status read waits on, when it is held. */
   accountHeld: undefined as Promise<void> | undefined,
   defaultURI: undefined as string | undefined,
+  /** Each save of the default as it was asked for. */
+  inputs: [] as object[],
   /** The names each render offered once the choice had loaded. */
   offered: [] as string[][],
   saved: [] as string[],
@@ -113,7 +115,9 @@ vi.mock("@/client/rpc/client", async () => ({
       models: {
         setDefaultModelURI: {
           mutationOptions: () => ({
-            mutationFn: ({ modelURI }: { modelURI: string }) => {
+            mutationFn: (input: { modelURI: string }) => {
+              const { modelURI } = input;
+              state.inputs.push(input);
               state.defaultURI = modelURI;
               state.saved.push(modelURI);
               return Promise.resolve();
@@ -190,6 +194,7 @@ beforeEach(() => {
   state.account = undefined;
   state.accountHeld = undefined;
   state.defaultURI = undefined;
+  state.inputs = [];
   state.offered = [];
   state.saved = [];
 });
@@ -255,6 +260,18 @@ describe("useMainModelChoice", () => {
       },
       { interval: 1 },
     );
+  });
+
+  it("saves the default kept as it is, with what was chosen for it", async () => {
+    state.defaultURI = elsewhere.uri;
+    renderWithProviders(<Choice />);
+    await screen.findByText("Elsewhere");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(state.inputs).toEqual([
+        { keepsChoice: true, modelURI: elsewhere.uri },
+      ]);
+    });
   });
 
   it("starts on the new connection's model, the current one still on top, for a stopped chat", async () => {

@@ -361,16 +361,20 @@ export async function setDefaultModel(
  * place of only until a plan starts. With `onlyChoice` the model was not
  * picked, so what was chosen for it is saved only where it is the default
  * stored, and one used while the default can't be reached never replaces it.
+ * With `keepsChoice` only the model was picked, so what was chosen for it
+ * stays where it is the default stored already.
  */
 export async function saveDefaultModelAsPerson(
   access: ModelAccess,
   modelURI: AIGatewayModelURI.Type,
   {
     choice,
+    keepsChoice,
     onlyChoice = false,
     standsInFor,
   }: {
     choice?: ModelChoice;
+    keepsChoice?: boolean;
     onlyChoice?: boolean;
     standsInFor?: AIGatewayModelURI.Type;
   } = {},
@@ -393,7 +397,7 @@ export async function saveDefaultModelAsPerson(
       modelPicks().pick(KIND, pick, { instead: { model: undefined } })
     );
   }
-  return modelPicks().pick(KIND, pick);
+  return modelPicks().pick(KIND, pick, { keepsChoice });
 }
 
 /**

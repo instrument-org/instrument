@@ -93,6 +93,8 @@ const setDefaultModelURI = base
     z.object({
       /** What was chosen for it, for the next new chat to open with. */
       choice: ModelChoiceSchema.optional(),
+      /** Whether only the model was picked, so what was chosen for it stays where it is the default already. */
+      keepsChoice: z.boolean().optional(),
       modelURI: AIGatewayModelURI.Schema,
       /** Whether the model was only gone along with, so just `choice` is saved, and only where the model is the default. */
       onlyChoice: z.boolean().optional(),

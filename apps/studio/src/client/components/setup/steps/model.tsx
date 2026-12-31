@@ -214,7 +214,9 @@ export function useMainModelChoice(
     }
     setHasSaved(true);
     saveDefault(
-      { modelURI: model.uri },
+      // The default as it stands is saved too: it may only be in use while
+      // the one stored can't be reached.
+      { keepsChoice: true, modelURI: model.uri },
       {
         onSuccess: () => {
           onDone(model.uri);

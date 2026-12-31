@@ -85,7 +85,7 @@ export function ViewerBody({
  * (or whose chunk fails to load) must not reach the top-level shell boundary
  * and take the window down with it. It degrades to the same fallback card an
  * unsupported file gets, and `resetKey` lets it recover when the user picks a
- * different file rather than staying broken for the session.
+ * different file, or the file is written again after being caught half written.
  *
  * Nothing stands in while a document parses. Most of these waits are shorter
  * than the eye settles on, so anything drawn there is a flash of furniture

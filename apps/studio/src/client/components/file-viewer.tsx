@@ -472,7 +472,7 @@ function MediaViewer({
   }
   const isSound = kind === "audio" || probe.data?.picture === false;
   return (
-    <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+    <ViewerSurface fallback={fallback} resetKey={file.url}>
       {isSound ? (
         <AudioPlayer
           autoPlay={startsPlaying}
@@ -535,7 +535,7 @@ const VIEWERS = {
   archive: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyArchiveViewer file={file} />
       </ViewerSurface>
     ),
@@ -559,7 +559,7 @@ const VIEWERS = {
     hasToolbar: true,
     edits: true,
     render: ({ editable, fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyCsvViewer
           editable={editable}
           filename={file.filename}
@@ -573,7 +573,7 @@ const VIEWERS = {
   docx: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyDocxViewer filename={file.filename} url={file.url} />
         </AskSelection>
@@ -586,10 +586,7 @@ const VIEWERS = {
     edits: true,
     render: (context) =>
       context.editable ? (
-        <ViewerSurface
-          fallback={context.fallback}
-          resetKey={context.file.hostPath}
-        >
+        <ViewerSurface fallback={context.fallback} resetKey={context.file.url}>
           <div className="absolute inset-0">
             <Suspense fallback={<FileLoading />}>
               <ExcalidrawFileEditor hostPath={context.file.hostPath} />
@@ -635,7 +632,7 @@ const VIEWERS = {
   iwork: {
     hasToolbar: false,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyIWorkViewer filename={file.filename} url={file.url} />
       </ViewerSurface>
     ),
@@ -644,7 +641,7 @@ const VIEWERS = {
   jsonl: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyJsonlViewer url={file.url} />
       </ViewerSurface>
     ),
@@ -677,7 +674,7 @@ const VIEWERS = {
   parquet: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazyParquetViewer url={file.url} />
       </ViewerSurface>
     ),
@@ -719,7 +716,7 @@ const VIEWERS = {
   pptx: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyPptxViewer filename={file.filename} url={file.url} />
         </AskSelection>
@@ -730,7 +727,7 @@ const VIEWERS = {
   sqlite: {
     hasToolbar: true,
     render: ({ fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <LazySqliteViewer url={file.url} />
       </ViewerSurface>
     ),
@@ -774,7 +771,7 @@ const VIEWERS = {
     hasToolbar: true,
     edits: true,
     render: ({ editable, fallback, file }) => (
-      <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+      <ViewerSurface fallback={fallback} resetKey={file.url}>
         <AskSelection path={file.hostPath}>
           <LazyXlsxViewer
             editable={editable}
@@ -848,7 +845,7 @@ function renderCodeEditor(
 
 function renderPdf({ atPage, fallback, file }: ViewerContext) {
   return (
-    <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
+    <ViewerSurface fallback={fallback} resetKey={file.url}>
       <AskSelection path={file.hostPath}>
         <LazyPdfViewer
           filename={file.filename}

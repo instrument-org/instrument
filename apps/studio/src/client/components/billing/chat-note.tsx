@@ -853,7 +853,7 @@ function PlanAccountNote({
   /** Sends the stopped turn again, on `modelURI` when one was just picked. */
   onContinue: (modelURI?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
-  /** The account's connection, whose usage See usage opens. */
+  /** The account's connection, whose row See usage opens Settings at. */
   providerConfigId: string | undefined;
   stop: PlanAccountStop;
   usageBack: boolean;
@@ -958,15 +958,12 @@ function PlanAccountNote({
           ) : (
             <ReplyNoteButton
               onClick={() => {
-                openSettings(
-                  stop.provider === "claude-account"
-                    ? {
-                        providerUsage: providerConfigId ?? "claude-account",
-                        setting: "claude-account",
-                        tab: "Providers",
-                      }
-                    : { setting: stop.provider, tab: "Providers" },
-                );
+                openSettings({
+                  setting: providerConfigId
+                    ? `provider:${providerConfigId}`
+                    : stop.provider,
+                  tab: "Providers",
+                });
               }}
             >
               See usage

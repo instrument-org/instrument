@@ -1031,6 +1031,45 @@ describe("the chat's billing notice", () => {
     expect(openLink).not.toHaveBeenCalled();
   });
 
+  it("opens Settings at the row of the account that reached its limit", async () => {
+    const openScreen = vi.fn();
+    const [stopped] = chatgptStop();
+    const params = {
+      provider: "claude-account",
+      providerConfigId: "claude-account-a",
+    };
+    renderWithProviders(
+      <WindowContext.Provider
+        value={
+          // Only these two are read by the note.
+          { chatId: "chat", openScreen } as unknown as WindowContextValue
+        }
+      >
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={
+            [
+              {
+                ...stopped,
+                metadata: {
+                  ...stopped?.metadata,
+                  aiGatewayModel: { name: "Claude", params },
+                },
+              },
+            ] as unknown as SessionMessage.WithParts[]
+          }
+          modelURI={
+            `anthropic/claude-sonnet-5.6?${new URLSearchParams(params).toString()}` as AIGatewayModelURI.Type
+          }
+        />
+      </WindowContext.Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "See usage" }));
+    expect(openScreen).toHaveBeenCalledWith(
+      "/settings/providers?setting=provider%3Aclaude-account-a",
+    );
+  });
+
   it("offers ChatGPT's usage page and Try again before a ChatGPT plan's limit resets", async () => {
     const onContinue = vi.fn();
     renderWithProviders(
@@ -1196,47 +1235,6 @@ describe("the chat's billing notice", () => {
     expect(
       await screen.findByText("You’re using Claude extra usage."),
     ).toBeDefined();
-  });
-
-  it("opens the usage of the account that reached its limit", async () => {
-    const openScreen = vi.fn();
-    const [stopped] = chatgptStop();
-    renderWithProviders(
-      <WindowContext.Provider
-        value={
-          // Only these two are read by the note.
-          { chatId: "chat", openScreen } as unknown as WindowContextValue
-        }
-      >
-        <ChatNoteHarness
-          isAgentRunning={false}
-          messages={
-            [
-              {
-                ...stopped,
-                metadata: {
-                  ...stopped?.metadata,
-                  aiGatewayModel: {
-                    name: "Claude",
-                    params: {
-                      provider: "claude-account",
-                      providerConfigId: "claude-account-a",
-                    },
-                  },
-                },
-              },
-            ] as unknown as SessionMessage.WithParts[]
-          }
-          modelURI={
-            "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-account-a" as AIGatewayModelURI.Type
-          }
-        />
-      </WindowContext.Provider>,
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "See usage" }));
-    expect(openScreen).toHaveBeenCalledWith(
-      "/settings/providers?setting=claude-account&usage=claude-account-a",
-    );
   });
 
   // A chat from another computer names the connection it has there, and its

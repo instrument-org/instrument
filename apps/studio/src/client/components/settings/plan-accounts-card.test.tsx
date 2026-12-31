@@ -1,6 +1,7 @@
 import { renderWithProviders } from "@/tests/render";
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -305,6 +306,24 @@ describe("one Claude account", () => {
     show(<ClaudeAccountCard />, [{ ...work, ...named }]);
     expect(await screen.findByText(`Work · ${WORK} · Max`)).toBeTruthy();
   });
+});
+
+it("marks each account's row for a link to it, and a lone one's too", async () => {
+  const marked = (label: string) =>
+    screen
+      .getByRole("button", { name: `More for ${label}` })
+      .closest('[data-setting^="provider:"]')
+      ?.getAttribute("data-setting");
+  show(<ClaudeAccountCard />, [personal, work]);
+  await rowOf(WORK);
+  expect([marked(PERSONAL), marked(WORK)]).toEqual([
+    "provider:claude-account",
+    "provider:claude-account-a",
+  ]);
+  cleanup();
+  show(<ClaudeAccountCard />, [work]);
+  await rowOf(WORK);
+  expect(marked(WORK)).toBe("provider:claude-account-a");
 });
 
 describe("Edit account", () => {

@@ -30,7 +30,7 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { type settingAnchor } from "./settings-index";
+import { settingAnchor } from "./settings-index";
 
 /** Which button started a sign-in: an account's, or the one adding a new one. */
 export const NEW_ACCOUNT = "new";
@@ -251,58 +251,61 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
 
   return (
     <StateArrival state={arrival}>
-      <SettingsRow
-        // Disabled, the mark and the words gray and the buttons stay as they are.
-        className={cn(
-          single &&
-            isOff(single) &&
-            "*:not-last:opacity-50 *:not-last:grayscale",
-        )}
-        description={
-          accounts.length < 2 &&
-          (waiting === NEW_ACCOUNT || (single && waiting === single.id))
-            ? line
-            : single
-              ? single.line(isOff(single))
-              : accounts.length === 0
-                ? emptyLine
-                : undefined
-        }
-        lead={
-          <SettingsRowLogo>
-            <AIProviderIcon type={`${provider}-account`} />
-          </SettingsRowLogo>
-        }
-        title={name}
-        {...anchor}
-      >
-        {accounts.length > 1 ? (
-          headerActions
-        ) : accounts.length === 0 || waiting === NEW_ACCOUNT ? (
-          <SignInButton
-            canSignInHere={connect.canSignInHere}
-            label={accounts.length === 0 ? "Sign in" : "Add another account"}
-            onCancel={cancelSignIn}
-            onCopyLink={() => {
-              signIn("link", { another: accounts.length > 0 });
-            }}
-            onStart={(where) => {
-              signIn(where, { another: accounts.length > 0 });
-            }}
-            variant="default"
-            waiting={waiting !== null}
-          />
-        ) : (
-          single && actions(single, true)
-        )}
-      </SettingsRow>
+      {/* A link to the account by its id finds its row, the only one there is too. */}
+      <div {...(single && settingAnchor(`provider:${single.id}`))}>
+        <SettingsRow
+          // Disabled, the mark and the words gray and the buttons stay as they are.
+          className={cn(
+            single &&
+              isOff(single) &&
+              "*:not-last:opacity-50 *:not-last:grayscale",
+          )}
+          description={
+            accounts.length < 2 &&
+            (waiting === NEW_ACCOUNT || (single && waiting === single.id))
+              ? line
+              : single
+                ? single.line(isOff(single))
+                : accounts.length === 0
+                  ? emptyLine
+                  : undefined
+          }
+          lead={
+            <SettingsRowLogo>
+              <AIProviderIcon type={`${provider}-account`} />
+            </SettingsRowLogo>
+          }
+          title={name}
+          {...anchor}
+        >
+          {accounts.length > 1 ? (
+            headerActions
+          ) : accounts.length === 0 || waiting === NEW_ACCOUNT ? (
+            <SignInButton
+              canSignInHere={connect.canSignInHere}
+              label={accounts.length === 0 ? "Sign in" : "Add another account"}
+              onCancel={cancelSignIn}
+              onCopyLink={() => {
+                signIn("link", { another: accounts.length > 0 });
+              }}
+              onStart={(where) => {
+                signIn(where, { another: accounts.length > 0 });
+              }}
+              variant="default"
+              waiting={waiting !== null}
+            />
+          ) : (
+            single && actions(single, true)
+          )}
+        </SettingsRow>
+      </div>
       {accounts.length < 2 &&
         (!single || !isOff(single)) &&
         under(detail?.(waiting === NEW_ACCOUNT ? undefined : single))}
       {accounts.length > 1 && (
         <div className="-mt-1 flex flex-col pb-2">
           {accounts.map((account) => (
-            <div key={account.id}>
+            <div key={account.id} {...settingAnchor(`provider:${account.id}`)}>
               <SettingsRowUnder>
                 {/* As tall with a second line as without, so usage arriving moves nothing. */}
                 <div

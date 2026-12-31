@@ -124,10 +124,11 @@ describe("FreeAccountStep", () => {
     expect(calls).toEqual(["continue"]);
   });
 
-  it.each<[LastConnection, string]>([
+  it.each<[LastConnection, string, string[]]>([
     [
       { kind: "sign-in", provider: "chatgpt" },
       "doesn’t count against your ChatGPT subscription",
+      ["Dictation", "Images"],
     ],
     [
       {
@@ -135,10 +136,19 @@ describe("FreeAccountStep", () => {
         providerConfigId: AIProviderConfigIdSchema.parse("openai"),
       },
       "doesn’t use your subscription or your key",
+      ["Web search", "Dictation", "Images"],
     ],
-  ])("says what a free account leaves alone after %o", (connection, line) => {
-    noteConnection(connection);
-    renderStep();
-    expect(screen.getByText(line, { exact: false })).toBeDefined();
-  });
+  ])(
+    "says what a free account adds and leaves alone after %o",
+    (connection, line, perks) => {
+      noteConnection(connection);
+      renderStep();
+      expect(screen.getByText(line, { exact: false })).toBeDefined();
+      expect(
+        ["Web search", "Dictation", "Images"].filter((title) =>
+          screen.queryByText(title),
+        ),
+      ).toEqual(perks);
+    },
+  );
 });

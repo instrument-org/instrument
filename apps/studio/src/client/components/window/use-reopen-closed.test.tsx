@@ -10,7 +10,7 @@ import { createStore, Provider, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { seedAppTabsAtom } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup, useTabGroupActions } from "./tab-groups";
 import { groupLayoutOf } from "@/shared/window/tab-model";
@@ -257,6 +257,44 @@ describe("a closed tab group reopened", () => {
     const group = settingsGroup(store);
     expect(group).toBeDefined();
     expect(history.location.href).toBe(groupHref(group ?? ""));
+  });
+
+  it("takes back a tab that closed in it before it did", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      const model = store.get(appTabsAtom);
+      store.set(seedAppTabsAtom, {
+        ...model,
+        recentlyClosed: [
+          ...model.recentlyClosed.slice(1),
+          {
+            closedAt: 0,
+            groupTab: {
+              group: CLOSED_GROUP,
+              id: PRICING_TAB,
+              kind: "page",
+              openedAt: 2,
+              url: PRICING,
+            },
+            id: CLOSED_TAB,
+            index: 1,
+            pathname: groupHref(CLOSED_GROUP),
+          },
+        ],
+      });
+    });
+    act(() => {
+      reopens().reopenClosed(CLOSED_WHOLE);
+    });
+    act(() => {
+      reopens().reopenClosed(CLOSED_TAB);
+    });
+    const group = settingsGroup(store) ?? "";
+    expect(
+      groupLayoutOf(store.get(windowTabsAtom), group).sides.map((side) =>
+        side.tabs.map((tab) => (tab.kind === "page" ? tab.url : tab.href)),
+      ),
+    ).toEqual([["/settings/", PRICING]]);
   });
 
   it("keeps its name standing for its draft, for the chat's name to take over", () => {

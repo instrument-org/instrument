@@ -1,5 +1,10 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { emptyTabsModel, forgetClosed } from "@/shared/tabs-model";
+import {
+  emptyTabsModel,
+  forgetClosed,
+  withGroupCameBack,
+} from "@/shared/tabs-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { unlistedTabGroups, WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
@@ -478,6 +483,13 @@ export class Windows {
             reopening.tabs.map((each) => ({ ...each, group })),
             reopening.ups,
           );
+          const [closedTab] = closedTabsOf(entry);
+          if (closedTab) {
+            win.closed = withGroupCameBack(win.closed, {
+              from: closedTab.group,
+              to: group,
+            });
+          }
           this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
         }
         if (!win.list.includes(group)) {

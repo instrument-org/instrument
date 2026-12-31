@@ -224,6 +224,13 @@ export function useReopenClosed({
           : { place: reopening.place }
         : { place: { after: leaving }, replace: true }),
     });
+    const [closedTab] = closedTabsOf(entry);
+    if (closedTab) {
+      store.set(
+        appTabsAtom,
+        appTabCommand("groupCameBack", { from: closedTab.group, to: made }),
+      );
+    }
     if (behind) {
       // A group made out of sight is listed by no window until placed.
       groups.place(made, reopening.place ?? {});

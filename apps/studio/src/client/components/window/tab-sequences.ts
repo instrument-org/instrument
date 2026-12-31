@@ -1,5 +1,10 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { emptyTabsModel, forgetClosed } from "@/shared/tabs-model";
+import {
+  emptyTabsModel,
+  forgetClosed,
+  withGroupCameBack,
+} from "@/shared/tabs-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import fc from "fast-check";
@@ -1175,6 +1180,13 @@ export class Window {
         reopening.tabs.map((each) => ({ ...each, group })),
         reopening.ups,
       );
+      const [closedTab] = closedTabsOf(entry);
+      if (closedTab) {
+        this.closed = withGroupCameBack(this.closed, {
+          from: closedTab.group,
+          to: group,
+        });
+      }
       // The save that follows puts a restored group's sides right.
       this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
     }

@@ -1,6 +1,10 @@
 import { type SideWidth } from "@/shared/window/side-widths";
 import { type WindowTab } from "@/shared/window/window-tab";
-import { MAX_RECENTLY_CLOSED } from "@/shared/window/closed-entry";
+import {
+  closedGroupTabOf,
+  closedTabGroupOf,
+  MAX_RECENTLY_CLOSED,
+} from "@/shared/window/closed-entry";
 import {
   neighborAt,
   type Tab,
@@ -242,6 +246,39 @@ export function forgetClosed(model: TabsModel, { id }: { id: TabId }) {
   return {
     ...model,
     recentlyClosed: model.recentlyClosed.filter((each) => each.id !== id),
+  };
+}
+
+/**
+ * The closed list after a tab group on it came back, under the new id a group
+ * comes back with (`to`): what closed in the group before it goes back into
+ * it, and what closed beside it is listed beside it.
+ */
+export function withGroupCameBack(
+  model: TabsModel,
+  { from, to }: { from: string; to: string },
+): TabsModel {
+  const follow = <T extends { group: string }>(tab: T): T =>
+    tab.group === from ? { ...tab, group: to } : tab;
+  return {
+    ...model,
+    recentlyClosed: model.recentlyClosed.map((entry) => {
+      const tab = closedGroupTabOf(entry);
+      const tabs = closedTabGroupOf(entry);
+      const place = entry.sidebarPlace;
+      return {
+        ...entry,
+        ...(tab && { groupTab: follow(tab) }),
+        ...(tabs && { groupTabs: tabs.map(follow) }),
+        ...(place && {
+          sidebarPlace: {
+            ...place,
+            ...(place.after === from && { after: to }),
+            ...(place.before === from && { before: to }),
+          },
+        }),
+      };
+    }),
   };
 }
 

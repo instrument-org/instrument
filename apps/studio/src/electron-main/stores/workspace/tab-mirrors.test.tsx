@@ -1551,6 +1551,12 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
         reopening.tabs.map((each) => ({ ...each, group })),
         reopening.ups,
       );
+      const [closedTab] = closedTabsOf(entry);
+      if (closedTab) {
+        page.appTabsChange(
+          appTabCommand("groupCameBack", { from: closedTab.group, to: group }),
+        );
+      }
     }
   }
 

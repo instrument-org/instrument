@@ -123,6 +123,21 @@ describe("buildFoldersText", () => {
     );
   });
 
+  it("names the drives that ask first, apart from the folders reached", () => {
+    const text = buildFoldersText({
+      drivesThatAsk: [
+        { name: "Jobs (\\\\server) (Z:)", path: "Z:\\" },
+        { path: "H:\\" },
+      ],
+      folders: [{ path: "/Users/sam" }],
+      intro: INTRO,
+    });
+
+    expect(listOf(text)).toHaveLength(1);
+    expect(text).toContain("other drives need the person's yes");
+    expect(text).toContain('("Jobs (\\\\\\\\server) (Z:)")');
+  });
+
   it("marks a folder that is no longer on disk", () => {
     const text = buildFoldersText({
       folders: [

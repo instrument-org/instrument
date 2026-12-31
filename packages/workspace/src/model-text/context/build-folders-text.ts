@@ -22,9 +22,16 @@ import { shellPath } from "../../lib/workspace-fs-layout";
  * life of a session, and the permission rules answer that when it tries.
  */
 export function buildFoldersText({
+  drivesThatAsk = [],
   folders,
   intro,
 }: {
+  /**
+   * The computer's drives the chat may ask for and does not reach, each by
+   * its root and what File Explorer calls it. A shell that starts from the
+   * folders above has no way to find them.
+   */
+  drivesThatAsk?: { name?: string | undefined; path: string }[];
   folders: {
     /** Reached, but no longer on disk when the list was built. */
     missing?: boolean;
@@ -51,9 +58,22 @@ export function buildFoldersText({
     })
     .join("\n");
 
+  const drives = drivesThatAsk
+    .map(({ name, path }) =>
+      name === undefined
+        ? `\`${shellPath(path)}\``
+        : `\`${shellPath(path)}\` (${JSON.stringify(name)})`,
+    )
+    .join(", ");
+
   // Lines, not a `- ` list: the folder list above already is one, and a second
   // list under it reads as more folders.
   const rules = [
+    ...(drives
+      ? [
+          `This computer's other drives need the person's yes: ${drives}. When what they want could be on one, ask for that drive with \`${TOOL_NAMES.askPermission}\`.`,
+        ]
+      : []),
     `Call a folder by its quoted name when you write to the user. The path is its address, not its name.`,
     `Read, list, and search by path with \`${TOOL_NAMES.readFile}\` or bash. On a large folder use \`rg\`, narrowed to a glob or a subdirectory: \`rg --files -g '<glob>'\` lists and \`rg -l\` searches a whole home folder in seconds, where \`find\` stops part way with a traversal limit and returns nothing.`,
     `These are the user's real files: every change is immediate and a deleted file can't be brought back, so prefer moving and renaming over deleting.`,

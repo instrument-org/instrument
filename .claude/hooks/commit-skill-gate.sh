@@ -37,9 +37,14 @@ print(subprocess.run(["git", "-C", folder, "rev-parse", "--path-format=absolute"
 
 transcript=$(field transcript_path)
 [[ -n "$transcript" ]] || exit 0
-# A subagent's own calls are in its own transcript beside the session's.
+# A subagent's own calls are in its own transcript beside the session's, a
+# workflow's subagents one folder further down.
 agent=$(field agent_id)
-[[ -n "$agent" ]] && transcript="${transcript%.jsonl}/subagents/agent-$agent.jsonl"
+if [[ -n "$agent" ]]; then
+  for transcript in "${transcript%.jsonl}"/subagents/{,workflows/*/}agent-"$agent".jsonl; do
+    [[ -f "$transcript" ]] && break
+  done
+fi
 [[ -f "$transcript" ]] || exit 0
 # This refusal hands over the skill itself, so the refusal counts as loading it.
 marker='The instrument-commit-message skill follows'

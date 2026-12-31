@@ -4,10 +4,13 @@
 // files it edited (scripts/turn-end.ts), a landing about the files it changes
 // (scripts/land-checks.sh), and CI about all (check:react-compiler).
 //
-//   node scripts/react-compiler-skips.ts [file under src/client, or a path to it]...
+//   node scripts/react-compiler-skips.ts <file>...
 //   node scripts/react-compiler-skips.ts --all
 //
-// Prints one line a difference and exits 1 when there is any.
+// A file is named from src/client, the working directory, apps/studio or the
+// repo root. Prints one line a difference and exits 1 when there is any. How
+// many files it compiled, and the names it found no file for, which a list of
+// changed files has when one was deleted, go to stderr.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -55,7 +58,11 @@ const CLIENT = path.join(import.meta.dirname, "../src/client");
 const require = createRequire(import.meta.url);
 
 type CompilerEvent = {
-  detail?: { category?: string; options?: { category?: string } };
+  detail?: {
+    category?: string;
+    primaryLocation?: () => symbol | { start: { line: number } } | null;
+    reason?: string;
+  };
   fnLoc?: { start?: { index?: number } } | null;
   kind: string;
   /** On `CompileSuccess`: the scopes worked out and then let go. */
@@ -73,6 +80,13 @@ type Babel = {
 // `@babel/core` ships no types; this is the one function called here.
 const babel = require("@babel/core") as Babel;
 const compiler = require.resolve("babel-plugin-react-compiler");
+
+/** What to do about a skip, where the compiler's own reason leaves it open. */
+const HINTS: Record<string, string> = {
+  Suppression:
+    " Take out the comment that disables the hooks rule; useEffectEvent is often what it stood in for.",
+  Todo: " The compiler has no support for that syntax yet: write it another way, or move it to a plain function outside this one.",
+};
 
 /** Whether a path under src/client is one the compiler runs over. */
 const isCompiled = (file: string) =>
@@ -136,7 +150,7 @@ function compilerReport(file: string) {
       ],
     ],
   });
-  const skipped = new Map<string, string>();
+  const skipped = new Map<string, { category: string; reasons: string[] }>();
   const pruned = new Map<string, number>();
   for (const event of events) {
     const start = event.fnLoc?.start?.index;
@@ -149,9 +163,18 @@ function compilerReport(file: string) {
     if (event.kind !== "CompileError") {
       continue;
     }
-    const category =
-      event.detail?.options?.category ?? event.detail?.category ?? "Unknown";
-    skipped.set(key, category);
+    const location = event.detail?.primaryLocation?.();
+    const line =
+      location && typeof location === "object"
+        ? `line ${location.start.line.toString()}: `
+        : "";
+    skipped.set(key, {
+      category: event.detail?.category ?? "Unknown",
+      reasons: [
+        ...(skipped.get(key)?.reasons ?? []),
+        `${line}${event.detail?.reason?.replace(/\.$/, "") ?? "no reason given"}`,
+      ],
+    });
   }
   return { pruned, skipped };
 }
@@ -182,7 +205,7 @@ function skipDifferences(files: string[]) {
     morePruned: prunedNow((now, recorded) => now > recorded),
     newlySkipped: [...skipped]
       .filter(([key]) => !(key in SKIPPED))
-      .map(([key, category]) => `${key} (${category})`),
+      .map(([key, skip]) => ({ key, ...skip })),
     nowCompiled: Object.keys(SKIPPED).filter(
       (key) =>
         files.includes(key.slice(0, key.indexOf("#"))) && !skipped.has(key),
@@ -197,6 +220,19 @@ const staleKeys = () =>
     return !isCompiled(file) || !fs.existsSync(path.join(CLIENT, file));
   });
 
+/** The file an argument names, from src/client, or undefined when there is none. */
+function clientPath(asked: string) {
+  const found = [
+    CLIENT,
+    process.cwd(),
+    path.join(import.meta.dirname, ".."),
+    path.join(import.meta.dirname, "../../.."),
+  ]
+    .map((folder) => path.resolve(folder, asked))
+    .find((file) => fs.existsSync(file));
+  return found && path.relative(CLIENT, found).split(path.sep).join("/");
+}
+
 if (import.meta.main) {
   const asked = process.argv.slice(2);
   const files = (
@@ -206,22 +242,19 @@ if (import.meta.main) {
           .map((file) => file.split(path.sep).join("/"))
       : asked
   )
-    .map((file) =>
-      path.isAbsolute(file)
-        ? path.relative(CLIENT, file).split(path.sep).join("/")
-        : file,
-    )
-    .filter(
-      (file) =>
-        !file.startsWith("..") &&
-        isCompiled(file) &&
-        fs.existsSync(path.join(CLIENT, file)),
-    );
+    .flatMap((name) => {
+      const file = clientPath(name);
+      if (file === undefined) {
+        console.error(`${name}: no such file, so not checked.`);
+      }
+      return file ?? [];
+    })
+    .filter((file) => !file.startsWith("..") && isCompiled(file));
   const { fewerPruned, missingPruned, morePruned, newlySkipped, nowCompiled } =
     skipDifferences(files);
-  for (const skip of newlySkipped) {
+  for (const { category, key, reasons } of newlySkipped) {
     console.log(
-      `${skip}: the React Compiler skips this, so it memoizes nothing. Fix what the category names (a disable of a hooks rule is Suppression; reach for useEffectEvent).`,
+      `${key} (${category}): the React Compiler skips this, so it memoizes nothing. ${reasons.join("; ")}.${HINTS[category] ?? ""}`,
     );
   }
   for (const key of nowCompiled) {
@@ -250,6 +283,7 @@ if (import.meta.main) {
       `${key}: the React Compiler compiles no such function; move or remove its entry in PRUNED in apps/studio/scripts/react-compiler-skips.ts.`,
     );
   }
+  console.error(`Files under src/client compiled: ${files.length.toString()}.`);
   process.exitCode =
     newlySkipped.length +
       nowCompiled.length +

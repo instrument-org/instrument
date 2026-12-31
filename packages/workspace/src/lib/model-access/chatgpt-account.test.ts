@@ -267,6 +267,65 @@ describe("ChatGPT account refresh", () => {
     expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
   });
 
+  it.each([
+    {
+      ends: "keeps an account whose refused token a refresh replaces",
+      refresh: () =>
+        json({
+          access_token: "access-2",
+          expires_in: 3600,
+          refresh_token: "refresh-2",
+        }),
+      refused: ["access-1"],
+      state: "signed-in",
+    },
+    {
+      ends: "keeps an account whose refresh fails",
+      refresh: () => json({}, 503),
+      refused: ["access-1"],
+      state: "signed-in",
+    },
+    {
+      ends: "signs out of an account whose new token is refused too",
+      refresh: () =>
+        json({
+          access_token: "access-2",
+          expires_in: 3600,
+          refresh_token: "refresh-2",
+        }),
+      refused: ["access-1", "access-2"],
+      state: "signed-out",
+    },
+    {
+      ends: "signs out of an account whose session ended",
+      refresh: () => json({ error: "invalid_grant" }, 400),
+      refused: ["access-1"],
+      state: "signed-out",
+    },
+  ])(
+    "$ends when a check finds its token refused",
+    async ({ refresh, refused, state }) => {
+      seedAccount({ expiresAt: Date.now() + 3_600_000 });
+      tokenResponse.resolve(refresh());
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init?: RequestInit) => {
+          if (url === TOKEN_URL) {
+            return tokenResponse.promise;
+          }
+          const token = new Headers(init?.headers)
+            .get("authorization")
+            ?.slice("Bearer ".length);
+          return Promise.resolve(
+            json({}, refused.includes(token ?? "") ? 401 : 200),
+          );
+        }),
+      );
+      await plan.verifyAccounts();
+      expect(plan.chatGPTAccountsStatus().accounts[0]?.state).toBe(state);
+    },
+  );
+
   it("waits on nothing for a config that is not a ChatGPT account", async () => {
     seedAccount({ expiresAt: Date.now() - 1000 });
     // The token endpoint never answers, so waiting on the account would hang.

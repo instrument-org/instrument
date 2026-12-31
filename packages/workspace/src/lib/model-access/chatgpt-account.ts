@@ -285,20 +285,30 @@ async function verifyAccount(id: string): Promise<void> {
     }
   }
   try {
-    const response = await fetch(`${currentSetup().resource}/models`, {
-      headers: { Authorization: `Bearer ${registration.accessToken}` },
-    });
-    if (response.status === 401) {
+    if (!(await isRefused(registration.accessToken))) {
+      return;
+    }
+    // A token can be refused while the refresh token still holds the session,
+    // so only the token a refresh brings back answers for it. A session the
+    // refresh found ended is signed out by its grant.
+    const wasReplaced = await replaceRefusedToken(id, registration.accessToken);
+    const accessToken = registrationById(id)?.accessToken;
+    if (wasReplaced && accessToken && (await isRefused(accessToken))) {
       log.warn("ChatGPT refused a session; signing in again is required");
-      grantOf(id).send({
-        accessToken: registration.accessToken,
-        type: "sessionRefused",
-      });
+      grantOf(id).send({ accessToken, type: "sessionRefused" });
     }
   } catch (error) {
     // Offline says nothing about the session.
     log.warn("Couldn't check the ChatGPT session", error);
   }
+}
+
+/** Whether the API answers a token with a 401. */
+async function isRefused(accessToken: string): Promise<boolean> {
+  const { status } = await fetch(`${currentSetup().resource}/models`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return status === 401;
 }
 
 /**

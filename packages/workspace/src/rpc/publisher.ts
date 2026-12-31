@@ -249,6 +249,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * deleted. Carries no payload because every listener re-reads the list.
    */
   "skill.changed": null;
+  /** A chat's working files went to the Trash from Settings › Storage. */
+  "workingFiles.trashed": { chatId: ChatId };
   /**
    * A project's folder or record changed on disk, by the app or anyone else
    * (`changesTo`). Carries no payload because every listener re-reads the list.

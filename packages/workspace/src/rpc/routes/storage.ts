@@ -21,6 +21,7 @@ import {
 } from "../../lib/working-files";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
+import { publisher } from "../publisher";
 import { workspacePlaces } from "../../lib/workspace-places";
 
 const InvalidFolderSchema = z.object({
@@ -106,13 +107,24 @@ const listWorkingFilesRoute = base
   );
 
 /**
+ * Each chat whose work folder goes to the Trash, as it does, for a list in
+ * another window to leave it out without every folder being sized again.
+ */
+const workingFilesTrashedRoute = base
+  .output(eventIterator(z.object({ chatId: ChatIdSchema })))
+  .handler(async function* ({ signal }) {
+    yield* publisher.subscribe("workingFiles.trashed", { signal });
+  });
+
+/**
  * Moves a chat's work folder to the Trash, leaving the chat. Answers what
- * `putBack` takes, or null when it can't come back from there.
+ * `putBack` takes, or null when it can't come back from there, and whether
+ * there were files to move.
  */
 const trashWorkingFilesRoute = base
   .errors({ CHAT_WORKING: {} })
   .input(z.object({ chatId: ChatIdSchema }))
-  .output(z.object({ putBack: z.string().nullable() }))
+  .output(z.object({ moved: z.boolean(), putBack: z.string().nullable() }))
   .handler(async ({ context, errors, input }) => {
     const result = await trashWorkingFiles({
       chatId: input.chatId,
@@ -265,6 +277,7 @@ export const storage = {
     remove: removeOfficeInstall,
   },
   workingFiles: {
+    events: { trashed: workingFilesTrashedRoute },
     list: listWorkingFilesRoute,
     putBack: putBackWorkingFilesRoute,
     trash: trashWorkingFilesRoute,

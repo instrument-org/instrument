@@ -1,10 +1,11 @@
-import { errAsync, ResultAsync } from "neverthrow";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { lstatSync, readdirSync, renameSync, rmdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parallel } from "radashi";
 
 import { type Workspace } from "./workspace";
+import { publisher } from "../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { absolutePathJoin } from "./absolute-path-join";
@@ -35,6 +36,12 @@ const TRASHING_DIR = ".trashing";
 
 /** The chats whose work folder is on its way to the Trash or back, which a listing leaves where they are. */
 const moving = new Set<string>();
+
+/** The moves to the Trash under way, by chat. */
+const trashing = new Map<
+  ChatId,
+  ResultAsync<TrashedWorkingFiles, TypedError.Type>
+>();
 
 /** One chat's work folder on this computer: its chat, and the bytes of the files in it but its versions. */
 export interface WorkingFiles {
@@ -100,11 +107,20 @@ export async function listWorkingFiles(
     .toSorted((a, b) => b.bytes - a.bytes);
 }
 
+/** What a move to the Trash did. */
+interface TrashedWorkingFiles {
+  /** False where the files were gone already, as another window's move leaves them. */
+  moved: boolean;
+  /** The Trash's id for `putBackWorkingFiles`, or null where nothing can come back. */
+  putBack: null | string;
+}
+
 /**
  * Moves a chat's work folder to the Trash, leaving the chat and the versions
  * it kept of files it changed, which the chat restores them from. Refused while anything of the
- * chat's is at work, as `reapWorkDir` is. Answers the Trash's id for
- * `putBackWorkingFiles`, or null when it can't come back from there.
+ * chat's is at work, as `reapWorkDir` is. With no files there but versions,
+ * there is nothing to move, which is no failure; asked while another move of
+ * the same folder is under way, that is so only once that one has worked.
  *
  * The folder is first renamed aside, synchronously from the check, so no
  * command of the chat's starts in it on its way out; a package folder is
@@ -119,18 +135,26 @@ export function trashWorkingFiles({
   chatId: ChatId;
   trash: WorkspaceTrash;
   workspace: Workspace;
-}): ResultAsync<{ putBack: null | string }, TypedError.Type> {
+}): ResultAsync<TrashedWorkingFiles, TypedError.Type> {
   if (resolveChat(chatId) === undefined) {
     return errAsync(
       new TypedError.NotFound("That chat is not there any more."),
     );
   }
-  return new ResultAsync(
+  const underWay = trashing.get(chatId);
+  if (underWay) {
+    return underWay.map(() => ({ moved: false, putBack: null }));
+  }
+  const move = new ResultAsync(
     withOwnWatchesClosed(
       workDir(chatId),
       async () => await setAsideAndTrash({ chatId, trash, workspace }),
-    ),
+    ).finally(() => {
+      trashing.delete(chatId);
+    }),
   );
+  trashing.set(chatId, move);
+  return move;
 }
 
 /** `trashWorkingFiles`, once nothing of the app's own is open in the folder. */
@@ -142,7 +166,7 @@ function setAsideAndTrash({
   chatId: ChatId;
   trash: WorkspaceTrash;
   workspace: Workspace;
-}): ResultAsync<{ putBack: null | string }, TypedError.Type> {
+}): ResultAsync<TrashedWorkingFiles, TypedError.Type> {
   if (chatAtWork(chatId, workspace)) {
     return errAsync(
       new TypedError.Conflict(
@@ -153,7 +177,9 @@ function setAsideAndTrash({
   const work = workDir(chatId);
   let aside: AbsolutePath;
   try {
-    ownWorkFolder(work);
+    if (!hasFiles(work)) {
+      return okAsync({ moved: false, putBack: null });
+    }
     aside = asideOf(chatId);
     ownWorkFolder(path.dirname(aside), { make: true });
     renameSync(work, aside);
@@ -181,7 +207,8 @@ function setAsideAndTrash({
       try {
         const putBack = await toTrash(trash, aside);
         removeHolder(aside);
-        return { putBack };
+        publisher.publish("workingFiles.trashed", { chatId });
+        return { moved: true, putBack };
       } catch (error) {
         // Back where it was, unless a command made the folder again meanwhile.
         try {
@@ -254,6 +281,16 @@ export async function putBackWorkingFiles({
 /** Whether anything is at `file`, a link included. */
 function isThere(file: string): boolean {
   return lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+}
+
+/** Whether a work folder has anything but the chat's versions in it. Throws where it is reached through a link. */
+function hasFiles(work: string): boolean {
+  if (!isThere(work)) {
+    return false;
+  }
+  ownWorkFolder(work);
+  // oxlint-disable-next-line studio/no-sync-content-read -- a work folder is on local disk, and nothing may start in it before it is renamed
+  return readdirSync(work).some((name) => !VERSIONS_FOLDERS.includes(name));
 }
 
 /** Moves the versions a chat kept from one folder to another that has none, by renames. */

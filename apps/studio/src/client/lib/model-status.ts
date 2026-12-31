@@ -14,6 +14,7 @@ import {
   type ListFailure,
   listFailureWords,
 } from "@/client/lib/list-failure-words";
+import { type SignInAccount } from "@/client/lib/sign-in-accounts";
 import { type RPCOutput } from "@/client/rpc/client";
 import {
   isSignInAccountType,
@@ -72,6 +73,11 @@ export type ModelStatus =
       fixIsSameModel?: boolean;
       kind: "gone";
       name: string;
+      /**
+       * It was chosen through one of several accounts of a subscription, with
+       * its label where this computer still has the account.
+       */
+      oneOfSeveral?: { label?: string; type: SignInAccountType };
       /** The provider it was chosen through, when that can still be named. */
       provider?: string;
       /** It was chosen through Instrument, which the person logs in to. */
@@ -167,6 +173,7 @@ export function reachModel(
 }
 
 export function readModelStatus({
+  accounts = [],
   connections,
   disabled,
   dismissedOffers,
@@ -179,6 +186,8 @@ export function readModelStatus({
   routes,
   signedOut,
 }: {
+  /** The accounts this computer has, so a problem with one says which. */
+  accounts?: readonly SignInAccount[];
   /** This computer's connections and routes, from the list, for `reachModel`. */
   connections?: readonly (ModelConnection & {
     isLoading?: boolean;
@@ -297,6 +306,14 @@ export function readModelStatus({
       account !== undefined &&
       source !== null &&
       (signedOut?.has(source.providerConfigId) ?? false);
+    const type =
+      source && !stillListed && isSignInAccountType(source.provider)
+        ? source.provider
+        : undefined;
+    const ofType = accounts.filter((each) => each.type === type);
+    const label = ofType.find(
+      ({ id }) => id === source?.providerConfigId,
+    )?.label;
     const provider =
       stillListed?.providerName.trim() ??
       (source && source.provider !== "openai-compatible"
@@ -313,6 +330,10 @@ export function readModelStatus({
             ? "signed-out"
             : "disconnected",
       ...(account && { account }),
+      ...(type &&
+        ofType.some(({ id }) => id !== source?.providerConfigId) && {
+          oneOfSeveral: { type, ...(label && { label }) },
+        }),
       ...(accountSignedOut && { accountId: source.providerConfigId }),
       ...(source && {
         source: { id: source.providerConfigId, provider: source.provider },
@@ -462,6 +483,8 @@ export type ModelAction =
 
 /** How a status reads wherever it is shown: one sentence, the ways forward, and whether it can be set aside. */
 export interface ModelNotice {
+  /** Which account it is about, where there are several of its subscription; said on a line of its own. */
+  account?: string;
   action?: ModelAction;
   /** Only an offer: a problem cannot be dismissed, only fixed. */
   dismissible: boolean;
@@ -510,6 +533,9 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
     }
     case "gone": {
       return {
+        ...(status.oneOfSeveral?.label && {
+          account: status.oneOfSeveral.label,
+        }),
         ...goneActions(status),
         dismissible: false,
         text: goneText(status),
@@ -606,14 +632,22 @@ function goneActions(
     : status.isOurs
       ? APP_NAME
       : (status.provider ?? status.name);
-  const connection = status.source && { ...status.source, name };
+  const connection = status.source && {
+    ...status.source,
+    name: status.oneOfSeveral?.label ?? name,
+  };
   if (status.account) {
     return {
       action: {
         account: status.account,
         accountId: status.accountId,
         kind: "sign-in",
-        label: status.reason === "signed-out" ? "Sign in" : `Connect ${name}`,
+        label:
+          status.reason === "signed-out"
+            ? "Sign in"
+            : status.oneOfSeveral
+              ? "Connect"
+              : `Connect ${name}`,
       },
       connection,
       secondary: move,
@@ -624,7 +658,10 @@ function goneActions(
       action: {
         id: status.disabledId,
         kind: "enable",
-        label: status.provider ? `Enable ${status.provider}` : "Enable",
+        label:
+          status.provider && !status.oneOfSeveral
+            ? `Enable ${status.provider}`
+            : "Enable",
       },
       connection,
       secondary: move,
@@ -682,16 +719,21 @@ function switchOrChoose({
  * What happened to a model that is gone, as far as the list can say: its
  * connection went away, or the connection stopped offering it. Said with the
  * provider's name where there is one, since that is what the user changed or
- * what changed under them.
+ * what changed under them. One of several accounts is said to be that one
+ * alone, since the others may well have the model.
  */
 function goneText({
   account,
   name,
+  oneOfSeveral,
   provider,
   reason,
 }: Extract<ModelStatus, { kind: "gone" }>) {
   if (account && reason === "signed-out") {
     return `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[account]}`;
+  }
+  if (oneOfSeveral) {
+    return `This ${SIGN_IN_ACCOUNT_NAMES[oneOfSeveral.type]} account ${reason === "off" ? "is turned off" : "isn’t connected anymore"}`;
   }
   if (reason === "off") {
     return provider

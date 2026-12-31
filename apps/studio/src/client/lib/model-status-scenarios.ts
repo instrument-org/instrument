@@ -35,6 +35,7 @@ const model = ({
   name,
   provider = "anthropic" as const,
   providerId,
+  providerName = providerDisplayNames[provider],
   replacedBy,
   restricted,
 }: {
@@ -44,6 +45,7 @@ const model = ({
   name: string;
   provider?: "anthropic" | "claude-account" | "instrument" | "openrouter";
   providerId?: string;
+  providerName?: string;
   replacedBy?: string;
   restricted?: string;
 }) => {
@@ -58,7 +60,7 @@ const model = ({
     name,
     params,
     providerId: providerId ?? `${author}/${canonicalId}`,
-    providerName: providerDisplayNames[provider],
+    providerName,
     tags: [],
     ...(replacedBy && { replacedBy }),
     ...(restricted && {
@@ -163,12 +165,13 @@ const claudeAccountURI = model({
   provider: "claude-account",
 }).uri;
 
-/** The same model on a second Claude account, the work one. */
+/** The same model on a second Claude account, the work one, named by its label as each of several is. */
 const opusAtWork = model({
   canonicalId: "claude-opus-4.5",
   config: "claude-account-work",
   name: "Claude Opus 4.5",
   provider: "claude-account",
+  providerName: "sam@harborline.example",
 });
 
 // This computer with only the work Claude account usable.
@@ -178,6 +181,17 @@ const workAccountHere = [
     type: "claude-account" as const,
   },
 ];
+
+const homeAccount = {
+  id: "claude-account",
+  label: "sam@finchmail.example",
+  type: "claude-account" as const,
+};
+const workAccount = {
+  id: "claude-account-work",
+  label: "sam@harborline.example",
+  type: "claude-account" as const,
+};
 
 export const modelStatusScenarios = {
   loading: { dismissedOffers: none, isLoading: true, models: listed },
@@ -228,7 +242,16 @@ export const modelStatusScenarios = {
     providerNames: new Map([["claude-account", "Claude account"]]),
     signedOut: new Set(["claude-account"]),
   },
+  "Claude account turned off": {
+    accounts: [homeAccount],
+    disabled: new Set(["claude-account"]),
+    dismissedOffers: none,
+    models: listed,
+    modelURI: claudeAccountURI,
+    providerNames: new Map([["claude-account", "Claude"]]),
+  },
   "Claude account turned off, another Claude account lists the model": {
+    accounts: [homeAccount, workAccount],
     connections: workAccountHere,
     disabled: new Set(["claude-account"]),
     dismissedOffers: none,
@@ -237,6 +260,7 @@ export const modelStatusScenarios = {
     providerNames: new Map([["claude-account", "Claude"]]),
   },
   "Claude account signed out, another Claude account lists the model": {
+    accounts: [homeAccount, workAccount],
     connections: workAccountHere,
     dismissedOffers: none,
     models: [...listed, opusAtWork],
@@ -250,6 +274,15 @@ export const modelStatusScenarios = {
     modelURI: claudeAccountURI,
     providerNames: new Map([["claude-account", "Claude"]]),
   },
+  "Claude account disconnected, another Claude account doesn’t list the model":
+    {
+      accounts: [workAccount],
+      connections: workAccountHere,
+      dismissedOffers: none,
+      models: listed,
+      modelURI: claudeAccountURI,
+      providerNames: new Map([["claude-account", "Claude"]]),
+    },
   "Claude account disconnected, nothing else listed": {
     dismissedOffers: none,
     models: [],

@@ -73,6 +73,16 @@ describe("unfinishedRunWords", () => {
       { isSignedIn: true },
     ],
     [
+      "Didn’t run Monday at 9:00 AM. You’re signed out of ChatGPT · sam@finchmail.example",
+      {
+        ...once(9, 7),
+        provider: chatgpt,
+        reason: "refused",
+        refusal: "sign-in",
+      },
+      { account: "sam@finchmail.example" },
+    ],
+    [
       "Didn’t run Monday at 9:00 AM. The API key didn’t work.",
       {
         ...once(9, 7),

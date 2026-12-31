@@ -11,6 +11,7 @@ What shows over the reply box when the chat's model can't be used. A problem kee
 - Signed out of a subscription: **You’re signed out of <provider>** [Sign in, Switch to <another model>]
 - Signed out of Instrument, on its models: **Instrument isn’t connected anymore, so <model> isn’t available** [Sign in to Instrument, Choose a model]
 - Provider turned off in Settings: **<provider> is turned off, so <model> isn’t available** [Enable <provider>, Switch to <another provider>]
+- One of several accounts of a subscription turned off in Settings: **This <provider> account is turned off** <account> [Enable, Switch to <another account>]
 - Provider removed: **<provider> isn’t connected anymore, so <model> isn’t available** [Switch to <another provider>, Add a provider]
 - Model no longer offered: **<provider> doesn’t offer <model> anymore** [Switch to <another model>]
 - Model not on the Instrument plan: **<model> is unavailable. <the reason>** [See plans, Switch to <another model>]

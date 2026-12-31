@@ -364,6 +364,10 @@ const MODEL_NOTICES = [
     "Provider turned off in Settings",
     "provider turned off, same model elsewhere",
   ],
+  [
+    "One of several accounts of a subscription turned off in Settings",
+    "Claude account turned off, another Claude account lists the model",
+  ],
   ["Provider removed", "provider removed, same model elsewhere"],
   ["Model no longer offered", "withdrawn, nothing continues it"],
   ["Model not on the Instrument plan", "restricted on Instrument, by the plan"],
@@ -405,7 +409,13 @@ function namesIn(status: ReturnType<typeof readModelStatus>) {
     case "gone": {
       names.push([status.name, "<model>"]);
       if (status.fixIsSameModel && fix) {
-        names.push([fix.providerName.trim(), "<another provider>"]);
+        names.push([
+          fix.providerName.trim(),
+          status.oneOfSeveral ? "<another account>" : "<another provider>",
+        ]);
+      }
+      if (status.oneOfSeveral?.label) {
+        names.push([status.oneOfSeveral.label, "<account>"]);
       }
       if (status.provider && !status.isOurs) {
         names.push([status.provider, "<provider>"]);
@@ -437,7 +447,7 @@ function replyBoxNotices() {
     const buttons = [notice.action, notice.secondary].flatMap(
       (action) => action?.label ?? [],
     );
-    let said = `**${notice.text}** [${buttons.join(", ")}]`;
+    let said = `**${notice.text}**${notice.account ? ` ${notice.account}` : ""} [${buttons.join(", ")}]`;
     for (const [name, placeholder] of namesIn(status)) {
       said = said.replaceAll(name, placeholder);
     }

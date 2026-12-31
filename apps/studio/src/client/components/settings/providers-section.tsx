@@ -1,3 +1,4 @@
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
 import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -159,6 +160,7 @@ function DefaultModelRow() {
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const disabled = new Set(disabledProviders);
+  const accounts = useSignInAccounts();
   const signedOut = new Set(signedOutAccounts.map((account) => account.id));
   // The default as a new chat reaches it, which its composer shows.
   const here = {
@@ -211,6 +213,7 @@ function DefaultModelRow() {
     },
   });
   const status = readModelStatus({
+    accounts,
     connections: modelsData?.connections,
     disabled,
     // The offers are the composer's to make.
@@ -244,6 +247,7 @@ function DefaultModelRow() {
               {problem.text}
             </span>
           )}
+          {problem?.account && <span className="block">{problem.account}</span>}
         </>
       }
       title="Default model"

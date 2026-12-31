@@ -66,6 +66,7 @@ export function ModelNoticeRow({
           : WarningIcon
       }
       iconClassName={isOffer ? "text-brand-700 dark:text-brand-300" : undefined}
+      line={notice.account}
       nudge={nudge}
       onDismiss={notice.dismissible ? onDismiss : undefined}
       title={notice.detail}

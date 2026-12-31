@@ -1,3 +1,4 @@
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
 import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { shownName } from "@instrument-org/shared";
 import {
@@ -796,6 +797,7 @@ export const PromptInput = ({
   // Counts the sends the notice refused, for the row to flash at each one.
   const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
+  const accounts = useSignInAccounts();
   const signedOut = new Set(signedOutAccounts?.map((account) => account.id));
   // The chosen model as this computer reaches it. The send still names the
   // URI as stored, and the main process routes it the same way.
@@ -815,6 +817,7 @@ export const PromptInput = ({
     onModelChange(uri, picked ? picked.choice : kept);
   };
   const modelStatus = readModelStatus({
+    accounts,
     connections: modelsData?.connections,
     disabled,
     dismissedOffers: dismissedOffersIn(dismissals),

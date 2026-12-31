@@ -46,6 +46,8 @@ import {
   requiresAutoModelRecovery,
 } from "../lib/parse-platform-api-error";
 import { readModelStatus } from "../lib/model-status";
+import { accountLabel, accountLine } from "../lib/sign-in-accounts";
+import { useSignInAccounts } from "../hooks/use-sign-in-accounts";
 import { feedbackReport } from "../lib/problem-reports";
 import { planAccountStop, planAccountStopLine } from "../lib/plan-account-stop";
 import { cn, osConventions } from "../lib/utils";
@@ -136,6 +138,7 @@ export function MessageError({
 }: MessageErrorProps) {
   const error = message.metadata.error;
   const { data: modelsData } = useModelList();
+  const accounts = useSignInAccounts();
   const [showDetails, setShowDetails] = useState(false);
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);
@@ -256,6 +259,11 @@ export function MessageError({
       provider,
       statusCode: error.kind === "api-call" ? error.statusCode : undefined,
     });
+  // Which of several accounts a sign-in to redo is for.
+  const signedOutOf =
+    classification === "auth"
+      ? accountLabel(accounts, failedConnectionId)
+      : undefined;
   const modelName = message.metadata.aiGatewayModel?.name.trim();
   const needsAutoRecovery =
     !!platformError && requiresAutoModelRecovery(message);
@@ -275,7 +283,9 @@ export function MessageError({
       (platformError.message || error.message))
     : ownFailure
       ? asSentence(error.message)
-      : detail;
+      : signedOutOf
+        ? accountLine(signedOutOf, detail)
+        : detail;
   // Unclassified, our sentence is only that something failed, so the
   // provider's own line is the one that says what; on a classified error ours
   // already says it better. A usage limit is the exception: one class covers a

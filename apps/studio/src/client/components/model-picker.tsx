@@ -913,6 +913,12 @@ function PickerPanel({
                 />
               ) : opened?.missing && !searching ? (
                 <MissingConnection
+                  // The account menu above names it where it shows.
+                  account={
+                    openedGroup && openedGroup.members.length > 1
+                      ? undefined
+                      : opened.missing.account
+                  }
                   notice={opened.missing}
                   onAction={onAction}
                 />
@@ -2413,14 +2419,17 @@ function ModelRow({
 
 /** What the composer's notice says and offers, in place of the models its connection would list. */
 function MissingConnection({
+  account,
   notice,
   onAction,
 }: {
+  /** The account the notice is about, where nothing above says which. */
+  account: string | undefined;
   notice: ModelNotice;
   onAction: (action: ModelAction) => void;
 }) {
   return (
-    <EmptyMessage text={notice.text}>
+    <EmptyMessage detail={account} text={notice.text}>
       {notice.action && (
         <Button
           onClick={() => {

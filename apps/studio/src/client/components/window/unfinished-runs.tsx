@@ -5,6 +5,8 @@ import { useLiveUser } from "@/client/hooks/use-live-user";
 import { useNow } from "@/client/hooks/use-now";
 import { useSignInAgain } from "@/client/hooks/use-sign-in-again";
 import { hasRunLeft } from "@/client/lib/schedule-times";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabel } from "@/client/lib/sign-in-accounts";
 import {
   runsOnce,
   unfinishedRunWords,
@@ -99,6 +101,7 @@ export function UnfinishedRuns({
 }) {
   const now = useNow(CLOCK_MS);
   const isSignedIn = useIsSignedIn();
+  const accounts = useSignInAccounts();
   const computerOf = useScheduleComputers(
     unfinished.map(({ schedule }) => schedule),
   );
@@ -130,6 +133,7 @@ export function UnfinishedRuns({
           (chosen.get(each.chat.id) ??
             (!isOnce && isWorthRunning(each, isSignedIn(each.run)))),
         reason: unfinishedRunWords(each.run, {
+          account: accountLabel(accounts, each.run.provider?.id),
           computer: computerOf(each.schedule)?.name,
           isOnce,
           isSignedIn: isSignedIn(each.run) === true,

@@ -1,5 +1,6 @@
 import { missedTitle, stoppedTitle } from "@/client/lib/schedule-times";
 import { isSignInAccountType, SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
+import { accountLine } from "@/client/lib/sign-in-accounts";
 import { daysAhead } from "@/shared/run-time-words";
 import { APP_NAME, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import {
@@ -30,14 +31,19 @@ export function runsOnce({ start, timeZone, ...rule }: Schedule["rule"]) {
   return nextRunTimes({ ...rule, start, timeZone }, before, 2).length === 1;
 }
 
-/** What a run is refused for with no one signed in, or with a key that doesn't work. */
-function signedOutWords(provider: UnfinishedRun["provider"]): string {
+/** What a run is refused for with no one signed in, or with a key that doesn't work; `account` is which of several was signed out. */
+function signedOutWords(
+  provider: UnfinishedRun["provider"],
+  account: string | undefined,
+): string {
   if (provider?.type === OUR_PROVIDER_CONFIG.type) {
     return `You’re signed out of ${APP_NAME}.`;
   }
-  return provider && isSignInAccountType(provider.type)
-    ? `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[provider.type]}.`
-    : "The API key didn’t work.";
+  if (provider && isSignInAccountType(provider.type)) {
+    const signedOut = `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[provider.type]}`;
+    return account ? accountLine(signedOut, account) : `${signedOut}.`;
+  }
+  return "The API key didn’t work.";
 }
 
 /**
@@ -52,11 +58,14 @@ export function unfinishedRunWords(
     "first" | "last" | "partway" | "provider" | "reason" | "refusal"
   >,
   {
+    account,
     computer,
     isOnce,
     isSignedIn,
     now,
   }: {
+    /** The label of the account it runs on, where there are several of its subscription. */
+    account?: string;
     /** The computer that runs the schedule, where the person has more than one. */
     computer?: string;
     /** Whether the schedule has a single run in all (`runsOnce`). */
@@ -87,7 +96,9 @@ export function unfinishedRunWords(
     case "refused": {
       const what = run.partway ? stopped : missed;
       if (run.refusal === "sign-in") {
-        return isSignedIn ? what : `${what}. ${signedOutWords(run.provider)}`;
+        return isSignedIn
+          ? what
+          : `${what}. ${signedOutWords(run.provider, account)}`;
       }
       return run.refusal ? `${what}. ${REFUSAL_LINES[run.refusal]}` : what;
     }

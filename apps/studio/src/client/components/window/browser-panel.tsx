@@ -49,6 +49,10 @@ import {
 import { useBrowserFind } from "@/client/hooks/use-browser-find";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useBrowserSlot } from "@/client/hooks/use-browser-slot";
+import {
+  FOLLOWS_SLIDE,
+  WIDEST_THROUGH_SLIDE,
+} from "@/client/lib/page-width-hold";
 import { useIsGuestCovered } from "@/client/hooks/use-guest-covered";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
@@ -1112,7 +1116,11 @@ export function BrowserPanel({
         />
       )}
       {active ? (
-        <div className="relative flex-1" ref={slotRef}>
+        <div
+          className="relative flex-1"
+          ref={slotRef}
+          {...{ [FOLLOWS_SLIDE]: "start", [WIDEST_THROUGH_SLIDE]: "" }}
+        >
           <BrowserFindCard
             closeFind={find.closeFind}
             findInputRef={find.findInputRef}

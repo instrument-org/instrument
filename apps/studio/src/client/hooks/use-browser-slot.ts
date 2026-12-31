@@ -65,6 +65,13 @@ export function guestClipOf(slot: Element): ClipBox | undefined {
 /** Each slot showing its page: measured wherever it is now, or followed afresh from there. */
 const shownSlots = new Set<{ follow: () => void; measure: () => void }>();
 
+/** Places every page over its slot where that has moved since it was last placed. */
+export function measureSlots() {
+  for (const { measure } of shownSlots) {
+    measure();
+  }
+}
+
 /** Places every page over its slot now, after a slot jumped where the observers it follows may miss it. */
 export function placeSlotsAgain() {
   for (const { follow } of shownSlots) {
@@ -78,19 +85,14 @@ export function placeSlotsAgain() {
  * which leaves a page trailing a card that glides.
  */
 export function followSlotsThrough(animation: Animation) {
-  const placeAll = () => {
-    for (const { measure } of shownSlots) {
-      measure();
-    }
-  };
   let frame = 0;
   const follow = () => {
     frame = requestAnimationFrame(follow);
-    placeAll();
+    measureSlots();
   };
   const stop = () => {
     cancelAnimationFrame(frame);
-    placeAll();
+    measureSlots();
   };
   animation.addEventListener("finish", stop, { once: true });
   animation.addEventListener("cancel", stop, { once: true });

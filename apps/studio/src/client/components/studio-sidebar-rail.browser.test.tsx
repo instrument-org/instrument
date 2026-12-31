@@ -1,5 +1,9 @@
 import { StudioSidebarRail } from "@/client/components/studio-sidebar-rail";
-import { FOLLOWS_SLIDE, heldThroughSlides } from "@/client/lib/page-width-hold";
+import {
+  FOLLOWS_SLIDE,
+  heldThroughSlides,
+  WIDEST_THROUGH_SLIDE,
+} from "@/client/lib/page-width-hold";
 import { renderInBrowser } from "@/tests/render-browser";
 import { atom } from "jotai";
 import { MotionGlobalConfig } from "motion/react";
@@ -143,6 +147,10 @@ function BesidePage({ side = "left" }: { side?: "left" | "right" }) {
               {...{ [FOLLOWS_SLIDE]: "end" }}
             />
           </div>
+          <div
+            data-testid="web"
+            {...{ [FOLLOWS_SLIDE]: "start", [WIDEST_THROUGH_SLIDE]: "" }}
+          />
         </div>
       </div>
       <button
@@ -173,6 +181,7 @@ async function besidePage(side?: "left" | "right") {
     page,
     preview: screen.getByTestId("preview").element(),
     title: screen.getByTestId("title").element(),
+    web: screen.getByTestId("web").element(),
     wide: screen.getByTestId("wide").element(),
     wideEnd: screen.getByTestId("wide-end").element(),
     toggle: screen.getByRole("button", { name: "Toggle" }),
@@ -580,5 +589,45 @@ it.each(["left", "right"] as const)(
     expect(strays.length).toBeGreaterThan(20);
     expect(Math.max(...strays)).toBeLessThan(1);
     expect(column.getAttribute("style")).toBe("");
+  },
+);
+
+it.each(["left", "right"] as const)(
+  "fills the frame with a web page at one width, from its left edge, through a slide of a rail at the %s",
+  async (side) => {
+    const { frame, page, toggle, web } = await besidePage(side);
+    await nextFrame();
+    await nextFrame();
+    const strays: number[] = [];
+    const widths = new Set<number>();
+    const observer = new ResizeObserver(() => {
+      if (page.style.width === "") {
+        return;
+      }
+      const box = web.getBoundingClientRect();
+      strays.push(Math.abs(box.left - frame.getBoundingClientRect().left));
+      widths.add(box.width);
+    });
+    observer.observe(frame);
+    for (const room of [600, 600 - WIDTH]) {
+      await toggle.click();
+      await expect
+        .poll(() => [frame.offsetWidth, page.style.width])
+        .toEqual([room, ""]);
+      expect(web.getBoundingClientRect().width).toBe(room);
+    }
+    // Turned back before it lands, from the frame at its widest.
+    await toggle.click();
+    await expect.poll(() => page.style.width).toBe("");
+    await toggle.click();
+    await nextFrame();
+    await toggle.click();
+    await expect
+      .poll(() => [frame.offsetWidth, page.style.width])
+      .toEqual([600, ""]);
+    observer.disconnect();
+    expect(strays.length).toBeGreaterThan(20);
+    expect(Math.max(...strays)).toBeLessThan(1);
+    expect([...widths]).toEqual([600]);
   },
 );

@@ -173,6 +173,55 @@ describe("splicedBody", () => {
   });
 });
 
+describe("a link definition or hidden comment, which the editor does not show", () => {
+  const note = "[//]: # (do not publish before March)";
+
+  it.each([
+    [
+      "the block above it changes",
+      `# T\n\nPara one.\n\n${note}\n\nPara two.\n`,
+      "# T\n\nPara ONE.\n\nPara two.\n",
+      `# T\n\nPara ONE.\n\n${note}\n\nPara two.\n`,
+    ],
+    [
+      "both blocks around it change",
+      `One.\n\n${note}\n\nTwo.\n\nThree.\n`,
+      "ONE.\n\nTWO.\n\nThree.\n",
+      `ONE.\n\n${note}\n\nTWO.\n\nThree.\n`,
+    ],
+    [
+      "it opens the file",
+      `${note}\n\nOne.\n\nTwo.\n`,
+      "One.\n\nTWO.\n",
+      `${note}\n\nOne.\n\nTWO.\n`,
+    ],
+    [
+      "the block above it is deleted",
+      `One.\n\nTwo.\n\n${note}\n`,
+      "One.\n",
+      `One.\n\n${note}\n`,
+    ],
+    [
+      "a heading it stands right under turns into a paragraph",
+      `# One\n${note}\n\nTwo.\n`,
+      "One\n\nTwo.\n",
+      `One\n\n${note}\n\nTwo.\n`,
+    ],
+  ])("is kept when %s", (_name, disk, edited, expected) => {
+    expect(save(disk, edited)).toBe(expected);
+  });
+
+  it("keeps every link to it, unrewritten, when the paragraph above it changes", () => {
+    const links = Array.from({ length: 12 }, (_, i) => i);
+    const disk = `${links.map((i) => `See [${i}].`).join("\n\n")}\n\nEnd.\n\n${links.map((i) => `[${i}]: https://example.com/${i}`).join("\n")}\n`;
+    const sync = createDocSync({ parse, serialize, view: () => view });
+    const doc = parse(disk.replace("End.", "The end."));
+    expect(sync.splicedBody(doc, sync.loadDisk(disk, "1"))).toBe(
+      disk.replace("End.", "The end."),
+    );
+  });
+});
+
 describe("an empty list item", () => {
   /** `markdown` parsed, with an empty item added at the end of its first list, as Return at an item's end leaves it. */
   function withEmptyItem(markdown: string) {

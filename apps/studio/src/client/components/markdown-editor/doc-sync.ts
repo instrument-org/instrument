@@ -57,6 +57,12 @@ export interface FlashRange {
 
 /** One top-level source block of a body and the editor nodes it parses into. */
 export interface Group {
+  /**
+   * Where the block itself ends, or its start for one that parses to
+   * nothing. From here to `end` is what the editor does not show and the
+   * serializer cannot write: the definitions folded into it.
+   */
+  blockEnd: number;
   defs: string[];
   end: number;
   /** Index of the group's first node in the analysis' `nodes`, or -1 when none aligned. */
@@ -208,14 +214,28 @@ const sameKeys = (a: readonly PMNode[], b: readonly PMNode[]) =>
  * through the serializer.
  */
 type Item =
-  | { from: number; group: Group; list?: undefined; nodes?: undefined }
+  | {
+      from: number;
+      group: Group;
+      hides?: undefined;
+      list?: undefined;
+      nodes?: undefined;
+    }
   | {
       from: number;
       group?: undefined;
+      hides?: undefined;
       list: { group: Group; text: string };
       nodes?: undefined;
     }
-  | { from: number; group?: undefined; list?: undefined; nodes: PMNode[] };
+  | {
+      from: number;
+      group?: undefined;
+      /** The disk block its last node stands for, when that hides definitions, which go right after it. */
+      hides?: Group | undefined;
+      list?: undefined;
+      nodes: PMNode[];
+    };
 
 /** LCS over two key arrays; returns, for each index of `a`, the matched index in `b` or -1. */
 function lcsMatch(a: readonly string[], b: readonly string[]): number[] {
@@ -396,8 +416,9 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
   /**
    * The source blocks of `text`, a stretch of the body starting at body
    * offset `at`, paired with `children`, the nodes the stretch parses into.
-   * Blocks that parse to nothing (link definitions) fold into the previous
-   * block so their bytes travel with it; each group lists its definitions.
+   * Blocks that parse to nothing (link definitions, and the comments written
+   * as them) fold into the previous block, past its `blockEnd`; each group
+   * lists its definitions.
    */
   function analyze(
     text: string,
@@ -420,6 +441,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
         continue;
       }
       groups.push({
+        blockEnd: at + (parsed?.length === 0 ? start : end),
         defs: def,
         end: at + end,
         first: -1,
@@ -536,6 +558,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
         }
         const copy = {
           ...g,
+          blockEnd: g.blockEnd + shift,
           end: g.end + shift,
           first: g.first >= 0 ? g.first + nodeShift : -1,
           start: g.start + shift,
@@ -918,7 +941,12 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
     return null;
   }
 
-  /** Disk bytes for every block the editor still has unchanged, serializer output for the rest. */
+  /**
+   * Disk bytes for every block the editor still has unchanged, serializer
+   * output for the rest. The definitions a changed or deleted block hides are
+   * written from the disk too: the editor never showed them, so nobody chose
+   * to take them out.
+   */
   function splicedBody(pmDoc: PMNode, d: DiskState): string {
     // Empty paragraphs (Enter pressed twice) and empty list items are not
     // written; Milkdown would serialize each as a `<br />` nobody typed.
@@ -938,6 +966,15 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
       E.map(keyOf),
       d.nodes.map((x) => keyOf(x.node)),
     );
+    const standsFor = pairUnmatched(match, d.nodes.length);
+    const hiddenIn = (g: Group) => d.body.slice(g.blockEnd, g.end);
+    /** The disk block editor node `i` is the last of, when that hides definitions. */
+    const hidesAfter = (i: number) => {
+      const matched = match[i] ?? -1;
+      const m = matched >= 0 ? matched : (standsFor.get(i) ?? -1);
+      const g = d.nodes[m]?.group;
+      return g && m === g.first + g.size - 1 && hiddenIn(g) ? g : undefined;
+    };
     const demoted = new Set<Group>();
     // The previous attempt, while widening.
     let prev:
@@ -976,10 +1013,12 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           const last = walked.at(-1);
           const node = E[i];
           if (node) {
-            if (last?.nodes) {
+            const hides = hidesAfter(i);
+            if (last?.nodes && !last.hides) {
               last.nodes.push(node);
+              last.hides = hides;
             } else {
-              walked.push({ from: i, nodes: [node] });
+              walked.push({ from: i, hides, nodes: [node] });
             }
           }
           i++;
@@ -1024,22 +1063,53 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           }
         }
         if (run.length > 0) {
-          spliced.push({ from: runFrom, nodes: run });
+          spliced.push({ from: runFrom, hides: it.hides, nodes: run });
         }
       }
 
       let text = d.lead;
+      let isEmpty = true;
+      // The disk block whose end the text stands at, -1 at the start, or null
+      // after serialized nodes.
+      let tail: null | number = -1;
+      // The first disk block not yet written or passed over.
+      let reached = 0;
+      const separatorTo = (g: Group) =>
+        tail === g.index - 1
+          ? d.body.slice(d.groups[tail]?.end ?? g.start, g.start)
+          : isEmpty
+            ? ""
+            : "\n\n";
+      /** Writes what the disk blocks before `index` hide, where nothing has yet. */
+      const writeHidden = (index: number) => {
+        for (const g of d.groups.slice(reached, index)) {
+          const hidden = hiddenIn(g);
+          if (!hidden) {
+            continue;
+          }
+          const gap = /^\s*/.exec(hidden)?.[0] ?? "";
+          text +=
+            g.blockEnd === g.start
+              ? separatorTo(g)
+              : isEmpty
+                ? ""
+                : // Right under a heading is fine, but not under a paragraph.
+                  /\n\s*\n/.test(gap)
+                  ? gap
+                  : "\n\n";
+          text += hidden.slice(gap.length);
+          tail = g.index;
+          isEmpty = false;
+        }
+        reached = Math.max(reached, index);
+      };
       let preserved = 0;
       let serialized = 0;
-      for (const [k, it] of spliced.entries()) {
-        const before = itemGroup(spliced[k - 1]);
+      for (const it of spliced) {
         const here = itemGroup(it);
-        if (k > 0) {
-          text +=
-            before && here && before.index === here.index - 1
-              ? d.body.slice(before.end, here.start)
-              : "\n\n";
-        }
+        writeHidden((here ?? it.hides)?.index ?? 0);
+        text += here ? separatorTo(here) : isEmpty ? "" : "\n\n";
+        isEmpty = false;
         if (it.group) {
           text += d.body.slice(it.group.start, it.group.end);
           preserved++;
@@ -1053,14 +1123,20 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           text += minimizeEscapes(md, it.nodes, d.context);
           serialized += it.nodes.length;
         }
+        tail = here ? here.index : null;
+        if (here) {
+          reached = here.index + 1;
+        } else if (it.hides) {
+          writeHidden(it.hides.index + 1);
+        }
       }
-      const last = itemGroup(spliced.at(-1));
-      text +=
-        last?.index === d.groups.length - 1
+      writeHidden(d.groups.length);
+      const last = d.groups.at(-1);
+      text += isEmpty
+        ? ""
+        : last && tail === last.index
           ? d.body.slice(last.end)
-          : spliced.length > 0
-            ? "\n"
-            : "";
+          : "\n";
 
       // Check: the spliced file must mean what the editor shows. Where it does
       // not, re-serialize the preserved neighbors of the first mismatch. The

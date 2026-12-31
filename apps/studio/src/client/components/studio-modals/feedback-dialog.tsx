@@ -13,6 +13,7 @@ import {
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   discardFeedback,
+  feedbackSendId,
   forgetTypedFeedback,
   forgetUnsentFeedback,
   keepTypedFeedback,
@@ -712,6 +713,7 @@ export function FeedbackDialogContent({
           await rpcClient.problems.sendFeedback.call({
             ...feedback,
             items: await itemsToSend(),
+            sendId: await feedbackSendId(draft, replyTo.trim()),
           });
         } catch (error) {
           // A send that fails puts the draft back on its bar, so what was

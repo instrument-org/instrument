@@ -101,6 +101,8 @@ export type FeedbackDraft = {
   chatId: ChatId | undefined;
   /** Sent or thrown away: no longer waiting, though the dialog may still be leaving with it. */
   finished: boolean;
+  /** Tells this draft from every other, for `feedbackSendId`. */
+  id: string;
   images: AttachedImage[];
   note: string;
   /** Feedback about another chat asked for while this one waited, until the person keeps this one or starts that one. */
@@ -131,6 +133,7 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
     captureChat: undefined,
     chatId: request.chatId,
     finished: false,
+    id: crypto.randomUUID(),
     images: [],
     note: "",
     offered: undefined,

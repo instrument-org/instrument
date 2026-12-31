@@ -7,6 +7,7 @@ import { clearKeptState } from "@/client/lib/kept-state";
 import {
   discardFeedback,
   feedbackReport,
+  feedbackSendId,
   forgetUnsentFeedback,
   keepUnsentFeedback,
   restoreUnsentFeedback,
@@ -33,6 +34,29 @@ const sent = {
 };
 
 const toasts = () => vi.mocked(toast).mock.calls.map(([message]) => message);
+
+describe("a send's id", () => {
+  it("stays through a failed send and a relaunch, and changes with an edit", async () => {
+    clearKeptState();
+    getDefaultStore().set(feedbackDraftAtom, null);
+    const id = await feedbackSendId(sent, "");
+    expect(id).toMatch(/^[0-9a-f]{64}$/);
+    keepUnsentFeedback(sent);
+    restoreUnsentFeedback();
+    const restored = getDefaultStore().get(feedbackDraftAtom);
+    expect(restored && (await feedbackSendId(restored, ""))).toBe(id);
+    expect(
+      await feedbackSendId({ ...sent, note: "One more thing" }, ""),
+    ).not.toBe(id);
+    // The same words written another time are another report.
+    expect(
+      await feedbackSendId(
+        { ...newFeedbackDraft(sent.request), note: sent.note },
+        "",
+      ),
+    ).not.toBe(id);
+  });
+});
 
 describe("unsent feedback", () => {
   // Each case starts as a launch does: nothing in the window, what was kept still kept.

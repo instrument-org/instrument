@@ -119,8 +119,9 @@ export namespace SessionMessageDataPart {
    *   one and a missing one both say nothing. `stateNotes` is the one place
    *   that decides what of it the model hears: nothing when it reads as the
    *   last note said, and nothing for an empty picture before anything was
-   *   said. Every message carrying the whole is what lets a fork or a
-   *   rollover read the picture from the messages it kept.
+   *   said. A card's answer or a task's report carries none of them, so a
+   *   rollover keeps the newest of each wherever it was said
+   *   (`withStandingNotes`).
    * - `unwritten`: nothing writes it. `fileChanges` and `chatContext` are
    *   retired, `summarizing` lives in a running turn's memory alone, and
    *   `unknown` is what an unreadable payload becomes.
@@ -590,6 +591,11 @@ export namespace SessionMessageDataPart {
    * schedule started, before the replies it carries of it. Absent on a mark
    * from a build that dated none, whose window stays as it was first sent.
    *
+   * `keepsStanding` is whether the window has the newest of each note that
+   * still stands wherever it was said, and what the person picked for each
+   * message (`withStandingNotes`). Absent on a mark from a build that kept
+   * them on the newest message alone, whose window stays as it was first sent.
+   *
    * `freshStart` marks one drawn as a run of the chat's schedule began, for a
    * chat grown long that sat idle (`runStartsFresh`), rather than for room.
    * Its window has the last run's newest steps too (`lastRunSteps`).
@@ -607,6 +613,7 @@ export namespace SessionMessageDataPart {
     datesRuns: z.literal(true).optional(),
     droppedMessages: z.number().int().nonnegative(),
     freshStart: z.literal(true).optional(),
+    keepsStanding: z.literal(true).optional(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),
     summaryUsage: z

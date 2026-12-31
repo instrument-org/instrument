@@ -88,7 +88,15 @@ type SummarizeKind = "absent" | "none" | "ok" | "throws";
 
 type Op =
   /** The person starts a turn, maybe pasting a lot or attaching a picture. */
-  | { attach: boolean; chars: number; kind: "user" }
+  | {
+      attach: boolean;
+      chars: number;
+      /** Whether it carries the workspace's instructions, new each time. */
+      instructed: boolean;
+      kind: "user";
+    }
+  /** A task finishing, which starts a turn with nothing of what stands on it. */
+  | { kind: "wake" }
   /** The person writes while the turn runs, saved between two steps. */
   | { chars: number; kind: "steer" }
   /** One step of the model, reporting `load` of its measure as input tokens. */
@@ -107,7 +115,7 @@ type Rng = ReturnType<typeof createRandom>;
 function generate(seed: number): Op[] {
   const random = createRandom(seed);
   const ops: Op[] = [
-    { attach: false, chars: 40, kind: "user" },
+    { attach: false, chars: 40, instructed: true, kind: "user" },
     prepareOp(random),
   ];
   const length = random.int(12, 44);
@@ -137,6 +145,7 @@ function generate(seed: number): Op[] {
       op = {
         attach: random.chance(0.3),
         chars: random.chance(0.2) ? HUGE_USER_CHARACTERS : random.int(10, 400),
+        instructed: random.chance(0.5),
         kind: "user",
       };
     } else if (roll < 66) {
@@ -144,7 +153,9 @@ function generate(seed: number): Op[] {
         chars: random.chance(0.1) ? HUGE_USER_CHARACTERS : random.int(10, 200),
         kind: "steer",
       };
-    } else if (roll < 74) {
+    } else if (roll < 70) {
+      op = { kind: "wake" };
+    } else if (roll < 76) {
       op = { kind: "fail", overflow: random.chance(0.6) };
     } else if (roll < 84) {
       op = {
@@ -215,6 +226,8 @@ const INVARIANTS = [
   "rollover-drops-only-failed-replies",
   /** The conversation a rollover sends is smaller than the one it replaces. */
   "rollover-shrinks",
+  /** The newest instructions the session was given are in the request, whichever message had them. */
+  "standing-instructions",
   /** System messages come first. */
   "system-first",
   /** What was sent to the person mid-turn is in a request once at most. */
@@ -232,6 +245,9 @@ const KNOWN_BROKEN = new Set<Invariant>([]);
 
 /** The marker a user message `n` opens with, found wherever its text is sent. */
 const userMarker = (n: number) => `<<U${n.toString()}>>`;
+
+/** The marker the workspace's instructions given with message `n` hold. */
+const instructionsMarker = (n: number) => `<<I${n.toString()}>>`;
 
 /** What `send_to_user` call `n` said. */
 const sentText = (n: number) => `<<S${n.toString()}>> here it is`;
@@ -615,7 +631,31 @@ class Driver {
     }
   }
 
-  async user(chars: number, attach: boolean) {
+  async wake() {
+    const id = StoreId.newMessageId();
+    await this.save({
+      id,
+      metadata: { createdAt: new Date(), sessionId: this.focus.id },
+      parts: [
+        {
+          data: {
+            events: [
+              {
+                sessionId: StoreId.newSessionId(),
+                status: "done",
+                title: "Prices",
+              },
+            ],
+          },
+          metadata: this.meta(id),
+          type: "data-taskEvent",
+        },
+      ],
+      role: "user",
+    });
+  }
+
+  async user(chars: number, attach: boolean, instructed: boolean) {
     this.next += 1;
     const id = StoreId.newMessageId();
     await this.save({
@@ -635,6 +675,18 @@ class Driver {
                 metadata: this.meta(id),
                 type: "file" as const,
                 url: `data:image/png;base64,${PNG}`,
+              },
+            ]
+          : []),
+        ...(instructed
+          ? [
+              {
+                data: {
+                  file: "/AGENTS.md",
+                  instructions: instructionsMarker(this.next),
+                },
+                metadata: this.meta(id),
+                type: "data-workspaceInstructions" as const,
               },
             ]
           : []),
@@ -769,7 +821,7 @@ class Driver {
     };
     this.focus = this.task;
     // The assignment, as the task's own first turn.
-    await this.user(80, false);
+    await this.user(80, false, false);
   }
 
   /** The conversation a window sends, rendered as the request renders it. */
@@ -1084,6 +1136,18 @@ class Driver {
       this.fail(op, "newest-user-text", `${marker} is not in the request`);
     }
 
+    const instructions = history
+      .flatMap((message) => message.parts)
+      .findLast((part) => part.type === "data-workspaceInstructions")
+      ?.data.instructions;
+    if (instructions !== undefined && !joined.includes(instructions)) {
+      this.fail(
+        op,
+        "standing-instructions",
+        `${instructions} is not in the request`,
+      );
+    }
+
     const notice = texts.find((text) =>
       text.includes("continued in a fresh window"),
     );
@@ -1153,7 +1217,15 @@ class Driver {
       switch (op.kind) {
         case "user":
         case "steer": {
-          await this.user(op.chars, op.kind === "user" && op.attach);
+          await this.user(
+            op.chars,
+            op.kind === "user" && op.attach,
+            op.kind === "user" && op.instructed,
+          );
+          break;
+        }
+        case "wake": {
+          await this.wake();
           break;
         }
         case "step": {
@@ -1327,7 +1399,12 @@ describe("context rollover invariants", () => {
 
   // Bugs the sweep found, shrunk, each kept so it stays fixed.
   describe("found by the sweep", () => {
-    const user: Op = { attach: false, chars: 40, kind: "user" };
+    const user: Op = {
+      attach: false,
+      chars: 40,
+      instructed: false,
+      kind: "user",
+    };
     const step = (load: number, tools: ToolKind[]): Op => ({
       kind: "step",
       load,
@@ -1431,12 +1508,34 @@ describe("context rollover invariants", () => {
       expect(
         await brokenBy(
           [
-            { attach: true, chars: 40, kind: "user" },
+            { attach: true, chars: 40, instructed: false, kind: "user" },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             { kind: "fail", overflow: true },
             prepare(),
+          ],
+          "rollover-drops-only-failed-replies",
+        ),
+      ).toBeUndefined();
+    });
+
+    // A short reply since the last cut is carried whole again, so a refusal
+    // that cut early for it would send the same request (seed 5006, shrunk).
+    it("does not cut early where that makes the request no smaller", async () => {
+      expect(
+        await brokenBy(
+          [
+            user,
+            step(1.05, ["sent"]),
+            step(1.05, ["sent"]),
+            step(1.05, ["image"]),
+            step(1.5, ["pending"]),
+            prepare("none"),
+            { kind: "step", load: 0.88, text: true, tools: [] },
+            { attach: true, chars: 389, instructed: false, kind: "user" },
+            { kind: "fail", overflow: true },
+            prepare("throws"),
           ],
           "rollover-drops-only-failed-replies",
         ),

@@ -16,8 +16,9 @@ import {
  * A rollover keeps what the user and the model said to each other and
  * discards the model's work, and of every user message but the newest it keeps
  * only the words and what was sent with them, not the notes the app attached
- * (`typedOnly`), but for what a scheduled run still under way was told to do
- * (`runUnderWay`). The user's words are the part that cannot be reconstructed: a
+ * (`typedOnly`), but for the newest of each that still stands
+ * (`withStandingNotes`) and what a scheduled run still under way was told to
+ * do (`runUnderWay`). The user's words are the part that cannot be reconstructed: a
  * constraint given forty turns ago is still binding, and a summary of it is a
  * paraphrase we chose to trust. The model's newest replies stand between them
  * (`carriedReply`), up to a budget, because the user answers what they read:
@@ -111,8 +112,8 @@ export function applyContextRollover({
   /**
    * What `carriedReplyCharacters` allows a boundary being drawn, before it has
    * a mark. A drawn one's is read from its mark, and so is whether it dates
-   * its runs, so a window stays as it was first sent whatever a later build
-   * would carry.
+   * its runs and keeps what stands (`keepsStanding`), so a window stays as it
+   * was first sent whatever a later build would carry.
    */
   replyCharacters?: number;
   rolledOverAfterMessageId: StoreId.Message | undefined;
@@ -135,11 +136,13 @@ export function applyContextRollover({
 
   const withinWindow = messages.slice(boundary + 1);
   const beforeCut = messages.slice(0, boundary + 1);
-  const retained = retainNewestUserMessages(beforeCut);
   const stepIndex = carriedStepIndex(messages, boundary);
   const step =
     stepIndex === undefined ? undefined : carriedStep(messages[stepIndex]);
   const mark = markOn(messages[boundary]);
+  const keepsStanding =
+    replyCharacters !== undefined || mark?.keepsStanding === true;
+  const retained = retainNewestUserMessages(beforeCut, keepsStanding);
   const budget = replyCharacters ?? mark?.carriedReplyCharacters ?? 0;
   const { replies, runs } = retainNewestReplies({
     budget,
@@ -171,7 +174,9 @@ export function applyContextRollover({
     ].map((message) => [message.id, message]),
   );
   return [
-    ...beforeCut.flatMap((message) => kept.get(message.id) ?? []),
+    ...(keepsStanding
+      ? withStandingNotes(beforeCut, kept)
+      : beforeCut.flatMap((message) => kept.get(message.id) ?? [])),
     ...withinWindow,
   ];
 }
@@ -209,6 +214,27 @@ export function sentPartCount(
         : message.parts.length),
     0,
   );
+}
+
+/**
+ * Characters of the model's own turns a request may send, by what each part
+ * said, called and got back, to tell whether a cut makes them smaller: a
+ * carried reply can lose its middle and still be one part.
+ */
+export function sentReplyCharacters(
+  messages: readonly SessionMessage.WithParts[],
+): number {
+  return messages
+    .filter(({ role }) => role === "assistant")
+    .flatMap(({ parts }) => parts.filter(isSentReplyPart))
+    .reduce((total, part) => {
+      const said = isToolPart(part)
+        ? JSON.stringify([part.input, part.output, part.errorText])
+        : "text" in part
+          ? part.text
+          : "";
+      return total + said.length;
+    }, 0);
 }
 
 /**
@@ -566,6 +592,26 @@ export function contextRolloverWouldReclaim(
 }
 
 /**
+ * Whether a request the provider refused for size may be answered by a cut
+ * before `MIN_ASSISTANT_TURNS_TO_RECLAIM` turns have built up: a few long
+ * steps outgrow a smaller model, and with none every later message would be
+ * refused the same way. Once for each message the person writes, so a turn
+ * whose fixed parts nearly fill the window still can't cut on every step.
+ */
+export function refusalMayCutEarly(
+  messagesSince: readonly SessionMessage.WithParts[],
+): boolean {
+  return (
+    messagesSince.some(
+      (message) => message.role === "assistant" && sendsSomething(message),
+    ) &&
+    messagesSince.some(
+      (message) => message.role === "user" && isTypedByUser(message),
+    )
+  );
+}
+
+/**
  * Whether a request sends any of the message: a person's always does, and a
  * model turn does when it said or called something. A reply that failed
  * before it did (refused for size, an API error) sends nothing, so cutting
@@ -667,11 +713,18 @@ function omissionMarker(
  * it responds to the previous ask rather than the one just made, and nothing in
  * the transcript says why. A cut copy of the request beats no request at all,
  * so an oversized newest message is trimmed to the budget rather than left out.
+ * A card's answer or a finished task is a message too and asks for nothing, so
+ * the newest that does ask (`asksForWork`) is trimmed and kept behind it.
  */
 function retainNewestUserMessages(
   messages: readonly SessionMessage.WithParts[],
+  keepsStanding: boolean,
 ): SessionMessage.WithParts[] {
   const retained: SessionMessage.WithParts[] = [];
+  const request = messages.findLast(
+    (message) =>
+      message.role === "user" && (!keepsStanding || asksForWork(message)),
+  );
   let budget = RETAINED_USER_TEXT_CHARACTERS;
 
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -680,17 +733,23 @@ function retainNewestUserMessages(
       continue;
     }
 
-    const size = textLength(message);
+    const size =
+      textLength(message) +
+      (keepsStanding && retained.length > 0 ? notesLength(message) : 0);
     if (size > budget) {
-      // Nothing retained yet means this is the newest, which is kept whole or
-      // cut but never dropped. An older one that no longer fits ends the walk.
-      if (retained.length > 0) {
+      // The request being worked on is kept whole or cut but never dropped.
+      // An older one that no longer fits ends the walk.
+      if (message !== request) {
         break;
       }
 
       retained.unshift({
         ...message,
-        parts: cutTextToBudget(message, budget, "the user's"),
+        parts: cutTextToBudget(
+          retained.length === 0 ? message : typedOnly(message),
+          budget,
+          "the user's",
+        ),
       });
       budget = 0;
       continue;
@@ -784,11 +843,10 @@ function isCarried({ type }: SessionMessagePart.Type): boolean {
  * A carried user message other than the newest, with only what the user
  * typed and sent. The notes the app attached to it (memory, the view, the
  * browser's tabs, the project, folder and setup changes) described the
- * moment it was sent, and each is said again on the newest carried message or
- * after it: a `state` note says the whole picture on the first message that
- * has one, and a `diff` note is measured from the boundary or from the
- * baseline a rollover rewrites. Carried on every older message, they cost a
- * fresh window more than the words they came with.
+ * moment it was sent. Carried on every older message, they cost a fresh window
+ * more than the words they came with, so the newest of each that still stands
+ * is put back once (`withStandingNotes`), and a `diff` note is measured from
+ * the boundary or from the baseline a rollover rewrites.
  */
 function typedOnly(
   message: SessionMessage.WithParts,
@@ -797,6 +855,139 @@ function typedOnly(
   return parts.length === message.parts.length
     ? message
     : { ...message, parts };
+}
+
+/** Whether a message has work for the agent in it: words, a task's assignment or a run of the chat's schedule. */
+function asksForWork(message: SessionMessage.WithParts): boolean {
+  return (
+    textLength(message) > 0 ||
+    message.parts.some(
+      ({ type }) =>
+        type === "data-scheduledRun" ||
+        SessionMessageDataPart.kindOf(type)?.author === "chat",
+    )
+  );
+}
+
+/**
+ * The parts a carried message keeps whatever its age where the window keeps
+ * what stands, beside `CARRIED_DATA_PARTS`: the word that another chat's agent
+ * and not the person wrote the message, and what changed, measured against
+ * every such note before it, so nothing after the cut says it again.
+ */
+const CARRIED_WITH_STANDING = new Set<SessionMessagePart.Type["type"]>([
+  "data-checklistTicks",
+  "data-diskSpace",
+  "data-startedFromChat",
+]);
+
+/** Whether a part holds the whole of something that stands until the next part of its type. */
+function isStanding({ type }: SessionMessagePart.Type): boolean {
+  return (
+    SessionMessageDataPart.kindOf(type)?.cadence === "state" ||
+    // Told by its changes, with the whole layout stored beside them.
+    type === "data-groupLayout"
+  );
+}
+
+/**
+ * The messages `kept` across a cut with the notes that still stand at it: the
+ * newest of each standing kind, on the message it was said on, which is often
+ * not the newest message, since a card's answer, a finished task and a task's
+ * assignment each carry only some of them. One whose message is not carried
+ * goes on without its words, except for what was on screen, which only those
+ * words refer to. An older message keeps what the person picked to go with it.
+ */
+function withStandingNotes(
+  beforeCut: readonly SessionMessage.WithParts[],
+  kept: ReadonlyMap<StoreId.Message, SessionMessage.WithParts>,
+): SessionMessage.WithParts[] {
+  const saidOn = new Map(
+    beforeCut.flatMap((message) =>
+      message.parts
+        .filter(isStanding)
+        .map((part) => [part.type, message.id] as const),
+    ),
+  );
+  return beforeCut.flatMap((message) => {
+    const carried = kept.get(message.id);
+    const notes = message.parts.flatMap((part): SessionMessagePart.Type[] => {
+      if (isStanding(part) && saidOn.get(part.type) === message.id) {
+        return carried || part.type !== "data-viewContext" ? [part] : [];
+      }
+      if (carried === undefined) {
+        return [];
+      }
+      return keptWithMessage(part);
+    });
+    if (notes.length === 0) {
+      return carried ?? [];
+    }
+    const said = new Set(notes.map(({ type }) => type));
+    const others = (carried?.parts ?? []).filter(
+      ({ type }) =>
+        !said.has(type) &&
+        // What changed in the tabs, which the whole layout is said in place of.
+        type !== "data-layoutChanges",
+    );
+    return { ...(carried ?? message), parts: [...others, ...notes] };
+  });
+}
+
+/** What an older carried message keeps of a part beside `typedOnly`: what the person picked, and `CARRIED_WITH_STANDING`. */
+function keptWithMessage(
+  part: SessionMessagePart.Type,
+): SessionMessagePart.Type[] {
+  if (part.type === "data-viewContext") {
+    return [{ ...part, data: pickedForMessage(part.data) }];
+  }
+  return CARRIED_WITH_STANDING.has(part.type) ? [part] : [];
+}
+
+/**
+ * Characters of the notes an older message is carried with, by the data they
+ * are written from. Counted against the budget its words are, so a chat of
+ * many card answers or picked files carries no more across a cut than a short
+ * one does. The rollover's own mark is left out, since no note renders it.
+ */
+function notesLength(message: SessionMessage.WithParts): number {
+  return [
+    ...typedOnly(message).parts,
+    ...message.parts.flatMap(keptWithMessage),
+  ].reduce(
+    (total, part) =>
+      total +
+      ("data" in part && part.type !== "data-contextRollover"
+        ? JSON.stringify(part.data).length
+        : 0),
+    0,
+  );
+}
+
+/**
+ * What the person picked to go with a message, without the rest of what was on
+ * screen: "compare these two" needs the two. A chip on the message puts the
+ * page or folder it names on screen, so the screen stays with it.
+ */
+function pickedForMessage(
+  view: SessionMessageDataPart.ViewContextDataPart,
+): SessionMessageDataPart.ViewContextDataPart {
+  const { attached, chosen, links, question } = view;
+  if (attached !== undefined && attached.length > 0) {
+    const {
+      editedMessages: _editedMessages,
+      groupFiles: _groupFiles,
+      tabs: _tabs,
+      ...rest
+    } = view;
+    return rest;
+  }
+  return {
+    ...(chosen && { chosen }),
+    ...(links && { links }),
+    ...(question && { question }),
+    screen: "conversation",
+  };
 }
 
 function textLength(message: SessionMessage.WithParts): number {

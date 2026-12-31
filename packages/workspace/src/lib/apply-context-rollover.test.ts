@@ -8,6 +8,7 @@ import {
   contextRolloverBoundaryInForce,
   rolloverWindowDecision,
   contextRolloverWouldReclaim,
+  refusalMayCutEarly,
 } from "./apply-context-rollover";
 import { sanitizeSurrogates } from "./sanitize-model-text";
 
@@ -127,6 +128,15 @@ describe("applyContextRollover", () => {
         message("a4", "assistant"),
       ]),
     ).toBe(true);
+  });
+
+  it("lets a refusal cut early once for each message the person writes", () => {
+    const step = message("a1", "assistant");
+    expect(refusalMayCutEarly([message("u1", "user"), step])).toBe(true);
+    // Later in the turn a cut was made in, where another would be a loop.
+    expect(refusalMayCutEarly([step])).toBe(false);
+    // Nothing to cut but the message itself.
+    expect(refusalMayCutEarly([message("u1", "user")])).toBe(false);
   });
 
   it("cuts the newest user message down rather than dropping it", () => {

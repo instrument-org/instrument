@@ -51,17 +51,21 @@ import {
   TilingPluginPackage,
 } from "@embedpdf/plugin-tiling/react";
 import {
+  useViewportCapability,
   Viewport,
   ViewportPluginPackage,
 } from "@embedpdf/plugin-viewport/react";
 import {
   useZoom,
+  useZoomCapability,
+  type ZoomLevel,
   ZoomMode,
   ZoomPluginPackage,
 } from "@embedpdf/plugin-zoom/react";
 import {
   type RefObject,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -345,6 +349,10 @@ function loadEngine() {
 function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
   const { provides: documentManager } = useDocumentManagerCapability();
   const { activeDocument, activeDocumentId } = useActiveDocument();
+  const placeInFile = usePlaceInFile(activeDocumentId, atPage);
+  const leavePlace = useEffectEvent((documentId: string) => {
+    placeInFile.leave(documentId);
+  });
   // Keyed by URL so opening a different file clears the previous failure
   // without a synchronous reset inside the effect.
   const [failure, setFailure] = useState<null | {
@@ -394,7 +402,13 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
     return () => {
       unmounted = true;
       if (openedId !== undefined) {
-        documentManager.closeDocument(openedId).wait(ignore, ignore);
+        const closing = openedId;
+        leavePlace(closing);
+        // Once this commit's effects have run: a page drawn in it asks the
+        // document for its picture, which throws for one that is closed.
+        queueMicrotask(() => {
+          documentManager.closeDocument(closing).wait(ignore, ignore);
+        });
       }
     };
   }, [documentManager, url]);
@@ -413,50 +427,142 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
     return <FileLoading />;
   }
 
-  return (
-    <PdfDocumentView
-      documentId={activeDocumentId}
-      {...(atPage === undefined ? {} : { atPage })}
-    />
-  );
+  return <PdfDocumentView documentId={activeDocumentId} />;
 }
 
 /**
- * Scrolls to the page asked for once the document is laid out, and again
- * when another page is asked for while it is open.
+ * Where a document stood as it closed: its zoom, and how far the top left of
+ * the view was from the top left of `page`, in the page's own units. `atPage`
+ * is the page last asked for by then.
  */
-function useOpenAtPage(documentId: string, atPage: number | undefined) {
-  const { provides: scroll } = useScrollCapability();
-  const [isLaidOut, setLaidOut] = useState(false);
-  useEffect(
-    () =>
-      scroll?.onLayoutReady((event) => {
-        if (event.documentId === documentId) {
-          setLaidOut(true);
-        }
-      }),
-    [scroll, documentId],
-  );
-  useEffect(() => {
-    if (!scroll || !isLaidOut || atPage === undefined) {
-      return;
-    }
-    const pages = scroll.forDocument(documentId);
-    pages.scrollToPage({
-      behavior: "instant",
-      pageNumber: Math.min(atPage, pages.getTotalPages()),
-    });
-  }, [scroll, isLaidOut, atPage, documentId]);
+interface PdfPlace {
+  atPage: number | undefined;
+  page: number;
+  x: number;
+  y: number;
+  zoomLevel: ZoomLevel;
 }
 
-function PdfDocumentView({
-  atPage,
-  documentId,
-}: {
-  atPage?: number;
-  documentId: string;
-}) {
-  useOpenAtPage(documentId, atPage);
+const PAGE_CORNER = { origin: { x: 0, y: 0 }, size: { height: 0, width: 0 } };
+
+/**
+ * Scrolls to the page asked for once the document is laid out, and again
+ * when another page is asked for while it is open. A document opened again,
+ * its file written, renamed or moved, goes on at the zoom and the place the
+ * last one was left at instead, unless another page was asked for meanwhile.
+ */
+function usePlaceInFile(
+  activeDocumentId: null | string,
+  atPage: number | undefined,
+) {
+  const { provides: scroll } = useScrollCapability();
+  const { provides: viewport } = useViewportCapability();
+  const { provides: zoom } = useZoomCapability();
+  const [laidOutId, setLaidOutId] = useState<null | string>(null);
+  /** Where the last document stood, until this one is there. */
+  const left = useRef<null | PdfPlace>(null);
+  /** The document that is where it was asked to be. */
+  const placedId = useRef<null | string>(null);
+  /** The document on its way to `place`, or to the page asked for: its viewport still reads as where it was. */
+  const going = useRef<null | { documentId: string; place: null | PdfPlace }>(
+    null,
+  );
+
+  useEffect(
+    () =>
+      scroll?.onLayoutReady(({ documentId }) => {
+        if (left.current && placedId.current !== documentId) {
+          zoom?.forDocument(documentId).requestZoom(left.current.zoomLevel);
+        }
+        setLaidOutId(documentId);
+      }),
+    [scroll, zoom],
+  );
+  // Once the pages are drawn at the zoom asked for above.
+  useEffect(() => {
+    if (!scroll || !viewport || !zoom || !laidOutId) {
+      return;
+    }
+    // The last document to be laid out has closed, and the next is on its way.
+    if (laidOutId !== activeDocumentId) {
+      return;
+    }
+    const pages = scroll.forDocument(laidOutId);
+    const place = left.current;
+    left.current = null;
+    placedId.current = laidOutId;
+    if (place && (atPage === undefined || atPage === place.atPage)) {
+      const scale = zoom.forDocument(laidOutId).getState().currentZoomLevel;
+      const corner = pages.getRectPositionForPage(
+        Math.min(place.page, pages.getTotalPages()) - 1,
+        PAGE_CORNER,
+        scale,
+        0,
+      );
+      if (corner) {
+        viewport.forDocument(laidOutId).scrollTo({
+          behavior: "instant",
+          x: corner.origin.x + place.x * scale,
+          y: corner.origin.y + place.y * scale,
+        });
+      }
+    } else if (atPage !== undefined) {
+      pages.scrollToPage({
+        behavior: "instant",
+        pageNumber: Math.min(atPage, pages.getTotalPages()),
+      });
+    } else {
+      going.current = null;
+      return;
+    }
+    going.current = { documentId: laidOutId, place };
+    // The library scrolls on the next frame, and hears of it on the one after.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        going.current = null;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [scroll, viewport, zoom, laidOutId, activeDocumentId, atPage]);
+
+  return {
+    /** Notes where a document stands as it is about to close. */
+    leave: (documentId: string) => {
+      if (!scroll || !viewport || !zoom || placedId.current !== documentId) {
+        return;
+      }
+      if (going.current?.documentId === documentId) {
+        left.current = going.current.place;
+        return;
+      }
+      const pages = scroll.forDocument(documentId);
+      const { currentZoomLevel: scale, zoomLevel } = zoom
+        .forDocument(documentId)
+        .getState();
+      const { scrollLeft, scrollTop } = viewport
+        .forDocument(documentId)
+        .getMetrics();
+      const page = pages.getMetrics().visiblePages[0] ?? 1;
+      const corner = pages.getRectPositionForPage(
+        page - 1,
+        PAGE_CORNER,
+        scale,
+        0,
+      );
+      left.current = corner && {
+        atPage,
+        page,
+        x: (scrollLeft - corner.origin.x) / scale,
+        y: (scrollTop - corner.origin.y) / scale,
+        zoomLevel,
+      };
+    },
+  };
+}
+
+function PdfDocumentView({ documentId }: { documentId: string }) {
   const [railOpen, setRailOpen] = useState(false);
   const [pageArea, setPageArea] = useState<HTMLDivElement | null>(null);
   const { provides: scroll, state: scrollState } = useScroll(documentId);

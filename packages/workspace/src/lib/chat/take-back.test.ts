@@ -13,6 +13,7 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { forgetDraft, noteDraftWritten } from "../drafts/under-way";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { foldChatInFolder } from "../records/fold-folder";
 import { MID_TURN_NOTE } from "./mid-turn";
@@ -214,10 +215,14 @@ describe("the message a Stop takes back", () => {
   });
 });
 
-/** A chat whose turn is at work on `message`, with `after` written under it. */
+/**
+ * A chat whose turn is at work on `message`, with `after` written under it.
+ * The drafts of its messages are under way, but for those in `finished`.
+ */
 async function chatAtWork(
   message: (sessionId: StoreId.Session) => SessionMessage.WithParts,
   after: (sessionId: StoreId.Session) => SessionMessage.WithParts[] = () => [],
+  finished: string[] = [],
 ) {
   const chatId = await chatFor(StoreId.newSessionId());
   const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
@@ -227,8 +232,22 @@ async function chatAtWork(
     reply(sessionId, [words("Here it is.")], "stop"),
   ];
   const sent = message(sessionId);
-  for (const each of [...before, sent, ...after(sessionId)]) {
+  const since = [sent, ...after(sessionId)];
+  for (const each of [...before, ...since]) {
     (await ChatWrites.saveMessageWithParts(each, chatId))._unsafeUnwrap();
+  }
+  for (const { id, metadata } of since) {
+    if ("fromDraft" in metadata && metadata.fromDraft !== undefined) {
+      if (finished.includes(metadata.fromDraft)) {
+        forgetDraft(metadata.fromDraft);
+      } else {
+        noteDraftWritten(metadata.fromDraft, chatId, {
+          links: [],
+          messageId: id,
+          sessionId,
+        });
+      }
+    }
   }
   working.add(sessionId);
   return { chatId, sent, sessionId };
@@ -294,6 +313,46 @@ describe("session.stop with takeBack", () => {
     ]);
     // The work it stopped stays, so the chat says so.
     expect((await chatById(workspace, chatId))?.status).toBe("stopped");
+  });
+
+  it("leaves a message whose failed turn finished its draft, tried again", async () => {
+    const { chatId, sessionId } = await chatAtWork(
+      (id) => typed(id, "two"),
+      (id) => [reply(id, [])],
+      ["draft-1"],
+    );
+
+    const stopped = await call(
+      session.stop,
+      { id: chatId, takeBack: true },
+      { context: context() },
+    );
+
+    expect(stopped.takenBack).toBeUndefined();
+    expect(await wordsIn(chatId, sessionId)).toContain("two");
+    expect((await chatById(workspace, chatId))?.status).toBe("stopped");
+  });
+
+  it("takes back only the message sent after one whose turn failed", async () => {
+    const { chatId, sent, sessionId } = await chatAtWork(
+      (id) => typed(id, "two"),
+      (id) => [reply(id, [thought]), typed(id, "three", [], "draft-3")],
+      ["draft-1"],
+    );
+
+    const stopped = await call(
+      session.stop,
+      { id: chatId, takeBack: true },
+      { context: context() },
+    );
+
+    expect(stopped.takenBack).toEqual({ draftIds: ["draft-3"] });
+    const { messages } = (
+      await ChatReads.history({ chatId, sessionId })
+    )._unsafeUnwrap();
+    // The failed reply stays under the message it was for.
+    expect(messages.at(-2)?.id).toBe(sent.id);
+    expect(messages.at(-1)?.role).toBe("assistant");
   });
 
   it("takes nothing back of a message no draft sent, which has nothing to give back", async () => {

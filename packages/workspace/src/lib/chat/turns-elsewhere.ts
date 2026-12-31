@@ -33,7 +33,7 @@ import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
-import { forgetDraft } from "../drafts/under-way";
+import { draftUnderWay, forgetDraft } from "../drafts/under-way";
 import { computerNotesMessage } from "../new-message";
 import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
@@ -937,7 +937,10 @@ async function newestTurnAskFromHere(
  * taken back, the message out of the records as a retraction every device
  * reads, and the draft it was sent from answered for the window to give
  * back. `sent` once that computer took it; nothing when no ask from here
- * waits on the message, or it came from no draft.
+ * waits on the message, or it came from no draft. Nothing too where that
+ * draft is finished, as a relaunch finishes one whose message is in its chat:
+ * the ask is taken back all the same, and the message, the only copy of the
+ * words by then, stays in the chat, to run here or be asked again.
  */
 export async function takeBackAskedTurn(
   chatId: ChatId,
@@ -967,6 +970,9 @@ export async function takeBackAskedTurn(
   // A take that reached here meanwhile leaves the message where it is.
   if ((await newestTurnAskFromHere(chatId))?.state.status === "taken") {
     return "sent";
+  }
+  if (draftUnderWay(draftId) === undefined) {
+    return undefined;
   }
   const retracted = await ChatWrites.retract(chatId, chatSessionId, [
     messageId,

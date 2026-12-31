@@ -26,6 +26,7 @@ import { setChatModel } from "../chat-settings";
 import { type Workspace } from "../workspace";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
+import { noteDraftWritten } from "../drafts/under-way";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { type ModelAccess } from "../model-access/model-access";
@@ -970,6 +971,7 @@ describe("a turn this computer asked of another", () => {
 
   it("is taken back with Undo send, giving the draft back", async () => {
     const chat = await askedThere(undefined, "draft-1");
+    noteDraftWritten("draft-1", chat.chatId, { ...chat, links: [] });
 
     expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toEqual({
       draftIds: ["draft-1"],
@@ -979,6 +981,22 @@ describe("a turn this computer asked of another", () => {
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
     expect(ids).not.toContain(chat.messageId);
     expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
+  });
+
+  it("is not run there after Undo send, and keeps its message, once a relaunch finished the draft", async () => {
+    const chat = await askedThere(undefined, "draft-1");
+
+    expect(
+      await takeBackAskedTurn(chat.chatId, chat.messageId),
+    ).toBeUndefined();
+
+    expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
+      status: "unanswered",
+    });
+    expect((await ChatReads.messageIds(chat))._unsafeUnwrap()).toContain(
+      chat.messageId,
+    );
   });
 
   it("stays sent once the other computer took it", async () => {

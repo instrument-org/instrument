@@ -556,6 +556,20 @@ export function pagePointInWindow(
   return { x: page.left + point.x / zoom, y: page.top + point.y / zoom };
 }
 
+/** The reverse of `pagePointInWindow`, for a point in the window's px from the window's corner. */
+export function windowPointInPage(
+  targetId: BrowserTargetId,
+  point: { x: number; y: number },
+): null | { x: number; y: number } {
+  const webview = pool.get(targetId)?.webview;
+  if (!webview) {
+    return null;
+  }
+  const page = webview.getBoundingClientRect();
+  const zoom = pageZoom();
+  return { x: point.x - page.left * zoom, y: point.y - page.top * zoom };
+}
+
 /**
  * The element a target's guest stands in on the body, for an overlay drawing
  * the page to count as its own; null until the guest is mounted and once it

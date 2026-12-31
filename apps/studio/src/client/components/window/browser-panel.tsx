@@ -94,6 +94,7 @@ import {
 } from "@/client/components/window/page-cover";
 import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import {
@@ -141,6 +142,7 @@ import {
   useReturningPage,
 } from "@/client/components/window/returning-page-picture";
 import { LinkAddressBubble } from "@/client/components/window/link-address-bubble";
+import { PageComment } from "@/client/components/window/page-comment";
 
 /** How many times a page on screen is opened inside `AUTO_OPEN_WINDOW_MS` before its crashing is shown instead. */
 const AUTO_OPENS = 3;
@@ -285,6 +287,7 @@ export function BrowserPanel({
   // brief handoff counts as blank too, so the guest's black default never
   // flashes through before we learn its URL.
   const blankPage = !nav.url || nav.url === "about:blank";
+  const localPath = hostPathOfFileUrl(nav.url ?? undefined);
   // A site asking for a username and password, drawn over the page while
   // its request waits.
   const signIn = useGuestSignIn(active ? targetId : null);
@@ -1146,6 +1149,9 @@ export function BrowserPanel({
           )}
           {!blankPage && !loadError && !asking && (
             <LinkAddressBubble pageUrl={nav.url} targetId={targetId} />
+          )}
+          {localPath !== undefined && (
+            <PageComment path={localPath} targetId={targetId} />
           )}
           {signIn ? (
             <SignInSheet key={signIn.id} signIn={signIn} />

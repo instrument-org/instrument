@@ -14,6 +14,7 @@ import { type PopupEvent, type PopupState } from "@/shared/browser";
 import { type ConnectProvider } from "@instrument-org/shared";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
+import { type PagePress } from "@/shared/page-spot";
 import {
   type GroupTabLanding,
   type Tab,
@@ -166,6 +167,9 @@ interface PublisherEvents {
     title: string;
     url: string;
   };
+  // A press on a local page whose menu was asked for a comment. The window
+  // places it in the page, asks what is there (`pageSpot`) and opens the card.
+  "browser.comment-on-page": { press: PagePress; targetId: BrowserTargetId };
   // A page whose first navigation became a person's download, which leaves it
   // nothing to show. The window takes its tab back to what it showed before,
   // or closes it, as Chromium closes a tab whose initial navigation was a

@@ -210,6 +210,15 @@ const events = {
       }
     }
   }),
+  commentOnPage: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.comment-on-page", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   openInNewTab: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.open-in-new-tab", {
       signal,
@@ -1066,6 +1075,22 @@ const readPageWords = base
     getBrowserViewManager().readPageWords(input.targetId),
   );
 
+/** What is at a point of a tab's local page, for the comment asked for there. */
+const pageSpot = base
+  .input(
+    z.object({
+      selectionText: z.string(),
+      targetId: BrowserTargetIdSchema,
+      x: z.number(),
+      y: z.number(),
+    }),
+  )
+  .handler(({ context, input: { targetId, ...press } }) =>
+    isForHost(context.webContentsId, targetId)
+      ? getBrowserViewManager().readPageSpot(targetId, press)
+      : null,
+  );
+
 /**
  * Allow on a page that asked for the microphone or camera with no click to
  * go on: its site may have them in that tab, and the page loads again.
@@ -1532,6 +1557,7 @@ export const browser = {
   open,
   page,
   popup,
+  pageSpot,
   readPageWords,
   rememberPageIcon,
   searchSuggestions,

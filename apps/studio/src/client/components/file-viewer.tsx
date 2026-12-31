@@ -104,6 +104,7 @@ import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { loadExcalidraw } from "./excalidraw-editor/load-excalidraw";
 import { OpenInAppMenuItems } from "./open-in-app";
 import { OpenFileButton } from "./open-file-button";
+import { PictureMenu } from "./picture-menu";
 import {
   UpdatedNote,
   UpdatedNoteContext,
@@ -620,18 +621,13 @@ const VIEWERS = {
           {fallback}
         </div>
       ) : (
-        <ContextMenu>
-          <ContextMenuTrigger className="size-full">
-            <PictureFileViewer
-              file={file}
-              key={file.hostPath}
-              onError={onImageError}
-            />
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ShownFileMenuItems file={file} />
-          </ContextMenuContent>
-        </ContextMenu>
+        <PictureMenu file={file}>
+          <PictureFileViewer
+            file={file}
+            key={file.hostPath}
+            onError={onImageError}
+          />
+        </PictureMenu>
       ),
     scrolls: "container",
   },

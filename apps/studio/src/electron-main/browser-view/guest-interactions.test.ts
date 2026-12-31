@@ -90,6 +90,7 @@ function buildMenu(
   const handlers = new Map<string, (event: unknown, params: unknown) => void>();
   const loadURL = vi.fn(() => Promise.resolve());
   const bookmark = vi.fn();
+  const comment = vi.fn();
   const openApp = vi.fn();
   const openIn = vi.fn();
   const step = vi.fn();
@@ -127,7 +128,7 @@ function buildMenu(
     guest,
     inPopup
       ? { mayOpen: () => true, step }
-      : { bookmark, mayOpen: () => true, openApp, openIn, step },
+      : { bookmark, comment, mayOpen: () => true, openApp, openIn, step },
   );
   handlers.get("context-menu")?.(null, {
     dictionarySuggestions: [],
@@ -161,6 +162,7 @@ function buildMenu(
     addWordToSpellCheckerDictionary,
     back: find("Back"),
     click,
+    comment,
     copyImageAt,
     copyVideoFrameAt,
     find,
@@ -188,6 +190,22 @@ function buildMenu(
 }
 
 describe("the guest context menu", () => {
+  it("offers Comment… on a local page only, and passes on where it was pressed", () => {
+    expect(buildMenu("").labels).not.toContain("Comment…");
+
+    const { click, comment } = buildMenu("", {
+      pageURL: "file:///tmp/a.html",
+      selectionText: "menu",
+    });
+    click("Comment…");
+
+    expect(comment).toHaveBeenCalledWith({
+      selectionText: "menu",
+      x: 10,
+      y: 20,
+    });
+  });
+
   it("offers Open Link for an http(s) link, above Copy Link", () => {
     const { labels } = buildMenu(
       "https://www.amazon.com/gp/product/B0B8F29SP8",
@@ -251,6 +269,7 @@ describe("the guest context menu", () => {
         "Open Link in New Tab Group",
         "Add Link to Bookmarks…",
         "Copy Link",
+        "Comment…",
       ],
     ],
   ])("opens a link into the app from %s as listed", (_name, pageURL, rows) => {

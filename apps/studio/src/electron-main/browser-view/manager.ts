@@ -263,6 +263,8 @@ import {
   zoomPageAlone,
   zoomPageForPerson,
 } from "./site-zoom";
+import { readPageSpot } from "./page-spot";
+import { type PagePress, type PageSpot } from "@/shared/page-spot";
 import {
   followGuestState,
   forgetGuestMoved,
@@ -598,6 +600,12 @@ export interface BrowserViewManager {
   zoomGuestAlone: (targetId: BrowserTargetId, factor: number) => void;
   // Put a guest the agent's side zoomed on its own back on its site's zoom.
   rejoinSiteZoom: (targetId: BrowserTargetId) => void;
+  // What is at a point of a guest's local page, the point from the page's
+  // corner; null for any other page.
+  readPageSpot: (
+    targetId: BrowserTargetId,
+    press: PagePress,
+  ) => Promise<null | PageSpot>;
   // Whether a guest's page zooms itself (Chromium's PDF viewer, in `manual`
   // zoom mode), whose zoom is the viewer's own fit rather than a page zoom.
   zoomsItself: (targetId: BrowserTargetId) => boolean;
@@ -1483,6 +1491,9 @@ function createBrowserViewManager(): BrowserViewManager {
       mayOpen: mayOpenFromPage,
       bookmark: (url, title) => {
         publisher.publish("browser.bookmark-link", { targetId, title, url });
+      },
+      comment: (press) => {
+        publisher.publish("browser.comment-on-page", { press, targetId });
       },
       // Opened as a bookmark of the same address opens.
       openApp: (url, place) => {
@@ -4005,6 +4016,12 @@ function createBrowserViewManager(): BrowserViewManager {
       return (
         !!guest && !guest.isDestroyed() && guest.getZoomMode() === "manual"
       );
+    },
+    readPageSpot: async (targetId, press) => {
+      const guest = entries.get(targetId)?.webContents;
+      return guest && !guest.isDestroyed() && isFileUrl(guest.getURL())
+        ? readPageSpot(guest, press)
+        : null;
     },
     rejoinSiteZoom: (targetId) => {
       const guest = entries.get(targetId)?.webContents;

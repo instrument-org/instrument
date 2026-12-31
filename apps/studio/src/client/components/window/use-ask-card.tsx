@@ -7,6 +7,8 @@ import { useMoveAsks, useStageAsk } from "./staged-asks";
 
 /** What a surface knows about the place an ask is about to be written for. */
 export interface PendingAsk {
+  /** What the surface knows about the place that its text alone does not say. */
+  context?: string;
   excerpt?: string;
   /** Told the ask was let go without being kept. */
   onCancel?: () => void;
@@ -34,6 +36,7 @@ export function useAskCard(path: string) {
       }}
       onSubmit={(instruction) => {
         const id = stage({
+          ...(pending.context ? { context: pending.context } : {}),
           ...(pending.excerpt ? { excerpt: pending.excerpt } : {}),
           instruction,
           path,

@@ -100,7 +100,7 @@ function toHtmlTable(rows: string[][]) {
   return `<table>${cells}</table>`;
 }
 
-function toTabSeparated(rows: string[][]) {
+export function toTabSeparated(rows: string[][]) {
   // Tabs and newlines inside a cell would forge a column or row boundary in a
   // format that has no way to quote them, so they become spaces.
   return rows

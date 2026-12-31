@@ -56,7 +56,11 @@ import {
 import { MenuScrollArea } from "../ui/menu-scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AskButton } from "./ask-selection";
-import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
+import {
+  tableClipboardItem,
+  type TableCopyFormat,
+  toTabSeparated,
+} from "./table-clipboard";
 import { TABLE_COPY_ALTERNATES } from "./table-copy-formats";
 import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
@@ -164,6 +168,14 @@ interface GridSelection {
   focus: CellPosition;
   view: GridView;
 }
+
+/**
+ * The cells last copied out of a selection in any grid of this window, and the
+ * text they went out as, so a paste of that text takes the cells themselves:
+ * without the column names copied with them, and with the tabs and line breaks
+ * inside them.
+ */
+let lastCopied: null | { text: string; values: string[][] } = null;
 
 /** A cell open for typing, by its place on screen; row -1 is the header. */
 interface EditingCell extends CellPosition {
@@ -407,6 +419,15 @@ export function DataGrid({
     return block;
   };
 
+  const copySelection = (format?: TableCopyFormat) => {
+    const values = readSelection(false);
+    const copied = readSelection(copyHeaders);
+    if (values && copied) {
+      lastCopied = { text: toTabSeparated(copied), values };
+    }
+    return copyBlock(copied, format);
+  };
+
   // Everything the reader can currently see, headers first: the sort and the
   // filter they set up are part of what they are copying, and a hidden column
   // is one they have said they do not want.
@@ -424,7 +445,7 @@ export function DataGrid({
   useCopyShortcut({
     container: grid,
     // A cell open for typing copies its own text, as any text field does.
-    onCopy: () => !editing && copyBlock(readSelection(copyHeaders)),
+    onCopy: () => !editing && copySelection(),
   });
 
   const extendTo = (position: CellPosition, extend: boolean) => {
@@ -560,9 +581,12 @@ export function DataGrid({
       return;
     }
     const { firstColumn, firstRow } = selectedRange;
-    const values = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
-      delimiter: "\t",
-    }).data;
+    const values =
+      text.replaceAll("\r\n", "\n") === lastCopied?.text
+        ? lastCopied.values
+        : Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
+            delimiter: "\t",
+          }).data;
     const width = values.reduce(
       (widest, row) => Math.max(widest, row.length),
       0,
@@ -1022,7 +1046,7 @@ export function DataGrid({
               <>
                 <ContextMenuItem
                   onSelect={() => {
-                    copyBlock(readSelection(copyHeaders));
+                    copySelection();
                   }}
                 >
                   Copy Selection
@@ -1034,7 +1058,7 @@ export function DataGrid({
                   <ContextMenuItem
                     key={format}
                     onSelect={() => {
-                      copyBlock(readSelection(copyHeaders), format);
+                      copySelection(format);
                     }}
                   >
                     {label}

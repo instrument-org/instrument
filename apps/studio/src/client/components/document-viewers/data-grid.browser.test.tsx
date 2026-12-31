@@ -240,6 +240,57 @@ it("undoes the delete of the last row, then the edit before it", async () => {
   expect(undone).toHaveBeenCalledTimes(2);
 });
 
+/** A grid whose cells can be pasted over, and what each paste asks for. */
+async function renderPasteGrid() {
+  const nothing = () => {
+    // Only the paste matters here.
+  };
+  const onPaste = vi.fn();
+  await renderInBrowser(
+    <div className="flex h-96 w-[48rem] flex-col">
+      <DataGrid
+        columns={columns}
+        editing={{
+          flashed: new Set(),
+          follow: (_from, block) => ({ ...block, isOwn: true }),
+          onAddColumn: nothing,
+          onChange: nothing,
+          onDeleteRows: nothing,
+          onInsertRow: nothing,
+          onPaste,
+          onRedo: nothing,
+          onRenameColumn: nothing,
+          onUndo: nothing,
+        }}
+        rows={rows}
+      />
+    </div>,
+  );
+  return onPaste;
+}
+
+async function selectCells(from: string, to: string) {
+  await userEvent.click(page.getByText(from, { exact: true }));
+  await userEvent.click(page.getByText(to, { exact: true }), {
+    modifiers: ["Shift"],
+  });
+}
+
+function pasteInGrid(text: string) {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  page
+    .getByRole("grid")
+    .element()
+    .dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      }),
+    );
+}
+
 // Dragged from its first cell to its last, or back from its last to its first.
 it.each([
   ["apple", "9"],
@@ -247,46 +298,9 @@ it.each([
 ])(
   "pastes from the top left of a block dragged from %s to %s",
   async (from, to) => {
-    const nothing = () => {
-      // Only the paste matters here.
-    };
-    const onPaste = vi.fn();
-    await renderInBrowser(
-      <div className="flex h-96 w-[48rem] flex-col">
-        <DataGrid
-          columns={columns}
-          editing={{
-            flashed: new Set(),
-            follow: (_from, block) => ({ ...block, isOwn: true }),
-            onAddColumn: nothing,
-            onChange: nothing,
-            onDeleteRows: nothing,
-            onInsertRow: nothing,
-            onPaste,
-            onRedo: nothing,
-            onRenameColumn: nothing,
-            onUndo: nothing,
-          }}
-          rows={rows}
-        />
-      </div>,
-    );
-    await userEvent.click(page.getByText(from, { exact: true }));
-    await userEvent.click(page.getByText(to, { exact: true }), {
-      modifiers: ["Shift"],
-    });
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "a\t1\tx\nb\t2\ty\nc\t3\tz\nd\t4\tw\n");
-    page
-      .getByRole("grid")
-      .element()
-      .dispatchEvent(
-        new ClipboardEvent("paste", {
-          bubbles: true,
-          cancelable: true,
-          clipboardData,
-        }),
-      );
+    const onPaste = await renderPasteGrid();
+    await selectCells(from, to);
+    pasteInGrid("a\t1\tx\nb\t2\ty\nc\t3\tz\nd\t4\tw\n");
     expect(onPaste).toHaveBeenCalledExactlyOnceWith({
       columns: [0, 1, null],
       rows: [1, 2, 3, null],
@@ -299,3 +313,22 @@ it.each([
     });
   },
 );
+
+it("leaves out the column names its own copy added", async () => {
+  const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
+  const onPaste = await renderPasteGrid();
+  await userEvent.click(page.getByText("apple", { exact: true }));
+  await userEvent.keyboard("{Meta>}c{/Meta}");
+  const item = write.mock.calls[0]?.[0][0];
+  const text = await (await item?.getType("text/plain"))?.text();
+  expect(text).toBe("name\napple");
+
+  await userEvent.click(page.getByText("fig", { exact: true }));
+  // As the clipboard gives it back on Windows.
+  pasteInGrid("name\r\napple");
+  expect(onPaste).toHaveBeenCalledExactlyOnceWith({
+    columns: [0],
+    rows: [2],
+    values: [["apple"]],
+  });
+});

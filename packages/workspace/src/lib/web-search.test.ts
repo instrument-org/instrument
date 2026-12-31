@@ -505,12 +505,13 @@ describe("webSearch", () => {
 
   // A model on the person's own provider searches through our endpoint while
   // the host says the platform offers it (signed in, the switch on, search
-  // available), and through its provider otherwise.
+  // available), and through its provider otherwise. One on a ChatGPT
+  // plan always searches through that account.
   describe("routing a search by provider and the platform's offer", () => {
     const platformResults = { data: { results: [] }, ok: true as const };
 
     function setUp(
-      provider: "instrument" | "openrouter",
+      provider: "chatgpt-account" | "instrument" | "openrouter",
       offered: boolean | undefined,
       platformSearch: WebSearchClient = () => Promise.resolve(platformResults),
     ) {
@@ -545,6 +546,7 @@ describe("webSearch", () => {
       { offered: true, provider: "openrouter", served: "excerpts" },
       { offered: false, provider: "openrouter", served: "summary" },
       { offered: undefined, provider: "openrouter", served: "summary" },
+      { offered: true, provider: "chatgpt-account", served: "summary" },
     ] as const)(
       "a $provider model with the offer $offered gets $served",
       async ({ offered, provider, served }) => {

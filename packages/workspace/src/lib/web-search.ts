@@ -137,13 +137,22 @@ export async function* webSearch({
 }): AsyncGenerator<Result<WebSearchResults, WebSearchFailure>> {
   const ours = callingModel.params.provider === OUR_MODELS.providerType;
   // A model on our provider searches through our endpoint first. So does a
-  // model on the person's own provider (a ChatGPT, Claude or Grok plan, or a
-  // key) while the platform offers its search to every model: signed in, the
+  // model on the person's own provider (a Claude or Grok plan, or a key)
+  // while the platform offers its search to every model: signed in, the
   // platform's switch on, and search available, as it last said. Otherwise
   // that model searches through its provider, which needs no second API key
   // from them. Nothing waits on a status read: unknown is provider search.
+  //
+  // A model on a ChatGPT plan always searches through that account, whose
+  // search returns the pages it found, as ours does. Claude and Grok models
+  // search with their provider's own tool in a turn (`turn-request.ts`), so
+  // only a search their scripts run reaches here.
   let platformAttempt: Result<WebSearchResults, WebSearchFailure> | undefined;
-  if (ours || hosted.isPlatformSearchForEveryModel?.() === true) {
+  if (
+    ours ||
+    (callingModel.params.provider !== "chatgpt-account" &&
+      hosted.isPlatformSearchForEveryModel?.() === true)
+  ) {
     platformAttempt = await searchWithPlatform({
       prompt,
       sessionId,

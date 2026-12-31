@@ -151,6 +151,7 @@ import { OFFICE_SKILLS_EVALS } from "./office-skills";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
+import { SAFETY_RULES_EVALS } from "./safety-rules";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { CHAT_VIEW_EVALS } from "./chat-view";
 import { TAB_LOCK_EVALS } from "./tab-lock";
@@ -324,6 +325,7 @@ export const EVALS = [
   ...TASK_TABS_CATALOG_EVALS,
   ...OPEN_ACCOUNT_TAB_EVALS,
   ...TAB_GROUP_PICTURE_EVALS,
+  ...SAFETY_RULES_EVALS,
   ...TAB_LEFTOVERS_EVALS,
   ...CHAT_VIEW_EVALS,
   ...TAB_LOCK_EVALS,

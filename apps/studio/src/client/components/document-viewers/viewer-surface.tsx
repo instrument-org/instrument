@@ -34,13 +34,17 @@ const ViewerFallbackContext = createContext<ReactNode>(null);
  */
 export function ViewerBody({
   children,
+  isRailWide = false,
   rail,
   railOpen,
 }: {
   children: ReactNode;
+  /** Whether the rail has words to fit beside its thumbnails. */
+  isRailWide?: boolean;
   rail?: ReactNode;
   railOpen?: boolean;
 }) {
+  const railWidth = isRailWide ? "w-60" : "w-40";
   const [railWasOpened, setRailWasOpened] = useState(false);
   if (railOpen && !railWasOpened) {
     setRailWasOpened(true);
@@ -52,14 +56,19 @@ export function ViewerBody({
         <div
           className={cn(
             "shrink-0 overflow-hidden border-r border-border/60 transition-[width] duration-200 select-none",
-            railOpen ? "w-40" : "w-0 border-r-0",
+            railOpen ? railWidth : "w-0 border-r-0",
           )}
           // Collapsed by clipping rather than unmounting, so the thumbnails stay
           // rendered and keep their scroll position. `inert` is what keeps them
           // out of the tab order while they are invisible.
           inert={!railOpen}
         >
-          <div className="h-full w-40 overflow-y-auto overscroll-contain scroll-fade-y">
+          <div
+            className={cn(
+              "h-full overflow-y-auto overscroll-contain scroll-fade-y",
+              railWidth,
+            )}
+          >
             {rail}
           </div>
         </div>
@@ -119,6 +128,15 @@ function reportViewerError(error: unknown, errorInfo: ErrorInfo) {
 // Matches the centering the registry's own fallback branches apply, so a
 // viewer that throws lands the card in the same place an unsupported file does.
 function ViewerFallback({ error }: ErrorComponentProps) {
+  return <ViewerFallbackCard error={error} />;
+}
+
+/**
+ * The surface's fallback card, for a viewer that shows it in its own place
+ * rather than throwing: a locked PDF, which has to stay mounted to try the
+ * password typed on the card.
+ */
+export function ViewerFallbackCard({ error }: { error: unknown }) {
   return (
     <div className="flex size-full items-center justify-center">
       <ViewerErrorContext value={error}>

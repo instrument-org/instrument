@@ -4,6 +4,8 @@ import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
 import { createPluginRegistration } from "@embedpdf/core";
 import { EmbedPDF, useDocumentState } from "@embedpdf/core/react";
 import {
+  type PdfDestinationObject,
+  type PdfDocumentObject,
   type PdfEngine,
   type PdfEngineError,
   PdfErrorCode,
@@ -74,10 +76,14 @@ import {
 import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useAskSelection } from "./ask-selection-context";
+import { PdfContents, usePdfContents } from "./pdf-contents";
+import { placeOnPage } from "./pdf-destination";
+import { PdfLinkLayer } from "./pdf-links";
 import { useCopyShortcut } from "./use-copy-shortcut";
-import { PdfOpenError } from "./viewer-error";
-import { ViewerBody } from "./viewer-surface";
+import { PdfOpenError, ViewerPasswordContext } from "./viewer-error";
+import { ViewerBody, ViewerFallbackCard } from "./viewer-surface";
 import {
   ViewerFindControl,
   ViewerPageControl,
@@ -114,6 +120,12 @@ const SEARCH_DEBOUNCE_MS = 250;
  * the renderer rather than per mounted viewer. Opening a second PDF reuses it.
  */
 let enginePromise: null | Promise<PdfEngine> = null;
+
+/**
+ * The passwords that opened a locked PDF, by its address, so going back to
+ * one does not ask again. In memory only: they are gone when the window is.
+ */
+const openedPasswords = new Map<string, string>();
 
 // Created once at module scope: the registrations are configuration, not state,
 // and rebuilding them per mount would reset the plugin tree on every render.
@@ -203,12 +215,14 @@ function isSamePlace(a: DOMRect, b: DOMRect) {
  * Keeps the view the last PDF viewer in this place left over this one's until
  * this one has a page to show, and leaves this one's (or the one it is still
  * keeping) for the next. `rootRef` is this viewer's own box, `holdRef` a layer
- * over it.
+ * over it. Returns what lets the view go early, for a viewer with something
+ * other than a page to show.
  */
 function useHeldView(
   rootRef: RefObject<HTMLDivElement | null>,
   holdRef: RefObject<HTMLDivElement | null>,
 ) {
+  const releaseRef = useRef<() => void>(undefined);
   useLayoutEffect(() => {
     const root = rootRef.current;
     const hold = holdRef.current;
@@ -239,6 +253,7 @@ function useHeldView(
     };
     if (taken) {
       holding = true;
+      releaseRef.current = release;
       hold.append(taken.root);
       scrollersIn(taken.root).forEach((scroller, index) => {
         scroller.scrollTop = taken.scrolls[index] ?? 0;
@@ -250,6 +265,7 @@ function useHeldView(
       // What is on screen goes on to the next viewer: the view still kept,
       // when this one never drew its own.
       const shown = holding ? taken?.root : root;
+      releaseRef.current = undefined;
       root.removeEventListener("load", onLoad, true);
       clearTimeout(limit);
       if (!shown) {
@@ -266,6 +282,7 @@ function useHeldView(
       });
     };
   }, [holdRef, rootRef]);
+  return () => releaseRef.current?.();
 }
 
 export function PdfViewer({
@@ -279,12 +296,16 @@ export function PdfViewer({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const holdRef = useRef<HTMLDivElement>(null);
-  useHeldView(rootRef, holdRef);
+  const releaseHeldView = useHeldView(rootRef, holdRef);
   return (
     // The same box as the viewer's own content area, so a view left here
     // lays out the same in the next viewer's layer.
     <div className="relative flex min-h-0 flex-1 flex-col" ref={rootRef}>
-      <PdfEngineView url={url} {...(atPage === undefined ? {} : { atPage })} />
+      <PdfEngineView
+        onLocked={releaseHeldView}
+        url={url}
+        {...(atPage === undefined ? {} : { atPage })}
+      />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 z-10 flex flex-col empty:hidden"
@@ -294,7 +315,16 @@ export function PdfViewer({
   );
 }
 
-function PdfEngineView({ atPage, url }: { atPage?: number; url: string }) {
+function PdfEngineView({
+  atPage,
+  onLocked,
+  url,
+}: {
+  atPage?: number;
+  /** The document asks for a password, so no page is coming yet. */
+  onLocked: () => void;
+  url: string;
+}) {
   const [engine, setEngine] = useState<null | PdfEngine>(null);
   const [engineError, setEngineError] = useState<Error | null>(null);
 
@@ -331,7 +361,12 @@ function PdfEngineView({ atPage, url }: { atPage?: number; url: string }) {
 
   return (
     <EmbedPDF engine={engine} plugins={PLUGINS}>
-      <PdfDocument url={url} {...(atPage === undefined ? {} : { atPage })} />
+      <PdfDocument
+        engine={engine}
+        onLocked={onLocked}
+        url={url}
+        {...(atPage === undefined ? {} : { atPage })}
+      />
     </EmbedPDF>
   );
 }
@@ -352,7 +387,17 @@ function loadEngine() {
   return pending;
 }
 
-function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
+function PdfDocument({
+  atPage,
+  engine,
+  onLocked,
+  url,
+}: {
+  atPage?: number;
+  engine: PdfEngine;
+  onLocked: () => void;
+  url: string;
+}) {
   const { provides: documentManager } = useDocumentManagerCapability();
   const { activeDocument, activeDocumentId } = useActiveDocument();
   const placeInFile = usePlaceInFile(activeDocumentId, atPage);
@@ -362,10 +407,24 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
   // Keyed by URL so opening a different file clears the previous failure
   // without a synchronous reset inside the effect.
   const [failure, setFailure] = useState<null | {
+    attempt: number;
     error: PdfEngineError;
     url: string;
   }>(null);
-  const loadError = failure?.url === url ? failure.error : null;
+  const loadFailure = failure?.url === url ? failure : null;
+  const isLocked = loadFailure?.error.reason.code === PdfErrorCode.Password;
+  // Counted, so the same password typed again is tried again.
+  const [typed, setTyped] = useState<null | {
+    attempt: number;
+    password: string;
+    url: string;
+  }>(null);
+  const attempt = typed?.url === url ? typed.attempt : 0;
+  const password =
+    typed?.url === url ? typed.password : openedPasswords.get(url);
+  // A file written, renamed or moved comes back at a new address, with the
+  // password it had.
+  const lastPassword = useRef<string>(undefined);
 
   useEffect(() => {
     if (!documentManager) {
@@ -376,8 +435,11 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
       .getOpenDocuments()
       .map((document) => document.id);
     const handleError = (error: PdfEngineError) => {
-      setFailure({ error, url });
+      if (!unmounted) {
+        setFailure({ attempt, error, url });
+      }
     };
+    const tried = password ?? lastPassword.current;
     let openedId: string | undefined;
     let unmounted = false;
 
@@ -387,10 +449,15 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
         // channel answers. Blob URLs cannot be ranged.
         mode: url.startsWith("blob:") ? "full-fetch" : "auto",
         url,
+        ...(tried === undefined ? {} : { password: tried }),
       })
       .wait((response) => {
         response.task.wait((opened) => {
           openedId = opened.id;
+          if (tried !== undefined) {
+            openedPasswords.set(url, tried);
+            lastPassword.current = tried;
+          }
           for (const id of previousIds) {
             // Best effort: a document that fails to close is already
             // unreachable, and surfacing it would replace a rendered PDF with
@@ -417,23 +484,61 @@ function PdfDocument({ atPage, url }: { atPage?: number; url: string }) {
         });
       }
     };
-  }, [documentManager, url]);
+  }, [attempt, documentManager, password, url]);
 
-  if (loadError) {
-    throw pdfOpenError(loadError.reason.code, loadError.reason.message);
+  useLayoutEffect(() => {
+    if (isLocked) {
+      onLocked();
+    }
+  }, [isLocked, onLocked]);
+
+  if (isLocked && activeDocument?.status !== "loaded") {
+    const { code, message } = loadFailure.error.reason;
+    return (
+      <ViewerPasswordContext
+        value={{
+          isChecking: loadFailure.attempt !== attempt,
+          isWrong: loadFailure.attempt === attempt && attempt > 0,
+          onSubmit: (submitted) => {
+            setTyped({ attempt: attempt + 1, password: submitted, url });
+          },
+        }}
+      >
+        <ViewerFallbackCard error={pdfOpenError(code, message)} />
+      </ViewerPasswordContext>
+    );
   }
-  if (activeDocument?.status === "error") {
+  if (loadFailure && !isLocked) {
+    const { code, message } = loadFailure.error.reason;
+    throw pdfOpenError(code, message);
+  }
+  // The document's own state can say it is locked a moment before the task
+  // that opened it does.
+  if (
+    activeDocument?.status === "error" &&
+    activeDocument.errorCode !== PdfErrorCode.Password
+  ) {
     throw pdfOpenError(
       activeDocument.errorCode,
       activeDocument.errorDetails ?? activeDocument.error,
     );
   }
 
-  if (!activeDocumentId || activeDocument?.status !== "loaded") {
+  if (
+    !activeDocumentId ||
+    activeDocument?.status !== "loaded" ||
+    !activeDocument.document
+  ) {
     return <FileLoading />;
   }
 
-  return <PdfDocumentView documentId={activeDocumentId} />;
+  return (
+    <PdfDocumentView
+      document={activeDocument.document}
+      documentId={activeDocumentId}
+      engine={engine}
+    />
+  );
 }
 
 /**
@@ -568,8 +673,25 @@ function usePlaceInFile(
   };
 }
 
-function PdfDocumentView({ documentId }: { documentId: string }) {
+function PdfDocumentView({
+  document,
+  documentId,
+  engine,
+}: {
+  document: PdfDocumentObject;
+  documentId: string;
+  engine: PdfEngine;
+}) {
   const [railOpen, setRailOpen] = useState(false);
+  const [railShows, setRailShows] = useState<"contents" | "thumbnails">(
+    "thumbnails",
+  );
+  const [railWasOpened, setRailWasOpened] = useState(false);
+  const contents = usePdfContents({
+    document,
+    engine,
+    isWanted: railWasOpened,
+  });
   const [pageArea, setPageArea] = useState<HTMLDivElement | null>(null);
   const { provides: scroll, state: scrollState } = useScroll(documentId);
   const { provides: zoom, state: zoomState } = useZoom(documentId);
@@ -730,14 +852,29 @@ function PdfDocumentView({ documentId }: { documentId: string }) {
     });
   };
 
+  const goTo = (destination: PdfDestinationObject) => {
+    const page = document.pages[destination.pageIndex];
+    if (!page) {
+      return;
+    }
+    const place = placeOnPage(destination, page);
+    scroll?.scrollToPage({
+      behavior: "instant",
+      pageNumber: destination.pageIndex + 1,
+      ...(place ? { pageCoordinates: place } : {}),
+    });
+  };
+
   return (
     <>
       <ViewerToolbar>
         <ViewerRailToggle
           onToggle={() => {
             setRailOpen((open) => !open);
+            setRailWasOpened(true);
           }}
           open={railOpen}
+          shows={railShows}
         />
         <ViewerPageControl
           count={scrollState.totalPages}
@@ -775,7 +912,42 @@ function PdfDocumentView({ documentId }: { documentId: string }) {
       </ViewerToolbar>
 
       <ViewerBody
-        rail={<PdfThumbnailRail documentId={documentId} />}
+        isRailWide={contents.length > 0}
+        rail={
+          contents.length > 0 ? (
+            <Tabs
+              className="h-full gap-0"
+              onValueChange={(value) => {
+                setRailShows(value === "contents" ? "contents" : "thumbnails");
+              }}
+              value={railShows}
+            >
+              <div className="p-1.5">
+                <TabsList className="h-7 w-full">
+                  <TabsTrigger className="text-xs" value="thumbnails">
+                    Thumbnails
+                  </TabsTrigger>
+                  <TabsTrigger className="text-xs" value="contents">
+                    Contents
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+              <div className="min-h-0 flex-1">
+                {railShows === "contents" ? (
+                  <PdfContents
+                    currentPage={scrollState.currentPage}
+                    entries={contents}
+                    onGoTo={goTo}
+                  />
+                ) : (
+                  <PdfThumbnailRail documentId={documentId} />
+                )}
+              </div>
+            </Tabs>
+          ) : (
+            <PdfThumbnailRail documentId={documentId} />
+          )
+        }
         railOpen={railOpen}
       >
         {/* Performs the clipboard write the selection plugin asks for. */}
@@ -825,7 +997,13 @@ function PdfDocumentView({ documentId }: { documentId: string }) {
               <Scroller
                 documentId={documentId}
                 renderPage={(page) => (
-                  <PdfPage documentId={documentId} page={page} />
+                  <PdfPage
+                    document={document}
+                    documentId={documentId}
+                    engine={engine}
+                    onGoTo={goTo}
+                    page={page}
+                  />
                 )}
               />
             </Viewport>
@@ -850,17 +1028,20 @@ function pdfOpenError(code: PdfErrorCode | undefined, details: unknown) {
 }
 
 function PdfPage({
+  document,
   documentId,
+  engine,
+  onGoTo,
   page,
 }: {
+  document: PdfDocumentObject;
   documentId: string;
+  engine: PdfEngine;
+  onGoTo: (destination: PdfDestinationObject) => void;
   page: PageLayout;
 }) {
-  const documentState = useDocumentState(documentId);
-  const documentScale = documentState?.scale ?? 1;
-  const rotation =
-    documentState?.document?.pages[page.pageIndex]?.rotation ??
-    Rotation.Degree0;
+  const documentScale = useDocumentState(documentId)?.scale ?? 1;
+  const rotation = document.pages[page.pageIndex]?.rotation ?? Rotation.Degree0;
   return (
     <div
       className="relative bg-white shadow-sm"
@@ -899,6 +1080,13 @@ function PdfPage({
         />
         <SearchLayer documentId={documentId} pageIndex={page.pageIndex} />
         <SelectionLayer documentId={documentId} pageIndex={page.pageIndex} />
+        <PdfLinkLayer
+          document={document}
+          engine={engine}
+          onGoTo={onGoTo}
+          pageIndex={page.pageIndex}
+          scale={documentScale}
+        />
       </PagePointerProvider>
     </div>
   );

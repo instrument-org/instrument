@@ -3,7 +3,9 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 
+import { FilePreviewFallback } from "../file-preview-fallback";
 import { PdfViewer } from "./pdf-viewer";
+import { ViewerSurface } from "./viewer-surface";
 
 // The app serves the engine from its own protocol, which only the main
 // process answers; here it comes from the package.
@@ -47,6 +49,34 @@ function pdfWithRedBox(kind: "field" | "stamp"): string {
     `<< /Type /XObject /Subtype /Form /BBox [0 0 400 200] /Length ${look.length} >>\nstream\n${look}\nendstream`,
   ]);
 }
+
+/**
+ * Six pages with a table of contents. The first has a link to a site and one
+ * to halfway down page 5; the contents has "Start" on page 1, holding
+ * "Seeds" on page 3, and "End" on page 6.
+ */
+function pdfWithLinksAndContents(): string {
+  const pageOf = (index: number) => `${3 + index} 0 R`;
+  return pdfUrl([
+    "<< /Type /Catalog /Pages 2 0 R /Outlines 11 0 R >>",
+    `<< /Type /Pages /Kids [${Array.from({ length: 6 }, (_, index) => pageOf(index)).join(" ")}] /Count 6 >>`,
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [9 0 R 10 0 R] >>",
+    ...Array.from(
+      { length: 5 },
+      () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+    ),
+    "<< /Type /Annot /Subtype /Link /Rect [100 700 300 740] /A << /S /URI /URI (https://example.com/garden) >> >>",
+    `<< /Type /Annot /Subtype /Link /Rect [100 600 300 640] /Dest [${pageOf(4)} /XYZ 0 396 0] >>`,
+    "<< /Type /Outlines /First 12 0 R /Last 14 0 R /Count 2 >>",
+    `<< /Title (Start) /Parent 11 0 R /Next 14 0 R /First 13 0 R /Last 13 0 R /Count -1 /Dest [${pageOf(0)} /Fit] >>`,
+    `<< /Title (Seeds) /Parent 12 0 R /Dest [${pageOf(2)} /Fit] >>`,
+    `<< /Title (End) /Parent 11 0 R /Prev 12 0 R /Dest [${pageOf(5)} /Fit] >>`,
+  ]);
+}
+
+/** A one-page PDF that opens with the password "garden". */
+const LOCKED_PDF =
+  "data:application/pdf;base64,JVBERi0xLjcKJcK1wrYKJSBXcml0dGVuIGJ5IE11UERGIDEuMjguNwoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFIvSW5mbzw8L1Byb2R1Y2VyPEZCNjREMjgwQ0ZGMTc2NDA2NENEQUZERD4+Pj4+CmVuZG9iagoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0NvdW50IDEvS2lkc1s0IDAgUl0+PgplbmRvYmoKCjMgMCBvYmoKPDwvRm9udDw8L2hlbHYgNSAwIFI+Pj4+CmVuZG9iagoKNCAwIG9iago8PC9UeXBlL1BhZ2UvTWVkaWFCb3hbMCAwIDIwMCAyMDBdL1JvdGF0ZSAwL1Jlc291cmNlcyAzIDAgUi9QYXJlbnQgMiAwIFIvQ29udGVudHNbNiAwIFJdPj4KZW5kb2JqCgo1IDAgb2JqCjw8L1R5cGUvRm9udC9TdWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYS9FbmNvZGluZy9XaW5BbnNpRW5jb2Rpbmc+PgplbmRvYmoKCjYgMCBvYmoKPDwvTGVuZ3RoIDU3L0ZpbHRlci9GbGF0ZURlY29kZT4+CnN0cmVhbQrouJO7h9CsH8XsliRmB/HYFkXwhPgCblQl3SvKnRzF/hRrxZsKv19mDYCFBRcftbHSs7ZzmV0rhVAKZW5kc3RyZWFtCmVuZG9iagoKeHJlZgowIDcKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDQyIDAwMDAwIG4gCjAwMDAwMDAxMzIgMDAwMDAgbiAKMDAwMDAwMDE4NCAwMDAwMCBuIAowMDAwMDAwMjI1IDAwMDAwIG4gCjAwMDAwMDAzMzIgMDAwMDAgbiAKMDAwMDAwMDQyMSAwMDAwMCBuIAoKdHJhaWxlcgo8PC9TaXplIDcvUm9vdCAxIDAgUi9JRFs8Qjc1M0I5NzVCMjU1MkU0NUFDOTFGMEE5QkI3MTk1NTg+PDJBRDFCMzQzQzJDMzY5MzIzQkQ2NThBOUM3RThERjREPl0vRW5jcnlwdDw8L0ZpbHRlci9TdGFuZGFyZC9SIDMvViAyL0xlbmd0aCAxMjgvUCAtNC9FbmNyeXB0TWV0YWRhdGEgdHJ1ZS9PPEVEMUI1NUI5RUM4NEFENjUzMDI1MENBNTNDNEYzOURGQzUxRjdDNjlEN0YzQUM3QTk3MDkxQzhGMTAxQTQ2RDM+L1U8NjYxNUIyQ0VEM0JGNUU4RjA2ODM3RTFBQzczN0E4MDAyOEJGNEU1RTRFNzU4QTQxNjQwMDRFNTZGRkZBMDEwOD4+Pj4+CnN0YXJ0eHJlZgo1NDYKJSVFT0YK";
 
 /** The address of a PDF of `objects`, numbered from 1, the first its catalog. */
 function pdfUrl(objects: string[]): string {
@@ -281,41 +311,208 @@ it.each([
   );
 });
 
-it("turns a page its PDF turns on its side", async () => {
-  const url = pdfUrl([
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate 90 >>",
-  ]);
-  await renderInBrowser(
-    <div className="relative flex flex-col" style={{ height: 700, width: 700 }}>
-      <PdfViewer filename="scan.pdf" url={url} />
-    </div>,
-  );
-  const picture = await vi.waitFor(
+/** The scroller of a document that has laid out. */
+const laidOutScroller = () =>
+  vi.waitFor(
     () => {
-      const found = document.querySelector("[data-file-scroller] img");
-      if (!found) {
-        throw new Error("the page has no picture yet");
+      const found = document.querySelector<HTMLElement>("[data-file-scroller]");
+      if (!found || found.scrollHeight <= found.clientHeight) {
+        throw new Error("the document has not laid out yet");
       }
       return found;
     },
     { timeout: 10_000 },
   );
-  const sheet = picture.closest(".bg-white")?.getBoundingClientRect();
-  const shown = picture.getBoundingClientRect();
-  expect(shown.width / shown.height).toBeCloseTo(800 / 600, 2);
-  expect([shown.left, shown.top, shown.width]).toEqual([
-    expect.closeTo(sheet?.left ?? 0, 0),
-    expect.closeTo(sheet?.top ?? 0, 0),
-    expect.closeTo(sheet?.width ?? 0, 0),
-  ]);
-  // Turned clockwise: the picture's own rightward axis points down.
-  const turn = new DOMMatrix(
-    getComputedStyle(picture.parentElement ?? picture).transform,
+
+it("follows a link to a place in the document and names one to a site", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
+    </div>,
   );
-  expect([Math.round(turn.a), Math.round(turn.b)]).toEqual([0, 1]);
+  const viewport = await laidOutScroller();
+  const pageHeight = viewport.scrollHeight / 6;
+
+  await expect
+    .element(page.getByRole("link", { name: "https://example.com/garden" }))
+    .toHaveAttribute("href", "https://example.com/garden");
+
+  await page.getByRole("button", { name: "Go to page 5" }).click();
+  // Halfway down the fifth page.
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop / pageHeight).toBeCloseTo(4.5, 1);
+  });
+
+  // The keyboard stays with the page, so Space scrolls on rather than
+  // pressing the link again.
+  const linked = viewport.scrollTop;
+  await userEvent.keyboard("{Shift>} {/Shift}");
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop).toBeLessThan(linked - 100);
+  });
 });
+
+it("does not follow a link that text is dragged from", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
+    </div>,
+  );
+  const viewport = await laidOutScroller();
+  const link = page.getByRole("button", { name: "Go to page 5" });
+  await expect.element(link).toBeInTheDocument();
+  const element = link.element();
+  const box = element.getBoundingClientRect();
+  const at = (x: number) => ({
+    bubbles: true,
+    clientX: box.left + x,
+    clientY: box.top + 5,
+  });
+  element.dispatchEvent(new PointerEvent("pointerdown", at(5)));
+  element.dispatchEvent(new PointerEvent("pointerup", at(60)));
+  element.dispatchEvent(new MouseEvent("click", at(60)));
+  // A followed link has scrolled by the second frame.
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(viewport.scrollTop).toBe(0);
+
+  element.dispatchEvent(new PointerEvent("pointerdown", at(5)));
+  element.dispatchEvent(new MouseEvent("click", at(6)));
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+  });
+});
+
+it("goes to a chapter from the document's contents", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
+    </div>,
+  );
+  const viewport = await laidOutScroller();
+  await page.getByRole("button", { name: "Show thumbnails" }).click();
+  await page.getByRole("tab", { name: "Contents" }).click();
+  expect(page.getByRole("button", { name: "Seeds 3" }).query()).toBeNull();
+
+  await page.getByRole("button", { name: "Show what’s in Start" }).click();
+  await page.getByRole("button", { name: "Seeds 3" }).click();
+  await vi.waitFor(() => {
+    expect(viewport.scrollTop / (viewport.scrollHeight / 6)).toBeCloseTo(2, 1);
+  });
+  await expect
+    .element(page.getByRole("button", { name: "Seeds 3" }))
+    .toHaveAttribute("aria-current", "location");
+});
+
+it("leaves the rail to the thumbnails in a document with no contents", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <PdfViewer filename="long.pdf" url={pdfOf(4)} />
+    </div>,
+  );
+  await laidOutScroller();
+  await page.getByRole("button", { name: "Show thumbnails" }).click();
+  await expect
+    .element(page.getByRole("button", { exact: true, name: "4" }))
+    .toBeInTheDocument();
+  expect(page.getByRole("tab").query()).toBeNull();
+});
+
+it("asks for a locked PDF's password once, also when the file is written again", async () => {
+  const viewerAt = (url: string) => (
+    <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
+      <ViewerSurface
+        fallback={<FilePreviewFallback filename="Taxes.pdf" />}
+        resetKey="Taxes.pdf"
+      >
+        <PdfViewer filename="Taxes.pdf" url={url} />
+      </ViewerSurface>
+    </div>
+  );
+  const first = await renderInBrowser(viewerAt(LOCKED_PDF));
+  const field = page.getByRole("textbox", { name: "Password" });
+  await expect.element(field, { timeout: 10_000 }).toBeVisible();
+
+  await field.fill("rake");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Incorrect password")).toBeVisible();
+
+  await field.fill("garden");
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await vi.waitFor(() => {
+    expect(document.querySelector("[data-file-scroller] img")).not.toBeNull();
+  });
+  expect(field.query()).toBeNull();
+
+  // A file written again comes at a new address.
+  const drawn = document.querySelector("[data-file-scroller] img");
+  const written = await (await fetch(LOCKED_PDF)).blob();
+  await first.rerender(viewerAt(URL.createObjectURL(written)));
+  await vi.waitFor(
+    () => {
+      const img = document.querySelector("[data-file-scroller] img");
+      expect(img).not.toBeNull();
+      expect(img).not.toBe(drawn);
+    },
+    { timeout: 10_000 },
+  );
+  expect(field.query()).toBeNull();
+
+  await first.unmount();
+  await renderInBrowser(viewerAt(LOCKED_PDF));
+  await vi.waitFor(
+    () => {
+      expect(document.querySelector("[data-file-scroller] img")).not.toBeNull();
+    },
+    { timeout: 10_000 },
+  );
+  expect(field.query()).toBeNull();
+});
+
+// Each was drawn unturned, over the page after it.
+it.each([
+  { left: 0.05, rotate: 90, top: 0.05 },
+  { left: 0.95, rotate: 180, top: 0.05 },
+  { left: 0.95, rotate: 270, top: 0.95 },
+])(
+  "turns a page its PDF turns by $rotate degrees, links and all",
+  async ({ left, rotate, top }) => {
+    // The link is at the bottom left of the page before it is turned.
+    const url = pdfUrl([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate ${rotate} /Annots [5 0 R] >>`,
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",
+      "<< /Type /Annot /Subtype /Link /Rect [0 0 60 80] /A << /S /URI /URI (https://example.com/) >> >>",
+    ]);
+    await renderInBrowser(
+      <div
+        className="relative flex flex-col"
+        style={{ height: 400, width: 700 }}
+      >
+        <PdfViewer filename="scan.pdf" url={url} />
+      </div>,
+    );
+    await laidOutScroller();
+    const link = page.getByRole("link", { name: "https://example.com/" });
+    await expect.element(link).toBeInTheDocument();
+    const paper = link.element().closest(".bg-white");
+    const sheet = paper?.getBoundingClientRect() ?? new DOMRect();
+    const box = link.element().getBoundingClientRect();
+    expect(sheet.width / sheet.height).toBeCloseTo(
+      rotate === 180 ? 600 / 800 : 800 / 600,
+      2,
+    );
+    expect((box.left + box.width / 2 - sheet.left) / sheet.width).toBeCloseTo(
+      left,
+      2,
+    );
+    expect((box.top + box.height / 2 - sheet.top) / sheet.height).toBeCloseTo(
+      top,
+      2,
+    );
+  },
+);
 
 // The scroll that holds the view's middle is made on the next frame, so pages
 // resized any later than the press show another part of the document first.

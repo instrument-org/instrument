@@ -51,6 +51,17 @@ export class ArchiveFormatError extends Error {
 export const ViewerErrorContext = createContext<unknown>(undefined);
 
 /**
+ * How the fallback card asks for the password a locked file opens with; null
+ * where there is no viewer behind it to try one.
+ */
+export const ViewerPasswordContext = createContext<null | {
+  isChecking: boolean;
+  /** The last password tried did not open the file. */
+  isWrong: boolean;
+  onSubmit: (password: string) => void;
+}>(null);
+
+/**
  * The line the fallback card shows under the file's facts, for a failure the
  * file itself explains; undefined for any other, where the card alone says
  * there is no preview.

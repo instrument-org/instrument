@@ -146,9 +146,12 @@ export function ViewerRowCount({
 export function ViewerRailToggle({
   onToggle,
   open,
+  shows = "thumbnails",
 }: {
   onToggle: () => void;
   open: boolean;
+  /** What is in the rail. */
+  shows?: "contents" | "thumbnails";
 }) {
   // A file shown in one row (`ViewerRowEnds`) is a glance, which leaves the
   // row's room to the page, zoom and search.
@@ -156,7 +159,7 @@ export function ViewerRailToggle({
     return null;
   }
   return (
-    <ToolbarTooltip label={open ? "Hide thumbnails" : "Show thumbnails"}>
+    <ToolbarTooltip label={open ? `Hide ${shows}` : `Show ${shows}`}>
       <button
         aria-pressed={open}
         className={cn(

@@ -126,6 +126,7 @@ function follow(record: GuestRecord) {
     }
     if (page.startedAt === 0 && !record.contents.isAudioMuted()) {
       page.startedAt = now;
+      publisher.publish("sound.started", null);
     }
   } else if (page.stoppedAt === 0) {
     page.stoppedAt = now;

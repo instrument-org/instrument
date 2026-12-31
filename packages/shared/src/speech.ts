@@ -329,3 +329,38 @@ export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
 
 /** Samples in each second of speech, mono. */
 export const SPEECH_SAMPLE_RATE = 24_000;
+
+/** The longest stretch the model is given at once: past it, a voice drifts. */
+const LONGEST_STRETCH = 400;
+
+/** One stretch of speech, made at once, and the silence after it. */
+export interface SpeechPiece {
+  /** Seconds of silence after it. */
+  pause: number;
+  text: string;
+}
+
+const PARAGRAPH_PAUSE = 0.45;
+const SENTENCE_PAUSE = 0.2;
+
+/** A paragraph as the pieces it is spoken in: itself, or runs of its sentences where it is long. */
+export function speechPieces(paragraph: string): SpeechPiece[] {
+  const runs: string[] = [];
+  let run = "";
+  const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+  for (const { segment } of sentences.segment(paragraph)) {
+    if (run && run.length + segment.trimEnd().length > LONGEST_STRETCH) {
+      runs.push(run);
+      run = "";
+    }
+    run += segment;
+  }
+  runs.push(run);
+  return runs
+    .map((text) => text.trim())
+    .filter((text) => text !== "")
+    .map((text, index, all) => ({
+      pause: index === all.length - 1 ? PARAGRAPH_PAUSE : SENTENCE_PAUSE,
+      text,
+    }));
+}

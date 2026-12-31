@@ -1,5 +1,9 @@
-import { Worker } from "node:worker_threads";
+import {
+  SPEECH_SAMPLE_RATE,
+  type SpeechPiece,
+} from "@instrument-org/shared/speech";
 import ms from "ms";
+import { Worker } from "node:worker_threads";
 
 import { speechFilePaths } from "./files";
 import {
@@ -182,4 +186,29 @@ export function createSpeechEngine({
   }
 
   return { close: end, speak };
+}
+
+/** Below this, a sample is the quiet around the words. */
+const QUIET = 300;
+
+/**
+ * One piece's speech as it is made, ending in the pause it asks for: the
+ * model closes each stretch with about 0.7 s of quiet of its own, which is
+ * held back until more words follow it, and dropped at the end.
+ */
+export async function* speakPiece(
+  engine: SpeechEngine,
+  { pause, text }: SpeechPiece,
+  how: Omit<SpeechRequest, "text">,
+  signal?: AbortSignal,
+): AsyncGenerator<Int16Array<ArrayBuffer>, void> {
+  let held: Int16Array<ArrayBuffer>[] = [];
+  for await (const samples of engine.speak({ ...how, text }, signal)) {
+    held.push(samples);
+    if (samples.some((sample) => Math.abs(sample) > QUIET)) {
+      yield* held;
+      held = [];
+    }
+  }
+  yield new Int16Array(Math.round(pause * SPEECH_SAMPLE_RATE));
 }

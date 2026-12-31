@@ -68,6 +68,9 @@ interface PublisherEvents {
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
+  // Something started that a person listens to or speaks into: a page's sound
+  // or a dictation, which a reply being read aloud makes way for.
+  "sound.started": null;
   // What plays out of sight, as the sidebar's card shows it, changed.
   "browser.now-playing-changed": null;
   // A tab's page started or stopped running busy, or the person chose to
@@ -277,6 +280,9 @@ interface PublisherEvents {
   // edited, by its id: the page that drew the link offered the rows, and
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
+  // Listen from Here was picked in the window's native menu, over words of a
+  // reply the page remembers.
+  "window.listen-from-here": { webContentsId: number };
   "window.state-changed": null;
   // macOS gave a window a press of the main button.
   // A step of a two-finger swipe over a window; see `trackpad-swipes.ts`.

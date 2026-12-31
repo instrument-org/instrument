@@ -23,6 +23,7 @@ import { feedbackQuestion } from "./feedback-question";
 import { files } from "./files";
 import { gateway } from "./gateway";
 import { history } from "./history";
+import { listen } from "./listen";
 import { mac } from "./mac";
 import { missedRuns } from "./missed-runs";
 import { network } from "./network";
@@ -67,6 +68,7 @@ export const router = {
   files,
   gateway,
   history,
+  listen,
   mac,
   missedRuns,
   network,

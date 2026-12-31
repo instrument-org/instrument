@@ -12,6 +12,7 @@ import {
   pictureBytes,
   TAB_PICTURE_HOST,
 } from "@/electron-main/windows/tab-pictures";
+import { READING_HOST } from "@/shared/listen";
 import { LIVE_PAGE_HOST } from "@/shared/live-page";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import {
@@ -119,6 +120,10 @@ export function registerAppProtocol(ses: Session) {
       }
       case PAGE_ICON_HOST: {
         return handlePageIconRequest({ request, url });
+      }
+      case READING_HOST: {
+        const { serveReading } = await import("./listen");
+        return serveReading({ request, url });
       }
       case SITE_ICON_HOST: {
         return handleSiteIconRequest({ request, url });

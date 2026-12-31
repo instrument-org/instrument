@@ -55,6 +55,8 @@ export type FileSystemFileItem = {
    */
   progress?: number;
   size?: number;
+  /** Set while the title the file may give itself is being read, which leaves its words out of the List for that moment. */
+  isTitleUnread?: boolean;
   /** The title the file gives itself (a page's `<title>`), which the List leads with. */
   title?: string;
   /** The Kind column's text, where the system names it: "Application". */

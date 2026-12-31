@@ -1,3 +1,4 @@
+import { useIsLongWait } from "@/client/components/ui/delayed";
 import { shownName } from "@instrument-org/shared";
 import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import {
@@ -68,6 +69,7 @@ import { ComputerOverview } from "./computer-overview";
 import { cutRowsStyle, infoItemOf } from "./computer-page-rows";
 import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
+import { readFileTitles } from "./file-tab-titles";
 import { renderFileStage } from "./file-stage";
 import { type LookTarget } from "./look-at";
 import {
@@ -534,10 +536,7 @@ export function ComputerPage({
   const titles = useQuery({
     enabled: titledFiles.length > 0,
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      rpcClient.workspace.computer.titles.call({
-        paths: titledFiles.map(hostPathOfItem),
-      }),
+    queryFn: () => readFileTitles(titledFiles.map(hostPathOfItem)),
     queryKey: [
       "computer-titles",
       titledFiles.map(
@@ -547,12 +546,22 @@ export function ComputerPage({
     ],
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const titledItems = titles.data
-    ? items.map((item) => {
-        const title = titles.data[hostPathOfItem(item)];
-        return item.kind === "file" && title ? { ...item, title } : item;
-      })
-    : items;
+  const unreadTitles = new Set(
+    titles.isError
+      ? []
+      : titledFiles.filter(
+          (item) => titles.data?.[hostPathOfItem(item)] === undefined,
+        ),
+  );
+  const isLongTitleWait = useIsLongWait(unreadTitles.size > 0);
+  const titledItems = items.map((item) => {
+    if (item.kind !== "file" || view !== "list") return item;
+    const title = titles.data?.[hostPathOfItem(item)];
+    if (title) return { ...item, title };
+    return unreadTitles.has(item) && !isLongTitleWait
+      ? { ...item, isTitleUnread: true }
+      : item;
+  });
   const ringedItems = useCloudDownloadRings(titledItems);
   const { groupBy, keepLook, shown, sortBy } = useFolderLook({
     current,

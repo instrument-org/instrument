@@ -18,6 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
+import { useIsLongWait } from "@/client/components/ui/delayed";
 import { featuresAtom } from "@/client/atoms/features";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { toast } from "@/client/lib/toast";
@@ -40,10 +41,10 @@ import { shownName } from "@instrument-org/shared";
 import { CalendarBlankIcon } from "@phosphor-icons/react/CalendarBlank";
 import { TagIcon } from "@phosphor-icons/react/Tag";
 import {
-  keepPreviousData,
   skipToken,
   useQueries,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
 import { type ComponentType, type ReactElement, useState } from "react";
@@ -54,6 +55,7 @@ import { hostOf } from "./bookmark-edits";
 import { dayHeading, hasWords, shortActivityLabel } from "./chats";
 import { pressShortcut } from "./drag/press-bookmark";
 import { TITLED_NAME } from "./file-info";
+import { readFileTitles, titlesReadForTabs } from "./file-tab-titles";
 import { HEAD_ICON_BUTTON, ViewOption } from "./filter-head";
 import { FolderMark } from "./folder-mark";
 import {
@@ -93,7 +95,8 @@ interface ShownLink extends OutsideLinkItem {
  * The links with the title each row shows: what a page or a Markdown file
  * calls itself, else the file's name; a web page's title when it was last
  * open here, else its site and path. A file that is not on this computer
- * goes by its name.
+ * goes by its name. A title still being read is `""`, so no name is drawn for
+ * a moment and then swapped for it, until it has taken long.
  */
 export function useShownLinks(links: readonly OutsideLinkItem[]): ShownLink[] {
   const paths = links.flatMap(({ url }) => {
@@ -102,37 +105,62 @@ export function useShownLinks(links: readonly OutsideLinkItem[]): ShownLink[] {
       ? [target.path]
       : [];
   });
-  const { data: fileTitles } = useQuery(
-    rpcClient.workspace.computer.titles.queryOptions({
-      input:
-        paths.length === 0
-          ? skipToken
-          : { paths: paths.slice(0, TITLES_AT_ONCE).toSorted() },
-      placeholderData: keepPreviousData,
-      retry: false,
+  const queryClient = useQueryClient();
+  const titledPaths = paths.slice(0, TITLES_AT_ONCE).toSorted();
+  const { data: fileTitles, isError } = useQuery({
+    enabled: titledPaths.length > 0,
+    // A link just opened is in a tab too, which may have read its title.
+    placeholderData: (previous) => ({
+      ...titlesReadForTabs(queryClient, titledPaths),
+      ...previous,
     }),
-  );
+    queryFn: () => readFileTitles(titledPaths),
+    queryKey: ["outside-link-titles", titledPaths],
+    retry: false,
+    // A page's title is rewritten outside the app.
+    staleTime: 0,
+  });
   const pages = links.flatMap(({ url }) =>
     targetOfAddress(url)?.kind === "page" ? [url] : [],
   );
   const pageTitles = useQueries({
     combine: (results) =>
-      new Map(pages.map((url, index) => [url, results[index]?.data])),
+      new Map(
+        pages.map((url, index) => {
+          const result = results[index];
+          return [url, result?.isPending ? undefined : (result?.data ?? null)];
+        }),
+      ),
     queries: pages.map((url) =>
       rpcClient.history.live.title.experimental_liveOptions({
         input: { url },
       }),
     ),
   });
-  return links.map((link) => {
+  // What each link calls itself: `null` for one with no title, `undefined`
+  // for one not read yet.
+  const ownTitles = links.map(({ url }) => {
+    const target = targetOfAddress(url);
+    if (target?.kind !== "path") return pageTitles.get(url);
+    return TITLED_NAME.test(target.path) && !isError
+      ? fileTitles?.[target.path]
+      : null;
+  });
+  const isLongWait = useIsLongWait(ownTitles.includes(undefined));
+  return links.map((link, index) => {
+    const own = ownTitles[index];
     const target = targetOfAddress(link.url);
     return {
       ...link,
       title:
-        target?.kind === "path"
-          ? (fileTitles?.[target.path] ?? shownName(target.path))
-          : (pageTitles.get(link.url) ??
-            link.url.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\/$/, "")),
+        own === undefined && !isLongWait
+          ? ""
+          : (own ??
+            (target?.kind === "path"
+              ? shownName(target.path)
+              : link.url
+                  .replace(/^https?:\/\/(?:www\.)?/i, "")
+                  .replace(/\/$/, ""))),
     };
   });
 }
@@ -233,7 +261,12 @@ function OutsideLinkRow({
         });
     },
   };
-  const title = <span className="min-w-0 flex-1 truncate">{link.title}</span>;
+  const title = (
+    <span className="min-w-0 flex-1 truncate">
+      {/* A space holds the line's height while the title is being read. */}
+      {link.title || "\u00a0"}
+    </span>
+  );
   const time = (
     <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
       {shortActivityLabel(new Date(link.at), now)}

@@ -310,7 +310,7 @@ export function FileSystemListView({
               renderNameField(entry, "-ml-0.5 h-5")
             ) : (
               <span
-                className="flex min-w-0 text-sm leading-5 font-medium"
+                className="flex min-h-5 min-w-0 text-sm leading-5 font-medium"
                 data-file-system-name=""
               >
                 {isBookmarked?.(entry) && (
@@ -318,7 +318,7 @@ export function FileSystemListView({
                 )}
                 <MiddleTruncate
                   extension={!entry.title}
-                  text={titledName(entry)}
+                  text={entry.isTitleUnread ? "" : titledName(entry)}
                 />
                 {isNotDownloaded(entry) && (
                   <NotDownloadedMark
@@ -347,7 +347,11 @@ export function FileSystemListView({
                 />
               </span>
               <span className="min-w-0 flex-1 truncate">
-                {hasTitle ? shownName(entry) : fileKindLabel(entry)}
+                {entry.isTitleUnread
+                  ? null
+                  : hasTitle
+                    ? shownName(entry)
+                    : fileKindLabel(entry)}
               </span>
               <span className="shrink-0 tabular-nums">
                 {listCellText(entry, sortedColumn)}

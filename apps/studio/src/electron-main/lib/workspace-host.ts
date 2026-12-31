@@ -4,6 +4,7 @@ import {
   type HostWatchdogNote,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { setChatsStopped } from "@/electron-main/tray/tray-up";
 import {
   app,
   MessageChannelMain,
@@ -160,6 +161,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     }
     if (end.next === "none") {
       stoppedAt = new Date().toISOString();
+      setChatsStopped(true);
       emitHostStoppedForGood();
       publisher.publish("notices.updated", null);
     }
@@ -224,6 +226,7 @@ export function startWorkspaceHostAfresh(): void {
     return;
   }
   stoppedAt = undefined;
+  setChatsStopped(false);
   publisher.publish("notices.updated", null);
   running.startAfresh();
 }

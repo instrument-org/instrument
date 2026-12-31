@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** A window of the app's, as the icon reads it: up or not, with its events. */
 interface FakeWindow {
   emit: (event: string) => void;
+  hide: () => void;
   isDestroyed: () => boolean;
   isMinimized: () => boolean;
   isVisible: () => boolean;
@@ -17,6 +18,8 @@ const state = vi.hoisted(() => ({
   inDock: true,
   icons: [] as { destroyed: boolean }[],
   keepsRunning: true,
+  /** How many times a person's quit was asked for. */
+  quits: 0,
   /** The notifications put up, as the system was handed them. */
   notices: [] as { body: string; title: string }[],
   /** How many chats this computer runs on a schedule. */
@@ -32,6 +35,9 @@ function fakeWindow(shown: boolean): FakeWindow {
       for (const listener of listeners.get(event) ?? []) {
         listener();
       }
+    },
+    hide: () => {
+      window.shown = false;
     },
     isDestroyed: () => false,
     isMinimized: () => false,
@@ -127,7 +133,9 @@ vi.mock("@/electron-main/lib/electron-logger", () => ({
 }));
 vi.mock("@/electron-main/lib/quit", () => ({
   isQuitApproved: () => false,
-  requestQuitByPerson: async () => {},
+  requestQuitByPerson: async () => {
+    state.quits += 1;
+  },
 }));
 vi.mock("@/electron-main/lib/follow-host", () => ({ followHost: () => {} }));
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
@@ -189,6 +197,7 @@ vi.mock("./tray-view", () => ({
 }));
 
 const { settleDock, startTray } = await import("./tray");
+const { quitFromAppMenu, setChatsStopped } = await import("./tray-up");
 const { noteStarting } = await import("@/electron-main/lib/workspace-run");
 
 beforeEach(() => {
@@ -248,6 +257,28 @@ describe("the menu bar icon", () => {
     closed.emit("show");
     expect(icon?.destroyed).toBe(true);
   });
+
+  it.runIf(process.platform === "darwin")(
+    "quits on Cmd+Q once no chat can run until a restart, and puts the windows away before that",
+    () => {
+      const window = fakeWindow(true);
+      state.windows = [window];
+      state.keepsRunning = true;
+      startTray({
+        deviceId: DeviceIdSchema.parse("dev_00000001"),
+        revealChat: () => {},
+      });
+
+      quitFromAppMenu();
+      expect([state.quits, window.shown]).toEqual([0, false]);
+
+      window.shown = true;
+      setChatsStopped(true);
+      quitFromAppMenu();
+      expect([state.quits, window.shown]).toEqual([1, true]);
+      setChatsStopped(false);
+    },
+  );
 
   it("says the scheduled chats can't run once the workspace's process stops for good with no window up", () => {
     const window = fakeWindow(true);

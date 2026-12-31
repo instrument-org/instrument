@@ -1,4 +1,7 @@
-import { isTrayUp, quitFromAppMenu } from "@/electron-main/tray/tray-up";
+import {
+  isWorkingBehindIcon,
+  quitFromAppMenu,
+} from "@/electron-main/tray/tray-up";
 import { app } from "electron";
 import { type Actor, createActor, waitFor } from "xstate";
 
@@ -28,11 +31,11 @@ export type RunningWork = {
  * in the Dock or behind its menu bar icon, its jobs keep working, and the
  * Dock icon or the menu bar's Open Instrument brings a window back. Elsewhere
  * it stays only while its tray icon is up to bring one back (the setting on
- * and a workspace started); without it a process with no window has nothing
+ * and a workspace started) and chats can still run; without that a process with no window has nothing
  * to come back from, so the last close is the quit.
  */
 export function quitsWithLastWindow(): boolean {
-  return process.platform !== "darwin" && !isTrayUp();
+  return process.platform !== "darwin" && !isWorkingBehindIcon();
 }
 
 /**
@@ -240,7 +243,7 @@ export function requestQuit() {
     quit.send({ type: "unattendedQuitRequested" });
     return;
   }
-  if (process.platform === "darwin" && isTrayUp()) {
+  if (process.platform === "darwin" && isWorkingBehindIcon()) {
     quitFromAppMenu();
     return;
   }

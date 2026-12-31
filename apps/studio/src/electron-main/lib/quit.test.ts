@@ -190,6 +190,16 @@ describe("a quit from outside the app, such as the Dock's Quit", () => {
     expect(asked).toEqual([]);
   });
 
+  it("asks as a person's quit once no chat can run until a restart, with the icon up", async () => {
+    trayUp.setTrayUp(true);
+    trayUp.setChatsStopped(true);
+    quit.requestQuit();
+    await vi.waitFor(() => {
+      expect(asked).toEqual([true]);
+    });
+    expect(putAway).not.toHaveBeenCalled();
+  });
+
   it("asks as a person's quit with the icon off", async () => {
     trayUp.setTrayUp(false);
     quit.requestQuit();

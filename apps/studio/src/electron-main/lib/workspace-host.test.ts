@@ -403,6 +403,9 @@ describe("the workspace's host process", () => {
       startWorkspaceHostAfresh,
       workspaceProcessStoppedAt,
     } = await load();
+    const { isWorkingBehindIcon, setTrayUp } =
+      await import("@/electron-main/tray/tray-up");
+    setTrayUp(true);
     const supervisor = startWorkspaceHost();
     lastHost().answerHello();
     // While it runs, asking again starts no other.
@@ -414,8 +417,10 @@ describe("the workspace's host process", () => {
     lastHost().child.stderr.end();
     await vi.advanceTimersByTimeAsync(0);
     expect(workspaceProcessStoppedAt()).toBeDefined();
+    expect(isWorkingBehindIcon()).toBe(false);
 
     startWorkspaceHostAfresh();
+    expect(isWorkingBehindIcon()).toBe(true);
     expect(children).toHaveLength(2);
     expect(lastHost().start.run).toBe(2);
     expect(workspaceProcessStoppedAt()).toBeUndefined();

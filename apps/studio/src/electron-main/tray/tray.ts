@@ -55,6 +55,7 @@ import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
   isTrayUp,
+  isWorkingBehindIcon,
   setAppMenuQuit,
   setTrayHostCheck,
   setTrayHostShowing,
@@ -488,7 +489,7 @@ export async function settleDock(): Promise<void> {
  */
 function noteStillRunning() {
   if (
-    !isTrayUp() ||
+    !isWorkingBehindIcon() ||
     anyWindowUp() ||
     (IS_MAC && app.isHidden()) ||
     isQuitApproved()
@@ -605,10 +606,11 @@ function openInstrument() {
 /**
  * What Cmd+Q does on a Mac with the icon up: the windows go away as they are
  * and the work keeps going behind the menu bar icon, whose Quit is the one
- * that stops it. A quit once the icon is off.
+ * that stops it. A quit once the icon is off, or chats can't run until the
+ * app restarts.
  */
 function quitOrKeepRunning() {
-  if (!isTrayUp()) {
+  if (!isWorkingBehindIcon()) {
     void requestQuitByPerson();
     return;
   }

@@ -175,6 +175,8 @@ declare namespace NodeJS {
       /** CI only, on a landing's run: the files the landing changes, one per line (ci.yml). */
       LANDING_CHANGED_FILES: string | undefined;
       MAIN_VITE_APP_API_BASE_URL: string | undefined;
+      /** Tests only: how many random merges `doc-sync.test.tsx` tries. */
+      MERGE_SEEDS: string | undefined;
       NODE_ENV: string | undefined;
       /** Windows only: where OneDrive keeps its folder, set by OneDrive. */
       OneDrive: string | undefined;

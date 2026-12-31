@@ -4,8 +4,7 @@ import readline from "node:readline/promises";
 
 import { getChatInfos } from "../src/lib/chat-info";
 import { ChatReads } from "../src/lib/chat-reads";
-import { loadChatIndex } from "../src/lib/record-folders";
-import { installForScript } from "./lib/install-for-script";
+import { installForScript, loadChatsForScript } from "./lib/install-for-script";
 import { NO_MODELS } from "../src/test/helpers/no-models";
 import { createStubPlaces } from "./lib/stub-places";
 
@@ -21,7 +20,7 @@ const places = createStubPlaces({
   rootDir: absoluteWorkspaceDir,
 });
 installForScript(places);
-await loadChatIndex();
+await loadChatsForScript();
 
 const tasks = await getChatInfos(NO_MODELS, {
   direction: "desc",

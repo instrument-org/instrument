@@ -64,8 +64,7 @@ This is the only rung that tells you whether a model finds and uses what you
 built.
 
 ```bash
-APP_CLAUDE_CODE_PATH=$HOME/.local/bin/claude pnpm eval run --yes --prompt "<task for the agent>" \
-  --model 'anthropic/claude-haiku-5.5?provider=claude-account&providerConfigId=claude-account' --paid
+pnpm eval run --yes --prompt "<task for the agent>" --model claude:haiku-5.5 --paid
 ```
 
 - Runs from the repo root; no `cd` first.
@@ -87,7 +86,7 @@ APP_CLAUDE_CODE_PATH=$HOME/.local/bin/claude pnpm eval run --yes --prompt "<task
   needs more runs of Haiku (`--repeat`), and a second small model beside it
   spends money without settling anything. `--model` does repeat to build a
   case x model matrix, for when the person asks for one.
-- A bare slug reads as OpenRouter, and a full model URI
+- `claude:<id>` runs on this computer's signed-in Claude Code. A bare slug reads as OpenRouter, and a full model URI
   (`<model>?provider=<p>&providerConfigId=<p>-config-id`) pins any other
   configured provider. Both are metered, so both need `--paid`.
 - Each run prints the path to a rendered `session.md`, filed under
@@ -153,4 +152,4 @@ Three things not to do, each of which costs someone else their session:
 - `transcript-digest` skill: how a run went, from a chat's records folder or a transcript. Start here.
 - `session-transcript` skill: the whole session as Markdown, a task's included.
 - `problem-reports` skill: fetch a real user's run (`reports files <id>`), then digest it.
-- `chat-database-query` skill: single records, when the transcript is not enough.
+- `chat-records` skill: every call or word matching a search, across one chat or thousands.

@@ -1,18 +1,7 @@
 /**
  * Runs commands in the same just-bash sandbox the agent uses. Useful for
- * validating bash environment fixes without booting Studio.
- *
- * Usage:
- *   pnpm script:run-bash                               # interactive REPL
- *   pnpm script:run-bash -- "echo hello"               # one-shot; exits with command's exit code
- *   pnpm script:run-bash -- "echo hello > a" "cat a"   # sequential commands in one chat's work folder
- *   pnpm script:run-bash -- --bail "setup" "verify"    # stop after first failure
- *   pnpm script:run-bash -- --task <id> "ls"           # one-shot against an existing chat
- *   pnpm script:run-bash -- --chats-dir /path/to/chats # REPL with custom chats root
- *   pnpm script:run-bash -- --attach /some/dir "ls /some/dir" # reach a folder read-only at its own path
- *   pnpm script:run-bash -- --attach-writable /some/dir "..." # reach it read-write instead
- *   pnpm script:run-bash -- --skill pdf 'echo $INSTRUMENT_SKILL_DIR' # load a skill first, as load_skill does
- *   pnpm script:run-bash -- --python-base "office render a.docx" # install the base Python packages first, as a launch does
+ * validating bash environment fixes without booting Studio. `--help` prints
+ * `USAGE`.
  *
  * Header/metadata always go to stderr so stdout stays clean for agent use.
  */
@@ -35,16 +24,7 @@ import { ulid } from "ulid";
 import { CHAT_FOLDER_NAMES } from "../src/constants";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { createBashEnv } from "../src/lib/create-bash-env";
-import {
-  chatDir as recordChatDir,
-  loadChatIndex,
-  placeChat,
-  resolveChat,
-} from "../src/lib/record-folders";
-import {
-  ChatRecords,
-  installChatRecords,
-} from "../src/lib/records/chat-records";
+import { placeChat, resolveChat } from "../src/lib/record-folders";
 import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import { ensurePythonBase, pythonBaseDir } from "../src/lib/python-base";
 import { getSkillRuntime } from "../src/lib/skill-runtime";
@@ -53,7 +33,8 @@ import {
   getSkillSources,
   resolveSkillName,
 } from "../src/lib/skills";
-import { installForScript } from "./lib/install-for-script";
+import { installForScript, loadChatsForScript } from "./lib/install-for-script";
+import { parseScriptArgs } from "./lib/parse-script-args";
 import { createStubServices } from "./lib/stub-services";
 import {
   type WorkspacePlaces,
@@ -70,85 +51,36 @@ import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
 
-function parseArgs(argv: string[]) {
-  const attach: {
-    access: MountedFolder.Access;
-    path: string;
-  }[] = [];
-  let bail = false;
-  const commands: string[] = [];
-  let chatId: string | undefined;
-  let chatsDir: string | undefined;
-  let pythonBase = false;
-  let skill: string | undefined;
+const USAGE = `Usage: script:run-bash -- [options] ["<command>"...]
 
-  const remaining = [...argv];
-  while (remaining.length > 0) {
-    const arg = remaining.shift();
-    switch (arg) {
-      case "--attach": {
-        const dir = remaining.shift();
-        if (dir) {
-          attach.push({
-            access: "read-only",
-            path: path.resolve(dir),
-          });
-        }
+Runs each command in one chat's work folder, and exits with the first exit code that isn't 0. With no command, reads them from stdin, one a line.
 
-        break;
-      }
-      case "--attach-writable": {
-        const dir = remaining.shift();
-        if (dir) {
-          attach.push({
-            access: "read-write",
-            path: path.resolve(dir),
-          });
-        }
+  --bail                   stop after the first failure
+  --task <id>              run in an existing chat, by the id an earlier run printed
+  --chats-dir <dir>        keep chats' records under another folder
+  --attach <dir>           reach a folder at its own path, as one a chat was granted, repeatable
+  --attach-writable <dir>  the same, for a folder meant to be changed
+  --skill <name>           load a skill first, as load_skill does ($INSTRUMENT_SKILL_DIR)
+  --python-base            install the base Python packages first, as a launch does`;
 
-        break;
-      }
-      case "--bail": {
-        bail = true;
-
-        break;
-      }
-      case "--task": {
-        chatId = remaining.shift();
-
-        break;
-      }
-      case "--chats-dir": {
-        chatsDir = remaining.shift();
-
-        break;
-      }
-      case "--skill": {
-        skill = remaining.shift();
-
-        break;
-      }
-      case "--python-base": {
-        pythonBase = true;
-
-        break;
-      }
-      default: {
-        if (arg !== undefined && !arg.startsWith("-")) {
-          commands.push(arg);
-        }
-      }
-    }
-  }
-
-  return { attach, bail, chatsDir, commands, chatId, pythonBase, skill };
-}
-
-const args = parseArgs(process.argv.slice(2));
+const { positionals, values: args } = parseScriptArgs(USAGE, {
+  allowPositionals: true,
+  options: {
+    attach: { default: [], multiple: true, type: "string" },
+    "attach-writable": { default: [], multiple: true, type: "string" },
+    bail: { default: false, type: "boolean" },
+    "chats-dir": { type: "string" },
+    "python-base": { default: false, type: "boolean" },
+    skill: { type: "string" },
+    task: { type: "string" },
+  },
+});
 
 const rootDir = path.resolve(os.tmpdir(), "instrument-bash-repl");
 const layout = workspaceLayout(rootDir);
-const chatsDir = args.chatsDir ? path.resolve(args.chatsDir) : layout.chatsDir;
+const chatsDir = args["chats-dir"]
+  ? path.resolve(args["chats-dir"])
+  : layout.chatsDir;
 // Outside the workspace, as the app keeps this computer's folder for it.
 const machineDir = path.resolve(os.tmpdir(), "instrument-bash-repl-machine");
 // Settled as a launch settles them, in a home folder of the REPL's own.
@@ -244,23 +176,16 @@ const places: WorkspacePlaces = {
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
 };
 installForScript(places);
-await loadChatIndex();
-// Every read of a chat goes through the records a workspace puts in place as
-// it opens, which `instrument chats` reads other chats by.
-installChatRecords(
-  new ChatRecords({
-    app: workspacePlaces().appVersion,
-    device: workspacePlaces().deviceId,
-    dirOf: recordChatDir,
-  }),
-);
+// Each run's chat in the runner's own folder has a record folder and no
+// session log, so naming those says nothing.
+await loadChatsForScript({ namesSkipped: args["chats-dir"] !== undefined });
 
 // On this thread unless INSTRUMENT_BASH_WORKER=1 asks for the bash worker.
 if (process.env.INSTRUMENT_BASH_WORKER === "1") {
   setBashWorkerFactory(createTsxBashWorker);
 }
 
-const chatId = ChatIdSchema.parse(args.chatId ?? ulid().toLowerCase());
+const chatId = ChatIdSchema.parse(args.task ?? ulid().toLowerCase());
 
 const chatDir = path.join(chatsDir, chatId);
 const workDir = path.join(workFoldersDir, chatId);
@@ -276,20 +201,25 @@ if (resolveChat(chatId) === undefined) {
   placeChat(chatId, sessionId);
 }
 
-const attached = args.attach.map((folder, index) => ({
-  ...folder,
-  id: MountedFolder.IdSchema.parse(`attach-${index}`),
-}));
+const attached: { access: MountedFolder.Access; dir: string }[] = [
+  ...args.attach
+    .filter(Boolean)
+    .map((dir) => ({ access: "read-only" as const, dir })),
+  ...args["attach-writable"]
+    .filter(Boolean)
+    .map((dir) => ({ access: "read-write" as const, dir })),
+];
 const folders = Object.fromEntries(
-  attached.map((folder): [string, MountedFolder.Type] => {
-    const hostPath = AbsolutePathSchema.parse(folder.path);
-    return [hostPath, { access: folder.access, id: folder.id, path: hostPath }];
+  attached.map(({ access, dir }, index): [string, MountedFolder.Type] => {
+    const hostPath = AbsolutePathSchema.parse(path.resolve(dir));
+    const id = MountedFolder.IdSchema.parse(`attach-${index}`);
+    return [hostPath, { access, id, path: hostPath }];
   }),
 );
 
 // What a launch installs: the packages every chat's `python` imports
 // without a `pip install`.
-if (args.pythonBase) {
+if (args["python-base"]) {
   const started = performance.now();
   const failure = await ensurePythonBase();
   process.stderr.write(
@@ -398,8 +328,8 @@ async function runCommands(commands: string[], { bail }: { bail: boolean }) {
   return exitCode;
 }
 
-if (args.commands.length > 0) {
-  exit(await runCommands(args.commands, { bail: args.bail }));
+if (positionals.length > 0) {
+  exit(await runCommands(positionals, { bail: args.bail }));
 } else {
   const isInteractive = process.stdin.isTTY;
   const rl = readline.createInterface({

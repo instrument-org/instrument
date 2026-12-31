@@ -3,16 +3,16 @@ import "./lib/test-node-env";
 import "./lib/define-globals-apply";
 
 import path from "node:path";
-import { parseArgs } from "node:util";
 
 import { sessionsFor } from "../evals/harness";
 import { reportPlaces } from "../evals/utils";
 import { getChatInfos } from "../src/lib/chat-info";
 import { listChildTasks } from "../src/lib/chat/children";
-import { loadChatIndex, sessionOfChat } from "../src/lib/record-folders";
+import { sessionOfChat } from "../src/lib/record-folders";
 import { WAKE_SUMMARY_MAX_LENGTH } from "../src/lib/chat/wake-summary";
 import { getUsageSummary } from "../src/lib/usage-summary";
-import { installForScript } from "./lib/install-for-script";
+import { installForScript, loadChatsForScript } from "./lib/install-for-script";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 import { NO_MODELS } from "../src/test/helpers/no-models";
 
 /**
@@ -25,21 +25,27 @@ import { NO_MODELS } from "../src/test/helpers/no-models";
  * the stored parts rather than from a rendered transcript, because the render
  * interleaves reasoning and placeholders that are easy to mistake for a reply.
  */
-const { positionals } = parseArgs({ allowPositionals: true });
+const USAGE = "Usage: chat-handoff-report.ts <workspace-dir>";
+const { positionals } = parseScriptArgs(USAGE, { allowPositionals: true });
 const workspaceRootDir = positionals[0];
 if (!workspaceRootDir) {
-  throw new Error("Usage: chat-handoff-report.ts <workspace-dir>");
+  refuseArgs("A workspace's folder is needed.", USAGE);
 }
 
 const absolute = path.resolve(workspaceRootDir);
 const places = reportPlaces(absolute);
 installForScript(places);
-await loadChatIndex();
+await loadChatsForScript();
 
 const chats = await getChatInfos(NO_MODELS, {
   direction: "asc",
   sortBy: "createdAt",
 });
+
+if (chats.length === 0) {
+  process.stderr.write(`No chats in ${absolute}\n`);
+  process.exit(1);
+}
 
 const rows: {
   files: number;
@@ -61,6 +67,13 @@ for (const chat of chats) {
   const sessions = (
     await Promise.all(ids.map((id) => sessionsFor(chat.id, id)))
   ).flat();
+  // `sessionsFor` leaves out a session it cannot read.
+  if (sessions.length < ids.length) {
+    process.stderr.write(
+      `Could not read ${ids.length - sessions.length} of the ${ids.length} sessions of chat ${chat.id}.\n`,
+    );
+    process.exit(1);
+  }
   for (const session of sessions) {
     const texts = session.messages
       .filter((message) => message.role === "assistant")

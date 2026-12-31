@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -7,6 +6,13 @@ import { SessionMessageDataPart } from "../../src/schemas/session/message-data-p
 import { SessionMessagePart } from "../../src/schemas/session/message-part";
 import { SessionMessageRelaxedPart } from "../../src/schemas/session/message-relaxed-part";
 import type { BashTool } from "../../src/tools/bash";
+import {
+  type CommandRun,
+  loggedCall,
+  type LoggedPart,
+  readLoggedParts,
+  sessionLogs,
+} from "./chat-logs.ts";
 
 /**
  * What the agent's commands and the notes attached to them did across many
@@ -28,48 +34,8 @@ import type { BashTool } from "../../src/tools/bash";
  * are kept for the app alone.
  */
 
-const RunSchema = z.looseObject({
-  count: z.number().catch(1),
-  exitCode: z.number().optional().catch(undefined),
-  failed: z.number().optional().catch(undefined),
-  name: z.string(),
-  refused: z.array(z.string()).optional().catch(undefined),
-  stderr: z.string().optional().catch(undefined),
-});
-
-const PartSchema = z.looseObject({
-  data: z.unknown().optional(),
-  errorText: z.string().optional().catch(undefined),
-  input: z.unknown().optional(),
-  metadata: z
-    .looseObject({
-      createdAt: z.string().optional().catch(undefined),
-      id: z.string().optional().catch(undefined),
-      messageId: z.string().optional().catch(undefined),
-    })
-    .optional()
-    .catch(undefined),
-  output: z.unknown().optional(),
-  state: z.string().optional().catch(undefined),
-  toolCallId: z.string().optional().catch(undefined),
-  type: z.string(),
-});
-
-const LineSchema = z.discriminatedUnion("t", [
-  z.looseObject({ at: z.string(), part: PartSchema, t: z.literal("part") }),
-  z.looseObject({
-    at: z.string(),
-    message: z.looseObject({ id: z.string(), role: z.string() }),
-    t: z.literal("message"),
-  }),
-]);
-
 const CommandInputSchema = z.looseObject({ command: z.string() });
 const RequestNoteSchema = z.looseObject({ kind: z.string() });
-const BashOutputSchema = z.looseObject({
-  exitCode: z.number().optional().catch(undefined),
-  ran: z.array(RunSchema).optional().catch(undefined),
-});
 
 /**
  * Whether each field of a bash result is a note: something the agent is told
@@ -140,7 +106,7 @@ type Step =
       key: string;
       kind: "call";
       notes: { name: string; size: number }[];
-      runs: z.output<typeof RunSchema>[];
+      runs: CommandRun[];
       tool: string;
     }
   | { at: string; key: string; kind: "note"; name: string; size: number }
@@ -189,16 +155,6 @@ export interface UsageRow {
   total: number;
 }
 
-async function sessionLogs(folder: string): Promise<string[]> {
-  const entries = await fs.readdir(folder, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  return entries
-    .filter((entry) => entry.isFile() && /^ses_.*\.jsonl$/.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name));
-}
-
 /** `agent-browser click`, `instrument window`, or the first program's name. */
 function whatACallDid(tool: string, input: unknown, runs: { name: string }[]) {
   if (tool !== "bash") {
@@ -209,34 +165,27 @@ function whatACallDid(tool: string, input: unknown, runs: { name: string }[]) {
   return own?.replace(/\s+/, " ") ?? runs[0]?.name ?? "bash";
 }
 
-function readPart(at: string, part: z.output<typeof PartSchema>) {
-  const id = part.toolCallId ?? part.metadata?.id;
-  const createdAt = part.metadata?.createdAt ?? at;
-  if (part.type.startsWith("tool-")) {
-    const tool = part.type.slice("tool-".length);
-    const output = BashOutputSchema.safeParse(part.output).data;
-    const runs = output?.ran ?? [];
+function readPart({ at, id, part }: LoggedPart): Step | undefined {
+  const call = loggedCall(part);
+  if (call) {
+    const { failed, result, tool } = call;
+    const runs = result.ran ?? [];
     return {
-      id,
-      step: {
-        at: createdAt,
-        doing: whatACallDid(tool, part.input, runs),
-        error: part.errorText,
-        errored:
-          part.state === "output-error" ||
-          (tool === "bash" && (output?.exitCode ?? 0) !== 0),
-        // A chat branched from another carries its calls over under new ids.
-        key: `${createdAt} ${tool} ${JSON.stringify(part.input)}`,
-        kind: "call",
-        notes: RESULT_NOTES.flatMap((name) => {
-          const value = output?.[name];
-          return value === undefined
-            ? []
-            : [{ name, size: JSON.stringify(value).length }];
-        }),
-        runs,
-        tool,
-      } satisfies Step,
+      at,
+      doing: whatACallDid(tool, part.input, runs),
+      error: part.errorText,
+      errored: failed,
+      // A chat branched from another carries its calls over under new ids.
+      key: `${at} ${tool} ${JSON.stringify(part.input)}`,
+      kind: "call",
+      notes: RESULT_NOTES.flatMap((name) => {
+        const value = result[name];
+        return value === undefined
+          ? []
+          : [{ name, size: JSON.stringify(value).length }];
+      }),
+      runs,
+      tool,
     };
   }
   if (part.type.startsWith("data-")) {
@@ -244,27 +193,16 @@ function readPart(at: string, part: z.output<typeof PartSchema>) {
     const name = part.type.slice("data-".length);
     const said = JSON.stringify(part.data ?? null);
     return {
-      id,
-      step: {
-        at: createdAt,
-        key: `${createdAt} ${name} ${said}`,
-        kind: "note",
-        name: name === "requestNote" && kind ? `${name} ${kind}` : name,
-        size: said.length,
-      } satisfies Step,
+      at,
+      key: `${at} ${name} ${said}`,
+      kind: "note",
+      name: name === "requestNote" && kind ? `${name} ${kind}` : name,
+      size: said.length,
     };
   }
-  if (part.type === "text") {
-    return {
-      id,
-      step: {
-        at: createdAt,
-        key: `${createdAt} text ${id ?? ""}`,
-        kind: "reply",
-      } satisfies Step,
-    };
-  }
-  return undefined;
+  return part.type === "text"
+    ? { at, key: `${at} text ${id ?? ""}`, kind: "reply" }
+    : undefined;
 }
 
 /** Whether a part of this type is a standing picture, told only through `stateNotes`. */
@@ -287,46 +225,16 @@ function readPicture(part: unknown): SessionMessagePart.DataPart | undefined {
 
 /** A session's steps in the order they began, each as its log last wrote it. */
 async function readSteps(file: string): Promise<Step[]> {
-  const steps = new Map<string, Step>();
-  const roles = new Map<string, string>();
-  const messageOf = new Map<string, string | undefined>();
-  const pictures = new Map<string, SessionMessagePart.DataPart | undefined>();
-  const lines = (await fs.readFile(file, "utf8")).split("\n");
-  for (const [index, line] of lines.entries()) {
-    if (line === "") {
-      continue;
-    }
-    let json: unknown;
-    try {
-      json = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const read = LineSchema.safeParse(json).data;
-    if (!read) {
-      continue;
-    }
-    if (read.t === "message") {
-      roles.set(read.message.id, read.message.role);
-      continue;
-    }
-    const part = readPart(read.at, read.part);
-    if (part) {
-      const key = part.id ?? `line ${index}`;
-      steps.set(key, part.step);
-      messageOf.set(key, read.part.metadata?.messageId);
-      const picture = readPicture(read.part);
-      if (picture !== undefined || isPicture(read.part.type)) {
-        pictures.set(key, picture);
-      }
-    }
-  }
   const tell = stateNotes();
-  return [...steps].flatMap(([key, step]): Step[] => {
-    if (step.kind === "note" && pictures.has(key)) {
-      const picture = pictures.get(key);
-      const said = picture && tell(picture);
-      return picture === undefined || said === undefined
+  return (await readLoggedParts(file)).flatMap((logged): Step[] => {
+    const step = readPart(logged);
+    if (step?.kind === "note") {
+      const picture = readPicture(logged.part);
+      if (picture === undefined) {
+        return isPicture(logged.part.type) ? [] : [step];
+      }
+      const said = tell(picture);
+      return said === undefined
         ? []
         : [
             {
@@ -336,10 +244,10 @@ async function readSteps(file: string): Promise<Step[]> {
             },
           ];
     }
-    const role = roles.get(messageOf.get(key) ?? "");
-    return step.kind === "reply" && role === "user"
-      ? [{ at: step.at, key: step.key, kind: "user" }]
-      : [step];
+    if (step?.kind === "reply" && logged.role === "user") {
+      return [{ at: step.at, key: step.key, kind: "user" }];
+    }
+    return step ? [step] : [];
   });
 }
 

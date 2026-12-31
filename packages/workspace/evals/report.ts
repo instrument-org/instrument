@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { group as groupBy } from "radashi";
 
 import { CHAT_FOLDER_NAMES } from "../src/constants";
 import { getChatInfos } from "../src/lib/chat-info";
@@ -47,9 +48,11 @@ import {
   reportPlaces,
   c,
   fetchOpenRouterCatalog,
+  modelFlagFor,
   type OpenRouterCatalog,
   write,
 } from "./utils";
+import { shellPath } from "./lib/results-dir";
 import { readRunRecord } from "./lib/run-record";
 import {
   addRunCosts,
@@ -315,7 +318,7 @@ export async function generateReport({
   ).flat();
 
   if (tasks.length === 0) {
-    write("No tasks found in workspace.\n");
+    write(`No chats to score in ${absoluteWorkspaceDir}\n`);
     return {
       errored: [],
       assertions: { failed: 0, pass_rate: 0, passed: 0, total: 0, unscored: 0 },
@@ -761,6 +764,63 @@ function truncate(text: string): string {
   return text.length <= MAX_CONSOLE_EVIDENCE
     ? text
     : `${text.slice(0, MAX_CONSOLE_EVIDENCE)}...`;
+}
+
+/**
+ * What a run of several cases or trials ends with: per case and model, each
+ * assertion that failed, with what every failing trial's check saw, then those
+ * trials' transcripts. An errored run's assertions count nowhere, so they are
+ * left out here too.
+ */
+export function failedAssertionLines(
+  results: readonly RunReport[],
+  outputDir: string,
+): string[] {
+  const transcript = (result: RunReport) =>
+    shellPath(path.join(outputDir, result.outputDir, "session.md"));
+  const scored = results.filter((result) => !result.errored);
+  if (scored.every((result) => result.failed === 0)) {
+    const [first] = results;
+    return first
+      ? [
+          `${c.dim}Transcripts:${c.reset} a session.md per run, the first at ${transcript(first)}`,
+        ]
+      : [];
+  }
+  const cases = groupBy(
+    scored,
+    (result) =>
+      `${result.caseName}/${modelFlagFor(result.modelURI ?? "unknown")}`,
+  );
+  return [
+    `${c.red}Failed:${c.reset}`,
+    ...Object.entries(cases).flatMap(([name, trials = []]) => {
+      const failures = trials.flatMap((result) =>
+        result.assertions
+          .filter((assertion) => !assertion.passed && !assertion.unscored)
+          .map((assertion) => ({ ...assertion, result })),
+      );
+      if (failures.length === 0) {
+        return [];
+      }
+      return [
+        `  ${c.cyan}${name}${c.reset}`,
+        ...Object.entries(groupBy(failures, ({ text }) => text)).flatMap(
+          ([text, failed = []]) => [
+            `    ${c.red}✗${c.reset} ${text} ${c.dim}(${failed.length} of ${trials.length} trials)${c.reset}`,
+            ...failed.map(
+              ({ evidence, result }) =>
+                `        trial ${result.trial}: ${truncate(evidence.replaceAll(/\s+/g, " "))}`,
+            ),
+          ],
+        ),
+        ...[...new Set(failures.map(({ result }) => result))].map(
+          (result) =>
+            `    ${c.dim}trial ${result.trial}:${c.reset} ${transcript(result)}`,
+        ),
+      ];
+    }),
+  ];
 }
 
 /** The least, the middle, and the most of one figure across a case's trials. */

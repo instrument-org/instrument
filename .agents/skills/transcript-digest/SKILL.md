@@ -45,6 +45,7 @@ pnpm --filter @instrument-org/workspace script:agent-usage-report <folder>... --
 
 A folder is a workspace's `.instrument/chats` or a folder of problem reports' files (`reports files <id> --out <folder>/<id>`, the `problem-reports` skill). It prints attempts and failures for each tool and command, the errors behind them, and for each note how often it was sent and what the agent did next, to read against the `(every call)` row. `--split` counts each side of the date a change shipped.
 
+- To read the calls behind a count, list them with `script:chat-calls` (the `chat-records` skill).
 - Run it a week or two after shipping a note, a refusal or an automatic next step. A note followed by the same things as any call is one to remove.
 - Say whose chats were counted. A report's chats are there because something went wrong, so their rates are not everyone's.
 - One chat can make up most of an error's count: read the chats column before calling it common.

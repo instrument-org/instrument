@@ -1,9 +1,11 @@
 import fs from "node:fs/promises";
-import { parseArgs } from "node:util";
 
 import { queryChatDatabase } from "../src/lib/chat-database-query";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 
-const { positionals, values } = parseArgs({
+const USAGE =
+  "Usage: script:query-chat-db <chat-directory-or.db> (--sql <query> | --file <query.sql> | --schema) [--format json|table]";
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: {
     file: { type: "string" },
@@ -15,21 +17,19 @@ const { positionals, values } = parseArgs({
 
 const inputPath = positionals[0];
 if (!inputPath) {
-  throw new TypeError(
-    "Usage: pnpm run script:query-chat-db <chat-directory-or.db> --sql <query>",
-  );
+  refuseArgs("A chat's folder or database is needed.", USAGE);
 }
 
 if (values.format !== "json" && values.format !== "table") {
-  throw new TypeError("--format must be json or table");
+  refuseArgs("--format must be json or table", USAGE);
 }
 
 if (values.schema && (values.file || values.sql)) {
-  throw new TypeError("--schema cannot be combined with --sql or --file");
+  refuseArgs("--schema cannot be combined with --sql or --file", USAGE);
 }
 
 if (values.file && values.sql) {
-  throw new TypeError("Use either --sql or --file, not both");
+  refuseArgs("Use either --sql or --file, not both", USAGE);
 }
 
 const sql = values.schema
@@ -39,7 +39,7 @@ const sql = values.schema
     : values.sql;
 
 if (!sql) {
-  throw new TypeError("Provide --sql, --file, or --schema");
+  refuseArgs("Provide --sql, --file, or --schema", USAGE);
 }
 
 const result = queryChatDatabase({ databasePath: inputPath, sql });

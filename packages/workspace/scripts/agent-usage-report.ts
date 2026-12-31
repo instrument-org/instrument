@@ -1,11 +1,11 @@
 import path from "node:path";
-import { parseArgs } from "node:util";
 
 import {
   type AgentUsage,
   readAgentUsage,
   type UsageRow,
 } from "./lib/agent-usage.ts";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args.ts";
 
 /**
  * How the agent's commands and the notes it is given do across many chats:
@@ -27,7 +27,9 @@ import {
  * It prints counts and error messages with their names taken out, but an error
  * can still say something private: read it here and quote only the counts.
  */
-const { positionals, values } = parseArgs({
+const USAGE =
+  "Usage: script:agent-usage-report <folder>... [--since <date>] [--before <date>] [--split <date>] [--program <name>] [--top <n>] [--json]";
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: {
     before: { type: "string" },
@@ -39,9 +41,7 @@ const { positionals, values } = parseArgs({
   },
 });
 if (positionals.length === 0) {
-  throw new Error(
-    "Usage: agent-usage-report.ts <folder>... [--since <date>] [--before <date>] [--split <date>] [--program <name>] [--top <n>] [--json]",
-  );
+  refuseArgs("A folder of chats' records is needed.", USAGE);
 }
 
 const folders = positionals.map((folder) => path.resolve(folder));

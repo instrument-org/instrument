@@ -38,4 +38,4 @@ pnpm --filter @instrument-org/workspace run script:dump-session-transcript <work
 ## Notes
 
 - Reads only; never mutates the chat. Output is stdout unless `--output` is set.
-- For single records, use `jq` on the chat's logs (`chat-database-query` skill).
+- To find calls or words without reading the whole session, use the `chat-records` skill.

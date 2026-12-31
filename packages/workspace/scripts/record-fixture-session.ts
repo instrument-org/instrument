@@ -25,18 +25,14 @@ import "./lib/define-globals-apply";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
 import superjson from "superjson";
 
 import { listChildTasks } from "../src/lib/chat/children";
 import { readPermissionSettings } from "../src/lib/permissions/rules";
-import {
-  chatSessionIn,
-  loadChatIndex,
-  sessionOfChat,
-} from "../src/lib/record-folders";
+import { chatSessionIn, sessionOfChat } from "../src/lib/record-folders";
 import { ChatReads } from "../src/lib/chat-reads";
-import { installForScript } from "./lib/install-for-script";
+import { installForScript, loadChatsForScript } from "./lib/install-for-script";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { type Session } from "../src/schemas/session";
 import { type SessionMessagePart } from "../src/schemas/session/message-part";
@@ -49,7 +45,10 @@ import {
   fixtureSessionPath,
 } from "./lib/workspace-fixture";
 
-const { positionals, values } = parseArgs({
+const USAGE =
+  "Usage: script:record-fixture-session <chat-dir> --fixture <name> --chat <key> [--task-key <handle>=<key>]... [--allow-local-paths]";
+
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: {
     "allow-local-paths": { default: false, type: "boolean" },
@@ -61,9 +60,7 @@ const { positionals, values } = parseArgs({
 
 const inputPath = positionals[0];
 if (!inputPath || !values.fixture || !values.chat) {
-  throw new TypeError(
-    "Usage: pnpm run script:record-fixture-session <chat-dir> --fixture <name> --chat <key> [--task-key <handle>=<key>]...",
-  );
+  refuseArgs("A chat's record folder, --fixture and --chat are needed.", USAGE);
 }
 
 await recordChat({
@@ -194,7 +191,7 @@ async function recordChat({
   installForScript(places);
   // Brings a log still only in the cloud down, which the index passes over.
   await chatSessionIn(chatDir);
-  await loadChatIndex();
+  await loadChatsForScript();
   const chatId = ChatIdSchema.parse(path.basename(chatDir));
   const folderPaths = (
     (await readPermissionSettings()).chats[chatId]?.grants ?? []

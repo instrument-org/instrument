@@ -15,7 +15,6 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { parseArgs } from "node:util";
 
 import { z } from "zod";
 
@@ -25,13 +24,15 @@ import {
   renderSnapshot,
   type SnapshotNode,
 } from "../src/lib/shell-commands/agent-browser-snapshot-fold";
+import { parseScriptArgs, refuseArgs } from "./lib/parse-script-args";
 
-const { positionals, values } = parseArgs({
+const USAGE = "Usage: script:measure-snapshot-fold <dir>... [--out <dir>]";
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: { out: { type: "string" } },
 });
 if (positionals.length === 0) {
-  throw new Error("Usage: measure-snapshot-fold <dir>... [--out <dir>]");
+  refuseArgs("A folder to search is needed.", USAGE);
 }
 
 const CallSchema = z.object({

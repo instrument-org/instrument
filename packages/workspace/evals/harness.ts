@@ -2810,9 +2810,8 @@ export async function childSessionsOf(
  * says.
  *
  * Both derive from `$HOME`, sandboxed away from the developer's real files by
- * `evals/lib/sandbox-home` but shared across runs in one process, so run
- * chat cases at low concurrency and give a separate process its own
- * `INSTRUMENT_EVAL_HOME` when two runs must not see each other's output.
+ * `evals/lib/sandbox-home` and one per process: `pnpm eval` starts a process
+ * for each run of a suite, so no two runs see each other's output.
  */
 function ensureWorkspaceFolder() {
   fs.mkdirSync(outputFolderPath(), { recursive: true });

@@ -9,10 +9,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
-import { parseArgs } from "node:util";
 import { list, parallel } from "radashi";
 import { z } from "zod";
 
+import { parseScriptArgs, refuseArgs } from "../scripts/lib/parse-script-args";
 import { EVALS } from "./cases";
 import {
   type CompletedRun,
@@ -24,7 +24,7 @@ import {
   runEvals,
 } from "./harness";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
-import { evalResultsDir, printedPath } from "./lib/results-dir";
+import { evalResultsDir, printedPath, shellPath } from "./lib/results-dir";
 import { withheldNotes, withholdNotes } from "../src/lib/withheld-notes";
 import { describeCost } from "./lib/run-cost";
 import { sweepOldRuns } from "./lib/sweep-old-runs";
@@ -34,9 +34,10 @@ import {
   removeRuntime,
   waitForDisk,
 } from "./lib/workspace-cleanup";
-import { combineTrials, generateReport } from "./report";
+import { combineTrials, failedAssertionLines, generateReport } from "./report";
 import {
   c,
+  findClaudeCode,
   formatCost,
   formatNumber,
   isPaidModel,
@@ -47,7 +48,44 @@ import {
   write,
 } from "./utils";
 
-const { positionals, values } = parseArgs({
+/** The house floor on the signed-in Claude account, spelled as `--model` takes it. */
+const HOUSE_FLOOR_MODEL = modelFlagFor(
+  modelURI.claudeAccount(HOUSE_FLOOR.replace("anthropic/claude-", "")),
+);
+
+const USAGE = `Usage: pnpm eval <run|report|list|models> [options]
+
+run [pattern...]  Run the evals whose name holds any pattern (a whole name means that one alone), then report
+
+  --model <model>          required, repeatable: claude:<id> on the signed-in Claude account (${HOUSE_FLOOR_MODEL}), cf:<id> on Workers AI, a bare OpenRouter slug, or a full model URI
+  --paid                   allow a metered model, which is everything but cf: and is refused without it
+  --prompt <text>          run this prompt as a throwaway case, in place of a pattern
+  --name <name>            that case's name
+  --chat                   send that prompt through the chat the user talks to, not as a task
+  --repeat <n>             run every case n times per model, each in trial-<n>/<case>/; summary.json has each case's min/median/max cost and tokens
+  --concurrency <n>        runs going at once (default 8)
+  --effort <effort>        ask every task to think that hard: ${REASONING_EFFORTS.join(", ")}
+  --max-run-cost <usd>     cap one run's spend, searches included (default ${DEFAULT_MAX_RUN_COST_USD}, 0 disables)
+  --max-run-tokens <n>     cap one run's tokens, cache reads included (default ${DEFAULT_MAX_RUN_TOKENS} for a run with no price, 0 disables)
+  --max-run-seconds <n>    cap one run's wall clock (default ${DEFAULT_MAX_RUN_SECONDS}, 0 disables)
+  --bash-only              open no script channel and drop the script lines from the prompt
+  --without <note>         send the model no note of that name, repeatable; a wrong name lists them all
+  --fresh-runtime          build the app's Python and caches from nothing in the run's workspace, as a first launch does, not the runtime every run on this computer shares
+  --keep-workspace         keep a --fresh-runtime run's runtime, which it removes once reported
+  --include-context        put the context messages in each session.md
+  --dry-run                print the plan and start nothing
+  --json                   print the report as one line on stdout, everything else on stderr
+  -y, --yes                do not ask before starting
+
+report <workspace-dir>  Score a past run's sessions again, at no cost
+
+  --name <case>            score every task no chat started as that case
+  --include-context, --json  as for run
+
+list [pattern...]    List the committed evals
+models [pattern...]  List what the configured providers can run right now`;
+
+const { positionals, values } = parseScriptArgs(USAGE, {
   allowPositionals: true,
   options: {
     "bash-only": { default: false, type: "boolean" },
@@ -161,9 +199,10 @@ const reasoningEffort = values.effort
 
 /**
  * A `cf:` prefix reads the name as a Workers AI id (with or without its
- * `@cf/`), which runs without `--paid`; a bare name is an
- * OpenRouter slug, and a full model URI pins any configured provider. The last
- * two are metered, and metered needs `--paid`.
+ * `@cf/`), which runs without `--paid`; `claude:` as a Claude model's id (with
+ * or without its `claude-`) on the signed-in Claude account; a bare name is an
+ * OpenRouter slug, and a full model URI pins any configured provider. All but
+ * the first are metered, and metered needs `--paid`.
  */
 const models = (values.model ?? []).map((model) => {
   if (model.includes("?")) {
@@ -172,8 +211,13 @@ const models = (values.model ?? []).map((model) => {
   if (model.startsWith("cf:")) {
     return modelURI.workersAi(model.slice(3).replace(/^@cf\//, ""));
   }
+  if (model.startsWith("claude:")) {
+    return modelURI.claudeAccount(model.slice(7).replace(/^claude-/, ""));
+  }
   return modelURI.openRouter(model);
 });
+const onClaudeAccount = (model: string) =>
+  model.includes("provider=claude-account");
 
 /**
  * The prompt size from which Claude Haiku 5.5 is billed at the higher rate on
@@ -187,17 +231,12 @@ const HOSTED_HAIKU_PRICE_STEP = 100_000;
 const priceStepDefaulted =
   models.length > 0 &&
   models.every(
-    (model) =>
-      model.startsWith(`${HOUSE_FLOOR}?`) &&
-      model.includes("provider=claude-account"),
+    (model) => model.startsWith(`${HOUSE_FLOOR}?`) && onClaudeAccount(model),
   ) &&
   process.env.INSTRUMENT_PRICE_STEP_OVERRIDE === undefined;
 if (priceStepDefaulted) {
   process.env.INSTRUMENT_PRICE_STEP_OVERRIDE = String(HOSTED_HAIKU_PRICE_STEP);
 }
-
-/** The house floor on the signed-in Claude account, spelled as `--model` takes it. */
-const houseFloorModel = `'${HOUSE_FLOOR}?provider=claude-account&providerConfigId=claude-account'`;
 
 /**
  * No model, no run. There is no default set to fall back on, because a default
@@ -211,7 +250,7 @@ if (subcommand === "run" && models.length === 0) {
     `\`pnpm eval models\` lists what the configured providers can run right now, newest first.\nPick for the question being asked and say which you picked and why.\n\n`,
   );
   write(
-    `\`--model ${houseFloorModel} --paid\`,\nwith APP_CLAUDE_CODE_PATH set to a signed-in Claude Code, is where to start: the\nmodel this project is tested against. Workers AI (\`--model cf:<id>\`) runs\nwithout --paid and is free, but every model on it leaves finished work in the\nchat's folder rather than the person's, so a run on one says nothing about\nwhere work goes.\n`,
+    `\`--model ${HOUSE_FLOOR_MODEL} --paid\`, through this computer's signed-in\nClaude Code, is where to start: the model this project is tested against.\nWorkers AI (\`--model cf:<id>\`) runs\nwithout --paid and is free, but every model on it leaves finished work in the\nchat's folder rather than the person's, so a run on one says nothing about\nwhere work goes.\n`,
   );
   process.exit(1);
 }
@@ -233,9 +272,28 @@ if (paidModels.length > 0 && !values.paid) {
     write(`  ${model.split("?")[0] ?? model}\n`);
   }
   write(
-    `\nPass --paid to run them. \`--model ${houseFloorModel}\`\nis the model this project is tested against. Workers AI (\`--model cf:<id>\`)\nruns without --paid, but its models leave finished work in the chat's folder\nrather than the person's.\n`,
+    `\nPass --paid to run them. \`--model ${HOUSE_FLOOR_MODEL}\`\nis the model this project is tested against. Workers AI (\`--model cf:<id>\`)\nruns without --paid, but its models leave finished work in the chat's folder\nrather than the person's.\n`,
   );
   process.exit(1);
+}
+
+// Set for every trial's process too, which inherits it.
+let foundClaudeCode: string | undefined;
+const runsOnClaudeAccount =
+  subcommand === "run" && models.some(onClaudeAccount);
+if (
+  (runsOnClaudeAccount || subcommand === "models") &&
+  !process.env.APP_CLAUDE_CODE_PATH
+) {
+  foundClaudeCode = findClaudeCode();
+  if (foundClaudeCode) {
+    process.env.APP_CLAUDE_CODE_PATH = foundClaudeCode;
+  } else if (runsOnClaudeAccount) {
+    write(
+      `${c.red}No \`claude\` on the PATH or in ~/.local/bin to run the Claude account through.${c.reset}\nSet APP_CLAUDE_CODE_PATH to a signed-in Claude Code.\n`,
+    );
+    process.exit(1);
+  }
 }
 
 /**
@@ -259,59 +317,12 @@ if (
   subcommand !== "list" &&
   subcommand !== "models"
 ) {
-  process.stderr.write(
-    "Usage: tsx evals/run.ts <run|report|list|models> [options]\n",
+  refuseArgs(
+    subcommand === undefined
+      ? "No subcommand."
+      : `Unknown subcommand: "${subcommand}"`,
+    USAGE,
   );
-  process.stderr.write(
-    "  run [pattern...] Run evals matching any name pattern, then generate report\n",
-  );
-  process.stderr.write(
-    `                   --max-run-cost <usd> caps one run's spend, searches included (default ${DEFAULT_MAX_RUN_COST_USD}, 0 disables)\n`,
-  );
-  process.stderr.write(
-    `                   --max-run-tokens <n> caps one run's tokens, cache reads included (default ${DEFAULT_MAX_RUN_TOKENS} for a run with no price, 0 disables)\n`,
-  );
-  process.stderr.write(
-    "                   --max-run-seconds <n> caps one run's wall clock (0 disables)\n",
-  );
-  process.stderr.write(
-    "                   --repeat <n> runs every case n times per model, each in trial-<n>/<case>/,\n                   and summary.json gives each case's min/median/max cost and tokens\n",
-  );
-  process.stderr.write(
-    "                   --bash-only opens no script channel and drops the script lines from the prompt\n",
-  );
-  process.stderr.write(
-    "                   --without <note> sends the model no note of that name, repeatable; a wrong name lists them all\n",
-  );
-  process.stderr.write(
-    `                   --effort <${REASONING_EFFORTS.join("|")}> asks every task to think that hard\n`,
-  );
-  process.stderr.write(
-    "                   --model <cf:id|slug|uri>, repeatable; Workers AI (cf:) runs without --paid\n",
-  );
-  process.stderr.write(
-    "                   --paid allows a metered model, which is refused without it\n",
-  );
-  process.stderr.write(
-    "                   --json prints the report as one line on stdout (see summary.json)\n",
-  );
-  process.stderr.write(
-    "                   --fresh-runtime builds the app's Python and caches from nothing in the run's workspace, as a first launch does,\n                   rather than using the runtime every run on this computer shares\n",
-  );
-  process.stderr.write(
-    "                   --keep-workspace keeps a --fresh-runtime run's runtime, which it removes once reported\n",
-  );
-  process.stderr.write(
-    "  report <dir>     Generate report from an existing workspace dir\n",
-  );
-  process.stderr.write(
-    "                   --name <case> scores every task no chat started as that case\n",
-  );
-  process.stderr.write("  list [pattern]   List available evals\n");
-  process.stderr.write(
-    "  models [pattern] List what the configured providers can run right now\n",
-  );
-  throw new Error(`Unknown subcommand: "${subcommand ?? "(none)"}"`);
 }
 
 // Timestamped, and then stamped with the pid: comparing two conditions means
@@ -427,7 +438,7 @@ function printSummary({
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
       "",
       `${c.dim}Re-run the assertions against these same sessions, at no cost:${c.reset}`,
-      `  pnpm eval report ${workspaceRootDir}`,
+      `  pnpm eval report ${shellPath(workspaceRootDir)}`,
       "",
     ].join("\n"),
   );
@@ -563,11 +574,13 @@ switch (subcommand) {
     const workspaceRootDir = positionals[1];
 
     if (!workspaceRootDir) {
-      process.stderr.write(
-        "Error: report subcommand requires a workspace directory argument\n",
-      );
-      throw new Error(
-        "report subcommand requires a workspace directory argument",
+      refuseArgs("report needs a workspace's folder.", USAGE);
+    }
+    // A folder with a space in it, typed unquoted, arrives as several.
+    if (positionals.length > 2) {
+      refuseArgs(
+        `report takes one folder, not ${positionals.length - 1}: quote a path with a space in it.`,
+        USAGE,
       );
     }
 
@@ -582,6 +595,9 @@ switch (subcommand) {
       outputDir,
       workspaceRootDir: absoluteWorkspaceDir,
     });
+    if (rollup.tasks === 0) {
+      process.exit(1);
+    }
 
     printSummary({
       outputDir,
@@ -601,7 +617,7 @@ switch (subcommand) {
 
     if (filteredEvals.length === 0) {
       process.stderr.write(`No evals matched pattern: "${patternLabel}"\n`);
-      throw new Error(`No evals matched pattern: "${patternLabel}"`);
+      process.exit(1);
     }
 
     const totalRuns = filteredEvals.length * models.length * repeat;
@@ -626,6 +642,11 @@ switch (subcommand) {
         ...(withheldNotes().length > 0
           ? [
               `${c.dim}│${c.reset}  ${c.dim}Without     :${c.reset} ${c.yellow}${withheldNotes().join(", ")}${c.reset}`,
+            ]
+          : []),
+        ...(foundClaudeCode
+          ? [
+              `${c.dim}│${c.reset}  ${c.dim}Claude Code :${c.reset} ${foundClaudeCode}`,
             ]
           : []),
         ...(priceStepDefaulted
@@ -897,6 +918,7 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
           `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}${unscoredNote(one.assertions.unscored)}${one.errored > 0 ? `, ${c.red}${one.errored} errored${c.reset}` : ""}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
       ),
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
+      ...failedAssertionLines(combined.results, outputDir),
       `${c.dim}Results:${c.reset} ${printedPath(outputDir)}`,
       "",
     ].join("\n"),

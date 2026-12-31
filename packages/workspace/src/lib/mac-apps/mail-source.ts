@@ -118,7 +118,7 @@ function decoded(
     case "quoted-printable": {
       return ofBytes(
         body
-          .replaceAll(/[ \t]*=[ \t]*\n/g, "")
+          .replaceAll(/=[ \t]*\n/g, "")
           .replaceAll(/=([0-9A-F]{2})/gi, (_, hex: string) =>
             String.fromCodePoint(Number.parseInt(hex, 16)),
           ),

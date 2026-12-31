@@ -20,13 +20,7 @@ function userMessage(
   sessionId: StoreId.Session,
   part:
     | {
-        data: {
-          by: "schedule";
-          due: number;
-          name: string;
-          nudge?: number;
-          timeZone: string;
-        };
+        data: SessionMessageDataPart.ScheduledRunDataPart;
         type: "data-scheduledRun";
       }
     | {
@@ -38,9 +32,10 @@ function userMessage(
         type: "data-taskEvent";
       }
     | { state: "done"; text: string; type: "text" },
+  createdAt = new Date(),
 ): SessionMessage.WithParts {
   const id = StoreId.newMessageId();
-  const metadata = { createdAt: new Date(), sessionId };
+  const metadata = { createdAt, sessionId };
   return {
     id,
     metadata,
@@ -80,6 +75,36 @@ describe("lastScheduledRunDue", () => {
       await ChatWrites.retract(chatId, sessionId, [asked.id, run.id], asked.id)
     )._unsafeUnwrap();
     expect(await lastScheduledRunDue(chatId)).toBe(DUE);
+  });
+});
+
+describe("lastScheduledRunDue of a run the person started for no run time", () => {
+  it("is when it started, whatever nudges it got", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const startedAt = DUE + 60 * 60_000;
+    const asked = {
+      by: "person" as const,
+      name: "Morning news",
+      timeZone: "America/New_York",
+    };
+    for (const [data, at] of [
+      [{ ...asked, by: "schedule" as const, due: DUE }, DUE],
+      [asked, startedAt],
+      [{ ...asked, nudge: 1 }, startedAt + 60 * 60_000],
+    ] as const) {
+      (
+        await ChatWrites.saveMessageWithParts(
+          userMessage(
+            sessionId,
+            { data, type: "data-scheduledRun" },
+            new Date(at),
+          ),
+          chatId,
+        )
+      )._unsafeUnwrap();
+    }
+    expect(await lastScheduledRunDue(chatId)).toBe(startedAt);
   });
 });
 

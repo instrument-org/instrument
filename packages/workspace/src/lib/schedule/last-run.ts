@@ -20,11 +20,12 @@ import { type RunUnderWay, type ScheduledRunPart } from "./scheduler";
 import { type StoppedRun } from "./unfinished-run";
 
 /**
- * The latest run time the chat's records say a scheduled run was for, in
- * epoch ms: where catch-up starts looking, so a slot a run
- * already took is never run again. None when no scheduled run is recorded;
- * rejects when the records can't be read. A run a later edit took back
- * still counts, since its slot was taken.
+ * The time the chat's records say its run times are run through, in epoch
+ * ms: the latest one a scheduled run was for, or when the person last
+ * started a run for none, which stands for every run time before it. Where
+ * catch-up starts looking, so a slot a run already took is never run again.
+ * None when no scheduled run is recorded; rejects when the records can't be
+ * read. A run a later edit took back still counts, since its slot was taken.
  */
 export async function lastScheduledRunDue(
   chatId: ChatId,
@@ -45,7 +46,13 @@ export async function lastScheduledRunDue(
   for (const message of messages.value) {
     for (const part of message.parts) {
       if (part.type === "data-scheduledRun") {
-        const ran = Math.max(part.data.due ?? 0, ...(part.data.skipped ?? []));
+        const { due, nudge, skipped = [] } = part.data;
+        // A nudge comes later than the run it carries on began.
+        const startedAt =
+          due === undefined && nudge === undefined
+            ? message.metadata.createdAt.getTime()
+            : 0;
+        const ran = Math.max(due ?? startedAt, ...skipped);
         latest = Math.max(latest ?? 0, ran);
       }
     }

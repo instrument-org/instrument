@@ -1,9 +1,9 @@
 import { displayLocale } from "@/client/lib/display-locale";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { FileLoading } from "../file-loading";
 import { type CellValue, DataGrid, type GridColumn } from "./data-grid";
-import { inferAlignment } from "./grid-columns";
+import { columnsKey, inferAlignment } from "./grid-columns";
 
 // Union-ing keys across a very large file would mean holding every distinct key
 // seen, and a log with an unbounded key space is exactly the file that produces
@@ -29,6 +29,8 @@ const MAX_ROWS = 100_000;
  */
 export function JsonlViewer({ url }: { url: string }) {
   const { data, error, isLoading } = useQuery({
+    // A new url is the same file saved again, whose rows stay up till then.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await fetch(url);
       if (!response.ok) {
@@ -50,10 +52,7 @@ export function JsonlViewer({ url }: { url: string }) {
     throw error;
   }
 
-  // Keyed by url so a second file starts on a fresh grid rather than inheriting
-  // the sort, filter and hidden columns the reader set up for the last one,
-  // which are all held by column position and would land on unrelated data.
-  return <JsonlBody key={url} text={data ?? ""} />;
+  return <JsonlBody text={data ?? ""} />;
 }
 
 /**
@@ -103,7 +102,12 @@ function JsonlBody({ text }: { text: string }) {
   }
 
   return (
-    <DataGrid columns={parsed.columns} note={parsed.note} rows={parsed.rows} />
+    <DataGrid
+      columns={parsed.columns}
+      key={columnsKey(parsed.columns)}
+      note={parsed.note}
+      rows={parsed.rows}
+    />
   );
 }
 

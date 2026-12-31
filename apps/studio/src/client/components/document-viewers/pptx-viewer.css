@@ -31,6 +31,11 @@
   color: var(--muted-foreground);
 }
 
+/* A web link takes the pointer, as one does anywhere in the app. */
+.pptx-viewer a[href^="http"] {
+  cursor: pointer;
+}
+
 /* A bullet is an inline-block as wide as its paragraph's hanging indent, and
    the paragraph wraps as `pre-wrap`. PowerPoint's default second-level bullet,
    an en dash and the no-break space after it, comes out a pixel wider than its

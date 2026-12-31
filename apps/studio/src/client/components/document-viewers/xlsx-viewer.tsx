@@ -39,6 +39,7 @@ import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
 import { bytesVersion } from "./bytes-version";
+import { holdPicture } from "./held-picture";
 import { markdownCell, useAskSelection } from "./ask-selection-context";
 import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
 import { TableCopyMenu } from "./table-copy-menu";
@@ -136,6 +137,7 @@ export function XlsxViewer({
       setReads((count) => count + 1);
     },
   });
+  const { frameRef, onClosing, onDrawn } = usePictureWhileClosed();
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
@@ -149,9 +151,16 @@ export function XlsxViewer({
         engine: edits ? await getSheetsWasmModule() : undefined,
         file: bytes.slice().buffer,
         original,
-        version: edits ? await bytesVersion(original) : "",
+        // What the workbook is told apart by from the one saved over it.
+        version: edits ? await bytesVersion(original) : url,
       };
     },
+    // A workbook that doesn't save stays open until the one saved over it has
+    // been read. One that does is closed first, for `useHeldKeys`.
+    placeholderData: (previous) =>
+      edits && (previous?.original.byteLength ?? 0) <= MAX_EDITABLE_BYTES
+        ? undefined
+        : previous,
     // Read for this viewer alone: under its path, another file put where this
     // one was would be read into this one's workbook.
     queryKey: edits ? ["xlsx-file", viewer, reads] : ["xlsx-file", url],
@@ -192,13 +201,11 @@ export function XlsxViewer({
   if (error) {
     throw error;
   }
-  if (!data) {
-    return <FileLoading />;
-  }
-  const readOnly = editable
-    ? workbookReadOnlyNote(extension, data.original.byteLength)
-    : undefined;
-  return (
+  const readOnly =
+    editable && data
+      ? workbookReadOnlyNote(extension, data.original.byteLength)
+      : undefined;
+  const workbook = data ? (
     <XlsxWorkbook
       editing={
         edits && readOnly === undefined && data.engine
@@ -214,11 +221,24 @@ export function XlsxViewer({
       }
       file={data.file}
       keepPlace={keep}
-      key={data.version || url}
-      onReturned={onReturned}
+      key={data.version}
+      onClosing={onClosing}
+      onReturned={(gridInCell) => {
+        onDrawn();
+        onReturned(gridInCell);
+      }}
       placeRef={placeRef}
       readOnly={readOnly}
     />
+  ) : (
+    <FileLoading />
+  );
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div className="absolute inset-0 flex flex-col" ref={frameRef}>
+        {workbook}
+      </div>
+    </div>
   );
 }
 
@@ -241,6 +261,7 @@ function XlsxWorkbook({
   editing,
   file,
   keepPlace,
+  onClosing,
   onReturned,
   placeRef,
   readOnly,
@@ -256,6 +277,8 @@ function XlsxWorkbook({
   };
   file: ArrayBuffer;
   keepPlace: (place: WorkbookPlace) => void;
+  /** The workbook is about to go, and is still on screen. */
+  onClosing: () => void;
   onReturned: (gridInCell: HTMLElement | null) => void;
   /** Where to go on from, in a workbook opened again; left there again as this one closes. */
   placeRef: RefObject<null | WorkbookPlace>;
@@ -305,6 +328,14 @@ function XlsxWorkbook({
     placeRef,
   });
 
+  const closing = useEffectEvent(onClosing);
+  // Before its canvases are freed.
+  useLayoutEffect(
+    () => () => {
+      closing();
+    },
+    [],
+  );
   useFreedCanvases(grid);
 
   // The grid is a canvas and the selected range lives in the controller, so the
@@ -851,6 +882,47 @@ function useReturnToPlace({
     },
     [],
   );
+}
+
+/** Frames the grid takes to draw the cells it was scrolled to. */
+const DRAWN_FRAMES = 3;
+
+/**
+ * A picture of the workbook over the one saved over it, from when the first
+ * closes until the second is where it goes on (`holdPicture`).
+ */
+function usePictureWhileClosed() {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const letGoRef = useRef<(() => void) | null>(null);
+  const isDrawnRef = useRef(false);
+  const isGoneRef = useRef(false);
+  useLayoutEffect(() => {
+    isGoneRef.current = false;
+    // Runs before the workbook's own, which then has nothing to hold.
+    return () => {
+      isGoneRef.current = true;
+      letGoRef.current?.();
+    };
+  }, []);
+  return {
+    frameRef,
+    onClosing: () => {
+      const frame = frameRef.current;
+      if (!frame || isGoneRef.current) {
+        return;
+      }
+      letGoRef.current?.();
+      isDrawnRef.current = false;
+      let frames = 0;
+      letGoRef.current = holdPicture(frame, () => {
+        frames += isDrawnRef.current ? 1 : 0;
+        return frames > DRAWN_FRAMES;
+      });
+    },
+    onDrawn: () => {
+      isDrawnRef.current = true;
+    },
+  };
 }
 
 /**

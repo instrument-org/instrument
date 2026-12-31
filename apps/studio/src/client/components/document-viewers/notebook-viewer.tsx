@@ -3,7 +3,7 @@ import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
 import { hostPathOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { UNTRUSTED_FILE_IMAGE_KINDS } from "@/client/lib/image-policy";
 import { cn } from "@/client/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   createContext,
   Fragment,
@@ -51,6 +51,8 @@ import {
  */
 export function NotebookViewer({ url }: { url: string }) {
   const { data, error, isLoading } = useQuery({
+    // A new url is the same file saved again, whose cells stay up till then.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await fetch(url);
       if (!response.ok) {

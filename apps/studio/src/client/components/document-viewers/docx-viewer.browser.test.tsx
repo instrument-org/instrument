@@ -1,3 +1,4 @@
+import { editedZip } from "@/tests/edited-zip";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -85,4 +86,57 @@ it("keeps a comment's place as tall as its card each time comments show", async 
   const card = place?.firstElementChild;
   expect(card).toBeInstanceOf(HTMLElement);
   expect(place?.offsetHeight).toBe((card as HTMLElement).offsetHeight);
+});
+
+it("copies the whole document after Select All, its pages not drawn too", async () => {
+  const pages = Array.from(
+    { length: 30 },
+    (_, page) =>
+      `<w:p><w:r><w:br w:type="page"/><w:t>Annex ${page + 1}</w:t></w:r></w:p>`,
+  );
+  const url = await editedZip(agreementUrl, "word/document.xml", (xml) =>
+    xml.replace(/(?=<w:sectPr(?!.*<w:sectPr))/s, pages.join("")),
+  );
+  await renderInBrowser(
+    <div
+      className="select-text"
+      data-testid="frame"
+      style={{ display: "flex", flexDirection: "column", height: 700 }}
+      tabIndex={-1}
+    >
+      <DocxViewer filename="agreement.docx" url={url} />
+    </div>,
+  );
+  const drawn = () =>
+    [...document.querySelectorAll("[data-docx-page-index]")]
+      .map(({ textContent }) => textContent)
+      .join(" ");
+  await expect.poll(drawn, { timeout: 10_000 }).toContain("Agreement");
+  await expect.poll(drawn).not.toContain("Annex 30");
+  document.querySelector<HTMLElement>("[data-testid=frame]")?.focus();
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+
+  const copy = () => {
+    const copied = new DataTransfer();
+    document.querySelector("[data-docx-page-index]")?.dispatchEvent(
+      new ClipboardEvent("copy", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: copied,
+      }),
+    );
+    return copied.getData("text/plain");
+  };
+  // Once its words have been read out of the file.
+  await expect
+    .poll(copy)
+    .toMatch(/^Support Services Agreement\n[^]*\nAnnex 30$/);
+
+  // Part of it is the browser's to copy.
+  const words = document.createTreeWalker(
+    document.querySelector("[data-docx-page-index]") ?? document.body,
+    NodeFilter.SHOW_TEXT,
+  );
+  getSelection()?.selectAllChildren(words.nextNode() ?? document.body);
+  expect(copy()).toBe("");
 });

@@ -110,6 +110,10 @@ Each engine counts zoom in its own units, and the toolbar's are factors where 1 
 
 Fit-width is a mode everywhere, not a one-shot. PDF gets that from the library's own `fit-width` zoom; DOCX and PPTX get it from `use-fit-width.ts`, which recomputes the level from a `ResizeObserver` on the scroll container. A one-shot is wrong here because both things that change the available width — dragging the artifact panel's splitter and zooming the app — are continuous, so a level computed once is stale before the drag ends. DOCX opens fitted: a Word page is 8.5in of content, which overflows the panel at any usual width, so opening at 100% means opening on a horizontal scrollbar.
 
+A zoom step keeps the middle of the view on the same words and glides to the new size. PDF gets that from `plugin-zoom`; DOCX and PPTX get it from `use-zoom-in-place.ts`, which lays the pages out once at the new level, puts the scroll where the same words are, and plays the change of size as a transform. It also takes the trackpad's pinch, and keeps the top line in view when the panel is resized.
+
+A file saved while it is open changes the viewer's URL, and each viewer shows the old document until the new one can take its place, at the same scroll. Where the library cannot swap documents without clearing itself (DOCX and XLSX), `held-picture.ts` lays a copy of what was on screen over it until the new one is drawn.
+
 The recompute is coalesced to one per frame and applied only when the level moves by a whole percent. For DOCX every distinct scale is a re-layout of the document through wasm, so passing each sub-percent difference of a drag straight through is most of what makes the drag feel heavy. It is still not free, and a slow drag over a long document is visibly steppy.
 
 PPTX fit needs the level computed here rather than `controller.setFitMode`. `zoom` is a controlled prop on `ReactPptxViewer`, so whatever the library resolves for a fit mode is overwritten on the next render by our number; the fit has to be our number. The slide's natural width comes from the deck's own `size.widthEmu`, EMUs being OOXML's unit, over 9525 per pixel.
@@ -223,6 +227,8 @@ apps/studio/src/client/components/document-viewers/
   use-copy-shortcut.ts    Cmd/Ctrl+C for engine-held selections
   use-find-highlights.ts  find over rendered DOM, for the notebook viewer
   use-fit-width.ts        fit-to-container zoom, shared by DOCX and PPTX
+  use-zoom-in-place.ts    zoom steps and pinch around the middle of the view, DOCX and PPTX
+  held-picture.ts         a copy of the document on screen while a saved one loads
 apps/studio/src/client/lib/
   document-viewers.ts     wasm sources + lazy handles
   zoom-levels.ts          shared zoom stops

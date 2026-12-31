@@ -1,14 +1,17 @@
 import { cn } from "@/client/lib/utils";
+import { MAX_ZOOM } from "@/client/lib/zoom-levels";
 import {
   type PptxViewerController,
   type PresentationSearchResult,
   ReactPptxViewer,
+  usePptxPresentation,
 } from "@extend-ai/react-pptx";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
 import { useFitWidth } from "./use-fit-width";
 import { useVisiblePage } from "./use-visible-page";
+import { useZoomInPlace } from "./use-zoom-in-place";
 import { ViewerBody } from "./viewer-surface";
 import {
   ViewerFindControl,
@@ -43,7 +46,17 @@ const VIEWPORT_STYLE = {
   scrollbarGutter: "stable both-edges",
 } satisfies CSSProperties;
 
+type Deck = {
+  slideAspectRatio: number;
+  slideCount: number;
+  slideWidth: number;
+};
+
 export function PptxViewer({ url }: { filename: string; url: string }) {
+  // Parsed here rather than by the viewer, which takes a deck parsed for it in
+  // place of the one on screen without clearing the slides or moving them. A
+  // new url is the same file saved again, and its last deck stays till then.
+  const { error, presentation } = usePptxPresentation(url);
   const [railOpen, setRailOpen] = useState(false);
   // What the deck turned out to be, once it has parsed: the number of slides
   // the count and the rail work from, and the width one slide occupies at 100%
@@ -54,11 +67,7 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
   // Held through a reload rather than cleared with the URL: a save replaces the
   // deck in place, and the count and zoom of the deck on screen are still the
   // truest thing available while its next version parses.
-  const [deck, setDeck] = useState<null | {
-    slideAspectRatio: number;
-    slideCount: number;
-    slideWidth: number;
-  }>(null);
+  const [deck, setDeck] = useState<Deck | null>(null);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<PresentationSearchResult[]>([]);
   const [activeMatch, setActiveMatch] = useState(0);
@@ -81,6 +90,14 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
     initialFit: true,
     url,
   });
+  const glideTo = useZoomInPlace({
+    contentSelector: "[data-rpv-virtual-sizer]",
+    max: MAX_ZOOM,
+    onZoom: selectZoom,
+    pageIndexAttribute: "data-rpv-slide-index",
+    scroller: viewport,
+    zoom,
+  });
   // Read off the scroll position rather than taken from the library's own
   // `onSlideChange`, which reports whichever slide shows the most area. In a
   // panel tall enough for two slides that is the slide below the one being
@@ -90,30 +107,6 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
       pageIndexAttribute: "data-rpv-slide-index",
       scrollElement: viewport,
     }) - 1;
-
-  // That reading, kept somewhere a reload can still reach it. It is measured
-  // off the slides in the DOM, and a reload takes them out before the new deck
-  // arrives, so by the time there is anywhere to put the reader back it reads
-  // as slide one.
-  const readingRef = useRef(slideIndex);
-  useEffect(() => {
-    readingRef.current = slideIndex;
-  }, [slideIndex]);
-
-  // The slide to land the reader back on, set as the deck they were reading is
-  // torn out and consumed once its replacement is ready.
-  //
-  // A save is a new URL for the same file, and the library reloads in place
-  // around its own idea of the current slide: whichever shows the most area,
-  // which in a panel tall enough for two slides is the one below the one being
-  // read from a pixel past the top of the deck onwards. So a save on a deck
-  // open at slide one landed the reader on slide two, again on every save.
-  const restoreSlideRef = useRef<null | number>(null);
-  useEffect(() => {
-    return () => {
-      restoreSlideRef.current = readingRef.current;
-    };
-  }, [url]);
 
   // Navigating by scrolling the list, rather than through the library's
   // `goToSlide` or its controlled `slideIndex` prop. Both of those early-return
@@ -156,11 +149,23 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
   };
 
   const current = matches[activeMatch];
+  // Which match was gone to last, so a save that finds it again leaves the
+  // reader where they have scrolled to since.
+  const matchKey = JSON.stringify([query, activeMatch]);
+  const revealedRef = useRef("");
   useEffect(() => {
-    if (controller && current) {
-      void controller.highlightSearchResult(current);
+    if (!current) {
+      revealedRef.current = "";
+    } else if (controller) {
+      void controller.highlightSearchResult(
+        current,
+        revealedRef.current === matchKey
+          ? { scrollIntoView: false }
+          : undefined,
+      );
+      revealedRef.current = matchKey;
     }
-  }, [controller, current]);
+  }, [controller, current, matchKey]);
 
   const goToMatch = (delta: number) => {
     if (matches.length === 0) {
@@ -171,6 +176,12 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
       return next < 0 ? next + matches.length : next;
     });
   };
+
+  // Thrown rather than rendered so it reaches the surface's `CatchBoundary`,
+  // which owns the "preview unavailable" card for every viewer.
+  if (error) {
+    throw error;
+  }
 
   return (
     <>
@@ -195,8 +206,14 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
         {deck && (
           <ViewerZoomControl
             isFit={isFit}
-            onFit={fit}
-            onZoomChange={selectZoom}
+            onFit={() => {
+              glideTo(fit);
+            }}
+            onZoomChange={(level) => {
+              glideTo(() => {
+                selectZoom(level);
+              });
+            }}
             zoom={zoom}
           />
         )}
@@ -219,9 +236,8 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
           <PptxSlideRail
             activeIndex={slideIndex}
             controller={controller}
+            deck={deck}
             onSelect={goToSlide}
-            slideAspectRatio={deck?.slideAspectRatio ?? 16 / 9}
-            slideCount={deck?.slideCount ?? 0}
           />
         }
         railOpen={railOpen}
@@ -234,67 +250,63 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
             panel empty however tall the panel is. A percentage resolves against
             this element, which `inset-0` has already sized. */}
         <div className="absolute inset-0">
-          <ReactPptxViewer
-            // The surface, and everything else the library's own stylesheet
-            // insists on, is themed from `pptx-viewer.css` against this class:
-            // that stylesheet sits outside any cascade layer, so a utility here
-            // would never take.
-            className="pptx-viewer size-full"
-            // Studio owns the fit, so the library must not apply its own. Its
-            // default `contain` resolves to `min(1, viewport / slideWidth)` and
-            // is *multiplied* by the zoom handed in, so a fitted slide in a
-            // panel narrower than the slide's natural width was scaled down
-            // twice. The clamp at 1 is why it looked correct in a wide panel:
-            // the second factor only bites once there is less room than the
-            // slide wants.
-            fitMode="none"
-            height="100%"
-            onLoad={(presentation) => {
-              setDeck({
-                slideAspectRatio:
-                  presentation.document.size.widthEmu /
-                  presentation.document.size.heightEmu,
-                slideCount: Math.max(presentation.document.slides.length, 1),
-                // The deck carries its slide size in EMUs, the OOXML unit.
-                slideWidth: presentation.document.size.widthEmu / EMU_PER_PIXEL,
-              });
-            }}
-            onReady={(ready) => {
-              setController(ready);
-              // A query typed while the deck was still parsing had no controller
-              // to run against, so it is searched once one exists.
-              if (query !== "") {
-                runSearch(ready, query);
-              }
-              // Navigating rather than writing the scroll position back: the
-              // library reloads by scrolling to a slide through its virtualizer,
-              // which spends the next several frames checking it landed there
-              // and correcting it if not. A raw scroll would be taken for a miss
-              // and undone; asking for a different slide is what retires it.
-              const restoreSlide = restoreSlideRef.current;
-              restoreSlideRef.current = null;
-              if (restoreSlide !== null) {
-                void ready.goToSlide(restoreSlide, {
-                  behavior: "instant",
-                  block: "start",
+          {presentation ? (
+            <ReactPptxViewer
+              // The surface, and everything else the library's own stylesheet
+              // insists on, is themed from `pptx-viewer.css` against this class:
+              // that stylesheet sits outside any cascade layer, so a utility here
+              // would never take.
+              className="pptx-viewer size-full"
+              // Studio owns the fit, so the library must not apply its own. Its
+              // default `contain` resolves to `min(1, viewport / slideWidth)` and
+              // is *multiplied* by the zoom handed in, so a fitted slide in a
+              // panel narrower than the slide's natural width was scaled down
+              // twice. The clamp at 1 is why it looked correct in a wide panel:
+              // the second factor only bites once there is less room than the
+              // slide wants.
+              fitMode="none"
+              height="100%"
+              onLoad={(loaded) => {
+                setDeck({
+                  slideAspectRatio:
+                    loaded.document.size.widthEmu /
+                    loaded.document.size.heightEmu,
+                  slideCount: Math.max(loaded.document.slides.length, 1),
+                  // The deck carries its slide size in EMUs, the OOXML unit.
+                  slideWidth: loaded.document.size.widthEmu / EMU_PER_PIXEL,
                 });
-              }
-            }}
-            onViewportReady={setViewport}
-            // The library's own status overlay names what it is doing, which is
-            // a beat of furniture between two decks rather than a sign of
-            // progress: a parse is usually over inside a couple of frames, and
-            // both the waits it covers -- opening a second deck, and a save
-            // reloading the one on screen -- are things the reader just did.
-            // This is the wait every other format shows: nothing at all, then a
-            // spinner once it has gone on long enough to look broken without it.
-            renderLoading={() => <FileLoading />}
-            showThumbnails={false}
-            showToolbar={false}
-            source={url}
-            viewportStyle={VIEWPORT_STYLE}
-            zoom={zoom * 100}
-          />
+              }}
+              onReady={(ready) => {
+                setController(ready);
+                // A query typed while the deck was still parsing had no controller
+                // to run against, so it is searched once one exists, and again in
+                // each deck saved over it.
+                if (query !== "") {
+                  const found = ready.search(query);
+                  setMatches(found);
+                  setActiveMatch((index) =>
+                    Math.max(0, Math.min(index, found.length - 1)),
+                  );
+                }
+              }}
+              onViewportReady={setViewport}
+              // The library's own status overlay names what it is doing, which is
+              // a beat of furniture between two decks rather than a sign of
+              // progress: a parse is usually over inside a couple of frames, and
+              // both the waits it covers -- opening a second deck, and a save
+              // reloading the one on screen -- are things the reader just did.
+              // This is the wait every other format shows: nothing at all, then a
+              // spinner once it has gone on long enough to look broken without it.
+              renderLoading={() => <FileLoading />}
+              showThumbnails={false}
+              showToolbar={false}
+              source={presentation}
+              viewportStyle={VIEWPORT_STYLE}
+              zoom={zoom * 100}
+            />
+          ) : (
+            <FileLoading />
+          )}
         </div>
       </ViewerBody>
     </>
@@ -309,19 +321,17 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
 function PptxSlideRail({
   activeIndex,
   controller,
+  deck,
   onSelect,
-  slideAspectRatio,
-  slideCount,
 }: {
   activeIndex: number;
   controller: null | PptxViewerController;
+  deck: Deck | null;
   onSelect: (index: number) => void;
-  slideAspectRatio: number;
-  slideCount: number;
 }) {
   return (
     <div className="flex flex-col gap-2 p-3">
-      {Array.from({ length: slideCount }, (_, index) => (
+      {Array.from({ length: deck?.slideCount ?? 0 }, (_, index) => (
         <button
           className={cn(
             "flex flex-col items-center gap-1 rounded-md p-1",
@@ -334,8 +344,8 @@ function PptxSlideRail({
           type="button"
         >
           <PptxSlideThumbnail
-            aspectRatio={slideAspectRatio}
             controller={controller}
+            deck={deck}
             index={index}
           />
           <span className="text-[10px] text-muted-foreground tabular-nums">
@@ -348,12 +358,12 @@ function PptxSlideRail({
 }
 
 function PptxSlideThumbnail({
-  aspectRatio,
   controller,
+  deck,
   index,
 }: {
-  aspectRatio: number;
   controller: null | PptxViewerController;
+  deck: Deck | null;
   index: number;
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -387,13 +397,14 @@ function PptxSlideThumbnail({
       disposed = true;
       cleanup?.();
     };
-  }, [controller, host, index]);
+    // Drawn again for each deck, which the one controller goes on to show.
+  }, [controller, deck, host, index]);
 
   return (
     <div
       className="overflow-hidden rounded-xs bg-white shadow-sm"
       ref={setHost}
-      style={{ aspectRatio, width: THUMBNAIL_WIDTH }}
+      style={{ aspectRatio: deck?.slideAspectRatio, width: THUMBNAIL_WIDTH }}
     />
   );
 }

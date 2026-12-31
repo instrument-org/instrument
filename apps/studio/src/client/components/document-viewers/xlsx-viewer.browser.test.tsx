@@ -451,6 +451,46 @@ it("frees the pictures of a grid it closes, which the tab goes on remembering", 
   await expect.element(grid).toBeVisible();
 });
 
+it("shows its cells where they were scrolled to all through being written from elsewhere", async () => {
+  const grid = await openBudget((xml) => xml);
+  const was = grid.element();
+  was.scrollTo({ top: 30 });
+  /** The rows scrolled past, and whether cells are drawn, in what is on top. */
+  const shown = () => {
+    const top = document.querySelector("[data-held-picture]") ?? document.body;
+    const drawn = top.querySelector("[role=grid]");
+    const cells = [...(drawn?.querySelectorAll("canvas") ?? [])].find(
+      ({ height, width }) => width > 100 && height > 100,
+    );
+    const pixels = cells
+      ?.getContext("2d")
+      ?.getImageData(0, 0, cells.width, cells.height).data;
+    // The red of a pixel is under this only in the words of a cell.
+    const hasCells =
+      pixels?.some(
+        (value, at) => at % 4 === 0 && value < 60 && pixels[at + 3] === 255,
+      ) ?? false;
+    return `${drawn?.scrollTop ?? "no grid"} ${hasCells}`;
+  };
+  await expect.poll(shown).toBe("30 true");
+
+  disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+    xml.replace(/>Q1</g, ">Q5<"),
+  );
+  const frames = new Set<string>();
+  let framesAfter = 0;
+  void takeInFileWrites("/shop/budget.xlsx");
+  while (framesAfter < 20) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+    frames.add(shown());
+    framesAfter +=
+      was.isConnected || document.querySelector("[data-held-picture]") ? 0 : 1;
+  }
+  expect([...frames]).toEqual(["30 true"]);
+});
+
 it("types what was pressed while the workbook was read again after something else wrote the file, or says it was not", async () => {
   const url = "/shop/budget.xlsx";
   const grid = await openBudget((xml) => xml);

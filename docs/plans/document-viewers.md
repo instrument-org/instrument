@@ -114,7 +114,7 @@ The recompute is coalesced to one per frame and applied only when the level move
 
 PPTX fit needs the level computed here rather than `controller.setFitMode`. `zoom` is a controlled prop on `ReactPptxViewer`, so whatever the library resolves for a fit mode is overwritten on the next render by our number; the fit has to be our number. The slide's natural width comes from the deck's own `size.widthEmu`, EMUs being OOXML's unit, over 9525 per pixel.
 
-CSV/TSV gets a viewer we own outright, on `@tanstack/react-virtual` — already a Studio dependency — plus `papaparse` for RFC 4180 parsing, which is the only new dependency in this row. Routing CSV through the XLSX stack is not available: that worker only accepts zipped workbook bytes via `Workbook.fromBytes`.
+CSV/TSV gets a viewer we own outright, on `@tanstack/react-virtual` — already a Studio dependency — plus `papaparse` for RFC 4180 parsing, which is the only new dependency in this row. CSV does not go through the XLSX stack: its engine reads a CSV with `Workbook.fromCsvString`, but turns the text into spreadsheet values, so `02139` is written back as `2139`, `1.50` as `1.5`, a 19-digit number is rounded, and a file with uneven rows is refused. What the two tabs share is reading pasted text (`table-clipboard.ts`).
 
 ### Notebooks
 

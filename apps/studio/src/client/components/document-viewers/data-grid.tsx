@@ -26,7 +26,6 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import Papa from "papaparse";
 import {
   type KeyboardEvent,
   type RefObject,
@@ -57,6 +56,8 @@ import { MenuScrollArea } from "../ui/menu-scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AskButton } from "./ask-selection";
 import {
+  cellsForBlock,
+  pastedCells,
   tableClipboardItem,
   type TableCopyFormat,
   toTabSeparated,
@@ -581,19 +582,15 @@ export function DataGrid({
       return;
     }
     const { firstColumn, firstRow, lastColumn, lastRow } = selectedRange;
-    const pasted =
+    const values = cellsForBlock(
       text.replaceAll("\r\n", "\n") === lastCopied?.text
         ? lastCopied.values
-        : Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
-            delimiter: "\t",
-          }).data;
-    const [single, ...others] = pasted.flat();
-    const values =
-      single !== undefined && others.length === 0
-        ? Array.from({ length: lastRow - firstRow + 1 }, () =>
-            Array.from({ length: lastColumn - firstColumn + 1 }, () => single),
-          )
-        : pasted;
+        : pastedCells(text),
+      {
+        columns: lastColumn - firstColumn + 1,
+        rows: lastRow - firstRow + 1,
+      },
+    );
     const width = values.reduce(
       (widest, row) => Math.max(widest, row.length),
       0,

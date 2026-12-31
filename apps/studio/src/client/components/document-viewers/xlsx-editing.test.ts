@@ -48,6 +48,10 @@ function open(rows: Content[][], selection?: XlsxCellRange) {
   workbook.calculate();
   const width = Math.max(...rows.map((row) => row.length));
   const library: Partial<XlsxViewerController> = {
+    activeSheet: {
+      maxUsedCol: width - 1,
+      maxUsedRow: rows.length - 1,
+    } as XlsxViewerController["activeSheet"],
     getActiveWorksheet: () => sheet,
     selection: selection ?? null,
     selectionRanges: selection ? [selection] : [],
@@ -80,7 +84,7 @@ function open(rows: Content[][], selection?: XlsxCellRange) {
       ),
     ).filter((row) => row.some((each) => each !== ""));
   return {
-    // Only what a fill and a sort use of the library's controller.
+    // Only what a fill, a sort and a paste use of the library's controller.
     controller: editingController(library as XlsxViewerController, {
       copy: () => Promise.resolve(false),
       engine,
@@ -160,5 +164,40 @@ describe("filling", () => {
       ["=$A$1+B3"],
       ["=$A$1+B4"],
     ]);
+  });
+});
+
+describe("pasting text from another app", () => {
+  const paste = (text: string) =>
+    ({
+      getData: (type: string) => (type === "text/plain" ? text : ""),
+    }) as DataTransfer;
+
+  it("fills the selected block with a single value", async () => {
+    const { controller, read } = open(
+      [
+        ["a", "b"],
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ],
+      { end: { col: 1, row: 2 }, start: { col: 0, row: 1 } },
+    );
+    await controller.pasteFromClipboard(paste("7\n"));
+    expect(read()).toEqual([
+      ["a", "b"],
+      ["7", "7"],
+      ["7", "7"],
+      ["5", "6"],
+    ]);
+  });
+
+  it("stops at the last row in use when a whole column is selected", async () => {
+    const { controller, read } = open([["a"], [1], [3]], {
+      end: { col: 0, row: 1_048_575 },
+      start: { col: 0, row: 0 },
+    });
+    await controller.pasteFromClipboard(paste("7"));
+    expect(read()).toEqual([["7"], ["7"], ["7"]]);
   });
 });

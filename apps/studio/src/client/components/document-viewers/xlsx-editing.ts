@@ -32,6 +32,7 @@ import {
 } from "./xlsx-clipboard";
 import { type FillCell, filledCell } from "./xlsx-fill";
 import { shiftFormula, shownFormula } from "./xlsx-formulas";
+import { cellsForBlock, pastedCells } from "./table-clipboard";
 import { type SheetsEngine } from "./xlsx-save";
 
 /** The format of a cell that has none, for one that takes the place of a cell that does. */
@@ -111,13 +112,23 @@ export function editingController(
       const text = transfer
         ? transfer.getData("text/plain")
         : await clipboardText();
-      const at = library.selection
-        ? ordered(library.selection).start
-        : library.activeCell;
+      const area = library.selection
+        ? withinUsed(library, ordered(library.selection))
+        : library.activeCell && {
+            end: library.activeCell,
+            start: library.activeCell,
+          };
       // A picture or a shape is the library's to paste.
-      return text === "" || !at || library.selectionRanges.length > 1
+      return text === "" || !area || library.selectionRanges.length > 1
         ? library.pasteFromClipboard(transfer)
-        : enter(rowsOf(text), at, false);
+        : enter(
+            cellsForBlock(pastedCells(text), {
+              columns: area.end.col - area.start.col + 1,
+              rows: area.end.row - area.start.row + 1,
+            }),
+            area.start,
+            false,
+          );
     },
     setCellFormula: (cell, formula) => {
       // The library puts an equals sign before `-A1*2` and `+1 555 123 4567`.
@@ -140,6 +151,29 @@ function cellsOf(sheet: Worksheet, { end, start }: XlsxCellRange) {
   return list(start.row, end.row)
     .flatMap((row) => list(start.col, end.col).map((col) => ({ col, row })))
     .filter(({ col, row }) => !sheet.isMergedSecondary(row, col));
+}
+
+/** A sheet's last row and column, which selecting whole columns or rows reaches. */
+const LAST = { col: 16_383, row: 1_048_575 };
+
+/** A selection of whole columns or rows cut to the cells in use, and any other as it is. */
+function withinUsed(
+  { activeSheet: used }: XlsxViewerController,
+  { end, start }: XlsxCellRange,
+): XlsxCellRange {
+  return {
+    end: {
+      col:
+        used && end.col === LAST.col
+          ? Math.max(start.col, used.maxUsedCol)
+          : end.col,
+      row:
+        used && end.row === LAST.row
+          ? Math.max(start.row, used.maxUsedRow)
+          : end.row,
+    },
+    start,
+  };
 }
 
 /** What each entry puts in its cell, for a block of them from `at`. */
@@ -197,28 +231,6 @@ export function openedText(
         locale,
       })
     : undefined;
-}
-
-/** Text from another app as the rows and columns a spreadsheet copies: tabs between cells, with quotes around one that has a tab or a line break. */
-function rowsOf(text: string) {
-  const cell = /("(?:[^"]|"")*"(?=[\t\r\n]|$)|[^\t\r\n]*)(\t|\r\n?|\n|$)/y;
-  const rows: string[][] = [[]];
-  while (cell.lastIndex < text.length) {
-    const [, written = "", end = ""] = cell.exec(text) ?? [];
-    rows
-      .at(-1)
-      ?.push(
-        written.length > 1 && written.startsWith('"') && written.endsWith('"')
-          ? written.slice(1, -1).replaceAll('""', '"')
-          : written,
-      );
-    if (end === "\t" && cell.lastIndex === text.length) {
-      rows.at(-1)?.push("");
-    } else if (/^[\r\n]/.test(end) && cell.lastIndex < text.length) {
-      rows.push([]);
-    }
-  }
-  return rows;
 }
 
 /**

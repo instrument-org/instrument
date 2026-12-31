@@ -50,6 +50,44 @@ export function tableClipboardItem(
   });
 }
 
+/**
+ * The cells in text a spreadsheet or a table copied: tabs between them, a line
+ * for each row, and quotes around a cell that has either in it.
+ */
+export function pastedCells(text: string) {
+  const cell = /("[^"]*(?:""[^"]*)*"(?=[\t\r\n]|$)|[^\t\r\n]*)(\t|\r\n?|\n|$)/y;
+  const rows: string[][] = [[]];
+  while (cell.lastIndex < text.length) {
+    const [, written = "", end = ""] = cell.exec(text) ?? [];
+    rows
+      .at(-1)
+      ?.push(
+        written.length > 1 && written.startsWith('"') && written.endsWith('"')
+          ? written.slice(1, -1).replaceAll('""', '"')
+          : written,
+      );
+    if (end === "\t" && cell.lastIndex === text.length) {
+      rows.at(-1)?.push("");
+    } else if (/^[\r\n]/.test(end) && cell.lastIndex < text.length) {
+      rows.push([]);
+    }
+  }
+  return rows;
+}
+
+/** What a paste puts in a selected block from its top left: a single value fills the block, and anything else keeps its own size. */
+export function cellsForBlock(
+  cells: string[][],
+  { columns, rows }: { columns: number; rows: number },
+) {
+  const [single, ...others] = cells.flat();
+  return single !== undefined && others.length === 0
+    ? Array.from({ length: rows }, () =>
+        Array.from({ length: columns }, () => single),
+      )
+    : cells;
+}
+
 export function toCsv(rows: string[][]) {
   return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
 }

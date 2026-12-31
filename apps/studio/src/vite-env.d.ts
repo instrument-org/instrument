@@ -22,7 +22,6 @@ declare namespace NodeJS {
   interface Process {
     /** Ensures we don't accidentally use process.env for other variables */
     env: {
-      ANALYZE_BUILD: string | undefined;
       /** Linux only: the image an AppImage build runs from, set by its runtime. */
       APPIMAGE: string | undefined;
       APPLE_NOTARIZATION_ENABLED: string | undefined;

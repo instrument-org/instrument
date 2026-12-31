@@ -23,7 +23,6 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": [
-        "ANALYZE_BUILD",
         "CI",
         "DEV",
         "DEVELOPER_DIR",

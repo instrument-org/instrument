@@ -16,7 +16,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { normalizePath, build as viteBuild } from "vite";
-import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
 import { entriesApart } from "./electron-builder/entries-apart";
@@ -31,8 +30,6 @@ import {
 import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
 import { projectIconFill } from "./scripts/project-icon-fill";
 import { contentSecurityPolicyMeta } from "./src/content-security-policy";
-
-const isAnalyzing = process.env.ANALYZE_BUILD === "true";
 
 // The app directory the main bundle imports and the icons electron-builder
 // ships, assembled from the directory package's `services/` as this build
@@ -711,7 +708,6 @@ export default defineConfig(({ command }) => {
             }),
           ]
         : []),
-      ...(isAnalyzing ? [analyzer({ analyzerMode: "json" })] : []),
     ],
   } satisfies MainViteConfig;
 
@@ -760,7 +756,6 @@ export default defineConfig(({ command }) => {
               }),
             ]
           : []),
-        ...(isAnalyzing ? [analyzer({ analyzerMode: "json" })] : []),
         createValidateProductionEnv("main"),
         ValidateEnv({ configFile: "./validate-env" }),
       ],
@@ -778,7 +773,6 @@ export default defineConfig(({ command }) => {
         watch: freezeNative ? null : {}, // Rebuild and full-reload the renderer on a source change
       },
       plugins: [
-        ...(isAnalyzing ? [analyzer({ analyzerMode: "json" })] : []),
         createValidateProductionEnv("preload"),
         ...(isProduction
           ? [recordBundledPackages("preload"), recordStartupBundle("preload")]
@@ -845,7 +839,6 @@ export default defineConfig(({ command }) => {
         },
       },
       plugins: [
-        ...(isAnalyzing ? [analyzer({ analyzerMode: "json" })] : []),
         createValidateProductionEnv("renderer"),
         contentSecurityPolicyMeta({
           previewName: process.env.INSTRUMENT_PREVIEW_NAME,

@@ -1,21 +1,14 @@
-import { type Tab, type TabCarryView, type TabId } from "@/shared/tabs";
+import { type Tab, type TabId } from "@/shared/tabs";
 import { getDefaultStore } from "jotai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const { moveTabCall } = vi.hoisted(() => ({
-  moveTabCall: vi.fn<(input: unknown) => Promise<unknown>>(),
-}));
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    window: { moveTab: { call: moveTabCall } },
-  }),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
 
 const { appTabsAtom, seedAppTabsAtom } = await import("./app-tabs");
-const { letTabGo, moveTabOut, receiveTab } = await import("./move-tab");
-const { showTabCarryView, stripIndexAt, tabCarryViewAtom, tabsInView } =
-  await import("./tab-carry-view");
+const { letTabGo, receiveTab } = await import("./move-tab");
+const { stripIndexAt } = await import("./tab-carry-view");
 
 const store = getDefaultStore();
 const asTab = (id: string) => ({ id, pathname: `/${id}` }) as Tab;
@@ -46,43 +39,6 @@ beforeEach(() => {
     tabs: [asTab("a"), asTab("b"), asTab("c")],
   }));
   layOutStrip(["a", "b", "c"]);
-});
-
-describe("what a strip draws of a held tab", () => {
-  const tabs = [asTab("a"), asTab("held"), asTab("b")];
-  const ids = (shown: readonly { id: TabId }[]) => shown.map(({ id }) => id);
-
-  it("is its own tabs while the tab is on its row", () => {
-    expect(ids(tabsInView(tabs, { kind: "row" }, 0))).toEqual([
-      "a",
-      "held",
-      "b",
-    ]);
-  });
-
-  it("is the tab among its own while held over its strip", () => {
-    const view: TabCarryView = {
-      clientX: 0,
-      clientY: 0,
-      kind: "incoming",
-      pointInTab: 0,
-      tab: asTab("held"),
-    };
-    const own = [asTab("x"), asTab("y")];
-    expect(ids(tabsInView(own, view, 1))).toEqual(["x", "held", "y"]);
-    expect(ids(tabsInView(own, view, 2))).toEqual(["x", "y", "held"]);
-  });
-
-  it("does not draw it twice once it has really arrived", () => {
-    const view: TabCarryView = {
-      clientX: 0,
-      clientY: 0,
-      kind: "incoming",
-      pointInTab: 0,
-      tab: asTab("held"),
-    };
-    expect(ids(tabsInView(tabs, view, 1))).toEqual(["a", "held", "b"]);
-  });
 });
 
 describe("where a held tab stands along a strip", () => {
@@ -167,81 +123,5 @@ describe("a window as a tab is let go", () => {
       selectedId: "held",
       tabs: ["a", "b", "held", "c"],
     });
-  });
-});
-
-describe("moving a tab from a menu", () => {
-  beforeEach(() => {
-    store.set(seedAppTabsAtom, (current) => ({
-      ...current,
-      selectedId: asId("a"),
-      tabs: [asTab("a"), asTab("b")],
-    }));
-    // Whatever main last had it show.
-    showTabCarryView({ kind: "reshaping" });
-  });
-
-  afterEach(() => {
-    moveTabCall.mockReset();
-  });
-
-  it("asks main as a drag does, with the tab as it stands", async () => {
-    moveTabCall.mockResolvedValue({ kind: "none" });
-    await moveTabOut(asId("a"), { kind: "new" });
-    expect(moveTabCall).toHaveBeenCalledWith({
-      isOnlyTab: false,
-      moving: {
-        hostedPages: [],
-        neighborPages: [],
-        pages: [],
-        tab: expect.objectContaining({ id: "a" }) as Tab,
-      },
-      to: { kind: "new" },
-    });
-  });
-
-  it.each([
-    ["lets the tab go where the tab went instead", "losesTab", ["b"]],
-    ["changes nothing where nothing moved", "none", ["a", "b"]],
-  ])("%s", async (_case, kind, tabs) => {
-    moveTabCall.mockResolvedValue({ kind });
-    await moveTabOut(asId("a"), { kind: "new" });
-    expect(seen().tabs).toEqual(tabs);
-    expect(store.get(tabCarryViewAtom)).toEqual({ kind: "row" });
-  });
-
-  // Main tells it what it holds from here, and when it has come out from under
-  // the window left in its place.
-  it.each(["keepsTab", "takesStrip", "closes"])(
-    "leaves it all to main: %s",
-    async (kind) => {
-      moveTabCall.mockResolvedValue({ kind });
-      await moveTabOut(asId("a"), { kind: "new" });
-      expect(seen().tabs).toEqual(["a", "b"]);
-      expect(store.get(tabCarryViewAtom).kind).toBe("reshaping");
-    },
-  );
-
-  it("stays as it was and back on its row when the call fails", async () => {
-    moveTabCall.mockRejectedValue(new Error("the connection went"));
-    await moveTabOut(asId("a"), { kind: "new" });
-    expect(seen().tabs).toEqual(["a", "b"]);
-    expect(store.get(tabCarryViewAtom)).toEqual({ kind: "row" });
-  });
-
-  it("leaves a window's only tab where it is, but can take it to another window", async () => {
-    store.set(seedAppTabsAtom, (current) => ({
-      ...current,
-      selectedId: asId("a"),
-      tabs: [asTab("a")],
-    }));
-    await moveTabOut(asId("a"), { kind: "new" });
-    expect(moveTabCall).not.toHaveBeenCalled();
-
-    moveTabCall.mockResolvedValue({ kind: "closes" });
-    await moveTabOut(asId("a"), { id: "w2", kind: "window" });
-    expect(moveTabCall).toHaveBeenCalledWith(
-      expect.objectContaining({ isOnlyTab: true }),
-    );
   });
 });

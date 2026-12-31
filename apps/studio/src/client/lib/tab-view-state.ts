@@ -11,11 +11,6 @@ const RESTORE_EVERY_MS = 50;
  */
 export const RESTORE_LONGEST_MS = 15_000;
 
-/** What a tab draws into, in the window that holds it. */
-export function tabViewRoot(id: string) {
-  return document.querySelector<HTMLElement>(`[data-app-tab-view="${id}"]`);
-}
-
 /** The way down to an element from the root, as the place it stands at each step. */
 function pathTo(root: Element, element: Element) {
   const path: number[] = [];

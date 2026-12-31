@@ -532,6 +532,12 @@ const PAGE_HELPERS = String.raw`(() => {
         let reference;
         let behind;
         let frame = 0;
+        // Less what a glide has still to bring up (glide in scroll-owner.ts).
+        const gapBelow = (view) => {
+          const content = view.querySelector("[data-slot=message-scroller-content]");
+          const gliding = content ? new DOMMatrixReadOnly(getComputedStyle(content).transform).m42 : 0;
+          return Math.round(view.scrollHeight - view.clientHeight - view.scrollTop - Math.max(0, gliding));
+        };
         const check = (afterResize) => {
           const mode = view.dataset.scrollMode ?? "";
           const sliding = view.closest("[data-slot=message-scroller]")?.hasAttribute("data-sliding");
@@ -553,7 +559,7 @@ const PAGE_HELPERS = String.raw`(() => {
             }
             reference = { element, top };
           }
-          const gap = Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
+          const gap = gapBelow(view);
           const height = view.scrollHeight;
           if (afterResize && mode === "follow" && gap > 1) behind = { height };
         };
@@ -562,7 +568,7 @@ const PAGE_HELPERS = String.raw`(() => {
           const pending = behind;
           behind = undefined;
           if (!pending || view.scrollHeight !== pending.height) return;
-          const gap = Math.round(view.scrollHeight - view.clientHeight - view.scrollTop);
+          const gap = gapBelow(view);
           if ((view.dataset.scrollMode ?? "") === "follow" && gap > 1) {
             trace.events.push({ kind: "behind", mode: "follow", px: gap });
           }

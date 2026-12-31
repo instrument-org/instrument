@@ -179,6 +179,7 @@ import {
   useMessageScroller,
   useMessageScrollerScrollable,
 } from "../ui/message-scroller";
+import { glide } from "../ui/scroll-owner/scroll-owner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
 import {
@@ -485,8 +486,13 @@ export function ChatConversation({
     const room = Number.parseFloat(getComputedStyle(content).paddingTop);
     const was = findRoomRef.current;
     findRoomRef.current = room;
-    if (was !== undefined && viewport.scrollTop > 0) {
+    if (was === undefined) {
+      return;
+    }
+    if (viewport.scrollTop > 0) {
       viewport.scrollTop += room - was;
+    } else {
+      glide(content, was - room);
     }
   }, [isFindOpen]);
   const [isFollowingSubmit, setIsFollowingSubmit] = useState(false);

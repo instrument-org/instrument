@@ -140,6 +140,8 @@ export class ScrollOwner {
   private sentFrom: SentFrom | undefined;
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
+  /** The glides still bringing up an end that is followed. */
+  private readonly glides = new Set<Animation>();
   private scrollable: Scrollable = { end: false, start: false };
   /** How far the reader has scrolled without turning around: up is negative. */
   private scrolledOneWay = 0;
@@ -497,13 +499,23 @@ export class ScrollOwner {
     if (size) {
       this.seen = { ...size, showedEnd: showsEnd(write, geometry) };
     }
+    // An end followed as it grows comes up a line at a time, the first of them
+    // as the reply outgrows the room under the message it answers.
+    const isFollowing =
+      !isEndKept &&
+      write.mode.kind === "follow" &&
+      (isGrowingAtEnd || (grew && this.mode.kind === "anchor"));
     this.mode = write.mode;
     if (write.mode.kind !== "anchor") {
       this.anchorElement = null;
     }
     this.writeSpacer(write.spacer);
     if (write.scrollTop !== undefined) {
+      const before = geometry.scrollTop;
       this.writeScroll(write.scrollTop);
+      if (isFollowing && !this.slide && this.viewport) {
+        this.startGlide(this.viewport.scrollTop - before);
+      }
     }
     // While the end is followed or kept in view, the held row goes where that
     // puts it, and is held from there afterwards.
@@ -793,9 +805,7 @@ export class ScrollOwner {
     if (this.pin) {
       this.pin.isRetaken = true;
     }
-    if (this.slide) {
-      this.stopSlide();
-    }
+    this.stopSlide();
     // The browser carries its own smooth scroll on under the reader's wheel,
     // all the way to the end, unless another scroll takes its place.
     if (this.isScrollingToEnd && this.viewport) {
@@ -880,20 +890,33 @@ export class ScrollOwner {
     };
   }
 
-  /** Ends a slide where it is on screen, which is where the reader is looking. */
+  private startGlide(distance: number) {
+    const started = glide(this.content, distance);
+    if (started) {
+      this.glides.add(started);
+      started.onfinish = () => {
+        this.glides.delete(started);
+      };
+    }
+  }
+
+  /** Ends a slide or a glide where it is on screen, which is where the reader is looking. */
   private stopSlide() {
-    const slide = this.slide;
+    const moving = [...(this.slide ? [this.slide] : []), ...this.glides];
     const content = this.content;
     const viewport = this.viewport;
-    if (!slide) {
+    if (moving.length === 0) {
       return;
     }
     this.slide = null;
+    this.glides.clear();
     const left = content
       ? new DOMMatrixReadOnly(getComputedStyle(content).transform).m42
       : 0;
-    slide.onfinish = null;
-    slide.cancel();
+    for (const each of moving) {
+      each.onfinish = null;
+      each.cancel();
+    }
     if (viewport) {
       viewport.scrollTop -= left;
     }
@@ -1108,6 +1131,34 @@ export class ScrollOwner {
     viewport.removeEventListener("pointerdown", this.onPointer);
     this.unregisterElement(viewport);
   }
+}
+
+/** How long what is on screen takes to reach where it goes. */
+const GLIDE_MS = 240;
+/** The furthest a glide goes: past it, a move is a jump to somewhere else. */
+const GLIDE_MAX_PX = 160;
+
+/**
+ * Brings a transcript's content to where it is laid out from `distance` below,
+ * on top of any glide still going, so one that starts under another goes on
+ * from where the reader sees it.
+ */
+export function glide(
+  content: HTMLElement | null,
+  distance: number,
+): Animation | undefined {
+  if (
+    !content ||
+    Math.abs(distance) < SLIDE_MIN_PX ||
+    Math.abs(distance) > GLIDE_MAX_PX ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return undefined;
+  }
+  return content.animate(
+    { transform: [`translateY(${distance.toString()}px)`, "translateY(0)"] },
+    { composite: "add", duration: GLIDE_MS, easing: CARRY_EASING },
+  );
 }
 
 /**

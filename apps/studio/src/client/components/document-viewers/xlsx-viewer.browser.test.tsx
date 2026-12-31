@@ -438,6 +438,58 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
   expect(disk.path).toBe("/store/budget.xlsx");
 });
 
+it.each([
+  { filename: "budget.xlsx", opens: "to edit" },
+  { filename: "budget.xlsm", opens: "read only" },
+])(
+  "stays on the sheet and at the zoom it was at when $filename, open $opens, is moved and written",
+  async ({ filename }) => {
+    disk.bytes = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
+    vi.spyOn(window, "fetch").mockImplementation((input, init) =>
+      String(input).startsWith("http://computer.test/")
+        ? Promise.resolve(new Response(disk.bytes.slice()))
+        : load(input, init),
+    );
+    const at = (folder: string, query = "") => (
+      <div className="flex h-96 w-[48rem] flex-col">
+        <XlsxViewer
+          editable
+          filename={filename}
+          hostPath={`/${folder}/${filename}`}
+          url={`http://computer.test/${folder}/${filename}${query}`}
+        />
+      </div>
+    );
+    const screen = await renderInBrowser(at("shop", "?version=1"));
+    const grid = screen.getByRole("grid");
+    const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
+    const notes = screen.getByRole("button", { name: "Notes" });
+    await expect.element(grid).toBeVisible();
+    await userEvent.click(notes);
+    await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+    await expect.element(zoom).not.toHaveTextContent("100%");
+    const level = zoom.element().textContent;
+    const stays = async () => {
+      await expect.element(grid).toBeVisible();
+      await expect.element(notes).toHaveAttribute("aria-current", "true");
+      await expect.element(zoom).toHaveTextContent(level);
+    };
+
+    await screen.rerender(at("store"));
+    await screen.rerender(at("store", "?version=1"));
+    await stays();
+
+    const was = grid.element();
+    disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+      xml.replace(">Item<", ">Name<"),
+    );
+    await screen.rerender(at("store", "?version=2"));
+    await takeInFileWrites(`/store/${filename}`);
+    await expect.poll(() => was.isConnected).toBe(false);
+    await stays();
+  },
+);
+
 it("reads a workbook too large to edit again when it is written, not when it is moved", async () => {
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });
   const small = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());

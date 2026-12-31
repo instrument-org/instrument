@@ -1,6 +1,14 @@
 // The ChatGPT, Claude and Grok rows share one layout: one account reads like
 // any row, several each get a row under the name.
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { installFocusRing } from "../../lib/focus-ring";
@@ -79,7 +87,15 @@ vi.mock("@/client/rpc/client", async () => ({
   ),
 }));
 
+// The middle of an afternoon, so a limit that resets in an hour resets the same
+// day: "tomorrow" makes the line longer.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 3, 15, 0));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   calls.length = 0;
   installWindowStubs();
 });

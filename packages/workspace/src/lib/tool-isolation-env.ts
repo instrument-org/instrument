@@ -5,8 +5,7 @@ import path from "node:path";
 import { runtimeLayout } from "./runtime-dir";
 
 // Depends on nothing of the workspace's but the runtime layout, which
-// depends on nothing either, so the sandbox bake-off probe runs the same
-// isolation the app does.
+// depends on nothing either.
 
 /**
  * The environment that pins pnpm, npm and node-gyp to the chats' caches and

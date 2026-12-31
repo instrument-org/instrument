@@ -22,7 +22,11 @@ import { jobDone, reachedPrintFile, sendPrint } from "./print-job";
 
 // The printer as CUPS reports it, which a test sets: the job has left the
 // queue, and finished in `ended`.
-const cups = vi.hoisted(() => ({ ended: "completed" }));
+const cups = vi.hoisted(() => ({
+  ended: "completed",
+  /** What each look at the queue finds before the job has left it. */
+  looks: [] as ("fails" | "waiting")[],
+}));
 vi.mock(import("./printers"), async (importOriginal) => ({
   ...(await importOriginal()),
   describePrinter: () =>
@@ -39,7 +43,16 @@ vi.mock(import("./printers"), async (importOriginal) => ({
     }),
   finishedJobStates: () =>
     Promise.resolve(new Map([["Office_Laser-12", cups.ended]])),
-  printJobs: () => Promise.resolve([]),
+  printJobs: () => {
+    const look = cups.looks.shift();
+    return look === "fails"
+      ? Promise.reject(new Error("PowerShell timed out"))
+      : Promise.resolve(
+          look === undefined
+            ? []
+            : [{ at: "", bytes: 0, id: "Office_Laser-12", state: look }],
+        );
+  },
 }));
 // Windows' own list, which PowerShell takes seconds to start and read.
 vi.mock(import("./windows"), async (importOriginal) => ({
@@ -63,6 +76,15 @@ describe("jobDone", () => {
         Promise.resolve(),
       ),
     ).toMatchObject({ result });
+  });
+
+  it("goes on following a job after a look that fails", async () => {
+    cups.looks = ["waiting", "fails", "waiting"];
+    const wait = vi.fn(() => Promise.resolve());
+    expect(
+      await jobDone("ask-1", "Office_Laser-12", "Office_Laser", wait),
+    ).toMatchObject({ result: "printed" });
+    expect(wait).toHaveBeenCalledTimes(3);
   });
 });
 

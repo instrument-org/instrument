@@ -197,7 +197,9 @@ export interface JobEnd {
  * Waits until the printer is done with a job, then reads how CUPS ended it:
  * printed, canceled (from the card or anywhere else), or aborted, which
  * printed nothing whole. A job whose ending CUPS no longer reports reads as
- * printed. `wait` is the pause between looks, which tests replace.
+ * printed. A look that fails, as one starting PowerShell on a busy computer
+ * does, says nothing of the job, so it is looked for again. `wait` is the
+ * pause between looks, which tests replace.
  */
 export async function jobDone(
   askId: string,
@@ -207,11 +209,11 @@ export async function jobDone(
     new Promise((resolve) => setTimeout(resolve, JOB_LOOK_MS)),
 ): Promise<JobEnd> {
   for (;;) {
-    const jobs = await printJobs(printer);
-    const waiting = jobs.some(
+    const jobs = await printJobs(printer).catch(() => undefined);
+    const waiting = jobs?.some(
       (each) => each.id === job && each.state === "waiting",
     );
-    if (!waiting) {
+    if (waiting === false) {
       const fromCard = canceled.delete(askId);
       const ended = (
         await finishedJobStates(printer).catch(() => new Map<string, string>())

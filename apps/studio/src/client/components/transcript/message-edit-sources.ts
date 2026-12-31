@@ -1,3 +1,5 @@
+import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import {
   MESSAGE_FENCE,
   type MessageDraft,
@@ -66,7 +68,9 @@ function turnSources(turn: Turn): TurnSources {
   if (known) {
     return known;
   }
-  const said = turn.opener?.text?.text.trim();
+  const said = stripDictatedMarks(
+    renderPastedAsText(turn.opener?.text?.text ?? ""),
+  ).trim();
   const messages = turn.replies.flatMap((reply) =>
     reply.parts.flatMap((part) =>
       part.type === "text"

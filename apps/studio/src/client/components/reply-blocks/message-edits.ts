@@ -62,7 +62,8 @@ const ASKS = /[?:]["'”’)\]]*$/;
  * The text a revised message body replaces, from `sources`, newest first: the
  * first one it shares enough words with, in long enough runs, to have been
  * made from it. From what the person sent, only the part the message was made
- * from is taken, so what they asked for around it is left out. Undefined when
+ * from is taken, so what they asked for around it, and quotation marks they
+ * put it in, are left out. Undefined when
  * nothing qualifies, or when the body is the text unchanged.
  */
 export function findMessageEdit(
@@ -82,7 +83,8 @@ export function findMessageEdit(
     const body =
       source.from === "draft"
         ? source.text.trim()
-        : spanMadeFrom(source.text, theirs, pairs);
+        : (quotedMadeFrom(revised, source.text, theirs, pairs) ??
+          spanMadeFrom(source.text, theirs, pairs));
     if (body === revised.trim()) {
       return undefined;
     }
@@ -93,6 +95,33 @@ export function findMessageEdit(
       },
       ...stretchesOf(revised, words, body),
     };
+  }
+  return undefined;
+}
+
+const QUOTED = /"([^"]+)"|“([^”]+)”/g;
+
+/**
+ * The words inside the quotation marks a person put around the text they gave
+ * (`I want to post "Gone fishing" today`), when every shared word is inside
+ * them. Undefined when none are, or when the revision opens with a mark of its
+ * own, so the marks are part of the text.
+ */
+function quotedMadeFrom(
+  revised: string,
+  text: string,
+  words: readonly Word[],
+  pairs: readonly [number, number][],
+): string | undefined {
+  if (/^["“]/.test(revised.trim())) {
+    return undefined;
+  }
+  const first = words[pairs[0]?.[1] ?? 0]?.start ?? 0;
+  const last = words[pairs.at(-1)?.[1] ?? 0]?.start ?? 0;
+  for (const match of text.matchAll(QUOTED)) {
+    if (match.index <= first && last < match.index + match[0].length) {
+      return (match[1] ?? match[2])?.trim();
+    }
   }
   return undefined;
 }

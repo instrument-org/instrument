@@ -53,6 +53,43 @@ describe("findMessageEdit", () => {
     ).toBe(WORDY);
   });
 
+  it.each([
+    ["on a line of its own", 'Post this:\n\n"When the last bus leaves early"'],
+    [
+      "inside a sentence",
+      'I want to post "When the last bus leaves early" tonight',
+    ],
+    [
+      "in curly marks",
+      "I want to post “When the last bus leaves early” tonight",
+    ],
+  ])(
+    "finds nothing when quoted words come back without the marks, %s",
+    (_, text) => {
+      expect(
+        findMessageEdit("When the last bus leaves early", [person(text)]),
+      ).toBeUndefined();
+    },
+  );
+
+  it("finds nothing when quoted words come back with the marks", () => {
+    expect(
+      findMessageEdit('"When the last bus leaves early"', [
+        person('Post this:\n\n"When the last bus leaves early"'),
+      ]),
+    ).toBeUndefined();
+  });
+
+  it("compares a changed line with the words inside the quotation marks", () => {
+    const edit = findMessageEdit("When the last train leaves early", [
+      person('I want to post "When the last bus leaves early" tonight'),
+    ]);
+    expect(edit?.original.body).toBe("When the last bus leaves early");
+    expect(
+      edit?.stretches?.filter((stretch) => stretch.kind === "new"),
+    ).toEqual([{ kind: "new", text: "train", was: "bus" }]);
+  });
+
   it("marks the new words and what they replaced, and nothing for words cut", () => {
     const edit = findMessageEdit(
       "Hi Jordan, did you get a chance to look at the proposal we sent last week? The pricing in the proposal is only valid until the end of the month. Thanks, Alex",

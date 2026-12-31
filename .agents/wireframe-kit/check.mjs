@@ -324,7 +324,7 @@ async function checkPrototype(page) {
   const picture = async () => {
     const [w, h] = await page.evaluate(`(() => {
       const stage = document.querySelector("#stage"), screen = document.querySelector("#screen");
-      return [Math.max(screen.offsetWidth + 32, 1024), Math.ceil(innerHeight - stage.clientHeight + screen.offsetHeight + parseFloat(getComputedStyle(stage).paddingTop) + parseFloat(getComputedStyle(stage).paddingBottom))];
+      return [Math.max(Math.ceil(innerWidth - stage.clientWidth + screen.offsetWidth + parseFloat(getComputedStyle(stage).paddingLeft) + parseFloat(getComputedStyle(stage).paddingRight)), 1024), Math.ceil(innerHeight - stage.clientHeight + screen.offsetHeight + parseFloat(getComputedStyle(stage).paddingTop) + parseFloat(getComputedStyle(stage).paddingBottom))];
     })()`);
     await page.viewport(w, h);
     await page.evaluate(DRAWN);

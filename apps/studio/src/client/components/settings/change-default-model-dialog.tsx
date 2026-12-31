@@ -14,10 +14,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
-import {
-  accountLabelOf,
-  useAccountLabels,
-} from "@/client/hooks/use-account-labels";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabelOf } from "@/client/lib/sign-in-accounts";
 import { type ScheduledChat } from "@/client/hooks/use-scheduled-chats-here";
 import { type ModelsHere, reachModel } from "@/client/lib/model-status";
 import { cn } from "@/client/lib/utils";
@@ -54,7 +52,7 @@ export function ChangeDefaultModelDialog({
   to: AIGatewayModelURI.Type;
 }) {
   const headingId = useId();
-  const accountLabels = useAccountLabels();
+  const accounts = useSignInAccounts();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   return (
     <AlertDialog
@@ -76,7 +74,7 @@ export function ChangeDefaultModelDialog({
           {from && (
             <>
               <ModelCard
-                accountLabel={accountLabelOf(accountLabels, from)}
+                accountLabel={accountLabelOf(accounts, from)}
                 here={here}
                 isLeaving
                 label="Now"
@@ -86,7 +84,7 @@ export function ChangeDefaultModelDialog({
             </>
           )}
           <ModelCard
-            accountLabel={accountLabelOf(accountLabels, to)}
+            accountLabel={accountLabelOf(accounts, to)}
             here={here}
             label="New"
             uri={to}
@@ -100,7 +98,7 @@ export function ChangeDefaultModelDialog({
                 : "Also change these scheduled chats"}
             </div>
             <ScheduledChatsList
-              accountLabels={accountLabels}
+              accounts={accounts}
               chats={chats}
               here={here}
               pick={{

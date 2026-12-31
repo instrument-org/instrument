@@ -44,6 +44,7 @@ import {
   type AccountUsage,
   claudeUsageOptions,
   readingOf,
+  RUNNING_LOW_PERCENT,
 } from "@/client/lib/claude-usage";
 import { contactReport } from "@/client/lib/problem-reports";
 import {
@@ -1223,9 +1224,6 @@ export function PickerSearch({
     </div>
   );
 }
-
-/** A limit this full is drawn amber, as Settings draws it. */
-const RUNNING_LOW_PERCENT = 80;
 
 /** A reading older than this says when it was read: another computer's can be, while that one sleeps. */
 const USAGE_SAYS_WHEN_READ_AFTER_MS = 60 * 60_000;

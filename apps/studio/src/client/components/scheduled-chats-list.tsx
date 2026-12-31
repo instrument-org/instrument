@@ -2,8 +2,8 @@ import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   accountLabelOf,
-  type AccountLabels,
-} from "@/client/hooks/use-account-labels";
+  type SignInAccount,
+} from "@/client/lib/sign-in-accounts";
 import { ChatTypeIcon } from "@/client/components/window/chat-glyph";
 import { type ScheduledChat } from "@/client/hooks/use-scheduled-chats-here";
 import { type ModelsHere, reachModel } from "@/client/lib/model-status";
@@ -19,13 +19,13 @@ import { type ChatId } from "@instrument-org/workspace/client";
 
 /** The scheduled chats a dialog is about, each with how often it runs and its model, and a box where the person picks among them. */
 export function ScheduledChatsList({
-  accountLabels,
+  accounts,
   chats,
   here,
   pick,
 }: {
   /** The accounts to name after a chat's model, where the dialog is about which account it runs on. */
-  accountLabels?: AccountLabels;
+  accounts?: readonly SignInAccount[];
   chats: readonly ScheduledChat[];
   here: ModelsHere;
   pick?: {
@@ -38,8 +38,7 @@ export function ScheduledChatsList({
       {chats.map(({ chat, modelURI, schedule }) => {
         const { id, title } = chat;
         const accountLabel =
-          accountLabels &&
-          accountLabelOf(accountLabels, reachModel(here, modelURI).uri);
+          accounts && accountLabelOf(accounts, reachModel(here, modelURI).uri);
         const row = (
           <>
             {pick && (

@@ -5,10 +5,10 @@ import {
 } from "@/client/components/ui/tooltip";
 import { describeWhen } from "@/client/lib/billing";
 import { cn } from "@/client/lib/utils";
-import { type AccountUsage } from "@/client/lib/claude-usage";
-
-/** A limit this full is amber, as in the model picker. */
-const RUNNING_LOW_PERCENT = 80;
+import {
+  type AccountUsage,
+  RUNNING_LOW_PERCENT,
+} from "@/client/lib/claude-usage";
 
 type UsageWindow = AccountUsage["windows"][number];
 

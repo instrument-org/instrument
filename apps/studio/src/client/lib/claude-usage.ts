@@ -1,6 +1,9 @@
 import { rpcClient } from "@/client/rpc/client";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 
+/** A limit this full is amber. */
+export const RUNNING_LOW_PERCENT = 80;
+
 /** A Claude account's usage, as the computer it is signed in on last read it. */
 export type AccountUsage = NonNullable<
   NonNullable<WorkspaceDevice["connections"]>[number]["usage"]

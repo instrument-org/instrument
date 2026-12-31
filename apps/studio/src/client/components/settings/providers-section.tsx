@@ -25,10 +25,7 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
-import {
-  accountLabelOf,
-  useAccountLabels,
-} from "@/client/hooks/use-account-labels";
+import { accountLabelOf } from "@/client/lib/sign-in-accounts";
 import {
   useDefaultModelURI,
   useSaveDefaultModel,
@@ -168,7 +165,7 @@ function DefaultModelRow() {
     unavailable: new Set([...disabled, ...signedOut]),
   };
   const reached = reachModel(here, modelURI);
-  const accountLabel = accountLabelOf(useAccountLabels(), reached.uri);
+  const accountLabel = accountLabelOf(accounts, reached.uri);
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<DefaultToConfirm>();
   const { mutateAsync: saveDefault } = useSaveDefaultModel();

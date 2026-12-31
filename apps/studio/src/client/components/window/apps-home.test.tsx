@@ -508,6 +508,23 @@ describe("AppsHome your apps", () => {
     );
   });
 
+  it.each([
+    {
+      app: { status: "untested", type: "cli" },
+      state: "a command never connected here",
+    },
+    {
+      app: { status: "needs-steps", type: "mcp-local" },
+      state: "a local server with a step left to do",
+    },
+  ])("says $state is not connected", async ({ app }) => {
+    served.apps = [{ ...connected(figma), hasCredential: false, ...app }];
+    page();
+    expect(
+      await screen.findByRole("button", { name: "Figma, Not connected" }),
+    ).toBeTruthy();
+  });
+
   // Someone signed in only to their Claude subscription found no Claude here.
   it("shows an AI whose plan is signed in among the usable apps, once, opening its page", async () => {
     served.catalog = [figma, notion, chatgpt, claude];

@@ -1620,7 +1620,8 @@ export function waitingLine(
     FirstConnectNeeds & { connection?: { error?: string | undefined } },
 ): string {
   switch (app.status) {
-    case "declined": {
+    case "declined":
+    case "needs-steps": {
       return "Not connected";
     }
     case "failed": {
@@ -1643,7 +1644,6 @@ export function waitingLine(
       return "Changed since tested";
     }
     case "connected":
-    case "needs-steps":
     case "untested": {
       switch (firstConnectNeed(app)) {
         case "go-ahead": {
@@ -1699,7 +1699,7 @@ export function firstConnectNeed(
   if (app.type === "mcp-local") {
     return "go-ahead";
   }
-  if (app.hasCredential || app.authKind === "none") {
+  if (app.type === "cli" || app.hasCredential || app.authKind === "none") {
     return "test";
   }
   return app.authKind === "oauth" ? "sign-in" : "key";

@@ -47,6 +47,15 @@ const ELSEWHERE: ScheduledChat = {
   setAt: at("00:00:00"),
 };
 
+/** One it runs once, at 8:00, so no later run time wakes the scheduler. */
+const ELSEWHERE_ONCE: ScheduledChat = {
+  ...ELSEWHERE,
+  schedule: {
+    ...ELSEWHERE.schedule,
+    rule: { start: "2026-12-07T08:00:00", timeZone: "America/New_York" },
+  },
+};
+
 const iso = (time: number) => new Date(time).toISOString();
 
 function harness({
@@ -78,6 +87,7 @@ function harness({
     memory: "normal" as MemoryLevel,
     otherInstall: undefined as "left" | "running" | undefined,
     refusal: undefined as RunEnd["refusal"],
+    told: "done" as "done" | "later",
     runAtClose: "cutOff" as RunAtClose | undefined,
     trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
@@ -139,6 +149,7 @@ function harness({
     skipped: () => Promise.resolve(new Map(state.skipped)),
     syncWaitMs,
     takeOver: vi.fn(),
+    tellMissedElsewhere: vi.fn(() => Promise.resolve(state.told)),
     unfinishedRunsChanged: vi.fn(),
     waitingRunsChanged: vi.fn(),
     runEnd: (_chatId, cutOff) => {
@@ -1670,6 +1681,39 @@ describe("the scheduler", () => {
     expect(await scheduler.unfinishedRuns()).toHaveLength(1);
     await scheduler.skipUnfinished([NEWS]);
     expect(state.skipped.has(NEWS)).toBe(true);
+  });
+
+  it("tells of a run another computer missed, asking each minute until it is told and no more after", async () => {
+    vi.setSystemTime(at("07:50:00"));
+    const { deps, scheduler, state } = harness({ chats: [ELSEWHERE_ONCE] });
+    const asked = vi.mocked(deps.tellMissedElsewhere);
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(ms("20 minutes"));
+    expect(asked).not.toHaveBeenCalled();
+
+    state.told = "later";
+    await vi.advanceTimersByTimeAsync(ms("10 minutes"));
+    expect(asked.mock.calls.length).toBeGreaterThan(2);
+    expect(asked).toHaveBeenLastCalledWith(
+      NEWS,
+      { first: at("08:00:00"), last: at("08:00:00") },
+      ELSEWHERE.schedule.runsOn,
+    );
+
+    state.told = "done";
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    asked.mockClear();
+    await vi.advanceTimersByTimeAsync(ms("10 minutes"));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("tells of no run another computer missed over a day ago", async () => {
+    vi.setSystemTime(at("08:30:00") + ms("2 days"));
+    const { deps, scheduler } = harness({ chats: [ELSEWHERE_ONCE] });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(ms("5 minutes"));
+    expect(await scheduler.unfinishedRuns()).toHaveLength(1);
+    expect(deps.tellMissedElsewhere).not.toHaveBeenCalled();
   });
 
   it("waits for changes to arrive after a sleep that came while a start waited its turn", async () => {

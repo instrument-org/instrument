@@ -182,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-75 procedures only main may call, and the 255 of the window port below.
+76 procedures only main may call, and the 255 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -260,6 +260,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |
+| `internal.tray.hasOtherComputers` | call |
 | `internal.tray.view` | stream |
 
 ### Inbox messages

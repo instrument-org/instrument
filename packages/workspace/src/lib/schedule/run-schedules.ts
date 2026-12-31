@@ -26,6 +26,7 @@ import { whileReplyChecked } from "../chat/reply-under-check";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay, runsChanged } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+import { tellOfMissedRun } from "./missed-notice";
 import { otherInstall, takeOverSchedule } from "./other-install";
 import { keepSkippedRuns, skippedRuns } from "./skipped-runs";
 import { type UnfinishedRun } from "./unfinished-run";
@@ -229,6 +230,14 @@ function followedScheduler({
         );
       }
     },
+    tellMissedElsewhere: (chatId, missed, runsOn) =>
+      tellOfMissedRun({
+        chatId,
+        deviceId,
+        devicesDir: runningDevicesFolder().devicesDir,
+        missed,
+        runsOn,
+      }),
     unfinishedRunsChanged: () => {
       publisher.publish("schedule.unfinishedRuns", null);
     },

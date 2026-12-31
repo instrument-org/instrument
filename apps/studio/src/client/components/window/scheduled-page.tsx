@@ -1,4 +1,5 @@
 import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
+import { awayLine } from "@/shared/computer-away";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenuItem,
@@ -28,7 +29,6 @@ import {
   ScheduledSection,
 } from "./scheduled-parts";
 import {
-  awayLine,
   type ScheduleComputer,
   useScheduleComputers,
 } from "./schedule-computers";

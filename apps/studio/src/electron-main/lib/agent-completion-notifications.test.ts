@@ -657,6 +657,25 @@ describe("what the workspace tells of a chat", () => {
     },
   );
 
+  it.each([
+    ["closed", "Instrument is closed on Nora’s iMac"],
+    ["asleep", "Nora’s iMac is asleep"],
+  ] as const)(
+    "says which computer missed a run while it was %s, with the app in front too",
+    async (away, why) => {
+      electron.inFront = true;
+      replies.titleNow = "Flights";
+      await startReader().news?.({
+        away,
+        chatId: CHAT,
+        computer: "Nora’s iMac",
+        type: "scheduledRunMissed",
+      });
+      await setImmediate();
+      expect(electron.shown).toEqual([`Flights didn’t run: ${why}`]);
+    },
+  );
+
   it("says nothing of a chat the person stopped", async () => {
     const onFinished = vi.fn();
     await tellSettled(startReader({ onFinished }), { by: "person" });

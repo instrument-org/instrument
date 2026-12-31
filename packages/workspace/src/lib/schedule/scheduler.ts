@@ -12,6 +12,7 @@ import { type MemoryLevel } from "../page-lifetime";
 import {
   LATE_AFTER_MS,
   missedElsewhere,
+  type MissedRuns,
   missedRuns,
   type TimeSpan,
 } from "./missed-runs";
@@ -88,6 +89,12 @@ function askedRun({ schedule }: ScheduledChat): ScheduledRunPart {
     timeZone: schedule.rule.timeZone,
   };
 }
+
+/**
+ * How long after a run time another computer missed the person is told of it
+ * by a notification: one from before that is only on the bar and the page.
+ */
+const TELL_MISSED_WITHIN_MS = ms("1 day");
 
 /** What a run's turn starts with (the `scheduledRun` part's data). */
 export interface ScheduledRunPart {
@@ -197,6 +204,16 @@ export interface SchedulerDeps {
   notifyStalled: (chatId: ChatId, refusal?: RunRefusal) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
+  /**
+   * Tells the person of the runs another computer missed while it was
+   * asleep or closed (`tellOfMissedRun`); `later` where it is to be asked
+   * again.
+   */
+  tellMissedElsewhere: (
+    chatId: ChatId,
+    missed: MissedRuns,
+    runsOn: DeviceId,
+  ) => Promise<"done" | "later">;
   /** One chat's schedule as it stands, none when it has none; rejects when it can't be read. */
   readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
   /**
@@ -504,6 +521,25 @@ export function createScheduler(deps: SchedulerDeps) {
     }
   }
 
+  /** Tells the person of the runs of a chat that the computer that runs it missed lately; says whether to look again to tell of them. */
+  async function tellMissedElsewhere(chat: Timed): Promise<boolean> {
+    try {
+      const missed = await leftUnfinished(chat, await readSkipped());
+      return (
+        missed?.reason === "otherComputer" &&
+        Date.now() - missed.last < TELL_MISSED_WITHIN_MS &&
+        (await deps.tellMissedElsewhere(
+          chat.chatId,
+          { first: missed.first, last: missed.last },
+          chat.schedule.runsOn,
+        )) === "later"
+      );
+    } catch (error) {
+      deps.log(`Could not tell of ${chat.chatId}'s run: ${String(error)}`);
+      return false;
+    }
+  }
+
   /** Whether another computer works in the chat, as one that can't be read may. */
   async function isBusyElsewhere(chatId: ChatId) {
     try {
@@ -659,6 +695,7 @@ export function createScheduler(deps: SchedulerDeps) {
       if (schedule.runsOn !== deps.deviceId) {
         await takeOverLeft(chat);
         hasElsewhere ||= !schedule.paused;
+        looksAgain = (await tellMissedElsewhere(chat)) || looksAgain;
         // A time its computer may yet tell of counts as missed only later.
         looksAgain ||=
           !schedule.paused &&

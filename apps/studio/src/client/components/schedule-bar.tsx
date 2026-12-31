@@ -1,3 +1,4 @@
+import { awayLine } from "@/shared/computer-away";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { startMessageInPromptAtom } from "@/client/atoms/prompt-value";
 import { useNow } from "@/client/hooks/use-now";
@@ -62,7 +63,6 @@ import {
 import { Spinner } from "./ui/spinner";
 import { chatListOptions } from "./window/chat-list-query";
 import {
-  awayLine,
   type ScheduleComputer,
   useRunsOnChoices,
   useScheduleComputers,

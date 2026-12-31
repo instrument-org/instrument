@@ -1,6 +1,5 @@
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
 import { type Schedule } from "@instrument-org/workspace/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
@@ -104,20 +103,6 @@ function awayOf({
     return undefined;
   }
   return state?.state ?? "closed";
-}
-
-/** What keeps the computer from running a schedule: "Instrument is closed on Nora’s iMac". */
-export function awayLine({
-  away,
-  name,
-}: Pick<ScheduleComputer, "name"> & {
-  away: NonNullable<ScheduleComputer["away"]>;
-}): string {
-  if (away === "closed") {
-    return `${APP_NAME} is closed on ${name}`;
-  }
-  // The words for a computer with no name of its own open the line.
-  return `${name.replace(/^another/, "Another")} is asleep`;
 }
 
 /** One of the person's computers as a schedule's Runs On menu lists it. */

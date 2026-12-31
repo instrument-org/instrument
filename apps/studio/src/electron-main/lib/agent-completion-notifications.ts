@@ -1,3 +1,4 @@
+import { awayLine } from "@/shared/computer-away";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
   type AgentCompletionNotificationMode,
@@ -1072,6 +1073,28 @@ export function startAgentCompletionNotifications({
     });
   }
 
+  /** Tells the person the computer that runs a chat's schedule is asleep or closed and missed a run, with the app in front too. */
+  async function notifyRunMissed({
+    away,
+    chatId: id,
+    computer,
+  }: Extract<AgentNews, { type: "scheduledRunMissed" }>) {
+    if (
+      !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+    ) {
+      return;
+    }
+    presentNotification({
+      body: awayLine({ away, name: computer }),
+      chat: { id, overApp: await isAppInFront(), run: true },
+      onClick: () => {
+        revealChat(id);
+      },
+      sound: "ask",
+      title: `${(await titleOf(id)) ?? "Scheduled chat"} didn’t run`,
+    });
+  }
+
   const startedAt = Date.now();
   /** The other computers' notices looked at, shown or not. */
   const heard = new Set<string>();
@@ -1170,6 +1193,10 @@ export function startAgentCompletionNotifications({
         if (news.ended !== "waiting") {
           await notifyRunStopped(news);
         }
+        return;
+      }
+      if (news.type === "scheduledRunMissed") {
+        await notifyRunMissed(news);
         return;
       }
       if (news.type !== "chatSettled") {

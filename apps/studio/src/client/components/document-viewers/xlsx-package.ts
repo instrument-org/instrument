@@ -104,7 +104,8 @@ function decodeXml(source: string) {
   );
 }
 
-function encodeXml(value: string) {
+/** Text as an XML element has it. */
+export function encodeXml(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

@@ -141,11 +141,12 @@ function cell(source: Uint8Array | Workbook, address: string, sheet = 0) {
 const type = (address: string, value: unknown) => (workbook: Workbook) => {
   workbook.getSheet(0).setCell(address, value);
 };
-const merge = (range: string) => (workbook: Workbook) => {
-  workbook.getSheet(0).mergeCells(range);
+/** An edit only the engine's rebuild can save. */
+const hideRow = (row: number) => (workbook: Workbook) => {
+  workbook.getSheet(0).setRowsHidden(row, row, true);
 };
-const merged = (workbook: Workbook) =>
-  JSON.stringify(workbook.getSheet(0).mergedRegions);
+const hiddenRows = (workbook: Workbook) =>
+  Array.from(workbook.getSheet(0).hiddenRows);
 
 /** `bytes` with its first sheet protected, as Excel protects one. */
 async function withProtectedSheet(bytes: Uint8Array) {
@@ -189,12 +190,12 @@ async function writtenElsewhere(
 describe("a change the workbook can't be saved with", () => {
   it("is undone in place, and the edits around it are saved", async () => {
     const view = await open(fixture("WithThreeCharts.xlsx"));
-    const before = merged(view.shown());
+    const before = hiddenRows(view.shown());
     view.edit(type("K1", "before"));
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     await view.session.flush();
     await vi.waitFor(() => {
-      expect(merged(view.shown())).toBe(before);
+      expect(hiddenRows(view.shown())).toEqual(before);
     });
     view.edit(type("K2", "after"));
     await view.session.flush();
@@ -211,7 +212,7 @@ describe("a change the workbook can't be saved with", () => {
   it("loses no edit made after it when the tab closes", async () => {
     const view = await open(fixture("DataTableCities.xlsx"));
     view.edit(type("K1", "before"));
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     view.edit(type("K2", 41_235.5));
     view.edit((workbook) => {
       workbook.getSheet(0).setFormula("K3", "K2*2");
@@ -229,7 +230,7 @@ describe("a change the workbook can't be saved with", () => {
 
   it("has the view open the file again when edits followed it", async () => {
     const view = await open(fixture("WithThreeCharts.xlsx"));
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     view.edit(type("K2", "after"));
     await view.session.flush();
     await vi.waitFor(() => {
@@ -241,7 +242,7 @@ describe("a change the workbook can't be saved with", () => {
   it("waits for a cell being typed in, and saves what was typed", async () => {
     const view = await open(fixture("WithThreeCharts.xlsx"));
     const closeEditor = view.editingCell();
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     await view.session.flush();
     view.edit(type("K2", "typed"));
     closeEditor();
@@ -279,7 +280,7 @@ describe("a change the workbook can't be saved with", () => {
     const view = await open(fixture("WithThreeCharts.xlsx"));
     disk.failing = true;
     view.edit(type("K1", "before"));
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     view.edit(type("K2", "after"));
     await view.session.flush();
     expect(view.onRefused).not.toHaveBeenCalled();
@@ -299,7 +300,7 @@ describe("a file something else writes", () => {
     const theirs = await writtenElsewhere(original, "K9", "theirs");
     const view = await open(original);
     view.edit(type("K1", "before"));
-    view.edit(merge("K4:L5"));
+    view.edit(hideRow(30));
     view.edit(type("K2", "after"));
     disk.bytes = theirs;
     view.session.pull();

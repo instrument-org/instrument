@@ -22,6 +22,7 @@ import { isDeveloperNotePart } from "./data-part-visibility";
 import { isToolPart } from "./is-tool-part";
 import { getUsageSummaryFromMessages } from "./usage-summary-compute";
 import { utcStamp } from "./utc-stamp";
+import { withoutWithheldNotes } from "./withheld-notes";
 
 interface MessageRenderInfo {
   assistantMetadata?: SessionMessage.Assistant["metadata"];
@@ -359,7 +360,9 @@ export async function sessionToMarkdown(
 
   // Mapped as one list, because the notes a user turn carries depend on the
   // turns before it, then converted one message at a time below.
-  const uiMessages = SessionMessage.toUIMessages(orderedMessages);
+  const uiMessages = SessionMessage.toUIMessages(
+    withoutWithheldNotes(orderedMessages),
+  );
 
   const toolTimestamps = buildToolCallTimestampMap(rootSession);
 

@@ -368,6 +368,7 @@ export function buildProviderConfigs(): AIGatewayProviderConfig.Type[] {
     configs.push({
       ...CLAUDE_ACCOUNT_PROVIDER_CONFIG,
       apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
+      configDir: env.APP_CLAUDE_CONFIG_DIR,
       executablePath: withRealHome(env.APP_CLAUDE_CODE_PATH),
       id: AIProviderConfigIdSchema.parse(CLAUDE_ACCOUNT_PROVIDER_CONFIG.id),
     });

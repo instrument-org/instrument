@@ -61,6 +61,7 @@ import {
   runCostOf,
 } from "./lib/run-cost";
 import { renderUserView } from "./lib/user-view";
+import { withheldNotes } from "../src/lib/withheld-notes";
 import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
 
@@ -100,6 +101,8 @@ export interface RollupSummary {
      * against the same prompt.
      */
     systemPromptSha256: string[];
+    /** The notes the run's models were sent none of (`--without`). */
+    withheldNotes?: string[];
   };
   results: RunReport[];
   /** Estimated, apart from `costUSD`. See `RunCost.search`. */
@@ -228,6 +231,15 @@ export function unfinishedCalls(
         : [],
     ),
   );
+}
+
+/**
+ * The notes this process withheld from the runs it watched, for the record.
+ * Absent for a workspace reported on later, whose process is not this one.
+ */
+function withheldBy(runs: readonly CompletedRun[]): string[] | undefined {
+  const withheld = withheldNotes();
+  return runs.length > 0 && withheld.length > 0 ? withheld : undefined;
 }
 
 export async function generateReport({
@@ -560,6 +572,7 @@ export async function generateReport({
           searchCostUSD,
           stoppedBy,
           systemPromptSha256,
+          withheldNotes: withheldBy(runs),
           chatId: task.id,
           trial: known?.trial ?? 1,
         },
@@ -693,6 +706,7 @@ export async function generateReport({
       generatedAt: new Date().toISOString(),
       git,
       systemPromptSha256: [...rollupPromptDigests].sort(),
+      withheldNotes: withheldBy(runs),
     },
     results,
     searchCostUSD:
@@ -877,6 +891,7 @@ export function combineTrials(
           rollups.flatMap(({ rollup }) => rollup.provenance.systemPromptSha256),
         ),
       ].sort(),
+      withheldNotes: rollups[0]?.rollup.provenance.withheldNotes,
     },
     results,
     searchCostUSD:

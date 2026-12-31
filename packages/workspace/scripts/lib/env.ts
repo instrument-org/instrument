@@ -19,6 +19,9 @@ export const env = createEnv({
     // The `claude` CLI a Claude account runs through, signed in to a Claude
     // subscription, as Studio would find it.
     APP_CLAUDE_CODE_PATH: z.string().optional(),
+    // The config folder of the Claude sign-in to run on, where it is not the
+    // default one's.
+    APP_CLAUDE_CONFIG_DIR: z.string().optional(),
     APP_GOOGLE_API_KEY: z.string().optional(),
     APP_GROQ_API_KEY: z.string().optional(),
     APP_OPENAI_API_KEY: z.string().optional(),

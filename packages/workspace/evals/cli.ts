@@ -25,6 +25,7 @@ import {
 } from "./harness";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
 import { evalResultsDir, printedPath } from "./lib/results-dir";
+import { withheldNotes, withholdNotes } from "../src/lib/withheld-notes";
 import { describeCost } from "./lib/run-cost";
 import { sweepOldRuns } from "./lib/sweep-old-runs";
 import {
@@ -66,6 +67,7 @@ const { positionals, values } = parseArgs({
     paid: { default: false, type: "boolean" },
     prompt: { type: "string" },
     repeat: { default: "1", type: "string" },
+    without: { multiple: true, type: "string" },
     yes: { default: false, short: "y", type: "boolean" },
   },
 });
@@ -109,6 +111,12 @@ const emitReport = (() => {
 // Read by the workspace per call, and inherited by every trial's process.
 if (values["bash-only"]) {
   process.env.INSTRUMENT_SCRIPT_CHANNEL = "0";
+}
+
+// The run without the notes named, against the same commit and prompt. Read by
+// the workspace per request, and inherited by every trial's process.
+if (values.without) {
+  withholdNotes(values.without);
 }
 
 const subcommand = positionals[0];
@@ -271,6 +279,9 @@ if (
   );
   process.stderr.write(
     "                   --bash-only opens no script channel and drops the script lines from the prompt\n",
+  );
+  process.stderr.write(
+    "                   --without <note> sends the model no note of that name, repeatable; a wrong name lists them all\n",
   );
   process.stderr.write(
     `                   --effort <${REASONING_EFFORTS.join("|")}> asks every task to think that hard\n`,
@@ -457,13 +468,18 @@ function printTranscripts({
  * unless the run said so while someone was watching.
  */
 function provenanceLines(provenance: Rollup["provenance"]): string[] {
-  const { git, systemPromptSha256 } = provenance;
+  const { git, systemPromptSha256, withheldNotes: withheld } = provenance;
   return [
     ...(git
       ? [
           `${c.dim}│${c.reset}  ${c.dim}Commit     :${c.reset} ${short(git.commit)}${git.branch ? ` ${c.dim}on${c.reset} ${git.branch}` : ""}${
             git.dirty ? ` ${c.yellow}+ uncommitted changes${c.reset}` : ""
           }`,
+        ]
+      : []),
+    ...(withheld?.length
+      ? [
+          `${c.dim}│${c.reset}  ${c.dim}Without    :${c.reset} ${c.yellow}${withheld.join(", ")}${c.reset}`,
         ]
       : []),
     ...(systemPromptSha256.length > 0
@@ -607,6 +623,11 @@ switch (subcommand) {
         `${c.dim}│${c.reset}  ${c.dim}Cost cap    :${c.reset} ${maxRunCostUSD > 0 ? `${formatCost(maxRunCostUSD)} per run` : "none"}`,
         `${c.dim}│${c.reset}  ${c.dim}Token cap   :${c.reset} ${tokenCapLabel()}`,
         `${c.dim}│${c.reset}  ${c.dim}Time cap    :${c.reset} ${maxRunSeconds > 0 ? `${maxRunSeconds}s per run` : "none"}`,
+        ...(withheldNotes().length > 0
+          ? [
+              `${c.dim}│${c.reset}  ${c.dim}Without     :${c.reset} ${c.yellow}${withheldNotes().join(", ")}${c.reset}`,
+            ]
+          : []),
         ...(priceStepDefaulted
           ? [
               `${c.dim}│${c.reset}  ${c.dim}Price step  :${c.reset} ${HOSTED_HAIKU_PRICE_STEP.toLocaleString("en-US")} tokens, as hosted Haiku`,

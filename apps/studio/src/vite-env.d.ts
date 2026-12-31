@@ -76,6 +76,8 @@ declare namespace NodeJS {
       INSTRUMENT_CONTEXT_LENGTH_OVERRIDE: string | undefined;
       /** Evals only: treats every model as priced higher from this many prompt tokens. */
       INSTRUMENT_PRICE_STEP_OVERRIDE: string | undefined;
+      /** Evals only: the notes sent to no model, by name (`eval run --without`). */
+      INSTRUMENT_WITHHELD_NOTES: string | undefined;
       /** `0` opens no channel for a script's `instrument`, as the evals' bash-only arm does. */
       INSTRUMENT_SCRIPT_CHANNEL: string | undefined;
       /** Dev only: set by scripts/dev-supervisor.mjs, which restarts electron-vite on request. */

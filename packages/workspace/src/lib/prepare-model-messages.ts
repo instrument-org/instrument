@@ -90,6 +90,7 @@ import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
 import { workspacePlaces } from "./workspace-places";
 import { type WorkspaceServices } from "./workspace-services";
+import { withoutWithheldNotes } from "./withheld-notes";
 
 /**
  * The session with a verdict for `model` on its rollover boundary, recorded
@@ -839,7 +840,10 @@ export async function prepareModelMessages({
   // not used in this session
   const modelMessages = await SessionMessage.toModelMessages(
     markRepeatSearchSources(
-      searchesAsOurOwn(portableMessagesResult.messages, model),
+      searchesAsOurOwn(
+        withoutWithheldNotes(portableMessagesResult.messages),
+        model,
+      ),
       toolResultsClearedThrough(nonContextMessages),
     ),
     TOOLS_FOR_MODEL_OUTPUT,

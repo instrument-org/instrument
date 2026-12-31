@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   /** The folders whose status waits for that. */
   waiting: new Set<string>(),
   machineDir: "",
+  records: {} as object,
   signIns: new Map<
     string,
     { email: string; orgId: string; orgName: string; plan: string }
@@ -106,15 +107,12 @@ vi.mock("@/electron-main/lib/electron-logger", () => {
 });
 // Who each account was, as its file has it.
 vi.mock("@/electron-main/stores/store", () => ({
-  defineStore: () => {
-    let accounts = {};
-    return () => ({
-      get: () => accounts,
-      set: (_key: string, next: object) => {
-        accounts = next;
-      },
-    });
-  },
+  defineStore: () => () => ({
+    get: () => state.records,
+    set: (_key: string, next: object) => {
+      state.records = next;
+    },
+  }),
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceMachineDir: () => state.machineDir,
@@ -173,6 +171,7 @@ const {
   claudeAccountStatus,
   refreshClaudeAccountStatus,
   signInToClaude,
+  setClaudeAccountName,
   signOutOfClaude,
 } = await import("./claude-account");
 const { publisher } = await import("@/electron-main/rpc/publisher");
@@ -333,6 +332,80 @@ describe("Claude accounts", () => {
     expect(claudeAccountProviderConfigs().map(({ id }) => id)).toEqual([
       second,
     ]);
+  });
+
+  it("calls an account by its name, and tells its address apart from it", async () => {
+    await addFolders(first, second);
+    signIn(first, "sam@finchmail.example");
+    signIn(second, "sam@harborline.example");
+    await read();
+    setClaudeAccountName(second, "Work");
+    expect(claudeAccountStatus().accounts).toMatchObject([
+      { address: "sam@finchmail.example", label: "sam@finchmail.example" },
+      { address: "sam@harborline.example", label: "Work", name: "Work" },
+    ]);
+    expect(
+      claudeAccountProviderConfigs().map(({ displayName }) => displayName),
+    ).toEqual(["sam@finchmail.example", "Work"]);
+
+    setClaudeAccountName(second, "");
+    expect(claudeAccountStatus().accounts[1]).not.toHaveProperty("name");
+    expect(claudeAccountStatus().accounts[1]?.label).toBe(
+      "sam@harborline.example",
+    );
+  });
+
+  it("reads a name back at the next launch, with the address of one signed out since", async () => {
+    await addFolders(first, second);
+    signIn(first, "sam@finchmail.example");
+    signIn(second, "sam@harborline.example");
+    await read();
+    setClaudeAccountName(first, "Personal");
+    setClaudeAccountName(second, "Work");
+    state.signIns.delete(second);
+    await read();
+    expect(state.signedOut).toEqual([{ id: second, label: "Work" }]);
+
+    vi.resetModules();
+    const relaunched = await import("./claude-account");
+    const { accounts } = await relaunched.refreshClaudeAccountStatus({
+      force: true,
+    });
+    expect(accounts).toMatchObject([
+      { address: "sam@finchmail.example", label: "Personal" },
+      {
+        address: "sam@harborline.example",
+        kind: "signed-out",
+        label: "Work",
+      },
+    ]);
+  });
+
+  it("gives an account's name to no other account signed in to its folder", async () => {
+    await addFolders(first);
+    signIn(first, "sam@finchmail.example");
+    await read();
+    setClaudeAccountName(first, "Personal");
+    signIn(first, "sam@harborline.example");
+    expect(await read()).toEqual([
+      { id: first, kind: "signed-in", label: "sam@harborline.example" },
+    ]);
+  });
+
+  it("forgets the name of an account signed out of", async () => {
+    await addFolders(first, second);
+    signIn(first, "sam@finchmail.example");
+    signIn(second, "sam@harborline.example");
+    await read();
+    setClaudeAccountName(second, "Work");
+    await signOutOfClaude(second);
+    await addFolders(second);
+    signIn(second, "sam@harborline.example");
+    expect(await read()).toContainEqual({
+      id: second,
+      kind: "signed-in",
+      label: "sam@harborline.example",
+    });
   });
 });
 

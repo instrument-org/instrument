@@ -10,6 +10,8 @@ const ClaudeAccountRecordSchema = z.object({
    * Code's sign-ins can't be moved from the folder they were made in.
    */
   folder: z.string().optional().catch(undefined),
+  /** What the person calls it, where they named it. */
+  name: z.string().optional().catch(undefined),
   orgId: z.string().optional().catch(undefined),
   orgName: z.string().optional().catch(undefined),
 });
@@ -43,7 +45,7 @@ export function updateClaudeAccountRecord(
   const next = { ...accounts[id], ...change };
   const isSame =
     accounts[id] !== undefined &&
-    (["email", "folder", "orgId", "orgName"] as const).every(
+    (["email", "folder", "name", "orgId", "orgName"] as const).every(
       (key) => accounts[id]?.[key] === next[key],
     );
   if (!isSame) {

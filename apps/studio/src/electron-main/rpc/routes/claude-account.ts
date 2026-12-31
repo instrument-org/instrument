@@ -1,9 +1,11 @@
+import { ACCOUNT_NAME_MAX_LENGTH } from "@instrument-org/workspace/apps";
 import { liveRead } from "@instrument-org/workspace/rpc";
 import {
   cancelClaudeSignIn,
   claudeAccountStatus,
   claudeAccountStatusKnown,
   firstClaudeAccount,
+  setClaudeAccountName,
   signInToClaude,
   signOutOfClaude,
   submitClaudeSignInCode,
@@ -43,6 +45,18 @@ const live = {
     });
   }),
 };
+
+/** Sets what the person calls an account, empty to take its name away. */
+const setName = base
+  .input(
+    z.object({
+      accountId: z.string(),
+      name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH),
+    }),
+  )
+  .handler(({ input }) => {
+    setClaudeAccountName(input.accountId, input.name);
+  });
 
 /**
  * Signs in to Claude: installs our copy of Claude Code when it is not in yet,
@@ -100,6 +114,7 @@ const signOut = base
 export const claudeAccount = {
   cancelSignIn,
   live,
+  setName,
   signIn,
   signOut,
   submitSignInCode,

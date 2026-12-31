@@ -112,9 +112,13 @@ type SignedInReading = Extract<SignInReading, { kind: "signed-in" }>;
 
 /** One Claude account kept here, signed in or needing a sign-in again. */
 export type ClaudeAccount = SignInReading & {
+  /** The account's own address, whatever the person calls it. */
+  address?: string;
   id: string;
-  /** What the account is called wherever accounts sit side by side. */
+  /** What the account is called wherever accounts sit side by side: its `name`, else its address. */
   label: string;
+  /** What the person calls it, where they named it. */
+  name?: string;
 };
 
 /**
@@ -361,6 +365,10 @@ function labelFor(
   reading: SignInReading,
   all: [string, SignInReading][],
 ): string {
+  const name = claudeAccountRecords()[id]?.name;
+  if (name) {
+    return name;
+  }
   if (reading.kind === "signed-out" && reading.label) {
     return reading.label;
   }
@@ -395,11 +403,39 @@ function accounts(): ClaudeAccount[] {
   const listed = [...readings].filter(
     ([id, reading]) => !isJoining(id) && isAccount(reading),
   );
-  return listed.map(([id, reading]) => ({
-    ...reading,
-    id,
-    label: labelFor(id, reading, listed),
-  }));
+  const records = claudeAccountRecords();
+  return listed.map(([id, reading]) => {
+    const { email, name } = records[id] ?? {};
+    const address =
+      reading.kind === "not-a-plan" ? undefined : (reading.email ?? email);
+    return {
+      ...reading,
+      ...(address && { address }),
+      id,
+      label: labelFor(id, reading, listed),
+      ...(name && { name }),
+    };
+  });
+}
+
+/** Names an account, or takes its name away where `name` is empty. */
+export function setClaudeAccountName(id: string, name: string) {
+  if (!accounts().some((account) => account.id === id)) {
+    throw new Error("No Claude account has this id");
+  }
+  updateClaudeAccountRecord(id, { name: name || undefined });
+  noteSignedOutAccounts();
+  announce();
+}
+
+/** Records the accounts signed out without the person asking, as they are called now. */
+function noteSignedOutAccounts() {
+  noteSignedOut(
+    CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
+    accounts().flatMap(({ id, kind, label }) =>
+      kind === "signed-out" ? [{ id, label }] : [],
+    ),
+  );
 }
 
 /** Who each account here is, by its id, signed out ones included, where Claude Code has said. */
@@ -519,14 +555,7 @@ export function refreshClaudeAccountStatus({
         readings = next.readings;
         unreadable = next.unreadable;
         signedInAsOther = next.signedInAsOther;
-        noteSignedOut(
-          CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
-          accounts().flatMap((account) =>
-            account.kind === "signed-out"
-              ? [{ id: account.id, label: account.label }]
-              : [],
-          ),
-        );
+        noteSignedOutAccounts();
       } else {
         accountsRead ||= !next.hasAccounts;
       }
@@ -657,7 +686,10 @@ async function readAccount(
       ? before.email
       : before?.kind === "signed-out"
         ? before.label
-        : noted?.label) ?? known?.email;
+        : // Noted by the person's name for it, where it has one.
+          known?.name
+          ? undefined
+          : noted?.label) ?? known?.email;
   if (
     next.kind === "signed-in" &&
     noted !== undefined &&
@@ -677,7 +709,13 @@ async function readAccount(
     !isJoining(id)
   ) {
     const { email, orgId, orgName } = next;
-    updateClaudeAccountRecord(id, { email, orgId, orgName });
+    updateClaudeAccountRecord(id, {
+      email,
+      orgId,
+      orgName,
+      // The name was for the account signed in to here before.
+      ...(known && isSameAccount(known, next) === false && { name: undefined }),
+    });
   }
   const lost = lostClaudeSignIn({
     before: before ?? { kind: "signed-out" },
@@ -1027,7 +1065,8 @@ export async function signInToClaude({
   // is taken for the one meant, rather than a new one beside it.
   const [first] = before.accounts;
   const isWhoseKnown =
-    first !== undefined && claudeAccountRecords()[first.id] !== undefined;
+    first !== undefined &&
+    claudeAccountRecords()[first.id]?.email !== undefined;
   const { error } = await openClaudeSignIn(
     opensIn,
     accountId ?? (another || isWhoseKnown ? undefined : first?.id),

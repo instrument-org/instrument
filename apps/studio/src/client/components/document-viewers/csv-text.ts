@@ -107,7 +107,7 @@ export function applyEdit(
     case "cells": {
       const columns = columnNames(doc);
       const columnNow = columnMoves(edit.columns, columns);
-      const splices: Splice[] = [];
+      const written = new Map<number, Map<number, string>>();
       const cells: Extract<CsvEdit, { kind: "cells" }>["cells"] = [];
       const found = new Map<string, ReturnType<typeof locate>>();
       for (const cell of edit.cells) {
@@ -138,7 +138,8 @@ export function applyEdit(
         if (current !== cell.before) {
           notes.keptYours += 1;
         }
-        splices.push(spliceCell(doc, at.record, column, cell.value));
+        const inRow = written.get(at.record) ?? new Map<number, string>();
+        written.set(at.record, inRow.set(column, cell.value));
         cells.push({
           ...cell,
           before: current,
@@ -148,7 +149,12 @@ export function applyEdit(
       }
       return {
         edit: { cells, columns, kind: "cells" },
-        text: applySplices(doc.text, splices),
+        text: applySplices(
+          doc.text,
+          [...written].flatMap(([record, values]) =>
+            spliceCells(doc, record, values),
+          ),
+        ),
       };
     }
     case "deleteRows": {
@@ -1039,16 +1045,29 @@ export function spliceAddColumn(doc: CsvDocument, name: string): Splice[] {
   return splices;
 }
 
-/** Sets one field: a splice of exactly its span, or delimiters and the value past the end of a short record. */
-export function spliceCell(
+/**
+ * Sets fields of one record, by column: a splice of exactly each one's span,
+ * and one for all those past the end of a short record, with the delimiters
+ * that put each in its column.
+ */
+export function spliceCells(
   doc: CsvDocument,
   record: number,
-  column: number,
-  value: string,
-): Splice {
+  values: ReadonlyMap<number, string>,
+): Splice[] {
   const first = doc.recordField[record] ?? 0;
   const count = (doc.recordField[record + 1] ?? first) - first;
-  if (column < count) {
+  const splices: Splice[] = [];
+  let added = "";
+  let width = count;
+  for (const [column, value] of [...values].toSorted(([a], [b]) => a - b)) {
+    if (column >= count) {
+      added +=
+        doc.delimiter.repeat(column - width + 1) +
+        encodeField(doc, value, columnAllQuoted(doc, column));
+      width = column + 1;
+      continue;
+    }
     const field = first + column;
     const quote =
       doc.fieldQuoted[field] === 1 ||
@@ -1056,20 +1075,17 @@ export function spliceCell(
       // Unquoted, a blank in a row's only field would leave a blank line,
       // which is not a row.
       (count === 1 && value.trim() === "");
-    return {
+    splices.push({
       from: doc.fieldStart[field] ?? 0,
       insert: encodeField(doc, value, quote),
       to: doc.fieldEnd[field] ?? 0,
-    };
+    });
   }
-  const { end } = recordSpan(doc, record);
-  return {
-    from: end,
-    insert:
-      doc.delimiter.repeat(column - count + 1) +
-      encodeField(doc, value, columnAllQuoted(doc, column)),
-    to: end,
-  };
+  if (added) {
+    const { end } = recordSpan(doc, record);
+    splices.push({ from: end, insert: added, to: end });
+  }
+  return splices;
 }
 
 // ---------------------------------------------------------------- edits
@@ -1125,7 +1141,7 @@ function spliceDropColumn(doc: CsvDocument, column: number): Splice[] {
     }
     const from = doc.fieldEnd[first + column - 1] ?? 0;
     const to = doc.fieldEnd[first + column] ?? from;
-    // A blank left as the row's only field is quoted, as `spliceCell` does.
+    // A blank left as the row's only field is quoted, as `spliceCells` does.
     return count === 2 && from === doc.fieldStart[first]
       ? [{ from, insert: '""', to }]
       : [{ from, insert: "", to }];

@@ -520,3 +520,43 @@ it("follows a row through the person's edits, their undo and other writes", asyn
     rows: [null, null, null],
   });
 });
+
+// Rows that stop early, as a file that leaves off empty cells at the end has.
+it("sets several cells past the end of a short row, each under its own column", async () => {
+  const header = "name,phone,email,city\n";
+  open(`${header}Bob\nAnn,1,a@x,Rome\nCy,2\n`);
+  session.setCells(session.doc(), [
+    { column: 3, record: 1, value: "Oslo" },
+    { column: 1, record: 1, value: "555" },
+    { column: 2, record: 1, value: "b@x" },
+    { column: 1, record: 3, value: "3" },
+    { column: 3, record: 3, value: "Lima" },
+  ]);
+  const saved = `${header}Bob,555,b@x,Oslo\nAnn,1,a@x,Rome\nCy,3,,Lima\n`;
+  expect(session.doc().text).toBe(saved);
+
+  session.undo();
+  expect(session.doc().values.slice(1)).toEqual([
+    ["Bob", "", "", ""],
+    ["Ann", "1", "a@x", "Rome"],
+    ["Cy", "2", "", ""],
+  ]);
+  session.redo();
+  expect(session.doc().text).toBe(saved);
+  await session.flush();
+  expect(disk.text).toBe(saved);
+});
+
+it("sets the cells of a short row again on a file someone else wrote meanwhile", async () => {
+  open("name,phone,email,city\nBob\n");
+  session.setCells(session.doc(), [
+    { column: 1, record: 1, value: "555" },
+    { column: 2, record: 1, value: "b@x" },
+    { column: 3, record: 1, value: "Oslo" },
+  ]);
+  disk.text = "name,city,phone,email\nZed,Rome\nBob\n";
+  disk.version += 1;
+  session.pull();
+  await session.flush();
+  expect(disk.text).toBe("name,city,phone,email\nZed,Rome\nBob,Oslo,555,b@x\n");
+});

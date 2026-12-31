@@ -1,5 +1,6 @@
 import { type Destination } from "@/client/components/instrument-folder-steps";
 import { type LostFolder, type PageAfterSetup } from "@/shared/setup";
+import { type CloudService } from "@instrument-org/workspace/client";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,7 @@ const main = vi.hoisted(() => ({
     | { kind: "off" }
     | { kind: "on"; path: string },
   lost: null as LostFolder | null,
+  mayArrive: vi.fn<() => Promise<CloudService | null>>(),
   network: { status: "online" },
   page: null as null | PageAfterSetup,
   place:
@@ -55,6 +57,7 @@ vi.mock("@/client/rpc/client", async () => ({
         queryOptions: () =>
           query("offered", () => ({ inDocuments: DOCUMENTS, inHome: HOME })),
       },
+      mayArrive: { call: main.mayArrive },
       place: { call: main.place },
       reachLost: {
         call: () =>
@@ -130,6 +133,7 @@ beforeEach(() => {
   main.network = { status: "online" };
   main.page = null;
   main.checkPick.mockReset();
+  main.mayArrive.mockReset().mockResolvedValue(null);
   main.place.mockReset().mockResolvedValue({ kind: "relaunching" });
 });
 
@@ -214,6 +218,28 @@ describe("FolderStep's iCloud Drive choice", () => {
       });
     });
   });
+
+  it.each([
+    ["No, create a new folder", { create: true, path: ICLOUD }],
+    ["Yes, wait for my folder", { create: false, path: ICLOUD, waits: true }],
+  ])(
+    "asks before making one where another computer's may be arriving: %s",
+    async (answer, placed) => {
+      main.checkPick.mockResolvedValue(folder(ICLOUD));
+      main.mayArrive.mockResolvedValue("icloud-drive");
+      await renderStep();
+      await screen.findByRole("radio", { name: /iCloud Drive/ });
+      pressContinue();
+      const dialog = await screen.findByRole("alertdialog");
+      // Return is neither answer.
+      fireEvent.keyDown(dialog, { key: "Enter" });
+      expect(main.place).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: answer }));
+      await waitFor(() => {
+        expect(main.place).toHaveBeenCalledExactlyOnceWith(placed);
+      });
+    },
+  );
 
   it("leaves Documents chosen when macOS refuses iCloud Drive, and says how to allow it", async () => {
     main.checkPick.mockResolvedValue(folder(ICLOUD));

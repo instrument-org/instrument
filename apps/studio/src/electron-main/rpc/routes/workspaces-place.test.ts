@@ -147,6 +147,7 @@ function place(input: {
   create?: boolean;
   openAnyway?: boolean;
   path: string;
+  waits?: boolean;
 }) {
   return call(route.workspaces.place, input, { context });
 }
@@ -302,6 +303,40 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
       kind: "placed",
     });
     expect(await cloudWait()).toBeNull();
+  });
+
+  it("may have one arrive only where a service syncs and none is", async () => {
+    const mayArrive = (at: string) =>
+      call(route.workspaces.mayArrive, { path: at }, { context });
+    const dir = arriving();
+    expect(await mayArrive(dir)).toBe("icloud-drive");
+    expect(
+      await mayArrive(path.join(home, "Documents", "Instrument")),
+    ).toBeNull();
+    writeWorkspaceIdentity(dir, readWorkspaceIdentity(dir));
+    expect(await mayArrive(dir)).toBeNull();
+  });
+
+  it("waits for another computer's with nothing of it here, making no folder, until told to make one", async () => {
+    const dir = arriving();
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    expect(await place({ path: dir, waits: true })).toEqual({
+      kind: "syncing",
+    });
+    expect(fs.existsSync(dir)).toBe(false);
+    expect(run.getWorkspaceRun()).toMatchObject({
+      lost: { isFromOtherComputer: true, path: dir, reason: "syncing" },
+    });
+    expect(await reachLost()).toEqual({
+      isFolderHere: false,
+      kind: "lost",
+      reason: "syncing",
+    });
+
+    expect(await place({ create: true, path: dir })).toEqual({
+      kind: "placed",
+    });
+    expect(readWorkspaceIdentity(dir).id).toBeDefined();
   });
 
   it("makes a workspace in a folder nothing syncs, whatever is in it", async () => {

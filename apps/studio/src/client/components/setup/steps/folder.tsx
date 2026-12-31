@@ -16,6 +16,7 @@ import { toast } from "@/client/lib/toast";
 import { cn, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { type CloudService } from "@instrument-org/workspace/client";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
@@ -42,6 +43,7 @@ import { type SetupStepProps } from "../step-props";
 import { useSetupState } from "../use-setup-state";
 import { WelcomeBurst } from "../welcome-burst";
 import { LostFolderPage } from "./lost-folder";
+import { OtherComputerQuestion } from "./other-computer-question";
 
 /** How long the page saying the app restarts shows before the restart. */
 const RESTART_NOTICE_MS = 3000;
@@ -70,7 +72,9 @@ async function toastingFailure<T>(
  * inside the pick, with the one question a pick can raise asked straight
  * after it. A refusal of Documents falls back to the home folder with a note
  * and Fix; an Instrument folder already there is opened rather than moved
- * into, and Continue says Open.
+ * into, and Continue says Open. Before a new one is made where a cloud
+ * service syncs, the page asks whether another computer has one that may
+ * still be arriving (`OtherComputerQuestion`), and waits for it if so.
  *
  * On a Mac whose Documents iCloud doesn't already sync, iCloud Drive is
  * offered beside Documents (`FolderChoice`), so the folder is on every Mac
@@ -109,6 +113,14 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
   );
   const { lostPast, note, page, picked, place: chosenPlace, triedOpen } = flow;
   const [busy, setBusy] = useState(false);
+  // The new folder Continue would make, while the person says whether another
+  // computer's is on its way there; kept as the question closes.
+  const [asked, setAsked] = useState<{
+    create: boolean;
+    path: string;
+    service: CloudService;
+  } | null>(null);
+  const [isAsking, setAsking] = useState(false);
   const pick = useFolderPick((destination) => {
     dispatch({ destination, lost: lostFolder !== null, type: "picked" });
   });
@@ -222,10 +234,13 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
   const place = async (
     current: { inDocuments: string; inHome: string },
     path: string,
-    how: { create: boolean; type: "move" } | { anyway?: true; type: "open" },
+    how:
+      | { create: boolean; type: "move" }
+      | { anyway?: true; type: "open" }
+      | { type: "wait" },
   ) => {
     hold();
-    dispatch({ how: how.type, type: "moving" });
+    dispatch({ how: how.type === "move" ? "move" : "open", type: "moving" });
     const settled = await toastingFailure(
       `Couldn’t set up your ${APP_NAME} folder`,
       async () => {
@@ -233,6 +248,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           create: how.type === "move" && how.create,
           ...(how.type === "open" && how.anyway && { openAnyway: true }),
           path,
+          ...(how.type === "wait" && { waits: true }),
         });
         if (placed.kind === "placed") {
           window.location.reload();
@@ -360,6 +376,16 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           pick.settle({ folder: destination }, folderOf(destination.path));
           return;
         }
+        if (step.type === "move" && isUnplaced) {
+          const service = await rpcClient.workspaces.mayArrive.call({
+            path: destination.path,
+          });
+          if (service !== null) {
+            setAsked({ create: step.create, path: destination.path, service });
+            setAsking(true);
+            return;
+          }
+        }
         if (step.type === "open" || step.type === "move") {
           await go(offered, destination.path, step);
         }
@@ -397,6 +423,12 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           <LostFolderPage
             autoReach={!triedOpen}
             lost={lostFolder}
+            onCreate={() => {
+              void place(offered, lostFolder.path, {
+                create: true,
+                type: "move",
+              });
+            }}
             onFind={() => {
               void choose(folderOf(lostFolder.path));
             }}
@@ -531,6 +563,22 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
             </div>
           )}
           {pick.dialog}
+          {asked && offered && (
+            <OtherComputerQuestion
+              onCreate={() => {
+                void place(offered, asked.path, {
+                  create: asked.create,
+                  type: "move",
+                });
+              }}
+              onOpenChange={setAsking}
+              onWait={() => {
+                void place(offered, asked.path, { type: "wait" });
+              }}
+              open={isAsking}
+              service={asked.service}
+            />
+          )}
         </SetupPage>
       )}
     </SetupPageSwitch>

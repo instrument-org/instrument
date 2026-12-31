@@ -36,6 +36,7 @@ import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
 import {
+  cloudServiceHere,
   iCloudDriveOffer,
   workspacePlaceConcern,
 } from "@/electron-main/lib/workspace-folder-check";
@@ -558,6 +559,32 @@ async function isWorthWaitingFor(dir: string): Promise<boolean> {
   );
 }
 
+/**
+ * The cloud service that may still bring another computer's Instrument
+ * folder to `path`, where setup would make a new one, or null for a folder
+ * nothing syncs or one that is a workspace already. A synced folder that
+ * hasn't arrived looks the same as none, so setup asks the person which it
+ * is before it makes one.
+ */
+const mayArrive = base
+  .input(z.object({ path: z.string() }))
+  .output(CloudServiceSchema.nullable())
+  .handler(({ input }) =>
+    getWorkspaceRun().kind === "unplaced" && canArriveAt(input.path)
+      ? (cloudServiceHere(input.path) ?? null)
+      : null,
+  );
+
+/** Whether `dir` has no workspace and could have one. */
+function canArriveAt(dir: string): boolean {
+  return (
+    path.isAbsolute(dir) &&
+    !hasWorkspaceIdentity(dir) &&
+    workspacePlaceConcern({ dir, userDataDir: getUserDataDir() })?.kind !==
+      "refused"
+  );
+}
+
 /** What a folder the person picked would be to their Instrument folder (`checkMoveTarget`). */
 const checkFolder = base
   .input(z.object({ path: z.string() }))
@@ -689,7 +716,9 @@ const reachLost = base
  * An Instrument folder still arriving from a cloud service answers `syncing`,
  * with nothing written in it, and setup waits for it as for one the launch
  * lost (`waitForFolder`). `openAnyway` makes a new workspace in it instead,
- * for a person who took its `.instrument/` out.
+ * for a person who took its `.instrument/` out. With `waits`, the person
+ * said another computer's will arrive there (`mayArrive`), and setup waits
+ * for it the same way with nothing of it here yet.
  */
 const place = base
   .input(
@@ -697,6 +726,7 @@ const place = base
       create: z.boolean().optional(),
       openAnyway: z.boolean().optional(),
       path: z.string(),
+      waits: z.boolean().optional(),
     }),
   )
   .output(
@@ -726,6 +756,19 @@ const place = base
       }
       if (input.openAnyway !== true && (await isWorthWaitingFor(input.path))) {
         waitForFolder({ path: input.path, reason: "syncing" });
+        refreshSetupFacts();
+        return { kind: "syncing" as const };
+      }
+      if (
+        input.waits === true &&
+        canArriveAt(input.path) &&
+        cloudServiceHere(input.path) !== undefined
+      ) {
+        waitForFolder({
+          isFromOtherComputer: true,
+          path: input.path,
+          reason: "syncing",
+        });
         refreshSetupFacts();
         return { kind: "syncing" as const };
       }
@@ -940,6 +983,7 @@ export const workspaces = {
   iCloudDrive,
   list,
   live,
+  mayArrive,
   move,
   offered,
   open,

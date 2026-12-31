@@ -1,6 +1,6 @@
 # A synced folder splits when two computers each make it
 
-**Status:** open, last checked 2026-12-30. Setup waits for a folder it can tell is still arriving and asks before it opens one anyway. The copier waits for `chats/` and `devices/` in a folder just opened here. Nothing repairs a folder already split.
+**Status:** open, last checked 2026-12-30. Setup waits for a folder it can tell is still arriving, asks about one that looks empty, and asks before it opens one anyway. The copier waits for `chats/` and `devices/` in a folder just opened here. Nothing repairs a folder already split.
 
 ## What happens
 
@@ -11,7 +11,7 @@ The dot is not the cause. The folder and everything in it synced, and a folder o
 What still allows it:
 
 - **Open anyway**, after its warning.
-- A pick in setup where none of the folder's visible contents have arrived either. `isArrivingWorkspace` in [`reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts) has nothing to go by, and a new folder is the right answer when it really is new.
+- Answering No, or picking a folder synced by a service `cloudServiceOf` doesn't recognize, when none of the folder's visible contents have arrived either. `isArrivingWorkspace` in [`reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts) has nothing to go by then, so setup asks the person.
 - Settings › Storage moving a workspace into such a folder, which has no such check.
 - **`drafts/`, one level down.** Setup's wait ends when `workspace.json` can be read, which can be before the folders beside it arrive. The copier makes neither `chats/` nor `devices/` for up to a day after that (`foldersMayArriveUntil` in [`copier.ts`](../../packages/workspace/src/lib/local-records/copier.ts)), and sends to each once it is here. Drafts are written straight into the folder with no local copy, so the first draft makes `drafts/`, and another computer's drafts that arrive later would be under another name.
 
@@ -31,6 +31,5 @@ Read at the commits linked. Cryptomator's and Joplin's licenses allow learning f
 
 ## What might resolve it
 
-- **Ask in setup** whether the person already uses Instrument on another computer, or offer to join a folder apart from making one. An empty folder and one not arrived look the same from here, and only the person knows which it is.
 - **Merge a split folder.** Every record has one device's id in its name, so copying what `.instrument/` lacks loses nothing: a simulation with the copier brought back every chat on both sides. Renaming the other folder into place without that left this computer's own chats and device folder out of the synced folder. From Cryptomator: decide only once both folders have what identifies them, retry at the next look otherwise, and remove a copy only when everything in it is known to be in the other. The two `workspace.json` ids differ in a split, so an id cannot say the folders belong together.
 - **Report a copy.** A folder whose name is one of ours with a service's suffix is worth a line in the log even before anything merges it.

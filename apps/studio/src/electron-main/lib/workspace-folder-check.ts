@@ -1,3 +1,4 @@
+import { homeFolder } from "@instrument-org/workspace/test-copy";
 import { HOME_DATA_FOLDER_NAMES } from "@instrument-org/shared";
 import {
   type CloudService,
@@ -364,11 +365,11 @@ export function folderConcernHere({
  * (`pathKey`). Whether iCloud syncs Desktop and Documents is the Finder's
  * own setting, read from its preferences: the folders themselves stay where
  * they are when it does, and looking into iCloud Drive for a sign of it
- * could ask the person for access.
+ * could ask the person for access. A test copy's home is its stand-in one.
  */
 export function cloudServiceHere(
   folder: string,
-  home = os.homedir(),
+  home = homeFolder(),
 ): CloudService | undefined {
   return cloudServiceOf(pathKey(folder), {
     home: pathKey(home),

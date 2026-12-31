@@ -62,13 +62,16 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
  * arrived yet in a synced folder is waited for, asked after every few
  * seconds, and said not to have synced once it has waited long enough, with
  * a button that, once they confirm, opens it as a new Instrument folder for
- * someone who took its `.instrument/` out. Finding the
+ * someone who took its `.instrument/` out. One the person said another
+ * computer has (`isFromOtherComputer`) is waited for the same way, and the
+ * button makes a new folder instead. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
 export function LostFolderPage({
   autoReach,
   lost,
+  onCreate,
   onFind,
   onOpen,
   onOpenAnyway,
@@ -81,6 +84,8 @@ export function LostFolderPage({
    */
   autoReach: boolean;
   lost: LostFolder;
+  /** Makes a new folder where another computer's was waited for. */
+  onCreate: () => void;
   /** Picks where the folder is now, or another folder. */
   onFind: () => void;
   /** Opens the folder, now that it can be read. */
@@ -191,14 +196,35 @@ export function LostFolderPage({
 
   if (reason === "syncing") {
     const isLate = syncWait === "not-synced";
+    const isFromOther = lost.isFromOtherComputer === true;
+    const online = `online${service ? ` and signed in to ${signInNameOf(service)}` : ""}`;
+    const giveUp = isFromOther
+      ? {
+          action: "Create new folder",
+          label: "Create a new folder",
+          line: `Chats and projects from your other computer won’t show up on this ${computerKind}, even after its folder finishes syncing.`,
+          onConfirm: onCreate,
+          title: `Create a new ${APP_NAME} folder?`,
+        }
+      : {
+          action: "Open anyway",
+          label: "Open anyway",
+          line: `Chats and projects from your other computers may not show up on this ${computerKind}, even after the folder finishes syncing.`,
+          onConfirm: onOpenAnyway,
+          title: "Open before it finishes syncing?",
+        };
     return (
       <SetupPage
         align="center"
         hero={<PackedFolder />}
         subtitle={
-          isLate
-            ? `Check that this ${computerKind} is online${service ? ` and signed in to ${signInNameOf(service)}` : ""}. The folder opens here when it’s ready.`
-            : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
+          isFromOther
+            ? isLate
+              ? `On your other computer, check that your ${APP_NAME} folder is in ${serviceName ?? "the same synced folder"}. On this ${computerKind}, check that you’re ${online}.`
+              : `It opens here as soon as it syncs${serviceName ? ` from ${serviceName}` : ""}.`
+            : isLate
+              ? `Check that this ${computerKind} is ${online}. The folder opens here when it’s ready.`
+              : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
         }
         title={
           isLate
@@ -219,9 +245,9 @@ export function LostFolderPage({
                 folder that is only slow to arrive makes a second
                 `.instrument/`, and the service keeps the real one beside it
                 under another name, where nothing reads it. */}
-            {isLate && isFolderHere && (
+            {isLate && (isFolderHere || isFromOther) && (
               <QuietLink
-                label="Open anyway"
+                label={giveUp.label}
                 onClick={() => {
                   setConfirmingOpen(true);
                 }}
@@ -233,17 +259,12 @@ export function LostFolderPage({
         <AlertDialog onOpenChange={setConfirmingOpen} open={confirmingOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>
-                Open before it finishes syncing?
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                Chats and projects from your other computers may not show up on
-                this {computerKind}, even after the folder finishes syncing.
-              </AlertDialogDescription>
+              <AlertDialogTitle>{giveUp.title}</AlertDialogTitle>
+              <AlertDialogDescription>{giveUp.line}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogAction onClick={onOpenAnyway} variant="outline">
-                Open anyway
+              <AlertDialogAction onClick={giveUp.onConfirm} variant="outline">
+                {giveUp.action}
               </AlertDialogAction>
               <AlertDialogAction>Keep waiting</AlertDialogAction>
             </AlertDialogFooter>

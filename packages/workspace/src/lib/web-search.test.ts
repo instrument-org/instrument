@@ -226,6 +226,112 @@ describe("webSearch", () => {
     });
   });
 
+  describe("a provider that hands over the pages it found", () => {
+    const pages = [{ text: "Open 9 to 5.", url: "https://museum.test" }];
+
+    /** Searches where the model's stream is `chunks`, read for pages first. */
+    async function searchForPages(
+      streams: (LanguageModelV4StreamPart[] | Error)[],
+    ) {
+      const model = createMockAIGatewayModel({ provider: "openrouter" });
+      const remaining = [...streams];
+      const searchModel = new MockLanguageModelV4({
+        doStream: () => {
+          const next = remaining.shift() ?? [];
+          return next instanceof Error
+            ? Promise.reject(next)
+            : Promise.resolve({
+                stream: simulateReadableStream({
+                  chunks: [...next, finishPart],
+                }),
+              });
+        },
+      });
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-12-31-web-search-pages"),
+        {
+          model,
+          webSearch: rejectingWebSearchClient,
+          webSearchModel: {
+            model: searchModel,
+            pageSearch: {
+              instructions: "Search once.",
+              pagesIn: (event) =>
+                event === "pages" ? pages : event === "none" ? [] : undefined,
+              providerOptions: {},
+              toolChoice: "auto",
+            },
+          },
+        },
+      );
+      const results = await collect(model, services);
+      return { results, searches: searchModel.doStreamCalls.length };
+    }
+
+    it("returns the pages rather than what the model wrote", async () => {
+      const { results, searches } = await searchForPages([
+        [{ rawValue: "pages", type: "raw" }, ...textDelta("done")],
+      ]);
+
+      expect(results.map((result) => result._unsafeUnwrap())).toEqual([
+        { kind: "excerpts", sources: pages },
+      ]);
+      expect(searches).toBe(1);
+    });
+
+    it("waits for a second search when the first finds nothing", async () => {
+      const { results, searches } = await searchForPages([
+        [
+          { rawValue: "none", type: "raw" },
+          { rawValue: "pages", type: "raw" },
+          ...textDelta("done"),
+        ],
+      ]);
+
+      expect(results.map((result) => result._unsafeUnwrap())).toEqual([
+        { kind: "excerpts", sources: pages },
+      ]);
+      expect(searches).toBe(1);
+    });
+
+    it("returns no pages, rather than a summary, when every search finds nothing", async () => {
+      const { results, searches } = await searchForPages([
+        [{ rawValue: "none", type: "raw" }, ...textDelta("done")],
+      ]);
+
+      expect(results.map((result) => result._unsafeUnwrap())).toEqual([
+        { kind: "excerpts", sources: [] },
+      ]);
+      expect(searches).toBe(1);
+    });
+
+    it("falls back to the model's summary when the search names no pages", async () => {
+      const { results, searches } = await searchForPages([
+        textDelta("done"),
+        textDelta("It opens at 9."),
+      ]);
+
+      expect(results.at(-1)?._unsafeUnwrap()).toMatchObject({
+        kind: "summary",
+        text: "It opens at 9.",
+      });
+      expect(searches).toBe(2);
+    });
+
+    it("fails without a second request when the first is refused", async () => {
+      const { results, searches } = await searchForPages([
+        new Error("The plan's limit is reached."),
+      ]);
+
+      expect(results.at(-1)?._unsafeUnwrapErr()).toMatchObject({
+        errorMessage:
+          "Failed to perform web search: The plan's limit is reached.",
+        errorType: "api-call",
+      });
+      expect(searches).toBe(1);
+    });
+  });
+
   describe("a first-party model", () => {
     it("searches through the platform endpoint", async () => {
       const model = createMockAIGatewayModel();

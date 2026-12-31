@@ -7,7 +7,12 @@ import {
   namesSameModel,
 } from "@instrument-org/ai-gateway";
 import { APP_NAME, OUR_MODELS } from "@instrument-org/shared";
-import { APICallError, type LanguageModelUsage, streamText } from "ai";
+import {
+  APICallError,
+  type LanguageModelUsage,
+  streamText,
+  type ToolSet,
+} from "ai";
 import { err, ok, type Result } from "neverthrow";
 import { dedent } from "radashi";
 import { z } from "zod";
@@ -54,10 +59,11 @@ const USER_ACTIONABLE = new Set<WebSearchFailure["errorType"]>([
 const RETRY_DELAY_MS = 250;
 
 /**
- * The two backends return genuinely different things, so they stay separate all
- * the way out to the UI rather than being flattened into one shape: our search
- * endpoint returns verbatim excerpts of the pages it ranked, while a provider's
- * search-capable model returns prose it wrote about the pages it read.
+ * The backends return genuinely different things, so they stay separate all the
+ * way out to the UI rather than being flattened into one shape: our search
+ * endpoint and a ChatGPT account return verbatim excerpts of the pages they
+ * ranked, while any other provider's search-capable model returns prose it
+ * wrote about the pages it read.
  */
 export type WebSearchResults =
   | {
@@ -442,7 +448,52 @@ async function* searchWithProviderModel({
     return;
   }
 
-  const { config, model, providerOptions, tools } = resolved;
+  const { config, model, pageSearch, providerOptions, tools } = resolved;
+  // A search runs inside a turn, so it groups with the turn that asked for it.
+  const headers = { [CLIENT_SESSION_ID_HEADER]: sessionId };
+  const activityCall = {
+    connection: config,
+    kind: "search",
+    purpose: "web-search",
+    chatId,
+    sessionId,
+  } as const;
+
+  if (pageSearch) {
+    try {
+      const { pagesIn, ...options } = pageSearch;
+      const pages = await firstPages(
+        streamText({
+          ...options,
+          abortSignal: signal,
+          headers,
+          include: { rawChunks: true },
+          model,
+          prompt,
+          telemetry: activityTelemetry(activityCall),
+          tools,
+        }),
+        pagesIn,
+      );
+      if (signal.aborted) {
+        return;
+      }
+      if (pages) {
+        yield ok({ kind: "excerpts", sources: pages });
+        return;
+      }
+      // The search ended without its pages, so the model's summary stands in.
+      report(
+        new TypedError.ProviderLimitation(
+          `A search on ${config.type} returned no list of pages`,
+        ),
+      );
+    } catch (error) {
+      yield searchFailure(error);
+      return;
+    }
+  }
+
   const sources: WebSearchSource[] = [];
   // Retrieved snippets and the model's own prose accumulate separately so a
   // second search cannot discard what an earlier one returned.
@@ -468,19 +519,12 @@ async function* searchWithProviderModel({
   try {
     const textResult = streamText({
       abortSignal: signal,
-      // A search runs inside a turn, so it groups with the turn that asked for it.
-      headers: { [CLIENT_SESSION_ID_HEADER]: sessionId },
+      headers,
       instructions: searchSystemPrompt(),
       model,
       prompt,
       providerOptions,
-      telemetry: activityTelemetry({
-        connection: config,
-        kind: "search",
-        purpose: "web-search",
-        chatId,
-        sessionId,
-      }),
+      telemetry: activityTelemetry(activityCall),
       tools,
     });
 
@@ -542,19 +586,45 @@ async function* searchWithProviderModel({
         }
       }
     }
-  } catch (generationError) {
-    const message = `Failed to perform web search: ${generationError instanceof Error ? generationError.message : "Unknown error"}`;
-    const responseBody = APICallError.isInstance(generationError)
-      ? generationError.responseBody
-      : undefined;
-    report(
-      new TypedError.APICall(message, {
-        cause: generationError,
-        responseBody,
-      }),
-    );
-    yield err({ errorMessage: message, errorType: "api-call", responseBody });
+  } catch (error) {
+    yield searchFailure(error);
   }
+}
+
+/**
+ * The pages found by the first search in a stream that found any, as soon as it
+ * ends. The rest of the reply is read behind the caller, so the request still
+ * finishes and records what it used. An empty list when every search found
+ * nothing, and undefined when none said what it found.
+ */
+async function firstPages(
+  result: Pick<
+    ReturnType<typeof streamText<ToolSet>>,
+    "consumeStream" | "stream"
+  >,
+  pagesIn: (event: unknown) => undefined | WebSearchResult[],
+): Promise<undefined | WebSearchResult[]> {
+  let found: undefined | WebSearchResult[];
+  for await (const part of result.stream) {
+    if (part.type === "error") {
+      throw part.error;
+    }
+    found = (part.type === "raw" ? pagesIn(part.rawValue) : undefined) ?? found;
+    if (found && found.length > 0) {
+      void result.consumeStream();
+      return found;
+    }
+  }
+  return found;
+}
+
+function searchFailure(error: unknown): Result<never, WebSearchFailure> {
+  const message = `Failed to perform web search: ${error instanceof Error ? error.message : "Unknown error"}`;
+  const responseBody = APICallError.isInstance(error)
+    ? error.responseBody
+    : undefined;
+  report(new TypedError.APICall(message, { cause: error, responseBody }));
+  return err({ errorMessage: message, errorType: "api-call", responseBody });
 }
 
 function urlSource(source: LanguageModelV4Source): undefined | WebSearchSource {

@@ -258,6 +258,49 @@ describe("an empty list item", () => {
   });
 });
 
+describe("an empty paragraph inside a list item or a quote", () => {
+  // Milkdown reads a `<br />` on a line of its own as an empty paragraph.
+  it.each([
+    ["after an item's text", "- a\n- b\n", "- a\n\n  <br />\n", "- a\n"],
+    ["at a quote's end", "> a\n", "> a\n>\n> <br />\n", "> a\n"],
+    ["alone in a quote", "One.\n\n> a\n", "One.\n\n> <br />\n", "One.\n"],
+  ])("is not written %s", (_name, disk, held, expected) => {
+    const sync = createDocSync({ parse, serialize, view: () => view });
+    expect(sync.splicedBody(parse(held), sync.loadDisk(disk, "1"))).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    ["a bare quote", "One.\n\n>\n\nTwo.\n", "Two", "Too"],
+    ["a bare quote in a list item", "- a\n  >\n\nTwo.\n", "Two", "Too"],
+    [
+      "a quote with only a definition",
+      "> [a]: https://x.example\n\nTwo.\n",
+      "Two",
+      "Too",
+    ],
+    ["a bare quote in the list edited", "- a\n  >\n- b\n", "- b", "- bee"],
+    ["a bare quote in the item edited", "- a\n  >\n- b\n", "- a", "- ay"],
+    ["an empty item", "- a\n-\n- b\n\nTwo.\n", "Two", "Too"],
+  ])("leaves %s the file has as it is", (_name, disk, from, to) => {
+    const sync = createDocSync({ parse, serialize, view: () => view });
+    const edited = disk.replace(from, to);
+    expect(sync.splicedBody(parse(edited), sync.loadDisk(disk, "1"))).toBe(
+      edited,
+    );
+  });
+
+  it("stays in a file that has one", () => {
+    const disk = "- a\n\n  <br />\n\n  more\n- b\n";
+    const sync = createDocSync({ parse, serialize, view: () => view });
+    const edited = disk.replace("- b", "- bee");
+    expect(sync.splicedBody(parse(edited), sync.loadDisk(disk, "1"))).toBe(
+      edited,
+    );
+  });
+});
+
 describe("an Obsidian image embed", () => {
   const disk =
     "# Trip\n\nThe view ![[Pasted image 20261208144500.png|300]] from here.\n\n| a |\n| - |\n| ![[sub/map.png\\|200]] |\n\nAfter.\n";

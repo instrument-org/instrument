@@ -312,13 +312,32 @@ const isDefinition = (type: string) =>
 const isEmptyParagraph = (n: PMNode) =>
   n.type.name === "paragraph" && n.content.size === 0;
 
+/** A quote the editor shows with nothing in it: a bare `>`, or one holding only a link definition, which parsing takes out. */
+const isBlankQuote = (n: PMNode) =>
+  n.type.name === "blockquote" &&
+  childrenOf(n).every(({ node }) => isEmptyParagraph(node));
+const hasBlankQuote = (n: PMNode): boolean =>
+  isBlankQuote(n) || childrenOf(n).some(({ node }) => hasBlankQuote(node));
+
+/** A line of a list item or a quote that is a break alone, as an empty paragraph in one is written. */
+const NESTED_BREAK = /^(?=[ \t>])[ \t>]*<br *\/?>[ \t]*$/im;
+
 /**
  * `node` without the list items that hold only an empty paragraph (Return at
- * an item's end), which Milkdown would serialize as `- <br />`; a list left
- * with no items goes too. Like an empty paragraph, such an item is written
- * once something is typed in it.
+ * an item's end) and the empty paragraphs after an item's text (Backspace at
+ * the start of the next one) or in a quote, which Milkdown would serialize as
+ * `- <br />` and as an indented or quoted `<br />`; a list or a quote left
+ * with nothing goes too. Like an empty paragraph, each is written once
+ * something is typed in it. `keepsBreaks` is for a file that has such a
+ * `<br />` itself, where the paragraph may be what the file says: only the
+ * items go. `keepsBlankQuotes` is for a changed block whose disk version has
+ * a quote with nothing in it.
  */
-function withoutEmptyItems(node: PMNode): PMNode[] {
+function withoutEmptyItems(
+  node: PMNode,
+  keepsBreaks: boolean,
+  keepsBlankQuotes: boolean,
+): PMNode[] {
   if (node.isText || node.isLeaf) {
     return [node];
   }
@@ -330,10 +349,21 @@ function withoutEmptyItems(node: PMNode): PMNode[] {
   ) {
     return [];
   }
+  if (keepsBlankQuotes && isBlankQuote(node)) {
+    return [node];
+  }
   let changed = false;
   const kids: PMNode[] = [];
-  for (const { node: child } of childrenOf(node)) {
-    const kept = withoutEmptyItems(child);
+  const isQuote = node.type.name === "blockquote";
+  for (const { index, node: child } of childrenOf(node)) {
+    // An item's first child stays, since the schema wants its text.
+    const isLeftOut =
+      !keepsBreaks &&
+      isEmptyParagraph(child) &&
+      (isQuote || (node.type.name === "list_item" && index > 0));
+    const kept = isLeftOut
+      ? []
+      : withoutEmptyItems(child, keepsBreaks, keepsBlankQuotes);
     if (kept.length !== 1 || kept[0] !== child) {
       changed = true;
     }
@@ -342,7 +372,7 @@ function withoutEmptyItems(node: PMNode): PMNode[] {
   if (!changed) {
     return [node];
   }
-  if (isList(node) && kids.length === 0) {
+  if ((isList(node) || isQuote) && kids.length === 0) {
     return [];
   }
   return [node.type.create(node.attrs, kids, node.marks)];
@@ -957,10 +987,23 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
    */
   function splicedBody(pmDoc: PMNode, d: DiskState): string {
     // Empty paragraphs (Enter pressed twice) and empty list items are not
-    // written; Milkdown would serialize each as a `<br />` nobody typed.
-    const E = contentNodes(pmDoc)
-      .filter((n) => !isEmptyParagraph(n))
-      .flatMap(withoutEmptyItems);
+    // written; Milkdown would serialize each as a `<br />` nobody typed. A
+    // block the disk has as it stands is left alone, blank or not.
+    const shown = contentNodes(pmDoc).filter((n) => !isEmptyParagraph(n));
+    const onDisk = lcsMatch(
+      shown.map(keyOf),
+      d.nodes.map((x) => keyOf(x.node)),
+    );
+    const unchanged = new Set(onDisk);
+    const keepsBreaks = NESTED_BREAK.test(d.body);
+    const keepsBlankQuotes = d.nodes.some(
+      (x, i) => !unchanged.has(i) && hasBlankQuote(x.node),
+    );
+    const E = shown.flatMap((n, i) =>
+      (onDisk[i] ?? -1) >= 0
+        ? [n]
+        : withoutEmptyItems(n, keepsBreaks, keepsBlankQuotes),
+    );
     if (
       sameKeys(
         E,

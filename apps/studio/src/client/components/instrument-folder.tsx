@@ -329,8 +329,8 @@ function MakeQuestion({
           Make a folder for {APP_NAME} in {name}?
         </AlertDialogTitle>
         <AlertDialogDescription>
-          {name} has other files in it. A folder of its own keeps {APP_NAME}’s
-          files apart from yours.
+          {name} has other files in it. A new folder will keep {APP_NAME}’s
+          files separate from yours.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="overflow-hidden rounded-lg border">

@@ -55,9 +55,6 @@ export function ExtensionsPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-[22px] font-semibold">Extensions</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              They run in the in-app browser, the way they do in Chrome.
-            </p>
           </div>
           <Button
             onClick={() => {

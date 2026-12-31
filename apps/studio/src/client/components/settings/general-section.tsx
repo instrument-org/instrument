@@ -277,10 +277,10 @@ function Background() {
         <SettingsSwitchRow
           description={
             isMacOS()
-              ? `When you quit with a chat scheduled, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+              ? `Let scheduled chats run after you quit ${APP_NAME}. To quit completely, use the icon in ${trayPlace}.`
               : trayHost.data === false
                 ? `This desktop has no system tray, so closing the last window quits ${APP_NAME}.`
-                : `When you close the last window with a chat scheduled, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+                : `Let scheduled chats run after you close the last window. To quit completely, use the icon in ${trayPlace}.`
           }
           title={`Keep running in ${trayPlace}`}
           {...settingAnchor("keep-running")}

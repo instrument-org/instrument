@@ -57,7 +57,7 @@ Instrument's own plan, on Instrument's models only. Change model takes the place
 - No plan: “Stopped: Instrument needs a plan.” Over the reply box: **Choose a plan to use Instrument’s AI models.** [Add a provider, Choose a plan]
 - No plan, trial on offer: “Stopped: start your free trial to keep going.” Over the reply box: **Start your free trial to use Instrument’s AI models.** [Add a provider, Start free trial]
 - Trial over: “Stopped: your free trial has ended.” Over the reply box: **Your free trial has ended.** [Add a provider, Choose a plan]
-- Card declined: “Stopped: your payment didn’t go through.” Over the reply box: **Your payment didn’t go through.** Update your card to keep going. [Update card]
+- Card declined: “Stopped: your payment didn’t go through.” Over the reply box: **Your payment didn’t go through.** [Update card]
 - Access taken away: “Stopped: Instrument isn’t available on this account.” Over the reply box: **Instrument isn’t available on this account.** [Contact support, Add a provider]
 - No trials now: “Stopped: free trials aren’t available right now.” Over the reply box: **Free trials aren’t available right now.** [Add a provider, Choose a plan]
 - Plan's usage limit: “Stopped: usage limit reached.” Over the reply box: **You’ve reached your plan’s limit for now.** It resets at 3:40 PM. [Add a provider, Upgrade]

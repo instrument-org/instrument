@@ -100,7 +100,7 @@ export function ICloudFileWait({
           <div>
             <p className="text-sm font-medium wrap-anywhere">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
+              {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}.`}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -150,11 +150,6 @@ export function ICloudFileWait({
         ) : (
           <Spinner className="size-5" />
         )}
-        {stage === "waiting" && (
-          <p className="text-xs leading-5 text-muted-foreground">
-            {`The ${kind} opens here when it’s ready.`}
-          </p>
-        )}
       </div>
     </div>
   );
@@ -197,7 +192,7 @@ export function ChatAbsence({
             This chat hasn’t synced yet
           </p>
           <p className="text-xs leading-5 text-muted-foreground select-text">
-            {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}. The chat opens here when it’s ready.`}
+            {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}.`}
           </p>
           <Button onClick={onClose} size="sm" variant="outline">
             Close

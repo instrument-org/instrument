@@ -198,6 +198,7 @@ export function LostFolderPage({
     const isLate = syncWait === "not-synced";
     const isFromOther = lost.isFromOtherComputer === true;
     const online = `online${service ? ` and signed in to ${signInNameOf(service)}` : ""}`;
+    const notSyncedYet = `It hasn’t synced${serviceName ? ` from ${serviceName}` : ""} yet.`;
     const giveUp = isFromOther
       ? {
           action: "Create new folder",
@@ -221,10 +222,10 @@ export function LostFolderPage({
           isFromOther
             ? isLate
               ? `On your other computer, check that your ${APP_NAME} folder is in ${serviceName ?? "the same synced folder"}. On this ${computerKind}, check that you’re ${online}.`
-              : `It opens here as soon as it syncs${serviceName ? ` from ${serviceName}` : ""}.`
+              : notSyncedYet
             : isLate
-              ? `Check that this ${computerKind} is ${online}. The folder opens here when it’s ready.`
-              : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
+              ? `Check that this ${computerKind} is ${online}.`
+              : notSyncedYet
         }
         title={
           isLate

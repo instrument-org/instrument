@@ -156,8 +156,8 @@ export function UndoReplyFiles({
             <AlertDialogTitle>Undo this reply’s changes?</AlertDialogTitle>
             <AlertDialogDescription>
               {back.length === 1
-                ? "This file goes back to how it was before this reply. You can get the current version back from its versions list."
-                : `These ${String(back.length)} files go back to how they were before this reply. You can get the current versions back from each file’s versions list.`}
+                ? "This file will be restored to the version before this reply. You can still get the current version from its version list."
+                : `These ${String(back.length)} files will be restored to the versions before this reply. You can still get the current versions from each file’s version list.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogBody className="max-h-72">

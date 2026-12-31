@@ -216,11 +216,11 @@ function NoProjects() {
       <p className="text-sm font-medium text-foreground/80">
         {cloudWait ?? "No projects yet"}
       </p>
-      <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground/70">
-        {cloudWait === undefined
-          ? "Use projects to keep chats, files, and instructions in one place."
-          : "Your projects show up here when they’re ready."}
-      </p>
+      {cloudWait === undefined && (
+        <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground/70">
+          Use projects to keep chats, files, and instructions in one place.
+        </p>
+      )}
     </div>
   );
 }

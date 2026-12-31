@@ -800,8 +800,8 @@ function EveryChatCanUse({
           ))}
           <SettingsCardPart className="space-y-1 text-caption text-pretty text-muted-foreground">
             <p>
-              A chat can read your past chats but can’t change them, and your
-              browsers’ caches stay closed.
+              Chats can read your past chats but can’t change them. They can’t
+              read your browsers’ caches.
             </p>
             {isWindows() ? (
               <p>
@@ -1047,8 +1047,8 @@ function PlaceRow({
           line:
             place.level === "ask"
               ? passwordStore
-                ? `Folders like .ssh ask first. Your browsers and ${passwordStore} stay closed.`
-                : "Folders like .ssh ask first. Your browsers stay closed."
+                ? `${APP_NAME} asks before using folders like .ssh. It can’t read your browser data or ${passwordStore}.`
+                : `${APP_NAME} asks before using folders like .ssh. It can’t read your browser data.`
               : "Keys, sign-ins and browser cookies",
           mark: tile(<KeyIcon />),
           name: "Passwords and keys",

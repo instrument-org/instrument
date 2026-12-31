@@ -69,10 +69,10 @@ export function SettingChangesNote({
       }),
     leftBefore,
     said: {
-      kept: "Any that changed since were left as they are.",
+      kept: "Settings that changed later weren’t affected.",
       // None still stood, or the person didn't keep the displays' old ones.
       none: "Your settings weren’t changed",
-      title: "Your settings are back the way they were",
+      title: "Setting changes undone",
     },
     undoneBefore,
   });

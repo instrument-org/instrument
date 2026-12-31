@@ -492,7 +492,6 @@ function stepWords(
         case "payment-failed": {
           return {
             ...step,
-            line: "Update your card to keep going.",
             title: "Your payment didn’t go through.",
           };
         }

@@ -59,8 +59,8 @@ export function ChatChangesNote({
         changes,
       }),
     said: {
-      kept: "The ones you changed since were left as they are.",
-      title: "Your chats are back the way they were",
+      kept: "Chats you changed later weren’t affected.",
+      title: "Chat changes undone",
     },
     undoneBefore,
   });

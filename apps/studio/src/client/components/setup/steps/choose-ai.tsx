@@ -518,8 +518,8 @@ function SubscriptionsPage({
       footer={<SetupFooter next="none" onBack={onBack} />}
       subtitle={
         offerInstrument
-          ? `${APP_NAME} will use it for AI. You’ll sign in on their site, and you’ll have the option to add a free ${APP_NAME} account after that.`
-          : `${APP_NAME} will use it for AI. You’ll sign in on their site.`
+          ? `You’ll sign in on their website. You can add a free ${APP_NAME} account afterward.`
+          : "You’ll sign in on their website."
       }
       title="Which subscription do you have?"
     >

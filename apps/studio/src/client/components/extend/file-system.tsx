@@ -2058,7 +2058,7 @@ export function FileSystem({
               label={
                 searchInput.trim()
                   ? noResultsFor(searchInput)
-                  : "Nothing here is that kind."
+                  : "No matching files"
               }
               {...(onAllowFolder ? { onAllowFolder } : {})}
               {...(onOpenPrivacySettings ? { onOpenPrivacySettings } : {})}
@@ -2093,7 +2093,7 @@ export function FileSystem({
                   ? "This folder is empty"
                   : searchInput.trim()
                     ? noResultsFor(searchInput)
-                    : "Nothing here is that kind."
+                    : "No matching files"
               }
             />
           ) : shownView === "icons" ? (

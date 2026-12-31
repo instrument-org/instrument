@@ -24,7 +24,7 @@ export function useShowsNoBookmarksPanel(): boolean {
  * one, a plate with the brand's ribbon on it and two more tucked behind,
  * over the way a page gets onto the bar, in the mark of the star at the
  * address field's end that does it. While another computer's may still be
- * arriving, it says what they wait for instead.
+ * arriving, it shows only what they wait for.
  */
 export function NoBookmarksPanel() {
   const cloudWait = useCloudWaitTitle();
@@ -32,9 +32,6 @@ export function NoBookmarksPanel() {
     return (
       <BookmarkPlates>
         <p className="text-sm font-medium text-foreground/80">{cloudWait}</p>
-        <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground">
-          Your bookmarks show up here when they’re ready.
-        </p>
       </BookmarkPlates>
     );
   }

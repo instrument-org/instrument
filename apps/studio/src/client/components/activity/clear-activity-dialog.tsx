@@ -110,9 +110,8 @@ function ClearActivityContent({
       <div className="flex flex-col gap-2">
         <DialogTitle>{`Clear ${APP_NAME} history`}</DialogTitle>
         <DialogDescription>
-          This clears the record of what you did, but not the websites you
-          visited. To clear those, use Clear Browsing Data. Your chats and files
-          stay as they are.
+          Your chats and files won’t be deleted. To clear websites you visited,
+          use Clear Browsing Data.
         </DialogDescription>
       </div>
 

@@ -74,7 +74,13 @@ export function ClaudeAccountCard() {
         label: account.label,
         line: (off: boolean) => (
           <span className="block truncate">
-            {off ? DISABLED_LINE : describe(account)}
+            {!off ? (
+              describe(account)
+            ) : status.accounts.length === 1 ? (
+              DISABLED_LINE
+            ) : (
+              <>{describe(account)} · Disabled</>
+            )}
           </span>
         ),
         signedIn: account.kind === "signed-in",

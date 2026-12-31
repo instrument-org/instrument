@@ -18,6 +18,9 @@ const claudeAccount = (id: string, email: string, plan = "Max") => ({
   plan,
 });
 
+/** The accounts turned off, by id. */
+const disabled: string[] = [];
+
 /** What each query answers, by its path under `rpcClient`. */
 const ANSWERS: Record<string, unknown> = {
   "workspace.chatgptAccount.live.status": {
@@ -53,7 +56,7 @@ const ANSWERS: Record<string, unknown> = {
       },
     ],
   },
-  "workspace.providerConfig.live.disabled": [],
+  "workspace.providerConfig.live.disabled": disabled,
   "providerConfig.metadata.list": [],
 };
 
@@ -75,6 +78,7 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 afterEach(() => {
+  disabled.length = 0;
   calls.length = 0;
   installWindowStubs();
 });
@@ -106,6 +110,21 @@ describe("plan account cards", () => {
     );
     await expect
       .element(page.getByRole("menuitem", { name: "Add Another Account" }))
+      .toBeVisible();
+  });
+
+  it("keeps a disabled account's address and plan beside another account", async () => {
+    disabled.push("claude-account");
+    const screen = await renderInBrowser(
+      <div className="w-[640px]">
+        <ClaudeAccountCard />
+      </div>,
+    );
+    await expect
+      .element(screen.getByText("sam@example.com · Max · Disabled"))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Enable" }))
       .toBeVisible();
   });
 

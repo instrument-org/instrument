@@ -33,6 +33,10 @@ function userMessage(
         data: SessionMessageDataPart.JobEventDataPart;
         type: "data-jobEvent";
       }
+    | {
+        data: SessionMessageDataPart.TaskEventDataPart;
+        type: "data-taskEvent";
+      }
     | { state: "done"; text: string; type: "text" },
 ): SessionMessage.WithParts {
   const id = StoreId.newMessageId();
@@ -153,6 +157,79 @@ describe("when the chat last ran", () => {
     expect((await lastScheduledRun(chatId, atRest)).over).toBe(
       finishedAt.getTime(),
     );
+  });
+});
+
+describe("when a run that waited for a task was over", () => {
+  const RAN_AT = Date.parse("2026-12-07T13:50:00Z");
+  const FIRST_REPLY = Date.parse("2026-12-07T13:52:00Z");
+  const LAST_REPLY = Date.parse("2026-12-07T14:20:00Z");
+  const task = (stopped: { stoppedBy?: "app" } = {}) => ({
+    data: {
+      events: [
+        {
+          sessionId: StoreId.newSessionId(),
+          status: "done" as const,
+          title: "Read the front pages",
+          ...stopped,
+        },
+      ],
+    },
+    type: "data-taskEvent" as const,
+  });
+
+  it.each([
+    { name: "its task's report", note: task(), over: LAST_REPLY },
+    // The run times that passed while the app was closed were missed.
+    {
+      name: "a note that the app closed on its task",
+      note: task({ stoppedBy: "app" }),
+      over: FIRST_REPLY,
+    },
+    {
+      name: "the person's message",
+      note: { state: "done", text: "Thanks", type: "text" } as const,
+      over: FIRST_REPLY,
+    },
+  ])("goes by the reply after $name only for a report", async (row) => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const run = {
+      data: {
+        by: "schedule",
+        due: RAN_AT,
+        name: "Morning news",
+        timeZone: "America/New_York",
+      },
+      type: "data-scheduledRun",
+    } as const;
+    for (const [part, startedAt, finishedAt] of [
+      [run, RAN_AT, FIRST_REPLY],
+      [row.note, LAST_REPLY - 60_000, LAST_REPLY],
+    ] as const) {
+      const asked = userMessage(sessionId, part);
+      const metadata = { createdAt: new Date(startedAt), sessionId };
+      asked.metadata.createdAt = metadata.createdAt;
+      (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
+      (
+        await ChatWrites.saveMessageWithParts(
+          {
+            id: StoreId.newMessageId(),
+            metadata: {
+              ...metadata,
+              finishedAt: new Date(finishedAt),
+              finishReason: "stop",
+              modelId: "test-model",
+              providerId: "test-provider",
+            },
+            parts: [],
+            role: "assistant",
+          },
+          chatId,
+        )
+      )._unsafeUnwrap();
+    }
+    expect((await lastScheduledRun(chatId, atRest)).over).toBe(row.over);
   });
 });
 

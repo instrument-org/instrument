@@ -6,6 +6,7 @@ import { openAsks } from "../chat/open-asks";
 import {
   closedOnAt,
   isAppClosedNote,
+  isFoundAtLaunchNote,
   isRestartedOn,
   isRestartNote,
   lastBeforeClosing,
@@ -66,7 +67,7 @@ function endWrittenAtLaunch({ metadata }: SessionMessage.WithParts): boolean {
 export interface LastRun {
   /**
    * When the chat last ran, in epoch ms: the end of its latest run's turn, or
-   * its start where it never finished, or a run time it was for or skipped
+   * of the last one a task of that run brought on, or its start where it never finished, or a run time it was for or skipped
    * where that is later. The runs missed are looked for after it, a Run Now
    * included, which names no run time. Absent when no run is recorded.
    */
@@ -133,7 +134,7 @@ async function lastScheduledRunOver(
       continue;
     }
     const run = parts.find((part) => part.type === "data-scheduledRun")?.data;
-    isRun = run !== undefined;
+    isRun = run !== undefined || (isRun && isTaskReport(message));
     if (run) {
       latest = Math.max(
         latest ?? 0,
@@ -144,6 +145,19 @@ async function lastScheduledRunOver(
     }
   }
   return latest;
+}
+
+/**
+ * Whether a note says how a run's task went, which the run was still under
+ * way for. One about the app closing is not: run times passed while it was
+ * closed, before any reply that follows.
+ */
+function isTaskReport(message: SessionMessage.WithParts): boolean {
+  return (
+    message.parts.some(({ type }) => type === "data-taskEvent") &&
+    !isAppClosedNote(message) &&
+    !isFoundAtLaunchNote(message)
+  );
 }
 
 /**

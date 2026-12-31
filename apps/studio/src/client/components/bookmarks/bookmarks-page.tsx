@@ -80,6 +80,7 @@ import {
 import { matchScreen } from "@/shared/window/window-href";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import { joinedRowClassName, type RowJoins } from "@/client/lib/joined-rows";
+import { keptAtom } from "@/client/lib/kept-state";
 import { toast } from "@/client/lib/toast";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import {
@@ -97,11 +98,28 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { DotsThreeVerticalIcon } from "@phosphor-icons/react/DotsThreeVertical";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
-import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { type KeyboardEvent, useRef, useState } from "react";
+import { z } from "zod";
+
+const ClipItemSchema: z.ZodType<ClipItem> = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("bookmark"), title: z.string(), url: z.string() }),
+  z.object({
+    get items() {
+      return z.array(ClipItemSchema);
+    },
+    kind: z.literal("folder"),
+    title: z.string(),
+  }),
+]);
 
 /** What Cut or Copy kept last, for Paste in any window's Bookmarks page. */
-const clipAtom = atom<ClipItem[]>([]);
+const clipAtom = keptAtom<ClipItem[]>(
+  "layout",
+  "bookmarks-clip.v1",
+  [],
+  (value, initial) => z.array(ClipItemSchema).safeParse(value).data ?? initial,
+);
 
 /**
  * The Bookmarks page, a browser's bookmark manager in History's clothes:

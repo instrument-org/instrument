@@ -203,10 +203,12 @@ const BUSY_MS = 2000;
 function open(file: string): DatabaseSync {
   const database = new DatabaseSync(file);
   try {
+    // The wait comes first: setting the journal mode needs the lock too, and
+    // both processes open the file as the app starts.
     database.exec(`
+      PRAGMA busy_timeout = ${BUSY_MS.toString()};
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
-      PRAGMA busy_timeout = ${BUSY_MS.toString()};
       PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     `);

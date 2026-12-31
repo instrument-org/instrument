@@ -18,7 +18,7 @@ A line sets a key or deletes it (`synced-store/synced-record.ts`):
 
 ## The fold
 
-Each key is what its newest record says, across every device's file and every conflict copy a sync engine kept of one (` 2`, `(… conflicted copy …)`, `-<computer>`, `.sync-conflict-…`, the shapes `records/file-names.ts` knows): the newest `at`, ties to the larger device id, then the larger `seq` (`SyncedFold`, `syncedPlace`). A line is folded once however many copies and reads it arrives in, a file is read up to its last whole line, and the fold comes to the same keys whatever order the files and their bytes arrive in. `synced-fold.test.ts` checks that against the records' fake sync engine (`records/fake-sync.ts`).
+Each key is what its newest record says, across every device's file and every conflict copy a sync engine kept of one (` 2`, `(… conflicted copy …)`, `-<computer>`, `[Conflict]`, `.sync-conflict-…`, the shapes `records/file-names.ts` knows): the newest `at`, ties to the larger device id, then the larger `seq` (`SyncedFold`, `syncedPlace`). A line is folded once however many copies and reads it arrives in, a file is read up to its last whole line, and the fold comes to the same keys whatever order the files and their bytes arrive in. `synced-fold.test.ts` checks that against the records' fake sync engine (`records/fake-sync.ts`).
 
 A change made on a device is stamped no earlier than one past the record it replaces, so it shows there even when another device's clock runs ahead. A change that would change nothing writes nothing. A change made before it reached the store (an import from an older file) carries its own `at`, and is not written at all over anything newer.
 

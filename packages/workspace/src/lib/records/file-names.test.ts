@@ -53,6 +53,12 @@ describe("record file names", () => {
       `settings.${DEVICE_A}-Alex's MacBook Pro.jsonl`,
       { copy: "-Alex's MacBook Pro", device: DEVICE_A, kind: "settings" },
     ],
+    ["Google Drive", `${log}[Conflict].jsonl`, logName(1, "[Conflict]")],
+    [
+      "Google Drive, a later copy",
+      `settings.${DEVICE_A}[Conflict 1].jsonl`,
+      { copy: "[Conflict 1]", device: DEVICE_A, kind: "settings" },
+    ],
     [
       "Syncthing",
       `${log}.3.sync-conflict-20261014-120000-ABCD123.jsonl`,

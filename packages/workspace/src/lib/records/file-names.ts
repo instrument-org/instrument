@@ -11,7 +11,8 @@ import { DEVICE_ID_PATTERN, type DeviceId, DeviceIdSchema } from "./device-id";
  *
  * A copy keeps the name and adds to it before `.jsonl`: iCloud Drive ` 2`,
  * or `(1)` on Windows, Dropbox ` (… conflicted copy …)`, OneDrive
- * `-<computer name>`, Syncthing `.sync-conflict-<date>-<time>-<device>`.
+ * `-<computer name>`, Google Drive `[Conflict]` or `(1)`, Syncthing
+ * `.sync-conflict-<date>-<time>-<device>`.
  * Every file has one writer, so a copy holds the same records as its
  * original, or fewer; a fold reads it as another copy of that file.
  */
@@ -59,6 +60,7 @@ export type RecordFileName =
 const COPY_PATTERN = [
   " [0-9]+",
   " ?\\([^)]*\\)",
+  " ?\\[Conflict(?: [0-9]+)?\\]",
   "-[^.]+",
   "\\.sync-conflict-[0-9]{8}-[0-9]{6}-[0-9A-Z]+",
 ]

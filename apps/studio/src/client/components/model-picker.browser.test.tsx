@@ -760,6 +760,35 @@ describe("ModelPicker in a browser", () => {
     expect(page.getByRole("meter").elements()).toHaveLength(1);
   });
 
+  it("names another computer's account in the reply box, and shows each one's usage in the menu", async () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const [home, work] = ["Home", "Work"].map((name) =>
+      connection(`there:${name}`, "claude-account", name)(opus),
+    ) as [AIGatewayModel.Type, AIGatewayModel.Type]; // two in, two out
+    const using = (used: number) => ({
+      readAt: new Date().toISOString(),
+      windows: [{ label: "5-hour", used }],
+    });
+    await openPicker(work, {
+      isOtherComputer: true,
+      models: [home, work],
+      usageThere: new Map([
+        ["there:Home", using(18)],
+        ["there:Work", using(62)],
+      ]),
+    });
+    await expect
+      .element(page.getByRole("combobox", { name: "Model" }))
+      .toHaveTextContent("Claude Opus 5.5 · Work");
+    await userEvent.click(page.getByRole("button", { name: "Account: Work" }));
+    expect(
+      page
+        .getByRole("menuitemcheckbox")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Home18% used this session", "Work62% used this session"]);
+  });
+
   it("shows another computer's usage as it last said, saying when it is an old one and leaving out a limit that has reset", async () => {
     const haiku = connection(
       "there:claude-account",

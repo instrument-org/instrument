@@ -308,11 +308,7 @@ export function ModelPicker({
   const isEmpty =
     !isOtherComputer && !isLoading && !isError && rail.length === 0;
   const account = useChosenAccount(
-    isOtherComputer
-      ? undefined
-      : rail.find(
-          (entry) => entry.id === connectionOf(selectedModel, modelURI),
-        ),
+    rail.find((entry) => entry.id === connectionOf(selectedModel, modelURI)),
   );
   const isListing =
     isLoading || (!models?.length && rail.some((entry) => entry.isLoading));

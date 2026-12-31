@@ -573,6 +573,9 @@ importers:
       dotenv:
         specifier: ^16.6.1
         version: 16.6.1
+      eld:
+        specifier: 2.1.1
+        version: 2.1.1
       electron:
         specifier: 46.0.0-beta.7
         version: 46.0.0-beta.7(supports-color@10.1.0)
@@ -6382,6 +6385,10 @@ packages:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
     engines: {node: '>=0.10.0'}
     hasBin: true
+
+  eld@2.1.1:
+    resolution: {integrity: sha512-+WPgDcsV5rAuZR3BTW3rnnv03YvlP2JoHnFGDMLAp13XrDt7n58TBIL9hTmFs4VBVcozGxG/GC5WQILqRqd1pw==}
+    engines: {node: '>=14.17.0'}
 
   electron-builder-squirrel-windows@26.18.1:
     resolution: {integrity: sha512-EZmCBoO1nJbtzTPTPcbQEqo1IGiu2iGID/qeFTQZsJ1ETPPdXHZSxvu9ie0+XhjjQWbK4JxzYyUtRB/qw+lSVQ==}
@@ -15205,6 +15212,8 @@ snapshots:
   ejs@3.1.10:
     dependencies:
       jake: 10.9.2
+
+  eld@2.1.1: {}
 
   electron-builder-squirrel-windows@26.18.1(dmg-builder@26.18.1)(supports-color@10.1.0):
     dependencies:

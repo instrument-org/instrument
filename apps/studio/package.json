@@ -214,6 +214,7 @@
     "diff-match-patch-es": "2.0.1",
     "dompurify": "^3.4.16",
     "dotenv": "^16.6.1",
+    "eld": "2.1.1",
     "electron": "46.0.0-beta.7",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",

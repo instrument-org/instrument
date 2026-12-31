@@ -3,9 +3,11 @@ import {
   WindowContext,
 } from "@/client/components/window/context";
 import { folderHref } from "@/shared/computer-href";
+import { Toaster } from "@/client/components/ui/toaster";
 import { renderWithProviders } from "@/tests/render";
 import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { withResolvers } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StorageSection } from "./storage-section";
@@ -35,6 +37,7 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 const NOTES = "/Users/sam/Notes";
+const TRASHED = "workspace.storage.workingFiles.events.trashed";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,6 +55,8 @@ beforeEach(() => {
   data.set("workspace.storage.invalidFolders.list", []);
   data.set("workspace.computer.places", { favorites: [], volumes: [] });
   calls.set("utils.showFolderPicker", () => ({ path: NOTES }));
+  // Nothing goes to the Trash from another window.
+  calls.set(TRASHED, () => new Promise(() => undefined));
 });
 
 async function pickNotes() {
@@ -60,6 +65,100 @@ async function pickNotes() {
 }
 
 describe("Working files", () => {
+  const files = (chatId: string, title: string) => ({
+    bytes: 2048,
+    chatId,
+    files: 2,
+    lastMessageAt: 0,
+    path: `/Users/sam/.instrument/work/default/${chatId}`,
+    title,
+  });
+
+  it("drops a chat whose files another window moved to the Trash", async () => {
+    data.set("workspace.storage.workingFiles.list", [
+      files("2026-10-01-roofer", "Roofer quotes"),
+      files("2026-10-02-garden", "Garden plan"),
+    ]);
+    const other = withResolvers<{ chatId: string }>();
+    calls.set(TRASHED, async function* () {
+      yield await other.promise;
+      await new Promise(() => undefined);
+    });
+    renderWithProviders(<StorageSection />);
+    await screen.findByTitle("Roofer quotes");
+
+    other.resolve({ chatId: "2026-10-01-roofer" });
+
+    await waitFor(() => {
+      expect(screen.queryByTitle("Roofer quotes")).toBeNull();
+    });
+    expect(screen.getByTitle("Garden plan")).toBeDefined();
+  });
+
+  it("leaves out a chat whose files went while the folders were being sized", async () => {
+    const sized = withResolvers<unknown>();
+    data.set("workspace.storage.workingFiles.list", sized.promise);
+    const other = withResolvers<{ chatId: string }>();
+    const heard = withResolvers<undefined>();
+    calls.set(TRASHED, async function* () {
+      yield await other.promise;
+      heard.resolve(undefined);
+      await new Promise(() => undefined);
+    });
+    renderWithProviders(<StorageSection />);
+    await screen.findByText("Calculating sizes…");
+
+    other.resolve({ chatId: "2026-10-01-roofer" });
+    await heard.promise;
+    sized.resolve([
+      files("2026-10-01-roofer", "Roofer quotes"),
+      files("2026-10-02-garden", "Garden plan"),
+    ]);
+
+    await screen.findByTitle("Garden plan");
+    expect(screen.queryByTitle("Roofer quotes")).toBeNull();
+  });
+
+  it("counts files already gone as moved, with Undo for the ones it moved", async () => {
+    data.set("workspace.storage.workingFiles.list", [
+      files("2026-10-01-roofer", "Roofer quotes"),
+      files("2026-10-02-garden", "Garden plan"),
+    ]);
+    calls.set("workspace.storage.workingFiles.trash", (input) =>
+      (input as { chatId: string }).chatId === "2026-10-01-roofer"
+        ? { moved: false, putBack: null }
+        : { moved: true, putBack: "trashed-garden" },
+    );
+    const putBack = vi.fn(() => null);
+    calls.set("workspace.storage.workingFiles.putBack", putBack);
+    renderWithProviders(
+      <>
+        <StorageSection />
+        <Toaster />
+      </>,
+    );
+    await screen.findByTitle("Roofer quotes");
+    for (const box of screen.getAllByRole("checkbox", {
+      name: "Select this chat’s working files",
+    })) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: "Move files to Trash" }),
+    );
+
+    expect(
+      await screen.findByText("Moved the working files to the Trash"),
+    ).toBeDefined();
+    expect(screen.queryByTitle("Roofer quotes")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => {
+      expect(putBack.mock.calls).toEqual([
+        [{ chatId: "2026-10-02-garden", putBack: "trashed-garden" }],
+      ]);
+    });
+  });
+
   // Through the screen's own opener, which gives the next row's folder the
   // place of the last one's (`CLICK_PLACES.list`).
   it("opens a pressed row's folder where the page's plain clicks open", async () => {

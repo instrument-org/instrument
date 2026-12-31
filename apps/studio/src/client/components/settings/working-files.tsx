@@ -30,6 +30,7 @@ import {
   useOpenGestures,
   useShowOpenMenu,
 } from "@/client/hooks/use-open-target";
+import { keepListening } from "@/client/lib/keep-listening";
 import { fileRowWords } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
@@ -44,10 +45,33 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type WorkingFiles =
   RPCOutput["workspace"]["storage"]["workingFiles"]["list"][number];
+
+/**
+ * For each read of the list under way, the chats whose files have gone to the
+ * Trash since it began, which its answer may still have.
+ */
+const goneDuringReads = new Set<Set<ChatId>>();
+
+const listOptions =
+  rpcClient.workspace.storage.workingFiles.list.queryOptions();
+
+/** Sizes every work folder, leaving out a chat whose files went to the Trash meanwhile. */
+async function readList(
+  context: Parameters<typeof listOptions.queryFn>[0],
+): Promise<WorkingFiles[]> {
+  const gone = new Set<ChatId>();
+  goneDuringReads.add(gone);
+  try {
+    const list = await listOptions.queryFn(context);
+    return list.filter((each) => !gone.has(each.chatId));
+  } finally {
+    goneDuringReads.delete(gone);
+  }
+}
 
 /** The biggest work folders shown before Show all. */
 const FIRST_SHOWN = 8;
@@ -67,14 +91,33 @@ const FIRST_SHOWN = 8;
  */
 export function WorkingFilesSection() {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useQuery(
-    rpcClient.workspace.storage.workingFiles.list.queryOptions(),
-  );
+  const { data, isLoading } = useQuery({
+    ...listOptions,
+    queryFn: readList,
+  });
   const [showsAll, setShowsAll] = useState(false);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [isMoving, setIsMoving] = useState(false);
   const now = useMinuteClock().getTime();
+  // What any window moves to the Trash leaves the list as it goes.
+  useEffect(() => {
+    const controller = new AbortController();
+    void keepListening({
+      onEach: ({ chatId }: { chatId: ChatId }) => {
+        leaveOut(queryClient, new Set([chatId]));
+      },
+      signal: controller.signal,
+      start: (signal) =>
+        rpcClient.workspace.storage.workingFiles.events.trashed.call(
+          undefined,
+          { signal },
+        ),
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [queryClient]);
 
   const all = data ?? [];
   const words = query.trim().toLocaleLowerCase();
@@ -332,16 +375,36 @@ function filesLine(row: WorkingFiles, now: number) {
   return `${files} · Last message ${dayOfYear(row.lastMessageAt, now)}`;
 }
 
+/** Takes chats whose files went to the Trash out of the list, and out of what a read under way answers, without sizing every folder again. */
+function leaveOut(queryClient: QueryClient, gone: ReadonlySet<ChatId>) {
+  for (const during of goneDuringReads) {
+    for (const chatId of gone) {
+      during.add(chatId);
+    }
+  }
+  queryClient.setQueryData(
+    listOptions.queryKey,
+    (list: WorkingFiles[] | undefined) =>
+      list?.filter((each) => !gone.has(each.chatId)),
+  );
+}
+
 /**
  * Moves each chat's work folder to the Trash in turn, takes the ones that
- * went out of the list, and offers Undo for them in one toast. A chat that
+ * went out of the list, and offers Undo for them in one toast. One whose
+ * files were gone already counts as moved, with nothing to undo. A chat that
  * is working is refused and says so.
  */
 async function moveToTrash(
   queryClient: QueryClient,
   chats: readonly WorkingFiles[],
 ) {
-  const moved: { chatId: ChatId; putBack: null | string; title: string }[] = [];
+  const moved: {
+    chatId: ChatId;
+    putBack: null | string;
+    title: string;
+    wasGone: boolean;
+  }[] = [];
   const stuck: { title: string }[] = [];
   let failure: unknown;
   let areAllWorking = true;
@@ -354,6 +417,7 @@ async function moveToTrash(
         chatId: each.chatId,
         putBack: answer.putBack,
         title: each.title,
+        wasGone: !answer.moved,
       });
     } catch (error) {
       failure = error;
@@ -362,12 +426,7 @@ async function moveToTrash(
       stuck.push(each);
     }
   }
-  const gone = new Set<string>(moved.map((each) => each.chatId));
-  queryClient.setQueryData(
-    rpcClient.workspace.storage.workingFiles.list.queryKey(),
-    (list: WorkingFiles[] | undefined) =>
-      list?.filter((each) => !gone.has(each.chatId)),
-  );
+  leaveOut(queryClient, new Set(moved.map((each) => each.chatId)));
   const trash = osConventions().trash;
   if (failure !== undefined) {
     toast.error(`Couldn’t move the working files to the ${trash}`, {
@@ -385,12 +444,13 @@ async function moveToTrash(
   if (!first) {
     return;
   }
-  const backs = moved.flatMap((each) =>
+  const movedHere = moved.filter((each) => !each.wasGone);
+  const backs = movedHere.flatMap((each) =>
     each.putBack === null ? [] : [{ ...each, putBack: each.putBack }],
   );
   toastWithUndo(
     `Moved the working files to the ${trash}`,
-    backs.length === moved.length
+    backs.length > 0 && backs.length === movedHere.length
       ? {
           journalIds: backs.map((each) => each.putBack),
           undo: () => {

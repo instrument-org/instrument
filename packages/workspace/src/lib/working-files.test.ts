@@ -7,6 +7,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
+import { publisher } from "../rpc/publisher";
 import { ChatWrites } from "./chat-writes";
 import { workDir, workFoldersRoot } from "./work-dir";
 import { setWatcherWorkerFactory, watch } from "./watcher-worker/client";
@@ -233,6 +234,75 @@ describe("trashWorkingFiles", () => {
       "draft.md",
     ]);
     expect(fs.readFileSync(versions, "utf8")).toBe("earlier");
+  });
+
+  it.each([
+    ["nothing", {}],
+    ["only the versions the chat kept", { "Versions/menu.md": "earlier" }],
+  ])(
+    "has nothing to move where an earlier move left %s, and says each move once",
+    async (_left, versions) => {
+      const trash = undoableTrash();
+      const chatId = await chatWith("Twice", { ...versions, "draft.md": "x" });
+      const window = new AbortController();
+      const heard = publisher.subscribe("workingFiles.trashed", {
+        signal: window.signal,
+      });
+      const move = () => trashWorkingFiles({ chatId, trash, workspace });
+
+      const first = (await move())._unsafeUnwrap();
+      const second = (await move())._unsafeUnwrap();
+
+      expect(first).toEqual({ moved: true, putBack: expect.any(String) });
+      expect(second).toEqual({ moved: false, putBack: null });
+      expect((await heard.next()).value).toEqual({ chatId });
+      const more = heard.next();
+      window.abort();
+      await expect(more).rejects.toThrow();
+      // What the first move took still comes back.
+      await putBackWorkingFiles({
+        chatId,
+        putBack: first.putBack ?? "",
+        trash,
+        workspace,
+      });
+      expect(await listedIds(trash)).toContain(chatId);
+    },
+  );
+
+  it("answers a second move asked for while the first is under way with how that one went", async () => {
+    const chatId = await chatWith("Two windows", {
+      "draft.md": "x",
+      "node_modules/pkg/index.js": "x",
+    });
+    const trash = undoableTrash();
+    const refused: WorkspaceTrash = {
+      ...trash,
+      move: () => Promise.reject(new Error("The file is in use.")),
+    };
+    const both = async (trashIs: WorkspaceTrash) => {
+      const move = () =>
+        trashWorkingFiles({ chatId, trash: trashIs, workspace });
+      const first = move();
+      // The folder is set aside by then, with its packages still being deleted.
+      await vi.waitFor(() => {
+        expect(fs.existsSync(workDir(chatId))).toBe(false);
+      });
+      return await Promise.all([first, move()]);
+    };
+
+    const failed = await both(refused);
+    expect(failed.map((each) => each._unsafeUnwrapErr().message)).toEqual([
+      "The file is in use.",
+      "The file is in use.",
+    ]);
+    expect(await listedIds(trash)).toContain(chatId);
+
+    const worked = await both(trash);
+    expect(worked.map((each) => each._unsafeUnwrap())).toEqual([
+      { moved: true, putBack: expect.any(String) },
+      { moved: false, putBack: null },
+    ]);
   });
 
   // Only Windows refuses to move a folder with a watched one in it.

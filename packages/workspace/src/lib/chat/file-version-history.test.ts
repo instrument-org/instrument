@@ -294,6 +294,39 @@ describe("undoReplyFiles", () => {
     expect(await fs.readFile(file, "utf8")).toBe("before");
   });
 
+  it("goes back to what the person saved in a file handed over from the work folder", async () => {
+    const chatId = "c" as never;
+    const sessionId = "s-chat" as never;
+    const page = path.join(dir, "work", "page.html");
+    const scratch = path.join(dir, "work", "scratch.txt");
+    turn("s-chat", "m1", [[[await kept(page, "first", "ask-1")]]], "ask-1");
+    await fs.writeFile(page, "first, and the person's line");
+    await fs.writeFile(scratch, "the agent's own");
+
+    beginTurnFileVersions(sessionId, keptReader(chatId));
+    for (const file of [page, scratch]) {
+      await keepOriginal({
+        bytes: await fs.readFile(file),
+        chatId,
+        hostPath: file,
+        isNew: false,
+        sessionId,
+      });
+    }
+    const { files } = takeOriginals(sessionId);
+    expect(files.map((file) => file.path)).toEqual(["page.html"]);
+    turn(
+      "s-chat",
+      "m2",
+      [[files as never, "original"], [[await kept(page, "second", "ask-2")]]],
+      "ask-2",
+    );
+    await undoReplyFiles({ chatId, messageId: "m2" as never });
+    expect(await fs.readFile(page, "utf8")).toBe(
+      "first, and the person's line",
+    );
+  });
+
   it("undoes a task's reply from the task's own records", async () => {
     const file = path.join(dir, "report.md");
     turn("s-chat", "m1", [[[await kept(file, "first")]]]);

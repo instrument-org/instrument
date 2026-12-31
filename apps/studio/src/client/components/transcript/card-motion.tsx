@@ -47,6 +47,9 @@ export function OpenedUnder({ children }: { children: ReactNode }) {
   );
 }
 
+/** Marks an element fading out where it stood, which its row does not count as in it. */
+export const GOING = "data-going";
+
 /**
  * An element leaving under `AnimatePresence`, taken out of the layout in the
  * frame it starts to go and pinned where it stood, so what comes in takes its
@@ -62,6 +65,7 @@ export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
       return;
     }
     const { offsetLeft, offsetTop, offsetWidth } = element;
+    element.setAttribute(GOING, "");
     Object.assign(element.style, {
       left: `${String(offsetLeft)}px`,
       margin: "0",
@@ -71,6 +75,7 @@ export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
       width: `${String(offsetWidth)}px`,
     });
     return () => {
+      element.removeAttribute(GOING);
       Object.assign(element.style, {
         left: "",
         margin: "",

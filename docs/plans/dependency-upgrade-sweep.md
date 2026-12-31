@@ -1,6 +1,6 @@
 # Dependency sweep: what upstream has fixed for us
 
-Status: open. A running list: four passes landed, and since then Electron moved to 46.0.0-beta.7 (`2ec91d9e5f`) and TypeScript to 7.1 (`36deb3de25`). The sandbox-reachable `brace-expansion` hang is closed, since just-bash 3.6.4 no longer depends on it. Still open: `mdast-util-to-hast` 13.2.0, which draws replies and is fixed in 13.2.1, and what [the fourth pass](#the-fourth-pass) held: execa 10, pnpm 12, ai-sdk-ollama 4.7, and the majors that are projects. The next pass goes with stable Electron 46. Patch releases move every version here, so re-check one before acting on it.
+Status: open. A running list: four passes landed, then [a security pass](#the-security-pass) of its own. The sandbox-reachable `brace-expansion` hang is closed, since just-bash 3.6.4 no longer depends on it. Still open: what [the fourth pass](#the-fourth-pass) held (execa 10, pnpm 12, ai-sdk-ollama 4.7, and the majors that are projects) and what the security pass left. The next pass goes with stable Electron 46. Patch releases move every version here, so re-check one before acting on it.
 
 This is a read of the dependency tree against what we have actually been churning on: the auto-updater, the Windows launch path, the file watcher, the agent browser, the bash sandbox, and the chat transcript. It ranks by "does upstream already fix a bug we paid for", not by how far behind a version number is.
 
@@ -239,6 +239,30 @@ Held, and why:
 
 Audit noise: about half of `pnpm audit --prod`'s critical and high entries come through Svelte, Vue and Solid, which pnpm installs as better-auth's optional peers and nothing imports; a `peerDependencyRules` entry would clear them. The undici and ws advisories fixed above were not in the audit database when it ran, so a clean audit says less than it looks.
 
+## The security pass
+
+`pnpm audit` reads one lockfile. What it listed was nearly all build tools and code nothing imports, and what mattered was in the two places it does not look: the programs vendored by `apps/studio/scripts/download-*.ts`, and the Python locks of the bundled skills (`registry/skills/*/uv.lock`, which the OSV API answers for). Check all three.
+
+Landed:
+
+1. pyarrow 26.0.1 in the spreadsheet skill. 25 carried the Brotli decoder with CVE-2026-111497, an exploited out-of-bounds write, and the skill opens Parquet files people send.
+2. 7-Zip 26.07, whose notes say it fixes vulnerabilities and name none.
+3. pnpm 11.29.2, which refuses Node.js releases signed with a stolen release key and updates the `tar` and `minimatch` inside it.
+4. `mdast-util-to-hast` 13.2.2 and `parse5` 8.1.1, which read replies and pages; `js-yaml` 4.3.3, which reads the update feed; and the flagged packages under the build tools that had a fix in range.
+
+Checked and not affected:
+
+- **Electron and Brotli.** Electron's `process.versions.brotli` says 1.2.0, a vulnerable version, but Chromium's copy is a later commit holding the fix. `strings` on the Electron Framework finds `FORMAT_BLOCK_SWITCH`, the error the fix added.
+- **uv 0.12.4 on Windows** predates the wheel path traversal (0.12.7 to 0.12.18).
+- **better-auth**'s advisory is in the phone-number plugin, and the app uses only its client.
+
+Left:
+
+- `tar` 8, the fix for most of what the audit still lists. It comes through node-gyp, which asks for 7, and only unpacks what a build downloads.
+- ffmpeg 9.0.3, with out-of-bounds fixes in swscale and no CVE. It needs a new ffmpeg-build release.
+- uv 0.13.4 or later. 0.12.4's own certificate list still has the compromised emSign root. On macOS and Windows the shell hands uv the computer's certificates (`withSystemCertificates`), but on Linux it uses its own. From 0.13 uv prefers native Python on Windows on ARM, so packages with no build for it may stop installing there: try it on that host first.
+- `pnpm audit --fix=update` is not worth using: it moved `domutils` down to 3.0.1 to leave a vulnerable range, and rewrote ranges that had nothing to do with an advisory.
+
 ## What is left
 
 1. ~~**electron**~~: done, as 44 with the Node pins moved together.
@@ -246,7 +270,7 @@ Audit noise: about half of `pnpm audit --prod`'s critical and high entries come 
 3. ~~**The sandbox-reachable `brace-expansion` DoS**~~: closed, since just-bash 3.6.4 no longer depends on it.
 4. **execa 10**: an API migration wearing a version bump, worth its own review. just-bash (3.6) and dugite (3.3) are done.
 5. Everything in "decide rather than drift" gets a plan doc, not a commit.
-6. **`mdast-util-to-hast` 13.2.0**, which draws replies through react-markdown, is fixed in 13.2.1.
+6. ~~**`mdast-util-to-hast` 13.2.0**~~: done, as 13.2.2.
 7. **One set of tool versions across the three repos.** `oxfmt` and `knip` differ between this repo, skills and internal, so `check:format` can disagree about the same file depending on which repo ran it.
 8. **A removal trigger for each patch.** [just-bash-upstream.md](../architecture/just-bash-upstream.md) names one for every just-bash patch; the others in `patches/` have none, `@extend-ai/react-docx`'s (an option that turns off its undo keys) among them.
 

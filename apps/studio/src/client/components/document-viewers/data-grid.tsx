@@ -516,9 +516,21 @@ export function DataGrid({
     });
   };
 
+  /** The cell `step` along from one, reading each row on into the next. */
+  const cellAcross = (from: CellPosition, step: number): CellPosition => {
+    const width = visibleColumns.length;
+    const last = Math.max(width * visibleRows.length - 1, 0);
+    const at = Math.min(
+      Math.max(from.row * width + from.column + step, 0),
+      last,
+    );
+    return { column: at % width, row: Math.floor(at / width) };
+  };
+
   /**
    * Writes the open cell back if it changed, then steps the selection the way
    * the key that closed it asks: Enter down, Tab across, shifted the other way.
+   * Tab goes on from a row's last cell to the next row's first.
    */
   const commitEdit = (move?: { column: number; row: number }) => {
     if (!editing || !edit) {
@@ -540,16 +552,17 @@ export function DataGrid({
       }
     }
     if (move) {
-      const target = {
-        column: Math.min(
-          Math.max(column + move.column, 0),
-          visibleColumns.length - 1,
-        ),
-        row: Math.min(
-          Math.max(Math.max(row, 0) + move.row, 0),
-          visibleRows.length - 1,
-        ),
-      };
+      const from = { column, row: Math.max(row, 0) };
+      const target =
+        move.column === 0
+          ? {
+              column,
+              row: Math.min(
+                Math.max(from.row + move.row, 0),
+                visibleRows.length - 1,
+              ),
+            }
+          : cellAcross(from, move.column);
       extendTo(target, false);
       scrollToCell(target);
     }
@@ -643,13 +656,7 @@ export function DataGrid({
     }
     if (event.key === "Tab") {
       event.preventDefault();
-      const target = {
-        column: Math.min(
-          Math.max(at.column + (event.shiftKey ? -1 : 1), 0),
-          visibleColumns.length - 1,
-        ),
-        row: at.row,
-      };
+      const target = cellAcross(at, event.shiftKey ? -1 : 1);
       extendTo(target, false);
       scrollToCell(target);
       return true;

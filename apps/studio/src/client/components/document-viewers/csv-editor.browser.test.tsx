@@ -180,3 +180,14 @@ it("types in the cell opened from the menu", async () => {
   await flushFileWrites(PATH);
   expect(disk.text).toBe(PRICES.replace("price", "price each"));
 });
+
+it("goes on from a row's last cell to the next row's first on Tab, and back", async () => {
+  await open();
+  await userEvent.click(price("Apples"));
+  // The first Tab closes an open cell, and the last leaves a selected one.
+  await userEvent.keyboard("41{Tab}Pears{Tab}5{Tab}{Shift>}{Tab}{/Shift}");
+  expect(selected()).toEqual(["5"]);
+  await expect
+    .poll(() => disk.text)
+    .toBe("item,price\nApples,41\nPears,5\nCherries,3\nDates,4\n");
+});

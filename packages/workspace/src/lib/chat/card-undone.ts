@@ -42,9 +42,6 @@ export async function markCardUndone(
         }
         return part;
       }
-      if (part.type === "data-settingChanges" && !part.data.undone) {
-        return { ...part, data: { ...part.data, undone: mark } };
-      }
       if (part.type === "data-bookmarkChanges" && !part.data.undone) {
         return { ...part, data: { ...part.data, undone: mark } };
       }
@@ -52,6 +49,52 @@ export async function markCardUndone(
         return { ...part, data: { ...part.data, undone: mark } };
       }
       return part;
+    },
+  );
+  if (written.isErr()) {
+    throw written.error;
+  }
+}
+
+/**
+ * Writes onto a settings card what its Undo put back and which settings it
+ * left as the turn set them, whose Undo the card still has: a later one that
+ * puts more back is written over the first.
+ */
+export async function markSettingsUndone(
+  card: ChangesCard,
+  {
+    left,
+    skipped,
+    undone,
+  }: { left: string[]; skipped: number; undone: number },
+): Promise<void> {
+  if (undone === 0) {
+    return;
+  }
+  const at = new Date().toISOString();
+  const written = await ChatWrites.updatePart(
+    card,
+    (part): SessionMessagePart.Type => {
+      if (part.type !== "data-settingChanges") {
+        return part;
+      }
+      const before = part.data.undone;
+      if (before && !before.left) {
+        return part;
+      }
+      return {
+        ...part,
+        data: {
+          ...part.data,
+          undone: {
+            at,
+            ...(left.length > 0 && { left }),
+            // Undone again, the card's Undo was only for what the last one left.
+            skipped: before ? before.skipped - undone : skipped,
+          },
+        },
+      };
     },
   );
   if (written.isErr()) {

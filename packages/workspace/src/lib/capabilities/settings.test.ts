@@ -4,8 +4,10 @@ import { type AppSetting, type AppSettings } from "../app-settings";
 import {
   beginSettingChangeTracking,
   consumeSettingChanges,
+  type SettingChange,
   undoSettingChanges,
 } from "../setting-changes";
+import { undoneSettingsModelNote } from "../../model-text/notes/undone-changes-model-text";
 import { beginTurn, withTurnContext } from "../turn-context";
 import { type PreferenceReads } from "../settings/preference-reads";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -160,6 +162,7 @@ describe("instrument settings", () => {
   it("undoes what still stands and skips what changed since", async () => {
     const changes = await turn(() => set("theme", "dark"));
     expect(await undoSettingChanges(preferences, changes)).toEqual({
+      left: [],
       skipped: 0,
       undone: 1,
       undoneChanges: changes,
@@ -167,10 +170,39 @@ describe("instrument settings", () => {
     expect(theme).toBe("system");
     theme = "light";
     expect(await undoSettingChanges(preferences, changes)).toEqual({
+      left: [],
       skipped: 1,
       undone: 0,
       undoneChanges: [],
     });
     expect(theme).toBe("light");
+  });
+
+  it("names what it leaves as the turn set it", async () => {
+    const [change] = await turn(() => set("theme", "dark"));
+    if (change === undefined) {
+      throw new Error("nothing changed");
+    }
+    const kept: SettingChange = {
+      after: { label: "On", value: "on" },
+      before: { label: "Off", value: "off" },
+      id: "keep-history",
+      title: "Keep a history",
+      undoable: false,
+    };
+    const changes = [change, kept];
+    const { left, skipped } = await undoSettingChanges(preferences, changes);
+    expect({ left, skipped }).toEqual({ left: ["keep-history"], skipped: 1 });
+    expect(
+      undoneSettingsModelNote({
+        changes,
+        undone: { at: new Date().toISOString(), left, skipped },
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user clicked Undo on your earlier settings changes: Theme is system again. Undo couldn't take back the rest: Keep a history stayed On. Do not redo them unless asked.
+      </instrument-system-note>"
+    `);
   });
 });

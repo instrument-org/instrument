@@ -136,12 +136,16 @@ export async function settingValues(
 /**
  * Sets each setting back to what it held before, skipping one that no longer
  * holds what the change set: the person has changed it since, and theirs
- * stands. Answers how many went back.
+ * stands. Answers how many went back, and which still hold what the change
+ * set: one whose value from before can't be set again, or that didn't take
+ * it, as displays the person didn't keep.
  */
 export async function undoSettingChanges(
   preferences: Pick<PreferenceReads, "appSettings">,
   changes: readonly SettingChange[],
 ): Promise<{
+  /** The ids of the settings still as the change set them. */
+  left: string[];
   skipped: number;
   undone: number;
   /** The changes taken back, each now at its value from before. */
@@ -168,7 +172,11 @@ export async function undoSettingChanges(
       // captured: the error names the computer's microphones.
     }
   }
+  const back = new Set(undoneChanges.map(({ id }) => id));
   return {
+    left: changes.flatMap(({ after, id }) =>
+      now.get(id) === after.value && !back.has(id) ? [id] : [],
+    ),
     skipped: changes.length - undoneChanges.length,
     undone: undoneChanges.length,
     undoneChanges,

@@ -16,28 +16,43 @@ export const SHOWN_ROWS = 5;
  * A card's Undo: whether it is undone (here, or already, on this device or
  * another), whether one is running, and the click. `said` is the toast after
  * it: `title`, over `kept` where what changed since was left as it is, or
- * `none` where nothing went back.
+ * `none` where nothing went back. `left` is what an Undo couldn't take back,
+ * by id: the card then shows which rows went back, with no toast, and
+ * another Undo is handed them to try again.
  */
 export function useChangeCardUndo({
   call,
+  leftBefore = [],
   said,
   undoneBefore,
 }: {
-  call: () => Promise<{ skipped: number; undone: number }>;
+  call: (left?: readonly string[]) => Promise<{
+    left?: readonly string[];
+    skipped: number;
+    undone: number;
+  }>;
+  leftBefore?: readonly string[];
   said: { kept: string; none?: string; title: string };
   undoneBefore: boolean;
 }) {
   const [undoing, setUndoing] = useState(false);
   const [undoneHere, setUndone] = useState(false);
+  const [leftHere, setLeft] = useState<readonly string[]>();
+  const undone = undoneBefore || undoneHere;
+  const left = leftHere ?? leftBefore;
   const undo = () => {
     setUndoing(true);
-    return call()
-      .then(({ skipped, undone: count }) => {
+    return call(undone ? left : undefined)
+      .then(({ left: stayed = [], skipped, undone: count }) => {
         if (count === 0) {
           toast.info(said.none ?? "There was nothing left to undo");
           return;
         }
         setUndone(true);
+        setLeft(stayed);
+        if (stayed.length > 0) {
+          return;
+        }
         toast.success(said.title, {
           description: skipped === 0 ? undefined : said.kept,
         });
@@ -49,7 +64,7 @@ export function useChangeCardUndo({
         setUndoing(false);
       });
   };
-  return { undo, undone: undoneBefore || undoneHere, undoing };
+  return { left, undo, undone, undoing };
 }
 
 /** A card's right edge: Undo while its changes can be taken back, or that they were. */

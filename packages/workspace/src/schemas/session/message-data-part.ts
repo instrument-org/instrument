@@ -1006,7 +1006,10 @@ export namespace SessionMessageDataPart {
     /** The computer they were set on, the only one that can undo those the workspace's computers don't share. */
     device: DeviceIdSchema.optional(),
     /** Set once the person took the changes back with the card's Undo. */
-    undone: CardUndoneSchema.optional(),
+    undone: CardUndoneSchema.extend({
+      /** The settings, by id, Undo left as the turn set them: some of what `skipped` counts, the rest being what the person had changed since. */
+      left: z.array(z.string()).optional(),
+    }).optional(),
   });
 
   export type SettingChangesDataPart = z.output<

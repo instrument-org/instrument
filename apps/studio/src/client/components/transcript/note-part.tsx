@@ -112,7 +112,10 @@ export function renderDataPart(
           device={part.data.device}
           key={part.metadata.id}
           {...(card && { card })}
-          {...(part.data.undone && { undone: true })}
+          {...(part.data.undone && {
+            left: part.data.undone.left,
+            undone: true,
+          })}
         />
       );
     }

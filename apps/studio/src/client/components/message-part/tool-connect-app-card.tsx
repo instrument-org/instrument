@@ -425,7 +425,7 @@ export function ConnectAppCard({
         key={rowKey(row)}
         label={labelOf(row)}
         line={
-          row.plan !== undefined ? (
+          row.plan !== undefined && status !== "removed" ? (
             plan.line(status, row.name)
           ) : status === "connected" || status === "stale" ? (
             connectedLine(row)
@@ -1018,7 +1018,7 @@ function useGrokPlanRow(enabled: boolean) {
   const signIn = useOptionalPlanSignIns()?.grok;
   const isBusy = signIn !== undefined && signIn.phase !== "idle";
   return {
-    line: (status: RowStatus, name: string): ReactNode => {
+    line: (status: Exclude<RowStatus, "removed">, name: string): ReactNode => {
       switch (status) {
         case "connected": {
           return "Grok subscription connected";
@@ -1032,7 +1032,6 @@ function useGrokPlanRow(enabled: boolean) {
         case "failed":
         case "open":
         case "refused":
-        case "removed":
         case "stale": {
           if (grokPlan.disabled !== undefined) {
             return GROK_ACCOUNT_DISABLED;

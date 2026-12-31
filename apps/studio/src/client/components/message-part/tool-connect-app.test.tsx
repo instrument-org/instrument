@@ -2070,6 +2070,39 @@ describe("X's row asking for the Grok plan", () => {
     ).toBeTruthy();
   });
 
+  it("says X was removed while another app is left to answer", async () => {
+    mocks.apps.mockResolvedValue(google({}));
+    renderCard(undefined, {
+      apps: [
+        {
+          kind: "web",
+          name: "X",
+          plan: "grok",
+          site: "https://x.com",
+          slug: "x",
+          state: "asked",
+          url: "https://x.com",
+        },
+        { kind: "sign-in", name: "Gmail", slug: "gmail", state: "asked" },
+      ],
+    });
+
+    await screen.findByRole("button", { name: "Skip the rest" });
+    expect(reads()).toMatchInlineSnapshot(`
+      [
+        "Connect X and Gmail",
+        "So I can read your mail.",
+        "X",
+        "This app was removed.",
+        "Gmail",
+        "[Skip]",
+        "[Sign in]",
+        "[]",
+        "[Skip the rest]",
+      ]
+    `);
+  });
+
   it("counts no Grok account disabled in Settings, and enables it from the row", async () => {
     mocks.apps.mockResolvedValue(x("needs-sign-in"));
     mocks.grok.mockResolvedValue({

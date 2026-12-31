@@ -3,8 +3,6 @@ import {
   closeOtherTabs,
   closeTab,
   emptyTabsModel,
-  insertTab,
-  removeTab,
   reopenClosed,
   selectTab,
   setTabPathname,
@@ -36,22 +34,6 @@ const APP_TAB_OPS = {
   closeOtherTabs,
   closeTab,
   groupCameBack: withGroupCameBack,
-  /** A tab arrived from another window, its keyboard and scrolling put back. */
-  hasArrived: (model: TabsModel, { id }: { id: TabId }): TabsModel =>
-    model.tabs.some((tab) => tab.id === id && tab.arrivingView !== undefined)
-      ? {
-          ...model,
-          tabs: model.tabs.map((tab) => {
-            if (tab.id !== id) {
-              return tab;
-            }
-            const { arrivingView: _done, ...rest } = tab;
-            return rest;
-          }),
-        }
-      : model,
-  insertTab,
-  removeTab,
   /** A closed entry back, by its id; the newest with none named. */
   reopenClosed: (
     model: TabsModel,

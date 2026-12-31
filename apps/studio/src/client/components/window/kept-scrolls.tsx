@@ -3,11 +3,10 @@ import { keptByTab } from "@/client/lib/kept-by-tab";
 import { type TabRouter } from "@/client/lib/tab-router";
 import {
   RESTORE_LIMIT_MS,
-  RESTORE_LONGEST_MS,
-  restoreTabView,
+  restoreTabScrolls,
+  type TabScrolls,
   scrollsOf,
 } from "@/client/lib/tab-view-state";
-import { type TabView } from "@/shared/tabs";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { ScreenVisitContext } from "./screen-visit";
@@ -17,7 +16,7 @@ import { ScreenVisitContext } from "./screen-visit";
  * what address, for each of the tab's visits.
  */
 const scrollsByTab =
-  keptByTab<Map<string, { href: string; scrolls: TabView["scrolls"] }>>();
+  keptByTab<Map<string, { href: string; scrolls: TabScrolls }>>();
 
 /** What a person does that takes the scrolling over from a screen putting it back. */
 const TAKEOVER_EVENTS = ["keydown", "pointerdown", "wheel"] as const;
@@ -121,14 +120,9 @@ export function KeptScrolls({
       laidOut = new ResizeObserver(() => {
         laidOut?.disconnect();
         if (isRestoring) {
-          stopRestoring = restoreTabView(
-            root,
-            { focus: null, scrolls: kept.scrolls },
-            () => {
-              isRestoring = false;
-            },
-            { longestMs: RESTORE_LONGEST_MS },
-          );
+          stopRestoring = restoreTabScrolls(root, kept.scrolls, () => {
+            isRestoring = false;
+          });
         }
       });
       laidOut.observe(root.parentElement ?? root);
@@ -156,7 +150,7 @@ export function KeptScrolls({
       const scrolls = isKeptNow.current ? scrollsOf(root, offsets) : [];
       const visits =
         scrollsByTab.get(tabId) ??
-        new Map<string, { href: string; scrolls: TabView["scrolls"] }>();
+        new Map<string, { href: string; scrolls: TabScrolls }>();
       if (scrolls.length > 0) {
         visits.set(visitId, { href: hrefNow.current, scrolls });
       } else {

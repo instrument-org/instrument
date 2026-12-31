@@ -1469,28 +1469,6 @@ export function mergeAllWindows() {
 }
 
 /**
- * Hands a tab, history and all, to a window that is open, which puts it at a
- * place along its strip. Says whether it could: a page not listening yet could
- * not take it, and the tab would be lost.
- */
-export function sendTabToWindow(tab: Tab, id: string, index?: number) {
-  const target = openWindows.get(id);
-  if (
-    !target ||
-    target.isDestroyed() ||
-    !listening.has(target.webContents.id)
-  ) {
-    return false;
-  }
-  commandWindow(target, {
-    ...(index === undefined ? {} : { index }),
-    tab,
-    type: "receiveTab",
-  });
-  return true;
-}
-
-/**
  * Hands a tab group's tab, by its strip key, to a window, which takes it into
  * one of its groups where it landed. Says whether it could: a page not
  * listening yet could not take it. A spare window whose page is up takes it

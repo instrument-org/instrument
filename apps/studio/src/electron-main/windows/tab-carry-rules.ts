@@ -21,8 +21,6 @@ export interface Bounds extends Point {
  */
 export type CarryPhase<W> =
   | {
-      /** Where the tab stands in the strip, as the window showing it says. */
-      landsAt?: number;
       /** Where a tab group's tab lands in the window, as that window says: none over anywhere that takes none. */
       landsOn?: HeldLanding;
       kind: "docked";
@@ -147,45 +145,4 @@ export function boundsAtRelease(
       workArea.y + workArea.height - height,
     ),
   };
-}
-
-/**
- * What leaves when the tab is let go. The tab, by default: it opens in the spare
- * window and the window it came from stays as it is, along with every page in it.
- * The window that held the press leaves instead where the tab has a page someone
- * has used, since that page cannot change renderers and keep what it holds: the
- * spare window takes the other tabs in its place. A window that cannot be placed,
- * or stands full screen, stays. A window's only tab has its window to itself.
- */
-export function whatGoes({
-  canPlace,
-  isFullScreen,
-  isOnlyTab,
-  isTabPageUsed,
-}: {
-  canPlace: boolean;
-  isFullScreen: boolean;
-  isOnlyTab: boolean;
-  isTabPageUsed: boolean;
-}): "tab" | "window" {
-  if (isOnlyTab) {
-    return "window";
-  }
-  return canPlace && !isFullScreen && isTabPageUsed ? "window" : "tab";
-}
-
-/**
- * Who reopens when a tab is let go over another window's strip. The tab goes to
- * that window, which stays as it is, unless the tab has a used page: then the
- * pressed window stays and takes on that window's tabs. With used pages on both
- * sides the tab in hand wins.
- */
-export function landsBy({
-  goes,
-  isTabPageUsed,
-}: {
-  goes: "tab" | "window";
-  isTabPageUsed: boolean;
-}): "joining" | "takingStrip" {
-  return goes === "tab" || !isTabPageUsed ? "joining" : "takingStrip";
 }

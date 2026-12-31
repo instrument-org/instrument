@@ -743,7 +743,7 @@ function useCarrier() {
             showTabCarryView({ kind: "row" });
             return { kind: "none" as const };
           });
-        settleTabMove(held.key, end);
+        settleTabMove(end);
         if (end.kind === "none") {
           putBack();
         }
@@ -940,10 +940,7 @@ function useCarrier() {
               isOffRow: true,
               isOnlyTab: false,
               moving: {
-                hostedPages: [],
-                isGroupTab: true,
                 link: held,
-                neighborPages: [],
                 pages: [],
                 tab: {
                   id: held.kind === "link" ? held.id : held.folder,

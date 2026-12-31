@@ -39,7 +39,6 @@ import {
   moveTabNow,
   noteTabCarry as noteCarry,
   placeGroupTabCarry as placeGroupCarry,
-  placeTabCarry as placeCarry,
   startTabCarry as startCarry,
   tabCarryPictured,
   tabCarryViewOf,
@@ -490,13 +489,6 @@ const noteTabCarry = base
   .input(PointSchema.extend({ isOffRow: z.boolean() }))
   .handler(({ input }) => noteCarry(input));
 
-/** Where the tab stands in the strip it is held over, from the window showing it. */
-const placeTabCarry = base
-  .input(z.object({ index: z.number() }))
-  .handler(({ context, input }) => {
-    placeCarry(context.webContentsId, input.index);
-  });
-
 /** The asking window in front of the others, as a tab group a link outside it named comes up. */
 const bringForward = base.handler(({ context }) => {
   const window = getCallingWindow(context.webContentsId);
@@ -642,7 +634,6 @@ export const window = {
   noteTabCarry,
   openLink,
   placeGroupTabCarry,
-  placeTabCarry,
   openNew,
   reopenClosed,
   tabGroupsOnOtherComputers,

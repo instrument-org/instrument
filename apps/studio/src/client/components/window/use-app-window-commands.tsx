@@ -71,7 +71,6 @@ import {
   washArrival,
 } from "./group-arrival";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
-import { receiveTab } from "./move-tab";
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
 import { type useSidePanel } from "./side-panel-state";
 import { type useWindowCloses } from "./use-window-closes";
@@ -731,7 +730,6 @@ export function useAppWindowCommands({
         }
       },
       receiveGroupTab: groupTabMoves.receive,
-      receiveTab,
       reopenClosed: (entry, options) => {
         reopenClosed(TabIdSchema.parse(entry), options);
       },

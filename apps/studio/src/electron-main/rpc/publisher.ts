@@ -15,11 +15,7 @@ import { type ConnectProvider } from "@instrument-org/shared";
 import { type LinkMenuRowId } from "@/shared/link-menu";
 import { type PageKey } from "@/shared/page-key";
 import { type PagePress } from "@/shared/page-spot";
-import {
-  type GroupTabLanding,
-  type Tab,
-  type TabCarryView,
-} from "@/shared/tabs";
+import { type GroupTabLanding, type TabCarryView } from "@/shared/tabs";
 import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {
@@ -357,7 +353,6 @@ export type WindowCommand =
    * first with `show`, and say so (`window.gettingStartedListed`).
    */
   | (GettingStartedGroups & { type: "listGettingStarted" })
-  | { index?: number; tab: Tab; type: "receiveTab" }
   /** A tab group's tab another window let go here, by its strip key, into one of this window's groups. */
   | { key: string; landing: GroupTabLanding; type: "receiveGroupTab" }
   /** Another window asked for what a tab here shows: bring it up and say so (`window.tabShown`). */

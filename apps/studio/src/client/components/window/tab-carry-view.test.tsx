@@ -7,22 +7,19 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 const { appTabsAtom, seedAppTabsAtom } = await import("./app-tabs");
-const { letTabGo, receiveTab } = await import("./move-tab");
 const { stripIndexAt } = await import("./tab-carry-view");
 
 const store = getDefaultStore();
 const asTab = (id: string) => ({ id, pathname: `/${id}` }) as Tab;
 const asId = (id: string) => id as TabId;
-const seen = () => {
-  const { selectedId, tabs } = store.get(appTabsAtom);
-  return { selectedId, tabs: tabs.map((tab) => tab.id) };
-};
+const indexAt = (x: number, tabs: readonly Tab[], held: TabId) =>
+  stripIndexAt(x, tabs, held, document.body);
 
 /** Lays the strip's tabs out 100px wide each, as the layout has them. */
 function layOutStrip(ids: string[]) {
-  document.body.innerHTML = `<div data-app-tab-strip><div role="tablist">${ids
+  document.body.innerHTML = `<div role="tablist">${ids
     .map((id) => `<div data-tab-key="${id}"></div>`)
-    .join("")}</div></div>`;
+    .join("")}</div>`;
   const list = document.querySelector("[role=tablist]") as HTMLElement;
   list.getBoundingClientRect = () => ({ left: 0, width: 1000 }) as DOMRect;
   document.querySelectorAll("[data-tab-key]").forEach((element, index) => {
@@ -52,7 +49,7 @@ describe("where a held tab stands along a strip", () => {
   ])(
     "takes the others as they would stand without it: %s",
     (_case, held, x, at) => {
-      expect(stripIndexAt(x, store.get(appTabsAtom).tabs, asId(held))).toBe(at);
+      expect(indexAt(x, store.get(appTabsAtom).tabs, asId(held))).toBe(at);
     },
   );
 
@@ -61,9 +58,9 @@ describe("where a held tab stands along a strip", () => {
   it.each([40, 60, 160])("comes to rest with the pointer at %i", (x) => {
     const { tabs } = store.get(appTabsAtom);
     const others = tabs.filter((tab) => tab.id !== "a").map((tab) => tab.id);
-    const at = stripIndexAt(x, tabs, asId("a"));
+    const at = indexAt(x, tabs, asId("a"));
     layOutStrip(others.toSpliced(at, 0, asId("a")));
-    expect(stripIndexAt(x, tabs, asId("a"))).toBe(at);
+    expect(indexAt(x, tabs, asId("a"))).toBe(at);
   });
 
   // A tab back on its row is placed by its left edge, which keeps it in its own
@@ -80,19 +77,17 @@ describe("where a held tab stands along a strip", () => {
     ["just under the mark left", "b", 43, 1],
     ["just over the mark left", "b", 41, 0],
   ])("given a tab's left edge: %s, %s at %i", (_case, held, left, at) => {
-    expect(stripIndexAt(left, store.get(appTabsAtom).tabs, asId(held))).toBe(
-      at,
-    );
+    expect(indexAt(left, store.get(appTabsAtom).tabs, asId(held))).toBe(at);
   });
 
   it("takes the tabs where a row that scrolls has moved them", () => {
-    document.body.innerHTML = `<div data-app-tab-strip><div role="tablist"><div data-strip-scroller>${[
+    document.body.innerHTML = `<div role="tablist"><div data-strip-scroller>${[
       "a",
       "b",
       "c",
     ]
       .map((id) => `<div data-tab-key="${id}"></div>`)
-      .join("")}</div></div></div>`;
+      .join("")}</div></div>`;
     const list = document.querySelector("[role=tablist]") as HTMLElement;
     list.getBoundingClientRect = () => ({ left: 0, width: 150 }) as DOMRect;
     const scroller = document.querySelector(
@@ -105,23 +100,7 @@ describe("where a held tab stands along a strip", () => {
     });
     // Scrolled a tab along, "b" and "c" stand at -100 and 0 without "a",
     // so a left edge at 40 is past "b"'s middle and one at 60 past "c"'s.
-    expect(stripIndexAt(40, store.get(appTabsAtom).tabs, asId("a"))).toBe(1);
-    expect(stripIndexAt(60, store.get(appTabsAtom).tabs, asId("a"))).toBe(2);
-  });
-});
-
-describe("a window as a tab is let go", () => {
-  it("lets the tab go when another window has it, and brings its neighbor up", () => {
-    letTabGo("a");
-    expect(seen().tabs).toEqual(["b", "c"]);
-    expect(seen().selectedId).not.toBe("a");
-  });
-
-  it("takes a tab let go on its strip where it was held, selected", () => {
-    receiveTab(asTab("held"), 2);
-    expect(seen()).toEqual({
-      selectedId: "held",
-      tabs: ["a", "b", "held", "c"],
-    });
+    expect(indexAt(40, store.get(appTabsAtom).tabs, asId("a"))).toBe(1);
+    expect(indexAt(60, store.get(appTabsAtom).tabs, asId("a"))).toBe(2);
   });
 });

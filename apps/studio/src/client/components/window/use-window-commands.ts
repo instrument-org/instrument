@@ -48,7 +48,7 @@ import { runMenuAction } from "./menu-action-runs";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type GroupTabLanding, type Tab } from "@/shared/tabs";
+import { type GroupTabLanding } from "@/shared/tabs";
 import { safe } from "@orpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
@@ -182,8 +182,6 @@ export function useWindowCommands(
     closeSplit: () => void;
     /** The tab group on screen closed, as its row's Close Tab Group does. */
     closeGroup: () => void;
-    /** A tab another window handed over, up here at a point along the strip. */
-    receiveTab: (tab: Tab, index?: number) => void;
     /** A tab group's tab another window let go over this one, into a group here by where it landed. */
     receiveGroupTab: (key: string, landing: GroupTabLanding) => void;
     reopenTab: () => void;
@@ -612,8 +610,6 @@ export function useWindowCommands(
               );
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);
-            } else if (command.type === "receiveTab") {
-              latest.current.receiveTab(command.tab, command.index);
             } else if (command.type === "receiveGroupTab") {
               latest.current.receiveGroupTab(command.key, command.landing);
             } else if (command.type === "listChat") {

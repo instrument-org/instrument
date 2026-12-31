@@ -140,7 +140,7 @@ function readNumber(entry: string): Read | undefined {
   }
   const inParentheses = /^\((.*)\)$/.exec(entry);
   const signed = new RegExp(
-    String.raw`^([+-]?)\s?([$€£¥]?)\s?([+-]?)(${DIGITS})\s?([%€]?)$`,
+    String.raw`^([+-]?)\s?([$\u20AC\u00A3\u00A5]?)\s?([+-]?)(${DIGITS})\s?([%\u20AC]?)$`,
   ).exec(inParentheses?.[1] ?? entry);
   const [, before = "", currency = "", after = "", digits = "", unit = ""] =
     signed ?? [];

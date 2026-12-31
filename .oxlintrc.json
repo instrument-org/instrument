@@ -37,10 +37,7 @@
     ".agents/skills/studio-walkthrough/player",
     ".agents/skills/studio-walkthrough/vendor",
     ".agents/skills/studio-walkthrough/scripts/in-page.js",
-    // Upstream's mocha specs and their runner, kept for reference and run by
-    // nothing here, and the build scripts beside them.
-    "packages/electron-chrome-extensions/spec",
-    "packages/electron-chrome-extensions/script",
+    // Upstream's build scripts.
     "packages/electron-chrome-*/esbuild.config.js"
   ],
   "jsPlugins": ["./apps/studio/oxlint-rules.ts"],

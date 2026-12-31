@@ -99,8 +99,6 @@ const config: KnipConfig = {
       project: [projectFiles, "!src/test/**!"],
     },
     "packages/electron-chrome-extensions": {
-      // Upstream's mocha suite and its runner, kept for reference and run by nothing here.
-      ignore: ["spec/**", "script/**"],
       ignoreBinaries: [
         "reg", // Windows' registry tool, which finds a native messaging host's manifest (src/browser/api/lib/winreg.ts)
       ],

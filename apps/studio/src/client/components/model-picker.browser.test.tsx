@@ -575,6 +575,55 @@ describe("ModelPicker in a browser", () => {
     });
   });
 
+  describe("with one Claude account", () => {
+    const haiku = connection(
+      "claude-only",
+      "claude-account",
+      "Claude account",
+    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+    beforeEach(() => {
+      claudeSignIn.accounts = [
+        {
+          id: "claude-only",
+          kind: "signed-in",
+          label: "sam@finchmail.example",
+          plan: "pro",
+        },
+      ];
+    });
+
+    it("has the menu to add another, and an API key has none", async () => {
+      await openPicker(haiku, { models: [sonnet, haiku] });
+      await userEvent.click(
+        page.getByRole("button", { name: "Account: sam@finchmail.example" }),
+      );
+      expect(page.getByRole("menuitemcheckbox").elements()).toHaveLength(1);
+      await expect
+        .element(page.getByRole("menuitem", { name: "Add Another Account…" }))
+        .toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(
+        page.getByRole("button", { name: /^Anthropic models/ }),
+      );
+      await expect
+        .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
+        .toBeVisible();
+      expect(
+        page.getByRole("button", { name: /^Account:/ }).elements(),
+      ).toEqual([]);
+    });
+
+    it("has no menu for a chat on another computer, whose accounts are its own", async () => {
+      await openPicker(haiku, { isOtherComputer: true, models: [haiku] });
+      await expect
+        .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
+        .toBeVisible();
+      expect(
+        page.getByRole("button", { name: /^Account:/ }).elements(),
+      ).toEqual([]);
+    });
+  });
+
   it("shows each account's plan and usage, in a menu that keeps its size", async () => {
     let settle = () => {};
     claudeUsage.read = new Promise((resolve) => {
@@ -661,10 +710,6 @@ describe("ModelPicker in a browser", () => {
       .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
       .toBeVisible();
     expect(page.getByRole("meter").elements()).toHaveLength(0);
-    // One account has no menu.
-    expect(page.getByRole("button", { name: /^Account:/ }).elements()).toEqual(
-      [],
-    );
 
     settle();
     claudeUsage.read = undefined;

@@ -61,7 +61,7 @@ import { IconButton } from "@/client/components/icon-button";
 import { providerSettingsRequest } from "@/client/lib/provider-settings";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type SignedOutAccount } from "@/shared/notices";
+import { isSignInAccountType, type SignedOutAccount } from "@/shared/notices";
 import { type ConnectPhase } from "@/client/hooks/use-connect-flow";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
@@ -839,28 +839,32 @@ function PickerPanel({
           openedGroup={searching ? undefined : openedGroup}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!searching && openedGroup && openedGroup.members.length > 1 && (
-            <AccountMenu
-              accounts={openedGroup.members}
-              canManage={!isOtherComputer}
-              onChoose={(id) => {
-                setOpenId(id);
-                const moved = chosenModelOn({
-                  accountId: id,
-                  chosen: selectedModel?.uri ?? modelURI,
-                  models,
-                });
-                setShowAll(moved !== undefined && isFoldedAway(models, moved));
-                if (moved) {
-                  onAccountChange(moved);
-                }
-              }}
-              onOpenLink={onOpenLink}
-              openId={opened?.id}
-              provider={openedGroup.provider}
-              usageThere={usageThere}
-            />
-          )}
+          {!searching &&
+            openedGroup &&
+            hasAccountMenu(openedGroup, !isOtherComputer) && (
+              <AccountMenu
+                accounts={openedGroup.members}
+                canManage={!isOtherComputer}
+                onChoose={(id) => {
+                  setOpenId(id);
+                  const moved = chosenModelOn({
+                    accountId: id,
+                    chosen: selectedModel?.uri ?? modelURI,
+                    models,
+                  });
+                  setShowAll(
+                    moved !== undefined && isFoldedAway(models, moved),
+                  );
+                  if (moved) {
+                    onAccountChange(moved);
+                  }
+                }}
+                onOpenLink={onOpenLink}
+                openId={opened?.id}
+                provider={openedGroup.provider}
+                usageThere={usageThere}
+              />
+            )}
           <div
             className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
             data-slot="model-picker-scroll"
@@ -1196,8 +1200,27 @@ const PLAN_OF: Partial<Record<AIProviderType, PlanProvider>> = {
   [GROK_ACCOUNT_PROVIDER_CONFIG.type]: "grok",
 };
 
+/**
+ * Whether a rail entry's list has the menu of its accounts: a plan's, with one
+ * account too where another can be added (`canManage`).
+ */
+export function hasAccountMenu(
+  { members, provider }: RailGroup<RailEntry>,
+  canManage: boolean,
+) {
+  return members.length > 1 || (canManage && isSignInAccountType(provider));
+}
+
 /** Each account of `provider` by id: its label, and its plan where the provider names one. */
 function useAccountDetails(provider: AIProviderType | undefined) {
+  const { data: chatgpt } = useQuery(
+    rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions({
+      input:
+        provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type
+          ? undefined
+          : skipToken,
+    }),
+  );
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions({
       input:
@@ -1213,6 +1236,9 @@ function useAccountDetails(provider: AIProviderType | undefined) {
     }),
   );
   return new Map<string, { label: string; plan?: string }>([
+    ...(chatgpt?.accounts ?? []).map(
+      ({ id, label }) => [id, { label }] as const,
+    ),
     ...(claude?.accounts ?? []).map(
       (account) =>
         [
@@ -1232,9 +1258,9 @@ function useAccountDetails(provider: AIProviderType | undefined) {
 }
 
 /**
- * Which of a plan's accounts the list shows, when the plan has several: their
- * one rail entry opens on one of them, and this changes it. Adding another
- * signs in right here, and the line under the menu says so while it waits.
+ * Which of a plan's accounts the list shows: their one rail entry opens on
+ * one of them, and this changes it. Adding another signs in right here, and
+ * the line under the menu says so while it waits.
  */
 export function AccountMenu({
   accounts,
@@ -1287,7 +1313,15 @@ export function AccountMenu({
                 className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                 type="button"
               >
-                <span className="truncate">{openedLabel}</span>
+                <span
+                  className={cn(
+                    "truncate",
+                    // One account is listed under its plan's name, which its own takes over.
+                    accounts.length === 1 && details.size === 0 && "invisible",
+                  )}
+                >
+                  {openedLabel}
+                </span>
                 {isAnotherTroubled && <TroubleMark />}
                 <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
               </button>

@@ -58,12 +58,14 @@ export function holdThroughSlides(part: SlidePart) {
  * slide, moved and never laid out: a column centered in the page, by the
  * most px it is wide, `start` for what stands at its left edge, or `end` for
  * what stands at its right. Without it the part goes where the slide leaves
- * it on the first frame, ahead of the frame's edge.
+ * it on the first frame, ahead of the frame's edge. One marked inside
+ * another keeps its own place, wherever the one around it goes.
  */
 export const FOLLOWS_SLIDE = "data-follows-slide";
 
 interface Following {
-  marked: HTMLElement[];
+  /** Each part, with the marked part it is inside of, which moves it too. */
+  marked: { part: HTMLElement; within: HTMLElement | undefined }[];
   railSide: "left" | "right";
   /** The page's width through the slide. */
   width: number;
@@ -89,19 +91,34 @@ function moveMarked(
   // The page is against the frame's left edge beside a rail at the right,
   // and its right edge beside one at the left (`holdPageWidths`).
   const pageAt = railSide === "right" ? 0 : slack;
-  for (const part of marked) {
+  const placeOf = (part: Element) => {
     const follows = part.getAttribute(FOLLOWS_SLIDE);
-    let to = follows === "start" ? 0 : slack;
-    if (follows !== "start" && follows !== "end") {
-      // Centered, but never past the frame's left edge: a column laid out for
-      // the room to come is wider than the frame at first, and its lines read
-      // from their start.
-      const margin = Math.max((width - Number(follows)) / 2, 0);
-      to = Math.max(slack / 2, -margin);
+    if (follows === "start") {
+      return 0;
     }
-    const by = to - pageAt;
+    if (follows === "end") {
+      return slack;
+    }
+    // Centered, but never past the frame's left edge: a column laid out for
+    // the room to come is wider than the frame at first, and its lines read
+    // from their start.
+    const margin = Math.max((width - Number(follows)) / 2, 0);
+    return Math.max(slack / 2, -margin);
+  };
+  for (const { part, within } of marked) {
+    const by = placeOf(part) - (within ? placeOf(within) : pageAt);
     part.style.transform = by === 0 ? "" : `translateX(${by}px)`;
   }
+}
+
+function markedIn(page: HTMLElement): Following["marked"] {
+  const found = [
+    ...page.querySelectorAll<HTMLElement>(`[${FOLLOWS_SLIDE}]`),
+  ].filter((part) => part.closest("[inert]") === null);
+  return found.map((part) => ({
+    part,
+    within: found.findLast((other) => other !== part && other.contains(part)),
+  }));
 }
 
 function followFrame(
@@ -112,15 +129,11 @@ function followFrame(
   if (!drawn.has(page)) {
     return;
   }
-  const marked =
-    following.get(frame)?.marked ??
-    [...page.querySelectorAll<HTMLElement>(`[${FOLLOWS_SLIDE}]`)].filter(
-      (part) => part.closest("[inert]") === null,
-    );
+  const marked = following.get(frame)?.marked ?? markedIn(page);
   if (marked.length === 0) {
     return;
   }
-  for (const part of marked) {
+  for (const { part } of marked) {
     part.style.willChange = "transform";
   }
   following.set(frame, { ...held, marked });
@@ -131,7 +144,7 @@ function followFrame(
 
 function stopFollowing(frame: HTMLElement) {
   frames.unobserve(frame);
-  for (const part of following.get(frame)?.marked ?? []) {
+  for (const { part } of following.get(frame)?.marked ?? []) {
     part.style.transform = "";
     part.style.willChange = "";
   }

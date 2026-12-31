@@ -130,6 +130,13 @@ function BesidePage({ side = "left" }: { side?: "left" | "right" }) {
             data-testid="corner"
             {...{ [FOLLOWS_SLIDE]: "end" }}
           />
+          <div data-testid="list" {...{ [FOLLOWS_SLIDE]: "start" }}>
+            <div
+              className="ml-auto w-10"
+              data-testid="preview"
+              {...{ [FOLLOWS_SLIDE]: "end" }}
+            />
+          </div>
         </div>
       </div>
       <button
@@ -156,7 +163,9 @@ async function besidePage(side?: "left" | "right") {
     column: screen.getByTestId("column").element(),
     corner: screen.getByTestId("corner").element(),
     frame,
+    list: screen.getByTestId("list").element(),
     page,
+    preview: screen.getByTestId("preview").element(),
     title: screen.getByTestId("title").element(),
     wide: screen.getByTestId("wide").element(),
     toggle: screen.getByRole("button", { name: "Toggle" }),
@@ -516,7 +525,7 @@ it("moves a page held inside another to where both slides leave it", async () =>
 it.each(["left", "right"] as const)(
   "keeps a centered column and what stands at both edges in their places in the frame through a slide of a rail at the %s",
   async (side) => {
-    const { column, corner, frame, page, title, toggle, wide } =
+    const { column, corner, frame, list, page, preview, title, toggle, wide } =
       await besidePage(side);
     await nextFrame();
     await nextFrame();
@@ -530,6 +539,9 @@ it.each(["left", "right"] as const)(
         Math.abs((columnBox.left + columnBox.right - box.left - box.right) / 2),
         Math.abs(corner.getBoundingClientRect().right - box.right),
         Math.abs(title.getBoundingClientRect().left - box.left),
+        // The preview is in the list, and each keeps to its own edge.
+        Math.abs(list.getBoundingClientRect().left - box.left),
+        Math.abs(preview.getBoundingClientRect().right - box.right),
         // Wider than the frame at its narrowest, it starts at its edge.
         box.left - wide.getBoundingClientRect().left,
       );

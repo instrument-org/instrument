@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { folderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import {
@@ -126,7 +127,10 @@ export function ComputerOverview({
       </section>
     );
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      {...{ [FOLLOWS_SLIDE]: "start" }}
+    >
       {header}
       <div
         className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto scroll-fade-y p-4"

@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { FileStack, type StackItem } from "./file-stack";
 import { type LookTarget, lookPathOf } from "./look-at";
@@ -284,7 +285,11 @@ export function useWidthOf(element: HTMLElement | null) {
       setWidth(element.offsetWidth);
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // Rendered in the frame it resizes in, so what is sized or dropped for
+    // want of room is never drawn a frame late.
+    const observer = new ResizeObserver(() => {
+      flushSync(measure);
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();

@@ -173,7 +173,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
     account.usage !== undefined && account.signedIn && !isOff(account);
   const actions = (account: Account, alone: boolean) => (
     <>
-      {showsUsage(account) && <div className="mr-1.5">{account.usage}</div>}
+      {showsUsage(account) && (
+        <div className="mr-auto pr-1.5">{account.usage}</div>
+      )}
       <ProviderMoreMenu label={account.label}>
         <DropdownMenuItem
           onSelect={() => {
@@ -250,8 +252,11 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             single &&
               isOff(single) &&
               "*:not-last:opacity-50 *:not-last:grayscale",
-            // As wide as an account's words below, with the lead before them.
-            single && showsUsage(single) && "*:first:w-78.5",
+            // As wide as an account's words below, with the lead before them,
+            // and its usage under them with the menu at the right, as there.
+            single &&
+              showsUsage(single) &&
+              "*:first:w-78.5 *:first:grow-9999 *:last:grow",
           )}
           description={
             accounts.length < 2 &&
@@ -317,7 +322,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
                     className={cn(
                       "min-w-0 text-caption text-muted-foreground",
                       // Its usage goes under the words where they would have less than this, whatever they say, so usage arriving moves nothing.
-                      showsUsage(account) ? "w-68 grow" : "flex-1",
+                      showsUsage(account) ? "w-68 grow-9999" : "flex-1",
                       isOff(account) && "opacity-50",
                     )}
                   >
@@ -330,7 +335,8 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
                       <AccountLine account={account} off={isOff(account)} />
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  {/* Fills the line only where the usage is under the words, so the menu stays at the right. */}
+                  <div className="flex shrink-0 grow items-center justify-end gap-2">
                     {actions(account, false)}
                   </div>
                 </div>

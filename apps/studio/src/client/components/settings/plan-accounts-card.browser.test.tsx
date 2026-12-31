@@ -146,6 +146,44 @@ describe("plan account cards", () => {
     },
   );
 
+  it.each([
+    [1, 400],
+    [2, 400],
+    [2, 640],
+  ])(
+    "keeps the menu at the right edge with %i accounts at %ipx",
+    async (count, width) => {
+      const status = ANSWERS["claudeAccount.live.status"];
+      onTestFinished(() => {
+        ANSWERS["claudeAccount.live.status"] = status;
+        delete ANSWERS["workspace.models.live.claudeUsage"];
+      });
+      ANSWERS["claudeAccount.live.status"] = {
+        ...(status as object),
+        accounts: ["sam@finchmail.example", "sam@work.example"]
+          .slice(0, count)
+          .map((email, index) =>
+            claudeAccount(`claude-account-${index}`, email),
+          ),
+      };
+      ANSWERS["workspace.models.live.claudeUsage"] = usage([
+        { label: "5-hour", used: 18 },
+      ]);
+      const screen = await renderInBrowser(
+        <div data-testid="card" style={{ width }}>
+          <ClaudeAccountCard />
+        </div>,
+      );
+      await expect.element(screen.getByRole("meter").first()).toBeVisible();
+      const card = screen.getByTestId("card").element();
+      const menu = screen.getByRole("button", { name: /^More for/ }).first();
+      const { right } = card.getBoundingClientRect();
+      expect(right - menu.element().getBoundingClientRect().right).toBeLessThan(
+        24,
+      );
+    },
+  );
+
   it("shortens a named account's address before when its limit resets", async () => {
     const accounts = ANSWERS["claudeAccount.live.status"];
     onTestFinished(() => {

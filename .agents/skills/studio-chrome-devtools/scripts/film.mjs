@@ -16,13 +16,14 @@
 // `longestGap` is the longest wait between two of them. A gap past about 40, or
 // a 200 ms slide in fewer than about 8 frames, is a busy computer dropping
 // frames, which looks like a stall: film it again. The first frames after a boot
-// are uneven, so `filmer` types in the window and waits before the first take.
+// are uneven, so `filmer` types in the window and waits before the first take;
+// `isWarmed: false` skips that where there is no chat box, as in setup.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { sleep } from "./studio-app.mjs";
 
-export async function filmer(app, out, { height = 780, width = 1240 } = {}) {
+export async function filmer(app, out, { height = 780, isWarmed = true, width = 1240 } = {}) {
   let frames;
   app.cdp.on(({ method, params }) => {
     if (method !== "Page.screencastFrame") {
@@ -71,10 +72,12 @@ export async function filmer(app, out, { height = 780, width = 1240 } = {}) {
     };
   };
 
-  await app.goto("/chats/");
-  await app.words.composer.type("x");
-  await sleep(1500);
-  await app.words.composer.clear();
-  await sleep(500);
+  if (isWarmed) {
+    await app.goto("/chats/");
+    await app.words.composer.type("x");
+    await sleep(1500);
+    await app.words.composer.clear();
+    await sleep(500);
+  }
   return film;
 }

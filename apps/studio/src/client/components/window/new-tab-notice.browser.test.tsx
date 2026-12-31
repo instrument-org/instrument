@@ -32,6 +32,8 @@ it("keeps the box still as typing starts, gives it the row's room as words wrap,
   await settled();
   await expect.element(row).toBeVisible();
   const heading = page.getByRole("heading", { name: "How can I help?" });
+  // The screen slides up into place as it opens.
+  await Promise.all(document.getAnimations().map(({ finished }) => finished));
   const before = { box: top(box), heading: top(heading) };
 
   await userEvent.click(box);

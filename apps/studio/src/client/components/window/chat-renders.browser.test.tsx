@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { grown, type Renders, rendersOf, settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { chatDrawn, renderAppWindow } from "@/tests/app-window";
 import { restylesOf } from "@/tests/restyles";
 import {
   applyFeedEvent,
@@ -212,7 +212,7 @@ function expectShown(id: ChatId) {
 /** Opens a chat seeded with `seedChat` in the group up. */
 async function open(id: ChatId) {
   window.__studioDrive?.goto(`/chats/${id}`);
-  await settled();
+  await chatDrawn();
   expectShown(id);
 }
 
@@ -226,7 +226,7 @@ async function bringUp(id: ChatId, turns: number) {
     throw new Error(`no group row shows ${title}`);
   }
   await userEvent.click(row);
-  await settled();
+  await chatDrawn();
   expectShown(id);
 }
 

@@ -1,6 +1,6 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
-import { renderAppWindow } from "@/tests/app-window";
+import { chatDrawn, renderAppWindow } from "@/tests/app-window";
 import { copyByMain, pasteLent } from "@/tests/copy-by-main";
 import {
   AIGatewayModel,
@@ -189,7 +189,7 @@ async function openChat(
   );
   resetDrafts([REPLY]);
   window.__studioDrive?.goto(`/chats/${CHAT}`);
-  await settled();
+  await chatDrawn();
 }
 
 function press(name: string) {
@@ -240,7 +240,7 @@ it("has a file still being copied as its chat is opened again, and sends it once
   window.__studioDrive?.goto("/settings");
   await settled();
   window.__studioDrive?.goto(`/chats/${CHAT}`);
-  await settled();
+  await chatDrawn();
   expect(
     document.querySelectorAll('[data-group-up] [aria-label="Remove clip.mov"]'),
   ).toHaveLength(1);

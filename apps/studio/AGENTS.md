@@ -103,6 +103,7 @@ Render through the helpers rather than `render` directly. Each carries the docbl
 
 - `renderWithProviders` / `renderWithDefaultStore` — `src/tests/render.tsx`. The second is for code that writes through `getDefaultStore()`, which every `openX()` modal setter does.
 - `renderInBrowser` — `src/tests/render-browser.tsx`.
+- `renderAppWindow` — `src/tests/app-window.tsx`. The whole window with no main process behind it, the slowest of them: for what goes wrong only between its parts (tabs, sidebar, drafts, a page), one case per behavior. A rule one component decides is tested on that component, and a check that a finished feature looks and works right is made in the running app and leaves no test. Wait after an action with `settled`, and for what comes later by name (`chatDrawn`, `expect.poll`).
 - `ariaSnapshot` — `src/tests/aria-snapshot.ts`. Structure rather than pixels, and the only honest test for an icon-only control.
 
 Confirm an assertion fails against the unfixed code before keeping it. A DOM test passes for reasons unrelated to what it claims to cover far more easily than a node test does.

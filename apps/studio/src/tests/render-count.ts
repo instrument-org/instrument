@@ -20,6 +20,12 @@ type Fiber = {
   type: unknown;
 };
 
+/**
+ * The part of a React root this reads: its tree, and as bits the updates it
+ * has yet to commit and those of them that wait on something to load.
+ */
+type Root = { current: Fiber; pendingLanes: number; suspendedLanes: number };
+
 /** React's PerformedWork flag: the fiber ran its render this commit. */
 const PERFORMED_WORK = 1;
 /** Function, class, forwardRef, memo and simple memo components. */
@@ -29,7 +35,8 @@ let commits = 0;
 let fibers = 0;
 let lastCommitAt = 0;
 let byComponent = new Map<string, number>();
-let lastRoot: undefined | { current: Fiber };
+let lastRoot: Root | undefined;
+const roots = new Set<Root>();
 const renderers = new Map<number, unknown>();
 
 function nameOf(fiber: Fiber): string {
@@ -101,10 +108,11 @@ host.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     return id;
   },
   isDisabled: false,
-  onCommitFiberRoot(_id: number, root: { current: Fiber }) {
+  onCommitFiberRoot(_id: number, root: Root) {
     commits++;
     lastCommitAt = performance.now();
     lastRoot = root;
+    roots.add(root);
     countRendered(root);
   },
   onCommitFiberUnmount() {},
@@ -161,44 +169,79 @@ export function grown(before: Renders, after: Renders) {
 }
 
 /**
- * Waits until nothing has committed for `quietMs`, so a count covers the
- * whole of what an action set off: its commit, the effects that answer it,
- * and any timer shorter than the wait. Fails past `timeoutMs`, which only a
- * render loop reaches, naming what rendered while it waited.
+ * Fails a wait that began at `start` once it is `timeoutMs` old, which only a
+ * render loop reaches, naming what rendered since `before`.
+ */
+function failOnRenderLoop(start: number, before: Renders, timeoutMs: number) {
+  if (performance.now() - start > timeoutMs) {
+    const during: Renders = { byComponent, commits, fibers };
+    throw new Error(
+      `React was still committing ${timeoutMs} ms on, a render loop. What rendered while waiting: ${grown(before, during)}.`,
+    );
+  }
+}
+
+/** Whether React has an update to draw that waits on nothing but its turn. */
+function isDrawing() {
+  return [...roots].some(
+    ({ pendingLanes, suspendedLanes }) =>
+      (pendingLanes & ~suspendedLanes) !== 0,
+  );
+}
+
+/** The counts so far, held still. */
+function countsNow(): Renders {
+  return { byComponent: new Map(byComponent), commits, fibers };
+}
+
+/**
+ * Waits until the window has drawn what an action set off: two frames in a row
+ * with no commit and nothing left for React to draw. React lets frames by
+ * while it draws a long chat, so still frames alone don't say it is done. What
+ * lands later (a timer, words settling into a draft) is waited for by name,
+ * with `expect.poll` or `expect.element`.
  */
 export async function settled({
+  timeoutMs = 10_000,
+}: { timeoutMs?: number } = {}) {
+  const start = performance.now();
+  const before = countsNow();
+  let still = 0;
+  let last = lastCommitAt;
+  while (still < 2) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    still = lastCommitAt === last && !isDrawing() ? still + 1 : 0;
+    last = lastCommitAt;
+    failOnRenderLoop(start, before, timeoutMs);
+  }
+}
+
+/**
+ * Waits until nothing has committed for `quietMs`, so a count covers the
+ * whole of what an action set off: its commit, the effects that answer it,
+ * and any timer shorter than the wait. Real time on every call, so it stays in
+ * here, for counting: a test that reads what is on screen waits with `settled`.
+ */
+async function quiet({
   quietMs = 150,
   timeoutMs = 10_000,
 }: { quietMs?: number; timeoutMs?: number } = {}) {
   const start = performance.now();
-  const before: Renders = {
-    byComponent: new Map(byComponent),
-    commits,
-    fibers,
-  };
-  for (;;) {
+  const before = countsNow();
+  while (performance.now() - Math.max(lastCommitAt, start) < quietMs) {
     await new Promise((resolve) => setTimeout(resolve, 25));
-    const now = performance.now();
-    if (now - Math.max(lastCommitAt, start) >= quietMs) {
-      return;
-    }
-    if (now - start > timeoutMs) {
-      const during: Renders = { byComponent, commits, fibers };
-      throw new Error(
-        `React was still committing ${timeoutMs} ms on, a render loop. What rendered while waiting: ${grown(before, during)}.`,
-      );
-    }
+    failOnRenderLoop(start, before, timeoutMs);
   }
 }
 
 /** What `action` renders, from a quiet window until it is quiet again. */
 export async function rendersOf(action: () => unknown): Promise<Renders> {
-  await settled();
+  await quiet();
   commits = 0;
   fibers = 0;
   byComponent = new Map();
   await action();
-  await settled();
+  await quiet();
   // A copy: the live map goes on counting until the next count starts.
   return { byComponent: new Map(byComponent), commits, fibers };
 }

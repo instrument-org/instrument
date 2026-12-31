@@ -153,6 +153,9 @@ export class ProjectNameError extends Error {}
  * `ProjectNameError` when instructions or folders were given, which would
  * otherwise be dropped without a word; one retired under that name comes
  * back, with the instructions and folders it had unless new ones are given.
+ * Its folder in `Projects/` is made again where it is gone; one that was
+ * anywhere else and is not on this computer stays retired, and the name goes
+ * to a new project.
  * A folder list that cannot be written takes back the project it was for, so
  * no project is left made without the folders it was made with. `onMade`
  * hears whether the project is new or one retired that came back, and
@@ -652,6 +655,7 @@ function checkedProjectName(raw: string): string {
 type MadeProject =
   | {
       folder: string;
+      madeFolder: boolean;
       project: ListedProject;
       retired: { record: ProjectRecord };
       wroteInstructions: boolean;
@@ -692,36 +696,29 @@ async function createProjectNow(
   await store.caughtUp();
   const records = projectRecords(store);
   const projects = await namedProjects(store);
-  const existing = projects.find(
+  const named = projects.filter(
     (project) => nameKey(project.name) === nameKey(wanted),
   );
-  if (existing && !existing.retired) {
-    return { project: existing, was: "in use" };
+  const inUse = named.find((project) => !project.retired);
+  if (inUse) {
+    return { project: inUse, was: "in use" };
   }
   // One retired under the name comes back, unless it was over another
-  // folder than the one asked for, which makes a project of its own.
-  if (
-    existing &&
-    (given === undefined || existing.folder === path.resolve(given))
-  ) {
+  // folder than the one asked for, or over one that is not here and that no
+  // new project of its name is given, which makes a project of its own.
+  const back = await retiredOver(named, given);
+  if (back) {
+    const { folder, project: existing } = back;
     const record = records.get(existing.id);
     if (record?.name === undefined) {
       throw new Error(`${existing.name} has no record`);
     }
-    const folders = (await readProjectFolders()).get(existing.id) ?? [];
-    const folder = primaryFolder(
-      { ...record, name: record.name },
-      folders,
-      rootDir,
-    );
-    if (folder === undefined) {
-      throw new ProjectNameError(
-        `“${existing.name}” has no folder on this computer`,
-      );
-    }
     if (instructions) {
       await refuseOverInstructions(folder, folder);
     }
+    const madeFolder =
+      given === undefined &&
+      (await fs.promises.mkdir(folder, { recursive: true })) !== undefined;
     const { retired: _retired, ...revived } = record;
     await writeProjectRecords(store, [
       {
@@ -730,6 +727,7 @@ async function createProjectNow(
           ...withMark(revived, { emoji, icon }),
           ...(about ? { about } : {}),
           ...(color ? { color } : {}),
+          ...(madeFolder ? { madeFolder } : {}),
         },
       },
     ]);
@@ -739,6 +737,7 @@ async function createProjectNow(
     const { retired: _was, ...project } = existing;
     return {
       folder,
+      madeFolder,
       project: {
         ...project,
         ...(about ? { about } : {}),
@@ -802,6 +801,30 @@ async function createProjectNow(
     was: "new",
     wroteInstructions: Boolean(instructions),
   };
+}
+
+/**
+ * The first of the retired projects of a name that a new one is, with its
+ * folder: over the folder given, or with none given, one whose folder is on
+ * this computer or is the one a new project of its name gets
+ * (`newProjectFolder`), which can be made again.
+ */
+async function retiredOver(
+  retired: readonly ListedProject[],
+  given: string | undefined,
+): Promise<{ folder: string; project: ListedProject } | undefined> {
+  for (const project of retired) {
+    const { folder } = project;
+    if (
+      folder !== undefined &&
+      (given === undefined
+        ? folder === newProjectFolder(project.name) || (await isFolder(folder))
+        : folder === path.resolve(given))
+    ) {
+      return { folder, project };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -903,8 +926,8 @@ function markAfter(
 
 /**
  * Puts back what `createProjectNow` changed: a retired project as it was, or
- * a new one's record gone, each without the `AGENTS.md` it wrote, and a new
- * one's folder where this made that folder and nothing else is in it. A
+ * a new one's record gone, each without the `AGENTS.md` it wrote, and without
+ * its folder where this made that folder and nothing else is in it. A
  * folder that was there before keeps everything but that file.
  */
 async function takeBackProject(
@@ -923,9 +946,9 @@ async function takeBackProject(
     await writeProjectRecords(store, [
       { id: made.project.id, record: made.retired.record },
     ]);
-    return;
+  } else {
+    await store.apply([{ key: made.project.id, t: "del" }]);
   }
-  await store.apply([{ key: made.project.id, t: "del" }]);
   if (made.madeFolder) {
     try {
       await fs.promises.rmdir(made.folder);

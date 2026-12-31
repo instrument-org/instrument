@@ -207,6 +207,87 @@ function inOrder(start: Corner, end: Corner) {
   };
 }
 
+// ---------------------------------------------------------------- typed formulas
+
+/** Functions Excel added after 2007, which a file has under a prefix and Excel shows without it. */
+const PREFIXED = new Set(
+  `ACOT ACOTH AGGREGATE ARABIC ARRAYTOTEXT BASE BETA.DIST BETA.INV BINOM.DIST BINOM.DIST.RANGE BINOM.INV BITAND BITLSHIFT BITOR BITRSHIFT BITXOR BYCOL BYROW CEILING.MATH CEILING.PRECISE CHISQ.DIST CHISQ.DIST.RT CHISQ.INV CHISQ.INV.RT CHISQ.TEST CHOOSECOLS CHOOSEROWS COMBINA CONCAT CONFIDENCE.NORM CONFIDENCE.T COT COTH COVARIANCE.P COVARIANCE.S CSC CSCH DAYS DECIMAL DROP ERF.PRECISE ERFC.PRECISE EXPAND EXPON.DIST F.DIST F.DIST.RT F.INV F.INV.RT F.TEST FLOOR.MATH FLOOR.PRECISE FORECAST.LINEAR FORMULATEXT GAMMA GAMMA.DIST GAMMA.INV GAMMALN.PRECISE GAUSS HSTACK HYPGEOM.DIST IFNA IFS ISFORMULA ISOWEEKNUM LAMBDA LET LOGNORM.DIST LOGNORM.INV MAKEARRAY MAP MAXIFS MINIFS MODE.MULT MODE.SNGL MUNIT NEGBINOM.DIST NORM.DIST NORM.INV NORM.S.DIST NORM.S.INV NUMBERVALUE PDURATION PERCENTILE.EXC PERCENTILE.INC PERCENTRANK.EXC PERCENTRANK.INC PERMUTATIONA PHI POISSON.DIST QUARTILE.EXC QUARTILE.INC RANDARRAY RANK.AVG RANK.EQ REDUCE RRI SCAN SEC SECH SEQUENCE SHEET SHEETS SKEW.P SORTBY STDEV.P STDEV.S SWITCH T.DIST T.DIST.2T T.DIST.RT T.INV T.INV.2T T.TEST TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL TOROW UNICHAR UNICODE UNIQUE VALUETOTEXT VAR.P VAR.S VSTACK WEIBULL.DIST WRAPCOLS WRAPROWS XLOOKUP XMATCH XOR Z.TEST`.split(
+    " ",
+  ),
+);
+
+/** A formula as a file has it, from one a person typed: references and functions in capitals, newer functions with their prefix. */
+export function typedFormula(formula: string) {
+  const tokens = tokensOf(formula);
+  return tokens
+    .map(({ kind, reference, text }, at) => {
+      if (reference) {
+        return writeReference(reference);
+      }
+      if (kind !== "name" || !isCall(tokens, at)) {
+        return text;
+      }
+      const name = text.toUpperCase();
+      return PREFIXED.has(name) ? `_xlfn.${name}` : name;
+    })
+    .join("");
+}
+
+/** The formula as a person reads it in its cell: whole columns written as such, functions without a file's prefixes. */
+export function shownFormula(formula: string) {
+  const whole = withWholeReferences(formula);
+  // A LET or LAMBDA names its values with a prefix of their own, which taken
+  // away could not be told from any other name.
+  return whole.includes("_xlpm.")
+    ? whole
+    : tokensOf(whole)
+        .map(({ kind, text }) =>
+          kind === "name" ? text.replace(/^_xlfn\.(?!_)/i, "") : text,
+        )
+        .join("");
+}
+
+const isCall = (tokens: Token[], at: number) => tokens[at + 1]?.text === "(";
+
+/**
+ * The formula with the closing parentheses it lacks, as Excel completes one.
+ * Undefined where it has a comma outside any function, or two values with
+ * nothing between them, neither of which makes a formula.
+ */
+export function completedFormula(formula: string) {
+  const tokens = tokensOf(formula).filter(({ kind }) => kind !== "space");
+  let depth = 0;
+  for (const [at, { kind, text }] of tokens.entries()) {
+    const next = tokens[at + 1];
+    const isValue = kind === "number" || kind === "string";
+    const nextIsValue = next?.kind === "number" || next?.kind === "string";
+    const nextIsNamed = next?.kind === "name" || next?.kind === "reference";
+    depth += text === "(" ? 1 : text === ")" ? -1 : 0;
+    if (
+      depth < 0 ||
+      (text === "," && depth === 0 && !formula.includes("{")) ||
+      (isValue && (nextIsValue || nextIsNamed || next?.text === "(")) ||
+      ((kind === "name" || kind === "reference" || text === ")") && nextIsValue)
+    ) {
+      return undefined;
+    }
+  }
+  return formula + ")".repeat(depth);
+}
+
+/** Whether every name in the formula is a function's, `TRUE` or `FALSE`. */
+export function namesOnlyFunctions(formula: string) {
+  const tokens = tokensOf(formula).filter(({ kind }) => kind !== "space");
+  return tokens.every(
+    ({ kind, text }, at) =>
+      kind !== "name" || isCall(tokens, at) || /^(?:true|false)$/i.test(text),
+  );
+}
+
+/** The formula with every reference to a sheet by name made one to its own, to check how it is written alone. */
+export const withoutSheets = (formula: string) =>
+  withReferences(formula, (reference) => ({ ...reference, sheet: "" }));
+
 // ---------------------------------------------------------------- whole columns and rows
 
 /**

@@ -5,8 +5,14 @@ import {
   type XlsxTableSortDirection,
   type XlsxViewerController,
 } from "@extend-ai/react-xlsx";
-import { list } from "radashi";
+import { list, max } from "radashi";
 
+import {
+  editedNumber,
+  type EntryRules,
+  isGeneral,
+  readEntry,
+} from "./xlsx-cell-entry";
 import {
   type CellStyle,
   type CellUpdate,
@@ -20,11 +26,13 @@ import {
 import {
   areCellsOnClipboard,
   clipboardHtml,
+  clipboardText,
   noteDeleted,
   pasteCopiedCells,
 } from "./xlsx-clipboard";
 import { type FillCell, filledCell } from "./xlsx-fill";
-import { shiftFormula, withWholeReferences } from "./xlsx-formulas";
+import { shiftFormula, shownFormula } from "./xlsx-formulas";
+import { type SheetsEngine } from "./xlsx-save";
 
 /** The format of a cell that has none, for one that takes the place of a cell that does. */
 const NO_FORMAT = {
@@ -37,13 +45,51 @@ export function editingController(
   library: XlsxViewerController,
   {
     copy,
+    engine,
     file,
+    locale,
+    onBrokenFormula,
+    typedText,
   }: {
     /** Puts the selected cells on the clipboard; false when they make no one block. */
     copy: () => Promise<boolean>;
+    engine: SheetsEngine;
     file: string;
+    /** The locale whose order days and months are read in. */
+    locale: string;
+    /** An entry meant as a formula was left as text, since it can't be read as one. */
+    onBrokenFormula: () => void;
+    /** What was typed in the cell being closed. */
+    typedText: () => null | string | undefined;
   },
 ): XlsxViewerController {
+  const enter = (rows: string[][], at: XlsxCellAddress, isTyped: boolean) => {
+    const updates = readEntries(library, rows, at, { engine, isTyped, locale });
+    const isEntered = library.setCells(
+      updates.map(({ update }) => update),
+      isTyped
+        ? undefined
+        : {
+            activeCell: at,
+            selection: {
+              end: {
+                col: at.col + (max(rows.map((row) => row.length)) ?? 1) - 1,
+                row: at.row + rows.length - 1,
+              },
+              start: at,
+            },
+          },
+    );
+    if (isEntered && updates.some(({ isBrokenFormula }) => isBrokenFormula)) {
+      onBrokenFormula();
+    }
+    return isEntered;
+  };
+  const type = (cell: XlsxCellAddress, entry: string) => {
+    if (entry !== openedText(library, cell, locale)) {
+      enter([[entry]], cell, true);
+    }
+  };
   return {
     ...library,
     clearSelectedCells: () => {
@@ -54,15 +100,31 @@ export function editingController(
     fillSelection: (range) => {
       fillSelection(library, range);
     },
-    getCellFormula: (cell) => withWholeReferences(library.getCellFormula(cell)),
+    getCellFormula: (cell) => shownFormula(library.getCellFormula(cell)),
     pasteFromClipboard: async (transfer) => {
       const html = transfer
         ? transfer.getData("text/html")
         : await clipboardHtml();
-      return areCellsOnClipboard(html)
-        ? pasteCopiedCells(library, file)
-        : library.pasteFromClipboard(transfer);
+      if (areCellsOnClipboard(html)) {
+        return pasteCopiedCells(library, file);
+      }
+      const text = transfer
+        ? transfer.getData("text/plain")
+        : await clipboardText();
+      const at = library.selection
+        ? ordered(library.selection).start
+        : library.activeCell;
+      // A picture or a shape is the library's to paste.
+      return text === "" || !at || library.selectionRanges.length > 1
+        ? library.pasteFromClipboard(transfer)
+        : enter(rowsOf(text), at, false);
     },
+    setCellFormula: (cell, formula) => {
+      // The library puts an equals sign before `-A1*2` and `+1 555 123 4567`.
+      const typed = typedText();
+      type(cell, typed && formula === `=${typed}` ? typed : formula);
+    },
+    setCellValue: type,
     sortTable: (table, column, direction) => {
       sortTable(library, table, column, direction);
     },
@@ -78,6 +140,85 @@ function cellsOf(sheet: Worksheet, { end, start }: XlsxCellRange) {
   return list(start.row, end.row)
     .flatMap((row) => list(start.col, end.col).map((col) => ({ col, row })))
     .filter(({ col, row }) => !sheet.isMergedSecondary(row, col));
+}
+
+/** What each entry puts in its cell, for a block of them from `at`. */
+function readEntries(
+  library: XlsxViewerController,
+  rows: string[][],
+  at: XlsxCellAddress,
+  rules: Pick<EntryRules, "engine" | "isTyped" | "locale">,
+) {
+  const sheet = library.getActiveWorksheet();
+  return rows.flatMap((row, r) =>
+    row.flatMap((entry, c) => {
+      const cell = { col: at.col + c, row: at.row + r };
+      if (!sheet || sheet.isMergedSecondary(cell.row, cell.col)) {
+        return [];
+      }
+      const format = formatAt(sheet, cell);
+      const {
+        format: written,
+        isBrokenFormula,
+        ...content
+      } = readEntry(entry, { ...rules, format, is1904: sheet.date1904 });
+      const update: CellUpdate = {
+        ...content,
+        cell,
+        ...(written &&
+          isGeneral(format) && {
+            style: { numberFormat: { formatString: written } },
+          }),
+      };
+      return [{ isBrokenFormula, update }];
+    }),
+  );
+}
+
+const formatAt = (sheet: Worksheet, cell: XlsxCellAddress) =>
+  styleAt(sheet, cell)?.numberFormat?.formatString ?? "General";
+
+/** What a cell opens for typing with, where that isn't its digits, its text or its formula: a date, a time or a percentage. */
+export function openedText(
+  library: XlsxViewerController,
+  cell: XlsxCellAddress,
+  locale: string,
+) {
+  const sheet = library.getActiveWorksheet();
+  if (!sheet || sheet.getFormulaAt(cell.row, cell.col)) {
+    return undefined;
+  }
+  const value = valueAt(sheet, cell);
+  return typeof value === "number"
+    ? editedNumber(value, {
+        format: formatAt(sheet, cell),
+        is1904: sheet.date1904,
+        isDate: styleAt(sheet, cell)?.numberFormat?.isDateFormat === true,
+        locale,
+      })
+    : undefined;
+}
+
+/** Text from another app as the rows and columns a spreadsheet copies: tabs between cells, with quotes around one that has a tab or a line break. */
+function rowsOf(text: string) {
+  const cell = /("(?:[^"]|"")*"(?=[\t\r\n]|$)|[^\t\r\n]*)(\t|\r\n?|\n|$)/y;
+  const rows: string[][] = [[]];
+  while (cell.lastIndex < text.length) {
+    const [, written = "", end = ""] = cell.exec(text) ?? [];
+    rows
+      .at(-1)
+      ?.push(
+        written.length > 1 && written.startsWith('"') && written.endsWith('"')
+          ? written.slice(1, -1).replaceAll('""', '"')
+          : written,
+      );
+    if (end === "\t" && cell.lastIndex === text.length) {
+      rows.at(-1)?.push("");
+    } else if (/^[\r\n]/.test(end) && cell.lastIndex < text.length) {
+      rows.push([]);
+    }
+  }
+  return rows;
 }
 
 /**

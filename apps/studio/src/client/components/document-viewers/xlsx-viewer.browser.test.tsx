@@ -212,6 +212,36 @@ it("moves a formula's references as it is copied and pasted, by keyboard and fro
   await expect.poll(() => formulaOnDisk("D4")).toBe("B4+C4");
 });
 
+it("saves numbers, dates and phone numbers as they were meant, and keeps a cell with a broken formula open", async () => {
+  const grid = await openBudget((xml) => xml);
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  for (const entry of ["1,250", "5%", "+1 555 123 4567"]) {
+    await userEvent.keyboard(`${entry}{Enter}{ArrowDown}`);
+  }
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("B3")).toBe("1250");
+  expect(await cellOnDisk("B4")).toBe("0.05");
+  const xml = await firstSheetOnDisk();
+  expect(xml.querySelector('c[r="B5"] f')).toBeNull();
+  expect(xml.querySelector('c[r="B5"]')?.textContent).toBe("+1 555 123 4567");
+
+  // The percentage opens as one, and Enter leaves it alone.
+  await userEvent.dblClick(grid, { position: { x: 230, y: 95 } });
+  await expect.poll(openCellText).toBe("5%");
+  await userEvent.keyboard("{Enter}");
+
+  await userEvent.click(grid, { position: { x: 230, y: 135 } });
+  await userEvent.keyboard("=B3+{Enter}");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("There’s a problem with this formula");
+  await userEvent.keyboard("1{Enter}");
+  await finishAllBeforeLeaving();
+  expect(await formulaOnDisk("B6")).toBe("B3+1");
+  expect(await cellOnDisk("B6")).toBe("1251");
+  expect(await cellOnDisk("B4")).toBe("0.05");
+});
+
 it("saves what is typed in an open cell when the app quits and when the workbook closes", async () => {
   const screen = await renderInBrowser(
     <div className="flex h-96 w-[48rem] flex-col">

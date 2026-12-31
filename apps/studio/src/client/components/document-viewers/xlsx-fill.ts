@@ -8,31 +8,18 @@ export type FillCell = {
   value: boolean | null | number | string;
 };
 
-const LISTS = [
-  [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ],
-  [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ],
-].flatMap((names) => [names.map((name) => name.slice(0, 3)), names]);
+const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(
+  " ",
+);
+export const MONTHS =
+  "January February March April May June July August September October November December".split(
+    " ",
+  );
+
+const LISTS = [DAYS, MONTHS].flatMap((names) => [
+  names.map((name) => name.slice(0, 3)),
+  names,
+]);
 
 /**
  * What a cell gets when a row or column of `source` cells is filled past its

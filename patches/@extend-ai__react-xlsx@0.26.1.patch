@@ -84,7 +84,7 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..2e8007b0ab9e865812a3593c37c7f5da
       * Sets the value for a cell in the active worksheet.
       *
 diff --git a/dist/index.js b/dist/index.js
-index 11a81474389ec0c6207da17013b7e94519947f8b..ebe24e761460d7f2df2a22af0facda91f20b4d1d 100644
+index 11a81474389ec0c6207da17013b7e94519947f8b..1ccd7eb9ee6313777e99c3540eae5f2f8cf3c84b 100644
 --- a/dist/index.js	
 +++ b/dist/index.js	
 @@ -1935,6 +1935,22 @@ function cloneCellStyle(style) {
@@ -207,7 +207,7 @@ index 11a81474389ec0c6207da17013b7e94519947f8b..ebe24e761460d7f2df2a22af0facda91
 +      setSelection(nextSelection);
 +      selectionAnchorRef.current = nextSelection.start;
 +    }
-+    setActiveCell(nextActiveCell);
++    if (options3.activeCell) setActiveCell(options3.activeCell);
 +    setSortState(nextSortState);
 +    recordRangeEditHistory(mutations, nextRanges, nextActiveCell, nextSortState);
 +    return true;

@@ -82,7 +82,7 @@ overrides:
 
 patchedDependencies:
   '@extend-ai/react-docx@0.15.5': 4fbe91bb0ad59611d9f59a1fce6927e8ad71b459917cbff2bac13bb529e99249
-  '@extend-ai/react-xlsx@0.26.1': 161834ce3df0cdd917558ac6ff8267cb1b01c6fbb5a390bf5b3fd0be22022a9d
+  '@extend-ai/react-xlsx@0.26.1': 27a37ffb491e48a54070995d1667ab3edcfb0eaf7a56909f9cf6597e19eb4d2e
   '@milkdown/plugin-block@7.25.0': 62617eebc98b8f9da4722b5b94b22aba3dcd080a540a03c11cd0e1eb0c7b614f
   '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
@@ -350,7 +350,7 @@ importers:
         version: 0.7.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@extend-ai/react-xlsx':
         specifier: 0.26.1
-        version: 0.26.1(patch_hash=161834ce3df0cdd917558ac6ff8267cb1b01c6fbb5a390bf5b3fd0be22022a9d)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.26.1(patch_hash=27a37ffb491e48a54070995d1667ab3edcfb0eaf7a56909f9cf6597e19eb4d2e)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/dom':
         specifier: ^1.7.4
         version: 1.8.0
@@ -10914,7 +10914,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@extend-ai/react-xlsx@0.26.1(patch_hash=161834ce3df0cdd917558ac6ff8267cb1b01c6fbb5a390bf5b3fd0be22022a9d)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@extend-ai/react-xlsx@0.26.1(patch_hash=27a37ffb491e48a54070995d1667ab3edcfb0eaf7a56909f9cf6597e19eb4d2e)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       csstype: 3.2.3
       fflate: 0.8.3

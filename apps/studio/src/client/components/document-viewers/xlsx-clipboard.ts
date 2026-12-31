@@ -138,11 +138,15 @@ export function areCellsOnClipboard(html: string) {
 }
 
 /** The clipboard's HTML, for a paste asked for from a menu, which is handed none. */
-export async function clipboardHtml() {
+export const clipboardHtml = () => readClipboard("text/html");
+
+export const clipboardText = () => readClipboard("text/plain");
+
+async function readClipboard(type: string) {
   try {
     for (const item of await navigator.clipboard.read()) {
-      if (item.types.includes("text/html")) {
-        return await (await item.getType("text/html")).text();
+      if (item.types.includes(type)) {
+        return await (await item.getType(type)).text();
       }
     }
   } catch {

@@ -16,11 +16,13 @@ import { cn } from "@/client/lib/utils";
 import {
   useXlsxViewerController,
   type XlsxCellAddress,
+  type XlsxCellEditorOverlayRenderProps,
   type XlsxCellEditorSession,
   type XlsxViewerController,
   XlsxViewerProvider,
   XlsxViewer as XlsxWorkbookViewer,
 } from "@extend-ai/react-xlsx";
+import { getSheetsWasmModule } from "@extend-ai/react-xlsx/internal";
 import { useQuery } from "@tanstack/react-query";
 import { isEqual, list, sleep } from "radashi";
 import {
@@ -52,8 +54,10 @@ import {
 } from "./xlsx-edit-session";
 import { calculateWorkbook } from "./xlsx-calculate";
 import { keepCopiedCells, selectedBlock } from "./xlsx-clipboard";
-import { editingController } from "./xlsx-editing";
+import { readFormula } from "./xlsx-cell-entry";
+import { editingController, openedText } from "./xlsx-editing";
 import { cellName } from "./xlsx-formulas";
+import { type SheetsEngine } from "./xlsx-save";
 import { forEngine, withRelativeTargets } from "./xlsx-package";
 
 /** Past this a workbook opens read only: each save compares every cell it uses twice over. */
@@ -123,6 +127,7 @@ export function XlsxViewer({
         ? forEngine(original)
         : withRelativeTargets(original));
       return {
+        engine: edits ? await getSheetsWasmModule() : undefined,
         file: bytes.slice().buffer,
         original,
         version: edits ? await bytesVersion(original) : "",
@@ -177,8 +182,9 @@ export function XlsxViewer({
   return (
     <XlsxWorkbook
       editing={
-        edits && readOnly === undefined
+        edits && readOnly === undefined && data.engine
           ? {
+              engine: data.engine,
               hostPath,
               onReopen: (left) => {
                 setPlace(left);
@@ -223,6 +229,7 @@ function XlsxWorkbook({
 }: {
   /** Where the workbook is edited in place: the file it saves to, as it was opened. */
   editing?: {
+    engine: SheetsEngine;
     hostPath: string;
     onReopen: (place: CellPlace | null) => void;
     original: Uint8Array;
@@ -250,16 +257,25 @@ function XlsxWorkbook({
     file,
     readOnly: editing === undefined,
   });
+  const { openCellRef, typedText } = useOpenCell();
   const controller = editing
     ? editingController(library, {
         copy: () => copyBlock(library, editing.hostPath),
+        engine: editing.engine,
         file: editing.hostPath,
+        locale: displayLocale,
+        onBrokenFormula: () => {
+          toast.warning("There’s a problem with this formula", {
+            description: "It was saved as text.",
+            line: fileLine({ path: editing.hostPath }),
+          });
+        },
+        typedText,
       })
     : library;
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
-  const openCellRef = useRef<null | XlsxCellEditorSession>(null);
   const saving = useXlsxSaves({ controller, editing, grid, openCellRef });
   useReturnToPlace({ controller, grid, place: returnTo });
 
@@ -429,7 +445,12 @@ function XlsxWorkbook({
             className="absolute inset-0"
             controller={controller}
             renderCellEditorOverlay={(cell) => (
-              <OpenCell cell={cell} openCellRef={openCellRef} />
+              <OpenCell
+                cell={cell}
+                controller={library}
+                engine={editing?.engine}
+                openCellRef={openCellRef}
+              />
             )}
             rounded={false}
             showDefaultToolbar={false}
@@ -670,18 +691,82 @@ function useReturnToPlace({
   }, [sheet]);
 }
 
-/** Keeps the cell open for typing within reach, for closing it when the workbook goes. */
+function useOpenCell() {
+  const openCellRef = useRef<null | XlsxCellEditorSession>(null);
+  return {
+    openCellRef,
+    /** What is typed in the open cell, still there to read as it closes. */
+    typedText: () =>
+      openCellRef.current?.getValue() ?? openCellRef.current?.value,
+  };
+}
+
+/**
+ * The cell open for typing, kept within reach for closing it when the workbook
+ * goes. A date or a percentage opens as one rather than as its number, and a
+ * formula that can't be read keeps the cell open on Enter or Tab.
+ */
 function OpenCell({
   cell,
+  controller,
+  engine,
   openCellRef,
 }: {
-  cell: XlsxCellEditorSession;
+  cell: XlsxCellEditorOverlayRenderProps;
+  controller: XlsxViewerController;
+  engine: SheetsEngine | undefined;
   openCellRef: RefObject<null | XlsxCellEditorSession>;
 }) {
   useEffect(() => {
     openCellRef.current = cell;
   });
-  return null;
+  const open = useEffectEvent(() => {
+    const { context, value } = cell;
+    const text = openedText(controller, context.cell, displayLocale);
+    if (text !== undefined && value === context.originalValue) {
+      cell.setValue(text);
+    }
+  });
+  useLayoutEffect(() => {
+    open();
+  }, []);
+  const [isBroken, setIsBroken] = useState(false);
+  const { editorElement } = cell;
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const entry = cell.getValue() ?? "";
+    const isLeaving = event.key === "Enter" || event.key === "Tab";
+    if (
+      isLeaving &&
+      !event.isComposing &&
+      engine &&
+      /^\s*=[^+-]/.test(entry) &&
+      !readFormula(entry, engine)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      setIsBroken(true);
+    } else if (!isLeaving) {
+      setIsBroken(false);
+    }
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => {
+      onKeyDown(event);
+    };
+    // Ahead of the library's own, which closes the cell.
+    editorElement.addEventListener("keydown", listen, true);
+    return () => {
+      editorElement.removeEventListener("keydown", listen, true);
+    };
+  }, [editorElement]);
+  return isBroken ? (
+    <div
+      className="absolute top-full left-0 mt-1 rounded-md bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-float-md"
+      role="alert"
+    >
+      There’s a problem with this formula
+    </div>
+  ) : null;
 }
 
 /** Why a change was taken back out of the workbook, for the person who made it. */

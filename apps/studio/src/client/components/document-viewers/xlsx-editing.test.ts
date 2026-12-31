@@ -83,7 +83,11 @@ function open(rows: Content[][], selection?: XlsxCellRange) {
     // Only what a fill and a sort use of the library's controller.
     controller: editingController(library as XlsxViewerController, {
       copy: () => Promise.resolve(false),
+      engine,
       file: "/shop/sales.xlsx",
+      locale: "en-US",
+      onBrokenFormula: () => undefined,
+      typedText: () => undefined,
     }),
     read,
     valueAt: (row: number, col: number) => sheet.getCellAt(row, col).toString(),

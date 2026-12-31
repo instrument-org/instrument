@@ -67,6 +67,7 @@ import {
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
+import { RestartButton } from "@/client/components/restart-button";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -1164,10 +1165,11 @@ function SandboxOffWarning({
           <div className="mt-1 space-y-1 text-muted-foreground">
             <p>{SANDBOX_OFF_REASONS[off]}</p>
             <p>
-              {`${copy.settings} After making changes, quit and reopen ${APP_NAME}.`}
+              {`${copy.settings} After making changes, restart ${APP_NAME}.`}
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            <RestartButton />
             <Button asChild size="sm">
               <ExternalLink href={SANDBOX_OFF_URL} target="_blank">
                 Learn more

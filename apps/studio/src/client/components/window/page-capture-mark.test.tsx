@@ -9,13 +9,22 @@ import { PageCaptureMark } from "./page-capture-mark";
 const TARGET = browserTargetOf(StoreId.newTabId());
 
 const captures = vi.hoisted(() => ({ current: [] as unknown[] }));
+const mutated = vi.hoisted(() => [] as string[]);
+/** What macOS refuses the app, as a page's question finds it. */
+const refusal = vi.hoisted(() => ({
+  current: null as "camera" | "microphone" | null,
+}));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      call: (route) => (route.endsWith("askSystemForCapture") ? null : []),
-      mutate: () => null,
+      call: (route) =>
+        route.endsWith("askSystemForCapture") ? refusal.current : [],
+      mutate: (route) => {
+        mutated.push(route);
+        return null;
+      },
       query: () => captures.current,
     },
   ),
@@ -107,3 +116,31 @@ it("marks a page sharing a window, with Stop sharing", async () => {
   await screen.findByText("call.example is sharing a window.");
   expect(screen.getByRole("button", { name: "Stop sharing" })).toBeTruthy();
 });
+
+it.each([
+  [
+    "asking for the camera",
+    { ask: { audio: false, video: true }, system: "camera" },
+  ],
+  [
+    "asking for the microphone",
+    { ask: { audio: true, video: false }, system: "microphone" },
+  ],
+  ["asking for nothing", { ask: null, system: "camera" }],
+] as const)(
+  "restarts the app where macOS refuses it, a page %s",
+  async (_case, state) => {
+    mutated.length = 0;
+    refusal.current = state.system;
+    captures.current = [{ ...ask({}), ...state } satisfies GuestCapture];
+    renderWithProviders(<PageCaptureMark targetId={TARGET} />);
+    if (state.ask === null) {
+      (await screen.findByRole("button")).click();
+    }
+
+    (await screen.findByRole("button", { name: "Restart" })).click();
+    await waitFor(() => {
+      expect(mutated).toEqual(["notices.restart"]);
+    });
+  },
+);

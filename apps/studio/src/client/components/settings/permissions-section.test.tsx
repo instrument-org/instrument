@@ -154,6 +154,7 @@ describe("PermissionsSection", () => {
       expect(
         screen.getByRole("button", { name: "Send a report" }),
       ).toBeDefined();
+      expect(screen.getByRole("button", { name: "Restart" })).toBeDefined();
     },
   );
 

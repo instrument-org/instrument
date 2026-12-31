@@ -93,6 +93,19 @@ describe("quitPrompt", () => {
         jobNames: [],
         scheduledCount: 1,
       }),
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: [],
+        waitingCount: 1,
+      }),
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: [],
+        scheduledCount: 3,
+        waitingCount: 2,
+      }),
     ]).toMatchInlineSnapshot(`
       [
         {
@@ -106,6 +119,18 @@ describe("quitPrompt", () => {
 
       1 scheduled chat won’t run until you open Instrument again.",
           "message": "Stop 1 chat and quit?",
+        },
+        {
+          "confirm": "Quit",
+          "detail": "1 scheduled chat is about to run.",
+          "message": "Quit Instrument?",
+        },
+        {
+          "confirm": "Quit",
+          "detail": "2 scheduled chats are about to run.
+
+      3 scheduled chats won’t run until you open Instrument again.",
+          "message": "Quit Instrument?",
         },
       ]
     `);

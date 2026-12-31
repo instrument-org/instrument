@@ -31,6 +31,7 @@ const facts = (chats: string[], runs: string[] = []): KnownFacts => ({
     any: true,
     here: true,
     underWay: runs.map((chatId) => ({ chatId: chatId as ChatId })),
+    waiting: [],
   },
 });
 const hears = (...told: Parameters<typeof facts>) => {

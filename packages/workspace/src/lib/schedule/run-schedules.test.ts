@@ -11,7 +11,7 @@ import { ChatWrites } from "../chat-writes";
 import { workspacePlaces } from "../workspace-places";
 import { runScheduledChatNow, startScheduler } from "./run-schedules";
 import { HUNG_MS } from "./scheduler";
-import { onRunsUnderWayChange, runsUnderWay } from "./runs-under-way";
+import { onRunsChange, runsUnderWay } from "./runs-under-way";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
 
@@ -92,7 +92,7 @@ it("fails where the chats can't be read, and asked again settles once the runs i
     news.push(each);
   });
   const noted: ReturnType<typeof runsUnderWay>[] = [];
-  const stop = onRunsUnderWayChange(() => {
+  const stop = onRunsChange(() => {
     noted.push(runsUnderWay());
   });
   const start = () =>

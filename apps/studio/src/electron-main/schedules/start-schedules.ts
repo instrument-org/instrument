@@ -84,7 +84,7 @@ let closedOn: RunUnderWay[] = [];
  * scheduler tells the person of those the app closed on and takes up none;
  * lists the chat of a run that ended waiting on them in the sidebar; and
  * notes whether this computer has a scheduled chat to run or a scheduled run
- * under way, which the app runs in the background for (`noteScheduledChats`).
+ * waiting or under way, which the app runs in the background for (`noteScheduledChats`).
  * Tells the scheduler when the computer wakes.
  */
 export function startSchedules({
@@ -102,6 +102,7 @@ export function startSchedules({
     any: "not read",
     here: "not read",
     underWay: [],
+    waiting: "not read",
   };
   closedOn = readScheduledRunsUnderWay();
   let kept = closedOn;
@@ -120,15 +121,22 @@ export function startSchedules({
   };
 
   const noteScheduled = () => {
-    // A one-off has no run to come from the moment its only one starts, and
-    // a run the last host process ended with is taken up by this one. One of
-    // Update memories is any chat at work, which the app doesn't stay for.
-    const isRunning = [
+    // A one-off has no run to come from the moment its only one is due,
+    // whether that waits to start or is under way, and a run the last host
+    // process ended with is taken up by this one. One of Update memories is
+    // any chat at work, which the app doesn't stay for.
+    const { waiting } = last;
+    const hasRun = [
       ...last.underWay.map(({ chatId }) => chatId),
+      ...(waiting === "not read" ? [] : waiting),
       ...cutOff.keys(),
     ].some((chatId) => !isUpdateMemoriesChat(chatId));
     const known = (has: "not read" | boolean) =>
-      isRunning || (has === "not read" ? undefined : has);
+      hasRun || has === true
+        ? true
+        : has === "not read" || waiting === "not read"
+          ? undefined
+          : false;
     const hasHere = known(last.here);
     if (hasHere !== undefined && hasHere !== noted.here) {
       noted.here = hasHere;

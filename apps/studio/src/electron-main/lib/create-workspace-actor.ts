@@ -26,6 +26,7 @@ import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { keepsOffScreen } from "@/electron-main/windows/on-screen";
 import { comeBack } from "@/electron-main/tray/tray";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
+import { chatsWaitingToRunCount } from "@/electron-main/lib/agent-facts";
 import { is } from "@electron-toolkit/utils";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { STOP_AGENTS_FOR_QUIT_MS } from "@instrument-org/workspace/programs";
@@ -290,12 +291,13 @@ function handleWorkspaceQuit(
 
   // What quitting now would cost, read at each quit: the chats at work and
   // the jobs chats left running, from the workspace running now, the
-  // downloads still running, and, for a quit a person started, the scheduled
-  // chats that stop running here. A question the workspace does not answer
+  // downloads still running, the scheduled chats about to run, and, for a
+  // quit a person started, the ones that stop running here. A question the workspace does not answer
   // in time adds nothing. A chat waiting on the person is not counted: its
   // question is still there at the next launch.
   addWorkspaceQuitReasons(hostClientNow);
   addQuitReason(() => [{ kind: "downloads", names: runningDownloadNames() }]);
+  addQuitReason(() => [{ count: chatsWaitingToRunCount(), kind: "waiting" }]);
   addQuitReason(async ({ byPerson }) =>
     byPerson
       ? [

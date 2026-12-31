@@ -137,6 +137,7 @@ function harness({
     skipped: () => Promise.resolve(new Map(state.skipped)),
     syncWaitMs,
     unfinishedRunsChanged: vi.fn(),
+    waitingRunsChanged: vi.fn(),
     runEnd: (_chatId, cutOff) => {
       checks.push(cutOff);
       const { refusal, verdict } = state;
@@ -951,6 +952,70 @@ describe("the scheduler", () => {
     expect(await owed()).toBe(true);
     await scheduler.settled(NEWS);
     expect(await owed()).toBe(false);
+  });
+
+  it("lists a one-off as waiting from its time until it starts, queued or owed, and tells of each change", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { deps, scheduler, state } = harness({
+      chats: [
+        {
+          chatId: NEWS,
+          schedule: {
+            ...HOURLY,
+            rule: {
+              start: "2026-12-07T08:00:00",
+              timeZone: "America/New_York",
+            },
+          },
+          setAt: at("00:00:00"),
+        },
+      ],
+    });
+    /** What was waiting each time it was told of a change, repeats left out. */
+    const told: ChatId[][] = [];
+    deps.waitingRunsChanged = () => {
+      const waiting = scheduler.waitingRuns();
+      if (waiting.join() !== told.at(-1)?.join()) {
+        told.push(waiting);
+      }
+    };
+    state.workingElsewhere.add(NEWS);
+    await scheduler.start();
+    expect(told).toEqual([[]]);
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(told).toEqual([[], [NEWS]]);
+
+    state.memory = "critical";
+    state.workingElsewhere.clear();
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(scheduler.waitingRuns()).toEqual([NEWS]);
+
+    state.memory = "normal";
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(scheduler.isRunning(NEWS)).toBe(true);
+    expect(scheduler.waitingRuns()).toEqual([]);
+  });
+
+  it("lists a missed one-off the person asked for as waiting until it starts, and no longer once skipped", async () => {
+    vi.setSystemTime(at("08:20:00"));
+    const { scheduler, state } = harness({
+      launchedAt: at("08:10:00"),
+      chats: [NEWS, PRICES].map((chatId) => ({
+        chatId,
+        schedule: {
+          ...HOURLY,
+          rule: { start: "2026-12-07T08:00:00", timeZone: "America/New_York" },
+        },
+        setAt: at("00:00:00"),
+      })),
+    });
+    state.memory = "critical";
+    await scheduler.start();
+    expect(scheduler.waitingRuns()).toEqual([]);
+    await scheduler.runMissed([NEWS, PRICES]);
+    expect(scheduler.waitingRuns()).toEqual([NEWS, PRICES]);
+    await scheduler.skipUnfinished([NEWS]);
+    expect(scheduler.waitingRuns()).toEqual([PRICES]);
   });
 
   describe.each(["sleep", "restart"] as const)(

@@ -23,7 +23,7 @@ import {
 } from "./last-run";
 import { whileReplyChecked } from "../chat/reply-under-check";
 import { scheduledRunEnd } from "./run-verdict";
-import { noteRunUnderWay } from "./runs-under-way";
+import { noteRunUnderWay, runsChanged } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
 import { keepSkippedRuns, skippedRuns } from "./skipped-runs";
 import { type UnfinishedRun } from "./unfinished-run";
@@ -31,6 +31,8 @@ import { type UnfinishedRun } from "./unfinished-run";
 let scheduler: Scheduler | undefined;
 /** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
 let starting: Promise<void> | undefined;
+/** Whether that start went through, so the scheduler has every schedule. */
+let hasStarted = false;
 
 /**
  * Starts running this computer's scheduled chats, as `deviceId`, for as
@@ -57,10 +59,16 @@ export function startScheduler({
     return starting;
   }
   scheduler ??= followedScheduler({ deviceId, services });
-  starting = scheduler.start(cutOff, closedOn).catch((error: unknown) => {
-    starting = undefined;
-    throw error;
-  });
+  starting = scheduler.start(cutOff, closedOn).then(
+    () => {
+      hasStarted = true;
+      runsChanged();
+    },
+    (error: unknown) => {
+      starting = undefined;
+      throw error;
+    },
+  );
   return starting;
 }
 
@@ -208,6 +216,7 @@ function followedScheduler({
     unfinishedRunsChanged: () => {
       publisher.publish("schedule.unfinishedRuns", null);
     },
+    waitingRunsChanged: runsChanged,
   });
 
   void (async () => {
@@ -249,6 +258,11 @@ export async function unfinishedRuns(): Promise<UnfinishedRun[]> {
 /** Whether a scheduled run is under way or owed here (`Scheduler.hasRunOwed`); not before the scheduler starts. */
 export async function hasScheduledRunOwed(): Promise<boolean> {
   return (await scheduler?.hasRunOwed()) ?? false;
+}
+
+/** The chats whose run has come here and not begun (`Scheduler.waitingRuns`); not read before the scheduler has started. */
+export function scheduledRunsWaiting(): "not read" | ChatId[] {
+  return scheduler && hasStarted ? scheduler.waitingRuns() : "not read";
 }
 
 /** Runs what these chats didn't finish, as the person asked (`Scheduler.runMissed`). */

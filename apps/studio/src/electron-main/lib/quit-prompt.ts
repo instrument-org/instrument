@@ -35,8 +35,9 @@ function namedList(lead: string, names: string[]): string {
  * nothing: the chats with an agent at work, counted, an upgrade of the
  * workspace folder running (`updating`), which the next launch finishes,
  * every job a chat left running and every download still running, named so
- * the person knows what goes with the app, and the scheduled chats this
- * computer runs, counted, which wait for the next launch.
+ * the person knows what goes with the app, the scheduled chats whose run
+ * waits to start (`waitingCount`), counted, and those this computer runs,
+ * counted, which wait for the next launch.
  */
 export function quitPrompt({
   chatCount,
@@ -44,18 +45,21 @@ export function quitPrompt({
   jobNames,
   scheduledCount = 0,
   updating = false,
+  waitingCount = 0,
 }: {
   chatCount: number;
   downloadNames: string[];
   jobNames: string[];
   scheduledCount?: number;
   updating?: boolean;
+  waitingCount?: number;
 }): { confirm: string; detail: string; message: string } | undefined {
   if (
     chatCount === 0 &&
     jobNames.length === 0 &&
     downloadNames.length === 0 &&
     scheduledCount === 0 &&
+    waitingCount === 0 &&
     !updating
   ) {
     return undefined;
@@ -91,6 +95,13 @@ export function quitPrompt({
         ? `Quitting${also} cancels this download:`
         : `Quitting${also} cancels these downloads:`;
     parts.push(namedList(lead, downloadNames));
+  }
+  if (waitingCount > 0) {
+    parts.push(
+      waitingCount === 1
+        ? "1 scheduled chat is about to run."
+        : `${waitingCount.toString()} scheduled chats are about to run.`,
+    );
   }
   if (scheduledCount > 0) {
     parts.push(

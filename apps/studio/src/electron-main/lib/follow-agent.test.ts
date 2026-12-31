@@ -108,7 +108,13 @@ const facts = (
   facts: {
     atWork: { chats: [], pages: [], ...atWork },
     connections: CONNECTIONS,
-    schedules: { any: false, here: false, underWay: [], ...schedules },
+    schedules: {
+      any: false,
+      here: false,
+      underWay: [],
+      waiting: [],
+      ...schedules,
+    },
   },
   type: "facts",
 });
@@ -240,7 +246,12 @@ describe("following what the workspace tells main", () => {
       {
         atWork: { chats: [{ id: CHAT, title: "Flights" }], pages: [PAGE] },
         connections: CONNECTIONS,
-        schedules: { any: true, here: true, underWay: [{ chatId: CHAT }] },
+        schedules: {
+          any: true,
+          here: true,
+          underWay: [{ chatId: CHAT }],
+          waiting: [],
+        },
       },
       expect.objectContaining({ cutOff: true }),
     );

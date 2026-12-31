@@ -13,7 +13,9 @@ export type QuitReason =
   /** Scheduled chats this computer runs, which wait for the next launch. */
   | { count: number; kind: "scheduled" }
   /** One of the launch's upgrades of the workspace folder running. */
-  | { kind: "updating" };
+  | { kind: "updating" }
+  /** Scheduled chats whose run has come and waits to start. */
+  | { count: number; kind: "waiting" };
 
 /** What a reader of reasons is asked with: whether a person started the quit (`isQuitByPerson`). */
 type QuitAsk = { byPerson: boolean };
@@ -83,6 +85,7 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
   const downloadNames: string[] = [];
   const jobNames: string[] = [];
   let updating = false;
+  let waitingCount = 0;
   for (const reason of reasons) {
     switch (reason.kind) {
       case "chats":
@@ -100,6 +103,9 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
       case "updating":
         updating = true;
         break;
+      case "waiting":
+        waitingCount += reason.count;
+        break;
     }
   }
   return quitPrompt({
@@ -108,6 +114,7 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
     jobNames,
     scheduledCount,
     updating,
+    waitingCount,
   });
 }
 

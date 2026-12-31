@@ -1,3 +1,4 @@
+import { type ChatId } from "../schemas/chat-id";
 import { type BrowserTargetId } from "../types";
 import { waitsLongOffline } from "./chat/activity";
 import { type Chat } from "./chat/chats";
@@ -13,6 +14,7 @@ import {
   hasScheduledChat,
   nextPausedTime,
 } from "./schedule/has-scheduled-chats";
+import { scheduledRunsWaiting } from "./schedule/run-schedules";
 import { runsUnderWay } from "./schedule/runs-under-way";
 import { type RunUnderWay } from "./schedule/scheduler";
 import { type Workspace } from "./workspace";
@@ -42,6 +44,8 @@ export interface AgentFacts {
     here: "not read" | boolean;
     /** The scheduled runs under way on this computer. */
     underWay: RunUnderWay[];
+    /** The chats whose run has come on this computer and not begun; not read until the scheduler has started. */
+    waiting: "not read" | ChatId[];
   };
 }
 
@@ -74,7 +78,12 @@ export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
       pages: pagesWorkedIn(workspace),
     },
     connections: connectionFacts(),
-    schedules: { any: read.any, here: read.here, underWay: runsUnderWay() },
+    schedules: {
+      any: read.any,
+      here: read.here,
+      underWay: runsUnderWay(),
+      waiting: scheduledRunsWaiting(),
+    },
   };
 }
 

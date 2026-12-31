@@ -1201,6 +1201,7 @@ function standing(
       any: scheduled.length > 0,
       here: scheduled.length > 0,
       underWay: scheduled.map(({ id }) => ({ chatId: id })),
+      waiting: [],
     },
   };
 }

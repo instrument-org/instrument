@@ -10,6 +10,7 @@ import { chatFor } from "../../../test/helpers/chat-record";
 import { thisDevice } from "../../chat/asks";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
+import { scheduledRunsWaiting } from "../../schedule/run-schedules";
 import { runsUnderWay } from "../../schedule/runs-under-way";
 import { DEVICE_B, DEVICE_C } from "../../records/test-records";
 import { loadModelPicks } from "../../settings/model-picks";
@@ -64,11 +65,13 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
       runsOn: places.deviceId,
     })
   )._unsafeUnwrap();
+  expect(scheduledRunsWaiting()).toBe("not read");
   await host().internal.schedules.start({
     closedOn: [],
     cutOff: [],
     deviceId: places.deviceId,
   });
+  expect(scheduledRunsWaiting()).toEqual([]);
   const started = host().workspace.chats.runScheduleNow({
     id: chatId,
   });

@@ -1,4 +1,5 @@
 import ms from "ms";
+import { unique } from "radashi";
 
 import { SCHEDULED_RUN_NUDGES } from "../../model-text/notes/scheduled-run-model-text";
 import { type ChatId } from "../../schemas/chat-id";
@@ -166,6 +167,8 @@ export interface SchedulerDeps {
   skipped: () => Promise<ReadonlyMap<ChatId, number>>;
   /** Told whenever what `unfinishedRuns` answers may have changed. */
   unfinishedRunsChanged: () => void;
+  /** Told whenever what `waitingRuns` answers may have changed, but for a run that begins, which `holdAwake` tells of. */
+  waitingRunsChanged: () => void;
   /**
    * Tells the person a run stopped before it finished as the app closed, by
    * a quit or a crash, and leaves its chat unread. Nothing starts it again.
@@ -681,6 +684,7 @@ export function createScheduler(deps: SchedulerDeps) {
     if (hasElsewhere) {
       deps.unfinishedRunsChanged();
     }
+    deps.waitingRunsChanged();
     void drain();
   }
 
@@ -845,7 +849,7 @@ export function createScheduler(deps: SchedulerDeps) {
         // Read while it is in the queue, where a Run Now can still take it.
         const mayStart = !isOff(start) && !running.has(chatId);
         const isChatBusy = mayStart && (await isBusy(chatId));
-        const isPast =
+        const wasDealtWith =
           mayStart &&
           !asked &&
           !isChatBusy &&
@@ -854,11 +858,6 @@ export function createScheduler(deps: SchedulerDeps) {
           start.triedAgainAt = performance.now() + RECHECK_MS;
           continue;
         }
-        const index = queue.indexOf(start);
-        if (index === -1) {
-          continue;
-        }
-        queue.splice(index, 1);
         if (start.triedAgainAt !== undefined) {
           // What was read while its chat was at work says no run stopped.
           forgetLastRun(chatId);
@@ -866,15 +865,23 @@ export function createScheduler(deps: SchedulerDeps) {
         const unfinished = asked
           ? await unfinishedOf(start, await readSkipped())
           : undefined;
+        // From here to its beginning nothing is waited for, so a run that
+        // starts goes from waiting to under way at once.
+        const index = queue.indexOf(start);
+        if (index === -1) {
+          continue;
+        }
+        queue.splice(index, 1);
         const chat = chats.get(chatId);
         if (
           !chat ||
           isOff(start) ||
           // It ran while this waited its turn, or the person took it up or skipped it.
-          isPast ||
+          wasDealtWith ||
           (asked && !unfinished)
         ) {
           deps.unfinishedRunsChanged();
+          deps.waitingRunsChanged();
           continue;
         }
         if (!asked && isChatBusy) {
@@ -1244,6 +1251,7 @@ export function createScheduler(deps: SchedulerDeps) {
         ...starts.filter(isNew),
       );
       deps.unfinishedRunsChanged();
+      deps.waitingRunsChanged();
       void drain();
     },
     /**
@@ -1275,6 +1283,7 @@ export function createScheduler(deps: SchedulerDeps) {
         await deps.keepSkipped(through);
       }
       deps.unfinishedRunsChanged();
+      deps.waitingRunsChanged();
     },
     /**
      * Whether a run is under way, waits its turn to start or is owed: one the
@@ -1307,6 +1316,26 @@ export function createScheduler(deps: SchedulerDeps) {
         }
       }
       return false;
+    },
+    /**
+     * The chats whose run has come and not begun, in the queue or owed, as
+     * the last look and the clock have it: the app closing now would leave
+     * it to the person as missed.
+     */
+    waitingRuns(): ChatId[] {
+      const now = Date.now();
+      return unique([
+        ...queue.filter((start) => !isOff(start)).map(({ chatId }) => chatId),
+        ...[...chats.values()]
+          .filter(
+            (chat) =>
+              !chat.schedule.paused &&
+              chat.schedule.runsOn === deps.deviceId &&
+              !deps.isTrashed(chat.chatId) &&
+              owedTime(chat, now) !== undefined,
+          )
+          .map(({ chatId }) => chatId),
+      ]);
     },
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {

@@ -335,11 +335,16 @@ it("keeps a project's page on its project: no Project button, and Backspace or a
   await expect
     .element(page.getByRole("button", { name: /^Project(:.*)?$/ }))
     .not.toBeInTheDocument();
-  const draft = getDefaultStore()
-    .get(draftsAtom)
-    .find((each) => each.words.startsWith("ask "));
-  expect(draft?.words).toContain("instrument://project/garden");
-  expect(draft?.projectId).toBe("travel");
+  // A draft is saved for "ask " alone when typing pauses there, and again
+  // with the mention.
+  const draft = () =>
+    getDefaultStore()
+      .get(draftsAtom)
+      .find((each) => each.words.startsWith("ask "));
+  await expect
+    .poll(() => draft()?.words)
+    .toContain("instrument://project/garden");
+  expect(draft()?.projectId).toBe("travel");
 });
 
 it("shows a project picked on a new tab as the pill beside +, the tab staying a new tab", async () => {

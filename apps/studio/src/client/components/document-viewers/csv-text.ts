@@ -41,11 +41,11 @@ export type CsvEdit =
         /** The value the cell had when it was edited. */
         before: string;
         column: number;
-        /** The column's name, for finding it when columns moved. */
-        header: string;
         ref: RecordRef;
         value: string;
       }[];
+      /** What `columnNames` gives for the table they were edited in, for finding a column that moved. */
+      columns: string[];
       kind: "cells";
     }
   | { kind: "addColumn"; name: string }
@@ -69,7 +69,7 @@ export interface ReplayNotes {
   byPosition: number;
   /** Cells the other writer also changed, where the person's value was kept. */
   keptYours: number;
-  /** Edits whose row is gone from the other version, and were dropped. */
+  /** Edits whose row or column is gone from the other version, and were dropped. */
   lost: number;
 }
 
@@ -105,7 +105,8 @@ export function applyEdit(
       };
     }
     case "cells": {
-      const header = doc.values[doc.headerRecord] ?? [];
+      const columns = columnNames(doc);
+      const columnNow = columnMoves(edit.columns, columns);
       const splices: Splice[] = [];
       const cells: Extract<CsvEdit, { kind: "cells" }>["cells"] = [];
       const found = new Map<string, ReturnType<typeof locate>>();
@@ -119,19 +120,15 @@ export function applyEdit(
           notes.lost += 1;
           continue;
         }
-        let column = cell.column;
-        // A column past the end of the header has no name to find it by.
-        if ((header[column] ?? "") !== cell.header) {
-          const named = cell.header === "" ? -1 : header.indexOf(cell.header);
-          if (named !== -1) {
-            column = named;
-          } else if (cell.ref.isHeader) {
-            // Someone else renamed or removed the column being renamed.
-            notes.lost += 1;
-            continue;
-          }
-          notes.byPosition += 1;
-        } else if (!at.exact) {
+        const column = columnNow(cell.column);
+        const isRenamed =
+          column !== null && columns[column] !== edit.columns[cell.column];
+        // Gone, or a rename of a column someone else renamed.
+        if (column === null || (cell.ref.isHeader && isRenamed)) {
+          notes.lost += 1;
+          continue;
+        }
+        if (isRenamed || column !== cell.column || !at.exact) {
           notes.byPosition += 1;
         }
         const current = doc.values[at.record]?.[column] ?? "";
@@ -150,7 +147,7 @@ export function applyEdit(
         });
       }
       return {
-        edit: { cells, kind: "cells" },
+        edit: { cells, columns, kind: "cells" },
         text: applySplices(doc.text, splices),
       };
     }
@@ -393,12 +390,12 @@ export function findEditedRows(
       const record = found.get(cell.ref.record) ?? cell.ref.record;
       return {
         ...cell,
-        // The row says the same, so the cell is where it was in it, whatever
-        // its column is called.
-        header: header[cell.column] ?? "",
         ref: refTo(doc, record),
       };
     }),
+    // The row says the same, so each cell is where it was in it, whatever its
+    // column is called.
+    columns: columnNames(doc),
     kind: "cells",
   };
 }
@@ -425,6 +422,7 @@ export function inverseOf(
           ref: refTo(after, cell.ref.record),
           value: cell.before,
         })),
+        columns: columnNames(after),
         kind: "cells",
       };
     }
@@ -548,10 +546,6 @@ export function movesOfWrite(
   before: CsvDocument,
   after: CsvDocument,
 ): CsvMoves {
-  const namesBefore = before.values[before.headerRecord] ?? [];
-  const namesAfter = after.values[after.headerRecord] ?? [];
-  const isSameHeader = isEqual(namesBefore, namesAfter);
-  const isSameWidth = widthOf(before) === widthOf(after);
   const count = before.values.length;
   const shared = sharedRows(before, after);
   const { bottom, top } = sharedEnds(before, after);
@@ -565,26 +559,7 @@ export function movesOfWrite(
     }
   }
   return {
-    column: (column) => {
-      const name = namesBefore[column] ?? "";
-      const at = namesAfter.indexOf(name);
-      if (isSameHeader) {
-        return column;
-      }
-      if (
-        name !== "" &&
-        at !== -1 &&
-        at === namesAfter.lastIndexOf(name) &&
-        namesBefore.indexOf(name) === namesBefore.lastIndexOf(name)
-      ) {
-        return at;
-      }
-      const standing = namesAfter[column] ?? "";
-      return isSameWidth &&
-        (standing === name || !namesBefore.includes(standing))
-        ? column
-        : null;
-    },
+    column: columnMoves(columnNames(before), columnNames(after)),
     record: (record) => {
       if (record < top) {
         return record;
@@ -607,6 +582,77 @@ export function movesOfWrite(
         : null;
     },
   };
+}
+
+/** The name of each of a table's columns, empty for one past the end of its header. */
+export function columnNames(doc: CsvDocument) {
+  const header = doc.values[doc.headerRecord] ?? [];
+  return Array.from({ length: widthOf(doc) }, (_, i) => header[i] ?? "");
+}
+
+/**
+ * Where the columns of a table named `before` are in a version of it named
+ * `after`: by name, in order among those with the same one, or, when only its
+ * name changed, in its place or alone between the columns that were beside it.
+ * Null for a column that is gone or can't be told from another.
+ */
+function columnMoves(before: string[], after: string[]): CsvMoves["column"] {
+  const placesBefore = placesOf(before);
+  const placesAfter = placesOf(after);
+  const byName = (column: number) => {
+    const name = before[column] ?? "";
+    const from = placesBefore.get(name) ?? [];
+    const to = placesAfter.get(name) ?? [];
+    return from.length === to.length ? to[from.indexOf(column)] : undefined;
+  };
+  /**
+   * The one column with a new name between the two that were beside `column`.
+   * The table's start counts as the one before its first column, but its end
+   * as none, since that is where a column is usually added.
+   */
+  const betweenNeighbors = (column: number) => {
+    const left = column === 0 ? -1 : byName(column - 1);
+    const right = byName(column + 1);
+    const renamed = after[(left ?? 0) + 1];
+    return left !== undefined &&
+      right === left + 2 &&
+      renamed !== undefined &&
+      !placesBefore.has(renamed)
+      ? left + 1
+      : null;
+  };
+  return (column) => {
+    const named = byName(column);
+    if (named !== undefined) {
+      return named;
+    }
+    const name = before[column] ?? "";
+    const standing = after[column];
+    const isInPlace =
+      standing === name
+        ? after.length >= before.length
+        : after.length === before.length &&
+          standing !== undefined &&
+          !placesBefore.has(standing);
+    if (isInPlace) {
+      return column;
+    }
+    return placesAfter.has(name) ? null : betweenNeighbors(column);
+  };
+}
+
+/** The places of each name in a list, in order. */
+function placesOf(names: string[]) {
+  const places = new Map<string, number[]>();
+  for (const [at, name] of names.entries()) {
+    const same = places.get(name);
+    if (same) {
+      same.push(at);
+    } else {
+      places.set(name, [at]);
+    }
+  }
+  return places;
 }
 
 /** How many of `sorted` are less than `value`. */

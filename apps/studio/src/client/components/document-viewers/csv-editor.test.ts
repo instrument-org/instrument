@@ -162,6 +162,101 @@ it("sets a cell of an earlier table in its own row, or drops it when another row
   );
 });
 
+// `drawn` is the table when the cell was opened, `written` what someone else
+// left in the file, and `saved` the file once 55 is set in the open cell.
+it.each([
+  {
+    column: 1,
+    drawn: "item,price,qty\nTea,3,20\n",
+    name: "is dropped when its column is gone",
+    saved: null,
+    written: "item,qty\nTea,20\n",
+  },
+  {
+    column: 2,
+    drawn: "item,qty,price\nTea,20,3\n",
+    name: "is dropped when its column, the last, is gone",
+    saved: null,
+    written: "item,qty\nTea,20\n",
+  },
+  {
+    column: 1,
+    drawn: "item,price,qty\nTea,3,20\n",
+    name: "is dropped when its column is gone and another was added",
+    saved: null,
+    written: "item,qty,note\nTea,20,hot\n",
+  },
+  {
+    column: 2,
+    drawn: "Sales January\nTea,20,3\n",
+    name: "is dropped when its column has no name and one is gone",
+    saved: null,
+    written: "Sales January\nTea,20\n",
+  },
+  {
+    column: 1,
+    drawn: "item,price,price\nTea,3,20\n",
+    name: "is dropped when one of two columns of its name is gone",
+    saved: null,
+    written: "item,price\nTea,20\n",
+  },
+  {
+    column: 1,
+    drawn: "item,price,qty\nTea,3,20\n",
+    name: "goes in its column when only its name changed",
+    saved: "item,cost,qty\nTea,55,20\n",
+    written: "item,cost,qty\nTea,3,20\n",
+  },
+  {
+    column: 1,
+    drawn: "item,price,qty\nTea,3,20\n",
+    name: "goes in its column when its name changed and another was added",
+    saved: "item,cost,qty,total\nTea,55,20,60\n",
+    written: "item,cost,qty,total\nTea,3,20,60\n",
+  },
+  {
+    column: 1,
+    drawn: "item,price,qty\nTea,3,20\n",
+    name: "is dropped when two new columns are where its column was",
+    saved: null,
+    written: "item,cost,tax,qty\nTea,3,1,20\n",
+  },
+  {
+    column: 1,
+    drawn: "Sales January\nTea,3\n",
+    name: "goes in its column when that has no name and one was added",
+    saved: "Sales January\nTea,55,hot\n",
+    written: "Sales January\nTea,3,hot\n",
+  },
+])("a value typed before the file changed $name", async (row) => {
+  const { column, drawn, saved, written } = row;
+  // Set after the file is read in again.
+  open(drawn);
+  const opened = session.doc();
+  await writeFromOutside(written);
+  onNotes.mockReset();
+  session.setCells(opened, [{ column, record: 1, value: "55" }]);
+  await session.flush();
+  expect(disk.text).toBe(saved ?? written);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ keptYours: 0, lost: saved ? 0 : 1 }),
+  );
+  await session.destroy();
+
+  // Set before, and not yet saved.
+  open(drawn);
+  setCell(1, column, "55");
+  onNotes.mockReset();
+  disk.text = written;
+  disk.version += 1;
+  session.pull();
+  await session.flush();
+  expect(disk.text).toBe(saved ?? written);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ keptYours: 0, lost: saved ? 0 : 1 }),
+  );
+});
+
 it("sets a cell past the header's last column with nothing to report", () => {
   open("Sales January\nitem,qty,price\nTea,3,5\n");
   setCell(2, 2, "6");

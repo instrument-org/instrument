@@ -40,6 +40,7 @@ import { markdownCell } from "./ask-selection-context";
 import {
   applyEdit,
   changedCells,
+  columnNames,
   type CsvDocument,
   type CsvEdit,
   type CsvMoves,
@@ -314,7 +315,6 @@ export function createCsvSession(options: {
     source: CsvDocument,
     changes: { column: number; record: number; value: string }[],
   ) => {
-    const header = source.values[source.headerRecord] ?? [];
     const rows = findRows(
       source,
       local,
@@ -328,14 +328,13 @@ export function createCsvSession(options: {
             {
               before: source.values[record]?.[column] ?? "",
               column,
-              header: header[column] ?? "",
               ref,
               value,
             },
           ];
     });
     change(
-      { cells, kind: "cells" },
+      { cells, columns: columnNames(source), kind: "cells" },
       changes.filter(({ record }) => rows.get(record) === null).length,
     );
   };

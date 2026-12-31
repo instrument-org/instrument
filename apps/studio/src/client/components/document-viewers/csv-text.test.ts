@@ -5,6 +5,7 @@ import {
   applyEdit,
   applySplices,
   changedCells,
+  columnNames,
   type CsvEdit,
   detectDelimiter,
   lineOf,
@@ -123,11 +124,11 @@ describe("replayEdits", () => {
         {
           before: doc.values[record]?.[column] ?? "",
           column,
-          header: doc.values[0]?.[column] ?? "",
           ref: { key: recordKey(doc, record), record },
           value,
         },
       ],
+      columns: columnNames(doc),
       kind: "cells",
     } satisfies CsvEdit;
   };

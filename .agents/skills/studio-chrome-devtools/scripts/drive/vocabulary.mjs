@@ -40,6 +40,7 @@ export const WORD_NAMES = [
   "opened",
   "page",
   "paste",
+  "pause",
   "press",
   "row",
   "rpc",

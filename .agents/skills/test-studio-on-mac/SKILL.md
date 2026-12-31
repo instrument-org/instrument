@@ -22,7 +22,7 @@ node "$MAC_HOST" install-preview --host "$HOST" --run <run-id>              # in
 node "$MAC_HOST" install-release --host "$HOST" --version <version>      # or the published DMG, as /Applications/Instrument.app
 node "$MAC_HOST" start --host "$HOST" [--name <preview-name> | --release]
 node "$MAC_HOST" tunnel --host "$HOST"                                     # prints its local port
-scripts/studio-drive snapshot --page onboarding --port <local-port>
+scripts/studio-drive snapshot --port <local-port>
 node "$MAC_HOST" stop --host "$HOST"
 node "$MAC_HOST" status --host "$HOST"
 node "$MAC_HOST" release --host "$HOST" [--keep-running]                   # when done: shuts the VM down, gives up the host

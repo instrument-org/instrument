@@ -6,6 +6,10 @@ import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { appTabCommand } from "@/shared/window/app-tab-ops";
+import {
+  noTabAt,
+  tabHrefOfAppAddress,
+} from "@/client/components/window/app-address-tabs";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import { currentDrag } from "@/client/components/window/drag/session";
 import { sidebarRowOrderAtom } from "@/client/components/window/held-chord-hints";
@@ -28,7 +32,7 @@ import { callsInFlight } from "@/client/lib/calls-in-flight";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { freshTabId } from "@/shared/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
-import { APP_FLAVOR } from "@instrument-org/shared";
+import { APP_FLAVOR, isInstrumentAddress } from "@instrument-org/shared";
 import { openAccountStop } from "@/client/atoms/account-stop-modal";
 import {
   browserTargetOf,
@@ -67,8 +71,8 @@ interface StudioDrive {
   closeModal: () => void;
   /** The drag the window has going, if any: what is held, how, and where letting go would land it. */
   drag: () => ReturnType<typeof currentDrag>;
-  /** Sends the tab up to an address, or opens it in a new tab of the group up; throws for a path no route matches. */
-  goto: (href: string, options?: { newTab?: boolean }) => void;
+  /** Sends the tab up to a screen, or opens it in a new tab of the group up, by its path or `instrument://` address; throws for one that is no screen. A web page or `file://` address opens as `openPage` opens it. */
+  goto: (address: string, options?: { newTab?: boolean }) => void;
   load: () => StudioDriveLoad;
   /** What the window shows: its tab groups, their sides and tabs, and what is up. */
   look: () => StudioDriveLook;
@@ -112,6 +116,8 @@ interface StudioDriveLook {
     id: string;
     isPinned: boolean;
     isUp: boolean;
+    /** What its row in the sidebar is called; null while no row for it is on screen. */
+    name: null | string;
     /** The project the group's row is in, by id. */
     project: null | string;
     sides: {
@@ -129,6 +135,16 @@ interface StudioDriveLook {
   sidebarOpen: boolean;
   theme: "dark" | "light";
   window: { height: number; width: number; zoom: number };
+}
+
+function nameOfGroupRow(group: string) {
+  const row = document.querySelector(`[data-group-row="${CSS.escape(group)}"]`);
+  const labeled = row?.matches("[aria-label$=' tab group']")
+    ? row
+    : row?.querySelector("[aria-label$=' tab group']");
+  const label = labeled?.getAttribute("aria-label");
+  // oxlint-disable-next-line studio/no-word-matching -- the row's own label, which group-sidebar.tsx ends this way
+  return label?.replace(/ tab group$/, "") ?? null;
 }
 
 type StudioModalName = keyof typeof MODAL_OPENERS;
@@ -308,9 +324,23 @@ export function initStudioDrive() {
     },
     closeModal: resetStudioModals,
     drag: currentDrag,
-    goto: (href, options) => {
+    goto: (address, options) => {
+      if (/^(?:https?|file):/i.test(address)) {
+        windowOpenPage?.(address);
+        return;
+      }
+      const href = address.startsWith("/")
+        ? address
+        : tabHrefOfAppAddress(address);
+      if (href === undefined) {
+        throw new Error(
+          isInstrumentAddress(address)
+            ? noTabAt(address)
+            : `No screen at ${address}: a path starts with a slash.`,
+        );
+      }
       const router = getTabRouter(store.get(appTabsAtom).selectedId);
-      if (href.startsWith("/") && router) {
+      if (router) {
         const [, , found] = router.getMatchedRoutes(
           new URL(href, "http://tabs").pathname,
         );
@@ -356,6 +386,7 @@ export function initStudioDrive() {
             id,
             isPinned: tabs.groups?.[id]?.pinned === true,
             isUp: id === up,
+            name: nameOfGroupRow(id),
             project: tabs.groups?.[id]?.project ?? null,
             sides: layout.sides.map((side, index) => ({
               hasKeyboard: layout.focused === index,

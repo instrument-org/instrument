@@ -92,7 +92,7 @@ export default async (app, args = {}) => {
   // one is opened rather than skipped because an id written here went stale.
   const connected = await app.rpc("apps.list", {}).catch(() => undefined);
   const catalog = await app
-    .rpcFirst("apps.live.catalog", {})
+    .rpc("apps.live.catalog", {})
     .catch(() => undefined);
   const slug = connected?.apps?.[0]?.slug ?? catalog?.[0]?.slug;
   const chat = (await firstChat(app))?.id;

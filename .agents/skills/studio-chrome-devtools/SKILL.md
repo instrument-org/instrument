@@ -37,7 +37,9 @@ scripts/studio-drive stop $F                                   # once
 
 ## Words
 
-A script is statements with every word in scope, `args` for `--args`, and a `return` for what to print; each step prints one line with its time. The same body runs from `-e`, a file, stdin (`run -`) or a scene name, so an inline script that earned its keep becomes a scene by saving it to this skill's `scripts/drive/scenes/<name>.js`. A file that default-exports `(app, args)` gets the lower-level `app` ([A module](#a-module-run-with-app)) with the words at `app.words`. `scripts/studio-drive words` prints this list from the code:
+A script is statements with every word in scope, `args` for `--args`, and a `return` for what to print; each step prints one line with its time. The same body runs from `-e`, a file, stdin (`run -`) or a scene name, so an inline script that earned its keep becomes a scene by saving it to this skill's `scripts/drive/scenes/<name>.js`. A file that default-exports `(app, args)` gets the lower-level `app` ([A module](#a-module-run-with-app)) with the words at `app.words`. `scripts/studio-drive words` prints this list from the code. A script may name its own variables after words (`const row = …`), except from the word itself (`const look = await look()`).
+
+A failed step stops the run, and its last line says why: `Stopped at line 7, <the code>: No button "Sned" on screen. Nearest: …`. The screen as it was and a picture come before that line. `--quiet` leaves out the step lines when the run succeeds.
 
 <!-- words:start -->
 - `thing.nth(i)`: the i-th of several things with one name (0 first, -1 last)
@@ -67,7 +69,8 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `tab(name)`: a tab in the group up, by its title; tab() is the one up; tabs() lists every tab of the window's groups
 - `group(name)`: a tab group's row in the sidebar; .open(), .close(), .menu(...)
 - `side("left" | "right")`: one side of a split group, to look inside: side("right").button("Send")
-- `groups()`: the window's groups, each with its sides and tabs
+- `look()`: the window as data: groups, sides, tabs (id, title, address, kind, isUp), theme, sidebarOpen
+- `groups()`: the window's groups, each with the name group(name) finds it by, its sides and tabs
 - `press(chord)`: a key or chord as a person presses it: "Escape", "Meta+t", "Shift+Meta+]". The window's own shortcuts hear it, then the page, then the menu bar's
 - `type(text)`: types into what has the keyboard; fails when nothing has it
 - `paste(text)`: pastes text into what has the keyboard, leaving the clipboard alone
@@ -76,15 +79,15 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `menu.close()`: closes the open menu
 - `menu.bar()`: the menu bar's menus and items, as lines
 - `dialog`: the dialog in front, the app's or a system one held for the run. dialog.text(), dialog.button(name).click(), dialog.answer(button), dialog.cancel(), dialog.choose(paths) for a file picker
-- `composer`: the reply box of the side with the keyboard. composer.type(text), composer.send(text), composer.text(), composer.clear(), composer.button(name)
+- `composer`: the message box of the side with the keyboard, or of the other side when only it has one. composer.type(text), composer.send(text), composer.text(), composer.clear(), composer.button(name)
 - `omnibar`: the address field of the page up. omnibar.go(address) opens it (in a new tab's box when no page is up), omnibar.type(text), omnibar.rows(), omnibar.pick(row), omnibar.text()
 - `commandMenu`: ⌘K. commandMenu.open(), commandMenu.search(text), commandMenu.rows(), commandMenu.pick(name), commandMenu.close()
 - `sidebar`: sidebar.toggle(), sidebar.isOpen(), sidebar.width(px) drags its edge, sidebar.button(name), sidebar.new() makes a group
 - `settings`: settings.open(section?) opens Settings at a section, settings.toggle(name) a switch on it
-- `toast()`: the toasts showing, as text; toast.button(name) inside the front one ("Undo")
+- `toast()`: the toasts showing, each one's text in a list; toast.text() as one text, toast.see(text), toast.button(name) inside the front one ("Undo")
 - `chat(name?)`: a chat, opened from the command menu by name; chat() is the one up. .open(), .state() (title, working, model), .idle() waits for its agent to stop
 - `files`: the Files screen. files.open(folder?) opens it, files.item(name) a file or folder in it (.click(), .dblclick(), .menu(...))
-- `page()`: the web page up in the side with the keyboard, or the HTML file a file tab draws (tab(name).page() for another). page.url(), .title(), .text(), .eval(js), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
+- `page()`: the web page up in the side with the keyboard, or in the other side when only it shows one, or the HTML file a file tab draws (tab(name).page() for another). Waits for it to load. page().url(), .title(), .text(), .eval(js or function, ...args), .see(text), .click(name?, { button, modifiers }), .menu(name?, ...items), .type(text), .shot(file)
 - `drag(thing)`: drags it with the mouse. drag(tab("A")).to(target) drops it where it lands on arrival (between rows, beside a tab); .into(group("B")) rests on it until it goes in; .over(target) holds it there and returns the app's drag; .drop() / .cancel() end it. Refuses a file, link or anything else the system drags (see Traps) unless given { systemDrag: true }
 - `dropFiles(paths).on(thing)`: drops files from the Finder onto it; .over(thing) holds them there
 - `shot(file?)`: a picture of the window; returns its path
@@ -94,27 +97,33 @@ A script is statements with every word in scope, `args` for `--args`, and a `ret
 - `opened()`: what the app opened outside itself this run (a link in the system browser, a file in its app, a folder in Finder), each { kind: "external" | "path" | "reveal", target }; a run held off screen keeps them rather than opening them
 - `theme("dark" | "light" | "system")`
 - `size(width, height)`: sizes the window's content, which keeps its place off screen
-- `goto(address, { newTab })`: opens an app address (/chats, instrument://settings) in the tab up
+- `goto(address, { newTab })`: opens a screen (/chats, instrument://settings/general) or a web page (https://…, file://…) in the tab up; fails for an address that is no screen
 - `errors()`: console errors and uncaught exceptions since the run began
-- `until(check, { timeout, every })`: waits until a function (or page expression) returns something truthy, and returns it
+- `pause(ms)`: waits a fixed time, for what no check can see, such as how long something stays; until() and see() wait for everything else
+- `until(check, { timeout, every, label })`: waits until a function (or page expression) returns something truthy, and returns it; one that throws has not come true yet, and the last error is in the failure
 - `expect(value, message)`: fails the run with the screen when value is falsy
 - `windows()`: the app's windows, newest first; window(n) is the n-th's own words
 - `seed.file(relativePath, content)`: writes a file into the workspace folder; seed.chat(prompt) makes a chat with model.replies' next answer
 - `model.replies([...], { paceMs })`: a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), the default model until the run ends; returns what it was asked. With paceMs a reply streams a piece at a time, that far apart
-- `js(expression)`: evaluates in the app window's page and returns its JSON value
+- `app / cdp`: the connection studio-app.mjs gives a module script (app.click, app.trace) and its raw CDP socket (cdp.send(method, params))
+- `js(expression or function, ...args)`: evaluates in the app window's page and returns its JSON value; a function is called there with args and sees none of the script's own variables
+- `rpc(route, input)`: calls an oRPC route ("workspace.chats.byId") and returns its answer, a live one's current value; `studio-drive routes <word>` finds routes
+- `settle()`: waits until the app has nothing under way, as every word does after acting
 <!-- words:end -->
 
 ## Single commands and booting
 
-`goto`, `state`, `snapshot`, `click`, `press`, `type`, `wait`, `modal`, `eval` (also `js`), `shot`, `rpc`, `bash`, `port` and `status` each run one thing over a connection of their own; `help` lists them with their flags. `snapshot` prints the accessibility tree as `role "name"` lines, the names the words match on. A control that shows as a bare `button` with no name is a labeling bug a screen reader meets too: give it an `aria-label` in the app rather than marking it from a script.
+`goto`, `state`, `snapshot`, `click`, `press`, `type`, `wait`, `modal`, `eval` (also `js`), `shot`, `rpc`, `routes`, `bash`, `port` and `status` each run one thing over a connection of their own; `help` lists them with their flags. `snapshot` prints the accessibility tree as `role "name"` lines, the names the words match on. A control that shows as a bare `button` with no name is a labeling bug a screen reader meets too: give it an `aria-label` in the app rather than marking it from a script.
 
-`boot --purpose <one or two words>` (24 characters at most) labels the instance for its life: on macOS the app is `Instrument <purpose>` in Cmd-Tab, the Dock and the menu bar, with a `color` (in boot's output) as a dot on its Dock icon, kept across boots unless another live instance wears it; tell the person which color to look for. Reusing an instance with a different purpose is refused until it is stopped.
+`boot --purpose <one or two words>` (cut to 24 characters) labels the instance for its life: on macOS the app is `Instrument <purpose>` in Cmd-Tab, the Dock and the menu bar, with a `color` (in boot's output) as a dot on its Dock icon, kept across boots unless another live instance wears it; tell the person which color to look for. Reusing an instance with a different purpose is refused until it is stopped.
 
 A booted instance never comes on screen, since a window put up can land on another Space and take the person's focus. It renders, takes input and answers pictures off screen, in-app browser pages included, so never raise it (`osascript … frontmost`); the person takes one over from its Dock icon. `--visible` puts it up without focus, for a run that needs real pixels (`screencapture -l`), and marks it as a person's: Checkout and the billing portal open in the system browser and replies post notifications, both held back off screen. Off screen, the menu bar icon stays out of the person's menu bar unless boot runs with `STUDIO_DRIVE_TRAY=1`, and its menu, opened from the icon, is held for the run; the first-close notification is only logged (scope `tray`). Off screen it also plays no sound, even once taken over from the Dock, and no page counts as audible (`isCurrentlyAudible`), so boot with `STUDIO_DRIVE_SOUND=1` to check tab sound or the now-playing card, or to hand a person an instance they should hear.
 
 Every command after `boot` takes the same `--workspace`, `--clean-room`, `--scenario` or `--as`, which pick the port and the instance record; a flag it does not know is refused. When another session in the checkout already runs the instance you want, boot your own with `--as <name>` (the refusal names one). The port comes from the checkout, never 48160, which is almost always a person's window; `--port` targets one on purpose. `stop` returns once the port is free; on Windows it quits the app with a plain `taskkill` on its main process, the one listening on the port, and ends the instance's processes outright (`taskkill /T /F`) when they are still up 10 s later. `status` lists the checkout's instances.
 
 Several checkouts can run Studio at once: dev skips the single-instance lock, and the servers an instance binds fall back past the ports another one holds. Boot through `studio-drive.mjs` rather than `pnpm dev`, so a checkout that already has an instance reuses it and the CDP port comes from the checkout path instead of a guess. Plain boots all share one dev userData dir, so two of them are two writers of one set of preferences and one workspace; `--workspace <fixture>` (below) gets a disposable one.
+
+On a busy computer a boot can take minutes. One that gives up after five leaves the app starting: run the same boot again to go on waiting for it.
 
 `boot` returns once `window.__studioDrive` (`client/lib/studio-drive.ts`, in a development run and a preview build) is up and the restored window has settled. It holds main and preload at the bytes it started with, so another agent's edit under `electron-main/` or `packages/` does not relaunch it, and neither does yours: stop and boot again, or boot with `--hot`. Renderer HMR stays on, and a write HMR cannot apply reloads the page and takes the run's state with it; the next command says so on stderr (`the app reloaded since the last command`). Believe it, and take the reading again. `--frozen` turns the renderer's HMR and file watching off too, for a run whose page has to hold still for minutes (the wireframe kit's snapshot capture); the app then shows only what it booted with. A command that arrives mid-restart waits for the app; "Nothing is running for this checkout" means the instance is gone. `boot` clears `ELECTRON_RUN_AS_NODE`, which some editors set and which makes Electron exit as plain Node, and `modal` with no name lists the openers the running app has.
 
@@ -163,21 +172,21 @@ scripts/studio-drive rpc workspace.chats.byId '{"id":"red-and-blue-squares"}'
 scripts/studio-drive rpc workspace.models.list
 ```
 
-The input is one JSON argument, and the routes are the ones in `packages/workspace/src/rpc/routes/` under `workspace.`, plus Studio's own (`apps/studio/src/electron-main/rpc/routes/`) at the top level.
+The input is one JSON argument. `scripts/studio-drive routes <word>` lists the routes with that word in them, and a route that does not exist fails with the ones near it. They are the ones in `packages/workspace/src/rpc/routes/` under `workspace.`, plus Studio's own (`apps/studio/src/electron-main/rpc/routes/`) at the top level.
 
-A chat is the only record: `<chat-id>` is its folder name under the workspace's `.instrument/chats/` (the id in a `/chats/<id>` address), and its per-chat reads (`info`, `state`, `files`, `backgroundProcesses`) are under `workspace.chats.*`. A task is a session in its chat's store, so tasks are listed one chat at a time (`chats.tasks`, each row with its `standing` and whether it is `stoppable`), and no route lists every chat's tasks. `workspace.chats.session '{"id":"<chat-id>"}'` gives a chat's session, for the routes that read its transcript; `workspace.chats.ofSession '{"sessionId":"ses_..."}'` turns a session back into its chat.
+A chat is the only record: `<chat-id>` is its folder name under the workspace's `.instrument/chats/` (the id in a `/chats/<id>` address), and its per-chat reads (`info`, `state`, `files`, `backgroundProcesses`) are under `workspace.chats.*`. A task is a session in its chat's store, so tasks are listed one chat at a time (`chats.tasks`, each row with its `standing` and whether it is `stoppable`), and no route lists every chat's tasks. `workspace.chats.live.rows` lists every chat, oldest first. `workspace.chats.session '{"id":"<chat-id>"}'` gives a chat's session, for the routes that read its transcript; `workspace.chats.ofSession '{"sessionId":"ses_..."}'` turns a session back into its chat.
 
 Reach for this before the DOM whenever the question is about state rather than about pixels. Scraping `document.body.innerText` for a status answers what the UI painted; the route answers what the UI painted _from_, which is the thing under test, and it does not move when a component does.
 
 - `rpc` and `bash` are gated on the **Developer Mode** preference, checked per call. Fixture workspaces pin it on, and every boot writes it back, so a run that turned it off gets it again by booting; the shared dev workspace depends on what was last set from the command menu (`!dev`), and the bridge cannot turn it on for you. Turning it off from a run shuts the bridge for the rest of that run, until `!dev` turns it back on.
-- `live.*` routes are event iterators and cannot come back through a single evaluation. Call the plain sibling in a loop instead (`chats.tasks`, not `chats.live.tasks`).
+- A `live.*` route answers with its current value and closes. To wait for a change, ask again with `until`.
 - Errors come back as data, so a Zod failure prints its issues rather than a stack.
 
 To send a prompt and read the turn as short lines, use `chat-turn.mjs` ([chats and the sandbox shell](references/chats-and-shell.md)).
 
 ## Page model
 
-An app window is one web contents: its chrome and every open tab mount in the same page, each tab a router of its own across the bar. There can be several, each a page of its own (`docs/architecture/windows.md`): `rpc window.openNew '{}'` opens one, and `--page window:<n>` drives the nth, counted as the debug endpoint lists them, newest first; with no `--page` a command drives the first listed. Agent-browser tabs are renderer `<webview>` guests inside it, not separate DevTools targets. The onboarding window, on a first run, is a second page under `/renderer/`; commands drive the app window's unless given `--page onboarding`. A first launch of a packaged build opens there, so that is how its sign-in and welcome steps are driven. A launch that refuses its workspace (one made by a newer build, or a folder it cannot read) opens only a window of its own, a `data:` page with no `__studioDrive` behind it: `boot` returns once it is up, with `refusal: true`, and `--page refusal` drives it (`shot`, `snapshot`, `click --text`).
+An app window is one web contents: its chrome and every open tab mount in the same page, each tab a router of its own across the bar. There can be several, each a page of its own (`docs/architecture/windows.md`): `rpc window.openNew '{}'` opens one, and `--page window:<n>` drives the nth, counted as the debug endpoint lists them, newest first; with no `--page` a command drives the first listed. Agent-browser tabs are renderer `<webview>` guests inside it, not separate DevTools targets. Setup's steps, on a first run, are in the app window and driven like any screen. A launch that refuses its workspace (one made by a newer build, or a folder it cannot read) opens only a window of its own, a `data:` page with no `__studioDrive` behind it: `boot` returns once it is up, with `refusal: true`, and `--page refusal` drives it (`shot`, `snapshot`, `click --text`).
 
 The renderer keeps the current route out of the window URL, and the window restores its persisted tabs on load. So `location.hash` is not the route, and navigating the web contents to a route URL does not open it. Use `state` to read where you are and `goto` to move: `goto` sends the tab up to the route, or a new tab in the group up with `--new-tab`, and `state` reports the tab up's `path`, the `tabs`, and `dialog`. A path no route matches fails with the routes there are, rather than opening a "Page not found" screen. A script that names addresses imports them from `apps/studio/scripts/drive-routes.ts` (`chatHref(id)`, `filesHref({ path: "", root: "~" })`), whose paths are typed against the route tree: a renamed route is a type error there (studio's `check:types`), and a name it no longer exports fails as the script loads. Add an address there rather than writing a path into a script. A chat's own tabs (its browsers and files down its rail) are not routes; read them with `snapshot` or `eval`.
 

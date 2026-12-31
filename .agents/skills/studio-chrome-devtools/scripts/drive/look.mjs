@@ -9,15 +9,18 @@ function groupLines(group) {
       .map((tab) => `${tab.isUp ? "[" : ""}${tab.title || "(untitled)"}${tab.isUp ? "]" : ""}`)
       .join(" "),
   );
-  const title =
+  const titles =
     group.sides
       .map((side) => side.tabs.find((tab) => tab.isUp)?.title ?? "")
       .filter(Boolean)
       .join(" | ") || "(empty)";
+  // Its row's name is what `group(name)` finds it by, which for a group with
+  // a chat in it is the chat's, whatever tab is up.
+  const title = group.name ?? titles;
   const lines = [
     `${group.isUp ? "▶" : " "} ${title}${group.isPinned ? " (pinned)" : ""}`,
   ];
-  if (group.isUp || group.sides.some((side) => side.tabs.length > 1)) {
+  if (group.isUp || title !== titles || group.sides.some((side) => side.tabs.length > 1)) {
     group.sides.forEach((side, index) => {
       const where =
         group.sides.length === 1 ? "tabs" : index === 0 ? "left" : "right";

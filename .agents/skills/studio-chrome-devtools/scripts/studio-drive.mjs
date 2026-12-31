@@ -154,7 +154,7 @@
 // the workspace's `chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
 
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -180,6 +180,14 @@ import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-inst
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
 import { registerStub } from "./drive/model-stub.mjs";
 import { endTree, treeAlive } from "./drive/process-tree.mjs";
+import { routesNear, routesOf } from "./drive/routes.mjs";
+import {
+  resolveWithin,
+  scriptPlaces,
+  shortened,
+  stoppedLine,
+  wordsModule,
+} from "./drive/script.mjs";
 import {
   callRpc,
   CHECKOUT_CACHE,
@@ -205,27 +213,31 @@ import {
 import { vocabulary, WORD_NAMES } from "./drive/vocabulary.mjs";
 import { createWords } from "./drive/words.mjs";
 
-const COMMANDS = new Set([
-  "bash",
-  "boot",
-  "click",
-  "eval",
+/** Every command, with what it takes, as `help` prints them. */
+const COMMANDS = {
+  boot: "--purpose <words> [--fresh] [--keep-tabs] [--visible] [--hot | --frozen] [--with-sign-ins | --account <file> | --no-model] [--feature <name>[=off]] [--built <out>] [--own-privacy] [--skip-ai-setup] [--inspect <port>] [--inspect-host <port>] [--port <n>]",
+  run: "-e '<words>' | <file> | <scene> | -  [--args <json> | --args @<file>] [--quiet] [--allow-reload] [--slow <rate>] [--page window:<n>] [--purpose <words>, which boots first when nothing is up]",
+  words: "the words a run has in scope",
+  routes: "[word]  the RPC routes, or those with the word in them",
+  rpc: "<route> [json]  a live route answers with its current value",
+  state: "",
+  goto: "<address> [--new-tab]",
+  snapshot: "[selector] [--depth <n>]",
+  shot: "[file] [--selector <css>] [--text <name>] [--pad <px>]",
+  click: "<name> | --text <name> | --selector <css>  [--double] [--right]",
+  type: "<text>",
+  press: "<chord>",
+  wait: "<page expression> [--timeout <ms>] | --idle [--chat <id>] [--task <session>] [--settle <ms>] [--timeout <ms>]",
+  modal: "<name> | --close  with no name, lists them",
   // `eval` under another name, for a harness that refuses any command line
   // containing the word.
-  "js",
-  "goto",
-  "modal",
-  "port",
-  "press",
-  "rpc",
-  "run",
-  "shot",
-  "snapshot",
-  "state",
-  "stop",
-  "type",
-  "wait",
-]);
+  js: "<page expression>",
+  eval: "<page expression>",
+  bash: "<command> | --file <file>  [--chat <id>] [--task <session>]  in a chat's sandbox",
+  port: "",
+  status: "this checkout's instances, and the flags that reach each",
+  stop: "",
+};
 
 // A seeded workspace is rebuilt from its fixture in seconds, so it is cache and
 // not data: never in the repo, and never in the shared application-data
@@ -257,6 +269,12 @@ const CLEAN_ROOM_CACHE_IDLE_MS = 60 * 60 * 1000;
 // the machine, other sessions' shells included.
 const MIN_FREE_GB = Number(process.env.STUDIO_DRIVE_MIN_FREE_GB ?? 15);
 
+// How long a boot waits for the app. An idle computer takes seconds; one
+// running several builds and test suites has taken minutes.
+const BOOT_TIMEOUT_MS = 300_000;
+// How long after its start an unfinished boot can still be waited for.
+const STARTING_MAX_MS = 15 * 60 * 1000;
+
 // Every flag any command reads. Anything else that looks like a flag is
 // refused, since a dropped flag would quietly drive another instance.
 const FLAGS = new Set([
@@ -281,6 +299,7 @@ const FLAGS = new Set([
   "--keep-tabs",
   "--new-tab",
   "--no-model",
+  "--out",
   "--own-privacy",
   "--pad",
   "--page",
@@ -339,7 +358,11 @@ process.argv.splice(
 const WORKSPACE = flag(process.argv, "--workspace");
 // `--clean-room <name>` boots a blank workspace on the shared dev application
 // data instead (see prepareCleanRoom). Same rule: it belongs on every command.
-const CLEAN_ROOM = flag(process.argv, "--clean-room");
+// `--as` names another one of it, since a name is all a clean room has.
+const AS_NAME = flag(process.argv, "--as");
+const CLEAN_ROOM_NAME = flag(process.argv, "--clean-room");
+const CLEAN_ROOM =
+  CLEAN_ROOM_NAME && AS_NAME ? `${CLEAN_ROOM_NAME}-${AS_NAME}` : CLEAN_ROOM_NAME;
 // `--scenario <name>` boots application data of its own in one app state
 // (fixtures/scenarios/, see prepareScenario). Same rule again.
 const SCENARIO = flag(process.argv, "--scenario");
@@ -347,7 +370,7 @@ const SCENARIO = flag(process.argv, "--scenario");
 // fixture, for when another session in the same checkout already runs one:
 // a port, record and (for a fixture) seeded copy of its own. Same rule: it
 // belongs on every command.
-const AS = flag(process.argv, "--as");
+const AS = CLEAN_ROOM_NAME ? undefined : AS_NAME;
 // What keys the port and the instance record: the fixture, clean room or
 // scenario a run is about, or none for the checkout's own instance.
 const BASE_INSTANCE =
@@ -1826,13 +1849,13 @@ async function cmdBoot(
   if (withSignIns && accountFile) {
     fail("Pass --with-sign-ins or --account, not both: each brings the session the instance runs on.");
   }
-  if (AS && (CLEAN_ROOM || SCENARIO)) {
+  if (AS && SCENARIO) {
     fail(
-      "--as is for a second instance of a fixture or of your own workspace. A clean room is already yours alone: give it another name instead. A scenario is rebuilt on every boot, so stop the running one first.",
+      "--as is for a second instance of a fixture, a clean room or your own workspace. A scenario is rebuilt on every boot, so stop the running one first.",
     );
   }
-  if (AS && !/^[a-z0-9][a-z0-9-]*$/.test(AS)) {
-    fail(`--as takes lowercase letters, digits and dashes; got ${JSON.stringify(AS)}.`);
+  if (AS_NAME && !/^[a-z0-9][a-z0-9-]*$/.test(AS_NAME)) {
+    fail(`--as takes lowercase letters, digits and dashes; got ${JSON.stringify(AS_NAME)}.`);
   }
   if (accountFile && !WORKSPACE && !CLEAN_ROOM && !SCENARIO) {
     fail(
@@ -1848,6 +1871,21 @@ async function cmdBoot(
   // empty state, for checking it.
   const standIn = Boolean((WORKSPACE || CLEAN_ROOM) && !withSignIns && !account && !noModel);
   const existing = readSession(INSTANCE);
+  // A boot whose command gave up or was ended before the app came up leaves
+  // the app starting, and its record without the load a finished boot writes.
+  if (existing && isStarting(existing)) {
+    if (existing.purpose !== purpose) {
+      fail(
+        `An instance labeled ${JSON.stringify(existing.purpose)} is still starting here, on port ${existing.port}.\n` +
+          `If it is another session's, boot one of your own: pass \`--as ${asNameOf(purpose)}\` on this boot and every command after it. ` +
+          `If it is yours, boot it with its own purpose to wait for it, or run \`studio-drive.mjs stop${INSTANCE_FLAG}\`.`,
+      );
+    }
+    console.error(
+      `studio-drive: the instance on port ${existing.port} is still starting; waiting for it.`,
+    );
+    return waitForBoot(existing, { standIn });
+  }
   if (existing && (await isPortLive(existing.port))) {
     // The port comes from a hash with a few hundred values, so a live one
     // may be another checkout's instance that took it after this one's
@@ -2154,6 +2192,8 @@ async function cmdBoot(
     port,
     purpose,
     startedAt: new Date().toISOString(),
+    // Until the app is up, so a boot run again waits for this one.
+    starting: true,
     ...(workspace && { tasks: workspace.tasks, workspace: WORKSPACE }),
     ...(cleanRoom && { cleanRoom: cleanRoom.dir }),
     ...(scenario && { scenario: SCENARIO }),
@@ -2162,24 +2202,56 @@ async function cmdBoot(
     }),
   };
   writeSession(INSTANCE, session);
+  return waitForBoot(session, { onPort: releaseBuildTurn, standIn });
+}
 
+/** Whether a recorded instance's boot never finished and its process still runs. */
+function isStarting(session) {
+  return (
+    session.starting === true &&
+    isAlive(session.pid) &&
+    Date.now() - Date.parse(session.startedAt) < STARTING_MAX_MS
+  );
+}
+
+/** The end of an instance's log, for a boot that did not come up. */
+function logEnd(logFile) {
+  try {
+    const lines = readFileSync(logFile, "utf8").trimEnd().split("\n");
+    return `Its log, ${logFile}, ends:\n${lines
+      .slice(-12)
+      .map((line) => `  ${line.slice(0, 300)}`)
+      .join("\n")}`;
+  } catch {
+    return `Its log is ${logFile}.`;
+  }
+}
+
+/**
+ * Waits for a started instance to be drivable, and records it as booted.
+ * `onPort` runs once its debug port answers.
+ */
+async function waitForBoot({ starting: _starting, ...session }, { onPort, standIn }) {
+  const { logFile, pid, port } = session;
   // Ready means the renderer has attached its handle, not that the port
   // answers: the debug endpoint is up well before the app can be driven.
-  const deadline = Date.now() + 180_000;
+  const deadline = Date.now() + BOOT_TIMEOUT_MS;
   for (;;) {
     // If the process we started is gone, whatever answers on this port is not
     // ours -- most likely we lost the bind and something else took it.
-    if (!isAlive(child.pid)) {
-      fail(`Studio exited during startup. See ${logFile}`);
+    if (!isAlive(pid)) {
+      fail(`Studio exited during startup. ${logEnd(logFile)}`);
     }
     if (await isPortLive(port)) {
-      releaseBuildTurn?.();
+      onPort?.();
       try {
         const cdp = await openCdp(`http://127.0.0.1:${port}`);
         try {
           await waitForDriveHandle(cdp);
           if (standIn) {
-            session.standIn = await startStandIn(cdp, child.pid);
+            // Another command waiting on this boot may have started it.
+            session.standIn =
+              readSession(INSTANCE)?.standIn ?? (await startStandIn(cdp, pid));
           }
           // The handle comes before the screen: the restored tabs, their first
           // reads and the dev server's first transforms are still under way.
@@ -2205,6 +2277,7 @@ async function cmdBoot(
           (
             await openCdp(`http://127.0.0.1:${port}`, { page: "refusal" })
           ).close();
+          writeSession(INSTANCE, session);
           return { ...session, refusal: true, reused: false };
         } catch {
           // Not that either.
@@ -2212,7 +2285,9 @@ async function cmdBoot(
       }
     }
     if (Date.now() > deadline) {
-      fail(`Studio did not become drivable within 180s. See ${logFile}`);
+      fail(
+        `Studio did not become drivable within ${BOOT_TIMEOUT_MS / 1000} s, and is still starting. Run the same boot again to go on waiting for it, or \`studio-drive.mjs stop${INSTANCE_FLAG}\`.\n${logEnd(logFile)}`,
+      );
     }
     // Polled tightly rather than on a lazy interval. The debug port comes up
     // partway through a boot that only takes a few seconds, so a coarse
@@ -2410,16 +2485,18 @@ async function cmdRun(file, rawArgs) {
   // export) run inside a function with every word in scope. A module that
   // default-exports a function is run as before, taking (app, args), with the
   // words on app.words.
-  if (body !== undefined) {
+  const isWords = body !== undefined;
+  if (isWords) {
     source = path.join(tmpdir(), "instrument-studio-drive", `words-${process.pid}.mjs`);
     mkdirSync(path.dirname(source), { recursive: true });
-    writeFileSync(
-      source,
-      `export const isWords = true;\nexport default async function (__words, args) {\nconst { ${WORD_NAMES.join(", ")} } = __words;\n${body}\n}\n`,
-    );
-  } else if (file === "-" || file === undefined) {
-    fail("Nothing to run.");
+    writeFileSync(source, wordsModule(body, WORD_NAMES));
   }
+  const places = scriptPlaces({
+    file: source,
+    isWords,
+    names: WORD_NAMES,
+    text: body ?? readFileSync(source, "utf8"),
+  });
 
   // An empty object rather than undefined, so a script reading args.x without
   // --args gets undefined for the field instead of a TypeError.
@@ -2438,7 +2515,15 @@ async function cmdRun(file, rawArgs) {
     }
   }
 
-  const module = await import(pathToFileURL(path.resolve(source)).href);
+  let module;
+  try {
+    module = await import(pathToFileURL(path.resolve(source)).href);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      fail(places.syntaxError() ?? error.message);
+    }
+    throw error;
+  }
   const run = module.default ?? module.run;
   if (typeof run !== "function") {
     fail(
@@ -2485,11 +2570,45 @@ async function cmdRun(file, rawArgs) {
     app[name] ??= word;
   }
 
+  // A step nobody awaited that fails rejects on its own, which would end the
+  // process with the error's stack in place of what the run did.
+  const unawaited = [];
+  let isOver = false;
+  process.on("unhandledRejection", (error) => {
+    if (!isOver) {
+      unawaited.push(error);
+    }
+  });
+
   const startedAt = Date.now();
+  let failure;
+  let value;
   try {
-    const value = module.isWords ? await run(words, args) : await run(app, args);
-    if (module.isWords) {
-      return { lines: traceLines(app.trace, Date.now() - startedAt), value };
+    value = await resolveWithin(run(isWords ? words : app, args));
+  } catch (error) {
+    failure = error;
+  }
+  const underWay = app.trace.filter((entry) => entry.ok === undefined);
+  if (failure === undefined && underWay.length > 0) {
+    console.error(
+      `studio-drive: the script ended with ${underWay.map((entry) => JSON.stringify(entry.label)).join(", ")} still going. Await every step.`,
+    );
+  }
+  isOver = true;
+  await end();
+  app.close();
+
+  if (failure === undefined && unawaited.length > 0) {
+    failure = unawaited[0];
+    const text = failure instanceof Error ? failure.message : String(failure);
+    failure = Object.assign(new Error(`A step the script did not await failed: ${text}`), {
+      calledFrom: unawaited[0]?.calledFrom,
+      stack: unawaited[0]?.stack,
+    });
+  }
+  if (failure === undefined) {
+    if (isWords) {
+      return { lines: traceLines(app.trace, Date.now() - startedAt), quiet, value };
     }
     return {
       ok: true,
@@ -2497,28 +2616,33 @@ async function cmdRun(file, rawArgs) {
       ...(!quiet && { trace: app.trace }),
       ...(value !== undefined && { value }),
     };
-  } catch (error) {
-    // Reported as the command's result rather than thrown, so the trace of what
-    // did happen survives. The non-zero exit still marks it as a failure.
-    process.exitCode = 1;
-    if (module.isWords) {
-      return { error: error.message, lines: traceLines(app.trace, Date.now() - startedAt) };
-    }
-    return {
-      error: error.message,
-      ok: false,
-      steps: app.trace.length,
-      stoppedAt: app.trace.at(-1)?.label,
-      // A failure keeps the trace even when quiet, without the values each
-      // step returned, which are what makes it long.
-      trace: quiet
-        ? app.trace.map(({ value: _value, ...entry }) => entry)
-        : app.trace,
-    };
-  } finally {
-    await end();
-    app.close();
   }
+  // Reported as the command's result rather than thrown, so the trace of what
+  // did happen survives. The non-zero exit still marks it as a failure.
+  process.exitCode = 1;
+  const message = places.message(failure);
+  const at = places.of(failure);
+  if (isWords) {
+    return {
+      error: message,
+      lines: traceLines(app.trace, Date.now() - startedAt),
+      stopped: stoppedLine(message, at),
+    };
+  }
+  // Why it stopped goes last, since the trace runs long and output is often
+  // read from its end.
+  return {
+    ok: false,
+    steps: app.trace.length,
+    // A failure keeps the trace even when quiet, without the values each
+    // step returned, which are what makes it long.
+    trace: quiet
+      ? app.trace.map(({ value: _value, ...entry }) => entry)
+      : app.trace,
+    error: message,
+    stoppedAt: app.trace.at(-1)?.label,
+    stopped: stoppedLine(message, at),
+  };
 }
 
 /** A words run's steps, one line each: what it did and how long it took. */
@@ -2526,17 +2650,23 @@ function traceLines(trace, totalMs) {
   return [
     ...trace.map(
       (entry) =>
-        `${entry.ok === false ? "✗" : "✓"} ${entry.label}  ${entry.ms ?? "?"} ms`,
+        entry.ok === undefined
+          ? `… ${entry.label}  not finished`
+          : `${entry.ok ? "✓" : "✗"} ${entry.label}  ${entry.ms} ms`,
     ),
     `${trace.length} steps in ${(totalMs / 1000).toFixed(1)} s`,
   ];
 }
 
 /** Prints a words run: its steps, then what it returned or why it stopped. */
-function reportWords({ error, lines, value }) {
-  console.log(lines.join("\n"));
+function reportWords({ error, lines, quiet, stopped, value }) {
+  if (!quiet) {
+    console.log(lines.join("\n"));
+  }
   if (error !== undefined) {
-    console.log(`\n${error}`);
+    // The reason again after the screen, which runs long: output is often
+    // read from its end.
+    console.log(`\n${error}\n\n${stopped}`);
     return;
   }
   if (value === undefined) {
@@ -2632,10 +2762,13 @@ function normalizePurpose(rawPurpose) {
   if (!purpose) {
     fail("--purpose cannot be empty.");
   }
-  if (purpose.length > 24) {
-    fail(`--purpose must be at most 24 characters; got ${purpose.length}.`);
+  const label = shortened(purpose, 24);
+  if (label !== purpose) {
+    console.error(
+      `studio-drive: labeling it ${JSON.stringify(label)}: a purpose has at most 24 characters.`,
+    );
   }
-  return purpose;
+  return label;
 }
 
 function report(result) {
@@ -2686,7 +2819,9 @@ async function cmdStatus() {
 }
 
 const USAGE =
-  `Commands: ${[...COMMANDS].join(", ")}, status, help.\n` +
+  `Commands:\n${Object.entries(COMMANDS)
+    .map(([name, takes]) => `  ${`${name} ${takes}`.trim()}`)
+    .join("\n")}\n` +
   "Start with `boot --purpose <words>`, then pass the same --workspace, --clean-room, --scenario or --as to every command. " +
   "`status` lists this checkout's instances and the flags that reach each. The studio-chrome-devtools skill (SKILL.md) has the rest.";
 
@@ -2701,6 +2836,18 @@ try {
   }
   if (command === "words") {
     console.log(vocabulary());
+    process.exit(0);
+  }
+  if (command === "routes") {
+    const routes = routesOf(REPO_ROOT);
+    const wanted = positional[0]?.toLowerCase();
+    const found = routes.filter((each) => each.toLowerCase().includes(wanted ?? ""));
+    console.log(
+      (found.length > 0
+        ? found
+        : [`No route has ${JSON.stringify(positional[0])} in it. Nearest:`, ...routesNear(positional[0], routes)]
+      ).join("\n"),
+    );
     process.exit(0);
   }
   if (command === "status") {
@@ -2726,7 +2873,7 @@ try {
       fail(`${name} needs a name after it, as ${name} my-check.`);
     }
   }
-  if (!COMMANDS.has(command)) {
+  if (!Object.hasOwn(COMMANDS, command)) {
     fail(
       `Unknown command ${JSON.stringify(command)}.\n${USAGE}`,
     );
@@ -2955,7 +3102,7 @@ async function dispatch(app) {
       return cmdRpc(app, positional[0], positional[1]);
     }
     case "shot": {
-      return app.shot(positional[0], {
+      return app.shot(positional[0] ?? flag(argv, "--out"), {
         pad: Number(flag(argv, "--pad", "0")),
         selector: flag(argv, "--selector"),
         text: flag(argv, "--text"),
@@ -3026,7 +3173,10 @@ async function cmdBash(app, commandText) {
         `Needs Developer Mode on, and a build carrying workspace.debug.runBash.`,
     );
   }
-  const { chatId, sessionId: taskSession } = await resolveTarget(app);
+  const { chatId, sessionId: taskSession } =
+    (await targetNamed(app)).target ??
+    (await chatForBash(app)) ??
+    (await resolveTarget(app));
   let sessionId = taskSession;
   if (!sessionId) {
     const chat = await app.rpc("workspace.chats.byId", { id: chatId });
@@ -3040,6 +3190,43 @@ async function cmdBash(app, commandText) {
     command: commandText,
     sessionId,
   });
+}
+
+/**
+ * The chat a command runs in when none is named or up: on an instance with a
+ * workspace of its own, its newest chat, or one made for this when it has
+ * none. On the developer's own workspace a chat has to be named.
+ */
+async function chatForBash(app) {
+  if (!BASE_INSTANCE) {
+    return undefined;
+  }
+  const { rows = [] } = await app.rpc("workspace.chats.live.rows");
+  const newest = rows.at(-1)?.id;
+  const chatId =
+    newest ??
+    (
+      await app.rpc("workspace.chats.ensure", {
+        firstWords: "Commands from studio-drive",
+        sessionId: `ses_${ulid()}`,
+      })
+    ).id;
+  console.error(
+    `studio-drive: running in ${newest ? "the newest chat" : "a chat made for this"}, ${chatId}; --chat <id> picks another.`,
+  );
+  return { chatId };
+}
+
+/** A new id in the form the app's own take: 48 bits of time, then 80 random ones. */
+function ulid() {
+  const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  let time = Date.now();
+  let id = "";
+  for (let at = 0; at < 10; at++) {
+    id = digits[time % 32] + id;
+    time = Math.floor(time / 32);
+  }
+  return id + [...randomBytes(16)].map((byte) => digits[byte % 32]).join("");
 }
 
 async function cmdRpc(app, route, rawInput) {
@@ -3069,23 +3256,24 @@ async function cmdRpc(app, route, rawInput) {
 /**
  * The chat named by `--chat`, and the task in it by `--task` (its session),
  * or else what the active tab is showing: a chat at `/chats/<id>`, a task at
- * `/tasks/<session>?chat=<id>`.
+ * `/tasks/<session>?chat=<id>`. With neither, `why` says so.
  */
-async function resolveTarget(app) {
+async function targetNamed(app) {
   const chatId = flag(argv, "--chat");
   const sessionId = flag(argv, "--task");
   if (chatId) {
-    return { chatId, ...(sessionId ? { sessionId } : {}) };
+    return { target: { chatId, ...(sessionId ? { sessionId } : {}) } };
   }
   // Reading the active tab needs the dev-only handle, though the commands
   // themselves do not. Say so here rather than spending the handle's timeout
   // to report a missing dev build, which is not what a packaged build is
   // missing.
   if (!(await evaluate(app.cdp, "Boolean(window.__studioDrive)"))) {
-    fail(
-      "Pass --chat. Taking the chat from the active tab needs the dev-only handle, " +
+    return {
+      why:
+        "Pass --chat. Taking the chat from the active tab needs the dev-only handle, " +
         "which a packaged build omits; the command itself does not.",
-    );
+    };
   }
   const { path: routePath } = await evaluate(
     app.cdp,
@@ -3094,14 +3282,22 @@ async function resolveTarget(app) {
   const url = new URL(routePath ?? "/", "app://studio");
   const chat = /^\/chats\/([^/]+)$/.exec(url.pathname);
   if (chat) {
-    return { chatId: decodeURIComponent(chat[1]) };
+    return { target: { chatId: decodeURIComponent(chat[1]) } };
   }
   const task = /^\/tasks\/([^/]+)$/.exec(url.pathname);
   const taskChat = url.searchParams.get("chat");
   if (task && taskChat) {
-    return { chatId: taskChat, sessionId: decodeURIComponent(task[1]) };
+    return {
+      target: { chatId: taskChat, sessionId: decodeURIComponent(task[1]) },
+    };
   }
-  fail(
-    `No --chat, and the active tab is not a chat or a task (path: ${routePath ?? "none"}).`,
-  );
+  return {
+    why: `No --chat, and the active tab is not a chat or a task (path: ${routePath ?? "none"}).`,
+  };
+}
+
+/** {@link targetNamed}'s chat, for a command that has to be told which. */
+async function resolveTarget(app) {
+  const { target, why } = await targetNamed(app);
+  return target ?? fail(why);
 }

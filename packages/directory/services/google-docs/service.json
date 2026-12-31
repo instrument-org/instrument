@@ -1,7 +1,7 @@
 {
   "slug": "google-docs",
   "name": "Google Docs",
-  "tagline": "Documents, comments, and edits.",
+  "tagline": "Documents, comments and edits.",
   "benefit": "find your documents and edit their text",
   "examples": [
     "Summarize the doc I edited last",

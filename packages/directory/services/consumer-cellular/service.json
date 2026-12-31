@@ -1,7 +1,7 @@
 {
   "slug": "consumer-cellular",
   "name": "Consumer Cellular",
-  "tagline": "Bill, plan, and data usage.",
+  "tagline": "Bill, plan and data usage.",
   "benefit": "look up your bill and minutes used",
   "description": "Consumer Cellular is a US mobile carrier. A signed-in person has their bill, plan, phone lines, and data and minutes used. Reached on the web: the user signs in to consumercellular.com in Instrument's browser.",
   "domain": "consumercellular.com",

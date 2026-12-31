@@ -1,7 +1,7 @@
 {
   "slug": "brightdata",
   "name": "Bright Data",
-  "tagline": "Web data at scale: search results, pages, and crawls.",
+  "tagline": "Web data at scale: search results, pages and crawls.",
   "benefit": "search the web and scrape pages",
   "description": "Bright Data's MCP server returns search-engine results, scrapes pages that block ordinary requests, and crawls the sites it covers into structured data.",
   "domain": "brightdata.com",

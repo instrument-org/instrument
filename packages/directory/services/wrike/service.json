@@ -1,7 +1,7 @@
 {
   "slug": "wrike",
   "name": "Wrike",
-  "tagline": "Projects, tasks, and approvals for teams.",
+  "tagline": "Projects, tasks and approvals for teams.",
   "benefit": "check your tasks and turn notes into tasks",
   "description": "Search folders, projects, and tasks, create tasks and projects, and review and act on approvals.",
   "domain": "wrike.com",

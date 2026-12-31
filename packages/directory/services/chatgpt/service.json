@@ -1,7 +1,7 @@
 {
   "slug": "chatgpt",
   "name": "ChatGPT",
-  "tagline": "Chats, projects, and memory.",
+  "tagline": "Chats, projects and memory.",
   "benefit": "search your past chats and saved memories",
   "examples": [
     "Import what ChatGPT remembers about me",

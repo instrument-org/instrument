@@ -1,7 +1,7 @@
 {
   "slug": "ziprecruiter",
   "name": "ZipRecruiter",
-  "tagline": "Job applications, saved jobs, and alerts.",
+  "tagline": "Job applications, saved jobs and alerts.",
   "benefit": "track your applications and saved jobs",
   "description": "ZipRecruiter is a job search site. A signed-in job seeker has applications, saved jobs, job alerts, and a resume profile. Reached on the web: the user signs in to ziprecruiter.com in Instrument's browser.",
   "domain": "ziprecruiter.com",

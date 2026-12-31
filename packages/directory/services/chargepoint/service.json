@@ -1,7 +1,7 @@
 {
   "slug": "chargepoint",
   "name": "ChargePoint",
-  "tagline": "Charging sessions, statements, and stations.",
+  "tagline": "Charging sessions, statements and stations.",
   "benefit": "look up your charging sessions and costs",
   "description": "ChargePoint's EV charging network: a signed-in driver has their home and public charging activity, monthly statements, and nearby stations in the driver portal. Reached on the web: the user signs in to chargepoint.com in Instrument's browser.",
   "domain": "chargepoint.com",

@@ -196,7 +196,7 @@ describe("app catalog", () => {
     const text = await catalog("figma");
     expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
       "figma  Figma  figma.com
-        Design files, components, and variables.
+        Design files, components and variables.
           mcp       https://mcp.figma.com/mcp (not usable: its sign-in takes only a client registered with Figma, which Instrument does not have yet; Figma registers only the clients in its catalog)
           mcp-app   http://127.0.0.1:3845/mcp (none)
         auth: Figma sign-in: Signs in on figma.com in Instrument's browser, on any plan. Figma's own MCP sign-in takes only clients Figma has approved, which Instrument is not.

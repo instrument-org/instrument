@@ -1,7 +1,7 @@
 {
   "slug": "coinstats",
   "name": "CoinStats",
-  "tagline": "Portfolio, wallets, and profit.",
+  "tagline": "Portfolio, wallets and profit.",
   "benefit": "see your crypto holdings across wallets",
   "description": "CoinStats is a crypto portfolio tracker: a signed-in person has their connected wallets and exchanges, holdings, and profit and loss over time. Reached on the web: the user signs in to coinstats.app in Instrument's browser.",
   "domain": "coinstats.app",

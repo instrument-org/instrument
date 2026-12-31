@@ -1,7 +1,7 @@
 {
   "slug": "unitedhealthcare",
   "name": "UnitedHealthcare",
-  "tagline": "Claims, coverage, and costs.",
+  "tagline": "Claims, coverage and costs.",
   "benefit": "check your claims, coverage and what you owe",
   "description": "UnitedHealthcare's member account: claims with what was billed, paid and owed, plan benefits and spending, network doctors with cost estimates, and prescriptions, as the plan has them. Reached on the web: the user signs in to member.uhc.com in Instrument's browser.",
   "domain": "uhc.com",

@@ -1,7 +1,7 @@
 {
   "slug": "airtable",
   "name": "Airtable",
-  "tagline": "Bases, tables, and records.",
+  "tagline": "Bases, tables and records.",
   "benefit": "find and edit records in your tables",
   "examples": ["What does each of my bases keep track of?"],
   "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",

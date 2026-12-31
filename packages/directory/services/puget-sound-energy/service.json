@@ -1,7 +1,7 @@
 {
   "slug": "puget-sound-energy",
   "name": "Puget Sound Energy",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your utility bills and usage",
   "description": "Puget Sound Energy is an electric and gas utility in Washington. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pse.com in Instrument's browser.",
   "domain": "pse.com",

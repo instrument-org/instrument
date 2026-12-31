@@ -1,7 +1,7 @@
 {
   "slug": "linear",
   "name": "Linear",
-  "tagline": "Issues, projects, and cycles.",
+  "tagline": "Issues, projects and cycles.",
   "benefit": "find issues and update them",
   "examples": [
     "What issues are assigned to me?",

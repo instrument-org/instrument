@@ -1,7 +1,7 @@
 {
   "slug": "webull",
   "name": "Webull",
-  "tagline": "Positions, orders, and balances.",
+  "tagline": "Positions, orders and balances.",
   "benefit": "check your holdings and orders",
   "description": "Webull is an online brokerage for stocks, ETFs, options, and crypto. A signed-in person has their portfolio, positions, order history, watchlists, and account balances. Reached on the web: the user signs in to webull.com in Instrument's browser.",
   "domain": "webull.com",

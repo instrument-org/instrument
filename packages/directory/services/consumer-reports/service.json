@@ -1,7 +1,7 @@
 {
   "slug": "consumer-reports",
   "name": "Consumer Reports",
-  "tagline": "Ratings, saved products, and recalls.",
+  "tagline": "Ratings, saved products and recalls.",
   "benefit": "look up ratings for products you saved",
   "description": "Consumer Reports' product testing: a signed-in member has ratings and reviews, saved products, products they own with recalls, and membership settings. Reached on the web: the user signs in to consumerreports.org in Instrument's browser.",
   "domain": "consumerreports.org",

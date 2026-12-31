@@ -1,7 +1,7 @@
 {
   "slug": "muse",
   "name": "Muse",
-  "tagline": "Meta's personal agent.",
+  "tagline": "Meta’s personal agent.",
   "benefit": "check on what Muse is working on and read your chats",
   "examples": [
     "What is Muse working on for me right now?",

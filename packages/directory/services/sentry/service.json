@@ -1,7 +1,7 @@
 {
   "slug": "sentry",
   "name": "Sentry",
-  "tagline": "Errors, traces, and what caused them.",
+  "tagline": "Errors, traces and what caused them.",
   "benefit": "find errors and see what caused them",
   "description": "Sentry's hosted MCP server gives agents direct access to issues, events, releases, and Seer root-cause runs — the context a coding agent needs to fix what's actually broken in production.",
   "domain": "sentry.io",

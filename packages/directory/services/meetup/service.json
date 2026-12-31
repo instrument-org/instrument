@@ -1,7 +1,7 @@
 {
   "slug": "meetup",
   "name": "Meetup",
-  "tagline": "Groups, events, and RSVPs.",
+  "tagline": "Groups, events and RSVPs.",
   "benefit": "check your upcoming events and RSVPs",
   "description": "Meetup is a service for local interest groups and events; a signed-in person has joined groups, upcoming events with RSVPs, and messages. Reached on the web: the user signs in to meetup.com in Instrument's browser.",
   "domain": "meetup.com",

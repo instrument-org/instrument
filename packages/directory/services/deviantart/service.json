@@ -1,7 +1,7 @@
 {
   "slug": "deviantart",
   "name": "DeviantArt",
-  "tagline": "Watchlist, favorites, and messages.",
+  "tagline": "Watchlist, favorites and messages.",
   "benefit": "check your notifications and gallery stats",
   "description": "An online community for sharing and discovering art: a signed-in person has a watchlist, favorites, their gallery, and notifications. Reached on the web: the user signs in to deviantart.com in Instrument's browser.",
   "domain": "deviantart.com",

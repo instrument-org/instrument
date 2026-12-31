@@ -1,7 +1,7 @@
 {
   "slug": "interactive-brokers",
   "name": "Interactive Brokers",
-  "tagline": "Portfolio, positions, and market data.",
+  "tagline": "Portfolio, positions and market data.",
   "benefit": "read your positions and market data",
   "description": "Portfolio, positions, and market data.",
   "domain": "ibkr.com",

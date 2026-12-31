@@ -1,7 +1,7 @@
 {
   "slug": "globalping",
   "name": "Globalping",
-  "tagline": "Ping, traceroute, DNS, and HTTP from probes around the world.",
+  "tagline": "Ping, traceroute, DNS and HTTP from probes around the world.",
   "benefit": "run ping, traceroute and DNS checks worldwide",
   "description": "Ping, traceroute, DNS, and HTTP from probes around the world.",
   "domain": "globalping.io",

@@ -1,7 +1,7 @@
 {
   "slug": "pagerduty",
   "name": "PagerDuty",
-  "tagline": "Incidents, services, and on-call schedules.",
+  "tagline": "Incidents, services and on-call schedules.",
   "benefit": "check incidents and see who is on call",
   "description": "Incidents, services, and on-call schedules.",
   "domain": "pagerduty.com",

@@ -1,7 +1,7 @@
 {
   "slug": "google-slides",
   "name": "Google Slides",
-  "tagline": "Presentations, slides, and speaker notes.",
+  "tagline": "Presentations, slides and speaker notes.",
   "benefit": "find your presentations and edit slides",
   "examples": ["Summarize my latest deck", "Which decks did I edit this week?"],
   "description": "Google's presentations. Reached through the Google Slides API after you sign in with Google once Instrument's Google client clears review; until then the web app.",

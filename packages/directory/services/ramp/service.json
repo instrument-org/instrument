@@ -1,7 +1,7 @@
 {
   "slug": "ramp",
   "name": "Ramp",
-  "tagline": "Cards, transactions, and spend policies.",
+  "tagline": "Cards, transactions and spend policies.",
   "benefit": "see spending by card and vendor",
   "description": "Enables secure, read-only access to Ramp data for customer-defined logic.",
   "domain": "ramp.com",

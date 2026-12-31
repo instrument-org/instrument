@@ -1,7 +1,7 @@
 {
   "slug": "github",
   "name": "GitHub",
-  "tagline": "Repos, issues, pull requests, and Actions.",
+  "tagline": "Repos, issues, pull requests and Actions.",
   "benefit": "find issues and review pull requests",
   "examples": [
     "What pull requests are waiting on my review?",

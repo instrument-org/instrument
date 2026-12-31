@@ -1,7 +1,7 @@
 {
   "slug": "find-a-grave",
   "name": "Find a Grave",
-  "tagline": "Memorials, virtual cemeteries, and photos.",
+  "tagline": "Memorials, virtual cemeteries and photos.",
   "benefit": "look up your memorials",
   "description": "Find a Grave is a community database of cemeteries and memorials. A signed-in person has the memorials they manage, their virtual cemeteries, favorites, and photo contributions. Reached on the web: the user signs in to findagrave.com in Instrument's browser.",
   "domain": "findagrave.com",

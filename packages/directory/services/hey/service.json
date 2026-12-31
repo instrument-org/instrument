@@ -1,7 +1,7 @@
 {
   "slug": "hey",
   "name": "HEY",
-  "tagline": "Email, The Screener, and calendar.",
+  "tagline": "Email, The Screener and calendar.",
   "benefit": "search your mail and draft replies",
   "description": "HEY's MCP server reads and searches email, drafts replies, moves threads between the Imbox, The Feed, and Paper Trail, and checks HEY Calendar. It sends an email only when Send was turned on at sign-in and the person approves that email. It can't delete email or change calendar events.",
   "domain": "hey.com",

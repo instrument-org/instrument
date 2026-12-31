@@ -1,7 +1,7 @@
 {
   "slug": "workos",
   "name": "WorkOS",
-  "tagline": "Enterprise auth: organizations, directories, and SSO.",
+  "tagline": "Enterprise auth: organizations, directories and SSO.",
   "benefit": "check your organizations and SSO setup",
   "description": "WorkOS's MCP server reads and manages the organizations, directory connections, and SSO setups an app authenticates against.",
   "domain": "workos.com",

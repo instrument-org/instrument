@@ -1,7 +1,7 @@
 {
   "slug": "aldi",
   "name": "ALDI",
-  "tagline": "Orders, shopping lists, and pickup.",
+  "tagline": "Orders, shopping lists and pickup.",
   "benefit": "reorder groceries and update your lists",
   "description": "ALDI is a grocery chain with pickup and delivery ordering on its US site. A signed-in person has past orders, shopping lists, and pickup or delivery slots. Reached on the web: the user signs in to aldi.us in Instrument's browser.",
   "domain": "aldi.us",

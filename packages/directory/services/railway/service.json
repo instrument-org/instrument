@@ -1,7 +1,7 @@
 {
   "slug": "railway",
   "name": "Railway",
-  "tagline": "Services, deploys, variables, and logs.",
+  "tagline": "Services, deploys, variables and logs.",
   "benefit": "check your deploys and logs",
   "description": "Railway's MCP server creates and inspects projects, reads the logs of a deploy, and manages the variables a service runs with.",
   "domain": "railway.com",

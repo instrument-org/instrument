@@ -1,7 +1,7 @@
 {
   "slug": "turo",
   "name": "Turo",
-  "tagline": "Trips, cars, and messages.",
+  "tagline": "Trips, cars and messages.",
   "benefit": "check your trips and messages",
   "description": "Turo's car-sharing marketplace: a signed-in person has their upcoming and past trips as a renter, and their listed cars and messages as a host. Reached on the web: the user signs in to turo.com in Instrument's browser.",
   "domain": "turo.com",

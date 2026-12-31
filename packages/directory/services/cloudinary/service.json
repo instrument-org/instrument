@@ -1,7 +1,7 @@
 {
   "slug": "cloudinary",
   "name": "Cloudinary",
-  "tagline": "Upload, transform, and manage images and video.",
+  "tagline": "Upload, transform and manage images and video.",
   "benefit": "find your media and upload new files",
   "description": "The Cloudinary MCP servers enable you to upload, manage, transform, and analyze your media assets.",
   "domain": "cloudinary.com",

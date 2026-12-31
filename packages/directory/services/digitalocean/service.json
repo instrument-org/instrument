@@ -1,7 +1,7 @@
 {
   "slug": "digitalocean",
   "name": "DigitalOcean",
-  "tagline": "Droplets, apps, databases, and Kubernetes.",
+  "tagline": "Droplets, apps, databases and Kubernetes.",
   "benefit": "check your Droplets and apps",
   "description": "DigitalOcean's MCP server reaches every DigitalOcean service that has one, including Droplets, App Platform, databases, and Kubernetes. It finds the tool for a request, then runs it on the person's account.",
   "domain": "digitalocean.com",

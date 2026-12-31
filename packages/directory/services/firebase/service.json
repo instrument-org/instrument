@@ -1,7 +1,7 @@
 {
   "slug": "firebase",
   "name": "Firebase",
-  "tagline": "App backends, databases, and hosting.",
+  "tagline": "App backends, databases and hosting.",
   "benefit": "check your Firebase projects",
   "description": "The Firebase console has your projects, their databases, sign-in users, hosting, and crash reports.",
   "domain": "firebase.google.com",

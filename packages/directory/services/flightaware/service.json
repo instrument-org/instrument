@@ -1,7 +1,7 @@
 {
   "slug": "flightaware",
   "name": "FlightAware",
-  "tagline": "Tracked flights, alerts, and account.",
+  "tagline": "Tracked flights, alerts and account.",
   "benefit": "track your saved flights and check alerts",
   "description": "FlightAware is a flight tracking service. A signed-in person has their saved and tracked flights, alerts, and account settings. Reached on the web: the user signs in to flightaware.com in Instrument's browser.",
   "domain": "flightaware.com",

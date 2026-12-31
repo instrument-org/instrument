@@ -1,7 +1,7 @@
 {
   "slug": "oxylabs",
   "name": "Oxylabs",
-  "tagline": "Scrape a page, crawl a site, or read a marketplace listing.",
+  "tagline": "Scrape a page, crawl a site or read a marketplace listing.",
   "benefit": "pull data from web pages",
   "description": "Oxylabs' MCP server scrapes a URL, maps and crawls a site, and returns search-engine and marketplace results as structured data.",
   "domain": "oxylabs.io",

@@ -1,7 +1,7 @@
 {
   "slug": "front",
   "name": "Front",
-  "tagline": "Shared inboxes, conversations, and drafts.",
+  "tagline": "Shared inboxes, conversations and drafts.",
   "benefit": "read team emails and draft replies",
   "description": "Front's MCP server only accepts OAuth clients Front has issued in advance, so the way in is the REST API with an API token from the app's developer settings.",
   "domain": "front.com",

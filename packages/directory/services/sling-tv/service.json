@@ -1,7 +1,7 @@
 {
   "slug": "sling-tv",
   "name": "Sling TV",
-  "tagline": "Subscription, channels, and DVR.",
+  "tagline": "Subscription, channels and DVR.",
   "benefit": "check your plan and DVR recordings",
   "description": "Sling TV's live TV streaming service: a signed-in person has their subscription plan, channel packages, and cloud DVR recordings. Reached on the web: the user signs in to sling.com in Instrument's browser.",
   "domain": "sling.com",

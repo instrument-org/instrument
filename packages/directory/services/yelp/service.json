@@ -1,7 +1,7 @@
 {
   "slug": "yelp",
   "name": "Yelp",
-  "tagline": "Reviews, bookmarks, and check-ins.",
+  "tagline": "Reviews, bookmarks and check-ins.",
   "benefit": "find your reviews and saved places",
   "description": "A local business reviews site: a signed-in person has their reviews, bookmarks, collections, and messages. Reached on the web: the user signs in to yelp.com in Instrument's browser.",
   "domain": "yelp.com",

@@ -1,7 +1,7 @@
 {
   "slug": "lichess",
   "name": "Lichess",
-  "tagline": "Games, rating, and studies.",
+  "tagline": "Games, rating and studies.",
   "benefit": "review your games and rating",
   "description": "Lichess is a free online chess site. A signed-in person has a game history, ratings, studies, and followed players. Reached on the web: the user signs in to lichess.org in Instrument's browser.",
   "domain": "lichess.org",

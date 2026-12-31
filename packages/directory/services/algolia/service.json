@@ -1,7 +1,7 @@
 {
   "slug": "algolia",
   "name": "Algolia",
-  "tagline": "Indices, records, and search analytics.",
+  "tagline": "Indices, records and search analytics.",
   "benefit": "look up records and see top searches",
   "description": "Algolia's MCP server reads the indices an app searches, the records inside them, and the analytics that say what people typed.",
   "domain": "algolia.com",

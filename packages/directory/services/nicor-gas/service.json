@@ -1,7 +1,7 @@
 {
   "slug": "nicor-gas",
   "name": "Nicor Gas",
-  "tagline": "Bills, usage, and payments.",
+  "tagline": "Bills, usage and payments.",
   "benefit": "find your gas bills and usage",
   "description": "Nicor Gas is a natural gas utility in Illinois. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to nicorgas.com in Instrument's browser.",
   "domain": "nicorgas.com",

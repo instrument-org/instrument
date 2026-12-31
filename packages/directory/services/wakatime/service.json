@@ -1,7 +1,7 @@
 {
   "slug": "wakatime",
   "name": "WakaTime",
-  "tagline": "Coding time, by project, language, and editor.",
+  "tagline": "Coding time, by project, language and editor.",
   "benefit": "summarize your coding time by project",
   "description": "WakaTime records time spent coding from an editor plugin and reports it as day-level summaries. Read them at /users/current/summaries with range=Today or range=Last 7 Days, or explicit start and end dates; /users/current is the cheapest GET that proves a key. The key rides as HTTP Basic credentials, the key alone rather than a user and password, which is what --auth basic sends; ?api_key= is documented as an alternative and puts the key in the URL.",
   "domain": "wakatime.com",

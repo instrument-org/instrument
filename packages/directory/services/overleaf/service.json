@@ -1,7 +1,7 @@
 {
   "slug": "overleaf",
   "name": "Overleaf",
-  "tagline": "Projects, LaTeX files, and collaborators.",
+  "tagline": "Projects, LaTeX files and collaborators.",
   "benefit": "find your LaTeX projects and read their files",
   "description": "Overleaf's online LaTeX editor: a person's writing projects, shared projects, and the files and collaborators in them. Reached on the web: the user signs in to overleaf.com in Instrument's browser.",
   "domain": "overleaf.com",

@@ -1,7 +1,7 @@
 {
   "slug": "bandlab",
   "name": "BandLab",
-  "tagline": "Projects, tracks, and followers.",
+  "tagline": "Projects, tracks and followers.",
   "benefit": "look up your projects and tracks",
   "description": "BandLab is a browser-based music creation and sharing platform. A signed-in person has their studio projects, uploaded tracks, and collaborations. Reached on the web: the user signs in to bandlab.com in Instrument's browser.",
   "domain": "bandlab.com",

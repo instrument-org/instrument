@@ -1,7 +1,7 @@
 {
   "slug": "onedrive",
   "name": "OneDrive",
-  "tagline": "Files, plus Word, Excel, and PowerPoint documents.",
+  "tagline": "Files, plus Word, Excel and PowerPoint documents.",
   "benefit": "search your files and read documents",
   "examples": [
     "Find the files I edited yesterday",

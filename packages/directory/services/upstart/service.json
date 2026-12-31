@@ -1,7 +1,7 @@
 {
   "slug": "upstart",
   "name": "Upstart",
-  "tagline": "Loans, payments, and AutoPay.",
+  "tagline": "Loans, payments and AutoPay.",
   "benefit": "check your loan balance and upcoming payments",
   "description": "Upstart is a personal loan marketplace: a signed-in borrower has their loans and applications, payments and AutoPay, payoff amounts, and linked bank accounts. Reached on the web: the user signs in to upstart.com in Instrument's browser.",
   "domain": "upstart.com",

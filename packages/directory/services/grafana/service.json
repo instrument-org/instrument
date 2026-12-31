@@ -1,7 +1,7 @@
 {
   "slug": "grafana",
   "name": "Grafana",
-  "tagline": "Dashboards, datasource queries, and alerts.",
+  "tagline": "Dashboards, datasource queries and alerts.",
   "benefit": "read your dashboards and check alert rules",
   "description": "Grafana's MCP server queries the datasources a stack already has, reads its dashboards and alert rules, and searches the incidents attached to them.",
   "domain": "grafana.com",

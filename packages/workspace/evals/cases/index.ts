@@ -145,6 +145,7 @@ import { TASK_SESSION_EVALS } from "./task-sessions";
 import { CUT_OFF_REPLY_EVALS } from "./cut-off-reply";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { EDIT_AFTER_CHANGE_EVALS } from "./edit-after-change";
 import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
 import { OFFICE_FILES_EVALS } from "./office-files";
 import { OFFICE_SKILLS_EVALS } from "./office-skills";
@@ -279,6 +280,7 @@ export const EVALS = [
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...DOCUMENTS_FOLDER_EVALS,
+  ...EDIT_AFTER_CHANGE_EVALS,
   ...OFFICE_FILES_EVALS,
   ...OFFICE_SKILLS_EVALS,
   ...PICTURES_AND_COLORS_EVALS,

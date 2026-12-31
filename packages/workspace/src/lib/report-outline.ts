@@ -487,6 +487,14 @@ function envelope(part: Obj): Obj {
 
 const SAID = ["explanation", "activity"];
 
+/** An `edit_file` error, with the file's text it quotes after its first blank line as a length. */
+function withoutQuotedFile(errorText: string): string {
+  const quote = errorText.indexOf("\n\n");
+  return quote === -1
+    ? errorText
+    : `${errorText.slice(0, quote)}\n\n${String(size(errorText.slice(quote + 2)))}`;
+}
+
 /**
  * What of a `ran` row goes as written (`CommandRunSchema`): a command's name
  * is no more than `program` says, the source, sandbox and reason are enums,
@@ -715,7 +723,11 @@ function toolPart(part: Obj, sources: OutlineSources): Obj {
     };
   }
   if (typeof part.errorText === "string") {
-    next.errorText = capped(part.errorText);
+    next.errorText = capped(
+      type === "tool-edit_file"
+        ? withoutQuotedFile(part.errorText)
+        : part.errorText,
+    );
   }
   return next;
 }

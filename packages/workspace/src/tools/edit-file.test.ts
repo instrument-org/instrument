@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { emptySources, outlineRecord } from "../lib/report-outline";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import {
@@ -435,11 +436,11 @@ describe("EditFile", () => {
       oldString: "a\nb\n",
     },
     {
-      content: "function keep() {\n  doWork(1);\n}\nnext();\n",
+      content: "function keep() {\n  doWork();\n\n}\nnext();\n",
       expected: "function keep() {\n  done();\n}\nnext();\n",
-      name: "block anchors",
+      name: "a passage with a blank line more",
       newString: "function keep() {\n  done();\n}\n",
-      oldString: "function keep() {\n  doWork(2);\n}\n",
+      oldString: "function keep() {\n  doWork();\n}\n",
     },
   ])(
     "replaces the newline that ends a match by $name",
@@ -584,43 +585,197 @@ describe("EditFile", () => {
     });
   });
 
-  describe("block anchor guard rails", () => {
-    // Every real source file has a blank line in it, and the block anchors
-    // are what answers when the model's oldString is close but not exact,
-    // which is the only reason they exist.
-    it("replaces a near-miss block with blank lines around it", async () => {
-      const around = ["const first = 1;", ""];
-      const after = ["", "const last = 2;"];
+  // The agent read the file, the person changed it, and the agent's oldString
+  // is still the older text.
+  describe("a passage the person changed after the agent read it", () => {
+    const GUESTS = ["# Party", "- Ana", "- Ben", "- Lena", "## Food", "Pizza"];
+    const TERMS = [
+      "The deposit is 30%.",
+      "Payment is due within 30 days.",
+      "Late payments add 2%.",
+    ];
+
+    it.each([
+      {
+        name: "a line added near its end",
+        now: GUESTS.toSpliced(4, 0, "- Rose"),
+        read: GUESTS.slice(1, 5),
+      },
+      {
+        name: "a line added at its start",
+        now: GUESTS.toSpliced(2, 0, "- Rose"),
+        read: GUESTS.slice(1, 5),
+      },
+      {
+        name: "a line removed",
+        now: GUESTS.toSpliced(2, 1),
+        read: GUESTS.slice(1, 5),
+      },
+      {
+        name: "a number changed in the middle",
+        now: TERMS.with(1, "Payment is due within 14 days."),
+        read: TERMS,
+      },
+      {
+        name: "a superscript added",
+        now: ["Area", "10\u00B2 m", "Total"],
+        read: ["Area", "102 m", "Total"],
+      },
+      {
+        name: "half its middle lines rewritten",
+        now: ["start", "same", "a line of the person's own", "end"],
+        read: ["start", "same", "x", "end"],
+      },
+    ])(
+      "refuses an edit over $name and quotes the passage",
+      async ({ now, read }) => {
+        const content = `${now.join("\n")}\n`;
+        await setupFiles({ "notes.md": content });
+
+        const result = await runTool(
+          TOOLS.EditFile,
+          makeExecuteArgs({
+            filePath: "./notes.md",
+            newString: "REPLACED",
+            oldString: read.join("\n"),
+          }),
+        );
+
+        await expect(readBack("notes.md")).resolves.toBe(content);
+        const passage = now.slice(
+          now.indexOf(read[0] ?? ""),
+          now.indexOf(read.at(-1) ?? "") + 1,
+        );
+        expect(result._unsafeUnwrapErr().message).toContain(passage.join("\n"));
+      },
+    );
+
+    // The exact text the model redoes the edit from.
+    it("says which lines differ and gives the passage as it is", async () => {
       await setupFiles({
-        "blanks.ts": [
-          ...around,
-          "function keep() {",
-          "  doWork(1);",
-          "}",
-          ...after,
-        ].join("\n"),
+        "terms.md": `# Terms\n${TERMS.with(1, "Payment is due within 14 days.").join("\n")}\n`,
       });
 
       const result = await runTool(
         TOOLS.EditFile,
         makeExecuteArgs({
-          filePath: "./blanks.ts",
-          newString: ["function keep() {", "  done();", "}"].join("\n"),
-          // The anchors match and the middle is near enough to accept, which
-          // is the block anchors doing their job.
-          oldString: ["function keep() {", "  doWork(2);", "}"].join("\n"),
+          filePath: "./terms.md",
+          newString: TERMS.with(0, "The deposit is 40%.").join("\n"),
+          oldString: TERMS.join("\n"),
         }),
       );
 
-      expect(result.isOk()).toBe(true);
-      await expect(readBack("blanks.ts")).resolves.toBe(
-        [...around, "function keep() {", "  done();", "}", ...after].join("\n"),
+      expect(result._unsafeUnwrapErr().message).toMatchInlineSnapshot(`
+        "Failed to edit file ./terms.md: nothing was changed, because lines 2-4 of the file differ from oldString. The user may have edited them since you read the file. Redo the edit from the text below, keeping in newString what differs unless the user asked you to change it.
+
+        In the file but not in oldString:
+        Payment is due within 14 days.
+
+        In oldString but not in the file:
+        Payment is due within 30 days.
+
+        The file's lines 2-4:
+        The deposit is 30%.
+        Payment is due within 14 days.
+        Late payments add 2%."
+      `);
+
+      // A problem report sends the start of a tool's error as written.
+      const reported = JSON.stringify(
+        outlineRecord(
+          {
+            part: {
+              errorText: result._unsafeUnwrapErr().message,
+              state: "output-error",
+              type: "tool-edit_file",
+            },
+            t: "part",
+          },
+          emptySources(),
+        ),
+      );
+      expect(reported).toContain("lines 2-4 of the file differ");
+      expect(reported).not.toContain("days");
+    });
+
+    it("sends the model to read a changed passage too long to quote", async () => {
+      const long = Array.from(
+        { length: 600 },
+        (_, i) => `row ${i} of the list`,
+      );
+      const content = long.with(300, "row 300, changed").join("\n");
+      await setupFiles({ "long.txt": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./long.txt",
+          newString: "REPLACED",
+          oldString: long.join("\n"),
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toMatchInlineSnapshot(
+        `"Failed to edit file ./long.txt: nothing was changed, because lines 1-600 of the file differ from oldString. The user may have edited them since you read the file. Read them again (offset 1, limit 600) and redo the edit from what they say, keeping in newString what differs unless the user asked you to change it."`,
+      );
+      await expect(readBack("long.txt")).resolves.toBe(content);
+    });
+
+    it("quotes no passage when several could be the one meant", async () => {
+      await setupFiles({ "twice.txt": "start\na\nend\nstart\nb\nend\n" });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./twice.txt",
+          newString: "REPLACED",
+          oldString: "start\nc\nend",
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toBe(
+        "Failed to edit file ./twice.txt: oldString not found in content",
       );
     });
 
-    // Both blocks share the anchors. The model's middle line is the first
-    // one's with a straight quote for its curly one, and one character away
-    // from the second's, which the block anchors score higher.
+    it("takes a passage that differs only in spacing, blank lines and typography, and tells the model what it replaced", async () => {
+      await setupFiles({
+        "menu.md": "# Menu\n  It\u2019s  soup\n\n  Bread\nTea\n",
+      });
+      const input = {
+        filePath: "./menu.md",
+        newString: "Salad\nBread\nTea",
+        oldString: "It's soup\nBread\nTea",
+      };
+
+      const output = (
+        await runTool(TOOLS.EditFile, makeExecuteArgs(input))
+      )._unsafeUnwrap();
+
+      await expect(readBack("menu.md")).resolves.toBe(
+        "# Menu\nSalad\nBread\nTea\n",
+      );
+      expect(
+        TOOLS.EditFile.toModelOutput({ input, output, toolCallId: "test" }),
+      ).toMatchInlineSnapshot(`
+        {
+          "type": "text",
+          "value": "Edited file ./menu.md: 1 replacement, now lines 2-3. The file differed from oldString in spacing or typography. This is what was replaced:
+
+        Old lines 2-5:
+          It’s  soup
+
+          Bread
+        Tea
+        ",
+        }
+      `);
+    });
+  });
+
+  describe("passages other than the one meant", () => {
+    // The first block has a curly quote for oldString's straight one, and the
+    // second is one character away.
     it("takes a match that differs only in typography over a nearer block", async () => {
       const first = ["start", "  it\u2019s one", "end"].join("\n");
       const second = ["start", "  it's one!", "end"].join("\n");
@@ -641,34 +796,8 @@ describe("EditFile", () => {
       );
     });
 
-    // Comparing two lines costs the product of their lengths. Edits run on
-    // the app's main thread, so a near miss that would take more than the
-    // matcher's budget is not found rather than compared.
-    it("gives up on a near-miss block too long to compare, leaving the file as it was", async () => {
-      const long = (mark: string) =>
-        Array.from({ length: 3000 }, (_, i) =>
-          i % 10 === 0 ? mark : "x",
-        ).join("");
-      const content = `start\n${long("a")}\nend\n`;
-      await setupFiles({ "long.txt": content });
-
-      const result = await runTool(
-        TOOLS.EditFile,
-        makeExecuteArgs({
-          filePath: "./long.txt",
-          newString: "REPLACED",
-          oldString: `start\n${long("b")}\nend`,
-        }),
-      );
-
-      expect(result._unsafeUnwrapErr().message).toContain("not found");
-      await expect(readBack("long.txt")).resolves.toBe(content);
-    });
-
     it.each([
       {
-        // Two anchors with one line between them: a search block of two lines
-        // is all anchors and no middle, so nothing checks what sits between.
         content: "foo();\n  const keep = 1;\nbar();\n",
         name: "a two-line oldString rather than eat the line between",
         oldString: "foo();\nbar();\n",
@@ -713,39 +842,6 @@ describe("EditFile", () => {
 
       expect(result.isErr()).toBe(true);
       await expect(readBack("anchors.ts")).resolves.toBe(content);
-    });
-
-    // The context matcher takes a block of the same lines when half the
-    // middle matches, whatever the other half holds: here 900 bytes of data
-    // the model never sent. Only the size check stands between that and a
-    // replacement that deletes it.
-    it("refuses a match many times longer than oldString", async () => {
-      const content = [
-        "function run() {",
-        "  const a = 1;",
-        `  const data = [${"1, ".repeat(300)}];`,
-        "}",
-      ].join("\n");
-      await setupFiles({ "context.ts": content });
-
-      const result = await runTool(
-        TOOLS.EditFile,
-        makeExecuteArgs({
-          filePath: "./context.ts",
-          newString: "REPLACED",
-          oldString: [
-            "function run() {",
-            "  const a = 1;",
-            "  const data = [];",
-            "}",
-          ].join("\n"),
-        }),
-      );
-
-      expect(result._unsafeUnwrapErr().message).toContain(
-        "matched span is much larger than oldString",
-      );
-      await expect(readBack("context.ts")).resolves.toBe(content);
     });
 
     // A model that escapes its arguments twice sends `\n` as two characters

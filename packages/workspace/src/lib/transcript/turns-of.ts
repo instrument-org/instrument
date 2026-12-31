@@ -291,6 +291,12 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
+  /**
+   * Its rows until its fold closes, and which of them the fold takes, where
+   * folding moves words into the runs they were said in (`foldedTurnRows`):
+   * the words still between the steps, as they stood while it worked.
+   */
+  unfolded?: Pick<Turn, "foldedRowIds" | "rows">;
   /** What came of videos the chat asked for, as the turn's notes tell it. */
   videoOutcomes?: SessionMessageDataPart.VideoOutcome[];
   /** Every call the Worked row stands for failed, so it wears the warning mark. */
@@ -584,6 +590,17 @@ export function isTurnFolded(turn: Turn, now: number): boolean {
     turn.summary !== undefined ||
     (turn.endedAt !== undefined && now - turn.endedAt.getTime() >= FOLD_WAIT_MS)
   );
+}
+
+/**
+ * The turn with the rows it shows now. One that is to fold keeps its rows as
+ * they stood while it worked until it does, so its end moves nothing and the
+ * fold closes over every row it takes.
+ */
+export function turnAsShown(turn: Turn, isFolded: boolean): Turn {
+  return isFolded || turn.unfolded === undefined
+    ? turn
+    : { ...turn, ...turn.unfolded };
 }
 
 /** What stands under the last turn of a reply: its footer's messages and its card. */
@@ -1039,7 +1056,7 @@ function buildTurn(
   const correctedFrom = body
     .find((_, index) => correctsReply(body, index))
     ?.parts.find((part) => isStepPart(part) && !isThought(part))?.metadata.id;
-  const { rows, folded } = foldedTurnRows(plainRows, body, options, {
+  const { rows, folded, unfolded } = foldedTurnRows(plainRows, body, options, {
     correctedFrom,
     phase,
   });
@@ -1108,6 +1125,7 @@ function buildTurn(
     startedAt,
     ...(summary !== undefined && { summary }),
     ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
+    ...(unfolded && { unfolded }),
     ...(unmadeVideo && { unmadeVideo }),
     ...(videoOutcomes.length > 0 && { videoOutcomes }),
     workedMs: workedMs(rows, startedAt, endedAt),
@@ -1207,7 +1225,8 @@ function openerOf(message: TranscriptMessage): TurnOpener {
  * A turn's rows and what its fold covers. Words said between calls stay where
  * they were said while the turn is open; once its work folds, they move into
  * the run they were said in, out of sight behind the fold. Words sent to be
- * read whole stay where they are.
+ * read whole stay where they are. Where that changes the rows, `unfolded` is
+ * the rows before it, for while the turn is still to fold.
  */
 function foldedTurnRows(
   plainRows: TurnRow[],
@@ -1220,7 +1239,11 @@ function foldedTurnRows(
     correctedFrom: string | undefined;
     phase: "done" | "interrupted" | "working";
   },
-): { rows: TurnRow[]; folded: ReturnType<typeof foldedRows> } {
+): {
+  rows: TurnRow[];
+  folded: ReturnType<typeof foldedRows>;
+  unfolded?: NonNullable<Turn["unfolded"]>;
+} {
   const { cutAcross } = options;
   const settle = (rows: TurnRow[]) => {
     if (phase === "done" && !cutAcross) {
@@ -1236,7 +1259,15 @@ function foldedTurnRows(
     return plain;
   }
   const tucked = settle(rowsOf(body, options, { tucksWords: true }));
-  return tucked.folded.ids.size > 0 ? tucked : plain;
+  if (tucked.folded.ids.size === 0) {
+    return plain;
+  }
+  return tucked.rows.length === plain.rows.length
+    ? tucked
+    : {
+        ...tucked,
+        unfolded: { foldedRowIds: plain.folded.ids, rows: plain.rows },
+      };
 }
 
 function rowsOf(

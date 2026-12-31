@@ -190,6 +190,7 @@ export {
   type TurnsCache,
   type TurnStep,
   startsScheduledRun,
+  turnAsShown,
   turnsOf,
   firstSearched,
 } from "./lib/transcript/turns-of";

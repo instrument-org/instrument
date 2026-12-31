@@ -17,6 +17,7 @@ import {
   isTurnFolded,
   type Turn,
   repliesOf,
+  turnAsShown,
   turnsOf,
   type TurnsCache,
   firstSearched,
@@ -1177,6 +1178,31 @@ describe("turnsOf", () => {
     expect(isTurnFolded(turn, end + FOLD_WAIT_MS - 1)).toBe(false);
     expect(isTurnFolded(turn, end + FOLD_WAIT_MS)).toBe(true);
     expect(isTurnFolded({ ...turn, summary: "Did it" }, end)).toBe(true);
+  });
+
+  it("shows the rows of a turn still to fold as they stood while it worked", () => {
+    const messages = [
+      typed("Which plants need water?"),
+      message("assistant", (id) => [
+        call(id, "bash", {}, { exitCode: 0 }),
+        said(id, "I found the list."),
+        call(id, "bash", {}, { exitCode: 0 }),
+      ]),
+      message("assistant", (id) => [said(id, "The ferns.")]),
+    ];
+    const [working] = turnsOf(messages, { isRunning: true });
+    const [ended] = turnsOf(messages, { isRunning: false });
+    if (!working || !ended) {
+      throw new Error("One turn each");
+    }
+    const idsOf = (turn: Turn) => turn.rows.map((row) => row.id);
+    expect(idsOf(turnAsShown(ended, false))).toEqual(idsOf(working));
+    expect(turnAsShown(ended, false).foldedRowIds.size).toBe(3);
+    // Folded, the words are in the run they were said in.
+    expect(turnAsShown(ended, true).rows.map((row) => row.kind)).toEqual([
+      "activity",
+      "text",
+    ]);
   });
 
   it("never folds a turn a message cut across", () => {

@@ -1,4 +1,10 @@
-import { isAside, isTurnFolded, type Turn, type TurnRow } from "./turns-of";
+import {
+  isAside,
+  isTurnFolded,
+  turnAsShown,
+  type Turn,
+  type TurnRow,
+} from "./turns-of";
 import { workCardOf, workCardTurnOf, type WorkCardKind } from "./work-card";
 
 /**
@@ -40,14 +46,15 @@ export function drawnFrame(
 ): DrawnFrame {
   const cardTurn = workCardTurnOf(turns);
   const elements: DrawnElement[] = [];
-  for (const turn of turns) {
+  for (const each of turns) {
+    const isFolded = isTurnFolded(each, now);
+    const turn = turnAsShown(each, isFolded);
     const push = (key: string, kind: string, size = 1) => {
       elements.push({ key: `${turn.id}/${key}`, kind, size, turn: turn.id });
     };
     if (turn.opener) {
       push("opener", turn.opener.fromChat ? "assignment" : "message");
     }
-    const isFolded = isTurnFolded(turn, now);
     const card =
       isFolded || turn.id !== cardTurn ? undefined : workCardOf(turn)?.kind;
     const cardAt = turn.rows.findLastIndex((row) => row.kind === "activity");

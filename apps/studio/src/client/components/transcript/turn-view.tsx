@@ -5,6 +5,7 @@ import {
   type ChatId,
   type ComputerLine,
   FOLD_WAIT_MS,
+  turnAsShown,
   type ImageCard,
   type VideoCard,
   isTurnFolded,
@@ -283,7 +284,7 @@ export const TurnView = memo(function TurnView({
   replyEnd,
   separator,
   sessionId,
-  turn,
+  turn: whole,
   videos,
 }: {
   /**
@@ -324,7 +325,8 @@ export const TurnView = memo(function TurnView({
   /** Where the videos it asked for and was handed stand (`turnVideosOf`). */
   videos: TurnVideos | undefined;
 }) {
-  const isFolded = useIsFolded(turn);
+  const isFolded = useIsFolded(whole);
+  const turn = turnAsShown(whole, isFolded);
   const heldFrom = useHeldFrom(turn, isFolded);
   // Held until the turn's end is drawn as well, its last words and footer, so
   // the room it gives up closes onto the height it ends at.

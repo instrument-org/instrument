@@ -120,8 +120,12 @@ const PLUGINS = [
     defaultBufferSize: 2,
     defaultPageGap: PAGE_GAP,
   }),
-  // Off by default, which shows a filled form with its fields blank.
-  createPluginRegistration(RenderPluginPackage, { withForms: true }),
+  // Both off by default, which shows a filled form with its fields blank, and
+  // a page without the highlights, notes and signatures put on it.
+  createPluginRegistration(RenderPluginPackage, {
+    withAnnotations: true,
+    withForms: true,
+  }),
   // Tiles keep memory bounded at high zoom: only the visible region of a page
   // is rasterized, instead of one bitmap the size of the whole scaled page.
   createPluginRegistration(TilingPluginPackage, {

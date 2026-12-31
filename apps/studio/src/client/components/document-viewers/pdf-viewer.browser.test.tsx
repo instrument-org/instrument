@@ -34,14 +34,16 @@ function pdfOf(pages: number): string {
   return pdfUrl(objects);
 }
 
-/** A one-page PDF whose only content is a text field, drawn as a red box. */
-function pdfWithFilledField(): string {
+/** A one-page PDF whose only content is a text field or a stamp, as a red box. */
+function pdfWithRedBox(kind: "field" | "stamp"): string {
   const look = "1 0 0 rg 0 0 400 200 re f";
   return pdfUrl([
-    "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>",
+    kind === "field"
+      ? "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>"
+      : "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>",
-    "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Rowan) /F 4 /P 3 0 R /Rect [100 500 500 700] /AP << /N 5 0 R >> >>",
+    `<< /Type /Annot ${kind === "field" ? "/Subtype /Widget /FT /Tx /T (name) /V (Rowan)" : "/Subtype /Stamp"} /F 4 /P 3 0 R /Rect [100 500 500 700] /AP << /N 5 0 R >> >>`,
     `<< /Type /XObject /Subtype /Form /BBox [0 0 400 200] /Length ${look.length} >>\nstream\n${look}\nendstream`,
   ]);
 }
@@ -146,10 +148,13 @@ it("scrolls to the current search match", async () => {
   });
 });
 
-it("shows what a form's fields have in them", async () => {
+it.each([
+  { kind: "field", what: "what a form's fields have in them" },
+  { kind: "stamp", what: "a signature or mark put on the page" },
+] as const)("shows $what", async ({ kind }) => {
   await renderInBrowser(
     <div className="relative flex flex-col" style={{ height: 400, width: 500 }}>
-      <PdfViewer filename="form.pdf" url={pdfWithFilledField()} />
+      <PdfViewer filename="form.pdf" url={pdfWithRedBox(kind)} />
     </div>,
   );
   await vi.waitFor(

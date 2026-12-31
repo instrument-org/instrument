@@ -26,8 +26,14 @@ export const PageAfterSchema = z.object({
   /** The subcommand that changed the page, which the note names. */
   after: z.string(),
   /**
+   * The messages are ones the call's own read of the page's text left out of
+   * its output, as when it went through `head`.
+   */
+  cut: z.boolean().optional(),
+  /**
    * `messages` is the page's messages alone, after a call whose own read of
-   * the page (`snapshot -i`) shows no text outside the controls.
+   * the page shows none of them: a `snapshot -i`, which has no text outside
+   * the controls, or a read of the text whose output was `cut`.
    */
   kind: z.enum(["delta", "full", "messages", "unchanged"]),
   /** Lines of a full snapshot left out to keep the attachment bounded. */
@@ -389,12 +395,12 @@ function sameDocument(a: PageDocument, b: PageDocument): boolean {
  * found. One the reading before never saw, with no change seen, has no
  * reading to compare against, so it is shown as text that may predate the
  * step; one that was read and has not changed is left out, since it is old
- * news.
+ * news. So is one `shown`, the call's output, has already.
  */
 export function liveRegionText(
   live: LiveRegions,
   since: number,
-  before?: PageDocument,
+  { before, shown = "" }: { before?: PageDocument; shown?: string } = {},
 ): { said?: string; showing?: string } {
   if (
     live.loadedAt >= since ||
@@ -404,7 +410,11 @@ export function liveRegionText(
   }
   const said: string[] = [];
   const showing: string[] = [];
+  const shownText = shown.replaceAll(/\s+/g, " ");
   for (const { changedAt, read, same, text } of live.regions) {
+    if (shownText.includes(text)) {
+      continue;
+    }
     if ((changedAt !== null && changedAt >= since) || (read && !same)) {
       said.push(text);
     } else if (!read) {
@@ -682,13 +692,19 @@ interface PageRead {
  * How a follow-up reads the page: `snapshot` whether to take the snapshot,
  * the page's name and all, and `messages` whether to read what the page
  * announced, given when the first change it reports began (`since`), the
- * document the reading before it was taken in (`before`), and how long after
- * `since` to wait for the page to announce (`settleMs`).
+ * document the reading before it was taken in (`before`), how long after
+ * `since` to wait for the page to announce (`settleMs`), and the output whose
+ * messages the model has read already (`shown`).
  */
 type ReadPage = (
   signal: AbortSignal,
   options: {
-    messages?: { before?: PageDocument; settleMs: number; since: number };
+    messages?: {
+      before?: PageDocument;
+      settleMs: number;
+      shown?: string;
+      since: number;
+    };
     snapshot: boolean;
   },
 ) => Promise<PageRead | undefined>;
@@ -809,7 +825,9 @@ export class BrowserFollowUp {
    * one in the current document: when it began, and the document the reading
    * before it was taken in. A `snapshot -i` reads the controls and none of
    * the text, so it ends what is pending above and not this: the page's
-   * messages are still unseen. A navigation ends it, since nothing it
+   * messages are still unseen. A read of the text marks it `textRead`: the
+   * messages are seen only if the call's output has them, which a filter
+   * (`head`, `rg`) can leave out. A navigation ends it, since nothing it
    * announced is an answer to it.
    */
   #unread:
@@ -819,6 +837,7 @@ export class BrowserFollowUp {
         read: ReadPage;
         settles: boolean;
         since: number;
+        textRead: boolean;
       }
     | undefined;
 
@@ -856,8 +875,8 @@ export class BrowserFollowUp {
     const effect = pageEffect(args);
     if (effect === "reads") {
       this.#pending = undefined;
-      if (showsPageText(args)) {
-        this.#unread = undefined;
+      if (this.#unread !== undefined && showsPageText(args)) {
+        this.#unread = { ...this.#unread, textRead: true };
       }
     } else if (effect === "leaves" && exitCode === 0) {
       // A page changed earlier in the call would be read off the tab now in
@@ -876,6 +895,7 @@ export class BrowserFollowUp {
       const earlier = this.#unread;
       const continues =
         earlier !== undefined &&
+        !earlier.textRead &&
         (before === undefined ||
           (before.loadedAt < earlier.since &&
             (earlier.before === undefined ||
@@ -886,6 +906,7 @@ export class BrowserFollowUp {
         read,
         settles: readsLiveRegionsFirst(args),
         since: continues ? earlier.since : startedAt,
+        textRead: false,
         ...(baseline ? { before: baseline } : {}),
       };
     }
@@ -1019,9 +1040,13 @@ export class BrowserFollowUp {
 
   /**
    * Read the page if it is still pending, once: the snapshot and the page's
-   * messages, or the messages alone when the call read the controls itself.
+   * messages, or the messages alone when the call read the page itself and
+   * `output`, the call's as the model reads it, does not show them.
    */
-  async take(signal: AbortSignal): Promise<PageAfter | undefined> {
+  async take(
+    signal: AbortSignal,
+    output: string,
+  ): Promise<PageAfter | undefined> {
     const pending = this.#pending;
     const unread = this.#unread;
     this.#pending = undefined;
@@ -1040,6 +1065,7 @@ export class BrowserFollowUp {
                 messages: {
                   ...(unread.before ? { before: unread.before } : {}),
                   settleMs: unread.settles ? LIVE_REGION_SETTLE_MS : 0,
+                  ...(unread.textRead ? { shown: output } : {}),
                   since: unread.since,
                 },
               }),
@@ -1054,6 +1080,7 @@ export class BrowserFollowUp {
           ? undefined
           : {
               after: last.after,
+              ...(unread?.textRead ? { cut: true } : {}),
               kind: "messages",
               text: "",
               ...(page.said === undefined ? {} : { said: page.said }),
@@ -1239,7 +1266,9 @@ export function pageAfterText(page: PageAfter): string {
   switch (page.kind) {
     case "messages": {
       return [
-        `Messages on the page after \`${page.after}\` (its live regions, read for you, since \`snapshot -i\` leaves out text):`,
+        page.cut
+          ? `Messages on the page after \`${page.after}\` that the output above leaves out (its live regions, read for you):`
+          : `Messages on the page after \`${page.after}\` (its live regions, read for you, since \`snapshot -i\` leaves out text):`,
         ...said,
       ].join("\n");
     }

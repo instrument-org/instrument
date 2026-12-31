@@ -1760,16 +1760,15 @@ export function createAgentBrowserCommand({
             if (reading === undefined) {
               return {};
             }
-            const { settleMs, since } = reading;
+            const { before: readBefore, settleMs, shown, since } = reading;
             const live = await check(liveRegions({ settleMs, since }), signal);
             if (live.isErr()) {
               return {};
             }
-            const { said, showing } = liveRegionText(
-              live.value,
-              since,
-              reading.before,
-            );
+            const { said, showing } = liveRegionText(live.value, since, {
+              ...(readBefore ? { before: readBefore } : {}),
+              ...(shown === undefined ? {} : { shown }),
+            });
             return {
               ...(said === undefined ? {} : { said: scrub(said) }),
               ...(showing === undefined ? {} : { showing: scrub(showing) }),

@@ -873,7 +873,7 @@ const bashCapability = defineCapability({
 
         const failures = takeFailures(outcome.output);
         const [pageAfter, tabPlace] = await Promise.all([
-          browserFollowUp.take(signal),
+          browserFollowUp.take(signal, shownOutput),
           browserFollowUp.takePlace(signal),
         ]);
         const screenshotPath = browserFollowUp.takeScreenshot();

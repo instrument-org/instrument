@@ -1091,6 +1091,18 @@ export function ChatConversation({
   const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;
   // The model it runs on there, out of what that computer lists.
   const modelThere = sendsOn === undefined ? undefined : modelPickerThere.model;
+  // What a message typed or picked here says of the computer it goes to.
+  const runOn = sendsOn !== undefined && {
+    ...(computerChoice.modelChoice && { choice: computerChoice.modelChoice }),
+    device: sendsOn,
+    ...(modelThere && {
+      model: {
+        id: modelThere.id,
+        name: modelThere.name,
+        provider: modelThere.provider,
+      },
+    }),
+  };
   const elsewhereComputer = computerChoice.computers.find(
     (device) => device.device === turnElsewhere?.device,
   );
@@ -1642,6 +1654,7 @@ export function ChatConversation({
             modelChoice: sentChoice,
             modelURI: selectedModelURI,
             prompt,
+            ...(runOn && { runOn }),
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
             viewing: withCardsOnScreen(viewing, messageAction, finished),
@@ -2267,21 +2280,7 @@ export function ChatConversation({
                 id,
                 ...(interrupt && { interrupt }),
                 ...(sendsWhenDone && { whenDone: sendsWhenDone }),
-                ...(sendsOn !== undefined && {
-                  runOn: {
-                    ...(computerChoice.modelChoice && {
-                      choice: computerChoice.modelChoice,
-                    }),
-                    device: sendsOn,
-                    ...(modelThere && {
-                      model: {
-                        id: modelThere.id,
-                        name: modelThere.name,
-                        provider: modelThere.provider,
-                      },
-                    }),
-                  },
-                }),
+                ...(runOn && { runOn }),
                 ...(layout ? { layout } : {}),
                 modelChoice: chosen ?? null,
                 modelURI,

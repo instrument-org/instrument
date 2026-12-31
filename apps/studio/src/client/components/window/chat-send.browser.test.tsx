@@ -7,11 +7,18 @@ import {
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
-import { ChatIdSchema, lastTurnsOf } from "@instrument-org/workspace/client";
+import {
+  ChatIdSchema,
+  DeviceIdSchema,
+  lastTurnsOf,
+} from "@instrument-org/workspace/client";
 import { createStore, getDefaultStore } from "jotai";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { z } from "zod";
 
+import { featuresAtom } from "@/client/atoms/features";
+import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxesAtom } from "@/client/drafts/chat-box";
 import { applyDraftOpsAtom, resetDrafts } from "@/client/drafts/store";
@@ -109,7 +116,10 @@ afterEach(() => {
 });
 
 /** Opens a chat answered with `answer`, and `REPLY` waiting in its box. */
-async function openChat(answer = "At nine.") {
+async function openChat(
+  answer = "At nine.",
+  computer?: z.output<typeof DeviceIdSchema>,
+) {
   await renderAppWindow();
   const messages =
     buildFrames(
@@ -148,6 +158,7 @@ async function openChat(answer = "At nine.") {
       input: { id: CHAT },
     }).queryKey,
     {
+      ...(computer !== undefined && { computer }),
       createdAt: now,
       id: CHAT,
       modelURI: MODEL.uri,
@@ -339,6 +350,64 @@ it("sends the words in a message card's open edit form with a typed message, and
   expect(document.querySelector("[data-group-up]")?.textContent).toContain(
     "Berth 12 is $5,400.",
   );
+});
+
+it("runs a message card's button on the computer picked for the chat", async () => {
+  getDefaultStore().set(featuresAtom, (features) => ({
+    ...features,
+    other_computers: true,
+  }));
+  onTestFinished(() => {
+    getDefaultStore().set(featuresAtom, (features) => ({
+      ...features,
+      other_computers: false,
+    }));
+  });
+  const STUDIO_MAC = DeviceIdSchema.parse("dev_ST0D10XX");
+  const devices: WorkspaceDevice[] = [
+    {
+      device: "dev_MACB00K1",
+      form: "laptop",
+      name: "MacBook",
+      platform: "darwin",
+      thisDevice: true,
+    },
+    {
+      device: STUDIO_MAC,
+      form: "desktop",
+      models: [
+        {
+          id: "claude-sonnet-5",
+          name: "Claude Sonnet 5",
+          provider: "anthropic",
+        },
+      ],
+      name: "Studio Mac",
+      platform: "darwin",
+      state: { since: 0, state: "awake", takesTasks: true, takesTurns: true },
+      thisDevice: false,
+    },
+  ];
+  await openChat(
+    "```message\n---\nmessage: email\nto: Harbor Office <office@harbor.example>\nsubject: Berth 9\n---\nBerth 9 is $4,800.\n```",
+    STUDIO_MAC,
+  );
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.devices.live.experimental_liveKey(),
+    devices,
+  );
+  await settled();
+  cardButtons("Compose draft")[0]?.click();
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledOnce();
+  });
+  expect(create.mock.lastCall?.[0]).toMatchObject({
+    messageAction: { messages: [{ subject: "Berth 9" }] },
+    runOn: {
+      device: STUDIO_MAC,
+      model: { id: "claude-sonnet-5", provider: "anthropic" },
+    },
+  });
 });
 
 it("leaves a message card's edit form open when another card's button is pressed", async () => {

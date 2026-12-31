@@ -7,8 +7,11 @@ import {
   readModelURI,
   routeModel,
 } from "@instrument-org/ai-gateway/client";
-import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
-import { errAsync, ResultAsync } from "neverthrow";
+import {
+  AIProviderConfigIdSchema,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type Schedule } from "../schemas/schedule";
@@ -59,7 +62,10 @@ export function readChatModelURI(
   }
   return ChatReads.settings({ chatId, sessionId }).andThen(({ model }) => {
     const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
-    const uri = parsed.success ? parsed.data : undefined;
+    const uri =
+      model && parsed.success
+        ? onItsAccount(models, parsed.data, model)
+        : undefined;
     return ResultAsync.fromSafePromise(
       uri === undefined || model?.device === workspacePlaces().deviceId
         ? Promise.resolve(uri)
@@ -68,6 +74,41 @@ export function readChatModelURI(
           ),
     );
   });
+}
+
+/**
+ * The model's URI through this computer's connection to the account the chat
+ * is on. A connection's id names an account on one computer only: every
+ * computer's first Claude account is `claude-account`. The URI as it is where
+ * this computer lacks the account, or nothing says which it is.
+ */
+function onItsAccount(
+  models: ModelAccess,
+  uri: AIGatewayModelURI.Type,
+  { account }: { account?: string | undefined },
+): AIGatewayModelURI.Type {
+  const parsed = AIGatewayModelURI.parse(uri);
+  if (account === undefined || !parsed.ok) {
+    return uri;
+  }
+  const { params } = parsed.value;
+  const accounts = models.accountFingerprints?.() ?? {};
+  if (accounts[params.providerConfigId] === account) {
+    return uri;
+  }
+  const here = Object.keys(accounts).find((id) => accounts[id] === account);
+  return here === undefined
+    ? uri
+    : AIGatewayModelURI.fromModel({
+        author: parsed.value.author,
+        canonicalId: AIGatewayModelURI.CanonicalIdSchema.parse(
+          parsed.value.canonicalId,
+        ),
+        params: {
+          ...params,
+          providerConfigId: AIProviderConfigIdSchema.parse(here),
+        },
+      });
 }
 
 /**
@@ -84,10 +125,12 @@ export async function chatModelURIElsewhere(
     return undefined;
   }
   const settings = await ChatReads.settings({ chatId, sessionId });
-  const parsed = AIGatewayModelURI.Schema.safeParse(
-    settings.isOk() ? settings.value.model?.value : undefined,
-  );
-  return parsed.success && parsed.data !== (await chatModelURI(models, chatId))
+  const model = settings.isOk() ? settings.value.model : undefined;
+  const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
+  return model &&
+    parsed.success &&
+    onItsAccount(models, parsed.data, model) !==
+      (await chatModelURI(models, chatId))
     ? parsed.data
     : undefined;
 }
@@ -188,6 +231,11 @@ export async function chatConnectionId(
   if (uri === undefined) {
     return undefined;
   }
+  return connectionHere(models, uri);
+}
+
+/** The id of the connection this computer reaches a model through, if any. */
+function connectionHere(models: ModelAccess, uri: AIGatewayModelURI.Type) {
   const route = routeHere(models, uri);
   return route.kind === "none"
     ? undefined
@@ -227,9 +275,15 @@ export function setChatModelChoice(
 
 /**
  * Picks the model the chat's sessions run on, in this device's settings
- * file. The same model again writes nothing.
+ * file, and says which account it is on. The same model again writes
+ * nothing, nor does one another computer chose as this computer reaches it.
+ *
+ * On a computer that lacks the chat's account, the connection used in its
+ * place stands in for it: another model on that connection leaves the chat
+ * on its account where there is one.
  */
 export function setChatModel(
+  models: ModelAccess,
   chatId: ChatId,
   modelURI: AIGatewayModelURI.Type,
 ): ResultAsync<void, TypedError.NotFound | TypedError.Storage> {
@@ -239,10 +293,30 @@ export function setChatModel(
       new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
     );
   }
-  return ChatWrites.setting(chatId, sessionId, {
-    field: "model",
-    value: modelURI,
-  });
+  return ChatReads.settings({ chatId, sessionId })
+    .orElse(() => okAsync({ model: undefined }))
+    .andThen(({ model }) => {
+      const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
+      const now =
+        model && parsed.success
+          ? onItsAccount(models, parsed.data, model)
+          : undefined;
+      if (now === modelURI && model?.device !== workspacePlaces().deviceId) {
+        return okAsync();
+      }
+      const accounts = models.accountFingerprints?.() ?? {};
+      const connection = readModelURI(modelURI)?.providerConfigId;
+      const isSameConnection =
+        now !== undefined && connectionHere(models, now) === connection;
+      const account =
+        (isSameConnection ? model?.account : undefined) ??
+        (connection && accounts[connection]);
+      return ChatWrites.setting(chatId, sessionId, {
+        field: "model",
+        value: modelURI,
+        ...(account && { account }),
+      });
+    });
 }
 
 /**

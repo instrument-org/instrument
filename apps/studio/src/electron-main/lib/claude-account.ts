@@ -402,6 +402,17 @@ function accounts(): ClaudeAccount[] {
   }));
 }
 
+/** Who each account here is, by its id, signed out ones included, where Claude Code has said. */
+export function claudeAccountIdentities() {
+  const records = claudeAccountRecords();
+  return Object.fromEntries(
+    accounts().flatMap(({ id }) => {
+      const { email, orgId } = records[id] ?? {};
+      return email && orgId ? [[id, { email, orgId }]] : [];
+    }),
+  );
+}
+
 /** The first account signed in, which a caller naming none means. */
 export function firstClaudeAccount(): ClaudeAccount | undefined {
   const all = accounts();
@@ -952,6 +963,9 @@ async function placeNewSignIn(id: string): Promise<SettledSignIn | undefined> {
   }
   const [signedOut] = same;
   if (!signedOut) {
+    const { email, orgId, orgName } = reading;
+    // Before the account is listed, so whoever hears of it can tell whose it is.
+    updateClaudeAccountRecord(id, { email, orgId, orgName });
     return undefined;
   }
   const spent = accountDir(signedOut.id);

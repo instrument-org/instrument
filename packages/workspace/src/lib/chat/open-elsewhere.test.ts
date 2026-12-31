@@ -119,7 +119,7 @@ beforeEach(async () => {
   sessionId = StoreId.newSessionId();
   chatId = await chatFor(sessionId);
   await writtenIn(chatId);
-  await setChatModel(chatId, modelURI);
+  await setChatModel(NO_MODELS, chatId, modelURI);
 });
 
 afterEach(async () => {

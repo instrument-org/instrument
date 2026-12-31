@@ -1785,7 +1785,7 @@ describe("instrument chats new", () => {
   );
 
   beforeEach(async () => {
-    await setChatModel(own.chatId, MODEL);
+    await setChatModel(NO_MODELS, own.chatId, MODEL);
   });
 
   const idsNow = async () =>
@@ -1889,7 +1889,7 @@ describe("instrument chats new", () => {
       createdAt: at(10),
     });
     await ChatWrites.startSession(chatId, { createdAt: at(10), id: sessionId });
-    await setChatModel(chatId, MODEL);
+    await setChatModel(NO_MODELS, chatId, MODEL);
     const send = async (
       startedFrom?: SessionMessageDataPart.StartedFromChatDataPart,
     ) => {
@@ -1992,7 +1992,7 @@ describe("instrument chats send", () => {
   };
 
   beforeEach(async () => {
-    await setChatModel(lisbon, MODEL);
+    await setChatModel(NO_MODELS, lisbon, MODEL);
   });
 
   it("reaches a chat open behind other tabs, as words from this chat", async () => {

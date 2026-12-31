@@ -215,6 +215,11 @@ export function chatGPTAccountsRead(): boolean {
   return getStore().isRead();
 }
 
+/** Whose each ChatGPT account kept here is, as OpenAI names them, signed in or not. */
+export function chatGPTAccountSubjects() {
+  return registrations().map(({ id, subject }) => ({ id, subject }));
+}
+
 /** Everyone a ChatGPT account kept here names, signed in or not. */
 export function chatGPTAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>

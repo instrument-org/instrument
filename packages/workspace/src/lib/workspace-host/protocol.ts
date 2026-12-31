@@ -1062,6 +1062,7 @@ export const ANSWERED_IN_HOST = {
   "hosted.isHostedFeatureAvailable": "mirror",
   "hosted.isPlatformSearchForEveryModel": "mirror",
   "hosted.webSearch": "host",
+  "models.accountFingerprints": "mirror",
   "models.accountState.lastRead": "mirror",
   "models.allAIProviderConfigs": "mirror",
   "models.claudeAccount.isRead": "mirror",

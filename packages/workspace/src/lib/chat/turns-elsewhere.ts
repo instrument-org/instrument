@@ -862,7 +862,7 @@ export async function runTurnForMessage({
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
   StoreId.noteMessageRead(message.id);
-  const modelSet = await setChatModel(chatId, model.uri);
+  const modelSet = await setChatModel(services.models, chatId, model.uri);
   if (modelSet.isErr()) {
     throw modelSet.error;
   }

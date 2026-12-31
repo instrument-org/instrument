@@ -1108,6 +1108,7 @@ describe("a turn this computer asked of another", () => {
   it("runs here with Run here, after the message, taking the ask back", async () => {
     const chat = await askedThere();
     const set = await setChatModel(
+      NO_MODELS,
       chat.chatId,
       AIGatewayModelURI.Schema.parse(
         "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
@@ -1150,6 +1151,7 @@ describe("a turn this computer asked of another", () => {
   it("runs here once when Run here is pressed twice", async () => {
     const chat = await askedThere();
     const set = await setChatModel(
+      NO_MODELS,
       chat.chatId,
       AIGatewayModelURI.Schema.parse(
         "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",

@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   unavailable: [] as string[],
 }));
 vi.mock("@/electron-main/lib/claude-account", () => ({
+  claudeAccountIdentities: () => ({}),
   claudeAccountsRead: () => state.claudeRead,
 }));
 vi.mock("@/electron-main/lib/get-ai-provider-configs", () => {

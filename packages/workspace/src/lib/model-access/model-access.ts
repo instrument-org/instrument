@@ -52,6 +52,12 @@ export interface ModelAccess {
     read(): Promise<string | undefined>;
   };
   /**
+   * Who each account's connection is signed in to (`accountFingerprint`), by
+   * the connection's id, the ones signed out or turned off too. Absent, none
+   * is known.
+   */
+  accountFingerprints?: () => Readonly<Record<string, string>>;
+  /**
    * The connections turned off in Settings, by id, which
    * `getAIProviderConfigs` leaves out. Absent, none is.
    */

@@ -1,15 +1,18 @@
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import {
   chatGPTAccountPeople,
+  chatGPTAccountSubjects,
   refreshExpiredTokens,
   replaceRefusedToken,
   signedOutChatGPTAccounts,
 } from "../../model-access/chatgpt-account";
 import {
+  grokAccountSubjects,
   refreshExpiredGrokTokens,
   replaceRefusedGrokToken,
   signedOutGrokAccounts,
 } from "../../model-access/grok-account";
+import { accountFingerprint } from "../../model-access/account-fingerprint";
 import { mediaModelURIForUse } from "../../model-access/media-model";
 import { modelRoutes } from "../../model-access/model-routes";
 import {
@@ -39,6 +42,25 @@ export function modelsFromMain(
   const rows = main.client.models;
   const access: ModelAccess = {
     ...modelCaches,
+    accountFingerprints: () => {
+      const fingerprints: Record<string, string> = {};
+      for (const [id, { email, orgId }] of Object.entries(
+        main.state.current().claudeAccountIdentities,
+      )) {
+        fingerprints[id] = accountFingerprint(
+          "claude-account",
+          orgId,
+          email.toLowerCase(),
+        );
+      }
+      for (const { id, subject } of chatGPTAccountSubjects()) {
+        fingerprints[id] = accountFingerprint("chatgpt-account", subject);
+      }
+      for (const { id, subject } of grokAccountSubjects()) {
+        fingerprints[id] = accountFingerprint("grok-account", subject);
+      }
+      return fingerprints;
+    },
     accountState: {
       lastRead: () => main.state.current().hosted.account,
       read: rows.accountState.read,

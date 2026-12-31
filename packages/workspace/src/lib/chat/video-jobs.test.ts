@@ -109,6 +109,7 @@ beforeEach(async () => {
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(
+      NO_MODELS,
       chatId,
       AIGatewayModelURI.Schema.parse(
         "x-ai/grok-5?provider=x-ai&providerConfigId=grok-config",

@@ -30,6 +30,7 @@ import { updateSessionTitle } from "../update-session-title";
 import { askActionsFor } from "./ask-actions";
 import { answerAsksHere } from "./tasks-elsewhere";
 import { askTurnElsewhere, runAskedTurnHere } from "./turns-elsewhere";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const FIRST = "claude-account";
 const SECOND = "claude-account-mb2k1x9f";
@@ -137,7 +138,7 @@ async function chatOn(model?: AIGatewayModelURI.Type) {
   )._unsafeUnwrap();
   await updateSessionTitle({ chatId, sessionId, title: "Notes" });
   if (model) {
-    (await setChatModel(chatId, model))._unsafeUnwrap();
+    (await setChatModel(NO_MODELS, chatId, model))._unsafeUnwrap();
   }
   return { chatId, messageId, sessionId };
 }

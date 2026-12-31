@@ -203,6 +203,11 @@ export function grokAccountsRead(): boolean {
   return getStore().isRead();
 }
 
+/** Whose each Grok account kept here is, as xAI names them, signed in or not. */
+export function grokAccountSubjects() {
+  return registrations().map(({ id, subject }) => ({ id, subject }));
+}
+
 /** Everyone a Grok account kept here names, signed in or not. */
 export function grokAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>

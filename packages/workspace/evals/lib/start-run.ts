@@ -142,7 +142,7 @@ export async function startRun(
   if (kind === "task") {
     // The chat's model is the task's, so the case's is the chat's, as the
     // composer's send would have made it.
-    (await setChatModel(chatId, uri))._unsafeUnwrap();
+    (await setChatModel(services.models, chatId, uri))._unsafeUnwrap();
     const now = new Date();
     sessionId = (
       await addChildTask(chatId, {
@@ -155,7 +155,7 @@ export async function startRun(
   }
 
   if (startsOnRun) {
-    (await setChatModel(chatId, uri))._unsafeUnwrap();
+    (await setChatModel(services.models, chatId, uri))._unsafeUnwrap();
     const { answered, before, earlier = [] } = startsOnRun;
     const seedTurn = (turn: SeededTurn, at: number | undefined) => {
       const write = () =>
@@ -236,7 +236,7 @@ export async function startRun(
   if (startsTask && kind === "chat") {
     // What the composer's send does before the turn: the chat's model, and
     // the message in the store.
-    (await setChatModel(chatId, uri))._unsafeUnwrap();
+    (await setChatModel(services.models, chatId, uri))._unsafeUnwrap();
     (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     for (const each of [startsTask].flat()) {
       await startTaskForChat(chatId, sessionId, each, model, services);

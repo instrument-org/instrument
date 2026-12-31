@@ -778,7 +778,11 @@ const setChatModelRoute = base
   .output(z.void())
   .handler(async ({ context, errors, input }) => {
     const before = await chatModelURI(context.services.models, input.id);
-    const modelSet = await setChatModel(input.id, input.modelURI);
+    const modelSet = await setChatModel(
+      context.services.models,
+      input.id,
+      input.modelURI,
+    );
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
     }

@@ -456,7 +456,7 @@ export async function newMessage({
   // runs on the chat's and picks nothing. A message another computer runs
   // has its model set there, from that computer's own connections.
   if (isChat && !elsewhere) {
-    const modelSet = await setChatModel(chatId, modelURI);
+    const modelSet = await setChatModel(services.models, chatId, modelURI);
     if (modelSet.isErr()) {
       return modelSet;
     }

@@ -132,7 +132,7 @@ export interface SessionCarried {
 
 /** One of a session's settings: a field and what it is now. */
 export type SettingChange<R = SettingRecord> = R extends SettingRecord
-  ? Pick<R, "field" | "value">
+  ? Pick<R, "field" | "value" | Extract<keyof R, "account">>
   : never;
 
 /** How a setting is written. */
@@ -1127,7 +1127,8 @@ export class ChatRecords {
   /**
    * One of a session's settings, in this device's settings file. A value the
    * session already has writes nothing, so it keeps the moment it was first
-   * set. A `computer` is compared with this device's own pick alone.
+   * set. A `computer` is compared with this device's own pick alone, and a
+   * `model` with the account it is on too.
    */
   setting(
     chatId: ChatId,
@@ -1142,7 +1143,12 @@ export class ChatRecords {
         change.field === "computer"
           ? settings?.computerBy?.[this.device]
           : settings?.[change.field];
-      if (current && (byApp || isEqual(current.value, change.value))) {
+      const isSameAccount =
+        change.field !== "model" || settings?.model?.account === change.account;
+      if (
+        current &&
+        (byApp || (isSameAccount && isEqual(current.value, change.value)))
+      ) {
         return undefined;
       }
       return this.#set(chat, {

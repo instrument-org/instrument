@@ -125,6 +125,7 @@ beforeEach(async () => {
   });
   await chatFor(StoreId.newSessionId(), CHAT_ID);
   await setChatModel(
+    NO_MODELS,
     CHAT_ID,
     AIGatewayModelURI.Schema.parse(
       "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -245,7 +246,11 @@ describe("task send", () => {
   it("runs the task on the model the chat's picker is on now", async () => {
     const picked =
       "anthropic/claude-opus-5.5?provider=openrouter&providerConfigId=mock-provider-config-id";
-    await setChatModel(CHAT_ID, AIGatewayModelURI.Schema.parse(picked));
+    await setChatModel(
+      NO_MODELS,
+      CHAT_ID,
+      AIGatewayModelURI.Schema.parse(picked),
+    );
     await send([]);
     expect(
       sent.events.find(

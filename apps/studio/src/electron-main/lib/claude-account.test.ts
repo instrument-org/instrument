@@ -167,6 +167,7 @@ vi.mock("@instrument-org/ai-gateway/electron", () => ({
 }));
 
 const {
+  claudeAccountIdentities,
   claudeAccountProviderConfigs,
   claudeAccountsRead,
   claudeAccountStatus,
@@ -174,6 +175,7 @@ const {
   signInToClaude,
   signOutOfClaude,
 } = await import("./claude-account");
+const { publisher } = await import("@/electron-main/rpc/publisher");
 const { claudeAccountRecords, forgetClaudeAccountRecord } =
   await import("@/electron-main/stores/workspace/claude-accounts");
 const beforeAnyRead = claudeAccountStatus();
@@ -452,6 +454,14 @@ describe("signing in to Claude", () => {
     expect(list()).toEqual(bothSignedIn);
   });
 
+  it("says whose each account is, one signed out included", async () => {
+    await withPersonalSignedOut();
+    expect(claudeAccountIdentities()).toEqual({
+      [first]: { email: personal, orgId: "Personal" },
+      [second]: { email: work, orgId: "Harborline" },
+    });
+  });
+
   it("keeps an account's transcripts and settings through a sign-in, and nothing of another's", async () => {
     await withPersonalSignedOut();
     await useFolder(folderOf(first));
@@ -555,5 +565,21 @@ describe("signing in to Claude", () => {
       ...signedOutBeside,
       { id: account?.id, kind: "signed-in", label: "sam@third.example" },
     ]);
+  });
+
+  it("says whose a new account is by the time it is announced", async () => {
+    await withPersonalSignedOut();
+    browserIsOn("sam@third.example", "Third");
+    let announced: ReturnType<typeof claudeAccountIdentities> = {};
+    vi.mocked(publisher.publish).mockImplementation(() => {
+      announced = claudeAccountIdentities();
+    });
+    const { account } = await signInToClaude({ another: true });
+    await read();
+    vi.mocked(publisher.publish).mockReset();
+    expect(announced[account?.id ?? ""]).toEqual({
+      email: "sam@third.example",
+      orgId: "Third",
+    });
   });
 });

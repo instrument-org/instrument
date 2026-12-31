@@ -88,7 +88,11 @@ const run = base
     // model chosen to continue a stopped turn is the one its next turns and
     // its tasks run on.
     if (sessionRole(id, sessionId) === "chat") {
-      const modelSet = await setChatModel(id, modelURI);
+      const modelSet = await setChatModel(
+        context.services.models,
+        id,
+        modelURI,
+      );
       if (modelSet.isErr()) {
         throw toORPCError(modelSet.error, errors);
       }

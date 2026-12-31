@@ -248,6 +248,7 @@ it("stays at work from its task's end until the wake that end brings starts a tu
   const { chatId, sessionId, task } = await chatWithTaskOut();
   (
     await setChatModel(
+      NO_MODELS,
       chatId,
       AIGatewayModelURI.Schema.parse(
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",

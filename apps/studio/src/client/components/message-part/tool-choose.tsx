@@ -2,6 +2,7 @@ import { DrawnCheckIcon } from "@/client/components/icons/two-state-icons";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  askLine,
   type ChatId,
   chooseAnswer,
   chooseInReply,
@@ -1303,17 +1304,17 @@ export function ToolChoose({
   // not taking. A failure clears it so the card opens again.
   const [sending, setSending] = useState<ChooseOutput>();
 
-  // A call still streaming in has asked nothing yet, and the questions it
-  // asks go up by the composer once its turn is over, so drawing them here
-  // first would show each one twice.
+  const questions = chooseQuestions(part.input);
+  // Asked, and not yet on record. Its line stands from here until the card
+  // goes up by the composer, in the place the step that wrote it had.
   if (
     ask === undefined &&
     (part.state === "input-streaming" || part.state === "input-available")
   ) {
-    return null;
+    return questions.length === 0 ? null : (
+      <ChatLine icon={<QuestionIcon />}>{askLine(questions)}</ChatLine>
+    );
   }
-
-  const questions = chooseQuestions(part.input);
   if (questions.length === 0) {
     return <ToolCardEmpty message="The question has not arrived yet." />;
   }
@@ -1344,10 +1345,12 @@ export function ToolChoose({
     given === undefined &&
     sending === undefined
   ) {
-    return ask.held ? null : (
+    return (
       <ChatLine icon={<QuestionIcon />}>
-        {`${ask.question} `}
-        <span className="text-faint-foreground">You can answer below.</span>
+        {ask.question}
+        {!ask.held && (
+          <span className="text-faint-foreground"> You can answer below.</span>
+        )}
       </ChatLine>
     );
   }

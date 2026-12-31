@@ -87,17 +87,23 @@ function spoken(container: HTMLElement) {
 }
 
 describe("ToolChoose", () => {
-  // The questions go up by the composer once the turn is over; drawn here as
-  // the call streams in, they showed in the chat first and then jumped down.
+  // The card goes up by the composer once the turn is over; drawn here as the
+  // call streams in, it showed in the chat first and then jumped down. Its
+  // question is a line from the start, so the chat is never blank before it.
   it.each([
-    { input: undefined, name: "before its input arrives" },
-    { input: { questions: ONE }, name: "with its questions in" },
-  ])("draws nothing while the call streams in, $name", ({ input }) => {
+    { input: undefined, name: "nothing before its input arrives", text: "" },
+    {
+      input: { questions: ONE },
+      name: "its question alone once its input is in",
+      text: "Which one?",
+    },
+  ])("draws $name", ({ input, text }) => {
     const { container } = renderWithProviders(
       <ToolChoose part={part(input)} chatId={chatId} />,
     );
 
-    expect(container.textContent).toBe("");
+    expect(container.textContent).toBe(text);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
   /** Renders the card with the chat's open asks as given. */
@@ -206,8 +212,8 @@ describe("ToolChoose", () => {
   it.each([
     {
       held: true,
-      name: "draws nothing while the turn that asked it runs",
-      text: "",
+      name: "shows the question while the turn that asked it runs",
+      text: "Which one?",
     },
     {
       held: undefined,

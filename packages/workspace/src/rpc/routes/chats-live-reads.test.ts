@@ -357,3 +357,79 @@ describe("routes that read written records alone", () => {
     },
   );
 });
+
+describe("chats.live.cardStates", () => {
+  it("hears a card marked done while the turn that sends it runs, and reads nothing for what that turn writes", async () => {
+    const chatId = await chatFor();
+    await writtenIn(chatId);
+    const own = sessionOfChat(chatId);
+    if (!own) {
+      throw new Error("The chat has no session of its own");
+    }
+    const written = await replyIn(chatId, own);
+    const card = {
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId: written.id,
+        sessionId: own,
+      },
+      state: "done" as const,
+      text: "```message\n---\nmessage: text\nto: Dana\n---\nFriday works.\n```",
+      type: "text" as const,
+    };
+    (await ChatWrites.savePart(card, chatId))._unsafeUnwrap();
+    const running = await replyIn(chatId, own);
+    const answers = answersOf(
+      await call(
+        chats.live.cardStates,
+        { id: chatId },
+        { context, signal: controller.signal },
+      ),
+    );
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    const history = vi.spyOn(ChatReads, "history");
+
+    (
+      await ChatWrites.savePart(
+        {
+          ...card,
+          metadata: {
+            ...card.metadata,
+            id: StoreId.newPartId(),
+            messageId: running.id,
+          },
+          text: "Sending it.",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    await settle();
+    expect(history).not.toHaveBeenCalled();
+
+    (
+      await ChatWrites.savePart(
+        {
+          ...card,
+          metadata: {
+            ...card.metadata,
+            messagesDone: [
+              {
+                as: "Sent",
+                asked: written.id,
+                at: new Date().toISOString(),
+                fence: 0,
+              },
+            ],
+          },
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    await vi.waitFor(() => {
+      expect(answers.at(-1)).toMatchObject([{ state: "done" }]);
+    });
+  });
+});

@@ -54,14 +54,25 @@ export function suggestionSpot(
   root: HTMLElement | null,
   line: string,
 ): Spot | undefined {
-  const words = [
-    ...(root?.querySelectorAll<HTMLElement>("[data-next-step]") ?? []),
-  ].find((each) => each.dataset.nextStep === line);
-  const view = words
-    ?.closest('[data-slot="message-scroller-viewport"]')
+  return spotInView(
+    [...(root?.querySelectorAll<HTMLElement>("[data-next-step]") ?? [])].find(
+      (each) => each.dataset.nextStep === line,
+    ),
+  );
+}
+
+/** Where the words of an element of the transcript stand, while they can be seen. */
+export function spotInView(element: Element | undefined): Spot | undefined {
+  if (!element) {
+    return undefined;
+  }
+  const view = element
+    .closest('[data-slot="message-scroller-viewport"]')
     ?.getBoundingClientRect();
-  const rect = words?.getBoundingClientRect();
-  return view && rect && rect.top < view.bottom && rect.bottom > view.top
+  const words = document.createRange();
+  words.selectNodeContents(element);
+  const rect = words.getBoundingClientRect();
+  return view && rect.top < view.bottom && rect.bottom > view.top
     ? { left: rect.left, top: rect.top }
     : undefined;
 }
@@ -125,7 +136,9 @@ export function carryWords(
   }
   const inside = said.getBoundingClientRect();
   const moving = carry(bubble, {
-    left: words.left - (inside.left - at.left),
+    // A press's chip is longer than its button, and would come from past the
+    // column's edge.
+    left: Math.min(words.left - (inside.left - at.left), at.left),
     top: words.top - (inside.top - at.top),
   });
   if (moving) {

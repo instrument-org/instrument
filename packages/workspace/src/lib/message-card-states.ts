@@ -15,6 +15,18 @@ type CardWords = Pick<
   "bcc" | "body" | "cc" | "from" | "subject" | "to"
 >;
 
+/** What came of one press on a message card. */
+interface PressOutcome {
+  /** What the agent said it did ("Drafted"), where its mark was for this press. */
+  as?: string;
+  /** When it said so, until a later mark takes its place. */
+  at?: string;
+  /** The person's message that pressed it. */
+  press: StoreId.Message;
+  /** As `MessageCardState.state`, where the press before the last one left it. */
+  state: MessageCardState["state"];
+}
+
 /** Where a message card stands, once a button on it was pressed or it was marked done. */
 export interface MessageCardState {
   /** The button last pressed on it, by its words; none on a card sent because the person asked in words. */
@@ -22,6 +34,8 @@ export interface MessageCardState {
   card: CardPlace;
   /** The person's message that pressed it. */
   press?: StoreId.Message;
+  /** What came of each press on it, oldest first. */
+  presses: PressOutcome[];
   /**
    * - `sending`: the agent is on it, for as long as the chat is at work.
    * - `waiting`: the turn that was on it asked the person something.
@@ -66,6 +80,8 @@ export interface CardNews {
 interface Press {
   action: string;
   at: Date;
+  /** What the card had been marked when it was pressed. */
+  done?: { as: string; link?: string | undefined } | undefined;
   id: StoreId.Message;
   part: SessionMessagePart.DataPart;
   words: CardWords;
@@ -75,6 +91,9 @@ interface TrackedCard {
   card: CardPlace;
   /** Whether the agent has been told of the Stop that `state` says. */
   isCancelTold: boolean;
+  mark?: MarkOnCard;
+  /** What came of the presses before `press`, oldest first. */
+  past: PressOutcome[];
   press?: Press;
   /** The questions the turn on it asked, by the part of each call. */
   questions: Set<string>;
@@ -84,6 +103,13 @@ interface TrackedCard {
   /** What the agent was last told the card says, where that is not what it wrote. */
   told?: CardWords;
   words?: CardWords;
+}
+
+interface MarkOnCard {
+  as: string;
+  asked: StoreId.Message;
+  at: string;
+  card: CardPlace;
 }
 
 export interface MessageCardStates {
@@ -155,6 +181,7 @@ export function messageCardStates({
     const made: TrackedCard = {
       card: { fence: card.fence, partId: card.partId },
       isCancelTold: false,
+      past: [],
       questions: new Set(),
       since: 0,
     };
@@ -165,14 +192,15 @@ export function messageCardStates({
   const marks = messages
     .flatMap(({ parts }) =>
       parts.flatMap(({ metadata }) =>
-        messagesDoneOf(metadata).map(({ asked, at, fence }) => ({
+        messagesDoneOf(metadata).map(({ as, asked, at, fence }) => ({
+          as,
           asked,
-          at: Date.parse(at),
+          at,
           card: { fence, partId: metadata.id },
         })),
       ),
     )
-    .toSorted((a, b) => a.at - b.at);
+    .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const stopTimes = [
     ...stops.map((stop) => stop.getTime()),
     ...stopsOnReplies(messages, stops),
@@ -189,12 +217,13 @@ export function messageCardStates({
   const upTo = (time: number) => {
     for (
       let mark = marks[nextMark];
-      mark !== undefined && mark.at <= time;
+      mark !== undefined && Date.parse(mark.at) <= time;
       mark = marks[(nextMark += 1)]
     ) {
       const tracked = cardAt(mark.card);
       if (!tracked.press || isFrom(mark.asked, tracked.press.id)) {
         tracked.words = tracked.told ?? writtenOn(mark.card);
+        tracked.mark = mark;
         move(tracked, "done");
       }
     }
@@ -287,10 +316,20 @@ export function messageCardStates({
     );
     const canceled = hearCancels({ parts, pressedNow });
     for (const { action, messages: pressed, part } of presses) {
-      for (const { card, ...taken } of pressed) {
+      for (const { card, done, ...taken } of pressed) {
         const tracked = cardAt(card);
         const words = withAccount(taken, writtenOn(card));
-        tracked.press = { action, at: metadata.createdAt, id, part, words };
+        if (tracked.press) {
+          tracked.past.push(outcomeBefore(tracked.press, tracked, done));
+        }
+        tracked.press = {
+          action,
+          at: metadata.createdAt,
+          done,
+          id,
+          part,
+          words,
+        };
         tracked.told = words;
         tracked.words = words;
         tracked.questions.clear();
@@ -386,13 +425,16 @@ export function messageCardStates({
 
   return {
     cards: [...cards.values()].flatMap(
-      ({ card, press, since, state, words }) =>
+      ({ card, mark, past, press, since, state, words }) =>
         state === undefined || words === undefined
           ? []
           : [
               {
                 ...(press && { action: press.action, press: press.id }),
                 card,
+                presses: press
+                  ? [...past, outcomeOf(press, { mark, state })]
+                  : [],
                 resumes:
                   state !== "done" &&
                   state !== "sending" &&
@@ -419,6 +461,36 @@ export function messageCardStates({
         return [now];
       }),
   };
+}
+
+function outcomeOf(
+  { id }: Press,
+  { mark, state = "over" }: Pick<TrackedCard, "mark" | "state">,
+): PressOutcome {
+  return {
+    press: id,
+    state,
+    // One made for something the person typed since says nothing of the press.
+    ...(state === "done" && mark?.asked === id && { as: mark.as, at: mark.at }),
+  };
+}
+
+/**
+ * What came of a press by the time of the next one, which says what the card
+ * was marked then: a card keeps only its last mark, so the press's own can be
+ * gone from it.
+ */
+function outcomeBefore(
+  press: Press,
+  tracked: TrackedCard,
+  done: Press["done"],
+): PressOutcome {
+  const known = outcomeOf(press, tracked);
+  return known.state === "done" ||
+    !done ||
+    (done.as === press.done?.as && done.link === press.done.link)
+    ? known
+    : { as: done.as, press: press.id, state: "done" };
 }
 
 /** What a message tells the agent of the chat's cards, or nothing. */
@@ -544,7 +616,7 @@ function wasStoppedByPerson({
  */
 function pressesMarkedOver(
   messages: readonly SessionMessage.WithParts[],
-  marks: readonly { asked: StoreId.Message; card: CardPlace }[],
+  marks: readonly MarkOnCard[],
 ): ReadonlySet<string> {
   const found = new Set<string>();
   const last = new Map<string, StoreId.Message[]>();

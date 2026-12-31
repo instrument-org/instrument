@@ -20,8 +20,8 @@ const meta = (messageId: StoreId.Message, id = StoreId.newPartId()) => ({
   sessionId,
 });
 
-/** The reply with the card, marked done for the press a second message holds, or not. */
-const card = (isDone = false) =>
+/** The reply with the card, marked done for a press, by default the second message's, or not. */
+const card = (isDone = false, asked = pressId, after = 1500) =>
   reply({
     id: cardMessage,
     parts: [
@@ -32,8 +32,8 @@ const card = (isDone = false) =>
             [MESSAGES_DONE_KEY]: [
               {
                 as: "Sent",
-                asked: pressId,
-                at: new Date(at.getTime() + 1500).toISOString(),
+                asked,
+                at: new Date(at.getTime() + after).toISOString(),
                 fence: 0,
               },
             ],
@@ -69,7 +69,7 @@ function reply({
   };
 }
 
-function press(id = pressId): SessionMessage.WithParts {
+function press(id = pressId, done?: { as: string }): SessionMessage.WithParts {
   return {
     id,
     metadata: { createdAt: at, sessionId },
@@ -82,6 +82,7 @@ function press(id = pressId): SessionMessage.WithParts {
             {
               body: "Could we move it to Friday?",
               card: { fence: 0, messageId: cardMessage, partId: cardPart },
+              ...(done && { done }),
               kind: "email",
               to: "Dana <dana@example.com>",
             },
@@ -181,6 +182,75 @@ describe("a press on a message card the person stopped", () => {
     ],
   ])("still stands when %s", (_when, messages) => {
     expect(toldOn(messages)).toEqual([]);
+  });
+});
+
+describe("what came of each press on a message card", () => {
+  const second = StoreId.newMessageId();
+  /** What each press came to, its messages a second apart. */
+  const came = (
+    written: SessionMessage.WithParts[],
+    stops: readonly number[] = [],
+  ) => {
+    const later = (index: number) => new Date(at.getTime() + index * 1000);
+    const messages = written.map((message, index) => ({
+      ...message,
+      metadata: { ...message.metadata, createdAt: later(index) },
+      // Spreading the union loses which metadata goes with which role.
+    })) as SessionMessage.WithParts[];
+    return messageCardStates({
+      messages,
+      stops: stops.map(later),
+    }).cards.flatMap(({ presses }) =>
+      presses.map(({ as, at: when, press: id, state }) => [
+        id === pressId ? "first" : "second",
+        state,
+        ...(as === undefined ? [] : [as, when === undefined ? "?" : "timed"]),
+      ]),
+    );
+  };
+
+  it("is what its mark says, and nothing where the turn ended without one", () => {
+    expect(came([card(true), press(), reply()])).toEqual([
+      ["first", "done", "Sent", "timed"],
+    ]);
+    expect(came([card(), press(), reply()])).toEqual([["first", "over"]]);
+    expect(came([card(), press()])).toEqual([["first", "sending"]]);
+  });
+
+  it("is read from the next press once that one's mark has taken its place", () => {
+    const next = press(second, { as: "Drafted" });
+    expect(
+      came([card(true, second, 3500), press(), reply(), next, reply()]),
+    ).toEqual([
+      ["first", "done", "Drafted", "?"],
+      ["second", "done", "Sent", "timed"],
+    ]);
+  });
+
+  it("is not a mark the press before it left standing", () => {
+    const third = press(StoreId.newMessageId(), { as: "Sent" });
+    expect(
+      came([
+        card(true),
+        press(),
+        reply(),
+        press(second, { as: "Sent" }),
+        reply(),
+        third,
+      ]),
+    ).toEqual([
+      ["first", "done", "Sent", "timed"],
+      ["second", "over"],
+      ["second", "sending"],
+    ]);
+  });
+
+  it("stays stopped after it is pressed again", () => {
+    expect(came([card(), press(), press(second)], [1.5])).toEqual([
+      ["first", "stopped"],
+      ["second", "sending"],
+    ]);
   });
 });
 

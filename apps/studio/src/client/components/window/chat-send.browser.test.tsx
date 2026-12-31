@@ -485,6 +485,30 @@ it("runs a message card's button on the computer picked for the chat", async () 
   });
 });
 
+it("draws a message card's button, once pressed, as a chip naming its message", async () => {
+  await openChat(
+    "```message\n---\nmessage: email\nto: Harbor Office <office@harbor.example>\nsubject: Berth 9\n---\nBerth 9 is $4,800.\n```",
+  );
+  await settled();
+  // Not answered until it has shown, so what shows is what the press drew.
+  let stored = () => {};
+  create.mockReturnValue(
+    new Promise((resolve) => {
+      stored = () => {
+        resolve(undefined);
+      };
+    }),
+  );
+  cardButtons("Compose draft")[0]?.click();
+  await vi.waitFor(() => {
+    expect(
+      document.querySelector("[data-group-up] [data-press]")?.textContent,
+    ).toBe("Compose draft Harbor Office Berth 9 ");
+  });
+  stored();
+  await settled();
+});
+
 it("leaves a message card's edit form open when another card's button is pressed", async () => {
   const form = await editFirstEmail();
   cardButtons("Compose draft")[0]?.click();

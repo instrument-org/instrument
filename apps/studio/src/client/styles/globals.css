@@ -2077,7 +2077,21 @@ code[data-stream-frame=""] {
   }
 }
 
+/* The first words of a press's chip as they become what came of it; see
+ * `PressChip`. */
+.press-chip-said {
+  animation: press-chip-said 240ms ease-out;
+}
+
+@keyframes press-chip-said {
+  from {
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .press-chip-said,
   [data-stream-word=""],
   [data-stream-block],
   code[data-stream-frame=""] {

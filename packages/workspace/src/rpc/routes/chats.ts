@@ -1385,19 +1385,28 @@ const liveCardEditsRoute = base
 /**
  * Where each message card in the chat's replies stands, once a button on it
  * was pressed or it was marked done (`messageCardStates`), read again whenever
- * the chat's records move. The window holds only a chat's last turns, so a
- * press is read here.
+ * a turn begins or ends, and as a message before the newest is written to,
+ * which is how a card is marked done partway through the turn that sends it.
+ * What the running turn writes is of its own reply, and reading the whole
+ * chat for each piece of it is slow in a long one. The window holds only a
+ * chat's last turns, so a press is read here.
  */
 const liveCardStatesRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(type<MessageCardState[]>()))
   .handler(async function* ({ input, signal }) {
+    let newest: StoreId.Message | undefined;
     yield* distinct(
       liveRead({
         changes: [
           recordChanges(signal, {
             keep: (change) =>
-              change.id === input.id && change.kind === "session",
+              change.id === input.id &&
+              (change.kind === "session" ||
+                (change.kind === "messages" &&
+                  change.message !== undefined &&
+                  newest !== undefined &&
+                  change.message.id < newest)),
             live: false,
           }),
         ],
@@ -1410,7 +1419,11 @@ const liveCardStatesRoute = base
             chatId: input.id,
             sessionId,
           });
-          return history.isOk() ? messageCardStates(history.value).cards : [];
+          if (history.isErr()) {
+            return [];
+          }
+          newest = history.value.messages.at(-1)?.id;
+          return messageCardStates(history.value).cards;
         },
       }),
     );

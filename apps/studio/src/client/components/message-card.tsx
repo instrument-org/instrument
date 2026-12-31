@@ -25,6 +25,7 @@ import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
 import { ArrivingWords } from "@/client/components/arriving-words";
+import { CARRY_EASING, CARRY_MS } from "@/client/lib/carry";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -59,14 +60,13 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
-import { isSameDay } from "date-fns/isSameDay";
 import {
   type ReactNode,
   type Ref,
   type RefObject,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -84,10 +84,13 @@ import { keptAtom } from "@/client/lib/kept-state";
 import { ChatBox, ChatBoxActions, ChatBoxIcon } from "./chat-box";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
+  alternativesOf,
+  doneWords,
   isSameMessage,
   messageCardKey,
   MessageCardSendsContext,
   type MessageWords,
+  sentTime,
 } from "./message-card-sends";
 import {
   blanksIn,
@@ -102,7 +105,7 @@ import {
   NamesAndAddresses,
   PartCopyButton,
 } from "./message-card-rows";
-import { messageKindOf } from "./message-kind";
+import { messageKindOf, pluralOf } from "./message-kind";
 import {
   type EditStretch,
   findMessageEdit,
@@ -141,6 +144,7 @@ function MessageActions({
   editButton,
   fence,
   getMessage,
+  isDisabled = false,
   isRow = false,
   kind,
 }: {
@@ -151,6 +155,8 @@ function MessageActions({
   /** The card's place among its reply's message fences, where Send asks the agent. */
   fence: number | undefined;
   getMessage: () => MessageDraft;
+  /** Whether the agent is on another version of it, so its buttons wait. */
+  isDisabled?: boolean;
   /** Whether the message is one of a set, whose own filled button is for them all. */
   isRow?: boolean;
   kind: MessageKind;
@@ -213,6 +219,7 @@ function MessageActions({
             actions={[next]}
             // The press that led here can still be finishing its turn.
             doing={doing === next ? doing : undefined}
+            isDisabled={isDisabled}
             onPress={press}
             variant={isRow ? "secondary" : "brand"}
           />
@@ -260,6 +267,7 @@ function MessageActions({
             ? (actions[0] ?? doing)
             : doing
         }
+        isDisabled={isDisabled}
         onPress={press}
         stopsAtBlank={blanks.stop}
         variant={isRow ? "secondary" : "brand"}
@@ -267,6 +275,39 @@ function MessageActions({
       />
     </CardButtons>
   );
+}
+
+/**
+ * Closes a card down onto the line it folds to, from the height it had, when
+ * `applies`; one drawn folded from the start just shows. The height is read
+ * only of a card that `canFold`.
+ */
+function useFoldsFrom(
+  card: RefObject<HTMLElement | null>,
+  line: RefObject<HTMLElement | null>,
+  { applies, canFold }: { applies: boolean; canFold: boolean },
+) {
+  const height = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const was = height.current;
+    height.current = canFold ? card.current?.offsetHeight : undefined;
+    const folded = line.current;
+    if (
+      !applies ||
+      !folded ||
+      was === undefined ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    folded.animate(
+      {
+        alignItems: ["flex-start", "flex-start"],
+        height: [`${String(was)}px`, `${String(folded.offsetHeight)}px`],
+      },
+      { duration: CARRY_MS, easing: CARRY_EASING },
+    );
+  });
 }
 
 /** A card's buttons, along its foot or, for one of several, at the end of the bar that heads it. */
@@ -487,7 +528,10 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * whose own menu takes its place.
  * A card that a later card in the chat replaces (`RevisedMessagesContext`)
  * folds to one line, Earlier version, until it is opened, so only the newest
- * version offers Send; a card already sent, or being sent, stays whole.
+ * version offers Send; a card already sent, or being sent, stays whole. One of
+ * several wordings in a reply (`alternativesOf`) folds the same way, with no
+ * label, once the agent has done another of them, and its buttons are off
+ * while the agent is on one.
  *
  * One of a set (`joined`) is drawn in the set's card with no box of its own: a
  * row with its own recipient and buttons, or a numbered message of a thread
@@ -598,15 +642,34 @@ export function MessageCard({
   const isSent = isPrompt
     ? promptSent !== undefined
     : state !== undefined || isDone;
+  const isRevised =
+    !isSent &&
+    part !== undefined &&
+    revisedMessages.has(revisedMessageKey(part.metadata.id, revised));
+  const alternatives =
+    settled && part && card && !isPrompt && !joined
+      ? alternativesOf(part.text, card.fence)
+      : [];
+  const isPassedOver =
+    !isDone &&
+    alternatives.some((each) => messageDoneAt(part?.metadata ?? {}, each));
+  const isAlternativeSending = alternatives.some(
+    (each) =>
+      part &&
+      sends?.doing({ fence: each, partId: part.metadata.id }) !== undefined,
+  );
   const isFolded =
     settled &&
     (joined === undefined || joined.isOneEach) &&
     !isOpened &&
     !isEditing &&
     !isSending &&
-    !isSent &&
-    part !== undefined &&
-    revisedMessages.has(revisedMessageKey(part.metadata.id, revised));
+    (isRevised || isPassedOver);
+  const foldedRef = useRef<HTMLButtonElement>(null);
+  useFoldsFrom(cardRef, foldedRef, {
+    applies: isPassedOver && !isRevised,
+    canFold: alternatives.length > 0,
+  });
   const setEdited = (
     next: MessageWords,
   ): SessionMessageDataPart.EditedMessage | undefined => {
@@ -728,15 +791,17 @@ export function MessageCard({
             ? "border-b border-border/60 px-4"
             : "my-2 chat-box px-4 first:mt-0 last:mb-0",
         )}
+        data-message-card={key}
         onClick={() => {
           setIsOpened(true);
         }}
+        ref={foldedRef}
         type="button"
       >
         <ChatBoxIcon>
           {!joined && <MessageMark message={message} />}
         </ChatBoxIcon>
-        <span className="shrink-0">Earlier version</span>
+        {isRevised && <span className="shrink-0">Earlier version</span>}
         <span className="min-w-0 flex-1 truncate">
           {withAddressesWrittenOut(message.body)}
         </span>
@@ -824,6 +889,7 @@ export function MessageCard({
           boxClassName,
         )}
         data-changes={changes}
+        data-message-card={key}
         onKeyDown={isEditing ? formKeys : undefined}
         ref={cardRef}
         data-message-blanks
@@ -1072,6 +1138,7 @@ export function MessageCard({
       editButton={editButton}
       fence={fence}
       getMessage={() => message}
+      isDisabled={isAlternativeSending}
       isRow={joined !== undefined}
       kind={message.kind}
     />
@@ -1089,6 +1156,7 @@ export function MessageCard({
           "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
       )}
       data-changes={changes}
+      data-message-card={key}
       onKeyDown={isEditing ? formKeys : undefined}
       ref={cardRef}
       data-message-blanks
@@ -1301,6 +1369,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   return (
     <ChatBox
       className="not-prose my-2 px-0 py-0 text-card-foreground first:mt-0 last:mb-0"
+      data-message-set=""
       isWide
       ref={cardRef}
     >
@@ -1979,18 +2048,14 @@ function PromptActions({
   );
 }
 
-/**
- * What came of a card's button, at the start of its foot, with when the agent
- * did it. Words with a time of their own ("Scheduled for Monday, 9 AM") stand
- * alone, since a second time after them would read as part of them.
- */
+/** What came of a card's button, at the start of its foot, with when the agent did it. */
 function DoneAs({ as, at }: { as: string; at: Date }) {
   return (
     <span
       className="text-[13px] text-muted-foreground tabular-nums"
       title={formatAbsoluteTime(at)}
     >
-      {/\d/.test(as) ? as : `${as} ${sentTime(at)}`}
+      {doneWords(as, at)}
     </span>
   );
 }
@@ -2068,19 +2133,6 @@ function placeOf(message: MessageDraft): string {
       head.toLowerCase() === `${via} message`.toLowerCase())
     ? via
     : head;
-}
-
-function pluralOf(name: string): string {
-  return /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
-}
-
-/** When a prompt was sent: its time today, its date before that. */
-function sentTime(at: Date): string {
-  const now = new Date();
-  if (isSameDay(at, now)) {
-    return timeOfDay(at);
-  }
-  return dayOfYear(at, now);
 }
 
 /**

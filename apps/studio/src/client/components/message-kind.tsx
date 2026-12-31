@@ -25,3 +25,7 @@ export function messageKindOf(kind: MessageKind): {
 } {
   return KIND[kind];
 }
+
+export function pluralOf(name: string): string {
+  return /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
+}

@@ -67,6 +67,7 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
+import { cardPressIn, MessagePressChip } from "../message-press-chip";
 import {
   MessageBubble,
   UserMessage,
@@ -627,6 +628,22 @@ function OpenerView({
           onUndoSend(message.id);
         }
       : undefined;
+  const cardPress = cardPressIn(message);
+  if (cardPress) {
+    return (
+      <div className="flex flex-col gap-1">
+        <MessagePressChip
+          buttons={sendNow && <WaitingMessageButtons onSendNow={sendNow} />}
+          isQueued={isQueued}
+          press={message.id}
+          pressed={cardPress}
+        />
+        {notes.map((part) => (
+          <NoteRow chatId={chatId} key={part.metadata.id} part={part} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1">
       {/* What went with the message, one row of the composer's own chips. */}

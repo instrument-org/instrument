@@ -460,6 +460,7 @@ describe("an email card in a chat's own reply", () => {
         (): MessageCardState | undefined =>
           words && {
             card: { fence: 0, partId: StoreId.newPartId() },
+            presses: [],
             resumes: false,
             state,
             words,
@@ -1632,5 +1633,67 @@ describe("links in a message", () => {
     expect(await read("text/html")).toBe(
       'Ana: <a href="https://example.com/menu">the menu</a><br>Ask [Name] &amp; Leo',
     );
+  });
+});
+
+describe("two wordings of one message in a reply", () => {
+  const wording = (body: string, to = "Dana") =>
+    `\`\`\`message\n---\nmessage: text\nto: ${to}\n---\n${body}\n\`\`\``;
+  const TEXT = [
+    "My pick:",
+    wording("Friday works. I'll bring the soup."),
+    "Shorter:",
+    wording("Friday works."),
+    "And for Lee:",
+    wording("Dana is in for Friday.", "Lee"),
+  ].join("\n\n");
+  const drawn = async (
+    metadata: Record<string, unknown>,
+    doing: (card: { fence: number }) => string | undefined = () => undefined,
+  ) => {
+    const part = textPart(TEXT);
+    return renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext
+          value={{ doing, press: vi.fn(), stateOf: () => undefined }}
+        >
+          <AssistantMessage
+            chatId={chatId}
+            part={{ ...part, metadata: { ...part.metadata, ...metadata } }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+  };
+
+  test("fold to the one sent, and open again with its button", async () => {
+    const screen = await drawn({
+      messagesDone: [
+        {
+          as: "Sent",
+          asked: StoreId.newMessageId(),
+          at: "2024-03-05T11:31:00.000Z",
+          fence: 0,
+        },
+      ],
+    });
+    const sends = screen.getByRole("button", { exact: true, name: "Send" });
+    // Only the message to someone else still offers it.
+    await expect.element(sends).toHaveLength(1);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Friday works. Show" }),
+    );
+    await expect.element(sends).toHaveLength(2);
+  });
+
+  test("wait while one is being sent", async () => {
+    const screen = await drawn({}, ({ fence }) =>
+      fence === 0 ? "Send" : undefined,
+    );
+    const sends = screen.getByRole("button", { name: /Send$/ });
+    await expect.element(sends).toHaveLength(3);
+    expect(
+      sends.elements().map((each) => each.hasAttribute("disabled")),
+    ).toEqual([true, true, false]);
   });
 });

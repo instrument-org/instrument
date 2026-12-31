@@ -46,6 +46,7 @@ export function pendingPrompt({
   change,
   items = [],
   listAnswer,
+  messageAction,
   messages,
   prompt,
   sessionId,
@@ -56,6 +57,8 @@ export function pendingPrompt({
   items?: readonly AttachedItem[];
   /** The list the prompt answers, which it is drawn by. */
   listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
+  /** The message card's button it presses, which it is drawn by. */
+  messageAction?: SessionMessageDataPart.MessageActionDataPart;
   messages: readonly Shown[];
   prompt: string;
   sessionId: StoreId.Session;
@@ -118,6 +121,20 @@ export function pendingPrompt({
                   sessionId,
                 },
                 type: "data-listAnswer" as const,
+              },
+            ]
+          : []),
+        ...(messageAction
+          ? [
+              {
+                data: messageAction,
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-messageAction" as const,
               },
             ]
           : []),

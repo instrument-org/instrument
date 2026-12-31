@@ -7,10 +7,10 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import path from "node:path";
 
 /** The ffmpeg-build release tag. */
-export const FFMPEG_RELEASE = "2026.12.17";
+export const FFMPEG_RELEASE = "2026.12.31";
 
 /** The FFmpeg version that release builds, which the packaged binary reports. */
-export const FFMPEG_VERSION = "9.0.2";
+export const FFMPEG_VERSION = "9.0.3";
 
 export type FfmpegTarget =
   | "darwin-arm64"
@@ -31,28 +31,28 @@ export const FFMPEG_SHA256: Record<
   { archive: string; tree: string }
 > = {
   "darwin-arm64": {
-    archive: "9b30fdd6a974ddb81dea5be713100f75283120fe7587be31b1ba8e32250e27cd",
-    tree: "dca99b2c7af5f4242c5394a7e7581e075a148efcc39e44ddfc3d7ed173dff6bd",
+    archive: "1c1b17ea301893a870152009f6aa4c4b81e1e406e620c4bfa4487216521abfe1",
+    tree: "d524c25aa6383afc3c28619cdf59a7b9335bee8392a6afaad5bf9e2f5c9ce4d0",
   },
   "darwin-x64": {
-    archive: "b059be1e7346a32a26193803965b21584bdd8af748458ac1619557adc4b532a1",
-    tree: "86f1fef6de799853f1ae786237c4c1c19e16937a396756139e5a8cc816521993",
+    archive: "a072eccb2a53918f2cc94d52dd4ca22b32277bec7d74a6c0ed83818f24a3b799",
+    tree: "f10a0fc52bd6bdc7db3ce25065a980211e1dc9ea918fc21f22e8278736bf2270",
   },
   "linux-arm64": {
-    archive: "e052a144736c0c1cea036c2308562dde13656419afd4c7a32d0ec0cd068d47f9",
-    tree: "cfca5c1d2d0d41f61e897a83fc4f91a4bb4de3f652f8161bae083511162a3abc",
+    archive: "c91f5a783e3192b299c0ee1dcff2321ae3c8e7a6eb106412f6621b799f209690",
+    tree: "58ce8474613fd083e98a4dc6870c03f6de9c51bca6a9524887464acfa5436bf8",
   },
   "linux-x64": {
-    archive: "bd12501147a979f8f694ac1cf7446bc44c4ca85927d458a1b843458b9f4b1a5d",
-    tree: "4fb03843fd7c67a3b42561997a9da9d1d724aa6125f02684ff8d08cd567cd7e2",
+    archive: "67c130ae8a8e680cf0cea083608622ff0c352a612c041bb2c455d68ccf9613a2",
+    tree: "c960e545d0f9fe572e0fead6c835c02acf28f8a76ad9391e1f30998f161408b5",
   },
   "win32-arm64": {
-    archive: "0def49e65d364dea2f7c938415d70077a8369652049c3f75694afdd85459bc18",
-    tree: "c42a178b34f81ec5f3089274599ad6409cf70d8cc9ccf88e47bdb589f973073d",
+    archive: "284891b6909a0d44b81f5fe0bd64f68609e2f194981d6aec792c7ffd866ef409",
+    tree: "9fb2a2bd039172372070b62d054c6b6b63a8599318c94ead5594773ba0c8494c",
   },
   "win32-x64": {
-    archive: "93ae29282f12885b681557457243dcec44dc108c958a9d669221a244751ff63f",
-    tree: "9fe8c95f24370142c5084cb2e6edb61e71fb6f96ad64f77a6f6c7c935f7a644e",
+    archive: "56d1166432dcda652603c5a2463f1126fe1036ecf7634de24b1d3404b09d3376",
+    tree: "9361976b306d2b6e022ee7f733cfc9d4d440aec0e434e8b76e031a35a82b1be5",
   },
 };
 

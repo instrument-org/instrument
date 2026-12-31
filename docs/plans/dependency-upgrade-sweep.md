@@ -250,6 +250,7 @@ Landed:
 3. pnpm 11.29.2, which refuses Node.js releases signed with a stolen release key and updates the `tar` and `minimatch` inside it.
 4. `mdast-util-to-hast` 13.2.2 and `parse5` 8.1.1, which read replies and pages; `js-yaml` 4.3.3, which reads the update feed; and the flagged packages under the build tools that had a fix in range.
 5. uv 0.13.17. 0.12.4's own certificate list still had the compromised emSign root, which 0.13.4 dropped. The shell hands uv the computer's certificates on macOS and Windows (`withSystemCertificates`), so Linux was exposed. uv 0.13 prefers native Python on Windows on ARM only in its ARM build, and the app ships the x64 one there.
+6. ffmpeg 9.0.3, with out-of-bounds fixes in swscale and no CVE, from the ffmpeg-build 2026.12.31 release.
 
 Checked and not affected:
 
@@ -259,7 +260,6 @@ Checked and not affected:
 Left:
 
 - `tar` 8, the fix for most of what the audit still lists. It comes through node-gyp, which asks for 7, and only unpacks what a build downloads.
-- ffmpeg 9.0.3, with out-of-bounds fixes in swscale and no CVE. It needs a new ffmpeg-build release.
 - `pnpm audit --fix=update` is not worth using: it moved `domutils` down to 3.0.1 to leave a vulnerable range, and rewrote ranges that had nothing to do with an advisory.
 
 ## What is left

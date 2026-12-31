@@ -13,7 +13,7 @@ Read [references/recipes.md](references/recipes.md) for advanced audio, subtitle
 
 ## The bundled build
 
-`ffmpeg` and `ffprobe` are FFmpeg 9.0.2, built for the app with every GPL codec library, so prefer them over another copy on the computer.
+`ffmpeg` and `ffprobe` are FFmpeg 9.0.3, built for the app with every GPL codec library, so prefer them over another copy on the computer.
 
 - Encoders: x264 (H.264), x265 (HEVC), SVT-AV1 (`libsvtav1`, AV1 and AVIF), libvpx (VP8, VP9), vvenc (H.266), libwebp, libjxl, libopus, libmp3lame, libvorbis, plus FFmpeg's own (AAC, ProRes, PNG, JPEG, GIF, FLAC). `libaom-av1`, `librav1e` and `libopenh264` are not built: use `libsvtav1` and `libx264`.
 - Hardware encoders: on macOS, `h264_videotoolbox`, `hevc_videotoolbox` and `prores_videotoolbox` run on the media engine, several times faster than x264 or x265 at lower quality for the size. Take them for long videos where speed matters more than size, with `-b:v` rather than `-crf`.

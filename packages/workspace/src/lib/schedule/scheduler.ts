@@ -1368,6 +1368,8 @@ export function createScheduler(deps: SchedulerDeps) {
           .map(({ chatId }) => chatId),
       ]);
     },
+    /** Whether other computers' changes may still be on their way ({@link SYNC_WAIT_MS}). */
+    isCatchingUp: maySyncBeBehind,
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {
       return running.has(chatId);

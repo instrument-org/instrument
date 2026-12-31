@@ -4,7 +4,7 @@ import { toast } from "@/client/lib/toast";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId, type Schedule } from "@instrument-org/workspace/client";
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
@@ -51,50 +51,49 @@ export function useScheduledChats(): {
   return { now, scheduled };
 }
 
-/** The name of the computer each of these schedules runs on, where it is another one; nothing before the answer comes. */
-export function useOtherComputers(
-  schedules: readonly Schedule[],
-): (schedule: Schedule) => string | undefined {
-  const devices = [...new Set(schedules.map(({ runsOn }) => runsOn))];
-  const computers = useQueries({
-    queries: devices.map((device) =>
-      rpcClient.workspace.chats.computer.queryOptions({ input: { device } }),
-    ),
-  });
-  return ({ runsOn }) => {
-    const computer = computers[devices.indexOf(runsOn)]?.data;
-    return computer?.here === false ? computer.name : undefined;
-  };
-}
-
 /**
- * Moves a chat's schedule to this computer, and says so with an Undo that
- * moves it back to the computer it ran on.
+ * Moves chats' schedules to one of the person's computers, this one unless
+ * `to` names another, and says so with an Undo that moves each back to the
+ * computer it ran on.
  */
-export function useMoveScheduleHere(): (chatId: ChatId) => void {
-  const change = useMutation(
+export function useMoveSchedules(): (
+  chatIds: readonly ChatId[],
+  to?: { device: Schedule["runsOn"]; name: string },
+) => void {
+  const { mutateAsync: change } = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
-  return (id) => {
-    change.mutate(
-      { change: { kind: "move" }, id },
-      {
-        onSuccess: ({ before }) => {
-          if (before === null) {
-            return;
-          }
-          toast("Schedule moved to this computer", {
+  return (chatIds, to) => {
+    void Promise.all(
+      chatIds.map(async (id) => {
+        const { before } = await change({
+          change: { kind: "move", ...(to && { to: to.device }) },
+          id,
+        });
+        return before ? [{ from: before.runsOn, id }] : [];
+      }),
+    ).then(
+      (moves) => {
+        const moved = moves.flat();
+        if (moved.length === 0) {
+          return;
+        }
+        toast(
+          `${moved.length === 1 ? "Schedule" : `${moved.length.toString()} schedules`} moved to ${to?.name ?? "this computer"}`,
+          {
             action: {
               label: UNDO_LABEL,
               onClick: () => {
-                change.mutate({
-                  change: { kind: "move", to: before.runsOn },
-                  id,
-                });
+                for (const { from, id } of moved) {
+                  void change({ change: { kind: "move", to: from }, id });
+                }
               },
             },
-          });
-        },
+          },
+        );
+      },
+      (error: unknown) => {
+        toast.error("Couldn’t move the schedule", { cause: error });
       },
     );
   };

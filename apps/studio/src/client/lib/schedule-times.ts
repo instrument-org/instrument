@@ -61,7 +61,7 @@ export function hasRunLeft(
 
 /**
  * What a schedule does next: when its next run starts, "Last one" when no run
- * comes after it, the computer it runs on when that is another one, or
+ * comes after it, and the computer it runs on where there are several, or
  * "Paused".
  */
 export function waitingCaption({
@@ -71,19 +71,18 @@ export function waitingCaption({
   now,
   paused,
 }: {
-  /** The other computer's name; nothing when it runs on this one. */
-  computer?: string;
+  /** The name of the computer it runs on, where the person has more than one. */
+  computer?: string | undefined;
   isLast: boolean;
   next: number;
   now: number;
   paused: boolean;
 }): string {
-  if (paused) {
-    return "Paused";
-  }
-  const when = isLast
-    ? `Last one ${runTimeWords(next, now, displayLocale, { inSentence: true })}`
-    : runTimeWords(next, now, displayLocale);
+  const when = paused
+    ? "Paused"
+    : isLast
+      ? `Last one ${runTimeWords(next, now, displayLocale, { inSentence: true })}`
+      : runTimeWords(next, now, displayLocale);
   return computer === undefined ? when : `${when} on ${computer}`;
 }
 

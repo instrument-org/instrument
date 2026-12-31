@@ -163,7 +163,10 @@ describe("listWorkspaceDevices", () => {
       now: now.getTime(),
     });
 
-    expect(listed.map(({ device }) => device)).toEqual([here, installed]);
+    expect(listed.map(({ device, installs }) => [device, installs])).toEqual([
+      [here, []],
+      [installed, [preview]],
+    ]);
   });
 
   it("lists this device over another on the same computer", async () => {
@@ -183,6 +186,30 @@ describe("listWorkspaceDevices", () => {
     });
 
     expect(listed.map(({ device }) => device)).toEqual([here]);
+  });
+
+  it("counts as this computer's other installs only those that name its hardware", async () => {
+    const earlier = DeviceIdSchema.parse("dev_EAR11ER1");
+    const unsure = DeviceIdSchema.parse("dev_0THER111");
+    const file = {
+      home: "/Users/mac-user",
+      name: "Studio",
+      platform: "darwin",
+      seenAt: now.toISOString(),
+    };
+    describes(here, { ...file, hardware: "hw-1" });
+    describes(earlier, { ...file, hardware: "hw-1" });
+    describes(unsure, file);
+
+    const listed = await listWorkspaceDevices({
+      device: here,
+      devicesDir,
+      now: now.getTime(),
+    });
+
+    expect(listed.map(({ device, installs }) => [device, installs])).toEqual([
+      [here, [earlier]],
+    ]);
   });
 
   it.each([

@@ -7,6 +7,7 @@ import {
   findComputer,
   listComputers,
   otherDeviceUsesWorkspace,
+  runsSchedules,
 } from "./computers";
 import { DeviceIdSchema } from "./records/device-id";
 
@@ -101,6 +102,19 @@ describe("listComputers", () => {
         takesTasks: true,
       },
     ]);
+  });
+});
+
+describe("runsSchedules", () => {
+  it.each([
+    ["3.2.0-alpha.0", true],
+    ["3.10.0", true],
+    ["4.0.0", true],
+    ["3.1.9", false],
+    ["2.9.0", false],
+    [undefined, false],
+  ])("says of an app of version %s: %s", (app, runs) => {
+    expect(runsSchedules(app)).toBe(runs);
   });
 });
 

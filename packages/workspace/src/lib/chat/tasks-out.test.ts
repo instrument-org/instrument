@@ -77,7 +77,9 @@ vi.mock(import("../computers"), async (importOriginal) => ({
         here: false,
         launchedAt: other.launchedAt,
         name: "Other",
+        installs: [],
         platform: "darwin",
+        runsSchedules: true,
         state:
           other.state === "awake"
             ? { kind: other.state }

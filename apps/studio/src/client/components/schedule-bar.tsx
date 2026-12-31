@@ -11,6 +11,7 @@ import {
   stoppedTitle,
   waitingCaption,
 } from "@/client/lib/schedule-times";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { SCREENS } from "@/shared/instrument-screens";
 import {
@@ -44,21 +45,29 @@ import { ChatBox } from "./chat-box";
 import { ComposerDock } from "./composer-dock";
 import { IconWithDot } from "./icons/icon-with-dot";
 import { useAsks } from "./permission-asks";
+import { DeviceIcon } from "./settings/computers-section";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Spinner } from "./ui/spinner";
 import { chatListOptions } from "./window/chat-list-query";
 import {
-  useMoveScheduleHere,
-  useOtherComputers,
-} from "./window/scheduled-chats";
+  awayLine,
+  type ScheduleComputer,
+  useRunsOnChoices,
+  useScheduleComputers,
+} from "./window/schedule-computers";
+import { useMoveSchedules } from "./window/scheduled-chats";
 import { unfinishedRunsOptions } from "./window/unfinished-runs-query";
 
 /** How often the bar reads the clock again, so its next run moves on. */
@@ -69,15 +78,19 @@ const WAITING_TO_RUN = "Waiting to run";
 
 /** What the bar over a scheduled chat's reply box shows. */
 interface ScheduleBarState {
-  /** The computer the schedule runs on, by name, when it is another one. */
-  computer?: string;
+  /** The computer the schedule runs on, where the person has more than this one. */
+  computer?: ScheduleComputer;
   /** What the schedule is doing, which the buttons go by. */
   id: "cutOff" | "missed" | "missedElsewhere" | "next" | "paused" | "running";
   /** Whether the run asked for in place of the one that didn't finish waits to start. */
   isStarting?: boolean;
+  /** Whether the line says why the next run won't happen as things stand. */
+  isWarning?: boolean;
   line: string;
   /** The next run time, in epoch ms, where the schedule has a run left. */
   next?: number;
+  /** The device it runs on. */
+  runsOn: Schedule["runsOn"];
   /** The schedule in words, with the computer it runs on. */
   schedule: string;
   /**
@@ -139,7 +152,7 @@ export function useScheduleBar({
       null,
   });
   const now = useNow(CLOCK_MS);
-  const computerOf = useOtherComputers(schedule ? [schedule] : []);
+  const computerOf = useScheduleComputers(schedule ? [schedule] : []);
   const { data: unfinished } = useQuery({
     ...unfinishedRunsOptions(),
     select: (list) => list.find((run) => run.chatId === chatId),
@@ -172,7 +185,8 @@ export function useScheduleBar({
         skip: { at: next, label: skipLabel({ after, next, now }) },
       }),
     }),
-    schedule: computer === undefined ? words : `${words} on ${computer}`,
+    runsOn: schedule.runsOn,
+    schedule: computer === undefined ? words : `${words} on ${computer.name}`,
   };
   const startedAt = isWorking ? runStartedAt(messages) : undefined;
   if (startedAt !== undefined) {
@@ -218,38 +232,55 @@ export function useScheduleBar({
     next === undefined
       ? undefined
       : waitingCaption({
-          ...(computer !== undefined && { computer }),
           isLast: after === undefined,
           next,
           now,
           paused: schedule.paused,
         });
-  if (computer !== undefined && waiting?.reason === "otherComputer") {
+  const away =
+    computer?.away === undefined || next === undefined || schedule.paused
+      ? undefined
+      : awayLine({ away: computer.away, name: computer.name });
+  const warning = away !== undefined && { isWarning: true, line: away };
+  if (computer?.isHere === false && waiting?.reason === "otherComputer") {
     return {
       isAnswered,
       state: {
         ...known,
         id: "missedElsewhere",
         line: upcoming ?? known.schedule,
+        ...warning,
         skip: skipUnfinishedOf(waiting),
-        title: missedElsewhereCaption(computer, waiting.missed ?? 1),
+        title: missedElsewhereCaption(computer.name, waiting.missed ?? 1),
       },
     };
   }
   if (next === undefined || upcoming === undefined) {
     return { isAnswered, state: undefined };
   }
+  const name = schedule.paused ? undefined : runTitle(schedule.rule, next);
   return {
     isAnswered,
     state: {
       ...known,
       id: schedule.paused ? "paused" : "next",
-      line: schedule.paused
-        ? known.schedule
-        : (runTitle(schedule.rule, next) ?? words),
+      line:
+        name === undefined
+          ? known.schedule
+          : [name, computer && computerAlone(computer)]
+              .filter(Boolean)
+              .join(" · "),
+      ...warning,
       title: upcoming,
     },
   };
+}
+
+/** A computer named in a place of its own: "This Mac", "Nora’s iMac". */
+function computerAlone({ isHere, name }: ScheduleComputer): string {
+  return isHere
+    ? osConventions().computer
+    : name.replace(/^another/, "Another");
 }
 
 /**
@@ -284,7 +315,7 @@ export function ScheduleBar({
         return (
           <div className="@container/schedule pb-2">
             {shown.id === "next" &&
-              shown.computer === undefined &&
+              !runsElsewhere(shown) &&
               !isUpdateMemoriesChat(chatId) && <OpenAtLoginOffer />}
             <ChatBox
               aria-label="Schedule"
@@ -306,7 +337,12 @@ export function ScheduleBar({
                   {shown.title}
                 </div>
                 <div
-                  className="truncate text-xs leading-4 text-muted-foreground"
+                  className={cn(
+                    "truncate text-xs leading-4",
+                    shown.isWarning
+                      ? "text-warning-700 dark:text-warning-300"
+                      : "text-muted-foreground",
+                  )}
                   title={shown.line}
                 >
                   {shown.line}
@@ -326,6 +362,11 @@ export function ScheduleBar({
       }}
     </ComposerDock>
   );
+}
+
+/** Whether another of the person's computers runs the schedule. */
+function runsElsewhere({ computer }: ScheduleBarState): boolean {
+  return computer?.isHere === false;
 }
 
 function StateIcon({ id }: { id: ScheduleBarState["id"] }) {
@@ -366,8 +407,9 @@ function BarActions({
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
-  const moveHere = useMoveScheduleHere();
-  const { computer, id, next } = state;
+  const move = useMoveSchedules();
+  const { id, next } = state;
+  const isElsewhere = runsElsewhere(state);
   if (id === "running") {
     return <BarButton icon={StopIcon} label="Stop" onClick={onStop} />;
   }
@@ -400,10 +442,10 @@ function BarActions({
     },
   };
   // A schedule another computer runs with no run left has none to move.
-  const isRunOnceShown = computer !== undefined && next === undefined;
+  const isRunOnceShown = isElsewhere && next === undefined;
   return (
     <>
-      {computer === undefined ? (
+      {!isElsewhere ? (
         <BarButton
           disabled={isWorking || state.isStarting}
           icon={PlayIcon}
@@ -430,7 +472,7 @@ function BarActions({
           keepsWords
           label="Move Here"
           onClick={() => {
-            moveHere(chatId);
+            move([chatId]);
           }}
         />
       )}
@@ -458,7 +500,7 @@ function BarActions({
       <ScheduleMenu
         chatId={chatId}
         runOnce={
-          computer === undefined || isRunOnceShown
+          !isElsewhere || isRunOnceShown
             ? undefined
             : { ...runOnce, disabled: isWorking }
         }
@@ -495,7 +537,7 @@ function ScheduleMenu({
   chatId,
   hasPause = false,
   runOnce,
-  state: { schedule, skip },
+  state: { next, runsOn, schedule, skip },
 }: {
   chatId: ChatId;
   /** Whether Pause is here, where the bar has no button for it. */
@@ -580,6 +622,8 @@ function ScheduleMenu({
           <PencilSimpleIcon />
           Change Schedule…
         </DropdownMenuItem>
+        {/* A schedule with no run left has none to move. */}
+        {next !== undefined && <RunsOnMenu chatId={chatId} runsOn={runsOn} />}
         <DropdownMenuItem
           onSelect={() => {
             openBuiltInPage(SCREENS.scheduled.href);
@@ -600,6 +644,54 @@ function ScheduleMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The person's computers and how each stands, the one that runs the schedule
+ * checked: a pick moves the schedule there. Nothing with one computer.
+ */
+function RunsOnMenu({
+  chatId,
+  runsOn,
+}: {
+  chatId: ChatId;
+  runsOn: Schedule["runsOn"];
+}) {
+  const move = useMoveSchedules();
+  const choices = useRunsOnChoices(runsOn);
+  if (choices.length === 0) {
+    return null;
+  }
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <DesktopIcon />
+        Runs On
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-w-80 min-w-58">
+        {choices.map(
+          ({ device, form, isCurrent, isHere, isTooOld, name, state }) => (
+            <DropdownMenuCheckboxItem
+              checked={isCurrent}
+              disabled={isTooOld}
+              key={device}
+              onSelect={() => {
+                if (!isCurrent) {
+                  move([chatId], isHere ? undefined : { device, name });
+                }
+              }}
+            >
+              <DeviceIcon form={form} />
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="shrink-0 pl-4 text-xs text-muted-foreground">
+                {state}
+              </span>
+            </DropdownMenuCheckboxItem>
+          ),
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 

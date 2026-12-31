@@ -3,6 +3,7 @@ import {
   type ComputerIdentity,
   devicesInUse,
   isSameComputer,
+  isSameHardware,
   PHONE_PLATFORM,
 } from "./device-file";
 import { type DeviceId } from "./device-id";
@@ -14,6 +15,12 @@ export type WorkspaceDevice = {
   device: DeviceId;
   /** What it is, for its icon; none where its file does not say. */
   form?: ComputerForm;
+  /**
+   * The same computer's other devices, left out of the list: an earlier or a
+   * second install there. This computer's are only the ones that are its own
+   * for certain (`isSameHardware`), since what one of those has is this one's.
+   */
+  installs: DeviceId[];
   /** The models its file lists (`readDeviceModels`); none where it lists none this build can read. */
   models?: ListedModel[];
   name: string;
@@ -51,7 +58,10 @@ export async function listWorkspaceDevices({
       async ({
         device: each,
         file,
-      }): Promise<{ file: ComputerIdentity; listed: WorkspaceDevice }> => {
+      }): Promise<{
+        file: ComputerIdentity;
+        listed: Omit<WorkspaceDevice, "installs">;
+      }> => {
         const form =
           file.form === "desktop" || file.form === "laptop"
             ? file.form
@@ -95,11 +105,22 @@ export async function listWorkspaceDevices({
     }
   }
   return computers
-    .flatMap(
-      (installs) =>
-        installs.map(({ listed }) => listed).toSorted(sameComputerFirst)[0] ??
-        [],
-    )
+    .flatMap((installs) => {
+      const [first, ...others] = installs.toSorted((a, b) =>
+        sameComputerFirst(a.listed, b.listed),
+      );
+      return first === undefined
+        ? []
+        : {
+            ...first.listed,
+            installs: others
+              .filter(
+                ({ file }) =>
+                  !first.listed.thisDevice || isSameHardware(first.file, file),
+              )
+              .map(({ listed }) => listed.device),
+          };
+    })
     .toSorted(
       (a, b) =>
         Number(b.thisDevice) - Number(a.thisDevice) ||
@@ -112,8 +133,11 @@ export async function listWorkspaceDevices({
  * as, then one awake, then the one heard from last (its status, or when its
  * app last ran).
  */
-function sameComputerFirst(a: WorkspaceDevice, b: WorkspaceDevice): number {
-  const heard = (device: WorkspaceDevice) =>
+function sameComputerFirst(
+  a: Omit<WorkspaceDevice, "installs">,
+  b: Omit<WorkspaceDevice, "installs">,
+): number {
+  const heard = (device: Omit<WorkspaceDevice, "installs">) =>
     Math.max(device.state?.since.getTime() ?? 0, device.seenAt?.getTime() ?? 0);
   return (
     Number(b.thisDevice) - Number(a.thisDevice) ||

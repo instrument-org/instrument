@@ -101,6 +101,13 @@ let here: DeviceId | undefined;
 /** The names of the other computers scheduled chats run on, as each is read. */
 const computerNames = new Map<DeviceId, string>();
 
+/** Whether the person has more than this computer, as last read. */
+let hasOtherComputers = false;
+let otherComputersReadAt = Number.NEGATIVE_INFINITY;
+
+/** How often the menu asks again whether there is another computer. */
+const OTHER_COMPUTERS_MS = 60_000;
+
 /** Windows Quit put away to keep running, which Open Instrument brings back as they were. */
 const hiddenByQuit = new Set<BrowserWindow>();
 
@@ -239,17 +246,21 @@ function buildMenu(sections: TraySection[]): Menu {
 }
 
 /**
- * What the menu reads of scheduled chats: this computer, the names of the
- * others as they come in, and the time now.
+ * What the menu reads of scheduled chats: the names of the computers they run
+ * on as they come in, and the time now.
  */
 function schedules(): TraySchedules | undefined {
   if (here === undefined) {
     return undefined;
   }
   return {
-    here,
     locale: systemDisplayLocale(),
-    nameOf: (device) => computerNames.get(device) || undefined,
+    nameOf: (device) =>
+      device === here
+        ? hasOtherComputers
+          ? OS_CONVENTIONS[osOf(process.platform)].thisComputer
+          : undefined
+        : computerNames.get(device) || undefined,
     now: Date.now(),
   };
 }
@@ -342,6 +353,7 @@ function followChats(signal: AbortSignal) {
       each: (list) => {
         chats = list;
         readComputerNames();
+        readHasOtherComputers();
         refresh();
       },
       // Where no run follows, the icon stays idle rather than working.
@@ -377,6 +389,31 @@ function readComputerNames() {
         },
       );
   }
+}
+
+/** Reads whether there is another computer, for a menu with something scheduled, once in a while. */
+function readHasOtherComputers() {
+  const now = performance.now();
+  if (
+    now - otherComputersReadAt < OTHER_COMPUTERS_MS ||
+    !chats.some(({ schedule }) => schedule)
+  ) {
+    return;
+  }
+  otherComputersReadAt = now;
+  hostClient()
+    .internal.tray.hasOtherComputers()
+    .then(
+      (has) => {
+        if (has !== hasOtherComputers) {
+          hasOtherComputers = has;
+          refresh();
+        }
+      },
+      (error: unknown) => {
+        log.warn("Could not read whether there is another computer", error);
+      },
+    );
 }
 
 function showTray() {

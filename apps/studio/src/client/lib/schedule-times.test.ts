@@ -187,6 +187,11 @@ describe("waitingCaption", () => {
       "Tomorrow at 8:00 AM on Sam’s Mac mini",
     ],
     ["paused", { isLast: false, next, paused: true }, "Paused"],
+    [
+      "paused on another computer",
+      { computer: "Sam’s Mac mini", isLast: false, next, paused: true },
+      "Paused on Sam’s Mac mini",
+    ],
   ])("says %s", (_case, state, said) => {
     expect(waitingCaption({ ...state, now })).toBe(said);
   });

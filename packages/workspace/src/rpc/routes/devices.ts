@@ -7,6 +7,7 @@ import {
   type WorkForElsewhere,
   workForElsewhere,
 } from "../../lib/chat/running-on";
+import { runsSchedules } from "../../lib/computers";
 import { recordChanges } from "../../lib/record-changes";
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
@@ -22,6 +23,7 @@ import {
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { isPhoneInUse } from "../../lib/records/in-use-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
+import { mayOtherComputersBeBehind } from "../../lib/schedule/run-schedules";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
@@ -31,12 +33,21 @@ import { distinct, liveRead } from "../live-read";
 import { workspacePlaces } from "../../lib/workspace-places";
 
 const WorkspaceDeviceSchema = z.object({
-  device: z.string(),
+  device: DeviceIdSchema,
   form: z.enum(["desktop", "laptop"]).optional(),
+  /** The same computer's other devices, which are not listed: an earlier or a second install there. */
+  installs: z.array(DeviceIdSchema),
+  /**
+   * Set for another computer while its state here may be from before this one
+   * was opened or woke, so one that is awake can read as asleep.
+   */
+  isBehind: z.literal(true).optional(),
   /** The models it lists; absent where it lists none this build can read. */
   models: z.array(ListedModelSchema).optional(),
   name: z.string(),
   platform: z.string(),
+  /** Whether its app runs scheduled chats. */
+  runsSchedules: z.boolean(),
   /** Epoch milliseconds. */
   seenAt: z.number().optional(),
   state: z
@@ -112,8 +123,8 @@ async function* deviceChanges(
 
 /**
  * Every device using the workspace, this one first, with whether each
- * computer is awake, asleep or closed and the models it lists, for Settings
- * › Computers.
+ * computer is awake, asleep or closed and the models it lists: Settings
+ * › Computers, the message box's picker, and where scheduled chats run.
  */
 const live = base
   .output(eventIterator(WorkspaceDeviceSchema.array()))
@@ -127,9 +138,13 @@ const live = base
           (await listWorkspaceDevices({ device, devicesDir })).map((each) => ({
             device: each.device,
             ...(each.form === undefined ? {} : { form: each.form }),
+            installs: each.installs,
+            ...(!each.thisDevice &&
+              mayOtherComputersBeBehind() && { isBehind: true as const }),
             ...(each.models === undefined ? {} : { models: each.models }),
             name: each.name,
             platform: each.platform,
+            runsSchedules: each.thisDevice || runsSchedules(each.state?.app),
             ...(each.seenAt === undefined
               ? {}
               : { seenAt: each.seenAt.getTime() }),

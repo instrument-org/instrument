@@ -28,7 +28,8 @@ import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
 import { useWindow } from "./context";
 import { chatRowLines } from "./row-lines";
-import { useMoveScheduleHere, useOtherComputers } from "./scheduled-chats";
+import { useScheduleComputers } from "./schedule-computers";
+import { useMoveSchedules } from "./scheduled-chats";
 import {
   ROW_CONTROLS,
   RowButton,
@@ -98,7 +99,7 @@ export function UnfinishedRuns({
 }) {
   const now = useNow(CLOCK_MS);
   const isSignedIn = useIsSignedIn();
-  const computerOf = useOtherComputers(
+  const computerOf = useScheduleComputers(
     unfinished.map(({ schedule }) => schedule),
   );
   /** The boxes the person checked or cleared, which stand over how each began. */
@@ -129,7 +130,7 @@ export function UnfinishedRuns({
           (chosen.get(each.chat.id) ??
             (!isOnce && isWorthRunning(each, isSignedIn(each.run)))),
         reason: unfinishedRunWords(each.run, {
-          computer: computerOf(each.schedule),
+          computer: computerOf(each.schedule)?.name,
           isOnce,
           isSignedIn: isSignedIn(each.run) === true,
           now,
@@ -260,7 +261,7 @@ function UnfinishedRow({
   reason: string;
 }) {
   const appWindow = useWindow();
-  const moveHere = useMoveScheduleHere();
+  const move = useMoveSchedules();
   const signInAgain = useSignInAgain();
   const { mutate: stop } = useMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
@@ -324,7 +325,7 @@ function UnfinishedRow({
         : fix === "move"
           ? canMove
             ? button("Move Here", () => {
-                moveHere(chat.id);
+                move([chat.id]);
               })
             : button("Run Once on This Computer", () => {
                 runHere({ id: chat.id });

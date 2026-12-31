@@ -281,6 +281,15 @@ export function scheduledRunsWaiting(): "not read" | ChatId[] {
   return scheduler && hasStarted ? scheduler.waitingRuns() : "not read";
 }
 
+/**
+ * Whether what the workspace's folder has of other computers may be behind, as
+ * for a minute after a launch or a sleep (`Scheduler.isCatchingUp`), when an
+ * awake one still reads as it stood before. So before the scheduler starts.
+ */
+export function mayOtherComputersBeBehind(): boolean {
+  return !scheduler || !hasStarted || scheduler.isCatchingUp();
+}
+
 /** Runs what these chats didn't finish, as the person asked (`Scheduler.runMissed`). */
 export async function runMissedRuns(chatIds: readonly ChatId[]): Promise<void> {
   await scheduler?.runMissed(chatIds);

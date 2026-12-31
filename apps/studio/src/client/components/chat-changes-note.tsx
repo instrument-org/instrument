@@ -22,6 +22,7 @@ import { type ChangesCard } from "./project-changes-card";
 import { type Chat, type Project } from "./window/chats";
 import { chatListOptions } from "./window/chat-list-query";
 import { WindowContext } from "./window/context";
+import { useScheduleComputers } from "./window/schedule-computers";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
 import { chatHref } from "@/shared/window/window-href";
@@ -72,6 +73,11 @@ export function ChatChangesNote({
     return row !== undefined && stillStands(change, row);
   });
 
+  const computerOf = useScheduleComputers(
+    changes.flatMap(
+      (change) => scheduleOf(change, rows.get(change.chat)) ?? [],
+    ),
+  );
   const byChat = chatChangesByChat(changes);
   const shown = expanded ? byChat : byChat.slice(0, SHOWN_ROWS);
 
@@ -105,6 +111,10 @@ export function ChatChangesNote({
       {shown.map(({ changes: chatChanges, chat }) => (
         <ChatRow
           changes={chatChanges}
+          computerOf={(change) => {
+            const schedule = scheduleOf(change, rows.get(chat));
+            return schedule && computerOf(schedule)?.name;
+          }}
           key={chat}
           {...(appWindow && {
             href: chatHref(chat),
@@ -149,6 +159,18 @@ function stillStands(change: ChatChange, row: Chat) {
   }
 }
 
+/** The schedule a change set, as far as it says where it runs. */
+function scheduleOf(change: ChatChange, row: Chat | undefined) {
+  if (change.field === "schedule") {
+    return change.after ?? undefined;
+  }
+  if (change.field !== "created" || !row?.schedule) {
+    return undefined;
+  }
+  // Moved since, it was still made to run where the turn put it.
+  return { ...row.schedule, runsOn: change.runsOn ?? row.schedule.runsOn };
+}
+
 /** A chat's title as the list has it, else the last one the turn gave it. */
 function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
   if (row?.title) {
@@ -162,6 +184,7 @@ function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
 /** One chat the turn touched: its title, then a line for each change. */
 function ChatRow({
   changes,
+  computerOf,
   href,
   onOpen,
   projects,
@@ -170,6 +193,8 @@ function ChatRow({
   undone,
 }: {
   changes: ChatChange[];
+  /** The computer a schedule it set runs on, where the person has several. */
+  computerOf: (change: ChatChange) => string | undefined;
   /** The chat's address, which its title links to, with `onOpen`. */
   href?: string;
   onOpen?: () => void;
@@ -184,7 +209,7 @@ function ChatRow({
     <ChangeRow
       lines={changes.map((change) => ({
         key: change.field,
-        words: changeWords(change, projects, undone),
+        words: changeWords(change, projects, undone, computerOf(change)),
       }))}
       name={undone ? <span className="line-through">{title}</span> : title}
       {...(href !== undefined &&
@@ -200,7 +225,9 @@ function changeWords(
   change: ChatChange,
   projects: readonly Project[],
   undone: boolean,
+  computer: string | undefined,
 ): ReactNode {
+  const on = computer === undefined ? "" : ` on ${computer}`;
   switch (change.field) {
     case "title": {
       return `Renamed from “${change.before}”`;
@@ -230,7 +257,7 @@ function changeWords(
     case "created": {
       return change.schedule === undefined
         ? "Started"
-        : `Scheduled “${change.schedule}”`;
+        : `Scheduled “${change.schedule}”${on}`;
     }
     case "schedule": {
       if (change.after === null) {
@@ -241,7 +268,13 @@ function changeWords(
           ? "Paused its schedule"
           : "Resumed its schedule";
       }
-      return `${change.before === null ? "Scheduled" : "Changed schedule to"} “${change.after.name}”`;
+      if (
+        change.before &&
+        isEqual({ ...change.before, runsOn: change.after.runsOn }, change.after)
+      ) {
+        return `Moved its schedule to ${computer ?? "another computer"}`;
+      }
+      return `${change.before === null ? "Scheduled" : "Changed schedule to"} “${change.after.name}”${on}`;
     }
   }
 }

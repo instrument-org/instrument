@@ -88,6 +88,7 @@ import {
   type BrowserTargetId,
   type ChatId,
   updateMemoriesChatAmong,
+  type Schedule,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -141,7 +142,9 @@ import {
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
 import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
-import { useOtherComputers, useScheduledChats } from "./scheduled-chats";
+import { DeviceIcon } from "@/client/components/settings/computers-section";
+import { useScheduleComputers } from "./schedule-computers";
+import { useScheduledChats } from "./scheduled-chats";
 import { useUnfinishedChats } from "./unfinished-runs";
 import { SCREENS } from "@/shared/instrument-screens";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
@@ -1655,7 +1658,9 @@ function ScheduledSection({
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
-  const elsewhere = useOtherComputers(scheduled.map((row) => row.schedule));
+  const computerOf = useScheduleComputers(scheduled.map((row) => row.schedule));
+  const isElsewhere = (schedule: Schedule) =>
+    computerOf(schedule)?.isHere === false;
   const updateMemoriesRow = useRef<HTMLButtonElement>(null);
   const updateMemories = updateMemoriesChatAmong(
     shown.flatMap(({ chat, schedule }) => (schedule.paused ? [] : [chat.id])),
@@ -1716,6 +1721,12 @@ function ScheduledSection({
                   >
                     {chat.title}
                   </span>
+                  {isElsewhere(schedule) && (
+                    <DeviceIcon
+                      className="size-3 shrink-0 text-muted-foreground"
+                      form={computerOf(schedule)?.form}
+                    />
+                  )}
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {schedule.paused
                       ? "Paused"
@@ -1730,9 +1741,7 @@ function ScheduledSection({
               <span>{schedule.name}</span>
               <span className="text-muted-foreground">
                 {waitingCaption({
-                  ...(elsewhere(schedule) !== undefined && {
-                    computer: elsewhere(schedule),
-                  }),
+                  computer: computerOf(schedule)?.name,
                   isLast,
                   next,
                   now,
@@ -1747,9 +1756,7 @@ function ScheduledSection({
                 runNow.mutate({ id: chat.id });
               }}
             >
-              {elsewhere(schedule) === undefined
-                ? "Run Now"
-                : "Run Once on This Computer"}
+              {isElsewhere(schedule) ? "Run Once on This Computer" : "Run Now"}
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {

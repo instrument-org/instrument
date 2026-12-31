@@ -42,7 +42,8 @@ function signedOutWords(provider: UnfinishedRun["provider"]): string {
 
 /**
  * Why a scheduled chat's run didn't finish, as its row on the Scheduled chats
- * page says it: "Didn’t run today at 8:00 AM", "Stopped partway today at 7:32
+ * page says it, with the computer where there are several: "Didn’t run today
+ * at 8:00 AM on Nora’s iMac", "Stopped partway today at 7:32
  * AM, when Instrument closed".
  */
 export function unfinishedRunWords(
@@ -51,12 +52,12 @@ export function unfinishedRunWords(
     "first" | "last" | "partway" | "provider" | "reason" | "refusal"
   >,
   {
-    computer = "another computer",
+    computer,
     isOnce,
     isSignedIn,
     now,
   }: {
-    /** The other computer's name, for a run it missed. */
+    /** The computer that runs the schedule, where the person has more than one. */
     computer?: string;
     /** Whether the schedule has a single run in all (`runsOnce`). */
     isOnce: boolean;
@@ -65,10 +66,11 @@ export function unfinishedRunWords(
     now: number;
   },
 ): string {
-  const stopped = stoppedTitle(run, now);
+  const on = computer === undefined ? "" : ` on ${computer}`;
+  const stopped = `${stoppedTitle(run, now)}${on}`;
+  const missed = `${missedTitle(run, now)}${on}`;
   switch (run.reason) {
     case "appClosed": {
-      const missed = missedTitle(run, now);
       return isOnce
         ? `${missed}. It was only set for ${daysAhead(run.last, now) === 0 ? "today" : "that day"}.`
         : missed;
@@ -80,10 +82,10 @@ export function unfinishedRunWords(
       return `${stopped}. It ran into a problem.`;
     }
     case "otherComputer": {
-      return `${missedTitle(run, now)} on ${computer}`;
+      return missed;
     }
     case "refused": {
-      const what = run.partway ? stopped : missedTitle(run, now);
+      const what = run.partway ? stopped : missed;
       if (run.refusal === "sign-in") {
         return isSignedIn ? what : `${what}. ${signedOutWords(run.provider)}`;
       }

@@ -960,6 +960,8 @@ export namespace SessionMessageDataPart {
       chat: ChatIdSchema,
       /** The chat itself, made by the turn; Undo archives it. */
       field: z.literal("created"),
+      /** The device its schedule was made to run on; none from a build before this field. */
+      runsOn: DeviceIdSchema.optional(),
       /** The name of the schedule it was made with. */
       schedule: z.string().optional(),
       title: z.string(),

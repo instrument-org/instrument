@@ -18,7 +18,7 @@ import { userEvent } from "vitest/browser";
 import { z } from "zod";
 
 import { featuresAtom } from "@/client/atoms/features";
-import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
+import { workspaceDevice } from "@/tests/workspace-device";
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxesAtom } from "@/client/drafts/chat-box";
 import { applyDraftOpsAtom, resetDrafts } from "@/client/drafts/store";
@@ -391,15 +391,15 @@ it("runs a message card's button on the computer picked for the chat", async () 
     }));
   });
   const STUDIO_MAC = DeviceIdSchema.parse("dev_ST0D10XX");
-  const devices: WorkspaceDevice[] = [
-    {
+  const devices = [
+    workspaceDevice({
       device: "dev_MACB00K1",
       form: "laptop",
       name: "MacBook",
       platform: "darwin",
       thisDevice: true,
-    },
-    {
+    }),
+    workspaceDevice({
       device: STUDIO_MAC,
       form: "desktop",
       models: [
@@ -413,7 +413,7 @@ it("runs a message card's button on the computer picked for the chat", async () 
       platform: "darwin",
       state: { since: 0, state: "awake", takesTasks: true, takesTurns: true },
       thisDevice: false,
-    },
+    }),
   ];
   await openChat(
     "```message\n---\nmessage: email\nto: Harbor Office <office@harbor.example>\nsubject: Berth 9\n---\nBerth 9 is $4,800.\n```",

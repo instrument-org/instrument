@@ -1,4 +1,5 @@
 import { type AppListItem as App } from "@instrument-org/workspace/client";
+import { workspaceDevice } from "@/tests/workspace-device";
 import { listedApp } from "@/tests/listed-app";
 import { featuresAtom } from "@/client/atoms/features";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -15,7 +16,7 @@ import {
 const NOW = new Date(2026, 11, 20, 14, 0).getTime();
 const DAY = 24 * 60 * 60 * 1000;
 
-const HERE: WorkspaceDevice = {
+const HERE = workspaceDevice({
   device: "dev_ST0D10XX",
   form: "desktop",
   name: "Studio",
@@ -28,9 +29,9 @@ const HERE: WorkspaceDevice = {
     takesTurns: true,
   },
   thisDevice: true,
-};
+});
 
-const LAPTOP: WorkspaceDevice = {
+const LAPTOP = workspaceDevice({
   device: "dev_MACB00K1",
   form: "laptop",
   models: [
@@ -56,7 +57,7 @@ const LAPTOP: WorkspaceDevice = {
     takesTurns: true,
   },
   thisDevice: false,
-};
+});
 
 const ASLEEP: WorkspaceDevice = {
   ...LAPTOP,

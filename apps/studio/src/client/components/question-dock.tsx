@@ -120,8 +120,17 @@ export function QuestionDock({
   // The card whose place its answered one in the chat has come from, so the
   // two are never both on show.
   const [taken, setTaken] = useState<string>();
+  // One that comes up again, its answer never taken, is on show again.
+  const first = docked[0];
+  const [upId, setUpId] = useState(first?.id);
+  if (first?.id !== upId) {
+    setUpId(first?.id);
+    if (first?.id === taken) {
+      setTaken(undefined);
+    }
+  }
   return (
-    <ComposerDock first={docked[0]} isAnswered={isAnswered}>
+    <ComposerDock first={first} isAnswered={isAnswered}>
       {(card) => {
         const waiting = Math.max(0, docked.length - 1);
         return (

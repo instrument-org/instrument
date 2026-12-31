@@ -85,6 +85,24 @@ export function usePinnedWhileGoing<T extends HTMLElement>(isPresent: boolean) {
 }
 
 /**
+ * What stands at once and fades out over whatever takes its place, under an
+ * `AnimatePresence`.
+ */
+export function FadesInPlace({ children }: { children: ReactNode }) {
+  const isReduced = useReducedMotion();
+  const pinned = usePinnedWhileGoing<HTMLDivElement>(useIsPresent());
+  return (
+    <motion.div
+      exit={{ opacity: 0 }}
+      ref={pinned}
+      transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
  * How long after the card went a card coming back takes its place at once: a
  * card that flickers out and back for a render or two would otherwise open from
  * nothing again.

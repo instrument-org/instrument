@@ -192,6 +192,34 @@ function renderError({
 }
 
 describe("MessageError", () => {
+  it("keeps its ways forward in place, out of reach, once one is pressed", () => {
+    const message = messageWithError(
+      {
+        classification: "rate-limit",
+        kind: "unknown",
+        message: UPSTREAM_THROTTLE_TEXT,
+      },
+      OUR_MODELS.providerType,
+    );
+    const card = (isAgentRunning: boolean) => (
+      <TooltipProvider>
+        <MessageError
+          chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+          isAgentRunning={isAgentRunning}
+          isLastMessage
+          message={message}
+          onRunAgain={vi.fn()}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = renderWithProviders(card(true));
+    expect(screen.queryByText("Try again")).toBeNull();
+    rerender(card(false));
+    expect(screen.getByText("Try again").closest("[inert]")).toBeNull();
+    rerender(card(true));
+    expect(screen.getByText("Try again").closest("[inert]")).not.toBeNull();
+  });
+
   it("says what stopped a turn the app itself failed to start", () => {
     const message = messageWithError(
       {

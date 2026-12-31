@@ -57,6 +57,8 @@ import {
   ChatBoxHead,
   ChatBoxLine,
 } from "./chat-box";
+import { AnimatePresence } from "motion/react";
+import { FadesInPlace } from "./transcript/card-motion";
 import { ChatLineIcon } from "./chat-line";
 import { CopyButton } from "./copy-button";
 import { chatListOptions } from "./window/chat-list-query";
@@ -137,6 +139,12 @@ export function MessageError({
   const [showDetails, setShowDetails] = useState(false);
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);
+  // Its ways forward stay where they are once shown, through the moments
+  // between pressing one and the reply that puts the card behind it.
+  const [hasOffered, setHasOffered] = useState(false);
+  if (isLastMessage && !isAgentRunning && !hasOffered) {
+    setHasOffered(true);
+  }
   const openSettings = useOpenSettings();
   const openExternalLink = useOpenExternalLink();
   const planConnect = usePlanConnect();
@@ -239,7 +247,7 @@ export function MessageError({
   // no provider counts as ours.
   const canReadProviderText =
     provider !== undefined && provider !== OUR_MODELS.providerType;
-  const showActions = isLastMessage && !isAgentRunning;
+  const showActions = isLastMessage && (!isAgentRunning || hasOffered);
 
   const { detail, summary } =
     (platformError && describePlatformRefusal(platformError)) ??
@@ -380,85 +388,97 @@ export function MessageError({
     </Button>
   );
 
-  if (!isLastMessage && !expandedPast) {
-    return (
-      <button
-        className="group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm"
-        onClick={() => {
-          setExpandedPast(true);
-        }}
-        type="button"
-      >
-        <WarningMark />
-        <span className="min-w-0 truncate text-muted-foreground group-hover/row:text-foreground">
-          {title}
-        </span>
-        <CaretRightIcon className="size-3 shrink-0 text-faint-foreground" />
-      </button>
-    );
-  }
-
+  // The session moving past it leaves its line in the card's place, and the
+  // card fades out over it.
   return (
-    <ChatBox role="alert">
-      <ChatBoxHead icon={<WarningMark className="size-4.5" />} title={title}>
-        <ChatBoxLine>
-          {waitingIn === undefined ? (
-            body
-          ) : (
-            <SignInWaitingLine where={waitingIn} />
-          )}
-        </ChatBoxLine>
-        {providerLine && <ChatBoxLine>{providerLine}</ChatBoxLine>}
-      </ChatBoxHead>
-      {(signsIn || offered.length > 0 || canReadProviderText || reportable) && (
-        <ChatBoxActions
-          start={
-            canReadProviderText ? (
-              <Button
-                aria-expanded={showDetails}
-                className="-ml-2.5"
-                onClick={() => {
-                  setShowDetails(!showDetails);
-                }}
-                size="compact"
-                variant="ghost-muted"
-              >
-                <CaretRightIcon
-                  className={cn(
-                    "transition-transform",
-                    showDetails && "rotate-90",
-                  )}
-                />
-                Details
-              </Button>
-            ) : reportable ? (
-              reportButton
-            ) : undefined
-          }
+    <AnimatePresence initial={false}>
+      {!isLastMessage && !expandedPast ? (
+        <button
+          key="line"
+          className="group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm"
+          onClick={() => {
+            setExpandedPast(true);
+          }}
+          type="button"
         >
-          {/* The first way forward is the filled one, at the right edge. */}
-          {offered.toReversed().map((action) => (
-            <Button
-              key={action.label}
-              onClick={action.onClick}
-              size="compact"
-              variant={
-                !signsIn && action === offered[0] ? "brand" : "secondary"
-              }
+          <WarningMark />
+          <span className="min-w-0 truncate text-muted-foreground group-hover/row:text-foreground">
+            {title}
+          </span>
+          <CaretRightIcon className="size-3 shrink-0 text-faint-foreground" />
+        </button>
+      ) : (
+        <FadesInPlace key="card">
+          <ChatBox role="alert">
+            <ChatBoxHead
+              icon={<WarningMark className="size-4.5" />}
+              title={title}
             >
-              {action.label}
-            </Button>
-          ))}
-          {signsIn && signInButton}
-        </ChatBoxActions>
+              <ChatBoxLine>
+                {waitingIn === undefined ? (
+                  body
+                ) : (
+                  <SignInWaitingLine where={waitingIn} />
+                )}
+              </ChatBoxLine>
+              {providerLine && <ChatBoxLine>{providerLine}</ChatBoxLine>}
+            </ChatBoxHead>
+            {(signsIn ||
+              offered.length > 0 ||
+              canReadProviderText ||
+              reportable) && (
+              <ChatBoxActions
+                start={
+                  canReadProviderText ? (
+                    <Button
+                      aria-expanded={showDetails}
+                      className="-ml-2.5"
+                      onClick={() => {
+                        setShowDetails(!showDetails);
+                      }}
+                      size="compact"
+                      variant="ghost-muted"
+                    >
+                      <CaretRightIcon
+                        className={cn(
+                          "transition-transform",
+                          showDetails && "rotate-90",
+                        )}
+                      />
+                      Details
+                    </Button>
+                  ) : reportable ? (
+                    reportButton
+                  ) : undefined
+                }
+              >
+                {/* The first way forward is the filled one, at the right edge. */}
+                {offered.toReversed().map((action) => (
+                  <Button
+                    inert={isAgentRunning}
+                    key={action.label}
+                    onClick={action.onClick}
+                    size="compact"
+                    variant={
+                      !signsIn && action === offered[0] ? "brand" : "secondary"
+                    }
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+                {signsIn && signInButton}
+              </ChatBoxActions>
+            )}
+            <Fold isOpen={canReadProviderText && showDetails}>
+              <ChatBoxBody>
+                <ErrorDetails error={error} message={message} />
+                {reportable && <div className="mt-2">{reportButton}</div>}
+              </ChatBoxBody>
+            </Fold>
+          </ChatBox>
+        </FadesInPlace>
       )}
-      <Fold isOpen={canReadProviderText && showDetails}>
-        <ChatBoxBody>
-          <ErrorDetails error={error} message={message} />
-          {reportable && <div className="mt-2">{reportButton}</div>}
-        </ChatBoxBody>
-      </Fold>
-    </ChatBox>
+    </AnimatePresence>
   );
 }
 

@@ -1097,6 +1097,44 @@ describe("the scheduler", () => {
       ]);
     });
 
+    it.each([
+      {
+        archived: { from: at("05:30:00"), to: at("08:10:00") },
+        times: [],
+        when: "it was all along",
+      },
+      {
+        archived: { from: at("07:30:00"), to: at("08:10:00") },
+        times: [{ first: iso(at("06:00:00")), last: iso(at("07:00:00")) }],
+        when: "runs were missed before",
+      },
+      {
+        archived: { from: at("08:25:00"), to: at("08:26:00") },
+        times: [{ first: iso(at("06:00:00")), last: iso(at("08:00:00")) }],
+        when: "it was archived and unarchived since the launch",
+      },
+    ])(
+      "counts none from while the chat was archived, where $when",
+      async ({ archived, times }) => {
+        vi.setSystemTime(at("08:30:00"));
+        const chats = [
+          {
+            archivedSpans: [archived],
+            chatId: NEWS,
+            schedule: HOURLY,
+            setAt: at("00:00:00"),
+          },
+        ];
+        const { scheduler } = harness({
+          chats,
+          lastRunDue: at("05:00:00"),
+          launchedAt: at("08:20:00"),
+        });
+        await scheduler.start();
+        expect(await missed(scheduler)).toMatchObject(times);
+      },
+    );
+
     it("still asks of a missed run while the schedule's own next one waits to start", async () => {
       vi.setSystemTime(at("07:59:00"));
       const { runs, scheduler, state } = harness({

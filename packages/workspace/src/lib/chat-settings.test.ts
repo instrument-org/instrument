@@ -212,6 +212,19 @@ describe("the chat's schedule", () => {
       })
     )._unsafeUnwrap();
     expect(await chatSchedule(chatId)).toMatchObject({ archived: true });
+
+    (
+      await ChatWrites.setting(chatId, sessionId, {
+        field: "archived",
+        value: false,
+      })
+    )._unsafeUnwrap();
+    expect(await chatSchedule(chatId)).toMatchObject({
+      archived: false,
+      archivedSpans: [
+        { from: expect.any(Date) as Date, to: expect.any(Date) as Date },
+      ],
+    });
   });
 });
 

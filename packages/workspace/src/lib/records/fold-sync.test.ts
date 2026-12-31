@@ -387,28 +387,51 @@ function deletedIn(
   );
 }
 
-/** The session's `archived` line as it reads, where it has one: one a delete wrote is not the person's. */
+/**
+ * The session's `archived` line as it reads, where it has one, and the times
+ * it was archived before: a line a delete wrote is not the person's.
+ */
 function archivedIn(
   { events }: SessionModel,
   settings: SettingRecord[],
   session: StoreId.Session,
 ) {
+  const lines = settings
+    .filter((each) => each.session === session && each.field === "archived")
+    .toSorted((a, b) =>
+      compareRanks(
+        [a.at.getTime(), a.device, a.seq],
+        [b.at.getTime(), b.device, b.seq],
+      ),
+    );
+  const isPersons = (at: Date) =>
+    !events.some(
+      ({ record }) =>
+        record.t === "delete" &&
+        record.archived.wrote &&
+        record.archived.at.getTime() === at.getTime(),
+    );
+  const archivals = lines.filter(
+    ({ at, value }) => value === true && isPersons(at),
+  );
+  const archivedSpans = lines.flatMap((line, index) => {
+    const last = lines.slice(0, index).findLastIndex(({ value }) => !value);
+    const from = archivals.find((each) => {
+      const place = lines.indexOf(each);
+      return place > last && place < index;
+    });
+    return line.value === false && from ? [{ from: from.at, to: line.at }] : [];
+  });
   const { archived } = settingsOf(settings, session);
-  return (
-    archived && {
+  return {
+    ...(archived && {
       archived: {
         ...archived,
-        value:
-          archived.value === true &&
-          !events.some(
-            ({ record }) =>
-              record.t === "delete" &&
-              record.archived.wrote &&
-              record.archived.at.getTime() === archived.at.getTime(),
-          ),
+        value: archived.value === true && isPersons(archived.at),
       },
-    }
-  );
+    }),
+    ...(archivedSpans.length > 0 && { archivedSpans }),
+  };
 }
 
 /** What a session's own records come to, written the generator's way. */

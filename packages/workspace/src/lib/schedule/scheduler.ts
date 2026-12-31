@@ -8,7 +8,12 @@ import { type Stopper } from "../../schemas/stop-notice";
 import { type LastRun, type RunAtClose } from "./last-run";
 import { type RunEnd, type RunRefusal } from "./run-verdict";
 import { type MemoryLevel } from "../page-lifetime";
-import { LATE_AFTER_MS, missedElsewhere, missedRuns } from "./missed-runs";
+import {
+  LATE_AFTER_MS,
+  missedElsewhere,
+  missedRuns,
+  type TimeSpan,
+} from "./missed-runs";
 import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
 import { runTitle } from "./schedule-words";
 import { type UnfinishedRun } from "./unfinished-run";
@@ -52,6 +57,8 @@ const SKIPPED_NAMED = 10;
 
 /** A chat with a schedule, and when the schedule was last set. */
 export interface ScheduledChat {
+  /** The times the chat was archived, in epoch ms, oldest first: it missed no run in them. */
+  archivedSpans?: readonly TimeSpan[];
   chatId: ChatId;
   schedule: Schedule;
   /** When the setting was written, in epoch ms: no run time before it is caught up. */
@@ -396,7 +403,8 @@ export function createScheduler(deps: SchedulerDeps) {
         chat.lastRun = lastRun;
       }
     }
-    const { rule, runsOn } = chat.schedule;
+    const { archivedSpans = [], schedule } = chat;
+    const { rule, runsOn } = schedule;
     const through = skipped.get(chatId) ?? Number.NEGATIVE_INFINITY;
     const after = Math.max(
       chat.setAt,
@@ -406,10 +414,15 @@ export function createScheduler(deps: SchedulerDeps) {
     if (runsOn !== deps.deviceId) {
       const missed = maySyncBeBehind()
         ? undefined
-        : missedElsewhere({ after, now: Date.now(), rule });
+        : missedElsewhere({ after, archivedSpans, now: Date.now(), rule });
       return missed && { ...missed, reason: "otherComputer" };
     }
-    const missed = missedRuns({ after, launchedAt: deps.launchedAt, rule });
+    const missed = missedRuns({
+      after,
+      archivedSpans,
+      launchedAt: deps.launchedAt,
+      rule,
+    });
     if (missed) {
       return { ...missed, reason: "appClosed" };
     }

@@ -80,7 +80,15 @@ function followedScheduler({
   const readSchedule = async (chatId: ChatId) => {
     const read = await chatSchedule(chatId);
     return read && !read.archived
-      ? { chatId, schedule: read.schedule, setAt: read.at.getTime() }
+      ? {
+          chatId,
+          schedule: read.schedule,
+          setAt: read.at.getTime(),
+          archivedSpans: read.archivedSpans.map(({ from, to }) => ({
+            from: from.getTime(),
+            to: to.getTime(),
+          })),
+        }
       : undefined;
   };
   const started = createScheduler({

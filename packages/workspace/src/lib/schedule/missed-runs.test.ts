@@ -42,6 +42,15 @@ it.each([
     { now: at("2026-12-08T08:10:00") },
     0,
   ],
+  [
+    "none from while the chat was archived",
+    {
+      archivedSpans: [
+        { from: at("2026-12-08T12:00:00"), to: at("2026-12-10T12:00:00") },
+      ],
+    },
+    2,
+  ],
   ["no more than 99", { now: at("2027-12-01T12:00:00") }, 99],
 ])("counts %s as missed on another computer", (_case, given, missed) => {
   expect(

@@ -98,6 +98,8 @@ export type FoldedSettings = {
    * on: a pick counts on that device alone.
    */
   computerBy?: Record<DeviceId, Omit<ComputerSetting, "seq">>;
+  /** The times the chat was in the archive and out of it again, oldest first. */
+  archivedSpans?: { from: Date; to: Date }[];
 };
 
 type ComputerSetting = Extract<SettingRecord, { field: "computer" }>;
@@ -270,6 +272,8 @@ type SettingState = {
 } & {
   /** The newest computer each device picked. */
   computerBy?: Map<DeviceId, Newest<ComputerSetting>>;
+  /** Every `archived` line, in no order. */
+  archivedLines?: Newest<Extract<SettingRecord, { field: "archived" }>>[];
   /** The words of the newest title line the app may still change. */
   appTitle?: Newest<string>;
 };
@@ -934,6 +938,8 @@ export class ChatFold {
         break;
       case "archived":
         settings.archived = newer(settings.archived, record, place);
+        settings.archivedLines ??= [];
+        settings.archivedLines.push({ place, value: record });
         break;
       case "unread":
         settings.unread = newer(settings.unread, record, place);
@@ -1443,6 +1449,10 @@ function foldedSettings(
   archivedByDeletes: ReadonlySet<number>,
 ): FoldedSettings {
   const archived = settings.archived?.value;
+  const archivedSpans = archivedSpansOf(
+    settings.archivedLines ?? [],
+    archivedByDeletes,
+  );
   return {
     ...(archived && {
       archived: {
@@ -1450,6 +1460,7 @@ function foldedSettings(
         value: archived.value && !archivedByDeletes.has(archived.at.getTime()),
       },
     }),
+    ...(archivedSpans.length > 0 && { archivedSpans }),
     ...(settings.choice && { choice: made(settings.choice.value) }),
     ...(settings.computerBy && {
       computerBy: Object.fromEntries(
@@ -1466,6 +1477,27 @@ function foldedSettings(
     ...(settings.schedule && { schedule: made(settings.schedule.value) }),
     ...(settings.unread && { unread: made(settings.unread.value) }),
   };
+}
+
+function archivedSpansOf(
+  lines: NonNullable<SettingState["archivedLines"]>,
+  archivedByDeletes: ReadonlySet<number>,
+): { from: Date; to: Date }[] {
+  const spans: { from: Date; to: Date }[] = [];
+  let from: Date | undefined;
+  for (const { value: line } of lines.toSorted((a, b) =>
+    compare(a.place, b.place),
+  )) {
+    if (!line.value) {
+      if (from) {
+        spans.push({ from, to: line.at });
+      }
+      from = undefined;
+    } else if (!archivedByDeletes.has(line.at.getTime())) {
+      from ??= line.at;
+    }
+  }
+  return spans;
 }
 
 function headersOf(session: SessionState): Map<string, SessionHeader> {

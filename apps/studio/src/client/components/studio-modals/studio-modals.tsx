@@ -10,6 +10,7 @@ import { ExtensionInstallModal } from "@/client/components/studio-modals/extensi
 import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import { ManageProviderModal } from "@/client/components/studio-modals/manage-provider-modal";
 import { ReportDialog } from "@/client/components/studio-modals/report-dialog";
+import { ScheduleInstructionsModal } from "@/client/components/studio-modals/schedule-instructions-modal";
 import { ShortcutGuideModal } from "@/client/components/studio-modals/shortcut-guide-modal";
 import { ProjectDetailsModal } from "@/client/components/studio-modals/project-details-modal";
 import { WebsiteWaitModal } from "@/client/components/studio-modals/website-wait-modal";
@@ -41,6 +42,7 @@ export function StudioModals() {
       <ConnectAnswers />
       <ReportDialog />
       <BuiltInPageOpener />
+      <ScheduleInstructionsModal />
       <ShortcutGuideModal />
       <ProjectDetailsModal />
       <WebsiteWaitModal />

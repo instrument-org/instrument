@@ -68,7 +68,13 @@ export function useChangeCardUndo({
 }
 
 /** A card's right edge: Undo while its changes can be taken back, or that they were. */
-function UndoEnd({ undo, undone }: { undo?: CardUndo; undone: boolean }) {
+export function UndoEnd({
+  undo,
+  undone,
+}: {
+  undo?: CardUndo;
+  undone: boolean;
+}) {
   if (undone) {
     return (
       <>
@@ -93,7 +99,7 @@ function UndoEnd({ undo, undone }: { undo?: CardUndo; undone: boolean }) {
   );
 }
 
-interface CardUndo {
+export interface CardUndo {
   busy: boolean;
   onUndo: () => void;
 }

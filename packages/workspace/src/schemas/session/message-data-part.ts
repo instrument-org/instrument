@@ -967,6 +967,8 @@ export namespace SessionMessageDataPart {
       runsOn: DeviceIdSchema.optional(),
       /** The name of the schedule it was made with. */
       schedule: z.string().optional(),
+      /** That schedule whole; absent on records written before it was kept. */
+      wholeSchedule: ScheduleSchema.optional(),
       title: z.string(),
     }),
   ]);

@@ -16,7 +16,8 @@ import { overrideKeyOf } from "./run-times";
  * What the person does to a chat's schedule from its line or its row:
  * pause, resume, stop, skip one run time (an excluded override, as
  * JSCalendar keeps one), move it to a computer (this one unless `to` names
- * another, as Undo does), or put back the schedule a Stop took off.
+ * another, as Undo does), rewrite what each run does (blank for no
+ * instructions), or put back the schedule a Stop took off.
  */
 export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("pause") }),
@@ -24,6 +25,7 @@ export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stop") }),
   z.object({ at: z.number(), kind: z.literal("skip") }),
   z.object({ kind: z.literal("move"), to: DeviceIdSchema.optional() }),
+  z.object({ instructions: z.string(), kind: z.literal("instruct") }),
   z.object({ kind: z.literal("restore"), schedule: ScheduleSchema }),
 ]);
 export type ScheduleChange = z.output<typeof ScheduleChangeSchema>;
@@ -54,6 +56,15 @@ export function changedSchedule(
     }
     case "move": {
       return had && { ...had, runsOn: change.to ?? workspacePlaces().deviceId };
+    }
+    case "instruct": {
+      const instructions = change.instructions.trim();
+      return (
+        had && {
+          ...omit(had, ["instructions"]),
+          ...(instructions !== "" && { instructions }),
+        }
+      );
     }
     case "skip": {
       if (!had) {

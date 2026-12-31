@@ -1,5 +1,6 @@
 import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { awayLine } from "@/shared/computer-away";
+import { scheduleInstructionsModalAtom } from "@/client/atoms/schedule-instructions-modal";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenuItem,
@@ -17,6 +18,7 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { PlayCircleIcon } from "@phosphor-icons/react/PlayCircle";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useMutation } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
 
 import { RowMenu } from "./app-page-parts";
 import { useWindow } from "./context";
@@ -147,6 +149,7 @@ function ScheduledRow({
   const appWindow = useWindow();
   const scheduleInBox = useScheduleInBox();
   const move = useMoveSchedules();
+  const openInstructions = useSetAtom(scheduleInstructionsModalAtom);
   const { mutate: change } = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
@@ -247,6 +250,13 @@ function ScheduledRow({
               }}
             >
               Change Schedule…
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                openInstructions({ chatId: id });
+              }}
+            >
+              Instructions…
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={open}>Open Chat</DropdownMenuItem>
             <DropdownMenuSeparator />

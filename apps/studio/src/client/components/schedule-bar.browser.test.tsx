@@ -1,4 +1,5 @@
 import { pageRequestAtom } from "@/client/atoms/page-requests";
+import { scheduleInstructionsModalAtom } from "@/client/atoms/schedule-instructions-modal";
 import { renderInBrowser } from "@/tests/render-browser";
 import { workspaceDevice } from "@/tests/workspace-device";
 import {
@@ -271,6 +272,12 @@ describe("the next run", () => {
     expect(state.called[0]).toBe("workspace.chats.runScheduleNow");
   });
 
+  it("opens the chat's instructions from beside its line", async () => {
+    const { store } = await showBar();
+    await userEvent.click(button("Instructions"));
+    expect(store.get(scheduleInstructionsModalAtom)).toEqual({ chatId: CHAT });
+  });
+
   it("on another computer is named with it, with Run Once on This Computer in the menu", async () => {
     state.computers = awayFrom("awake");
     await showBar();
@@ -435,7 +442,12 @@ describe("while the chat works", () => {
     });
     await expect.element(page.getByText("Running")).toBeVisible();
     await expect.element(page.getByText("Started at 12:00 AM")).toBeVisible();
-    expect(page.getByRole("button").elements()).toHaveLength(1);
+    expect(
+      page
+        .getByRole("button")
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual(["Instructions", "Stop"]);
     await userEvent.click(button("Stop"));
     expect(stop).toHaveBeenCalledOnce();
   });

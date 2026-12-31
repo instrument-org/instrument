@@ -196,7 +196,11 @@ export const chatsNew = defineCapability({
       before: false,
       chat: chatId,
       field: "created",
-      ...(schedule && { runsOn: schedule.runsOn, schedule: schedule.name }),
+      ...(schedule && {
+        runsOn: schedule.runsOn,
+        schedule: schedule.name,
+        wholeSchedule: schedule,
+      }),
       title,
     });
     return {

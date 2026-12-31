@@ -19,6 +19,11 @@ import {
   useChangeCardUndo,
 } from "./change-card";
 import { type ChangesCard } from "./project-changes-card";
+import {
+  ScheduleChangeCard,
+  scheduleSetBy,
+  ScheduleSetLines,
+} from "./schedule-change-card";
 import { type Chat, type Project } from "./window/chats";
 import { chatListOptions } from "./window/chat-list-query";
 import { WindowContext } from "./window/context";
@@ -33,6 +38,7 @@ type ChatChange = SessionMessageDataPart.ChatChange;
  * What a turn did to the person's chats, as a card under the reply: a
  * heading drawn from the changes ("Archived 2 chats", "Organized 5 chats"),
  * then each chat it touched with a line per change, which opens that chat.
+ * A turn that only set one schedule has a card of that (`ScheduleChangeCard`).
  * Undo puts back whatever still stands as the turn left it, and the card
  * then shows every change struck through.
  */
@@ -78,8 +84,47 @@ export function ChatChangesNote({
       (change) => scheduleOf(change, rows.get(change.chat)) ?? [],
     ),
   );
+  const computerFor = (change: ChatChange) => {
+    const schedule = scheduleOf(change, rows.get(change.chat));
+    return schedule && computerOf(schedule)?.name;
+  };
   const byChat = chatChangesByChat(changes);
   const shown = expanded ? byChat : byChat.slice(0, SHOWN_ROWS);
+  const undoEnd = standing.length > 0 && {
+    undo: {
+      busy: undoing,
+      onUndo: () => {
+        void undo();
+      },
+    },
+  };
+
+  const [only] = changes;
+  const set =
+    changes.length === 1 && only !== undefined
+      ? scheduleSetBy(only)
+      : undefined;
+  if (only && set) {
+    const href = chatHref(only.chat);
+    return (
+      <ScheduleChangeCard
+        computer={computerFor(only)}
+        keptAs={instructionsKey(only.chat)}
+        {...(appWindow && {
+          opens: {
+            href,
+            open: () => {
+              appWindow.openScreen(href);
+            },
+            title: titleOf(only.chat, changes, rows.get(only.chat)),
+          },
+        })}
+        set={set}
+        {...undoEnd}
+        undone={undone}
+      />
+    );
+  }
 
   return (
     <ChangeCard
@@ -98,23 +143,13 @@ export function ChatChangesNote({
         setExpanded(true);
       }}
       slot="chat-changes"
-      {...(standing.length > 0 && {
-        undo: {
-          busy: undoing,
-          onUndo: () => {
-            void undo();
-          },
-        },
-      })}
+      {...undoEnd}
       undone={undone}
     >
       {shown.map(({ changes: chatChanges, chat }) => (
         <ChatRow
           changes={chatChanges}
-          computerOf={(change) => {
-            const schedule = scheduleOf(change, rows.get(chat));
-            return schedule && computerOf(schedule)?.name;
-          }}
+          computerOf={computerFor}
           key={chat}
           {...(appWindow && {
             href: chatHref(chat),
@@ -164,8 +199,11 @@ function scheduleOf(change: ChatChange, row: Chat | undefined) {
   if (change.field === "schedule") {
     return change.after ?? undefined;
   }
-  if (change.field !== "created" || !row?.schedule) {
+  if (change.field !== "created") {
     return undefined;
+  }
+  if (change.wholeSchedule || !row?.schedule) {
+    return change.wholeSchedule;
   }
   // Moved since, it was still made to run where the turn put it.
   return { ...row.schedule, runsOn: change.runsOn ?? row.schedule.runsOn };
@@ -205,6 +243,8 @@ function ChatRow({
 }) {
   // An archived chat reads as put away, as it does in the list.
   const away = !undone && row?.archived === true;
+  const scheduled = undone ? undefined : changes.find(scheduleSetBy);
+  const set = scheduled && scheduleSetBy(scheduled);
   return (
     <ChangeRow
       lines={changes.map((change) => ({
@@ -216,9 +256,16 @@ function ChatRow({
         onOpen && { opens: { href, open: onOpen, title } })}
       quiet={away || undone}
       struck={undone}
-    />
+    >
+      {scheduled && set && (
+        <ScheduleSetLines keptAs={instructionsKey(scheduled.chat)} set={set} />
+      )}
+    </ChangeRow>
   );
 }
+
+/** What a card's instructions of a chat's schedule are kept open under. */
+const instructionsKey = (chat: ChatId) => `schedule-instructions:${chat}`;
 
 /** What one change did to a chat: "Moved to Travel", "Renamed from “Trip”". */
 function changeWords(

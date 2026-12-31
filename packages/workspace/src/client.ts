@@ -340,3 +340,4 @@ export {
 } from "./lib/schedule/unfinished-run";
 export { type Schedule } from "./schemas/schedule";
 export { type TextEdit } from "./schemas/text-edit";
+export { textEdits } from "./lib/text-edits";

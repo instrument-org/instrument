@@ -53,6 +53,23 @@ describe("changedSchedule", () => {
     ]);
   });
 
+  it("rewrites what each run does, and blank leaves it with no instructions", () => {
+    const instructed = changedSchedule(schedule, {
+      instructions: "  Check the flour price.\n",
+      kind: "instruct",
+    });
+    expect(instructed).toEqual({
+      ...schedule,
+      instructions: "Check the flour price.",
+    });
+    expect(
+      changedSchedule(instructed, { instructions: " \n", kind: "instruct" }),
+    ).toEqual(schedule);
+    expect(
+      changedSchedule(null, { instructions: "Check it.", kind: "instruct" }),
+    ).toBeNull();
+  });
+
   it("skips a run the start of daylight saving moves, and none after it", () => {
     const early: Schedule = {
       ...schedule,

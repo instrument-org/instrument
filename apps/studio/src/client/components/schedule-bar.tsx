@@ -1,6 +1,7 @@
 import { awayLine } from "@/shared/computer-away";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { startMessageInPromptAtom } from "@/client/atoms/prompt-value";
+import { scheduleInstructionsModalAtom } from "@/client/atoms/schedule-instructions-modal";
 import { useNow } from "@/client/hooks/use-now";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
@@ -304,6 +305,7 @@ export function ScheduleBar({
   onStop: () => void;
 }) {
   const hasAsk = (useAsks(chatId)?.length ?? 0) > 0;
+  const openInstructions = useSetAtom(scheduleInstructionsModalAtom);
   return (
     <ComposerDock
       first={hasQuestion || hasAsk ? undefined : state}
@@ -336,16 +338,29 @@ export function ScheduleBar({
                 >
                   {shown.title}
                 </div>
-                <div
-                  className={cn(
-                    "truncate text-xs leading-4",
-                    shown.isWarning
-                      ? "text-warning-700 dark:text-warning-300"
-                      : "text-muted-foreground",
-                  )}
-                  title={shown.line}
-                >
-                  {shown.line}
+                <div className="flex min-w-0 text-xs leading-4 text-muted-foreground">
+                  <span
+                    className={cn(
+                      "truncate",
+                      shown.isWarning &&
+                        "text-warning-700 dark:text-warning-300",
+                    )}
+                    title={shown.line}
+                  >
+                    {shown.line}
+                  </span>
+                  <span aria-hidden className="shrink-0 px-1">
+                    ·
+                  </span>
+                  <button
+                    className="shrink-0 hover:text-foreground hover:underline"
+                    onClick={() => {
+                      openInstructions({ chatId });
+                    }}
+                    type="button"
+                  >
+                    Instructions
+                  </button>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

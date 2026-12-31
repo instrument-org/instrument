@@ -14,8 +14,8 @@ describe("settingsHrefOf", () => {
     [{ setting: "no such setting" }, "/settings/general?q=no%20such%20setting"],
     [{ diagnosticLog: true, tab: "General" }, "/settings/general?log=true"],
     [
-      { providerUsage: "claude-account", tab: "Providers" },
-      "/settings/providers?usage=claude-account",
+      { providerUsage: "claude-account-a", tab: "Providers" },
+      "/settings/providers?usage=claude-account-a",
     ],
   ] as const)("%j opens at %s", (request, href) => {
     expect(settingsHrefOf(request)).toBe(href);

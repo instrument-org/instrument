@@ -8,6 +8,7 @@ import { installWindowStubs } from "../../../tests/window-stubs";
 import { ChatGPTAccountCard } from "./chatgpt-account-card";
 import { ClaudeAccountCard } from "./claude-account-card";
 import { GrokAccountCard } from "./grok-account-card";
+import { SettingsAskContext } from "./settings-ask";
 
 const claudeAccount = (id: string, email: string, plan = "Max") => ({
   email,
@@ -132,6 +133,23 @@ describe("plan account cards", () => {
       another: undefined,
       opensIn: "link",
     });
+  });
+
+  it("opens the usage of the account it was asked for, over another's", async () => {
+    const card = (usage: string, n: number) => (
+      <SettingsAskContext.Provider value={{ n, usage }}>
+        <ClaudeAccountCard />
+      </SettingsAskContext.Provider>
+    );
+    const isOpen = (screen: Awaited<ReturnType<typeof renderInBrowser>>) =>
+      screen
+        .getByRole("button", { name: "Usage" })
+        .elements()
+        .map((button) => button.getAttribute("aria-expanded"));
+    const screen = await renderInBrowser(card("claude-account-a", 1));
+    await expect.poll(() => isOpen(screen)).toEqual(["false", "true"]);
+    await screen.rerender(card("claude-account", 2));
+    await expect.poll(() => isOpen(screen)).toEqual(["true", "false"]);
   });
 
   it("keeps ChatGPT's several accounts and Grok's single one as they were", async () => {

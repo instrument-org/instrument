@@ -5,7 +5,7 @@ import { settingsTargetOf } from "./settings-index";
 
 /**
  * What a Settings address asks of the page once, as it
- * arrives: a row to light, the account's usage to open, the diagnostic log
+ * arrives: a row to light, a Claude account's usage to open, the diagnostic log
  * to show, a memory a link named. The page takes them and drops them from
  * its address, so going back to it, or the same ask again, is not a second
  * one of these but a fresh one.
@@ -14,14 +14,14 @@ export const ARRIVING_SEARCH = {
   log: z.literal(true).optional().catch(undefined),
   memory: z.coerce.string().optional().catch(undefined),
   setting: z.coerce.string().optional().catch(undefined),
-  usage: z.literal("claude-account").optional().catch(undefined),
+  usage: z.coerce.string().optional().catch(undefined),
 };
 
 export type ArrivingAsk = {
   log?: true | undefined;
   memory?: string | undefined;
   setting?: string | undefined;
-  usage?: "claude-account" | undefined;
+  usage?: string | undefined;
 };
 
 /**

@@ -42,19 +42,13 @@ export function ClaudeAccountCard() {
   const ask = useSettingsAsk();
   // The account whose usage is open.
   const [usageOf, setUsageOf] = useState<string>();
-  const askedForUsage = ask?.usage === "claude-account";
-  const firstSignedIn = status?.accounts.find(
-    (account) => account.kind === "signed-in",
-  )?.id;
-  // An ask for usage opens the first signed-in account's usage, on mount and
-  // again whenever the ask or that account changes.
-  const askedUsageOf = askedForUsage ? firstSignedIn : undefined;
-  const [answeredAsk, setAnsweredAsk] = useState<string>();
-  if (askedUsageOf !== answeredAsk) {
-    setAnsweredAsk(askedUsageOf);
-    if (askedUsageOf !== undefined) {
-      setUsageOf((open) => open ?? askedUsageOf);
-    }
+  // The usage an ask names opens while its account is signed in, and again at
+  // the next ask.
+  const askedAccount = status?.accounts.find(({ id }) => id === ask?.usage);
+  const [answeredAsk, setAnsweredAsk] = useState<number>();
+  if (ask && askedAccount?.kind === "signed-in" && ask.n !== answeredAsk) {
+    setAnsweredAsk(ask.n);
+    setUsageOf(askedAccount.id);
   }
   if (!status) {
     return null;

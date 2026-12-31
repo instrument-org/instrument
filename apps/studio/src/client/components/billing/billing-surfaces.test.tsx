@@ -1193,6 +1193,47 @@ describe("the chat's billing notice", () => {
     ).toBeDefined();
   });
 
+  it("opens the usage of the account that reached its limit", async () => {
+    const openScreen = vi.fn();
+    const [stopped] = chatgptStop();
+    renderWithProviders(
+      <WindowContext.Provider
+        value={
+          // Only these two are read by the note.
+          { chatId: "chat", openScreen } as unknown as WindowContextValue
+        }
+      >
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={
+            [
+              {
+                ...stopped,
+                metadata: {
+                  ...stopped?.metadata,
+                  aiGatewayModel: {
+                    name: "Claude",
+                    params: {
+                      provider: "claude-account",
+                      providerConfigId: "claude-account-a",
+                    },
+                  },
+                },
+              },
+            ] as unknown as SessionMessage.WithParts[]
+          }
+          modelURI={
+            "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-account-a" as AIGatewayModelURI.Type
+          }
+        />
+      </WindowContext.Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "See usage" }));
+    expect(openScreen).toHaveBeenCalledWith(
+      "/settings/providers?setting=claude-account&usage=claude-account-a",
+    );
+  });
+
   // A chat from another computer names the connection it has there, and its
   // turns here run on this computer's own.
   it("says so where the chat's model is reached through another connection here", async () => {

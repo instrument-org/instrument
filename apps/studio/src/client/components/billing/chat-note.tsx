@@ -500,6 +500,7 @@ export function useChatNote({
             onDismiss={() => {
               setDismissed(key);
             }}
+            providerConfigId={plan.providerConfigId}
             stop={plan.stop}
             usageBack={usageBack}
           />
@@ -819,6 +820,7 @@ function PlanAccountNote({
   now,
   onContinue,
   onDismiss,
+  providerConfigId,
   stop,
   usageBack,
 }: {
@@ -830,6 +832,8 @@ function PlanAccountNote({
   /** Sends the stopped turn again, on `modelURI` when one was just picked. */
   onContinue: (modelURI?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
+  /** The account's connection, whose usage See usage opens. */
+  providerConfigId: string | undefined;
   stop: PlanAccountStop;
   usageBack: boolean;
 }) {
@@ -936,7 +940,7 @@ function PlanAccountNote({
                 openSettings(
                   stop.provider === "claude-account"
                     ? {
-                        providerUsage: "claude-account",
+                        providerUsage: providerConfigId ?? "claude-account",
                         setting: "claude-account",
                         tab: "Providers",
                       }

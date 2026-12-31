@@ -567,7 +567,7 @@ describe("a folder kept as a bookmark", () => {
 
 describe("a page visited before the recent ones", () => {
   it("is found by the words in its title", async () => {
-    answers.set("history.find", [
+    answers.set("history.live.find", [
       {
         at: 1,
         title: "Lantern Festival Tickets",
@@ -587,12 +587,12 @@ describe("a page visited before the recent ones", () => {
           "Start a chat",
         ]
       `);
-    answers.delete("history.find");
+    answers.delete("history.live.find");
   });
 
   it("is found by a title longer than the eight words history takes", async () => {
     const title = "How to Fold a Paper Crane in Ten Easy Steps";
-    answers.set("history.find", ({ words }: { words: string[] }) => {
+    answers.set("history.live.find", ({ words }: { words: string[] }) => {
       if (words.length > 8) {
         throw new Error("Input validation failed");
       }
@@ -609,7 +609,7 @@ describe("a page visited before the recent ones", () => {
     renderWithProviders(<MenuRows words={title.toLowerCase()} />);
 
     expect(await screen.findByRole("button", { name: title })).toBeTruthy();
-    answers.delete("history.find");
+    answers.delete("history.live.find");
   });
 });
 

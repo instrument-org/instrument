@@ -101,15 +101,15 @@ export function useSearchSources({
   const now = useMinuteClock().getTime();
   const { bookmarkPages, recentPages, visited } = useKnownPages({ enabled });
   const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
-  const { data: pagesWithWords = [] } = useQuery({
-    ...rpcClient.history.find.queryOptions({
+  const { data: pagesWithWords = [] } = useQuery(
+    rpcClient.history.live.find.experimental_liveOptions({
       input:
         enabled && typedWords.length > 0
           ? { words: typedWords.slice(0, 8) }
           : skipToken,
+      placeholderData: keepPreviousData,
     }),
-    placeholderData: keepPreviousData,
-  });
+  );
   // Described only while asked for: each file is looked at on the disk.
   const recentFiles = useRecentFiles({ enabled }).files;
   const recentPaths = new Set(recentFiles.map((file) => file.path));

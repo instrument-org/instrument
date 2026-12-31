@@ -772,6 +772,7 @@ export function initBrowserPool(): () => void {
 
   return () => {
     controller.abort();
+    clearTimeout(paneSettle);
     stopPopups();
     stopGuestStates?.();
     stopAskingAfterKeyboard();

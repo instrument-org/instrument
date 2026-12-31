@@ -92,6 +92,8 @@ export function createSaveQueue({
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saveQueued = false;
   let pendingSince = 0;
+  // The last save threw, so what it held is not on disk.
+  let saveFailed = false;
   const queueSave = () => {
     if (saveQueued) {
       return;
@@ -99,7 +101,13 @@ export function createSaveQueue({
     saveQueued = true;
     void enqueue(async () => {
       saveQueued = false;
-      await save();
+      try {
+        await save();
+        saveFailed = false;
+      } catch (error) {
+        saveFailed = true;
+        throw error;
+      }
     });
   };
 
@@ -112,11 +120,15 @@ export function createSaveQueue({
       clearTimeout(saveTimer);
     },
     /**
-     * Runs a scheduled save now; settles once everything queued is done,
-     * including the saves those saves schedule (a conflict merged in, text
-     * typed while one was in flight), for a few rounds at most.
+     * Runs a scheduled save now, or tries again, once, a save that failed;
+     * settles once everything queued is done, including the saves those saves
+     * schedule (a conflict merged in, text typed while one was in flight),
+     * for a few rounds at most.
      */
     flush: async () => {
+      if (saveFailed && !saveWaiting()) {
+        queueSave();
+      }
       for (let round = 0; round < FLUSH_ROUNDS; round++) {
         if (saveTimer !== undefined) {
           clearTimeout(saveTimer);

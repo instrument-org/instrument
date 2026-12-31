@@ -45,6 +45,22 @@ it("saves what a save scheduled before a flush settles", async () => {
   expect(await saves.idle()).toBe(true);
 });
 
+it("tries a failed save once more when its editor closes", async () => {
+  const save = vi
+    .fn(() => Promise.resolve())
+    .mockRejectedValueOnce(new Error("the disk is away"));
+  const saves = createSaveQueue({ label: "test", onStatus: vi.fn(), save });
+  saves.schedule();
+  await vi.runAllTimersAsync();
+  expect(save).toHaveBeenCalledOnce();
+
+  await saves.flush();
+  expect(save).toHaveBeenCalledTimes(2);
+  // That one landed, so a later flush has nothing to write.
+  await saves.flush();
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
 it("runs a disk queue's tasks in order and goes on past one that throws", async () => {
   const ran: string[] = [];
   const onError = vi.fn();

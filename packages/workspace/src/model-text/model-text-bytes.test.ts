@@ -83,6 +83,7 @@ import * as stoppedToolCall from "./notes/stopped-tool-call-model-text";
 import * as systemNote from "./notes/system-note";
 import * as tabSound from "./notes/tab-sound-model-text";
 import * as taskEvent from "./notes/task-event-model-text";
+import { stoppedPressModelNote } from "./notes/stopped-press-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as runCheckInstructions from "./request/run-check-instructions";
@@ -821,6 +822,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         created: ["pdf"],
         updated: ["slides"],
       }),
+      stoppedPress: stoppedPressModelNote("Send now", [
+        {
+          fence: 0,
+          messageId: StoreId.MessageSchema.parse(
+            "msg_01M0000000000000000000000R",
+          ),
+          partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
+        },
+      ]),
       scheduleStopped: undoneChanges.scheduleStoppedModelNote({
         by: "person",
         changes: [

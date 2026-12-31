@@ -58,6 +58,8 @@ import { isToolPart } from "../../lib/is-tool-part";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { maxStepsModelNote } from "../../model-text/notes/max-steps-model-text";
 import { messageActionModelNote } from "../../model-text/notes/message-action-model-text";
+import { stoppedPressModelNote } from "../../model-text/notes/stopped-press-model-text";
+import { stoppedPresses } from "../../lib/stopped-presses";
 import { guideStepModelNote } from "../../model-text/notes/guide-step-model-text";
 import { pickedFilesModelLine } from "../../model-text/notes/picked-files-model-text";
 import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-text";
@@ -690,6 +692,7 @@ export namespace SessionMessage {
         },
       ),
     );
+    const pressesStopped = stoppedPresses(messages);
     let lastUserAt = Number.NEGATIVE_INFINITY;
     return messages.map((message) => {
       const maxStepsPart = message.parts.find(
@@ -860,6 +863,14 @@ export namespace SessionMessage {
             workspaceRoot,
           });
           inject(said?.text, said?.part);
+        }
+
+        const stoppedPress = pressesStopped.get(message.id);
+        if (stoppedPress) {
+          inject(
+            stoppedPressModelNote(stoppedPress.action, stoppedPress.cards),
+            stoppedPress.part,
+          );
         }
 
         inject(pendingMaxStepsNote?.text, pendingMaxStepsNote?.part);

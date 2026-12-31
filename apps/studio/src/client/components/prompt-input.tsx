@@ -893,11 +893,13 @@ export const PromptInput = ({
       </ReplyNote>
     );
   // The chat's note over the box, unless the model has a problem to fix
-  // first: the model's note says that, and only a chat note that the next
-  // turn can't run shows beside it.
+  // first: the model's note says that, and only one that Instrument's account
+  // stops the next turn shows beside it. A subscription's usage limit waits
+  // for its account to be on and signed in.
   const isModelProblem = modelNotice?.tone === "problem";
   const chatNote =
-    note && (note.rank === "stop" || !isModelProblem)
+    note &&
+    (!isModelProblem || (note.rank === "stop" && note.isAboutInstrument))
       ? note.render({
           nudge: noticeNudge,
           openModelPicker: (then) => {

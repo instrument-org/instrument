@@ -13,6 +13,7 @@ import { syncedLine } from "../synced-store/synced-record";
 import { workspaceLayout } from "../workspace-layout";
 import { findProjectFoldersWith } from "./moved-project-folders";
 import {
+  markProjectFoldersAdopted,
   projectFoldersFileIn,
   readProjectFolders,
 } from "./project-folders-file";
@@ -67,6 +68,27 @@ async function garden() {
   return id;
 }
 
+/** Another computer's record of a project, its `seq`th, written `when` and arriving now. */
+async function arrives(when: Date, id: string, value: object, seq = 0) {
+  const theirs = path.join(
+    workspaceLayout(at("workspace")).devicesDir,
+    DEVICE_B,
+  );
+  fs.mkdirSync(theirs, { recursive: true });
+  fs.appendFileSync(
+    path.join(theirs, "projects.jsonl"),
+    syncedLine({
+      at: when,
+      device: DEVICE_B,
+      key: id,
+      seq,
+      t: "set",
+      value,
+    }),
+  );
+  await (await projectsStore()).caughtUp();
+}
+
 async function foldersNow(id: string) {
   const project = (await listProjects()).find((each) => each.id === id);
   return [
@@ -111,6 +133,49 @@ it("moves a workspace folder's home with it, which every computer finds it by", 
   );
 });
 
+it("follows the folder of a project another computer made", async () => {
+  markProjectFoldersAdopted(at("machine"));
+  fs.mkdirSync(at("workspace", "Projects", "Trips"), { recursive: true });
+  await arrives(new Date(), "prj_theirs", {
+    created: new Date().toISOString(),
+    home: "Projects/Trips",
+    madeFolder: true,
+    name: "Trips",
+  });
+  expect(await foldersNow("prj_theirs")).toEqual([
+    at("workspace", "Projects", "Trips"),
+  ]);
+
+  fs.renameSync(
+    at("workspace", "Projects", "Trips"),
+    at("workspace", "Projects", "Travel"),
+  );
+  expect(await foldersNow("prj_theirs")).toEqual([
+    at("workspace", "Projects", "Travel"),
+  ]);
+});
+
+it("leaves a project another computer made without its old folder, once that computer points it at one outside the workspace", async () => {
+  markProjectFoldersAdopted(at("machine"));
+  fs.mkdirSync(at("workspace", "Projects", "Trips"), { recursive: true });
+  const record = { created: new Date().toISOString(), name: "Trips" };
+  await arrives(new Date(Date.now() - 60_000), "prj_theirs", {
+    ...record,
+    home: "Projects/Trips",
+  });
+  expect(await foldersNow("prj_theirs")).toEqual([
+    at("workspace", "Projects", "Trips"),
+  ]);
+
+  await arrives(
+    new Date(),
+    "prj_theirs",
+    { ...record, hints: { folderName: "Trips" } },
+    1,
+  );
+  expect(await foldersNow("prj_theirs")).toEqual([undefined]);
+});
+
 it("keeps the name another computer gave a project, whose folder's rename arrived here before the record of it", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => {
@@ -130,20 +195,11 @@ it("keeps the name another computer gave a project, whose folder's rename arrive
   );
   expect(await foldersNow(id)).toEqual([at("workspace", "Projects", "Travel")]);
 
-  const { devicesDir } = workspaceLayout(at("workspace"));
-  fs.mkdirSync(path.join(devicesDir, DEVICE_B), { recursive: true });
-  fs.writeFileSync(
-    path.join(devicesDir, DEVICE_B, "projects.jsonl"),
-    syncedLine({
-      at: renamedAt,
-      device: DEVICE_B,
-      key: id,
-      seq: 0,
-      t: "set",
-      value: { ...record, home: "Projects/Travel", name: "Travel" },
-    }),
-  );
-  await store.caughtUp();
+  await arrives(renamedAt, id, {
+    ...record,
+    home: "Projects/Travel",
+    name: "Travel",
+  });
   expect(projectRecords(store).get(id)).toMatchObject({
     home: "Projects/Travel",
     name: "Travel",

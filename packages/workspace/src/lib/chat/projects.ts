@@ -27,6 +27,7 @@ import { workspacePlaces } from "../workspace-places";
 import { tellApp } from "../agent-news";
 import { report } from "../reporter";
 import {
+  findsMovedFolders,
   isFolderUnanswered,
   movedProjectFolders,
 } from "./moved-project-folders";
@@ -38,6 +39,7 @@ import {
   toTheSecond,
 } from "./project-file";
 import {
+  listProjectHomes,
   readProjectFolders,
   rewriteProjectFolderPaths,
   setProjectFolders,
@@ -1211,6 +1213,9 @@ let followingMoved: Promise<void> | undefined;
 async function followMovedFolders(): Promise<void> {
   followingMoved ??= (async () => {
     try {
+      if (findsMovedFolders()) {
+        await listOtherComputersHomes();
+      }
       const moved = await movedProjectFolders(followMoves);
       if (moved.size > 0) {
         await followMoves(moved);
@@ -1222,6 +1227,20 @@ async function followMovedFolders(): Promise<void> {
     }
   })();
   await followingMoved;
+}
+
+/** Lists here the folder in the workspace of each project that has one, where this computer has no folder listed for it (`listProjectHomes`). */
+async function listOtherComputersHomes(): Promise<void> {
+  const { rootDir } = workspacePlaces();
+  const homes = new Map(
+    [...projectRecords(await projectsStore())].flatMap(
+      ([id, { home, name }]) =>
+        home === undefined || name === undefined
+          ? []
+          : [[id, path.join(rootDir, ...home.split("/"))] as const],
+    ),
+  );
+  await listProjectHomes(homes);
 }
 
 /** Moves the projects' folders to where they were found, by their old paths. */

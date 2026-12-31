@@ -8,6 +8,7 @@ import { sleep } from "radashi";
 import { z } from "zod";
 
 import { type BrowserEntry } from "./entry";
+import { guests } from "./guest-registry";
 import { log } from "./log";
 import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -19,7 +20,7 @@ const MAX_MESSAGE_CHARS = 4000;
  * The dialogs pages are waiting on, each with the reply its page is waiting
  * for, in the order they were asked. A dialog is answered once: by the
  * person in the tab, by the agent at work in it (`Page.handleJavaScriptDialog`),
- * or with Cancel when its guest goes.
+ * or with Cancel when its guest goes or is closing.
  */
 export function createPageDialogs(onChange: () => void) {
   const pending = new Map<
@@ -64,6 +65,14 @@ export function createPageDialogs(onChange: () => void) {
     dropGuest(guestId: number) {
       for (const [id, waiting] of pending) {
         if (waiting.guestId === guestId) {
+          this.answer(id, { accept: false });
+        }
+      }
+    },
+    /** Cancels what guest `guestId` is waiting on, all but its question on leaving for a close, which a second close answers. */
+    cancelForClose(guestId: number) {
+      for (const [id, { dialog, guestId: asking }] of pending) {
+        if (asking === guestId && dialog.closing === undefined) {
           this.answer(id, { accept: false });
         }
       }
@@ -404,7 +413,10 @@ const closingChecks = new Set<number>();
 /** The looks under way at whether a page would ask to leave (`wouldPageAskToLeave`), by guest. */
 const leaveLooks = new Map<number, Promise<boolean>>();
 
-/** How long a page's `beforeunload` may take to answer a close before the close goes ahead. */
+/** Guests being read for a close (`closingPageMayAskToLeave`), whose dialogs are canceled as they are asked. */
+const closingReads = new Set<number>();
+
+/** How long a page may take over each step of a close, its reading and its `beforeunload`, before the close goes ahead. */
 const CLOSE_CHECK_MS = 3000;
 
 /**
@@ -412,10 +424,16 @@ const CLOSE_CHECK_MS = 3000;
  * a `beforeunload` handler on its window, in a page someone has used
  * (`navigator.userActivation.hasBeenActive`), since Chromium asks for no
  * other. Read through the guest's debugger, which the page cannot see. A
- * page that cannot be read asks nothing.
+ * page that cannot be read asks nothing, nor does one on its way to another
+ * that has not answered (a slow site, one asking to sign in), since Chromium
+ * holds the debugger's commands until the answer.
  */
-export async function pageMayAskToLeave(guest: WebContents): Promise<boolean> {
-  if (guest.isDestroyed() || !guest.debugger.isAttached()) {
+async function pageMayAskToLeave(guest: WebContents): Promise<boolean> {
+  if (
+    guest.isDestroyed() ||
+    !guest.debugger.isAttached() ||
+    guest.isWaitingForResponse()
+  ) {
     return false;
   }
   try {
@@ -445,6 +463,41 @@ export async function pageMayAskToLeave(guest: WebContents): Promise<boolean> {
   } catch (error) {
     log.info(`reading whether a page asks to leave failed: ${String(error)}`);
     return false;
+  }
+}
+
+/**
+ * `pageMayAskToLeave` for a close the person asked for. A page waiting on a
+ * dialog of its own runs nothing until that is answered, so its dialogs are
+ * canceled, the ones it goes on to ask too, as Chrome does for a tab it
+ * closes. A page whose next address has not answered can't be read, and may
+ * have been typed in since it set off, so one a person has used is taken to
+ * ask, and its `beforeunload` says whether it does. Running that drops the
+ * load, as it does in Chrome. A page that does not answer in time asks
+ * nothing.
+ */
+export async function closingPageMayAskToLeave(
+  guest: WebContents,
+  dialogs: PageDialogs,
+): Promise<boolean> {
+  const guestId = guest.id;
+  if (!guest.isDestroyed() && guest.isWaitingForResponse()) {
+    dialogs.cancelForClose(guestId);
+    return guests.get(guestId)?.usedByPerson === true;
+  }
+  closingReads.add(guestId);
+  dialogs.cancelForClose(guestId);
+  try {
+    const mayAsk = await Promise.race([
+      pageMayAskToLeave(guest),
+      sleep(CLOSE_CHECK_MS).then(() => null),
+    ]);
+    if (mayAsk === null) {
+      log.info(`a page did not answer a close guest=${guestId}`);
+    }
+    return mayAsk ?? false;
+  } finally {
+    closingReads.delete(guestId);
   }
 }
 
@@ -720,6 +773,9 @@ function ask({
   onAsked?: (id: string) => void;
   personUsedAt: number | undefined;
 }): Promise<PageDialogAnswer> {
+  if (closingReads.has(guest.id)) {
+    return Promise.resolve({ accept: false });
+  }
   const byPerson =
     personUsedAt !== undefined && Date.now() - personUsedAt < PERSON_ASKED_MS;
   const toAgent = !byPerson && isAgentAtWorkIn(entry.targetId);

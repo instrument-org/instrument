@@ -34,7 +34,7 @@ import {
   type PopupPlace,
   SESSION_STORAGE_READ_MS,
 } from "./manager";
-import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
+import { askBeforeClosingPage, closingPageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
 import {
   notePageOpening,
@@ -105,7 +105,7 @@ vi.mock("./page-dialogs", () => ({
   isDebuggerDialogEvent: () => false,
   noteAgentLeaving: vi.fn(),
   pageDialogs: {},
-  pageMayAskToLeave: vi.fn(() => Promise.resolve(false)),
+  closingPageMayAskToLeave: vi.fn(() => Promise.resolve(false)),
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
@@ -1931,7 +1931,7 @@ describe("getBrowserViewManager", () => {
         .createTarget(outOfSight, partition, { webContentsId: 1302 })
         .catch(() => undefined);
       attachGuest(hidden, outOfSight, 13002);
-      vi.mocked(pageMayAskToLeave).mockResolvedValue(true);
+      vi.mocked(closingPageMayAskToLeave).mockResolvedValue(true);
       vi.mocked(askBeforeClosingPage).mockClear();
 
       try {
@@ -1944,7 +1944,7 @@ describe("getBrowserViewManager", () => {
             .mock.calls.map(([, entry]) => entry.targetId),
         ).toEqual([onScreen]);
       } finally {
-        vi.mocked(pageMayAskToLeave).mockResolvedValue(false);
+        vi.mocked(closingPageMayAskToLeave).mockResolvedValue(false);
         hidden.emit("destroyed");
       }
     });
@@ -2863,7 +2863,7 @@ describe("getBrowserViewManager", () => {
         attachGuest(host, id, 12211);
         const seen = async () => ({
           askedBeforeClosing: vi
-            .mocked(pageMayAskToLeave)
+            .mocked(closingPageMayAskToLeave)
             .mock.calls.some(([guest]) => guest.id === 12211),
           elsewhere: manager
             .getTargetsElsewhere(1222)
@@ -2875,7 +2875,7 @@ describe("getBrowserViewManager", () => {
           spare: spareOf(1221) === id,
         });
 
-        vi.mocked(pageMayAskToLeave).mockClear();
+        vi.mocked(closingPageMayAskToLeave).mockClear();
         await manager.askBeforeClosingPages({ hostId: 1221 });
         manager.handOffGuestsOf(1221, 1222, []);
         // Handing the window's pages on left the spare where it was.
@@ -2894,7 +2894,7 @@ describe("getBrowserViewManager", () => {
         await manager.browser.createTarget(id, partition, {
           webContentsId: 1221,
         });
-        vi.mocked(pageMayAskToLeave).mockClear();
+        vi.mocked(closingPageMayAskToLeave).mockClear();
         await manager.askBeforeClosingPages({ hostId: 1221 });
         expect(await seen()).toMatchInlineSnapshot(`
           {

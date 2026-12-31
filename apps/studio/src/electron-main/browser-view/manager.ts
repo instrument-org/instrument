@@ -212,10 +212,10 @@ import {
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
+  closingPageMayAskToLeave,
   guardPageLeaving,
   isDebuggerDialogEvent,
   pageDialogs,
-  pageMayAskToLeave,
   servePageDialogs,
   takePageDialogs,
   wouldPageAskToLeave,
@@ -3886,7 +3886,7 @@ function createBrowserViewManager(): BrowserViewManager {
           // as one that does not ask would.
           return !guest || guest.isDestroyed() || isOnHiddenHost(entry)
             ? Promise.resolve(false)
-            : pageMayAskToLeave(guest);
+            : closingPageMayAskToLeave(guest, pageDialogs);
         }),
       );
       for (const [index, entry] of asked.entries()) {

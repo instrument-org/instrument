@@ -31,6 +31,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
 
+import { publisher } from "@/electron-main/rpc/publisher";
 import {
   PAGE_PLAYER_CHANNEL,
   PAGE_PLAYER_CONTROL_CHANNEL,
@@ -54,7 +55,7 @@ const open: EventEmitter[] = [];
 /** A tab's page out of sight and heard, with one frame from another site. */
 function guest() {
   const targetId: BrowserTargetId = browserTargetOf(StoreId.newTabId());
-  const state = { muted: false };
+  const state = { crashed: false, muted: false };
   const frames = [1, 2].map((frameTreeNodeId) => ({
     frameTreeNodeId,
     send: vi.fn(),
@@ -66,7 +67,17 @@ function guest() {
     id: nextId++,
     isAudioMuted: () => state.muted,
     isDestroyed: () => false,
-    mainFrame: { framesInSubtree: frames },
+    mainFrame: {
+      get framesInSubtree() {
+        if (state.crashed) {
+          throw new Error(
+            "Render frame was disposed before WebFrameMain could be accessed",
+          );
+        }
+        return frames;
+      },
+      isDestroyed: () => state.crashed,
+    },
   });
   open.push(contents);
   // Cast: only the members above are read.
@@ -190,6 +201,31 @@ describe("what plays out of sight", () => {
       "pause",
     );
     expect(frames[0]?.send).not.toHaveBeenCalled();
+  });
+
+  it("goes when the page removes the frame that plays", () => {
+    const { contents, frames, says } = guest();
+    says("Embedded", true, 2);
+    vi.mocked(publisher.publish).mockClear();
+    frames.pop();
+    contents.emit("audio-state-changed", { audible: false });
+    expect(readNowPlaying()).toBeNull();
+    expect(publisher.publish).toHaveBeenCalledWith(
+      "browser.now-playing-changed",
+      null,
+    );
+  });
+
+  it("goes when the page crashes, leaving another page's card", () => {
+    const crashed = guest();
+    crashed.says("Slow Weather");
+    const other = guest();
+    other.says("Night Drive");
+    crashed.state.crashed = true;
+    expect(readNowPlaying()?.title).toBe("Night Drive");
+    crashed.contents.emit("audio-state-changed", { audible: false });
+    other.show(true);
+    expect(readNowPlaying()).toBeNull();
   });
 
   it("goes when the page loads another document", () => {

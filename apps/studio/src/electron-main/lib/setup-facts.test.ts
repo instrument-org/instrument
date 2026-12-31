@@ -233,7 +233,7 @@ describe("setup's facts", () => {
         atWork: { chats: [], pages: [] },
         // Setup reads the configs, which this test stands in for.
         connections: {} as never,
-        schedules: { any: false, underWay: [] },
+        schedules: { any: false, here: false, underWay: [] },
       });
       await vi.advanceTimersByTimeAsync(0);
       expect(state.settled).toBe(true);

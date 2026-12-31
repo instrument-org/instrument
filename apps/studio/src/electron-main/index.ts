@@ -20,7 +20,15 @@ import {
   isSetupSettled,
   readSetupState,
   setupStateKnown,
+  setupStillAsks,
 } from "@/electron-main/lib/setup-state";
+import {
+  holdPageForSetup,
+  startPageAfterSetup,
+} from "@/electron-main/lib/page-after-setup";
+import { gettingStartedInPlace } from "@/electron-main/getting-started/make-getting-started";
+import { keepHostedPage } from "@/electron-main/lib/hosted-page";
+import { startFirstStepOf } from "@/electron-main/browser-view/page-guides";
 import { startIdleRestart } from "@/electron-main/lib/idle-restart";
 import {
   keepsRunning,
@@ -88,7 +96,12 @@ import {
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway/electron";
-import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  APP_FLAVOR,
+  APP_PROTOCOL,
+  outsideLinkOf,
+} from "@instrument-org/shared";
 import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/programs";
 import {
   BrowserWindow,
@@ -699,6 +712,17 @@ async function bootstrapPrimaryInstance() {
   // system's own file manager shows.
   void adoptSystemSidebarOnce();
 
+  // The shared page this computer's download was started on, for someone new.
+  startPageAfterSetup(({ body, id, token }) => {
+    void gettingStartedInPlace().then(() =>
+      openLink(`${APP_PROTOCOL}://page/${id}/${token}`, {
+        fetchPage: () => Promise.resolve({ body }),
+        // Not a link anyone just sent.
+        gate: () => true,
+      }),
+    );
+  });
+
   void startAuthCallbackServer();
 
   // A crash from the last session goes out now when the person chose to send
@@ -760,13 +784,55 @@ function focusForegroundWindow() {
  * forward only for one that opens something or says why it cannot
  * (`outside-links.ts`), once however many files it names, and the one with
  * a tab already showing what it names brings that tab up. A bare
- * `instrument://` asks for the app alone and only brings it forward.
+ * `instrument://` asks for the app alone and only brings it forward. A
+ * hosted page arriving while someone new is in setup is held for its end
+ * (`page-after-setup.ts`).
  */
 function handleDeepLink(url: string) {
-  void openOutsideLink(url, {
+  const link = outsideLinkOf(url);
+  // While the launch is booting, setup's record is not to be read yet, and
+  // a computer with no workspace is one still in setup.
+  const mayBeInSetup =
+    launch.stage === "open"
+      ? setupStillAsks()
+      : getWorkspaceRun().kind === "unplaced";
+  if (link?.kind !== "page" || !mayBeInSetup) {
+    void openLink(url);
+    return;
+  }
+  void (async () => {
+    // Setup's state is known once the launch has put its windows up.
+    await app.whenReady();
+    await opened;
+    if (await holdPageForSetup(link)) {
+      launch.comeForward();
+    } else {
+      await openLink(url);
+    }
+  })().catch(captureServerException);
+}
+
+function openLink(
+  url: string,
+  {
+    fetchPage,
+    gate,
+  }: Pick<Parameters<typeof openOutsideLink>[1], "gate"> & {
+    fetchPage?: () => Promise<{ body: Uint8Array }>;
+  } = {},
+) {
+  return openOutsideLink(url, {
     ask: openFromOutside,
     // The link that launched the app comes before the workspace has started.
     checks: {
+      ...(fetchPage && { fetchPage }),
+      // The button behind the link says it starts the guide, so a guide's
+      // first step is written into a chat beside it.
+      keepPage: async (...page) => {
+        const file = await keepHostedPage(...page);
+        startFirstStepOf(file);
+        return file;
+      },
       projects: async () => {
         await whenWorkspaceActorStarted();
         return hostClient().internal.chats.listProjects();
@@ -774,6 +840,7 @@ function handleDeepLink(url: string) {
     },
     comeForward: launch.comeForward,
     failed: captureServerException,
+    ...(gate && { gate }),
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through
       // before the module has finished evaluating.

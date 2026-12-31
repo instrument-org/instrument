@@ -1817,3 +1817,72 @@ describe("a service that takes a key as well as a sign-in", () => {
     expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
   });
 });
+
+describe("the settings of a PC", () => {
+  function render(app?: object) {
+    const { onToApps, wrap } = setUp(app === undefined ? [] : [app]);
+    served.catalog = [
+      {
+        authMethods: [],
+        category: "tasks",
+        description: "",
+        domain: "example.com",
+        examples: [],
+        interfaces: [
+          {
+            format: "computer-settings",
+            name: "Windows Settings",
+            platform: "win32",
+          },
+        ],
+        name: "Windows Settings",
+        offers: {
+          kinds: [
+            { icon: "moon", line: "Dark mode", name: "Appearance" },
+            { icon: "not-drawn-yet", line: "Pointer speed", name: "Mouse" },
+          ],
+          title: "Settings you can ask for",
+        },
+        signInKind: "none",
+        slug: "windows-settings",
+        tagline: "",
+        tier: "listed",
+      },
+    ];
+    renderWithProviders(
+      wrap(
+        <AppFront
+          onToApps={onToApps}
+          reportsScreen={false}
+          slug="windows-settings"
+        />,
+      ),
+    );
+  }
+
+  it("list what can be asked for, even with an icon this build lacks", async () => {
+    render();
+    expect(await screen.findByText("Settings you can ask for")).toBeTruthy();
+    expect(screen.getByText("Pointer speed")).toBeTruthy();
+  });
+
+  it("speak of no macOS permission when they fail to connect", async () => {
+    render({
+      authKind: "none",
+      bundled: true,
+      connection: { error: "It ended.", status: "failed", updatedAt: 1 },
+      endpoint: "windows-settings",
+      hasCredential: false,
+      keys: [],
+      name: "Windows Settings",
+      neverConnected: true,
+      service: "windows-settings",
+      slug: "windows-settings",
+      status: "failed",
+      type: "mcp-local",
+    });
+    expect(
+      await screen.findByText("Windows Settings didn’t connect"),
+    ).toBeTruthy();
+  });
+});

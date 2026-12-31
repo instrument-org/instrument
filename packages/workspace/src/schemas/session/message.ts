@@ -27,6 +27,7 @@ import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
+import { openedByAppModelNote } from "../../model-text/notes/opened-by-app-model-text";
 import { startedFromChatModelNote } from "../../model-text/notes/started-from-chat-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
 import { videoEventModelNote } from "../../model-text/notes/video-event-model-text";
@@ -169,6 +170,8 @@ export namespace SessionMessage {
       classification: ClassificationSchema,
       kind: z.literal("unknown"),
       message: z.string(),
+      /** The turn never started: the chat has no model, or its model or the connection it is on isn't there. */
+      noModel: z.literal(true).optional(),
     }),
     z.object({
       /** The error's `cause` chain, as `describeErrorCause` says it. */
@@ -766,7 +769,8 @@ export namespace SessionMessage {
         const isFromPerson = !message.parts.some(
           (part) =>
             part.type === "data-fromChat" ||
-            part.type === "data-startedFromChat",
+            part.type === "data-startedFromChat" ||
+            part.type === "data-openedByApp",
         );
         // Skill mentions are stored in their `[$name](skill:name)` wire form so
         // the transcript can render them as chips; the model should read them as
@@ -1080,6 +1084,7 @@ const USER_TURN_NOTES = [
     scheduledRunModelNote(data, metadata.createdAt),
   ),
   noted("startedFromChat", ({ data }) => startedFromChatModelNote(data)),
+  noted("openedByApp", openedByAppModelNote),
   noted("appEvent", ({ data }, _context, parts) =>
     appEventModelNote(data, {
       inRun: parts.some((part) => part.type === "data-scheduledRun"),
@@ -1107,6 +1112,7 @@ const USER_TURN_NOTES = [
   noted("project", stated),
   noted("projects", stated),
   noted("folderSkills", stated),
+  noted("schedule", stated),
   memoryNote,
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),
   noted("modelChange", ({ data }) => modelChangeModelNote(data)),

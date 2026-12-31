@@ -1,3 +1,4 @@
+import { APP_PROTOCOL } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   fetchHostedPage,
   hostedPageOf,
+  opensItsOwnPage,
   hostedPageStem,
   hostedPageUrl,
   keepHostedPage,
+  withGuideAddress,
 } from "./hosted-page";
 
 // A hosted page is fetched from its own host and no other, and kept in the
@@ -39,6 +42,45 @@ function host(answers: Answers) {
 
 const page = () =>
   new Response(PAGE, { headers: { "content-type": "text/html" }, status: 200 });
+
+describe("opensItsOwnPage", () => {
+  const link = `${APP_PROTOCOL}://page/k7f2m4qx5tab/utnqurf734voi3sb`;
+
+  it.each([
+    [
+      "the page it was followed on",
+      "https://k7f2m4qx5tab.instrument.page/utnqurf734voi3sb/",
+      true,
+    ],
+    [
+      "that page under its older address",
+      "https://a-guide-k7f2m4qx5tab.instrument.page/",
+      true,
+    ],
+    ["another shared page", "https://a2b3c4d5e6f7.instrument.page/", false],
+    [
+      "a page on a site named like it",
+      "https://k7f2m4qx5tab.instrument.page.example.com/",
+      false,
+    ],
+    [
+      "the same page without https",
+      "http://k7f2m4qx5tab.instrument.page/",
+      false,
+    ],
+  ])("answers for a link to %s", (_, followedOn, itsOwn) => {
+    expect(opensItsOwnPage(link, followedOn)).toBe(itsOwn);
+  });
+
+  it("answers no for a link to something else in the app", () => {
+    expect(
+      opensItsOwnPage(
+        `${APP_PROTOCOL}://file/k7f2m4qx5tab/notes.md`,
+        "https://k7f2m4qx5tab.instrument.page/",
+      ),
+    ).toBe(false);
+  });
+});
 
 describe("hostedPageOf", () => {
   const ADDRESS = "https://abcdefghijkl.instrument.page/abcdefghijklmnop/";
@@ -203,6 +245,20 @@ describe("fetchHostedPage", () => {
     expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "could not be reached: getaddrinfo ENOTFOUND",
     });
+  });
+});
+
+describe("withGuideAddress", () => {
+  const at = "https://k7f2m4qx5tab.instrument.page/abcdefghijklmnop/";
+  const written = (html: string) =>
+    new TextDecoder().decode(withGuideAddress(Buffer.from(html), at));
+
+  it("writes a guide's address at its end, and leaves any other page as it is", () => {
+    const guide = `<script type="application/json" id="instrument-page">{"kind":"guide","id":"a"}</script>`;
+    expect(written(guide)).toBe(
+      `${guide}\n<meta name="instrument-page-address" content="${at}">\n`,
+    );
+    expect(written("<title>Notes</title>")).toBe("<title>Notes</title>");
   });
 });
 

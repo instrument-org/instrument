@@ -186,6 +186,7 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
     "skills folders outside the Instrument folder, which are asked about again where one moved",
   storedPathMoves: "the move itself, until each store has followed it",
   state: "what was typed and picked, and pages of the app",
+  stayAwake: "a process id and a time",
   upgradeLeftovers: "what a 1.x upgrade set aside",
   videoJobs:
     "videos being made, one saved in the chat's work folder where its place is gone",

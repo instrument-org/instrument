@@ -2,6 +2,7 @@ import { dedent } from "radashi";
 
 import {
   AGENT_CHART_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
@@ -15,6 +16,7 @@ import {
   type ReplyBlockName,
   type ReplyBlockSetting,
 } from "../lib/reply-blocks";
+import { TOOL_NAMES } from "../tools/name";
 import { CHATS_COMMAND } from "./commands/chats-command";
 
 /**
@@ -159,6 +161,16 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
       |---|---|---|---|
       | Ridge 14 | $1,299 | 1.3 kg | 14 h |
       | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
+    `,
+  },
+  [AGENT_DECIDE_LANGUAGE]: {
+    lead: `When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`${AGENT_DECIDE_LANGUAGE} fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`${TOOL_NAMES.choose}\`), steps they do themselves, or things they only asked to see.`,
+    example: dedent`
+      title: Old project folders to archive
+      button: Archive these folders
+      - [x] **Kitchen remodel**: finished in March, 2.1 GB
+      - [x] **Band website**: offline since 2023
+      - [ ] **Tax scans**: opened last week
     `,
   },
   [AGENT_CHART_LANGUAGE]: {

@@ -1,10 +1,9 @@
-import { APP_NAME } from "@instrument-org/shared";
-
 import { displayLocale } from "./display-locale";
 import {
   LATE_RUN_MS,
   nextRunTimes,
   type Schedule,
+  scheduleWords,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 
@@ -51,7 +50,7 @@ export function comingRuns(
 
 /**
  * Whether a chat's schedule has a run still to come, paused or not. One with
- * none shows as no schedule at all: no clock, no waiting bubble, no row.
+ * none shows as no schedule at all: no clock, no bar, no row.
  */
 export function hasRunLeft(
   schedule: Schedule | undefined,
@@ -61,9 +60,9 @@ export function hasRunLeft(
 }
 
 /**
- * The line over the chat's waiting bubble: when the next run sends, "Last
- * one" when no run comes after it, the computer it runs on when that is
- * another one, or "Paused".
+ * What a schedule does next: when its next run starts, "Last one" when no run
+ * comes after it, the computer it runs on when that is another one, or
+ * "Paused".
  */
 export function waitingCaption({
   computer,
@@ -95,24 +94,73 @@ export function missedAtWords(at: number, now: number): string {
     : runTimeWords(at, now, displayLocale, { inSentence: true });
 }
 
+/** When the run under way started, in a line of its own: "Started at 8:00 AM". */
+export function startedLine(at: number, now: number): string {
+  return `Started ${missedAtWords(at, now)}`;
+}
+
 /**
- * The line in a chat whose runs were missed while the app was closed: the one
- * run time, or the first and the last of several, by the clock where they
- * share a day.
+ * What the menu calls skipping the next run: by its day ("Skip Tomorrow"), or
+ * by its time too where another run comes that day.
  */
-export function missedCaption(
+export function skipLabel({
+  after,
+  next,
+  now,
+}: {
+  /** The run time after the next one, where there is one. */
+  after: number | undefined;
+  next: number;
+  now: number;
+}): string {
+  return after !== undefined && midnight(after) === midnight(next)
+    ? `Skip ${runTimeWords(next, now, displayLocale)}`
+    : `Skip ${dayWords(next, now, displayLocale)}`;
+}
+
+/**
+ * The run times missed, in a sentence: the one, or the first and the last of
+ * several, by the clock where they share a day.
+ */
+function missedTimesWords(
   { first, last }: { first: number; last: number },
   now: number,
 ): string {
   const day = (at: number) =>
     dayWords(at, now, displayLocale, { inSentence: true });
-  const when =
-    first === last
-      ? runTimeWords(first, now, displayLocale, { inSentence: true })
-      : midnight(first) === midnight(last)
-        ? `${day(first)} from ${clockTime(first, displayLocale)} to ${clockTime(last, displayLocale)}`
-        : `${day(first)} to ${day(last)}`;
-  return `Didn’t run ${when}. ${APP_NAME} was closed.`;
+  return first === last
+    ? runTimeWords(first, now, displayLocale, { inSentence: true })
+    : midnight(first) === midnight(last)
+      ? `${day(first)} from ${clockTime(first, displayLocale)} to ${clockTime(last, displayLocale)}`
+      : `${day(first)} to ${day(last)}`;
+}
+
+/** What a chat says of the runs missed while the app was closed. */
+export function missedTitle(
+  missed: { first: number; last: number },
+  now: number,
+): string {
+  return `Didn’t run ${missedTimesWords(missed, now)}`;
+}
+
+/** What a chat says of a run that stopped before it finished: "partway" where it had answered or used a tool. */
+export function stoppedTitle(
+  { last, partway }: { last: number; partway?: boolean },
+  now: number,
+): string {
+  return `Stopped ${partway ? "partway " : ""}${runTimeWords(last, now, displayLocale, { inSentence: true })}`;
+}
+
+/** What a chat says of the runs another computer missed, by how many. */
+export function missedElsewhereCaption(
+  computer: string,
+  missed: number,
+): string {
+  // The words for a computer with no name of its own open the line.
+  const name = computer.replace(/^another/, "Another");
+  return missed === 1
+    ? `${name} missed the last run`
+    : `${name} missed the last ${missed.toString()} runs`;
 }
 
 /** A run time in a panel row's narrow date column: "8:00 AM" today, "Tomorrow", "Thu", "Dec 24". */
@@ -130,8 +178,69 @@ export function shortRunTime(at: number, now: number): string {
   );
 }
 
+/**
+ * How often a schedule runs, beside its chat's name in a list: one word
+ * where one says it ("Daily", "Weekdays", "Weekly"), else the schedule in
+ * words, as its chat has it.
+ */
+export function howOftenWords(rule: Schedule["rule"]): string {
+  const [only, ...others] = rule.recurrenceRules ?? [];
+  const isAddedTo = Object.values(rule.recurrenceOverrides ?? {}).some(
+    ({ excluded }) => excluded !== true,
+  );
+  const word =
+    only && others.length === 0 && !isAddedTo ? howOftenWord(only) : undefined;
+  return word ?? scheduleWords(rule, displayLocale);
+}
+
+function howOftenWord(
+  each: NonNullable<Schedule["rule"]["recurrenceRules"]>[number],
+): string | undefined {
+  const isOnceADay =
+    (each.byHour?.length ?? 1) === 1 && (each.byMinute?.length ?? 1) === 1;
+  if (
+    (each.interval ?? 1) !== 1 ||
+    each.byMonth ||
+    each.bySetPosition ||
+    !isOnceADay
+  ) {
+    return undefined;
+  }
+  const days = new Set(each.byDay?.map(({ day }) => day));
+  switch (each.frequency) {
+    case "daily":
+    case "weekly": {
+      if (each.byMonthDay) {
+        return undefined;
+      }
+      if (days.size === 5 && !days.has("sa") && !days.has("su")) {
+        return "Weekdays";
+      }
+      return days.size === 7 || (days.size === 0 && each.frequency === "daily")
+        ? "Daily"
+        : days.size <= 1
+          ? "Weekly"
+          : undefined;
+    }
+    case "monthly": {
+      return days.size + (each.byMonthDay?.length ?? 0) <= 1
+        ? "Monthly"
+        : undefined;
+    }
+    case "hourly": {
+      return each.byDay || each.byHour || each.byMonthDay
+        ? undefined
+        : "Hourly";
+    }
+    case "minutely":
+    case "yearly": {
+      return undefined;
+    }
+  }
+}
+
 /** "a", "a and b", "a, b and c". */
-function listed(items: readonly string[]): string {
+export function listed(items: readonly string[]): string {
   return items.length <= 1
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;

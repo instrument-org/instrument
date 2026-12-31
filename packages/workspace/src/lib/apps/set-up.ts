@@ -4,6 +4,7 @@ import {
   catalogEndpointNeedsClient,
   catalogEntryAppBundle,
   catalogEntryAppProgram,
+  catalogEntryComputerSettings,
   catalogEntryForApp,
   catalogEntryScriptedApp,
   getAppCatalog,
@@ -121,7 +122,8 @@ export async function setUpFromDirectory({
   const way = setUpWayIn(entry, wayId);
   const macApp =
     (way.kind === "mac-app" && entry.family === "apple") ||
-    way.kind === "app-scripts"
+    way.kind === "app-scripts" ||
+    way.kind === "computer-settings"
       ? bundledMacAppHere(way.bundleId)
       : undefined;
   const name = macApp?.name ?? entry.name;
@@ -305,7 +307,8 @@ export function directorySetsUp(entry: AppCatalogEntry): boolean {
   const way = catalogWayIn(entry);
   const macApp =
     (way.kind === "mac-app" && entry.family === "apple") ||
-    way.kind === "app-scripts"
+    way.kind === "app-scripts" ||
+    way.kind === "computer-settings"
       ? bundledMacAppHere(way.bundleId)
       : undefined;
   const { data: manifest } = AppManifestSchema.safeParse(
@@ -605,8 +608,7 @@ export async function switchWayIn(
 /**
  * The app on this computer as a way in to its service, where the directory
  * lists a server the app ships (inside itself or as a download) or serves
- * while it runs, or
- * has scripts for it.
+ * while it runs, or has scripts for it, or is this computer's settings.
  */
 function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
   const reach = catalogWays(entry).find((way) => way.id === "app")?.reach;
@@ -621,6 +623,14 @@ function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
   if (reach?.bundle !== undefined) {
     const bundle = catalogEntryAppBundle(entry);
     return bundle && appBundleWayIn(bundle);
+  }
+  const settings = catalogEntryComputerSettings(entry);
+  if (settings !== undefined && reach === settings.reach) {
+    return {
+      bundleId: settings.bundleId,
+      kind: "computer-settings",
+      name: settings.name,
+    };
   }
   if (reach?.program !== undefined) {
     const inApp = catalogEntryAppProgram(entry);

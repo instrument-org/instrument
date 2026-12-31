@@ -68,6 +68,8 @@ interface PublisherEvents {
   // A tab's page started or stopped using the microphone or camera, was
   // refused them, or left for another page.
   "browser.capture-changed": null;
+  // A tab's page asked for the computer's location, or was answered.
+  "browser.location-changed": null;
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
@@ -121,10 +123,12 @@ interface PublisherEvents {
   // app window opens it in a tab of its own, behind
   // the one up when `background`.
   "browser.open-in-new-tab": {
+    /** With `asBookmark` and `byAgent`, the tab it opens after for a page with no tab of its own: its chat's. */
+    after?: string;
     /** A file's, a folder's or the app's own address an extension asked for, which opens as its bookmark would. */
     asBookmark?: boolean;
     background: boolean;
-    /** A popup an agent's click opened, which is no link the person followed and never makes a group. */
+    /** A popup an agent's click opened, which is no link the person followed and never makes a group; with `asBookmark`, a link into the app it pressed, which only ever waits behind. */
     byAgent?: boolean;
     /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
     here?: boolean;
@@ -218,6 +222,8 @@ interface PublisherEvents {
   // Something setup reads changed, or a step was answered: the window and
   // the renderer read `readSetupState` again.
   "setup.updated": null;
+  // The page that opens when setup finishes arrived, or went.
+  "setup.page-updated": null;
   // The Grok account signed in or out, a sign-in started or ended, or its
   // token was refreshed.
   "grok-account.updated": null;

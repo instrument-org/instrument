@@ -129,6 +129,7 @@ import { PageSoundButton } from "./page-media-mark";
 import { BusyPageBar, useBusyPages } from "./page-busy-mark";
 import { ShellContext } from "./shell-context";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
+import { PageLocationMark } from "@/client/components/window/page-location-mark";
 import {
   PageHangDialog,
   useGuestPageHang,
@@ -997,6 +998,7 @@ export function BrowserPanel({
                 <LoadProgress stage={nav.loadStage} />
                 <InputGroupAddon align="inline-end" className="empty:hidden">
                   <PageCaptureMark targetId={targetId} />
+                  <PageLocationMark targetId={targetId} />
                   <PageSoundButton
                     className="size-6"
                     iconClassName="size-4"
@@ -1040,6 +1042,7 @@ export function BrowserPanel({
                 createPortal(
                   <>
                     <PageCaptureMark targetId={targetId} />
+                    <PageLocationMark targetId={targetId} />
                     <PageSoundButton
                       className="size-6"
                       iconClassName="size-4"

@@ -5,12 +5,13 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
 import { type Stopper } from "../../schemas/stop-notice";
-import { type RunAtClose } from "./last-run";
-import { type RunVerdict } from "./run-verdict";
+import { type LastRun, type RunAtClose } from "./last-run";
+import { type RunEnd, type RunRefusal } from "./run-verdict";
 import { type MemoryLevel } from "../page-lifetime";
-import { missedRuns, type MissedRuns } from "./missed-runs";
+import { LATE_AFTER_MS, missedElsewhere, missedRuns } from "./missed-runs";
 import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
 import { runTitle } from "./schedule-words";
+import { type UnfinishedRun } from "./unfinished-run";
 
 /** The longest the timer waits before it looks at the clock again. */
 const MAX_TIMER_MS = ms("60 seconds");
@@ -55,15 +56,6 @@ export interface ScheduledChat {
   schedule: Schedule;
   /** When the setting was written, in epoch ms: no run time before it is caught up. */
   setAt: number;
-}
-
-/** A chat's runs missed while the app was closed, for the person to run or leave. */
-export interface MissedChatRuns extends MissedRuns {
-  chatId: ChatId;
-  /** Whether a run of the chat is waiting its turn in the queue. */
-  isStarting: boolean;
-  /** Why they didn't run: the app was closed. */
-  reason: "appClosed";
 }
 
 /** A run under way, by its chat and the run time it is for (none for Run Now). */
@@ -137,10 +129,10 @@ export interface SchedulerDeps {
    */
   lastRunPart: (chatId: ChatId) => Promise<ScheduledRunPart | undefined>;
   /**
-   * When the chat last ran, whoever started it: the run times up to then are
-   * behind it. Rejects when the records can't be read.
+   * When the chat last ran, whoever started it, and how that run stopped
+   * short where it did. Rejects when the records can't be read.
    */
-  lastRunOver: (chatId: ChatId) => Promise<number | undefined>;
+  lastRun: (chatId: ChatId) => Promise<LastRun>;
   /**
    * When the app was opened, in epoch ms, which every run of the workspace's
    * host process until it quits shares: a run time up to then passed while
@@ -157,8 +149,14 @@ export interface SchedulerDeps {
    * Rejects when the records can't be read.
    */
   runAtClose: (run: RunUnderWay) => Promise<RunAtClose | undefined>;
-  /** Told whenever what `missedRuns` answers may have changed. */
-  missedRunsChanged: () => void;
+  /** Whether the chat has a card or a question up for the person. */
+  isAsking: (chatId: ChatId) => Promise<boolean>;
+  /** Keeps that the person skipped what these chats didn't finish, through the time given for each. */
+  keepSkipped: (through: ReadonlyMap<ChatId, number>) => Promise<void>;
+  /** The time each chat was skipped through (`keepSkipped`), on any computer. */
+  skipped: () => Promise<ReadonlyMap<ChatId, number>>;
+  /** Told whenever what `unfinishedRuns` answers may have changed. */
+  unfinishedRunsChanged: () => void;
   /**
    * Tells the person a run stopped before it finished as the app closed, by
    * a quit or a crash, and leaves its chat unread. Nothing starts it again.
@@ -169,8 +167,11 @@ export interface SchedulerDeps {
    * start: the chat has no model, or its model can't be reached.
    */
   notifyNotStarted: (chatId: ChatId) => void;
-  /** Tells the person a run stopped short and is nudged no more, or was interrupted. */
-  notifyStalled: (chatId: ChatId) => void;
+  /**
+   * Tells the person a run stopped short and is nudged no more, or was
+   * interrupted, and what refused it where that is why.
+   */
+  notifyStalled: (chatId: ChatId, refusal?: RunRefusal) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
   /** One chat's schedule as it stands, none when it has none; rejects when it can't be read. */
@@ -187,15 +188,22 @@ export interface SchedulerDeps {
    * for a run taken up from a run of the workspace's host process that
    * ended, which ended whatever the run had started.
    */
-  verdict: (chatId: ChatId, cutOff: boolean) => Promise<RunVerdict | undefined>;
+  runEnd: (
+    chatId: ChatId,
+    cutOff: boolean,
+  ) => Promise<Pick<RunEnd, "refusal" | "verdict"> | undefined>;
 }
 
 /** A chat the scheduler times, and the run times it has dealt with. */
 interface Timed extends ScheduledChat {
+  /** Whether what it didn't finish is left out while another computer works in it, which each look asks again. */
+  busyElsewhere?: boolean;
   /** The latest run time run or skipped; none read yet. */
   handledThrough?: number;
-  /** The runs missed while the app was closed, `null` for none; absent until read. */
-  missed?: MissedRuns | null;
+  /** What its records say of its latest run; absent until read, and again once it may have changed. */
+  lastRun?: LastRun;
+  /** How many times `lastRun` was forgotten, so a read under way then isn't kept. */
+  lastRunForgotten: number;
   /** Run times skipped since the last run, which the next one names. */
   skipped: number[];
 }
@@ -210,19 +218,26 @@ interface Running {
   release: () => void;
 }
 
+/** What a chat's schedule didn't finish, before anything is asked for. */
+type Unfinished = Omit<UnfinishedRun, "chatId" | "progress">;
+
 /** A start waiting its turn in the queue. */
 interface Start {
+  /** Whether the person asked for it, in place of a run that didn't finish. */
+  asked?: true;
   chatId: ChatId;
   part: ScheduledRunPart;
   /** The `setAt` of the schedule it came from: a start from one since changed is dropped. */
   setAt: number;
+  /** When to try one the person asked for again, on the monotonic clock, once its chat was found at work. */
+  triedAgainAt?: number;
 }
 
 /**
  * Runs chats' schedules on this computer: works out each run time from the
  * stored rule, catches up the latest one missed within {@link CATCH_UP_MS}
  * while the app was open, leaves the ones missed while it was closed to the
- * person (`missedRuns`), and starts runs one at a time through a queue that
+ * person (`unfinishedRuns`), and starts runs one at a time through a queue that
  * waits out critical memory, low memory for {@link LOW_MEMORY_HOLD_MS} and a dark wake, waits {@link SYNC_WAIT_MS} after a
  * launch or a sleep and keeps {@link START_GAP_MS} between starts. A run time that comes while the
  * chat works, here or on another computer, stays owed until that turn is
@@ -235,6 +250,11 @@ export function createScheduler(deps: SchedulerDeps) {
   const chats = new Map<ChatId, Timed>();
   const running = new Map<ChatId, Running>();
   const queue: Start[] = [];
+  /**
+   * What a chat hadn't finished as a run of it started, kept until that run
+   * is over and nothing it asked waits on the person.
+   */
+  const followed = new Map<ChatId, Unfinished>();
   let timer: NodeJS.Timeout | undefined;
   let draining = false;
   let stopped = false;
@@ -273,7 +293,8 @@ export function createScheduler(deps: SchedulerDeps) {
     if (
       soonest === Number.POSITIVE_INFINITY &&
       running.size === 0 &&
-      !looksAgain
+      !looksAgain &&
+      ![...chats.values()].some(({ busyElsewhere }) => busyElsewhere)
     ) {
       return;
     }
@@ -310,35 +331,129 @@ export function createScheduler(deps: SchedulerDeps) {
     lastSeen = now;
   }
 
+  /** Has the chat's latest run read again, since its records may say otherwise by now. */
+  function forgetLastRun(chatId: ChatId) {
+    const chat = chats.get(chatId);
+    if (chat) {
+      chat.lastRun = undefined;
+      chat.lastRunForgotten += 1;
+    }
+    deps.unfinishedRunsChanged();
+  }
+
   /**
-   * The runs a chat missed while the app was closed, with none since; none
-   * while the chat runs, or where its schedule starts none here.
+   * What waits on the person of a chat: the runs missed since its last one,
+   * while the app was closed or by the computer that runs it, or else how
+   * that last one stopped short. None while the chat runs, is paused, or was
+   * skipped through it, or while another computer works in it, whose run may
+   * be the one that reads as stopped.
    */
-  async function missedOf(chat: Timed): Promise<MissedRuns | undefined> {
-    const { chatId, schedule, setAt } = chat;
-    const runsHere = () =>
-      schedule.runsOn === deps.deviceId &&
-      !schedule.paused &&
-      !deps.isTrashed(chatId) &&
-      !running.has(chatId);
-    if (!runsHere()) {
+  async function unfinishedOf(
+    { chatId }: Pick<ScheduledChat, "chatId">,
+    skipped: ReadonlyMap<ChatId, number>,
+  ): Promise<Unfinished | undefined> {
+    const chat = chats.get(chatId);
+    const unfinished = chat && (await leftUnfinished(chat, skipped));
+    if (!unfinished) {
       return undefined;
     }
-    if (chat.missed === undefined) {
+    if (await isBusyElsewhere(chatId)) {
+      chat.busyElsewhere = true;
+      arm();
+      return undefined;
+    }
+    return chats.get(chatId) === chat && !running.has(chatId)
+      ? unfinished
+      : undefined;
+  }
+
+  /** `unfinishedOf`, whatever another computer does in the chat. */
+  async function leftUnfinished(
+    chat: Timed,
+    skipped: ReadonlyMap<ChatId, number>,
+  ): Promise<Unfinished | undefined> {
+    const { chatId } = chat;
+    const isOut = () =>
+      deps.isTrashed(chatId) ||
+      running.has(chatId) ||
+      chats.get(chatId) !== chat;
+    if (chat.schedule.paused || isOut()) {
+      return undefined;
+    }
+    let { lastRun } = chat;
+    const { lastRunForgotten } = chat;
+    if (lastRun === undefined) {
       try {
-        const lastRunOver = await deps.lastRunOver(chatId);
-        chat.missed =
-          missedRuns({
-            after: Math.max(setAt, lastRunOver ?? Number.NEGATIVE_INFINITY),
-            launchedAt: deps.launchedAt,
-            rule: schedule.rule,
-          }) ?? null;
+        lastRun = await deps.lastRun(chatId);
       } catch (error) {
         deps.log(`Could not read ${chatId}: ${String(error)}`);
         return undefined;
       }
+      if (isOut()) {
+        return undefined;
+      }
+      if (chat.lastRunForgotten === lastRunForgotten) {
+        chat.lastRun = lastRun;
+      }
     }
-    return runsHere() ? (chat.missed ?? undefined) : undefined;
+    const { rule, runsOn } = chat.schedule;
+    const through = skipped.get(chatId) ?? Number.NEGATIVE_INFINITY;
+    const after = Math.max(
+      chat.setAt,
+      lastRun.over ?? Number.NEGATIVE_INFINITY,
+      through,
+    );
+    if (runsOn !== deps.deviceId) {
+      const missed = maySyncBeBehind()
+        ? undefined
+        : missedElsewhere({ after, now: Date.now(), rule });
+      return missed && { ...missed, reason: "otherComputer" };
+    }
+    const missed = missedRuns({ after, launchedAt: deps.launchedAt, rule });
+    if (missed) {
+      return { ...missed, reason: "appClosed" };
+    }
+    const stop = lastRun.stopped;
+    if (!stop || stop.at <= through) {
+      return undefined;
+    }
+    const { at, ...how } = stop;
+    return { ...how, first: at, last: at };
+  }
+
+  /** What the person skipped, or nothing where that can't be read. */
+  async function readSkipped() {
+    try {
+      return await deps.skipped();
+    } catch (error) {
+      deps.log(`Could not read what was skipped: ${String(error)}`);
+      return new Map<ChatId, number>();
+    }
+  }
+
+  /**
+   * What the run the person asks for in place of one that didn't finish
+   * starts with: one that was cut off or got partway carries on, as a nudge
+   * does, and any other starts over.
+   */
+  async function askedAgain(
+    chat: ScheduledChat,
+    { partway, reason }: Unfinished,
+  ): Promise<ScheduledRunPart> {
+    const part =
+      reason === "cutOff" || partway
+        ? await deps.lastRunPart(chat.chatId).catch(() => undefined)
+        : undefined;
+    if (!part) {
+      return askedRun(chat);
+    }
+    const { skipped: _skipped, ...rest } = part;
+    return { ...rest, by: "person", nudge: 1 };
+  }
+
+  /** Whether the workspace's folder may still be catching up with other computers ({@link SYNC_WAIT_MS}). */
+  function maySyncBeBehind() {
+    return performance.now() < startsAfter;
   }
 
   /** Whether another computer works in the chat, as one that can't be read may. */
@@ -386,9 +501,27 @@ export function createScheduler(deps: SchedulerDeps) {
     }
     const now = Date.now();
     lookedThrough = now;
+    let hasElsewhere = false;
     for (const chat of chats.values()) {
       const { chatId, schedule } = chat;
-      if (schedule.runsOn !== deps.deviceId || deps.isTrashed(chatId)) {
+      if (deps.isTrashed(chatId)) {
+        continue;
+      }
+      if (chat.busyElsewhere && !(await isBusyElsewhere(chatId))) {
+        chat.busyElsewhere = false;
+        forgetLastRun(chatId);
+      }
+      if (schedule.runsOn !== deps.deviceId) {
+        hasElsewhere ||= !schedule.paused;
+        // A time its computer may yet tell of counts as missed only later.
+        looksAgain ||=
+          !schedule.paused &&
+          (performance.now() < startsAfter ||
+            lastRunTimeBetween(
+              schedule.rule,
+              now - LATE_AFTER_MS - MAX_TIMER_MS,
+              now,
+            ) !== undefined);
         continue;
       }
       let isWorking: boolean;
@@ -418,9 +551,14 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       // Owed behind its own last run, one that takes longer than the time
       // between two would start again the moment it ends.
-      const hasRun =
-        running.has(chatId) || queue.some((start) => start.chatId === chatId);
-      if (!hasRun && (isWorking || (await isBusyElsewhere(chatId)))) {
+      const starts = queue.filter((start) => start.chatId === chatId);
+      const hasRun = running.has(chatId) || starts.some(({ asked }) => !asked);
+      // One the person asked for can be skipped or dropped before it starts,
+      // so this one stays owed until it does.
+      if (
+        !hasRun &&
+        (starts.length > 0 || isWorking || (await isBusyElsewhere(chatId)))
+      ) {
         looksAgain = true;
         continue;
       }
@@ -453,6 +591,9 @@ export function createScheduler(deps: SchedulerDeps) {
         },
       });
     }
+    if (hasElsewhere) {
+      deps.unfinishedRunsChanged();
+    }
     void drain();
   }
 
@@ -466,20 +607,27 @@ export function createScheduler(deps: SchedulerDeps) {
     return ticking;
   }
 
-  /** Starts a run unless one of the chat is under way; says whether it did. */
-  async function begin(chatId: ChatId, part: ScheduledRunPart) {
+  /** Starts a run unless one of the chat is under way; says whether it did. `unfinished` is what the chat hadn't finished. */
+  async function begin(
+    chatId: ChatId,
+    part: ScheduledRunPart,
+    unfinished: Unfinished | undefined,
+  ) {
     if (running.has(chatId)) {
       return false;
+    }
+    if (unfinished) {
+      followed.set(chatId, unfinished);
     }
     const run: Running = {
       checks: 0,
       lastWriteAt: Date.now(),
-      nudges: 0,
+      nudges: part.nudge ?? 0,
       part,
       release: deps.holdAwake({ chatId, due: part.due }),
     };
     running.set(chatId, run);
-    deps.missedRunsChanged();
+    deps.unfinishedRunsChanged();
     // The timer is what notices a run that stops writing.
     arm();
     await startTurn(run, chatId, part);
@@ -507,7 +655,38 @@ export function createScheduler(deps: SchedulerDeps) {
     }
   }
 
-  /** Starts what the queue holds, first in first out, one at a time. */
+  /** Whether a start's schedule has since changed, been paused or moved, or its chat is gone. */
+  function isOff({ asked, chatId, setAt }: Start) {
+    const chat = chats.get(chatId);
+    return (
+      !chat ||
+      chat.setAt !== setAt ||
+      chat.schedule.paused ||
+      deps.isTrashed(chatId) ||
+      (!asked && chat.schedule.runsOn !== deps.deviceId)
+    );
+  }
+
+  /** Whether anything of the chat's is under way, here or on another computer, as in one that can't be read may be. */
+  async function isBusy(chatId: ChatId) {
+    return (
+      (await deps.isWorking(chatId).catch(() => true)) ||
+      (await isBusyElsewhere(chatId))
+    );
+  }
+
+  /** The first start in the queue that isn't waiting to be tried again. */
+  function nextStart() {
+    return queue.find(
+      ({ triedAgainAt = Number.NEGATIVE_INFINITY }) =>
+        triedAgainAt <= performance.now(),
+    );
+  }
+
+  /**
+   * Starts what the queue holds, first in first out, one at a time; one the
+   * person asked for whose chat is at work lets the others by until it is over.
+   */
   async function drain() {
     if (draining) {
       return;
@@ -519,9 +698,13 @@ export function createScheduler(deps: SchedulerDeps) {
     try {
       while (queue.length > 0 && !stopped) {
         noticeSleep();
+        const next = nextStart();
+        if (!next) {
+          await wait(RECHECK_MS);
+          continue;
+        }
         // The wait is for changes made elsewhere, and the person is here.
-        const held =
-          queue[0]?.part.by === "person" ? 0 : startsAfter - performance.now();
+        const held = next.asked ? 0 : startsAfter - performance.now();
         if (held > 0) {
           await wait(held);
           continue;
@@ -556,53 +739,74 @@ export function createScheduler(deps: SchedulerDeps) {
           await wait(RECHECK_MS);
           continue;
         }
-        const start = queue.shift();
+        const start = nextStart();
         if (!start) {
-          break;
+          continue;
         }
-        const chat = chats.get(start.chatId);
+        const { asked, chatId, part } = start;
+        if (
+          asked &&
+          !isOff(start) &&
+          !running.has(chatId) &&
+          (await isBusy(chatId))
+        ) {
+          start.triedAgainAt = performance.now() + RECHECK_MS;
+          continue;
+        }
+        const index = queue.indexOf(start);
+        if (index === -1) {
+          continue;
+        }
+        queue.splice(index, 1);
+        if (start.triedAgainAt !== undefined) {
+          // What was read while its chat was at work says no run stopped.
+          forgetLastRun(chatId);
+        }
+        const unfinished = asked
+          ? await unfinishedOf(start, await readSkipped())
+          : undefined;
+        const chat = chats.get(chatId);
         if (
           !chat ||
-          chat.setAt !== start.setAt ||
-          chat.schedule.paused ||
-          chat.schedule.runsOn !== deps.deviceId ||
-          deps.isTrashed(start.chatId) ||
-          // It ran while this waited its turn.
-          (start.part.by === "person" && (await missedOf(chat)) === undefined)
+          isOff(start) ||
+          // It ran while this waited its turn, or the person took it up.
+          (asked && !unfinished)
         ) {
-          deps.missedRunsChanged();
+          deps.unfinishedRunsChanged();
           continue;
         }
-        if (
-          !running.has(start.chatId) &&
-          // One that can't be read may be working.
-          ((await deps.isWorking(start.chatId).catch(() => true)) ||
-            (await isBusyElsewhere(start.chatId)))
-        ) {
-          owe(chat, start.part);
-          deps.missedRunsChanged();
+        if (!asked && !running.has(chatId) && (await isBusy(chatId))) {
+          owe(chat, part);
+          deps.unfinishedRunsChanged();
           continue;
         }
-        if (running.has(start.chatId)) {
-          skip(chat, start.part.due === undefined ? [] : [start.part.due]);
-          deps.missedRunsChanged();
+        if (running.has(chatId)) {
+          skip(chat, part.due === undefined ? [] : [part.due]);
+          deps.unfinishedRunsChanged();
           continue;
         }
         // Not waited for: one that waits holds up none of the others.
-        void begin(start.chatId, start.part);
+        void begin(chatId, part, unfinished);
         lastStartAt = performance.now();
+        if (asked) {
+          // Takes the place of a run time owed behind it, however soon it ends.
+          void tick();
+        }
       }
     } finally {
       draining = false;
     }
   }
 
-  function finish(chatId: ChatId) {
+  /** Ends a run; one that ended waiting on the person (`asks`) is followed until they answer. */
+  function finish(chatId: ChatId, { asks = false }: { asks?: boolean } = {}) {
     const run = running.get(chatId);
     running.delete(chatId);
     run?.release();
-    delete chats.get(chatId)?.missed;
-    deps.missedRunsChanged();
+    if (!asks) {
+      followed.delete(chatId);
+    }
+    forgetLastRun(chatId);
   }
 
   /**
@@ -618,6 +822,10 @@ export function createScheduler(deps: SchedulerDeps) {
   ) {
     const run = running.get(chatId);
     if (!run) {
+      if (followed.has(chatId) && !(await deps.isAsking(chatId))) {
+        followed.delete(chatId);
+      }
+      forgetLastRun(chatId);
       return;
     }
     // The person's Stop ends the run: nudging it would undo their stop.
@@ -630,17 +838,24 @@ export function createScheduler(deps: SchedulerDeps) {
     // The run ended while its check was read (its chat went, or the person
     // stopped it), or its chat settled again, which has a check of its own.
     const isPast = () => running.get(chatId) !== run || run.checks !== check;
-    const verdict = await deps
-      .verdict(chatId, cutOff !== undefined)
+    const end = await deps
+      .runEnd(chatId, cutOff !== undefined)
       .catch(() => undefined);
     if (isPast()) {
       return;
     }
-    if (verdict !== "stalled") {
-      finish(chatId);
-      if (verdict === "waiting") {
+    if (end?.verdict !== "stalled") {
+      finish(chatId, { asks: end?.verdict === "waiting" });
+      if (end?.verdict === "waiting") {
         deps.showChat(chatId);
       }
+      return;
+    }
+    // A nudge would only be refused again.
+    if (end.refusal !== undefined) {
+      deps.log(`${chatId}'s run was refused: ${end.refusal}`);
+      finish(chatId);
+      deps.notifyStalled(chatId, end.refusal);
       return;
     }
     if (cutOff === "again" || run.nudges >= SCHEDULED_RUN_NUDGES) {
@@ -665,6 +880,19 @@ export function createScheduler(deps: SchedulerDeps) {
   }
 
   /**
+   * Whether a run that was under way here is still this computer's to see to:
+   * its schedule runs here, or the person started it (for no run time), here
+   * whichever computer the schedule runs on.
+   */
+  function isOwnRun({ chatId, due }: Pick<RunUnderWay, "chatId" | "due">) {
+    const chat = chats.get(chatId);
+    return (
+      chat !== undefined &&
+      (due === undefined || chat.schedule.runsOn === deps.deviceId)
+    );
+  }
+
+  /**
    * What comes of a run that was under way as the app closed: the person is
    * told once where it stopped short, and nothing starts it again. Whether
    * one whose last reply is whole was done, or left tasks or commands at
@@ -672,9 +900,7 @@ export function createScheduler(deps: SchedulerDeps) {
    */
   async function settleClosedOn(run: RunUnderWay) {
     const { chatId } = run;
-    const isOver = () =>
-      chats.get(chatId)?.schedule.runsOn !== deps.deviceId ||
-      deps.isTrashed(chatId);
+    const isOver = () => !isOwnRun(run) || deps.isTrashed(chatId);
     if (isOver()) {
       return;
     }
@@ -685,7 +911,7 @@ export function createScheduler(deps: SchedulerDeps) {
     const verdict =
       left === "cutOff"
         ? "stalled"
-        : await deps.verdict(chatId, true).catch(() => undefined);
+        : (await deps.runEnd(chatId, true).catch(() => undefined))?.verdict;
     if (isOver()) {
       return;
     }
@@ -715,18 +941,16 @@ export function createScheduler(deps: SchedulerDeps) {
     ) {
       startsAfter = performance.now() + syncWaitMs;
       for (const chat of await deps.listSchedules()) {
-        chats.set(chat.chatId, { ...chat, skipped: [] });
+        chats.set(chat.chatId, { ...chat, lastRunForgotten: 0, skipped: [] });
       }
       const takenUp = await Promise.all(
         cutOff.map(async ({ chatId, cutOffBefore, due }) => {
-          const chat = chats.get(chatId);
-          const part =
-            chat?.schedule.runsOn === deps.deviceId
-              ? await deps.lastRunPart(chatId).catch((error: unknown) => {
-                  deps.log(`Could not read ${chatId}'s run: ${String(error)}`);
-                  return undefined;
-                })
-              : undefined;
+          const part = isOwnRun({ chatId, due })
+            ? await deps.lastRunPart(chatId).catch((error: unknown) => {
+                deps.log(`Could not read ${chatId}'s run: ${String(error)}`);
+                return undefined;
+              })
+            : undefined;
           if (!part || part.due !== due || running.has(chatId)) {
             return undefined;
           }
@@ -755,7 +979,7 @@ export function createScheduler(deps: SchedulerDeps) {
           deps.log(`Could not read ${run.chatId}'s run: ${String(error)}`);
         });
       }
-      deps.missedRunsChanged();
+      deps.unfinishedRunsChanged();
       await tick();
     },
     /** Reads one chat's schedule again, after its settings changed. */
@@ -773,7 +997,7 @@ export function createScheduler(deps: SchedulerDeps) {
       if (!read) {
         if (had) {
           chats.delete(chatId);
-          deps.missedRunsChanged();
+          deps.unfinishedRunsChanged();
           await tick();
         }
         return;
@@ -787,9 +1011,10 @@ export function createScheduler(deps: SchedulerDeps) {
       chats.set(chatId, {
         ...read,
         handledThrough: had?.handledThrough,
+        lastRunForgotten: 0,
         skipped: had?.skipped ?? [],
       });
-      deps.missedRunsChanged();
+      deps.unfinishedRunsChanged();
       await tick();
     },
     chatRemoved(chatId: ChatId) {
@@ -805,11 +1030,16 @@ export function createScheduler(deps: SchedulerDeps) {
     settled(chatId: ChatId, by?: Stopper) {
       return checkRun(chatId, by);
     },
-    /** Something of the chat was written, which a run under way counts as alive. */
-    wrote(chatId: ChatId) {
+    /**
+     * Something of the chat was written, which a run under way counts as
+     * alive; `isLive` where only the running turn's memory has it yet.
+     */
+    wrote(chatId: ChatId, isLive = false) {
       const run = running.get(chatId);
       if (run) {
         run.lastWriteAt = Date.now();
+      } else if (!isLive && chats.get(chatId)?.lastRun) {
+        forgetLastRun(chatId);
       }
     },
     /** The computer woke: looks at every schedule at once. */
@@ -817,56 +1047,119 @@ export function createScheduler(deps: SchedulerDeps) {
       return tick();
     },
     /**
-     * The person's Run Now: starts a run at once, past the queue, unless
-     * the chat is working, is being trashed, or its schedule runs on another
-     * computer. Leaves the next run time as it was.
+     * The person's Run Now, or Run Once on This Computer where the schedule
+     * runs on another: starts a run here at once, past the queue, unless the
+     * chat is working or being trashed. It is for no run time, so the
+     * computer that runs the schedule neither skips one for it nor runs one
+     * again.
      */
     async runNow(chatId: ChatId) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
       if (
         !chat ||
-        chat.schedule.runsOn !== deps.deviceId ||
         deps.isTrashed(chatId) ||
         running.has(chatId) ||
         (await deps.isWorking(chatId))
       ) {
         return false;
       }
-      return begin(chatId, askedRun(chat));
-    },
-    /** Every chat that missed a run while the app was closed and has had none since. */
-    async missedRuns(): Promise<MissedChatRuns[]> {
-      const found = await Promise.all(
-        [...chats.values()].map(async (chat) => {
-          const missed = await missedOf(chat);
-          return (
-            missed && {
-              ...missed,
-              chatId: chat.chatId,
-              isStarting: queue.some((start) => start.chatId === chat.chatId),
-              reason: "appClosed" as const,
-            }
-          );
-        }),
+      return begin(
+        chatId,
+        askedRun(chat),
+        await unfinishedOf(chat, await readSkipped()),
       );
-      return found.filter((missed) => missed !== undefined);
     },
     /**
-     * The person's yes to running what these chats missed: each that still
-     * missed a run gets one, as a Run Now, through the queue, ahead of the
-     * runs no one asked for.
+     * Every chat with a run that didn't finish and waits on the person, and
+     * each whose run started since, until that run is over.
+     */
+    async unfinishedRuns(): Promise<UnfinishedRun[]> {
+      const skipped = await readSkipped();
+      const found = await Promise.all(
+        [...chats.values()].map(
+          async ({ chatId }): Promise<undefined | UnfinishedRun> => {
+            const since = followed.get(chatId);
+            if (since) {
+              return {
+                ...since,
+                chatId,
+                progress: running.has(chatId) ? "running" : "asking",
+              };
+            }
+            const unfinished = await unfinishedOf({ chatId }, skipped);
+            return (
+              unfinished && {
+                ...unfinished,
+                chatId,
+                ...(queue.some((start) => start.chatId === chatId) && {
+                  progress: "starting",
+                }),
+              }
+            );
+          },
+        ),
+      );
+      return found.filter((run) => run !== undefined);
+    },
+    /**
+     * The person's yes to running what these chats didn't finish: each that
+     * still has something gets one run, as they ask, through the queue, ahead
+     * of the runs no one asked for.
      */
     async runMissed(chatIds: readonly ChatId[]) {
+      const skipped = await readSkipped();
       const starts: Start[] = [];
       for (const chatId of new Set(chatIds)) {
+        const unfinished = await unfinishedOf({ chatId }, skipped);
         const chat = chats.get(chatId);
-        if (chat && (await missedOf(chat))) {
-          starts.push({ chatId, part: askedRun(chat), setAt: chat.setAt });
+        if (chat && unfinished) {
+          starts.push({
+            asked: true,
+            chatId,
+            part: await askedAgain(chat, unfinished),
+            setAt: chat.setAt,
+          });
         }
       }
-      queue.unshift(...starts);
-      deps.missedRunsChanged();
+      const isNew = ({ chatId }: Start) =>
+        !queue.some((start) => start.asked && start.chatId === chatId);
+      queue.splice(
+        queue.filter(({ asked }) => asked).length,
+        0,
+        ...starts.filter(isNew),
+      );
+      deps.unfinishedRunsChanged();
       void drain();
+    },
+    /**
+     * The person's no to running what these chats didn't finish, which takes
+     * back a run of it still waiting its turn. Their next runs come as ever.
+     */
+    async skipUnfinished(chatIds: readonly ChatId[]) {
+      const asked = new Set(chatIds);
+      queue.splice(
+        0,
+        queue.length,
+        ...queue.filter((start) => !start.asked || !asked.has(start.chatId)),
+      );
+      const skipped = await readSkipped();
+      const through = new Map<ChatId, number>();
+      for (const chatId of asked) {
+        followed.delete(chatId);
+        const unfinished = await unfinishedOf({ chatId }, skipped);
+        if (unfinished) {
+          through.set(
+            chatId,
+            unfinished.reason === "otherComputer"
+              ? Date.now() - LATE_AFTER_MS
+              : unfinished.last,
+          );
+        }
+      }
+      if (through.size > 0) {
+        await deps.keepSkipped(through);
+      }
+      deps.unfinishedRunsChanged();
     },
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {

@@ -4,8 +4,9 @@ import { type MacApp } from "./apps";
 /**
  * The apps the app reaches through a permission macOS keeps: Calendar,
  * Reminders, Contacts, Photos and Music by their data's privacy settings (the helper), and
- * Mail and Notes by controlling them (the app's scripts), as a
- * Mac app the built-in directory has scripts for is (`reachedByPermission`).
+ * Mail and Notes by controlling them (the app's scripts), as the Mac's
+ * settings are through System Events and Finder, and a Mac app the built-in
+ * directory has scripts for is (`reachedByPermission`).
  * Messages and Voice Memos aren't among them: what they keep is read from
  * their folders, which macOS guards as folders, and Messages is controlled
  * only to send (`MacAppTool.automation`). Asking macOS about any other app
@@ -16,9 +17,11 @@ const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
   "com.apple.Music",
   "com.apple.Notes",
   "com.apple.Photos",
+  "com.apple.finder",
   "com.apple.iCal",
   "com.apple.mail",
   "com.apple.reminders",
+  "com.apple.systemevents",
 ]);
 
 /**

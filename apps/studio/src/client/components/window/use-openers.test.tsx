@@ -17,12 +17,13 @@ import {
   RIGHT_UP,
   seedSplitWindow,
   type SplitWindow,
+  WINDOW_TAB,
 } from "@/tests/split-window";
 
-import { appTabsAtom } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { askedFromChat, type OpenAsk, pickAskOf } from "./open-ask";
+import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
@@ -73,9 +74,7 @@ const spies = vi.hoisted(() => ({
   ),
   closedEntry: { current: undefined as string | undefined },
   reopenClosed: vi.fn((_entry: string) => {}),
-  showGroup: vi.fn(
-    (_group: string, _options?: { at?: readonly string[] }) => {},
-  ),
+  showGroup: vi.fn((_group: string) => {}),
   toast: vi.fn(),
 }));
 
@@ -137,6 +136,8 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
 }));
 
 const PAGES_CHAT = ChatIdSchema.parse("2026-11-30-sign-in");
+/** A page an agent opened with no tab. */
+const TABLESS_PAGE = StoreId.newTabId();
 
 /** A window on two sides (`seedSplitWindow`), with the openers its screens ask. */
 function windowOnTwoSides({
@@ -299,7 +300,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     });
     showPageAsks.send({ targetId: page });
     await waitFor(() => {
-      expect(spies.showGroup).toHaveBeenCalledWith(GROUP, { at: ["tab_left"] });
+      expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
     });
     expect(spies.showGroup).toHaveBeenCalledTimes(1);
   });
@@ -404,9 +405,7 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/tab-groups/${OTHER_GROUP}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: undefined,
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
   });
 
   it("takes the person to the tab it names", () => {
@@ -414,9 +413,7 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/window-tabs/${OTHER_BEHIND}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: ["tab_b_behind"],
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );
@@ -453,9 +450,7 @@ describe("a link to a tab group or a tab", () => {
         ),
       });
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
-      at: ["tab_b_behind"],
-    });
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );
@@ -555,6 +550,84 @@ describe("a bookmark opened in a new tab", () => {
         href: folderHref("/Users/mac-user/Downloads"),
       });
     });
+  });
+
+  it.each([
+    { from: { targetId: RIGHT_UP }, onScreen: GROUP, page: "in a tab" },
+    { from: { targetId: RIGHT_UP }, onScreen: OTHER_GROUP, page: "in a tab" },
+    {
+      from: { after: RIGHT_UP, targetId: TABLESS_PAGE },
+      onScreen: GROUP,
+      page: "with no tab, after its chat's",
+    },
+  ])(
+    "of the app's own an agent presses on a page $page waits behind in its group, with $onScreen on screen",
+    async ({ from, onScreen }) => {
+      const { store } = windowOnTwoSides({
+        noGroup: [{ id: TABLESS_PAGE, openedBy: PAGES_CHAT }],
+      });
+      act(() => {
+        store.set(seedAppTabsAtom, {
+          recentlyClosed: [],
+          selectedId: WINDOW_TAB,
+          tabs: [{ id: WINDOW_TAB, pathname: groupHref(onScreen) }],
+        });
+      });
+      const before = store.get(windowTabsAtom);
+      newTabAsks.send({
+        ...from,
+        asBookmark: true,
+        background: true,
+        byAgent: true,
+        url: "instrument://settings/apps",
+      });
+      await waitFor(() => {
+        expect(store.get(windowTabsAtom).tabs).toHaveLength(
+          before.tabs.length + 1,
+        );
+      });
+      const after = store.get(windowTabsAtom);
+      const ids = after.tabs.map(({ id }) => id);
+      const opened = after.tabs[ids.indexOf(RIGHT_UP) + 1];
+      expect(before.tabs.map(({ id }) => id)).not.toContain(opened?.id);
+      expect(opened).toMatchObject({ group: GROUP, href: "/settings/apps" });
+      expect(after.activeByGroup).toEqual(before.activeByGroup);
+      expect(after.besideByGroup).toEqual(before.besideByGroup);
+    },
+  );
+
+  it("of the app's own an agent presses again opens no second tab, but one for another part of Settings", async () => {
+    const { store } = windowOnTwoSides();
+    const before = store.get(windowTabsAtom).tabs.map(({ id }) => id);
+    const opened = () =>
+      store
+        .get(windowTabsAtom)
+        .tabs.flatMap((tab) =>
+          tab.kind === "screen" && !before.includes(tab.id) ? [tab.href] : [],
+        );
+    // Each is pressed once the one before is answered, as an agent's are.
+    for (const [url, shown] of [
+      ["instrument://settings/apps", ["/settings/apps"]],
+      ["instrument://settings/apps", ["/settings/apps"]],
+      [
+        "instrument://settings/general",
+        ["/settings/apps", "/settings/general"],
+      ],
+    ] as const) {
+      await act(async () => {
+        newTabAsks.send({
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+          targetId: RIGHT_UP,
+          url,
+        });
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(opened()).toEqual(shown);
+      });
+    }
   });
 
   it("of a site from the side without the keyboard goes on that side", () => {
@@ -1103,41 +1176,6 @@ describe("a setting clicked in a chat", () => {
     });
     expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
     expect(result.current.windowTabs.active?.id).toBe(CHAT_TAB);
-  });
-});
-
-describe("something listed under a chat of another tab group", () => {
-  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
-
-  // Closing that tab goes back to the group the person was in.
-  it.each([
-    ["a file", fileHref("/Users/mac-user/plan.md")],
-    ["a task", taskHref(StoreId.newSessionId(), CHAT)],
-  ])("brings the chat's group up at the tab of %s", (_kind, href) => {
-    const { result, store } = windowOnTwoSides();
-    const { windowTabs } = result.current;
-    act(() => {
-      windowTabs.openScreen(chatHref(CHAT), { group: OTHER_GROUP });
-    });
-    spies.showGroup.mockClear();
-    act(() => {
-      result.current.openers.openScreen(
-        href,
-        askedFromChat(undefined, { chat: CHAT }, { newTabs: "own" }),
-      );
-    });
-    const opened = store
-      .get(windowTabsAtom)
-      .tabs.find((tab) => tab.kind === "screen" && tab.href === href);
-    expect(opened).toMatchObject({ group: OTHER_GROUP });
-    expect(spies.showGroup.mock.calls).toEqual([
-      [OTHER_GROUP, { at: [opened?.id] }],
-    ]);
-    expect(
-      result.current.windowTabs
-        .layoutOf(OTHER_GROUP)
-        .sides.some((side) => side.up === opened?.id),
-    ).toBe(true);
   });
 });
 

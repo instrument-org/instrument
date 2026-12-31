@@ -1,4 +1,5 @@
-import { PAGES_DOMAIN } from "@instrument-org/shared";
+import { APP_PROTOCOL, PAGES_DOMAIN } from "@instrument-org/shared";
+import { guideDeclaredIn } from "@/shared/guides";
 import { pageTitle } from "@instrument-org/workspace/page-title";
 import { app } from "electron";
 import fs from "node:fs/promises";
@@ -44,6 +45,25 @@ const HOST_LABEL = /^(?:[a-z0-9-]+-)?([a-z2-7]{12})$/;
 
 /** A page's one path segment: its link token, before a hyphen and words of its title. */
 const TOKEN_PATH = /^\/([a-z2-7]{16})(?:-[a-z0-9-]*)?\/?$/;
+
+/**
+ * Whether a link into the app (`instrument://page/<id>/<token>`) opens the
+ * very hosted page it was followed on, as the button on a shared guide does.
+ */
+export function opensItsOwnPage(link: string, followedOn: string): boolean {
+  const target = URL.parse(link);
+  const page = URL.parse(followedOn);
+  if (
+    target?.protocol !== `${APP_PROTOCOL}:` ||
+    target.hostname !== "page" ||
+    page?.protocol !== "https:" ||
+    !page.hostname.endsWith(`.${PAGES_DOMAIN}`)
+  ) {
+    return false;
+  }
+  const id = HOST_LABEL.exec(page.hostname.split(".")[0] ?? "")?.[1];
+  return id !== undefined && target.pathname.split("/")[1] === id;
+}
 
 /**
  * The address of the hosted page a link opens, with only its id and link token
@@ -182,6 +202,26 @@ export async function keepHostedPage(
     log.warn("Left a kept page without its download mark", error);
   }
   return file;
+}
+
+/**
+ * A guide's bytes with the address it came from at the end, which its bar
+ * offers to share once every step is done (the guide kit reads the last one).
+ * Any other page as it is.
+ */
+export function withGuideAddress(
+  body: Uint8Array,
+  address: string,
+): Uint8Array {
+  if (guideDeclaredIn(new TextDecoder().decode(body)) === null) {
+    return body;
+  }
+  return Buffer.concat([
+    body,
+    Buffer.from(
+      `\n<meta name="instrument-page-address" content="${address}">\n`,
+    ),
+  ]);
 }
 
 /** The copy's name before its extension: the page's title as a file name, else its id. */

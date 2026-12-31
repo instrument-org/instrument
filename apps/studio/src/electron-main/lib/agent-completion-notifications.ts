@@ -12,6 +12,7 @@ import {
   type Ask,
   connectAppsTitle,
   notificationLine,
+  type RunRefusal,
   settleIsNews,
 } from "@instrument-org/workspace/chats";
 import {
@@ -1023,16 +1024,18 @@ export function startAgentCompletionNotifications({
   /**
    * Tells the person a chat's scheduled run stopped short of what its
    * schedule is for: nudging it on didn't help, it wrote nothing for too long,
-   * the host process ended under it twice, the app closed on it, or a turn of
-   * it could not start (`notStarted`). It is told with the app in front too,
-   * and in place of the words the run's last turn ended on. Where only chats
-   * that need the person are told of, a turn that could not start is left to
-   * the chat's settling, which tells of it here as of any turn that broke off
-   * (`needsYouNotice`), and has no words for their other devices.
+   * the host process ended under it twice, the app closed on it, a turn of it
+   * could not start (`notStarted`), or its model request was refused, which it
+   * names. It is told with the app in front too, and in place of the words the
+   * run's last turn ended on. Where only chats that need the person are told
+   * of, a turn that could not start is left to the chat's settling, which
+   * tells of it here as of any turn that broke off (`needsYouNotice`), and has
+   * no words for their other devices.
    */
   async function notifyRunStopped({
     chatId: id,
     ended,
+    refusal,
   }: Extract<AgentNews, { type: "scheduledRunEnded" }>) {
     const mode = getWorkspacePreferences().get("agentCompletionNotifications");
     const isSettlings = ended === "notStarted" && mode === "needs-you";
@@ -1040,7 +1043,9 @@ export function startAgentCompletionNotifications({
       runsStopped.set(id, (runsStopped.get(id) ?? 0) + 1);
     }
     const title = (await titleOf(id)) ?? "Scheduled chat";
-    const body = "Scheduled run stopped before it finished";
+    const body = refusal
+      ? RUN_REFUSED_BODIES[refusal]
+      : "Scheduled run stopped before it finished";
     void phone.offer(
       { body, chat: id, kind: "needs-you", title },
       { fromPhone: false, scheduled: true },
@@ -1184,6 +1189,17 @@ export function startAgentCompletionNotifications({
     what: "the notifications of chats",
   };
 }
+
+/** What a scheduled run's notification says refused it. */
+const RUN_REFUSED_BODIES: Record<RunRefusal, string> = {
+  content: "Scheduled run stopped: blocked by the provider’s content rules",
+  disk: "Scheduled run stopped: your disk is full",
+  payment: "Scheduled run stopped: your payment didn’t go through",
+  plan: `Scheduled run stopped: ${APP_NAME} needs a plan`,
+  "sign-in":
+    "Scheduled run stopped: the model’s sign-in or API key didn’t work",
+  usage: "Scheduled run stopped: usage limit reached",
+};
 
 function canShowAgentCompletionNotification({
   canRevealChat,

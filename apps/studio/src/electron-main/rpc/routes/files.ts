@@ -11,6 +11,9 @@ import {
 } from "@/electron-main/lib/file-journal";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { copyFinderDetails } from "@/electron-main/lib/finder-details";
+import { withHostWatchesClosed } from "@/electron-main/lib/host-watches-closed";
+import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { followMove } from "@/electron-main/lib/follow-move";
 import { followInPermissions } from "@/electron-main/lib/permission-moves";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
@@ -354,7 +357,7 @@ const rename = base
       throw errors.NAME_IN_USE();
     }
     const renamed = await writeOrBlock(moved, () =>
-      fs.rename(input.path, moved),
+      withHostWatchesClosed(input.path, () => fs.rename(input.path, moved)),
     );
     if (!renamed.ok) {
       if ("blocked" in renamed) {
@@ -399,7 +402,12 @@ const duplicate = base
         (n) => copyName(OS, stem, n),
         extension,
       );
-      await fs.cp(input.path, copy, { recursive: true });
+      // A link in the folder that names another file in it leads to the
+      // copy's own, as in a paste.
+      await fs.cp(input.path, copy, {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
       return copy;
     });
     if (!copied.ok) {
@@ -541,11 +549,15 @@ function placeRoute(op: "copy" | "move") {
         throw errors.CANNOT_PLACE({ message: plan.refusal });
       }
       const since = new Date();
-      const outcome = await executePlacing(
-        op,
-        plan.steps,
-        fileSystemOps({ leftovers: placingLeftovers, trash: trashAndLocate }),
-      );
+      const ops = fileSystemOps({
+        leftovers: placingLeftovers,
+        trash: (at) => withHostWatchesClosed(at, () => trashAndLocate(at)),
+      });
+      const outcome = await executePlacing(op, plan.steps, {
+        ...ops,
+        place: (from, to) =>
+          withHostWatchesClosed(from, () => ops.place(from, to)),
+      });
       const protection = outcome.failure
         ? ((await confirmedBlock(input.folder, since, {
             runtimeDir: getRuntimeDir(),
@@ -915,7 +927,11 @@ const trash = base
       throw errors.PROTECTED({ message: kept });
     }
     try {
-      return { journalId: await trashJournaled(input.path) };
+      return {
+        journalId: await withHostWatchesClosed(input.path, () =>
+          trashJournaled(input.path),
+        ),
+      };
     } catch (error) {
       throw errors.CANNOT_TRASH({
         message: error instanceof Error ? error.message : undefined,
@@ -983,7 +999,9 @@ const trashProjectFolder = base
     );
     try {
       return {
-        journalId: await trashJournaled(judged.folder, { onlyById: true }),
+        journalId: await withHostWatchesClosed(judged.folder, () =>
+          trashJournaled(judged.folder, { onlyById: true }),
+        ),
       };
     } catch (error) {
       throw errors.CANNOT_TRASH({
@@ -1082,12 +1100,18 @@ const undo = base
         }
       }
       try {
-        const undone = await undoEntry(entry, {
-          leftovers: placingLeftovers,
-          trash: async (at) => {
-            await trashAndLocate(at);
-          },
-        });
+        const undoing = () =>
+          undoEntry(entry, {
+            leftovers: placingLeftovers,
+            rename: (from, to) =>
+              withHostWatchesClosed(from, () => renameExclusive(from, to)),
+            trash: async (at) => {
+              await withHostWatchesClosed(at, () => trashAndLocate(at));
+            },
+          });
+        const undone = await (entry.kind === "rename"
+          ? withHostWatchesClosed(entry.to, undoing)
+          : undoing());
         fileJournal.remove(entry.id);
         if (undone.already && input?.journalId === undefined) {
           continue;
@@ -1152,8 +1176,9 @@ async function readWhole(filePath: string) {
 /**
  * Writes a file whole or not at all: into a new file beside it, then renamed
  * over it, so a crash or a full disk mid-write leaves the old text rather
- * than half of the new. The file keeps its permissions, and a link is
- * written through to the file it points at.
+ * than half of the new. The file keeps its permissions and what
+ * {@link copyFinderDetails} copies, and a link is written through to the file
+ * it points at.
  */
 async function writeWhole(filePath: string, content: Uint8Array) {
   const target = await fs.realpath(filePath).catch(() => filePath);
@@ -1168,6 +1193,8 @@ async function writeWhole(filePath: string, content: Uint8Array) {
   try {
     await fs.writeFile(staging, content);
     if (mode !== null) {
+      // Before the permissions, which may not let it be written.
+      await copyFinderDetails(target, staging);
       await fs.chmod(staging, mode);
     }
     const [replaced, by] = await Promise.all([target, staging].map(fileIdAt));

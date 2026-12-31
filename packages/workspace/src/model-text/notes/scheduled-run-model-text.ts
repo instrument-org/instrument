@@ -54,11 +54,14 @@ export function lateRunNote({
  * under way in the chat most often, but also low memory, a queue of other
  * runs, or a chat unarchived since. Never a quit,
  * since a run missed while the app was closed starts only when the person
- * asks. A nudge says the run stopped before it finished.
+ * asks. A run that finds the job over ends the schedule itself, since nobody
+ * may be there to. A nudge says the run stopped before it finished, and a run
+ * whose replies alone a rollover carried says when it started.
  */
 export function scheduledRunModelNote(
   {
     by,
+    dateOnly,
     due,
     instructions,
     name,
@@ -69,6 +72,9 @@ export function scheduledRunModelNote(
   /** When the run started, which is when its note was written. */
   startedAt: Date,
 ): string {
+  if (dateOnly) {
+    return systemNote`A run of this chat's schedule ("${name}") started ${when(startedAt.getTime(), timeZone)}. What you told the user in it:`;
+  }
   if (nudge !== undefined) {
     return systemNote`This scheduled run ("${name}") ended without finishing what the schedule is for (nudge ${nudge.toString()} of ${SCHEDULED_RUN_NUDGES.toString()}). Carry on with it, or say why you can't.`;
   }
@@ -85,5 +91,5 @@ export function scheduledRunModelNote(
     ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep or this chat was still at work.`
     : "";
   const job = isLate ? `${LEAVE_OUT_A_PASSED_JOB} Otherwise do` : "Do";
-  return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.${instructions === undefined ? "" : `\n\nWhat each run does, as the schedule has it:\n${instructions}`}`;
+  return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. When that leaves later runs nothing to do (what it waited for has come, or is off), stop the schedule in this run and say so; otherwise say nothing of the schedule. The user may not be at the screen: ask with a question card only for what you can't go on without.${instructions === undefined ? "" : `\n\nWhat each run does, as the schedule has it:\n${instructions}`}`;
 }

@@ -12,6 +12,7 @@ import { scheduledRunEnd } from "../../src/lib/schedule/run-verdict";
 import { publisher } from "../../src/rpc/publisher";
 import { type FileUpload } from "../../src/schemas/file-upload";
 import { type LayoutRead } from "../../src/schemas/group-layout";
+import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId } from "../../src/schemas/chat-id";
@@ -27,8 +28,16 @@ const STAND_IN_WINDOW = 1;
 
 /** A scheduled chat's run, and what came before it. */
 export interface StartsOnRun {
-  /** What the chat did with the message that scheduled it. */
-  answered: Omit<SeededTurn, "ask">;
+  /**
+   * What the chat did with the message that scheduled it. Absent for a chat
+   * the app made, whose first message is the app's and starts no turn.
+   */
+  answered?: Omit<SeededTurn, "ask">;
+  /**
+   * The turns between that one and the run before, oldest first, each written
+   * at its own time: the chat's earlier runs, and what the person wrote.
+   */
+  earlier?: readonly (SeededTurn & { at: number })[];
   /** The run before this one, and how it went. */
   before?: Omit<SeededTurn, "ask"> & {
     run: SessionMessageDataPart.ScheduledRunDataPart;
@@ -37,8 +46,8 @@ export interface StartsOnRun {
   run: SessionMessageDataPart.ScheduledRunDataPart;
   /**
    * When the chat was scheduled, in epoch ms: its first turn is written then
-   * and the run before at its due time, for a job that goes by what happened
-   * since its last run. Both are written now when absent.
+   * and the later ones at their own, for a job that goes by what happened
+   * since its last run. All are written now when absent.
    */
   scheduledAt?: number;
   /** What happened outside the chat between that reply and the run. */
@@ -147,11 +156,12 @@ export async function startRun(
 
   if (startsOnRun) {
     (await setChatModel(chatId, uri))._unsafeUnwrap();
-    const { answered, before } = startsOnRun;
+    const { answered, before, earlier = [] } = startsOnRun;
     const seedTurn = (turn: SeededTurn, at: number | undefined) => {
       const write = () =>
         seedChatHistory({
           chatId,
+          ...(earlier.length > 0 && { modelId: model.canonicalId }),
           modelURI: uri,
           services,
           sessionId,
@@ -162,7 +172,19 @@ export async function startRun(
         ? write()
         : writtenAt(at, write);
     };
-    await seedTurn({ ask: prompt, ...answered }, scheduledAt);
+    if (answered) {
+      await seedTurn({ ask: prompt, ...answered }, scheduledAt);
+    } else {
+      await writtenAt(scheduledAt ?? Date.now(), async () => {
+        const opening = openedByApp(sessionId, prompt);
+        (
+          await ChatWrites.saveMessageWithParts(opening, chatId)
+        )._unsafeUnwrap();
+      });
+    }
+    for (const { at, ...turn } of earlier) {
+      await seedTurn(turn, at);
+    }
     if (before) {
       await seedTurn({ ...before, ask: before.run }, before.run.due);
     }
@@ -229,6 +251,30 @@ export async function startRun(
     sessionId,
   });
   return { id: chatId, sessionId };
+}
+
+/** The first message of a scheduled chat the app made, as `update-memories.ts` writes it. */
+function openedByApp(
+  sessionId: StoreId.Session,
+  text: string,
+): SessionMessage.UserWithParts {
+  const createdAt = new Date();
+  const messageId = StoreId.newMessageId();
+  const metadata = () => ({
+    createdAt,
+    id: StoreId.newPartId(),
+    messageId,
+    sessionId,
+  });
+  return {
+    id: messageId,
+    metadata: { createdAt, sessionId },
+    parts: [
+      { metadata: metadata(), text, type: "text" },
+      { data: {}, metadata: metadata(), type: "data-openedByApp" },
+    ],
+    role: "user",
+  };
 }
 
 /**

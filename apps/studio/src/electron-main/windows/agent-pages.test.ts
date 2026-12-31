@@ -59,6 +59,7 @@ const main = vi.hoisted(() => ({
   /** What each address does as a page is sent there. */
   navigates: new Map<string, unknown>(),
   placeOf: undefined as unknown,
+  screenPlaceOf: undefined as unknown,
   /** What main told the host. */
   posted: [] as unknown[],
 }));
@@ -201,8 +202,9 @@ vi.mock("@/electron-main/browser-view/manager", () => {
     isHostOf: (webContentsId: number, target: string) =>
       webContentsId === (main.hidden.has(target) ? HIDDEN : WINDOW),
     onTargetDestroyed,
-    whenAgentPageOpens: (placeOf: unknown) => {
+    whenAgentPageOpens: (placeOf: unknown, screenPlaceOf: unknown) => {
       main.placeOf = placeOf;
+      main.screenPlaceOf = screenPlaceOf;
     },
   };
   return { getBrowserViewManager: () => manager };
@@ -501,6 +503,24 @@ describe("what an agent's page opens", () => {
       },
     ]);
   });
+
+  it.each([
+    { has: "a tab", groups: chatTab, place: { after: "chat-tab" } },
+    { has: "no tab", groups: {}, place: undefined },
+    { has: "no window", groups: chatTab, isWindowOpen: false },
+  ])(
+    "opens a screen of the app after its chat's tab, from a page with none, where the chat has $has",
+    ({ groups, isWindowOpen = true, place }) => {
+      main.groups = groups;
+      main.isWindowOpen = isWindowOpen;
+      placeAgentPopups();
+      // Main's own registration, handed over as the manager keeps it.
+      const screenPlaceOf = main.screenPlaceOf as (
+        target: BrowserTargetId,
+      ) => undefined | { after?: string };
+      expect(screenPlaceOf(openerPage())).toEqual(place);
+    },
+  );
 
   describe("from a page a tab shows", () => {
     const opener = openerPage();

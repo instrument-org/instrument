@@ -1898,3 +1898,36 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
+
+describe("the Mac's settings", () => {
+  // Finder has a permission of its own, apart from System Events'.
+  it("name Finder in a change it refuses", async () => {
+    const client = await connect("system-settings", {
+      ...recording(ok("")).backend,
+      computer: {
+        program: () => Promise.resolve(ok("0")),
+        stayAwake: {
+          start: () => Promise.resolve(),
+          stop: () => Promise.resolve(),
+          until: () => Promise.resolve(undefined),
+        },
+      },
+      script: () =>
+        Promise.resolve({
+          exitCode: 1,
+          stderr:
+            "execution error: Not authorized to send Apple events to Finder. (-1743)",
+          stdout: "",
+        }),
+    });
+    const result = await client.callTool({
+      arguments: { show_file_extensions: true },
+      name: "set_settings",
+    });
+    expect(macosRefusalIn(result._meta)).toMatchObject({
+      bundleId: "com.apple.finder",
+      name: "Finder",
+      reason: "denied",
+    });
+  });
+});

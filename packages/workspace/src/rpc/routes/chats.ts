@@ -29,6 +29,7 @@ import { findMessages } from "../../lib/workspace-index";
 import {
   chatModelChoice,
   chatModelURI,
+  scheduledModelHere,
   setChatComputer,
   setChatModel,
   setChatModelChoice,
@@ -64,16 +65,19 @@ import {
 import { chatRow, ChatRowSchema } from "../../lib/chat/chat-row";
 import { liveChatRows, refreshChatRow } from "../../lib/chat/live-chat-list";
 import { retitleChat } from "../../lib/chat/retitle";
+import { changesTo } from "../../lib/live-changes";
 import {
   changeChatSchedule,
   keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
 import {
-  chatsWithMissedRuns,
   runMissedRuns,
   runScheduledChatNow,
+  skipUnfinishedRuns,
+  unfinishedRuns,
 } from "../../lib/schedule/run-schedules";
+import { UnfinishedRunSchema } from "../../lib/schedule/unfinished-run";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
@@ -362,7 +366,7 @@ const liveTaskTitlesRoute = base
  * Where the live chat list stands once a request is in its rows: the run of
  * the list and its revision, or none when no list is read.
  */
-const ListedAtSchema = z
+export const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 
@@ -639,7 +643,7 @@ const undoChatChangesRoute = base
 
 /**
  * The person's change to a chat's schedule from its line or its row, which
- * answers with the schedule before it, for a Stop's Undo.
+ * answers with the schedule before it, for the Undo of a Stop or a move.
  */
 const changeScheduleRoute = base
   .input(z.object({ change: ScheduleChangeSchema, id: ChatIdSchema }))
@@ -663,9 +667,9 @@ const changeScheduleRoute = base
   });
 
 /**
- * The person's Run Now on a scheduled chat (`runScheduledChatNow`): a run
- * starts at once unless the chat is working, and the next run time stays as
- * it was.
+ * The person's Run Now on a scheduled chat, or Run Once on This Computer on
+ * one another computer runs (`runScheduledChatNow`): a run starts here at once
+ * unless the chat is working, and the next run time stays as it was.
  */
 const runScheduleNowRoute = base
   .input(z.object({ id: ChatIdSchema }))
@@ -675,47 +679,52 @@ const runScheduleNowRoute = base
   }));
 
 /**
- * The scheduled chats that missed a run while the app was closed and have had
- * none since, each with the first and the last run time missed, read again as
- * they run and their schedules change.
+ * The scheduled chats with a run that didn't finish, at most one each: missed,
+ * cut off, failed or refused, with where the run asked for since stands
+ * (`UnfinishedRun`). Read again as they run, are skipped on any computer, and
+ * their schedules change.
  */
-const liveMissedRunsRoute = base
-  .output(
-    eventIterator(
-      z.array(
-        z.object({
-          chatId: ChatIdSchema,
-          first: z.number(),
-          isStarting: z.boolean(),
-          last: z.number(),
-          reason: z.literal("appClosed"),
-        }),
-      ),
-    ),
-  )
+const liveUnfinishedRunsRoute = base
+  .output(eventIterator(z.array(UnfinishedRunSchema)))
   .handler(async function* ({ signal }) {
     yield* distinct(
       liveRead({
-        changes: [publisher.subscribe("schedule.missedRuns", { signal })],
-        read: () => chatsWithMissedRuns(),
+        changes: [
+          publisher.subscribe("schedule.unfinishedRuns", { signal }),
+          changesTo("dismissal.changed", signal),
+        ],
+        read: () => unfinishedRuns(),
       }),
     );
   });
 
-/** The person's yes to running what these chats missed while the app was closed, one run each. */
+/** The person's yes to running what these chats didn't finish, one run each, their starts at least a minute apart. */
 const runMissedRoute = base
   .input(z.object({ ids: z.array(ChatIdSchema) }))
   .output(z.void())
   .handler(({ input }) => runMissedRuns(input.ids));
 
-/** A computer a chat's records name by its device: whether it is this one, and the name it goes by. */
+/** The person's no to it: these chats wait on them no more, and run at their next times. */
+const skipUnfinishedRoute = base
+  .input(z.object({ ids: z.array(ChatIdSchema) }))
+  .output(z.void())
+  .handler(({ input }) => skipUnfinishedRuns(input.ids));
+
+/**
+ * A computer a chat's records name by its device: whether it is this one, and
+ * the name it goes by. One with this computer's own name, as a computer set up
+ * from its backup may have, is "another computer", since the name would read
+ * as this one.
+ */
 const computerRoute = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(z.object({ here: z.boolean(), name: z.string() }))
-  .handler(async ({ input }) => ({
-    here: input.device === thisDevice(),
-    name: await computerName(input.device),
-  }));
+  .handler(async ({ input }) => {
+    const here = input.device === thisDevice();
+    const name = await computerName(input.device);
+    const isNamedAsThis = !here && name === (await computerName(thisDevice()));
+    return { here, name: isNamedAsThis ? "another computer" : name };
+  });
 
 /** Files a chat under a project, or under none with `null`. */
 const setChatProjectRoute = base
@@ -777,6 +786,28 @@ const setChatModelRoute = base
         throw toORPCError(chosen.error, errors);
       }
     }
+  });
+
+/** The models of the chats given whose schedules run on this computer (`scheduledModelHere`), the rest left out. */
+const scheduledModelsRoute = base
+  .input(z.object({ ids: z.array(ChatIdSchema) }))
+  .output(
+    z.array(
+      z.object({
+        id: ChatIdSchema,
+        isChosenHere: z.boolean(),
+        modelURI: AIGatewayModelURI.Schema,
+      }),
+    ),
+  )
+  .handler(async ({ context, input }) => {
+    const read = await Promise.all(
+      input.ids.map(async (id) => {
+        const model = await scheduledModelHere(context.services.models, id);
+        return model && { id, ...model };
+      }),
+    );
+    return read.filter((each) => each !== undefined);
   });
 
 /**
@@ -1670,7 +1701,6 @@ export const chats = {
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
     deletions: liveDeletionsRoute,
-    missedRuns: liveMissedRunsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,
@@ -1679,11 +1709,14 @@ export const chats = {
     ticks: liveTicksRoute,
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
     undoOffer: liveUndoOfferRoute,
+    unfinishedRuns: liveUnfinishedRunsRoute,
     untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
   runMissed: runMissedRoute,
   runScheduleNow: runScheduleNowRoute,
+  scheduledModels: scheduledModelsRoute,
+  skipUnfinished: skipUnfinishedRoute,
   computer: computerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,

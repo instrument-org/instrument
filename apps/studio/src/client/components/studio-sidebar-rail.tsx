@@ -234,10 +234,51 @@ export function StudioSidebarRail({
     opacity.set(1);
   }
 
+  // A box resized past its bounds (a window narrowed, a split moved, a tab
+  // shown in a narrower group) redraws the width at once, capped or restored.
+  // An opening slide it stops lands home with it, since a panel coming back
+  // as a window widens slides in while every frame of the resize moves its
+  // bounds. Bounds that move without moving the width drawn leave a slide
+  // be: the rail's own slide moves the box its bounds are read from.
+  const fittedBounds = useRef({ max: bounds.max, min: bounds.min });
+  const fitWidth = useEffectEvent(() => {
+    const fitted = fittedBounds.current;
+    fittedBounds.current = { max: bounds.max, min: bounds.min };
+    const shownWidthBefore = Math.min(
+      fitted.max,
+      Math.max(fitted.min, Math.round(storedWidth)),
+    );
+    if (shownWidthBefore === shownWidth) return;
+    if (!isOpen || draggingRef.current || collapsingRef.current) return;
+    if (
+      panelWidth.get() === shownWidth &&
+      layoutWidth.get() === (isOverlay ? 0 : shownWidth) &&
+      panelX.get() === 0
+    ) {
+      return;
+    }
+    stopWidthAnimations();
+    layoutWidth.set(isOverlay ? 0 : shownWidth);
+    panelWidth.set(shownWidth);
+    panelX.set(0);
+    // On the element as well, which motion writes only on the next frame: a
+    // side opening in this same commit reads what is left for the pages.
+    if (containerRef.current && !isOverlay) {
+      containerRef.current.style.width = `${shownWidth}px`;
+    }
+  });
+  // Before the frame is drawn, so a split opening beside the rail and the
+  // width the rail gives up for it are one change.
+  useLayoutEffect(() => {
+    fitWidth();
+  }, [bounds.max, bounds.min]);
+
   // Slide the panel in/out when the open state flips. Width changes while open
   // are driven directly by their handlers, so this only reacts to open/close. A
   // drag drives the width by hand and a mid-drag collapse animates itself, so
-  // both are skipped here.
+  // both are skipped here. It starts before the frame is drawn, so what makes
+  // room for a side opening beside the rail is never drawn without it, and
+  // after a width the bounds redraw at once, which would stop it.
   //
   // An open or close that comes with a switch between lying over the content
   // and beside it is the box's width deciding, not the person, so it lands at
@@ -246,7 +287,7 @@ export function StudioSidebarRail({
   // switches over it, already in the state that width gives it.
   const shownOverlayRef = useRef(isOverlay);
   const shownKeyRef = useRef(contentKey);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const isOverlaySwitch = shownOverlayRef.current !== isOverlay;
     shownOverlayRef.current = isOverlay;
     const isContentSwitch = shownKeyRef.current !== contentKey;
@@ -331,45 +372,6 @@ export function StudioSidebarRail({
     panelX,
     side,
   ]);
-
-  // A box resized past its bounds (a window narrowed, a split moved, a tab
-  // shown in a narrower group) redraws the width at once, capped or restored.
-  // An opening slide it stops lands home with it, since a panel coming back
-  // as a window widens slides in while every frame of the resize moves its
-  // bounds. Bounds that move without moving the width drawn leave a slide
-  // be: the rail's own slide moves the box its bounds are read from.
-  const fittedBounds = useRef({ max: bounds.max, min: bounds.min });
-  const fitWidth = useEffectEvent(() => {
-    const fitted = fittedBounds.current;
-    fittedBounds.current = { max: bounds.max, min: bounds.min };
-    const shownWidthBefore = Math.min(
-      fitted.max,
-      Math.max(fitted.min, Math.round(storedWidth)),
-    );
-    if (shownWidthBefore === shownWidth) return;
-    if (!isOpen || draggingRef.current || collapsingRef.current) return;
-    if (
-      panelWidth.get() === shownWidth &&
-      layoutWidth.get() === (isOverlay ? 0 : shownWidth) &&
-      panelX.get() === 0
-    ) {
-      return;
-    }
-    stopWidthAnimations();
-    layoutWidth.set(isOverlay ? 0 : shownWidth);
-    panelWidth.set(shownWidth);
-    panelX.set(0);
-    // On the element as well, which motion writes only on the next frame: a
-    // side opening in this same commit reads what is left for the pages.
-    if (containerRef.current && !isOverlay) {
-      containerRef.current.style.width = `${shownWidth}px`;
-    }
-  });
-  // Before the frame is drawn, so a split opening beside the rail and the
-  // width the rail gives up for it are one change.
-  useLayoutEffect(() => {
-    fitWidth();
-  }, [bounds.max, bounds.min]);
 
   // A stored width written outside the rail (by another window, or a width
   // the caller derives from its box) is drawn at once. The rail's own writes

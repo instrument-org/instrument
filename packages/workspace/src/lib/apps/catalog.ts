@@ -9,15 +9,11 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
+import { COMPUTER_SETTINGS_FORMAT } from "../computer-settings/apps";
 import { splitWay } from "./app-ways";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
-import {
-  APP_PROGRAM_PATH,
-  BUNDLE_PROGRAM_PATH,
-  isBundleAddress,
-  packageName,
-} from "./manifest";
+import { APP_PROGRAM_PATH, isBundleAddress, packageName } from "./manifest";
 
 import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
@@ -47,7 +43,9 @@ const CatalogInterfaceSchema = z.object({
    * inside an installed app (`format: "mcp-app"`), the app it is in; for a
    * package that runs on this machine (`format: "mcp-local"`), the Mac app
    * it drives, when it drives one; for a Mac app's scripts (`format:
-   * "app-scripts"`), the app they drive.
+   * "app-scripts"`), the app they drive; for the settings of the computer
+   * (`format: "computer-settings"`), what the bundled server for them is
+   * known by.
    */
   bundleId: z.string().optional(),
   /**
@@ -129,6 +127,8 @@ const CatalogInterfaceSchema = z.object({
    * them at the card.
    */
   keyPage: z.string().optional(),
+  /** For the settings of the computer (`format: "computer-settings"`), the system whose settings they are. */
+  platform: z.enum(["darwin", "win32"]).optional(),
   /** What the service calls its key, such as `token`, where it is not a key. */
   keyName: z.string().optional(),
   /** What to do on `keyPage`, in a sentence the key card shows. */
@@ -148,18 +148,12 @@ const CatalogInterfaceSchema = z.object({
   steps: z.array(z.lazy(() => AppStepSchema)).optional(),
   /**
    * For a server a Mac app's developer ships as a download of its own
-   * (`format: "mcp-bundle"`), the `.mcpb` file and the program in it. It
-   * runs outside the sandbox, so it is held to its checksum and to
-   * `teamId`, which has to be who signed the installed app (`bundleId`) too.
+   * (`format: "mcp-bundle"`), the address of its `.mcpb` file. Any version's
+   * file of a GitHub release will do: the newest one is what is installed
+   * (`app-bundle.ts`), held to who signed the installed app (`bundleId`).
    */
-  bundle: z
-    .object({
-      program: z.string().regex(BUNDLE_PROGRAM_PATH),
-      sha256: z.string().regex(/^[0-9a-f]{64}$/),
-      url: z.string().refine(isBundleAddress),
-    })
-    .optional(),
-  /** For `format: "mcp-app"` and `"mcp-bundle"`, the Apple developer team that signs the app and its server. */
+  bundle: z.object({ url: z.string().refine(isBundleAddress) }).optional(),
+  /** For `format: "mcp-app"`, the Apple developer team that signs the app. */
   teamId: z
     .string()
     .regex(/^[A-Z0-9]{10}$/)
@@ -442,6 +436,8 @@ const AppCatalogEntryFieldsSchema = z.object({
    * this computer whose server is a download of its own (`format:
    * "mcp-bundle"`), which builds before the format would set up as the
    * service's website, so such an entry names it the same way too.
+   * `computer_settings` is the computer the app is on, which has no account
+   * (`format: "computer-settings"`), named the same way for the same reason.
    */
   authMethods: z
     .array(
@@ -454,6 +450,7 @@ const AppCatalogEntryFieldsSchema = z.object({
           "app_bundle",
           "app_key",
           "automation",
+          "computer_settings",
           "oauth2",
           "pat",
           "token",
@@ -609,6 +606,18 @@ const AppCatalogEntryFieldsSchema = z.object({
   macBundleIds: z.array(z.string()).optional(),
   name: z.string(),
   /**
+   * The kinds of thing a person can ask for with the service, listed on its
+   * page under `title`, each with a Phosphor icon by its name.
+   */
+  offers: z
+    .object({
+      kinds: z.array(
+        z.object({ icon: z.string(), line: z.string(), name: z.string() }),
+      ),
+      title: z.string(),
+    })
+    .optional(),
+  /**
    * Position in public usage (the better of Zapier's app popularity and the
    * Claude connector directory's order), hand-set for the Mac's own apps;
    * lower is used more. Orders browsing and breaks ties in search.
@@ -630,7 +639,8 @@ const AppCatalogEntryFieldsSchema = z.object({
  * it from builds that would set it up wrong: `automation` for one with a Mac
  * app's scripts (`format: "app-scripts"`), `app_key` for one whose server on
  * this machine reads a key from its environment, `app_bundle` for one whose
- * server is a download (`format: "mcp-bundle"`).
+ * server is a download (`format: "mcp-bundle"`), `computer_settings` for one
+ * that changes the computer's settings.
  */
 export const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
   (entry) =>
@@ -660,6 +670,17 @@ export const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
     {
       error:
         'an entry with an "mcp-bundle" interface names an "app_bundle" auth method, so builds before the format skip it',
+      path: ["authMethods"],
+    },
+  )
+  .refine(
+    (entry) =>
+      entry.interfaces.every(
+        (surface) => surface.format !== COMPUTER_SETTINGS_FORMAT,
+      ) ||
+      entry.authMethods.some((method) => method.type === "computer_settings"),
+    {
+      error: `an entry with a "${COMPUTER_SETTINGS_FORMAT}" interface names a "computer_settings" auth method, so builds before the format skip it`,
       path: ["authMethods"],
     },
   );
@@ -941,26 +962,20 @@ export type AppBundle = {
   bundleId: string;
   /** The variable the server reads its key from, where it takes one. */
   envVar?: string;
-  /** The program's path inside the bundle. */
-  program: string;
-  sha256: string;
-  teamId: string;
   url: string;
 };
 
 /** An interface as the server download it names, when it names one whole. */
 function appBundleOf(surface: CatalogInterface): AppBundle | undefined {
-  const { bundle, bundleId, teamId } = surface;
+  const { bundle, bundleId } = surface;
   return surface.format === "mcp-bundle" &&
     bundle !== undefined &&
-    bundleId !== undefined &&
-    teamId !== undefined
+    bundleId !== undefined
     ? {
         args: surface.args ?? [],
-        ...bundle,
         bundleId,
         ...keyVariableOf(surface),
-        teamId,
+        url: bundle.url,
       }
     : undefined;
 }
@@ -1007,6 +1022,28 @@ export function catalogEntryAppServer(
       appBundleOf(surface) !== undefined ||
       isServedByApp(surface),
   );
+}
+
+/** The settings of the computer the app is on, for an entry that changes them, and the system they are of. */
+export function catalogEntryComputerSettings(entry: AppCatalogEntry):
+  | undefined
+  | {
+      bundleId: string;
+      name: string;
+      platform: "darwin" | "win32";
+      reach: CatalogInterface;
+    } {
+  for (const reach of entry.interfaces) {
+    const { bundleId, format, name, platform } = reach;
+    if (
+      format === COMPUTER_SETTINGS_FORMAT &&
+      bundleId !== undefined &&
+      platform !== undefined
+    ) {
+      return { bundleId, name, platform, reach };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -1464,6 +1501,8 @@ export function catalogEntryFinder(
     entriesOn.set(host, entries.add(entry));
   };
   for (const entry of catalog) {
+    // Its domain is the system's maker's, whose site is not the computer.
+    if (catalogEntryComputerSettings(entry) !== undefined) continue;
     if (!entry.homePathOnly) onHost(entry.domain, entry);
     const home = URL.parse(entry.home ?? `https://${entry.domain}`);
     if (home !== null) {
@@ -1516,7 +1555,7 @@ function addressKey({ port, protocol }: URL, hostname: string): string {
 
 /**
  * Whether an entry is reached only through an app on this computer (the
- * Mac's own app, a Mac app's scripts, a server the app ships or serves
+ * Mac's own app, a Mac app's scripts, the computer's settings, a server the app ships or serves
  * itself, a package that drives a Mac app, or a command a way names,
  * `catalogEntryCli`), which no
  * site stands for, even where the directory names its maker's. A server the entry keeps to its other ways
@@ -1532,6 +1571,7 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
         surface.format === APP_SCRIPTS_FORMAT ||
         ((surface.format === "mcp-app" || surface.format === "mcp-bundle") &&
           surface.otherWay !== true) ||
+        surface.format === COMPUTER_SETTINGS_FORMAT ||
         (surface.format === "mcp-local" && surface.bundleId !== undefined) ||
         (surface.format === "cli" && surface.name === command),
     )
@@ -1630,12 +1670,17 @@ function catalogEntryInCountry(
  * Whether an entry is offered on a platform: what setup, the Apps page and
  * the agent's directory suggest. Off the Mac, a Mac-only entry is offered
  * only where it has a web app (`catalogEntryOn`); an app already set up
- * from one keeps its entry everywhere.
+ * from one keeps its entry everywhere. A computer's settings are offered on
+ * their own system.
  */
 export function isOfferedOn(
   entry: AppCatalogEntry,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
+  const settingsOf = catalogEntryComputerSettings(entry)?.platform;
+  if (settingsOf !== undefined) {
+    return platform === settingsOf;
+  }
   return (
     platform === "darwin" ||
     (entry.offMac?.home ?? entry.home) !== undefined ||

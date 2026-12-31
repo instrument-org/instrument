@@ -9,14 +9,18 @@ import {
   chatModelURI,
   chatModelURIElsewhere,
   chatSchedule,
+  scheduledModelHere,
   setChatComputer,
   setChatModel,
+  setChatSchedule,
 } from "./chat-settings";
 import { ChatWrites } from "./chat-writes";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { chatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { DeviceIdSchema } from "../schemas/device-id";
+import { workspacePlaces } from "./workspace-places";
+import { usePlaces } from "../test/helpers/use-places";
 import { NO_MODELS } from "../test/helpers/no-models";
 import { type ModelAccess } from "./model-access/model-access";
 
@@ -132,6 +136,35 @@ describe("the chat's model", () => {
         );
       },
     );
+
+    it("is a scheduled chat's to give way, where one picked here is not", async () => {
+      // The records the suite sets up are written as a device of their own.
+      usePlaces({ deviceId: chatRecords().device });
+      const chatId = await chosenThere();
+      const schedule = (runsOn = workspacePlaces().deviceId) =>
+        setChatSchedule(chatId, {
+          name: "Morning paper",
+          paused: false,
+          rule: { start: "2036-01-03T09:00:00", timeZone: "Europe/London" },
+          runsOn,
+        });
+      expect(await scheduledModelHere(NO_MODELS, chatId)).toBeUndefined();
+
+      (await schedule())._unsafeUnwrap();
+      expect(await scheduledModelHere(NO_MODELS, chatId)).toEqual({
+        isChosenHere: false,
+        modelURI: OPUS,
+      });
+
+      (await setChatModel(chatId, GLM))._unsafeUnwrap();
+      expect(await scheduledModelHere(NO_MODELS, chatId)).toEqual({
+        isChosenHere: true,
+        modelURI: GLM,
+      });
+
+      (await schedule(DeviceIdSchema.parse("dev_0THERMAC")))._unsafeUnwrap();
+      expect(await scheduledModelHere(NO_MODELS, chatId)).toBeUndefined();
+    });
 
     it("stays the model chosen there while Claude Code can't be read", async () => {
       const models: ModelAccess = {

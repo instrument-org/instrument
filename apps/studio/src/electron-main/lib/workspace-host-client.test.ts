@@ -121,6 +121,12 @@ const ONE_OF_EACH = {
     state: "running",
     type: "notePageDownload",
   },
+  notePageFollowedLink: {
+    from: page,
+    opened: true,
+    type: "notePageFollowedLink",
+    url: "instrument://settings/apps",
+  },
   notePageKept: {
     // Ids the client only passes along.
     ...({

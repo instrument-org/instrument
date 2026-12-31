@@ -41,6 +41,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
+- [Chats that stop scrolling](chats-that-stop-scrolling.md): open · Check after: 2027-01-27, or the next report of a chat that will not scroll · Last checked: never
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): closed 2026-12-24: rare per request, and nearly all from making room in a long chat, not a lost session · Last checked: 2026-12-24
 - [Whether Cohere's small model should do the dictation on computers without a graphics chip it can use](cohere-for-dictation-on-a-processor.md): open · Check after: 2027-02-01, or at the first `transcribe-cpp` release after 0.6.0 · Last checked: 2026-12-30
@@ -62,6 +63,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two more weeks of landings · Last checked: 2026-12-19
 - [Whether main stays green enough when CI runs after a landing](landing-ci.md): closed 2026-12-29: main was red 4% of hours, no break over 1.4 hours · Check after: 2026-12-30, after a week of landings that don't wait for CI · Last checke...
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
+- [Whether agents use the list to answer where it helps, and only there](lists-to-answer.md): open · Check after: 2027-01-27, or once a build with it has been in use for two weeks · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
 - [How late the main thread runs under a quarter second](main-thread-delay.md): closed 2026-12-27: an agent working makes the thread late more often, but well under 1% of the time on both Macs · Last checked: 2026-12-27
@@ -76,7 +78,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): closed 2026-12-17: no page without a link token is left, and the app opens only links that carry one · Last checked: 2026-12-17
 - [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: 2026-12-30
 - [Whether showing every page of a PDF costs a chat too much](pdf-pages-context.md): open · Check after: 2027-01-25, after about four weeks on a release where `read_file` shows a PDF's pages · Last checked: never
-- [Whether iCloud's key-value store tells a Mac of a phone's request sooner than the folder does](phone-request-signal.md): open · Check after: 2027-01-14, or once a release with the log lines has taken 20 requests from a phone · Last checked: never
+- [Whether iCloud's key-value store tells a Mac of a phone's request sooner than the folder does](phone-request-signal.md): closed 2026-12-30: usually 2 to 3 seconds sooner, no help when iCloud is slow, so the measurement was removed · Last checked: 2026-12-30
 - [Presses that do nothing](presses-that-do-nothing.md): open · Check after: 2027-01-26, or the next report of a part of the window that stops taking clicks · Last checked: never
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
 - [How long a provider's prompt cache outlives a reply](prompt-cache-lifetimes.md): open · Check after: 2027-03-22, or when a provider changes how long it keeps a cache · Last checked: 2026-12-22
@@ -87,6 +89,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): closed 2026-12-10 · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last ch...
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · Last checked: 2026-12-20
+- [Whether a scheduled chat starts fresh at the right size](scheduled-fresh-starts.md): open · Check after: 2027-02-10 · Last checked: never
 - [Whether scheduled runs notify only when they have news](scheduled-run-news.md): open · Check after: 2027-01-26 · Last checked: never
 - [Whether the agent keeps `send_to_user` for what has to be read whole](send-to-user-overuse.md): open · Check after: 2027-01-18, once a build with the tool has been in daily use for two weeks · Last checked: never
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
@@ -104,9 +107,10 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether two agents work in one page at once](two-agents-at-one-page.md): open · Check after: 2027-01-26, once a build that logs the line has been out for two weeks · Last checked: never
+- [When the `mcp-bundle` entries can drop their version fields](version-fields-in-mcp-bundle-entries.md): open · Check after: a beta newer than 3.2.0-beta.3 is out · Last checked: never
 - [Whether the in-app browser can ship with Widevine](widevine-in-the-app-browser.md): open · Check after: 2027-01-19, or when castLabs publishes a stable Electron 46 build, once the app itself is on stable Electron 46 · Last checked: 2026-12-26
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
-- [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open: one window passed a gigabyte on 10 of 16 days and gave the memory back · Check after: when a heap snapshot has been taken on a disposable instance with...
+- [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open: one window passed a gigabyte on 10 of 16 days and gave the memory back;
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): closed 2026-12-20: no Windows-only red streak longer than two runs since 2026-12-10 · Check after: 2026-11-24 · Last checked: 2026-12-19
 - [Whether a release can be withdrawn](withdrawing-a-release.md): closed 2026-12-24: every release since 3.1.8-beta.0 kept its feeds, and the workflow lists them going back · Last checked: 2026-12-24

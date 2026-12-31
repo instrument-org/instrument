@@ -434,6 +434,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * workspace renamed or moved keeps its chats' work.
    */
   workFolders: "work-folders.json",
+  /**
+   * The process keeping this computer awake for a chat, and until when: what
+   * a later change or an Undo finds it by. Gone while nothing does.
+   */
+  stayAwake: "stay-awake.json",
 } as const;
 
 /**

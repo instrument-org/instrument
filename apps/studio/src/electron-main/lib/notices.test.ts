@@ -816,7 +816,7 @@ describe("notices", () => {
           people: [],
           signedOut: [],
         },
-        schedules: { any: false, underWay: [] },
+        schedules: { any: false, here: false, underWay: [] },
       });
     };
 

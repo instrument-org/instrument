@@ -22,7 +22,7 @@ export function ScheduledRunNote({
   const caption = runCaption(data, ranAt, Date.now());
   return (
     <div className="flex flex-col items-end gap-1">
-      <ScheduleBubble look="sent" name={data.name} />
+      <ScheduleBubble name={data.name} />
       {caption !== undefined && (
         <div className="pr-1 text-xs text-muted-foreground">{caption}</div>
       )}

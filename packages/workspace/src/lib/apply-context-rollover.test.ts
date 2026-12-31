@@ -411,6 +411,151 @@ describe("applyContextRollover", () => {
       expect(roll(drawn({}))).toEqual(["m1: ask"]);
     });
 
+    describe("of a scheduled chat's runs", () => {
+      const app = (messageId: string, part: object) =>
+        ({
+          id: id(messageId),
+          metadata: {},
+          parts: [part, { data: {}, type: "data-project" }],
+          role: "user",
+        }) as unknown as SessionMessage.WithParts;
+      const run = (messageId: string, nudge?: number) =>
+        app(messageId, { data: { nudge }, type: "data-scheduledRun" });
+      const news = [
+        message("m1", "user", "tell me of price changes"),
+        run("m2"),
+        message("m3", "assistant", "Rye went up."),
+      ];
+      /** Each message the window sends anything of, a run's date as "run". */
+      const window = (
+        messages: SessionMessage.WithParts[],
+        replyCharacters?: number,
+      ) =>
+        applyContextRollover({
+          messages,
+          replyCharacters,
+          rolledOverAfterMessageId: messages.at(-1)?.id,
+        }).flatMap((entry) => {
+          const dated = entry.parts.some(
+            (part) => part.type === "data-scheduledRun" && part.data.dateOnly,
+          );
+          const said = dated ? "run" : textOf(entry);
+          return said === "" ? [] : [`${entry.id}: ${said}`];
+        });
+
+      it("says when a run started once, above the replies carried of it", () => {
+        expect(
+          window(
+            [
+              ...news,
+              app("m4", { data: {}, type: "data-taskEvent" }),
+              run("m5", 1),
+              message("m6", "assistant", "Oat too."),
+              // Nothing of this run is carried, so nothing dates it.
+              run("m7"),
+              message("m8", "user", "thanks"),
+              message("m9", "assistant", "Any time."),
+              run("n1"),
+            ],
+            2000,
+          ),
+        ).toEqual([
+          "m1: tell me of price changes",
+          "m2: run",
+          "m3: Rye went up.",
+          "m6: Oat too.",
+          "m8: thanks",
+          "m9: Any time.",
+        ]);
+      });
+
+      it("counts the date against the replies' budget", () => {
+        const messages = [
+          ...news,
+          run("m4"),
+          message("m5", "assistant", "No change."),
+          run("m6"),
+        ];
+        expect(window(messages, 250)).toEqual([
+          "m1: tell me of price changes",
+          "m4: run",
+          "m5: No change.",
+        ]);
+      });
+
+      it("has the last run's newest steps that fit, at a fresh start alone", () => {
+        const read = (messageId: string, output: string) =>
+          ({
+            ...message(messageId, "assistant", ""),
+            parts: [
+              {
+                output,
+                state: "output-available",
+                toolCallId: messageId,
+                type: "tool-bash",
+              },
+            ],
+          }) as unknown as SessionMessage.WithParts;
+        const messages = [
+          message("m1", "user", "tell me of price changes"),
+          run("m2"),
+          read("m3", "an earlier run's list"),
+          message("m4", "assistant", "Rye went up."),
+          run("m5"),
+          read("m6", "x".repeat(3000)),
+          read("m7", "rye 3.80"),
+          message("m8", "assistant", "No change."),
+          message("m9", "user", "thanks"),
+          read("n1", "a step for the person"),
+          message("n2", "assistant", "Any time."),
+          run("n3"),
+        ];
+        const steps = (freshStart: boolean) =>
+          applyContextRollover({
+            freshStart,
+            messages,
+            replyCharacters: 2000,
+            rolledOverAfterMessageId: id("n3"),
+          })
+            .filter(({ parts }) =>
+              parts.some(({ type }) => type === "tool-bash"),
+            )
+            .map((entry) => entry.id);
+
+        expect(steps(true)).toEqual(["m7"]);
+        expect(steps(false)).toEqual([]);
+      });
+
+      it("leaves the window of a boundary drawn before runs were dated as it was", () => {
+        const drawn = (data: object) => [
+          ...news,
+          reply("m4", [
+            words("Rye again."),
+            { data, type: "data-contextRollover" },
+          ]),
+        ];
+        const budget = { carriedReplyCharacters: 2000 };
+        // The newest user message, sent whole with its notes, starts the run.
+        expect(window(drawn(budget))).toEqual([
+          "m1: tell me of price changes",
+          "m3: Rye went up.",
+          "m4: Rye again.",
+        ]);
+        const later = (data: object) => [
+          ...news,
+          message("m4", "user", "thanks"),
+          reply("m5", [
+            words("Any time."),
+            { data, type: "data-contextRollover" },
+          ]),
+        ];
+        expect(window(later(budget))).not.toContain("m2: run");
+        expect(window(later({ ...budget, datesRuns: true }))).toContain(
+          "m2: run",
+        );
+      });
+    });
+
     it("takes a tenth of a small window and none of an unknown one", () => {
       expect(
         [8000, 200_000, undefined].map((usable) =>

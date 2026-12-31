@@ -125,6 +125,7 @@ interface MacCalls {
   fileIcon: [path: string, pixels: string];
   finderEntries: [folder: string];
   isUbiquitousItem: [path: string];
+  locationAccess: [request: string];
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
@@ -158,8 +159,6 @@ type MacModule = MacAsyncCalls & {
   isOnActiveSpace?: (windowNumber: number) => boolean | undefined;
   /** Missing from a module built before it had the call. */
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
-  /** Missing from a module built before it had the call. */
-  watchKeyValueStore?: (heard: (json: string) => void) => boolean;
   /** Missing from a module built before it had the call. */
   watchPresses?: (heard: (json: string) => void) => boolean;
 };
@@ -749,6 +748,34 @@ export async function requestNotifications(): Promise<{
   return "error" in answer ? { error: answer.error, granted: false } : answer;
 }
 
+/**
+ * Whether the Mac lets the app use its location, for a page that asks for it.
+ * With `request`, macOS asks the person first when nobody has answered, and
+ * the answer waits for theirs. `unsupported` where macOS would show no
+ * prompt: off macOS and in a build without the module. In a development
+ * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set.
+ */
+export async function locationAccess({
+  request,
+}: {
+  request: boolean;
+}): Promise<"allowed" | "denied" | "not-asked" | "unsupported"> {
+  const dev = z
+    .enum(["allowed", "denied"])
+    .safeParse(process.env.INSTRUMENT_LOCATION_ANSWER);
+  if (!app.isPackaged && dev.success) {
+    return dev.data;
+  }
+  const answer = await ask(
+    "locationAccess",
+    orFailed(z.object({ status: z.enum(["allowed", "denied", "not-asked"]) })),
+    request ? "request" : "",
+  );
+  return answer === undefined || "error" in answer
+    ? "unsupported"
+    : answer.status;
+}
+
 export type DataKind =
   | "calendars"
   | "contacts"
@@ -1159,26 +1186,4 @@ export function watchPresses(
       heard(press.data);
     }
   });
-}
-
-const KeyValueStoreNewsSchema = z.object({
-  /** `held` once, with everything in the store, then `changed` with what another device set. */
-  kind: z.enum(["changed", "held"]),
-  values: z.record(z.string(), z.unknown()),
-});
-
-/**
- * Hears what the app's iCloud key-value store holds, then each change another
- * of the person's devices makes to it, for as long as the app runs. Answers
- * whether it does: false, hearing nothing, off macOS and in a build not signed
- * for the store, a development run or a preview.
- */
-export function watchKeyValueStore(
-  heard: (news: z.output<typeof KeyValueStoreNewsSchema>) => void,
-): boolean {
-  return (
-    loadModule()?.watchKeyValueStore?.((json) => {
-      heard(KeyValueStoreNewsSchema.parse(JSON.parse(json)));
-    }) ?? false
-  );
 }

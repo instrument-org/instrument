@@ -1,0 +1,662 @@
+import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { appendToPromptAtom } from "@/client/atoms/prompt-value";
+import { useNow } from "@/client/hooks/use-now";
+import { displayLocale } from "@/client/lib/display-locale";
+import {
+  comingRuns,
+  missedElsewhereCaption,
+  missedTitle,
+  skipLabel,
+  startedLine,
+  stoppedTitle,
+  waitingCaption,
+} from "@/client/lib/schedule-times";
+import { rpcClient } from "@/client/rpc/client";
+import { SCREENS } from "@/shared/instrument-screens";
+import {
+  type ChatId,
+  isUpdateMemoriesChat,
+  opensTurn,
+  runTitle,
+  type Schedule,
+  scheduleWords,
+  startsScheduledRun,
+  type TranscriptMessage,
+} from "@instrument-org/workspace/client";
+import { APP_NAME } from "@instrument-org/shared";
+import { type Icon } from "@phosphor-icons/react";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
+import { DesktopIcon } from "@phosphor-icons/react/Desktop";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { PauseIcon } from "@phosphor-icons/react/Pause";
+import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { PlayIcon } from "@phosphor-icons/react/Play";
+import { PlayCircleIcon } from "@phosphor-icons/react/PlayCircle";
+import { SkipForwardIcon } from "@phosphor-icons/react/SkipForward";
+import { StopIcon } from "@phosphor-icons/react/Stop";
+import { XIcon } from "@phosphor-icons/react/X";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSetAtom } from "jotai";
+import { type ComponentProps } from "react";
+
+import { ChatBox } from "./chat-box";
+import { ComposerDock } from "./composer-dock";
+import { IconWithDot } from "./icons/icon-with-dot";
+import { useAsks } from "./permission-asks";
+import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { Spinner } from "./ui/spinner";
+import { chatListOptions } from "./window/chat-list-query";
+import {
+  useMoveScheduleHere,
+  useOtherComputers,
+} from "./window/scheduled-chats";
+import { unfinishedRunsOptions } from "./window/unfinished-runs-query";
+
+/** How often the bar reads the clock again, so its next run moves on. */
+const CLOCK_MS = 30_000;
+
+/** Said once a run is asked for, while others the person asked for go first. */
+const WAITING_TO_RUN = "Waiting to run";
+
+/** What the bar over a scheduled chat's reply box shows. */
+interface ScheduleBarState {
+  /** The computer the schedule runs on, by name, when it is another one. */
+  computer?: string;
+  /** What the schedule is doing, which the buttons go by. */
+  id: "cutOff" | "missed" | "missedElsewhere" | "next" | "paused" | "running";
+  /** Whether the run asked for in place of the one that didn't finish waits to start. */
+  isStarting?: boolean;
+  line: string;
+  /** The next run time, in epoch ms, where the schedule has a run left. */
+  next?: number;
+  /** The schedule in words, with the computer it runs on. */
+  schedule: string;
+  /**
+   * What the menu skips, and what it calls that: the next run by its time,
+   * `at`, or with none, the runs that didn't finish.
+   */
+  skip?: { at?: number; label: string };
+  title: string;
+}
+
+/**
+ * When the scheduled run the chat was last asked for started: nothing where
+ * the person has written after it, whose turn it then is.
+ */
+function runStartedAt(
+  messages: readonly TranscriptMessage[],
+): number | undefined {
+  const asked = messages.findLast(
+    (message) =>
+      message.role === "user" &&
+      (startsScheduledRun(message) || opensTurn(message)),
+  );
+  return asked && startsScheduledRun(asked)
+    ? asked.metadata.createdAt.getTime()
+    : undefined;
+}
+
+/** Skipping the runs that didn't finish, the no to what the bar asks about them. */
+function skipUnfinishedOf({ first, last }: { first: number; last: number }) {
+  return { label: first === last ? "Skip This Run" : "Skip These Runs" };
+}
+
+/**
+ * What the bar over the chat's reply box shows: the run under way, the runs
+ * it or its other computer missed, the run the app closed on, Paused, or its
+ * next run. A run its model refused or that failed isn't one of them, since
+ * the reply it ended on says so. No state for a chat with no schedule, an
+ * archived one, which runs nothing, or one with no run left and none that
+ * waits on the person.
+ */
+export function useScheduleBar({
+  chatId,
+  isWorking,
+  messages,
+}: {
+  chatId: ChatId;
+  /** Whether the chat is on a turn, here or on another computer. */
+  isWorking: boolean;
+  messages: readonly TranscriptMessage[];
+}): {
+  /** Whether the chat's schedule is known yet. */
+  isAnswered: boolean;
+  state: ScheduleBarState | undefined;
+} {
+  const { data: schedule, isSuccess: isAnswered } = useQuery({
+    ...chatListOptions(),
+    select: (list): null | Schedule =>
+      list.find((chat) => chat.id === chatId && !chat.archived)?.schedule ??
+      null,
+  });
+  const now = useNow(CLOCK_MS);
+  const computerOf = useOtherComputers(schedule ? [schedule] : []);
+  const { data: unfinished } = useQuery({
+    ...unfinishedRunsOptions(),
+    select: (list) => list.find((run) => run.chatId === chatId),
+  });
+  if (!schedule) {
+    return { isAnswered, state: undefined };
+  }
+
+  const computer = computerOf(schedule);
+  // The run asked for in its place takes over once its message is here.
+  const isTakenOver =
+    unfinished?.progress === "asking" ||
+    (unfinished?.progress === "running" &&
+      messages.some(
+        ({ metadata, role }) =>
+          role === "user" && metadata.createdAt.getTime() > unfinished.last,
+      ));
+  const waiting = isTakenOver ? undefined : unfinished;
+  const isStarting = waiting?.progress !== undefined;
+  const [next, after] = comingRuns(schedule.rule, now, 2);
+  const words = scheduleWords(schedule.rule, displayLocale, {
+    at: next ?? now,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  const known = {
+    ...(computer !== undefined && { computer }),
+    ...(next !== undefined && {
+      next,
+      ...(!schedule.paused && {
+        skip: { at: next, label: skipLabel({ after, next, now }) },
+      }),
+    }),
+    schedule: computer === undefined ? words : `${words} on ${computer}`,
+  };
+  const startedAt = isWorking ? runStartedAt(messages) : undefined;
+  if (startedAt !== undefined) {
+    return {
+      isAnswered,
+      state: {
+        ...known,
+        id: "running",
+        line: startedLine(startedAt, now),
+        title: "Running",
+      },
+    };
+  }
+  if (waiting?.reason === "appClosed") {
+    return {
+      isAnswered,
+      state: {
+        ...known,
+        id: "missed",
+        isStarting,
+        line: isStarting ? WAITING_TO_RUN : `${APP_NAME} was closed.`,
+        skip: skipUnfinishedOf(waiting),
+        title: missedTitle(waiting, now),
+      },
+    };
+  }
+  if (waiting?.reason === "cutOff") {
+    return {
+      isAnswered,
+      state: {
+        ...known,
+        id: "cutOff",
+        isStarting,
+        line: isStarting
+          ? WAITING_TO_RUN
+          : `${APP_NAME} closed before it finished.`,
+        skip: skipUnfinishedOf(waiting),
+        title: stoppedTitle(waiting, now),
+      },
+    };
+  }
+  const upcoming =
+    next === undefined
+      ? undefined
+      : waitingCaption({
+          ...(computer !== undefined && { computer }),
+          isLast: after === undefined,
+          next,
+          now,
+          paused: schedule.paused,
+        });
+  if (computer !== undefined && waiting?.reason === "otherComputer") {
+    return {
+      isAnswered,
+      state: {
+        ...known,
+        id: "missedElsewhere",
+        line: upcoming ?? known.schedule,
+        skip: skipUnfinishedOf(waiting),
+        title: missedElsewhereCaption(computer, waiting.missed ?? 1),
+      },
+    };
+  }
+  if (next === undefined || upcoming === undefined) {
+    return { isAnswered, state: undefined };
+  }
+  return {
+    isAnswered,
+    state: {
+      ...known,
+      id: schedule.paused ? "paused" : "next",
+      line: schedule.paused
+        ? known.schedule
+        : (runTitle(schedule.rule, next) ?? words),
+      title: upcoming,
+    },
+  };
+}
+
+/**
+ * The bar over a scheduled chat's reply box: what its schedule is doing, the
+ * buttons for that, and the rest of what can be done to it in a menu. A card
+ * the chat waits on the person with takes its place.
+ */
+export function ScheduleBar({
+  bar: { isAnswered, state },
+  chatId,
+  hasQuestion,
+  isWorking,
+  onStop,
+}: {
+  bar: ReturnType<typeof useScheduleBar>;
+  chatId: ChatId;
+  /** Whether a question the chat asked is up in the bar's place. */
+  hasQuestion: boolean;
+  /** Whether the chat is on a turn, when no run can be started. */
+  isWorking: boolean;
+  onStop: () => void;
+}) {
+  const hasAsk = (useAsks(chatId)?.length ?? 0) > 0;
+  return (
+    <ComposerDock
+      first={hasQuestion || hasAsk ? undefined : state}
+      isAnswered={isAnswered}
+    >
+      {(card) => {
+        // The card is what it was as it came up; what it shows moves on.
+        const shown = state?.id === card.id ? state : card;
+        return (
+          <div className="@container/schedule pb-2">
+            {shown.id === "next" &&
+              shown.computer === undefined &&
+              !isUpdateMemoriesChat(chatId) && <OpenAtLoginOffer />}
+            <ChatBox
+              aria-label="Schedule"
+              className="flex min-h-13 items-center gap-2.5 rounded-2xl py-2"
+              isWide
+              role="group"
+            >
+              <span
+                aria-hidden
+                className="grid size-5 shrink-0 place-items-center text-foreground/65"
+              >
+                <StateIcon id={shown.id} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div
+                  className="truncate text-sm leading-5 font-medium"
+                  title={shown.title}
+                >
+                  {shown.title}
+                </div>
+                <div
+                  className="truncate text-xs leading-4 text-muted-foreground"
+                  title={shown.line}
+                >
+                  {shown.line}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <BarActions
+                  chatId={chatId}
+                  isWorking={isWorking}
+                  onStop={onStop}
+                  state={shown}
+                />
+              </div>
+            </ChatBox>
+          </div>
+        );
+      }}
+    </ComposerDock>
+  );
+}
+
+function StateIcon({ id }: { id: ScheduleBarState["id"] }) {
+  if (id === "running") {
+    return <Spinner className="size-4" delay={0} thickness={1.5} />;
+  }
+  if (id === "cutOff") {
+    return <IconWithDot dot="stopped" shape="scheduled" size={16} />;
+  }
+  return id === "paused" ? (
+    <PauseCircleIcon className="size-4" />
+  ) : (
+    <ClockIcon className="size-4" />
+  );
+}
+
+/**
+ * The bar's buttons and its menu: only Stop while a run is under way, and
+ * Continue alone for one the app closed on.
+ */
+function BarActions({
+  chatId,
+  isWorking,
+  onStop,
+  state,
+}: {
+  chatId: ChatId;
+  isWorking: boolean;
+  onStop: () => void;
+  state: ScheduleBarState;
+}) {
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  const runMissed = useMutation(
+    rpcClient.workspace.chats.runMissed.mutationOptions(),
+  );
+  const runNow = useMutation(
+    rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
+  );
+  const moveHere = useMoveScheduleHere();
+  const { computer, id, next } = state;
+  if (id === "running") {
+    return <BarButton icon={StopIcon} label="Stop" onClick={onStop} />;
+  }
+  if (id === "cutOff") {
+    return (
+      <>
+        <BarButton
+          disabled={isWorking || state.isStarting}
+          icon={PlayIcon}
+          keepsWords
+          label="Continue"
+          onClick={() => {
+            runMissed.mutate({ ids: [chatId] });
+          }}
+          variant="brand"
+        />
+        <ScheduleMenu
+          chatId={chatId}
+          hasPause={next !== undefined}
+          runOnce={undefined}
+          state={state}
+        />
+      </>
+    );
+  }
+  const runOnce = {
+    label: "Run Once on This Computer",
+    onRun: () => {
+      runNow.mutate({ id: chatId });
+    },
+  };
+  // A schedule another computer runs with no run left has none to move.
+  const isRunOnceShown = computer !== undefined && next === undefined;
+  return (
+    <>
+      {computer === undefined ? (
+        <BarButton
+          disabled={isWorking || state.isStarting}
+          icon={PlayIcon}
+          label="Run Now"
+          onClick={() => {
+            if (id === "missed") {
+              runMissed.mutate({ ids: [chatId] });
+            } else {
+              runNow.mutate({ id: chatId });
+            }
+          }}
+        />
+      ) : isRunOnceShown ? (
+        <BarButton
+          disabled={isWorking}
+          icon={PlayIcon}
+          keepsWords
+          label={runOnce.label}
+          onClick={runOnce.onRun}
+        />
+      ) : (
+        <BarButton
+          icon={DesktopIcon}
+          keepsWords
+          label="Move Here"
+          onClick={() => {
+            moveHere(chatId);
+          }}
+        />
+      )}
+      {id === "paused" ? (
+        <BarButton
+          icon={PlayCircleIcon}
+          keepsWords
+          label="Resume"
+          onClick={() => {
+            change.mutate({ change: { kind: "resume" }, id: chatId });
+          }}
+          variant="brand"
+        />
+      ) : (
+        next !== undefined && (
+          <BarButton
+            icon={PauseIcon}
+            label="Pause"
+            onClick={() => {
+              change.mutate({ change: { kind: "pause" }, id: chatId });
+            }}
+          />
+        )
+      )}
+      <ScheduleMenu
+        chatId={chatId}
+        runOnce={
+          computer === undefined || isRunOnceShown
+            ? undefined
+            : { ...runOnce, disabled: isWorking }
+        }
+        state={state}
+      />
+    </>
+  );
+}
+
+/** One of the bar's buttons: only its icon where the bar is narrow, unless it `keepsWords`. */
+function BarButton({
+  icon: ButtonIcon,
+  keepsWords = false,
+  label,
+  variant = "secondary",
+  ...props
+}: Omit<ComponentProps<typeof Button>, "children" | "size"> & {
+  icon: Icon;
+  keepsWords?: boolean;
+  label: string;
+}) {
+  return (
+    <Button size="compact" type="button" variant={variant} {...props}>
+      <ButtonIcon />
+      <span className={keepsWords ? undefined : "@max-md/schedule:sr-only"}>
+        {label}
+      </span>
+    </Button>
+  );
+}
+
+/** What a person does to a schedule less often, behind the bar's three dots. */
+function ScheduleMenu({
+  chatId,
+  hasPause = false,
+  runOnce,
+  state: { schedule, skip },
+}: {
+  chatId: ChatId;
+  /** Whether Pause is here, where the bar has no button for it. */
+  hasPause?: boolean;
+  /** One run here of a schedule another computer runs. */
+  runOnce: undefined | { disabled: boolean; label: string; onRun: () => void };
+  state: ScheduleBarState;
+}) {
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  const skipUnfinished = useMutation(
+    rpcClient.workspace.chats.skipUnfinished.mutationOptions(),
+  );
+  const putInBox = useSetAtom(appendToPromptAtom);
+  const skipItem = skip && (
+    <DropdownMenuItem
+      onSelect={() => {
+        if (skip.at === undefined) {
+          skipUnfinished.mutate({ ids: [chatId] });
+        } else {
+          change.mutate({
+            change: { at: skip.at, kind: "skip" },
+            id: chatId,
+          });
+        }
+      }}
+    >
+      <SkipForwardIcon />
+      {skip.label}
+    </DropdownMenuItem>
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          aria-label="Schedule menu"
+          className="size-7 px-0 data-[state=open]:bg-foreground/6"
+          size="compact"
+          variant="ghost-muted"
+        >
+          <DotsThreeIcon className="size-4.5" weight="bold" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-max max-w-80 min-w-58"
+        side="top"
+      >
+        <DropdownMenuLabel className="px-3 text-[13px] font-normal text-muted-foreground">
+          {schedule}
+        </DropdownMenuLabel>
+        {skip?.at === undefined && skipItem}
+        {runOnce && (
+          <DropdownMenuItem
+            disabled={runOnce.disabled}
+            onSelect={runOnce.onRun}
+          >
+            <PlayIcon />
+            {runOnce.label}
+          </DropdownMenuItem>
+        )}
+        {skip?.at !== undefined && skipItem}
+        {hasPause && (
+          <DropdownMenuItem
+            onSelect={() => {
+              change.mutate({ change: { kind: "pause" }, id: chatId });
+            }}
+          >
+            <PauseIcon />
+            Pause
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onSelect={() => {
+            putInBox({
+              key: { chatId, scope: "chat" },
+              update: "Change the schedule:",
+            });
+          }}
+        >
+          <PencilSimpleIcon />
+          Change Schedule…
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            openBuiltInPage(SCREENS.scheduled.href);
+          }}
+        >
+          <ClockIcon />
+          All Scheduled Chats
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            change.mutate({ change: { kind: "stop" }, id: chatId });
+          }}
+          variant="destructive"
+        >
+          <XIcon />
+          Stop Scheduling
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Over the bar of a schedule that runs on this computer, while the app
+ * doesn't open at login: an offer to have it, since a schedule runs only
+ * while the app runs. Shown until the person answers it once, either way.
+ */
+function OpenAtLoginOffer() {
+  const queryClient = useQueryClient();
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const openAtLogin = useQuery(
+    rpcClient.preferences.openAtLogin.queryOptions(),
+  );
+  const answer = useMutation(
+    rpcClient.preferences.setOpenAtLoginOffered.mutationOptions(),
+  );
+  const setOpenAtLogin = useMutation(
+    rpcClient.preferences.setOpenAtLogin.mutationOptions({
+      onSuccess: (opens) => {
+        queryClient.setQueryData(
+          rpcClient.preferences.openAtLogin.queryKey(),
+          opens,
+        );
+      },
+    }),
+  );
+  if (
+    preferences === undefined ||
+    preferences.openAtLoginOffered ||
+    openAtLogin.data !== false
+  ) {
+    return null;
+  }
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-x-2 px-3 text-xs text-muted-foreground">
+      <span>Scheduled chats run only while {APP_NAME} is running.</span>
+      <Button
+        disabled={setOpenAtLogin.isPending}
+        onClick={() => {
+          setOpenAtLogin.mutate({ enabled: true });
+          answer.mutate(undefined);
+        }}
+        variant="inline-link"
+      >
+        Open at login
+      </Button>
+      <Button
+        onClick={() => {
+          answer.mutate(undefined);
+        }}
+        variant="inline-link"
+      >
+        Not now
+      </Button>
+    </div>
+  );
+}

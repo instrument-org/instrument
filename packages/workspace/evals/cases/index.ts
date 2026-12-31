@@ -93,12 +93,14 @@ import { IMAGE_REGION_EVALS } from "./image-region";
 import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
+import { LINE_BY_LINE_EVALS } from "./line-by-line";
 import { LOCATION_EVALS } from "./location";
 import { MAPS_EVALS } from "./maps";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
 import { CHAT_MESSAGE_EVALS } from "./chat-messages";
+import { SCHEDULE_UPKEEP_EVALS } from "./schedule-upkeep";
 import { SCHEDULED_CHAT_EVALS } from "./scheduled-chats";
 import { GUIDE_CARRIED_FILES_EVALS } from "./guide-carried-files";
 import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
@@ -125,6 +127,7 @@ import { REPEAT_WORK_EVALS } from "./repeat-work";
 import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
 import { MEMORY_UPDATE_EVALS } from "./memory-updates";
+import { SCHEDULED_FRESH_START_EVALS } from "./scheduled-fresh-start";
 import { SCHEDULED_RUN_EVALS } from "./scheduled-runs";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
 import { TEXT_TOOLS_EVALS } from "./text-tools";
@@ -147,6 +150,7 @@ import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
+import { CHAT_VIEW_EVALS } from "./chat-view";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
 import { UNREAD_PAGE_EVALS } from "./unread-page";
@@ -261,6 +265,7 @@ export const EVALS = [
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,
   ...CHAT_MESSAGE_EVALS,
+  ...SCHEDULE_UPKEEP_EVALS,
   ...SCHEDULED_CHAT_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
@@ -292,11 +297,13 @@ export const EVALS = [
   ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
   ...MEMORY_UPDATE_EVALS,
+  ...SCHEDULED_FRESH_START_EVALS,
   ...SCHEDULED_RUN_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
   ...TEXT_TOOLS_EVALS,
   ...THINKING_OUT_LOUD_EVALS,
   ...TIME_ZONE_EVALS,
+  ...LINE_BY_LINE_EVALS,
   ...LOCATION_EVALS,
   ...MAPS_EVALS,
   ...ADMIN_SETTINGS_EVALS,
@@ -314,6 +321,7 @@ export const EVALS = [
   ...OPEN_ACCOUNT_TAB_EVALS,
   ...TAB_GROUP_PICTURE_EVALS,
   ...TAB_LEFTOVERS_EVALS,
+  ...CHAT_VIEW_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
   ...UNREAD_PAGE_EVALS,

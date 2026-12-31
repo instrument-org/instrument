@@ -6,6 +6,7 @@ import { type Stopper } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
 import { type Chat } from "./chat/chats";
 import { type SentFromDraft } from "./drafts/send-from-folder";
+import { type RunRefusal } from "./schedule/run-verdict";
 
 /** Something that happened in the workspace, as the app is told of it (`followAgent`). */
 export type AgentNews =
@@ -51,12 +52,14 @@ export type AgentNews =
   /** A project's folder was renamed with the project, so what the app keeps by path follows it. */
   | { from: string; to: string; type: "projectFolderMoved" }
   /**
-   * A scheduled run ended on the person: `stalled` after every nudge,
-   * `notStarted` where a turn of it could not start, or `waiting` on them.
+   * A scheduled run ended on the person: `stalled` after every nudge, or at
+   * once where its model request was refused (`refusal`), `notStarted` where a
+   * turn of it could not start, or `waiting` on them.
    */
   | {
       chatId: ChatId;
       ended: "notStarted" | "stalled" | "waiting";
+      refusal?: RunRefusal;
       type: "scheduledRunEnded";
     }
   /**

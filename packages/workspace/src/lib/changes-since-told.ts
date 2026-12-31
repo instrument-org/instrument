@@ -7,8 +7,10 @@ import { createMemoryPart } from "./create-memory-part";
 import { detectDateChange } from "./date-change";
 import { detectEnvironmentChange } from "./environment";
 import { detectFolderChanges } from "./folder-changes";
+import { createFolderSkillsPart } from "./folder-skills";
 import { createProjectPart } from "./project-part";
 import { type SessionHistory } from "./records/fold";
+import { createSchedulePart } from "./schedule-part";
 import { createSetupNewsPart } from "./setup-news";
 import { goesUnsaid } from "./state-notes";
 import { type AvailabilityServices } from "./capabilities/define";
@@ -19,9 +21,11 @@ import { type ModelAccess } from "./model-access/model-access";
  * What changed since the session was last told, for the message that starts
  * its turn, one the person sends or a run of the chat's schedule: the date,
  * the computer, the granted folders and, in a chat's own session, its
- * project, memory, skills and apps. Worked out from what the session has
- * been told, and empty where nothing changed, but for the project of a chat
- * that has one.
+ * memory, skills and apps. Worked out from what the session has been told,
+ * and each empty where nothing changed. With them go three pictures that every
+ * such message holds whole, so a window that starts at the message has them
+ * (the `state` cadence): the chat's project, its schedule and the skills in
+ * its folders.
  */
 export async function changesSinceTold({
   apps,
@@ -69,6 +73,18 @@ export async function changesSinceTold({
       parts.push(project);
     }
 
+    // The chat's own schedule, or none once it has had one, on every message
+    // that starts a turn; see the `state` cadence.
+    const schedule = await createSchedulePart({
+      chatId,
+      createdAt,
+      messageId,
+      sessionId,
+    });
+    if (schedule && !goesUnsaid(schedule, history.messages)) {
+      parts.push(schedule);
+    }
+
     // What the agent remembers about the user, told once and again only when
     // it changed since: another chat saved something, or the user forgot one.
     parts.push(await createMemoryPart({ createdAt, ...at }));
@@ -91,6 +107,11 @@ export async function changesSinceTold({
   // grant for this message, so a folder sent with it is told here, under the
   // name it mounts at.
   parts.push(await detectFolderChanges({ chatId, ...at }));
+
+  // The skills in the chat's folders, which its catalog does not list.
+  parts.push(
+    await createFolderSkillsPart({ chatId, createdAt, messageId, sessionId }),
+  );
 
   return parts.filter((part) => part !== undefined);
 }

@@ -1,5 +1,10 @@
 import path from "node:path";
-import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
+import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  instrumentLinkOf,
+  isInstrumentAddress,
+} from "@instrument-org/shared";
+import { opensBehindForAgent } from "@/shared/agent-app-link";
 import {
   pageTextOfFrames,
   READ_PAGE_TEXT,
@@ -121,6 +126,7 @@ import {
   forgetWindowInput,
   noteUserInput,
   noteWindowInput,
+  personJustUsedTab,
   USER_INPUT_WINDOW_MS,
 } from "./external-app-links";
 import { resyncPagesAfterFullScreen } from "./full-screen-exit";
@@ -199,6 +205,7 @@ import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   agentDownloadsFolderNamed,
   followAgentDownloadsFolders,
+  notePageFollowedLink,
   notePageOpenedTab,
   notePersonUsedTab,
 } from "./workspace-browser";
@@ -293,6 +300,7 @@ import {
   newTabOpenOf,
   newWindowOpenOf,
   pageAddressOfLink,
+  isForAnotherApp,
   sameTabNavigationUrl,
 } from "./window-open-policy";
 
@@ -416,12 +424,15 @@ export interface BrowserViewManager {
   // Has `placeOf` asked, as a page opens another, where what it opens goes
   // when main places it, which is always an agent's: the manager hands it
   // there in place of the window's word of it. `byAgent` is whether an agent
-  // was the last to use the page.
+  // was the last to use the page. `screenPlaceOf` says the same for a screen of
+  // the app its page links to: the tab it opens after when the page has none of
+  // its own, and nothing when no window can open it.
   whenAgentPageOpens: (
     placeOf: (
       opener: BrowserTargetId,
       use: { byAgent: boolean },
     ) => PopupPlace | undefined,
+    screenPlaceOf?: (opener: BrowserTargetId) => undefined | { after?: string },
   ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
@@ -563,6 +574,16 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId;
     url: string;
   }) => Promise<void>;
+  // Close a closed tab's page as `closeTarget` does, keeping its history and
+  // `sessionStorage` for a reopen of the tab (`reopenPage`).
+  closeForReopen: (targetId: BrowserTargetId) => Promise<void>;
+  // Hand what a closed tab's page kept to the page the reopened tab shows,
+  // which goes by an id of its own.
+  reopenPage: (from: BrowserTargetId, to: BrowserTargetId) => void;
+  // Forget what is kept of a page no tab can bring back: not saved from now,
+  // and gone once a reopen under way has had time to ask for it.
+  // Answers what calls it off, for a page a tab has again by then.
+  forgetKeptPage: (targetId: BrowserTargetId) => () => void;
   // Forget a guest's history but for the page it is on.
   clearHistoryOf: (targetId: BrowserTargetId) => void;
   // Load each page on a file `where` puts somewhere else from there. Its
@@ -658,6 +679,9 @@ export interface BrowserViewManager {
 }
 
 let managerInstance: BrowserViewManager | undefined;
+
+/** How long what is kept of a page outlives the last tab that could bring it back, for a reopen that takes the tab off the closed list first. */
+const REOPEN_ASK_MS = 5000;
 
 /** How long a closing tab's page gets to run its leave handlers before its guest goes anyway. */
 const PAGE_CLOSE_MS = 1000;
@@ -780,6 +804,8 @@ function createBrowserViewManager(): BrowserViewManager {
   let agentPopupPlace:
     | Parameters<BrowserViewManager["whenAgentPageOpens"]>[0]
     | undefined;
+  // Where a screen of the app an agent's page links to goes (`whenAgentPageOpens`).
+  let agentScreenPlace: Parameters<BrowserViewManager["whenAgentPageOpens"]>[1];
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
@@ -841,6 +867,8 @@ function createBrowserViewManager(): BrowserViewManager {
   const keptHistories = createKeptHistories<
     NonNullable<BrowserEntry["returnTo"]> & { url: string }
   >();
+  // Pages whose kept histories are about to be forgotten (`forgetKeptPage`).
+  const leavingPages = new Set<BrowserTargetId>();
   // The histories kept on this computer for the next launch: every live
   // guest's and every one kept above, read back into those as the first tab
   // comes back.
@@ -891,6 +919,9 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     };
     for (const [targetId, history] of keptHistories.all()) {
+      if (leavingPages.has(targetId)) {
+        continue;
+      }
       save(targetId, history.entries[history.index]?.url, () => history);
     }
     for (const { returnTo, spare, targetId } of entries.values()) {
@@ -1208,6 +1239,66 @@ function createBrowserViewManager(): BrowserViewManager {
         lastAgentCommandAt: entry.lastAgentCommandAt,
         userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
       });
+    // The command whose press last opened a link into the app, so a page
+    // following links on its own after one opens a single tab.
+    let openedForCommandAt = 0;
+    const takeAppLink = (
+      url: string,
+      from: string | undefined,
+      { background = false, here = false } = {},
+    ): boolean => {
+      // Only a page on this computer opens the app's own screens: a website
+      // asks as it does for any other app.
+      const page = pageDocument();
+      const isFromFile =
+        page !== undefined &&
+        isFileUrl(page) &&
+        from !== undefined &&
+        isFileUrl(from);
+      if (personJustUsedTab(guests.get(guest.id))) {
+        if (!isFromFile || instrumentLinkOf(url) === undefined) {
+          return false;
+        }
+        publisher.publish("browser.open-in-new-tab", {
+          asBookmark: true,
+          background,
+          ...(here ? { here: true } : {}),
+          targetId,
+          url,
+        });
+        return true;
+      }
+      const { lastAgentCommandAt } = entry;
+      if (
+        !isAgentLast() ||
+        Date.now() - lastAgentCommandAt > USER_INPUT_WINDOW_MS
+      ) {
+        return false;
+      }
+      const place = agentScreenPlace?.(targetId);
+      const opened =
+        isFromFile && opensBehindForAgent(url) && place !== undefined;
+      log.info(
+        `link to an app ${opened ? "opened behind" : "refused"} for agent scheme=${URL.parse(url)?.protocol ?? "none"} targetId=${targetId}`,
+      );
+      if (opened) {
+        if (openedForCommandAt === lastAgentCommandAt) {
+          return true;
+        }
+        openedForCommandAt = lastAgentCommandAt;
+        publisher.publish("browser.open-in-new-tab", {
+          ...place,
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+          targetId,
+          url,
+        });
+      }
+      notePageFollowedLink(targetId, { opened, url });
+      return true;
+    };
+    entry.takeAppLink = (url, from) => takeAppLink(url, from, { here: true });
     const scriptOpens = followScriptOpens(guest, (name) => {
       // The tab the page last opened under that name comes up for the person,
       // as a browser brings it up.
@@ -1224,14 +1315,27 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      if (
+        isInstrumentAddress(details.url) &&
+        takeAppLink(details.url, pageDocument(), {
+          background: details.disposition === "background-tab",
+        })
+      ) {
+        return { action: "deny" };
+      }
       const agentLast = isAgentLast();
       // No person has a page with no tab in front of them, so what it opens
       // is its agent's.
       const place = agentPopupPlace?.(targetId, { byAgent: agentLast });
       const byAgent = place !== undefined || agentLast;
+      // Every `file://` document shares one origin, so a popup that kept its
+      // opener could read whatever file a local page then took its own tab
+      // to. By origin, which a `blob:` page the file made has as well.
+      const isLocalPage = guest.mainFrame.origin === "file://";
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
+        !isLocalPage &&
         guestWindowOpenHandler(details, { byScript }).action === "allow" &&
         (isBlankPopup(details, { byScript }) || mayOpenFromPage(details.url))
       ) {
@@ -1327,7 +1431,11 @@ function createBrowserViewManager(): BrowserViewManager {
       // this one page. Deferred because the handler runs inside Chromium's
       // decision for this navigation, and starting another from underneath it
       // is not something Electron promises to survive.
-      const url = sameTabNavigationUrl(details);
+      const url = isForAnotherApp(details.url, (link) =>
+        app.getApplicationNameForProtocol(link),
+      )
+        ? details.url
+        : sameTabNavigationUrl(details);
       if (url != null) {
         setImmediate(() => {
           if (!guest.isDestroyed()) {
@@ -2995,12 +3103,15 @@ function createBrowserViewManager(): BrowserViewManager {
    * Ends a target's guest. With `unload`, a live page first closes as a tab's
    * close does, running its leave handlers (`closePageAfterAsking`), for at
    * most PAGE_CLOSE_MS; the entry then goes either way. Resolves once it has.
+   * What is kept of its page is forgotten, unless `keeps`.
    */
   function endTarget(
     targetId: BrowserTargetId,
-    { unload }: { unload: boolean },
+    { keeps = false, unload }: { keeps?: boolean; unload: boolean },
   ): Promise<void> {
-    keptHistories.forget(targetId);
+    if (!keeps) {
+      keptHistories.forget(targetId);
+    }
     saveHistoriesLater();
     const entry = entries.get(targetId);
     // Beside the sleep and wake lines, so a tab unloaded while hidden
@@ -3581,6 +3692,48 @@ function createBrowserViewManager(): BrowserViewManager {
 
   return {
     keepHistoryFor,
+    closeForReopen: async (targetId) => {
+      const entry = entries.get(targetId);
+      // Kept before the page is asked anything, for a reopen that comes at once.
+      const returnTo = entry && !hasGuest(entry) ? entry.returnTo : null;
+      const history =
+        historyOfGuest(targetId) ??
+        (returnTo && wholeHistory(returnTo.entries, returnTo.index));
+      if (history) {
+        keptHistories.keep(targetId, history);
+      }
+      if (entry) {
+        entry.closeAsked = true;
+      }
+      await readSessionStorageOf(targetId);
+      if (entries.get(targetId) === entry) {
+        await endTarget(targetId, { keeps: true, unload: true });
+      }
+    },
+    reopenPage: (from, to) => {
+      readSavedHistories();
+      if (!keptHistories.move(from, to)) {
+        // Reopened before its page was closed.
+        keptHistories.keep(to, historyOfGuest(from));
+      }
+      keptSessionStorage.move(from, to);
+      saveHistoriesLater();
+    },
+    forgetKeptPage: (targetId) => {
+      leavingPages.add(targetId);
+      saveHistoriesLater();
+      const timer = setTimeout(() => {
+        leavingPages.delete(targetId);
+        keptHistories.forget(targetId);
+        keptSessionStorage.forget(targetId);
+      }, REOPEN_ASK_MS);
+      timer.unref();
+      return () => {
+        clearTimeout(timer);
+        leavingPages.delete(targetId);
+        saveHistoriesLater();
+      };
+    },
     clearHistoryOf: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {
@@ -3611,8 +3764,9 @@ function createBrowserViewManager(): BrowserViewManager {
     whenNoHost: (open) => {
       openHost = open;
     },
-    whenAgentPageOpens: (placeOf) => {
+    whenAgentPageOpens: (placeOf, screenPlaceOf) => {
       agentPopupPlace = placeOf;
+      agentScreenPlace = screenPlaceOf;
     },
     whenHiddenPageChanges: (changed) => {
       hiddenPageChanged = changed;

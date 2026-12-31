@@ -42,7 +42,7 @@ export async function scheduleText(
   const where =
     runsOn === workspacePlaces().deviceId
       ? ""
-      : `\nIt runs on ${await computerNamed(runsOn)}, not this computer.`;
+      : `\nIt runs on ${await computerNamed(runsOn)}, not this computer. The user can move it: Move Here, over the chat's reply box.`;
   const state = paused
     ? "\nPaused: run times pass without running until it is resumed."
     : "";

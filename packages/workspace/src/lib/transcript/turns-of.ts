@@ -953,7 +953,7 @@ function isWake(message: TranscriptMessage): boolean {
  * Now: a reply of its own, under its gray bubble. A nudge carries on the run
  * it nudges.
  */
-function startsScheduledRun(message: TranscriptMessage): boolean {
+export function startsScheduledRun(message: TranscriptMessage): boolean {
   return message.parts.some(
     (part) =>
       part.type === "data-scheduledRun" && part.data.nudge === undefined,

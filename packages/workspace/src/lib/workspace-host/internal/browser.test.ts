@@ -21,6 +21,7 @@ const services = {
 };
 
 const noted = vi.hoisted(() => ({
+  notePageFollowedLink: vi.fn(),
   notePageKept: vi.fn(),
   notePageDownload: vi.fn(),
   notePageOpenedTab: vi.fn(),
@@ -36,6 +37,10 @@ vi.mock(import("../../chat/open-tabless-page"), async (original) => ({
 vi.mock(import("../../chat/page-downloads"), async (original) => ({
   ...(await original()),
   notePageDownload: noted.notePageDownload,
+}));
+vi.mock(import("../../chat/page-followed-links"), async (original) => ({
+  ...(await original()),
+  notePageFollowedLink: noted.notePageFollowedLink,
 }));
 vi.mock(import("../../chat/page-pickers"), async (original) => ({
   ...(await original()),
@@ -93,6 +98,12 @@ describe("what main tells the host of the in-app browser", () => {
           type: "notePageDownload",
         },
         { from: page, picker: "print", type: "notePageRefusedPicker" },
+        {
+          from: page,
+          opened: false,
+          type: "notePageFollowedLink",
+          url: "slack://open",
+        },
       ]),
     );
 
@@ -127,6 +138,10 @@ describe("what main tells the host of the in-app browser", () => {
       }),
     );
     expect(noted.notePageRefusedPicker).toHaveBeenCalledWith(page, "print");
+    expect(noted.notePageFollowedLink).toHaveBeenCalledWith(page, {
+      opened: false,
+      url: "slack://open",
+    });
   });
 });
 

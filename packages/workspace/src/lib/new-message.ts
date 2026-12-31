@@ -14,12 +14,11 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { createFolderSkillsPart } from "./folder-skills";
 import { createBackgroundProcessesPart } from "./create-background-processes-part";
 import { createBrowserStatusPart } from "./create-browser-status-part";
 import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
-import { readWorkspaceInstructions } from "./workspace-instructions";
+import { workspaceInstructionsParts } from "./workspace-instructions";
 import { changesSinceTold } from "./changes-since-told";
 import { detectDiskSpaceChange } from "./chat-disk-space";
 import { ChatReads } from "./chat-reads";
@@ -54,6 +53,7 @@ export async function newMessage({
   fromDraft,
   guideStep,
   layout,
+  listAnswer,
   messageAction,
   modelChoice,
   modelURI,
@@ -91,6 +91,8 @@ export async function newMessage({
   guideStep?: SessionMessageDataPart.GuideStepDataPart;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
+  /** The list in a reply the message answers; see the list-answer part. */
+  listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
   /** The button the person pressed on a message card, for the agent to do; see the message-action part. */
   messageAction?: SessionMessageDataPart.MessageActionDataPart;
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
@@ -136,7 +138,7 @@ export async function newMessage({
   );
   const at = { createdAt, messageId, sessionId };
   if (!elsewhere) {
-    parts.push(...(await instructionsParts(at)));
+    parts.push(...(await workspaceInstructionsParts(at)));
   }
   if (prompt.trim()) {
     parts.push({
@@ -161,6 +163,19 @@ export async function newMessage({
         sessionId,
       },
       type: "data-messageAction",
+    });
+  }
+
+  if (listAnswer) {
+    parts.push({
+      data: listAnswer,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-listAnswer",
     });
   }
 
@@ -480,7 +495,7 @@ export async function computerNotesMessage({
     .join("\n");
   const mentions = await createProjectMentionsPart({ chatId, prompt, ...at });
   const parts = [
-    ...(await instructionsParts(at)),
+    ...(await workspaceInstructionsParts(at)),
     ...(mentions ? [mentions] : []),
     ...(await computerNoteParts({
       asked,
@@ -653,7 +668,8 @@ async function computerNoteParts({
     });
   }
 
-  // Runs after the grants above, so a folder sent with this message is told.
+  // Runs after the grants above, so a folder sent with this message is told,
+  // and so are its skills.
   parts.push(
     ...(await changesSinceTold({
       apps: services.apps,
@@ -667,46 +683,7 @@ async function computerNoteParts({
     })),
   );
 
-  // The skills in the chat's folders ride on every message, after the
-  // grants above, so a folder sent with this message has its skills told
-  // here; see the `state` cadence for what the model hears of them.
-  const folderSkills = await createFolderSkillsPart({
-    chatId,
-    createdAt,
-    messageId,
-    sessionId,
-  });
-  if (folderSkills) {
-    parts.push(folderSkills);
-  }
   return parts;
-}
-
-/** The workspace's own instructions, leading a message, when it has any. */
-async function instructionsParts({
-  createdAt,
-  messageId,
-  sessionId,
-}: {
-  createdAt: Date;
-  messageId: StoreId.Message;
-  sessionId: StoreId.Session;
-}): Promise<SessionMessagePart.Type[]> {
-  const workspaceInstructions = await readWorkspaceInstructions();
-  return workspaceInstructions
-    ? [
-        {
-          data: workspaceInstructions,
-          metadata: {
-            createdAt,
-            id: StoreId.newPartId(),
-            messageId,
-            sessionId,
-          },
-          type: "data-workspaceInstructions",
-        },
-      ]
-    : [];
 }
 
 /**

@@ -233,11 +233,12 @@ describe("an image the account was refused", () => {
     expect(onRunAgain).toHaveBeenCalledWith({ ifIdle: true });
   });
 
-  it("offers nothing to go on with once the chat has moved on", async () => {
+  it.each([
+    ["once the chat has moved on", [...refused, ...talk], vi.fn()],
+    ["where the chat gives no way to run again", refused, undefined],
+  ])("offers nothing to go on with %s", async (_case, script, onRunAgain) => {
     platform.images = { available: true };
-    const { queryClient } = renderChat([...refused, ...talk], {
-      onRunAgain: vi.fn(),
-    });
+    const { queryClient } = renderChat(script, { onRunAgain });
     // What the card reads before it draws: the account, and Not now.
     await waitFor(() => {
       for (const key of [

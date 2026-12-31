@@ -34,6 +34,12 @@
          a profile grants. -->
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Lets a page in the in-app browser use the computer's location. Under
+         the hardened runtime macOS never shows its prompt without it; with
+         it, macOS asks the user once. A hardened-runtime key, not one a
+         profile grants. -->
+    <key>com.apple.security.personal-information.location</key>
+    <true/>
     <key>com.apple.security.automation.apple-events</key>
     <true/>
   </dict>

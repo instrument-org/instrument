@@ -29,6 +29,7 @@ import {
   GUIDE_LINK_CHANNEL,
   GUIDE_STEPS_CHANNEL,
   type GuideBoot,
+  type GuideCall,
   guideCallOf,
   guideDeclaredIn,
   type GuideProgress,
@@ -58,6 +59,23 @@ let guidesDevice: DeviceId | undefined;
 /** Names the device the guides' progress is written as. */
 export function writeGuidesAs(device: DeviceId) {
   guidesDevice = device;
+}
+
+/** How long a guide has to open once its first step is asked for. */
+const FIRST_STEP_WITHIN_MS = 60_000;
+
+/** The guide files whose first step is started as they next open, and when that was asked. */
+const firstStepAsked = new Map<string, number>();
+
+/**
+ * Starts the first step of the guide in `file` as it next opens, as a press
+ * of the step's own button does: its words are written into a new chat's box
+ * and nothing is sent. For a guide the person has just chosen to start, with
+ * a link or on setup's last page, so their press there stands for the one in
+ * the page. A page that is no guide, or a guide with progress, only opens.
+ */
+export function startFirstStepOf(file: string) {
+  firstStepAsked.set(file, Date.now());
 }
 
 /** The step a draft being sent was written by, once the guides are served (`serveGuides`). */
@@ -408,6 +426,13 @@ export function serveGuides({
         });
       }
       open.set(guest.id, { guest, id: guide.id });
+      if (firstStepAsked.has(filePathOf(guest))) {
+        guest.once("did-finish-load", () => {
+          startFirstStep(guest, guide.id).catch((error: unknown) => {
+            log.warn(`guides: could not start the first step ${String(error)}`);
+          });
+        });
+      }
     } else if (event.senderFrame === guest.mainFrame) {
       open.delete(guest.id);
     }
@@ -470,6 +495,107 @@ export function serveGuides({
       followed.delete(guest.id);
       windows.open(entry, guest, url.href);
     });
+  }
+
+  /** Writes a step's request into the box of a chat beside the guide, with the files the guide carries for it, and keeps it for the step. */
+  async function startStep(
+    entry: BrowserEntry,
+    guest: WebContents,
+    guideId: string,
+    call: Extract<GuideCall, { op: "start" }>,
+  ) {
+    const file = filePathOf(guest);
+    const html = await fs.promises.readFile(file, "utf8");
+    const place: GuidePlace = {
+      ...(call.choice === undefined ? {} : { choice: call.choice }),
+      step: call.step,
+    };
+    const { guideTitleIn } = await guideReader();
+    const guideTitle = guideTitleIn(html) ?? path.basename(file);
+    const stepTitle = withoutUnseen(call.title ?? "");
+    const quote = stepTitle ? `${guideTitle} · ${stepTitle}` : guideTitle;
+    const digest = digestOf(call.words);
+    const before = progressFrom((await progressStore()).get(guideId));
+    const where = placeFor(before, written ?? [], {
+      ...(call.continues === undefined ? {} : { continues: call.continues }),
+      digest,
+      place,
+      quote,
+    });
+    // Read before the request is written, so a guide whose files cannot be
+    // unpacked writes nothing. A new chat is sent the files the guide
+    // carries, read from its file on disk as its declaration is.
+    const files =
+      where.chat === undefined && !where.isAgain ? guideFilesIn(html) : [];
+    const draftId = await windows.start(entry, guest, {
+      ...where,
+      words: requestText(quote, withoutUnseen(call.words)),
+    });
+    if (!where.isAgain) {
+      const draft = await writtenUnder(draftId, quote);
+      if (!draft) {
+        throw new Error("The request was not written into the chat");
+      }
+      seen.add(draftId);
+      // Given to the draft as a file the person adds is. The ones a
+      // request of the guide gave it before are this request's from here;
+      // a file of the person's under a guide file's name stays, and the
+      // guide's is written beside it under a numbered name.
+      const had = new Set(
+        (draft.inFolder ?? []).map((each) => path.basename(each.path)),
+      );
+      const given: GuideStagedFile[] = (
+        (where.draft === draftId ? requestIn(before, draftId)?.files : []) ?? []
+      ).filter((each) => had.has(each.name));
+      try {
+        await giveGuideFiles(files, given, async ({ content, filename }) => {
+          const staged = await drafts.stage({
+            content: Buffer.from(content, "base64"),
+            draftId,
+            itemId: `guide-${digestOf(`${guideId}\n${filename}`)}`,
+            name: filename,
+          });
+          return path.basename(staged.path);
+        });
+      } finally {
+        // Kept with the files written so far when one could not be, so
+        // they are taken back with the request.
+        await change(guideId, (kept) => {
+          keepRequest(kept, place, {
+            digest,
+            draft: draftId,
+            file,
+            ...(given.length > 0 ? { files: given } : {}),
+            quote,
+          });
+        });
+      }
+    }
+    log.info(
+      `guide step asked guide=${guideId} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)}`,
+    );
+  }
+
+  /** Starts the first step of a guide that has just loaded, where that was asked and the guide has no progress. */
+  async function startFirstStep(guest: WebContents, guideId: string) {
+    const file = filePathOf(guest);
+    const askedAt = firstStepAsked.get(file);
+    if (askedAt === undefined) {
+      return;
+    }
+    firstStepAsked.delete(file);
+    if (Date.now() - askedAt > FIRST_STEP_WITHIN_MS) {
+      return;
+    }
+    await whenStartSettled();
+    const html = await fs.promises.readFile(file, "utf8");
+    const { firstRequestIn } = await guideReader();
+    const call = guideCallOf({ op: "start", ...firstRequestIn(html) });
+    const entry = entryOf(guest.id);
+    const kept = progressFrom((await progressStore()).get(guideId));
+    if (call?.op === "start" && entry && Object.keys(kept.steps).length === 0) {
+      await startStep(entry, guest, guideId, call);
+    }
   }
 
   ipcMain.handle(GUIDE_CALL_CHANNEL, async (event, asked: unknown) => {
@@ -549,76 +675,7 @@ export function serveGuides({
       });
       return null;
     }
-    const file = filePathOf(guest);
-    const html = await fs.promises.readFile(file, "utf8");
-    const place: GuidePlace = {
-      ...(call.choice === undefined ? {} : { choice: call.choice }),
-      step: call.step,
-    };
-    const { guideTitleIn } = await guideReader();
-    const guideTitle = guideTitleIn(html) ?? path.basename(file);
-    const stepTitle = withoutUnseen(call.title ?? "");
-    const quote = stepTitle ? `${guideTitle} · ${stepTitle}` : guideTitle;
-    const digest = digestOf(call.words);
-    const before = progressFrom((await progressStore()).get(guide.id));
-    const where = placeFor(before, written ?? [], {
-      ...(call.continues === undefined ? {} : { continues: call.continues }),
-      digest,
-      place,
-      quote,
-    });
-    // Read before the request is written, so a guide whose files cannot be
-    // unpacked writes nothing. A new chat is sent the files the guide
-    // carries, read from its file on disk as its declaration is.
-    const files =
-      where.chat === undefined && !where.isAgain ? guideFilesIn(html) : [];
-    const draftId = await windows.start(entry, guest, {
-      ...where,
-      words: requestText(quote, withoutUnseen(call.words)),
-    });
-    if (!where.isAgain) {
-      const draft = await writtenUnder(draftId, quote);
-      if (!draft) {
-        throw new Error("The request was not written into the chat");
-      }
-      seen.add(draftId);
-      // Given to the draft as a file the person adds is. The ones a
-      // request of the guide gave it before are this request's from here;
-      // a file of the person's under a guide file's name stays, and the
-      // guide's is written beside it under a numbered name.
-      const had = new Set(
-        (draft.inFolder ?? []).map((each) => path.basename(each.path)),
-      );
-      const given: GuideStagedFile[] = (
-        (where.draft === draftId ? requestIn(before, draftId)?.files : []) ?? []
-      ).filter((each) => had.has(each.name));
-      try {
-        await giveGuideFiles(files, given, async ({ content, filename }) => {
-          const staged = await drafts.stage({
-            content: Buffer.from(content, "base64"),
-            draftId,
-            itemId: `guide-${digestOf(`${guide.id}\n${filename}`)}`,
-            name: filename,
-          });
-          return path.basename(staged.path);
-        });
-      } finally {
-        // Kept with the files written so far when one could not be, so
-        // they are taken back with the request.
-        await change(guide.id, (kept) => {
-          keepRequest(kept, place, {
-            digest,
-            draft: draftId,
-            file,
-            ...(given.length > 0 ? { files: given } : {}),
-            quote,
-          });
-        });
-      }
-    }
-    log.info(
-      `guide step asked guide=${guide.id} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)}`,
-    );
+    await startStep(entry, guest, guide.id, call);
     return (await stepsOfGuide(guide.id))[call.step] ?? null;
   });
 }

@@ -57,6 +57,10 @@ A page can hide a step from the person, so what the note takes from the file is 
 
 A link to a place in a file in a reply (`file:///…/guide.html#step-table`) opens the file at that place: the tab already showing the file goes there, which a guide's page hears as a `hashchange` with no reload, and otherwise the file opens in a tab at that place. The kit scrolls to the step a `#step-<id>` names and lights it, on load and at each change. A second press of the same link while the tab is already at that place changes nothing.
 
+## A guide opened to be started
+
+A guide opened by its link ([deep-links.md](deep-links.md#a-page-from-instrumentpage)), or as setup ends, opens with its first step's request already in a new chat's box. Main reads the request from the file as the kit reads it from the page (`firstRequestIn`, `guide-steps.ts`) and starts the step once the page has loaded (`startFirstStepOf`, `page-guides.ts`), down the same road as the button, so a press of that button afterward finds its own request waiting. Nothing is sent. The first step not marked `data-optional` is the one started, and a guide only opens when that step is the person's to do, offers a choice of requests, or the guide has any progress.
+
 ## Where a step stands
 
 Each guide keeps one value in the `guides` synced store, by its id, so progress follows the workspace to its other computers:

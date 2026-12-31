@@ -1,11 +1,13 @@
 import { toast } from "@/client/lib/toast";
-import { rpcClient } from "@/client/rpc/client";
+import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { hasRunLeft } from "@/client/lib/schedule-times";
+import { type RPCInput, rpcClient } from "@/client/rpc/client";
 import { LinkClosedError } from "@/client/rpc/host-link";
 import {
   type AIGatewayModelURI,
   type ModelChoice,
 } from "@instrument-org/ai-gateway/client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isEqual } from "radashi";
 import { useState } from "react";
 
@@ -24,6 +26,23 @@ export function useSaveDefaultModel({
       retryDelay: 0,
     }),
   );
+}
+
+/**
+ * Saves a model picked in a chat as the one new chats start with, but for a
+ * pick in a scheduled chat, which is that chat's alone.
+ */
+export function useSavePickAsDefault(chatId: string | undefined) {
+  const queryClient = useQueryClient();
+  const { mutate } = useSaveDefaultModel();
+  return (pick: RPCInput["workspace"]["models"]["setDefaultModelURI"]) => {
+    const chat = queryClient
+      .getQueryData(chatListOptions().queryKey)
+      ?.find(({ id }) => id === chatId);
+    if (!hasRunLeft(chat?.schedule, Date.now())) {
+      mutate(pick);
+    }
+  };
 }
 
 export function useDefaultModelURI() {

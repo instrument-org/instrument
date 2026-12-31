@@ -1,5 +1,6 @@
 import { liveRead } from "@instrument-org/workspace/rpc";
 import {
+  claimUpdateMemoriesIntro,
   claimUpgradeIntro,
   dueUpgradeIntro,
   finishUpgradeIntro,
@@ -25,6 +26,9 @@ const claim = base
   .input(z.object({ id: IntroIdSchema }))
   .handler(({ input }) => claimUpgradeIntro(input.id));
 
+/** Whether this window may show the Update memories chat's coach mark. */
+const claimUpdateMemories = base.handler(() => claimUpdateMemoriesIntro());
+
 const finish = base
   .input(z.object({ id: IntroIdSchema }))
   .handler(({ input }) => {
@@ -37,4 +41,10 @@ const replay = base
     replayUpgradeIntro(input.id);
   });
 
-export const upgradeIntros = { claim, finish, live, replay };
+export const upgradeIntros = {
+  claim,
+  claimUpdateMemories,
+  finish,
+  live,
+  replay,
+};

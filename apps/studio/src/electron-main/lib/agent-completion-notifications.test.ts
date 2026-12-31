@@ -602,9 +602,13 @@ describe("what the workspace tells of a chat", () => {
 
   const STOPPED = "Scheduled run stopped before it finished";
   /** What the workspace says of a scheduled run of the Flights chat that stopped short. */
-  const stopped = (ended: "notStarted" | "stalled"): AgentNews => ({
+  const stopped = (
+    ended: "notStarted" | "stalled",
+    refusal?: "usage",
+  ): AgentNews => ({
     chatId: CHAT,
     ended,
+    ...(refusal && { refusal }),
     type: "scheduledRunEnded",
   });
   async function tellStopped(
@@ -705,6 +709,24 @@ describe("what the workspace tells of a chat", () => {
     replies.titleNow = "Flights";
     await tellStopped(startReader(), "stalled");
     expect(electron.shown).toEqual([`Flights: ${STOPPED}`]);
+  });
+
+  it("names what refused a scheduled run, in place of its chat's settling", async () => {
+    electron.mode = "needs-you";
+    replies.titleNow = "Flights";
+    const reader = startReader();
+    replies.runNews = async () => {
+      await reader.news?.(stopped("stalled", "usage"));
+      return {};
+    };
+    await tellSettled(reader, {
+      lastWords: undefined,
+      scheduledRun: true,
+      status: "limited",
+    });
+    expect(electron.shown).toEqual([
+      "Flights: Scheduled run stopped: usage limit reached",
+    ]);
   });
 
   it("tells of a scheduled run that stopped short once, over the words its last turn ended on", async () => {
@@ -1177,6 +1199,7 @@ function standing(
     atWork: { chats, pages: [] },
     schedules: {
       any: scheduled.length > 0,
+      here: scheduled.length > 0,
       underWay: scheduled.map(({ id }) => ({ chatId: id })),
     },
   };

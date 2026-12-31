@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import os from "node:os";
 
+import { type ComputerBackend } from "../computer-settings/backend";
 import * as callList from "./call-list";
 import * as mailAttachments from "./mail-attachments";
 import type * as mailSource from "./mail-source";
@@ -28,6 +29,8 @@ export interface MacAppBackend {
   callHistoryDatabase: string;
   /** The reads of that list, taken from here as Messages' are. */
   callList: typeof callList;
+  /** What the computer settings' tools run on, given only to their server. */
+  computer?: ComputerBackend;
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
   /**

@@ -103,7 +103,7 @@ function Chat({ onMove }: { onMove: (device: string) => void }) {
       </div>
       <ComposerFrame
         actions={<button type="button">Send</button>}
-        folds
+        folds="without-keyboard"
         maxHeight={null}
       >
         <div

@@ -24,6 +24,18 @@ export const SetupStepSchema = z.enum(SETUP_STEPS);
 export type SetupStep = z.output<typeof SetupStepSchema>;
 
 /**
+ * The page that opens when setup finishes, as setup's first and last pages
+ * show it (`page-after-setup.ts`).
+ */
+export type PageAfterSetup = {
+  /** Its steps, for a guide; null for any other page. */
+  guide: null | { steps: number };
+  /** A small picture of it, as a data URL. */
+  picture: null | string;
+  title: string;
+};
+
+/**
  * Why the launch couldn't open the workspace's folder:
  *
  * - `missing`: the folder isn't there (moved, renamed, deleted, or on a

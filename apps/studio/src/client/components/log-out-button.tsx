@@ -1,3 +1,9 @@
+import {
+  StoppingChats,
+  stoppingChatsClause,
+  useStoppingChats,
+} from "@/client/components/stopping-chats";
+import { useModelList } from "@/client/hooks/use-model-list";
 import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import {
   AlertDialog,
@@ -12,8 +18,8 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { logOut } from "@/client/lib/log-out";
-import { APP_NAME } from "@instrument-org/shared";
-import { type ComponentProps } from "react";
+import { APP_NAME, OUR_MODELS } from "@instrument-org/shared";
+import { type ComponentProps, useState } from "react";
 
 /**
  * Sign out of the Instrument account, asking first: it ends the plan's models
@@ -23,8 +29,14 @@ import { type ComponentProps } from "react";
 export function LogOutButton(
   props: Omit<ComponentProps<typeof Button>, "children" | "onClick">,
 ) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { data: list } = useModelList();
+  const stopping = useStoppingChats(
+    list?.connections.find(({ type }) => type === OUR_MODELS.providerType)?.id,
+    isOpen,
+  );
   return (
-    <AlertDialog>
+    <AlertDialog onOpenChange={setIsOpen} open={isOpen}>
       <AlertDialogTrigger asChild>
         <Button {...props}>Sign out</Button>
       </AlertDialogTrigger>
@@ -34,8 +46,11 @@ export function LogOutButton(
           <AlertDialogDescription>
             You’ll need to sign in again to use {APP_NAME}’s AI models, web
             search, dictation and image generation.
+            {stopping.chats.length > 0 &&
+              ` ${stoppingChatsClause(stopping.chats.length)} until you choose another model or sign in again.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <StoppingChats stopping={stopping} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction

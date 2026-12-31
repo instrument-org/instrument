@@ -12,6 +12,7 @@ import { hasScheduledChat } from "./schedule/has-scheduled-chats";
 import { runsUnderWay } from "./schedule/runs-under-way";
 import { type RunUnderWay } from "./schedule/scheduler";
 import { type Workspace } from "./workspace";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * How the workspace stands, for what the app does around it. "not read"
@@ -33,6 +34,8 @@ export interface AgentFacts {
      * may be the scheduled one.
      */
     any: "not read" | boolean;
+    /** Whether any of them is this computer's to run, said as `any` is. */
+    here: "not read" | boolean;
     /** The scheduled runs under way on this computer. */
     underWay: RunUnderWay[];
   };
@@ -42,10 +45,15 @@ export interface AgentFacts {
 export interface ChatFacts {
   any: AgentFacts["schedules"]["any"];
   chats: AgentFacts["atWork"]["chats"];
+  here: AgentFacts["schedules"]["here"];
 }
 
 /** What the facts say of the chats before the list has been read. */
-export const CHATS_NOT_READ: ChatFacts = { any: "not read", chats: "not read" };
+export const CHATS_NOT_READ: ChatFacts = {
+  any: "not read",
+  chats: "not read",
+  here: "not read",
+};
 
 /** The facts as they stand now, with `read` of the chats: everything else is in memory. */
 export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
@@ -62,7 +70,7 @@ export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
       pages: pagesWorkedIn(workspace),
     },
     connections: connectionFacts(),
-    schedules: { any: read.any, underWay: runsUnderWay() },
+    schedules: { any: read.any, here: read.here, underWay: runsUnderWay() },
   };
 }
 
@@ -88,10 +96,14 @@ export async function followChatFacts(
         workspace,
         signal,
       )) {
-        const has = hasScheduledChat(chats);
+        const { any, here } = hasScheduledChat(
+          chats,
+          workspacePlaces().deviceId,
+        );
         facts = {
-          any: has || allRead ? has : facts.any,
+          any: any || allRead ? any : facts.any,
           chats: chatsAtWorkOf(chats),
+          here: here || allRead ? here : facts.here,
         };
         each(facts);
         pause = FOLLOW_AGAIN_FIRST_MS;

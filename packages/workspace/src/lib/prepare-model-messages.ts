@@ -83,6 +83,7 @@ import {
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
+import { runStartsFresh } from "./schedule/fresh-start";
 import { lateRunNoteDue } from "./schedule/late-run";
 import { timeNoticeDue } from "./time-check";
 import { getCurrentDate } from "./get-current-date";
@@ -275,28 +276,26 @@ const SUMMARY_RETRY_TURNS = 4;
 const failedSummaryAt = new Map<StoreId.Session, number>();
 
 /**
- * The summary written for the rollover at `boundary`, read from the part
- * that marks it, so every request after it sends the same one.
+ * What the part that marks the rollover at `boundary` holds, its summary
+ * included, so every request after it sends the same one.
  */
-function rolloverSummary(
+function rolloverMark(
   history: readonly SessionMessage.WithParts[],
   boundary: StoreId.Message | undefined,
-): { summary: string } | undefined {
-  const part = history
+): SessionMessageDataPart.ContextRolloverDataPart | undefined {
+  return history
     .find((message) => message.id === boundary)
-    ?.parts.find((candidate) => candidate.type === "data-contextRollover");
-  return part?.type === "data-contextRollover" &&
-    part.data.summary !== undefined
-    ? { summary: part.data.summary }
-    : undefined;
+    ?.parts.find((part) => part.type === "data-contextRollover")?.data;
 }
 
 /** The history a boundary at its newest message would leave. */
 function narrowedAt(
   history: readonly SessionMessage.WithParts[],
   replyCharacters: number,
+  freshStart: boolean,
 ): SessionMessage.WithParts[] {
   return applyContextRollover({
+    freshStart,
     messages: history,
     replyCharacters,
     rolledOverAfterMessageId: history.at(-1)?.id,
@@ -312,6 +311,7 @@ function narrowedAt(
  */
 async function recordRollover({
   chatId,
+  freshStart = false,
   history,
   model,
   sessionId,
@@ -319,6 +319,12 @@ async function recordRollover({
   usable,
 }: {
   chatId: ChatId;
+  /**
+   * Drawn as a run of the chat's schedule starts fresh, not for lack of room:
+   * replies are carried whether or not the window's size is known, and the
+   * boundary holds under a model with a larger one.
+   */
+  freshStart?: boolean;
   /** Every stored message the session is sent from, oldest first. */
   history: readonly SessionMessage.WithParts[];
   model: AIGatewayModel.Type;
@@ -326,12 +332,16 @@ async function recordRollover({
   summary:
     | {
         summary: string;
-        usage: SessionMessageDataPart.ContextRolloverDataPart["summaryUsage"];
+        usage?: SessionMessageDataPart.ContextRolloverDataPart["summaryUsage"];
       }
     | undefined;
   usable: number | undefined;
 }): Promise<
-  | { boundary: StoreId.Message; narrowed: SessionMessage.WithParts[] }
+  | {
+      boundary: StoreId.Message;
+      mark: SessionMessageDataPart.ContextRolloverDataPart;
+      narrowed: SessionMessage.WithParts[];
+    }
   | undefined
 > {
   const newest = history.at(-1);
@@ -343,28 +353,34 @@ async function recordRollover({
   // sending exactly what it sent before, and the mark is what stops the next
   // turn trying again. Where carrying the model's replies is what would leave
   // nothing to drop, a chat of short answers in a full window, they go too.
-  const replyCharacters = [carriedReplyCharacters(usable), 0].find(
+  const replyCharacters = [
+    carriedReplyCharacters(freshStart ? (usable ?? Infinity) : usable),
+    0,
+  ].find(
     (characters) =>
-      sentPartCount(narrowedAt(history, characters)) < sentPartCount(history),
+      sentPartCount(narrowedAt(history, characters, freshStart)) <
+      sentPartCount(history),
   );
   if (!newest || replyCharacters === undefined) {
     return undefined;
   }
-  const narrowed = narrowedAt(history, replyCharacters);
+  const narrowed = narrowedAt(history, replyCharacters, freshStart);
 
-  const mark = () =>
+  const mark: SessionMessageDataPart.ContextRolloverDataPart = {
+    carriedReplyCharacters: replyCharacters,
+    datesRuns: true,
+    droppedMessages: history.length - narrowed.length,
+    ...(freshStart && { freshStart }),
+    retainedUserMessages: narrowed.filter(({ role }) => role === "user").length,
+    ...(summary !== undefined && {
+      summary: summary.summary,
+      ...(summary.usage && { summaryUsage: summary.usage }),
+    }),
+  };
+  const saveMark = () =>
     ChatWrites.savePart(
       {
-        data: {
-          carriedReplyCharacters: replyCharacters,
-          droppedMessages: history.length - narrowed.length,
-          retainedUserMessages: narrowed.filter(({ role }) => role === "user")
-            .length,
-          ...(summary !== undefined && {
-            summary: summary.summary,
-            summaryUsage: summary.usage,
-          }),
-        },
+        data: mark,
         metadata: {
           createdAt: new Date(),
           id: StoreId.newPartId(),
@@ -381,7 +397,7 @@ async function recordRollover({
   // draws none: the session keeps sending its whole history rather than
   // dropping turns with nothing in their place. A boundary that then fails
   // leaves the mark without one, which drops nothing.
-  if (summary !== undefined && (await mark()).isErr()) {
+  if (summary !== undefined && (await saveMark()).isErr()) {
     return undefined;
   }
 
@@ -393,7 +409,7 @@ async function recordRollover({
     after: newest.id,
     chatId,
     sessionId,
-    usableTokens: usable,
+    usableTokens: freshStart ? undefined : usable,
     // A new boundary drops the verdicts on the last one; this model's is
     // that it holds, since it was drawn under this window.
     windows:
@@ -415,12 +431,13 @@ async function recordRollover({
   // recorded together or not at all. A failed part leaves the rollover
   // itself intact: the session is still correct, it is only undrawn.
   if (summary === undefined) {
-    await mark();
+    await saveMark();
   }
   // A failed summary's wait counts turns in a window this one replaces.
   failedSummaryAt.delete(sessionId);
   return {
     boundary: newest.id,
+    mark,
     narrowed: toldMemory,
   };
 }
@@ -699,6 +716,7 @@ export async function prepareModelMessages({
   });
   let rolledOverAfterMessageId = sent.after;
   let nonContextMessages = sent.messages;
+  let mark = rolloverMark(allNonContextMessages, rolledOverAfterMessageId);
 
   // A rollover spends history, so the verdict it acts on has to be a count this
   // model reported. On the first turn after a switch the newest count came from
@@ -734,15 +752,18 @@ export async function prepareModelMessages({
     measuredSinceClearing(nonContextMessages);
   const rolloverIsWarranted =
     filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
+  const builtUp = messagesSinceRollover({
+    messages: allNonContextMessages,
+    rolledOverAfterMessageId,
+  });
+  const startsFresh = runStartsFresh({
+    messages: builtUp,
+    tokens: occupancy?.tokens,
+  });
 
   if (
-    rolloverIsWarranted &&
-    contextRolloverWouldReclaim(
-      messagesSinceRollover({
-        messages: allNonContextMessages,
-        rolledOverAfterMessageId,
-      }),
-    )
+    startsFresh ||
+    (rolloverIsWarranted && contextRolloverWouldReclaim(builtUp))
   ) {
     if (readOnly) {
       return err(new WouldRecord("rollover"));
@@ -750,17 +771,20 @@ export async function prepareModelMessages({
     // Reset here rather than after assembling, so the request this call is
     // building is the smaller one, and the task continues in the same session
     // rather than failing the turn.
+    const summary = startsFresh ? mark?.summary : undefined;
     const rolled = await recordRollover({
       chatId,
+      freshStart: startsFresh,
       history: allNonContextMessages,
       model,
       sessionId,
-      summary: undefined,
+      summary: summary === undefined ? undefined : { summary },
       usable,
     });
     if (rolled !== undefined) {
       rolledOverAfterMessageId = rolled.boundary;
       nonContextMessages = rolled.narrowed;
+      mark = rolled.mark;
     }
   }
 
@@ -957,20 +981,24 @@ export async function prepareModelMessages({
     lastSaid(orderedMessages, "rollover", ownIds) === undefined
   ) {
     await makeHandoffNotesFolder(chatId);
+    const carriedReplies = nonContextMessages.filter(
+      (message) =>
+        message.role === "assistant" &&
+        message.id !== carriedId &&
+        !sinceRollover.some(({ id }) => id === message.id),
+    );
     preparedMessages.push(
       requestNote(
         "rollover",
         contextRolloverNotice(
           await readHandoffNotes(chatId, sessionId),
           agentHandoffNotesPath(chatId, sessionId),
-          rolloverSummary(allNonContextMessages, rolledOverAfterMessageId),
+          mark,
           {
-            replies: nonContextMessages.some(
-              (message) =>
-                message.role === "assistant" &&
-                message.id !== carriedId &&
-                !sinceRollover.some(({ id }) => id === message.id),
+            lastRun: carriedReplies.some((message) =>
+              message.parts.some(isToolPart),
             ),
+            replies: carriedReplies.length > 0,
             step: carried !== undefined,
           },
         ),

@@ -24,6 +24,11 @@ export class SyncedFold {
   readonly #newest = new Map<string, { place: Place; record: SyncedRecord }>();
   /** The newest delete of each key that was ever deleted, whatever has been written to it since. */
   readonly #deleted = new Map<string, Date>();
+  /** The newest record of each key among those the person made, with no `by`. */
+  readonly #newestByPerson = new Map<
+    string,
+    { place: Place; record: SyncedRecord }
+  >();
   /** Every line folded so far, by its place, so a copy of one folds once. */
   readonly #seen = new Set<string>();
 
@@ -66,6 +71,12 @@ export class SyncedFold {
           changed.add(record.key);
         }
       }
+      if (record.by === undefined) {
+        const own = this.#newestByPerson.get(record.key);
+        if (!own || compare(own.place, place) < 0) {
+          this.#newestByPerson.set(record.key, { place, record });
+        }
+      }
       const current = this.#newest.get(record.key);
       if (current && compare(current.place, place) >= 0) {
         continue;
@@ -91,6 +102,20 @@ export class SyncedFold {
     return new Map(
       [...this.#deleted].filter(([key]) => key.startsWith(prefix)),
     );
+  }
+
+  /**
+   * When the person deleted each key they have not set again since, by any
+   * device, whatever a scheduled run did to it by itself after.
+   */
+  deletedByPerson(): Map<string, Date> {
+    const deleted = new Map<string, Date>();
+    for (const [key, { record }] of this.#newestByPerson) {
+      if (record.t === "del") {
+        deleted.set(key, record.at);
+      }
+    }
+    return deleted;
   }
 
   /** Every key whose newest record sets it, under `prefix` when one is given, with its value. */

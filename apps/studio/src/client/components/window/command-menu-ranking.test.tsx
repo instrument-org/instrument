@@ -242,6 +242,8 @@ describe("one of the app's own pages", () => {
     ["apps", "Apps"],
     ["what’s new", "What’s new"],
     ["extensions", "Extensions"],
+    // Over New Scheduled Chat….
+    ["sched", "Scheduled Chats"],
   ])("is the first row for its name, %s", async (words, title) => {
     renderWithProviders(<MenuRows words={words} />);
 
@@ -457,9 +459,7 @@ describe("a chat's row in the command menu", () => {
     fireEvent.click(await screen.findByRole("button", { name: FARMERS.title }));
 
     expect(shell.arriveAt.mock.calls).toEqual([["chat-tab"]]);
-    expect(shell.showGroup.mock.calls).toEqual([
-      ["roofer", { at: ["chat-tab"] }],
-    ]);
+    expect(shell.showGroup.mock.calls).toEqual([["roofer", {}]]);
     expect(openScreen).not.toHaveBeenCalled();
   });
 

@@ -102,7 +102,7 @@ function agentsAtWorkIn(pages: BrowserTargetId[]) {
       people: [],
       signedOut: [],
     },
-    schedules: { any: false, underWay: [] },
+    schedules: { any: false, here: false, underWay: [] },
   });
 }
 

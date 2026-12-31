@@ -21,18 +21,21 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
+import { stayAwakeFile } from "../../lib/computer-settings/stay-awake";
 import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
 import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
-import { type RunResult } from "../../lib/mac-apps/backend";
+import { type MacAppBackend, type RunResult } from "../../lib/mac-apps/backend";
 import * as callList from "../../lib/mac-apps/call-list";
 import * as mailAttachments from "../../lib/mac-apps/mail-attachments";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import * as safari from "../../lib/mac-apps/safari-library";
 import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
 import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
+import { runOneTool } from "../../lib/mac-apps/one-tool";
 import { MAIL_SCRIPTS, NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
 import { createMacAppServer } from "../../lib/mac-apps/server";
 
@@ -122,11 +125,13 @@ const StoreSchema = z.object({
     .array(z.object({ id: z.string(), name: z.string() }))
     .default(() => [{ id: "LIST-REMINDERS", name: "Reminders" }]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
+  settings: z.record(z.string(), z.boolean()).default({}),
 });
 
 type Store = z.output<typeof StoreSchema>;
 
-const [stateFile = "", name = ""] = process.argv.slice(2);
+const [stateFile = "", name = "", toolName, json = "{}"] =
+  process.argv.slice(2);
 const state = StateSchema.parse(JSON.parse(readFileSync(stateFile, "utf8")));
 const scripted = state.scripted
   .map(scriptedApp)
@@ -1082,6 +1087,19 @@ function musicAnswer(script: string, values: string[]): RunResult {
   );
 }
 
+/** What a script of System Settings' would print, for the preferences that are on or off, all off to begin with. */
+function settingsAnswer(script: string, values: string[]): string {
+  const property = /(?:dark mode|autohide)/.exec(script)?.[0] ?? "";
+  const [value] = values;
+  if (value === undefined) {
+    return String(readStore().settings[property] ?? false);
+  }
+  changeStore((store) => {
+    store.settings[property] = value === "true";
+  });
+  return "";
+}
+
 /** What one of Notes' scripts would print for `values`, from the store. */
 function notesAnswer(script: string, values: string[]): RunResult {
   const notFound: RunResult = {
@@ -1175,7 +1193,22 @@ const PHOTOS_CHANGES = new Set([
   "delete-photos",
 ]);
 
-const server = createMacAppServer(app, {
+const backend: MacAppBackend = {
+  computer: {
+    program: () =>
+      Promise.resolve({ exitCode: 1, stderr: "no such program", stdout: "" }),
+    // Only the time it was asked for, in the file the real one is found by.
+    stayAwake: {
+      start: async (until) => {
+        await writeFile(stayAwakeFile(), until.toISOString());
+      },
+      stop: () => rm(stayAwakeFile(), { force: true }),
+      until: async () =>
+        existsSync(stayAwakeFile())
+          ? new Date(await readFile(stayAwakeFile(), "utf8"))
+          : undefined,
+    },
+  },
   callHistoryDatabase: path.join(
     path.dirname(stateFile),
     "CallHistoryDB/CallHistory.storedata",
@@ -1215,6 +1248,9 @@ const server = createMacAppServer(app, {
         stdout: "",
       });
     }
+    if (app.changesSettings) {
+      return Promise.resolve(ok(settingsAnswer(script, values)));
+    }
     if (app === scripted) {
       return Promise.resolve(ok(JSON.stringify({ values })));
     }
@@ -1244,5 +1280,9 @@ const server = createMacAppServer(app, {
             : notesAnswer(script, values),
     );
   },
-});
-await server.connect(new StdioServerTransport());
+};
+if (toolName === undefined) {
+  await createMacAppServer(app, backend).connect(new StdioServerTransport());
+} else {
+  process.exitCode = await runOneTool(app, backend, toolName, json);
+}

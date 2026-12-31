@@ -6,7 +6,7 @@ function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
 }
 
 /** Whether a chat's last turn stopped short: it failed, or ran into a limit. */
-function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
+export function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "failed" || chat?.status === "limited";
 }
 

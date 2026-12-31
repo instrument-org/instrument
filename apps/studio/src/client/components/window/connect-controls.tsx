@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { macosNameOf } from "@/client/lib/privacy-pane";
 import { cn, osConventions } from "@/client/lib/utils";
 import {
   findApp,
@@ -96,9 +97,24 @@ export function localServerLine({
 }
 
 /** What Connect does on one of the Mac's own apps, which macOS guards. */
-export function macAppAccessLine(name: string): string {
+function macAppAccessLine(name: string): string {
   // copy: jeremy
   return `You’ll be asked to allow access to ${name} when you connect.`;
+}
+
+/**
+ * What Connect does on a bundled app: a PC's settings, or one macOS asks
+ * about. Undefined for one with nothing to say first.
+ */
+export function bundledAppLine(
+  name: string,
+  asksMacos: boolean,
+): string | undefined {
+  return name === "Windows Settings"
+    ? `Instrument can then change settings on ${osConventions().thisComputer} for you.`
+    : asksMacos
+      ? macAppAccessLine(macosNameOf(name))
+      : undefined;
 }
 
 /**

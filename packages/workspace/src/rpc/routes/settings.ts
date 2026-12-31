@@ -6,8 +6,8 @@ import { recordAction } from "../../lib/actions/log";
 import { TypedError } from "../../lib/errors";
 import { changesTo } from "../../lib/live-changes";
 import {
-  appSettings,
   canSetBackHere,
+  settingValues,
   undoSettingChanges,
 } from "../../lib/setting-changes";
 import {
@@ -77,9 +77,7 @@ const values = base
   .handler(async ({ context, input }) =>
     canSetBackHere(input.ids, input.device)
       ? Object.fromEntries(
-          (await appSettings(context.services.preferences).list()).map(
-            (each) => [each.id, each.value.value],
-          ),
+          await settingValues(context.services.preferences, input.ids),
         )
       : null,
   );

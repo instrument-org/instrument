@@ -1,7 +1,12 @@
+import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import {
+  browserTargetOf,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/client";
 import { queryOptions } from "@tanstack/react-query";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
@@ -309,6 +314,50 @@ describe("PaneTabs", () => {
     );
 
     expect(lookOf(screen.getByRole("tab"))).toBe(look);
+  });
+
+  it("puts the agent's pointer on the tab it is on, only while another is up", async () => {
+    const on = StoreId.newTabId();
+    const other = StoreId.newTabId();
+    const pageTab = (id: string, url: string) => ({
+      id,
+      kind: "page" as const,
+      openedAt: 0,
+      openedUrl: url,
+      url,
+    });
+    const strip = (chosenId: string) => (
+      <PaneTabs
+        chatTitles={new Map()}
+        chosenId={chosenId}
+        onClose={() => {}}
+        onDuplicate={() => {}}
+        onNew={() => {}}
+        onSelect={() => {}}
+        tabs={[
+          pageTab(on, "https://plans.example/"),
+          pageTab(other, "https://news.example/"),
+        ]}
+        taskTitles={new Map()}
+      />
+    );
+    const { queryClient, rerender } = renderWithProviders(strip(other));
+    const pointed = () =>
+      screen
+        .getAllByRole("tab")
+        .map((each) => each.querySelector("[data-agent-pointer]") !== null);
+    expect(pointed()).toEqual([false, false]);
+
+    queryClient.setQueryData(
+      rpcClient.workspace.browser.live.inUse.experimental_liveKey(),
+      [{ chatId: CHAT, targetId: browserTargetOf(on) }],
+    );
+    await waitFor(() => {
+      expect(pointed()).toEqual([true, false]);
+    });
+
+    rerender(strip(on));
+    expect(pointed()).toEqual([false, false]);
   });
 
   it("keeps a task's tab free of its chat's dot", () => {

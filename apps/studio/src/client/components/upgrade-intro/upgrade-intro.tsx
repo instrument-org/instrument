@@ -20,7 +20,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { CoachMark } from "./coach-mark";
+import { boxAround, CoachMark } from "./coach-mark";
 import {
   SidebarGroupsPicture,
   SidePanelChatsPicture,
@@ -287,36 +287,6 @@ function TabGroupsIntro({
       )}
     </>
   );
-}
-
-/** The box around `elements`, cut to `within`'s; undefined for none. */
-function boxAround(
-  elements: readonly Element[],
-  within: Element,
-): DOMRect | undefined {
-  const bounds = within.getBoundingClientRect();
-  const boxes = elements.map((element) => element.getBoundingClientRect());
-  if (boxes.length === 0) {
-    return undefined;
-  }
-  const left = Math.max(bounds.left, Math.min(...boxes.map((box) => box.left)));
-  const right = Math.min(
-    bounds.right,
-    Math.max(...boxes.map((box) => box.right)),
-  );
-  const top = Math.max(bounds.top, Math.min(...boxes.map((box) => box.top)));
-  const bottom = Math.min(
-    bounds.bottom,
-    Math.max(...boxes.map((box) => box.bottom)),
-  );
-  return right > left && bottom > top
-    ? DOMRect.fromRect({
-        height: bottom - top,
-        width: right - left,
-        x: left,
-        y: top,
-      })
-    : undefined;
 }
 
 /** The sidebar's New row and the open tab groups under and above it, as far as the list shows them. */

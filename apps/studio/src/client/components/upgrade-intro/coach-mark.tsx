@@ -25,6 +25,36 @@ const isSameBox = (a: Box | undefined, b: Box | undefined) =>
   a?.width === b?.width &&
   a?.height === b?.height;
 
+/** The box around `elements`, cut to `within`'s; undefined for none. */
+export function boxAround(
+  elements: readonly Element[],
+  within: Element,
+): DOMRect | undefined {
+  const bounds = within.getBoundingClientRect();
+  const boxes = elements.map((element) => element.getBoundingClientRect());
+  if (boxes.length === 0) {
+    return undefined;
+  }
+  const left = Math.max(bounds.left, Math.min(...boxes.map((box) => box.left)));
+  const right = Math.min(
+    bounds.right,
+    Math.max(...boxes.map((box) => box.right)),
+  );
+  const top = Math.max(bounds.top, Math.min(...boxes.map((box) => box.top)));
+  const bottom = Math.min(
+    bounds.bottom,
+    Math.max(...boxes.map((box) => box.bottom)),
+  );
+  return right > left && bottom > top
+    ? DOMRect.fromRect({
+        height: bottom - top,
+        width: right - left,
+        x: left,
+        y: top,
+      })
+    : undefined;
+}
+
 /**
  * Where `find` places what a coach mark points at, read every frame while
  * the mark is up, so it follows a sidebar sliding out or a panel opening;

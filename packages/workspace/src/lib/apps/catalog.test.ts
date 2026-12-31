@@ -977,6 +977,22 @@ describe("what the directory offers on each platform", () => {
     expect(isOfferedOn(entry(slug))).toBe(true);
   });
 
+  it.each([
+    ["system-settings", "darwin"],
+    ["windows-settings", "win32"],
+  ] as const)("offers %s on %s alone", (slug, platform) => {
+    expect(
+      (["darwin", "win32", "linux"] as const).filter((each) =>
+        isOfferedOn(entry(slug), each),
+      ),
+    ).toEqual([platform]);
+  });
+
+  it("finds no computer's settings at the site of the system's maker", () => {
+    const { domain } = entry("windows-settings");
+    expect(catalogEntryAt(`https://${domain}/en-us`)).toBeUndefined();
+  });
+
   it("reaches a server its app serves off the Mac, where only its Mac steps open the app", () => {
     on("darwin");
     const onMac = catalogWayIn(entry("paper"));

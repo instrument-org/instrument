@@ -1,6 +1,6 @@
 # Whether the app's own windows or its pages grow renderer memory
 
-**Status:** open: one window passed a gigabyte on 10 of 16 days and gave the memory back · **Check after:** when a heap snapshot has been taken on a disposable instance with a large workspace · **Last checked:** 2026-12-24
+**Status:** open: one window passed a gigabyte on 10 of 16 days and gave the memory back; opening chats, tabs and dialogs does not reproduce it · **Check after:** when a window has been measured while several long replies stream in · **Last checked:** 2026-12-30
 
 ## What we're waiting to learn
 
@@ -28,3 +28,17 @@ The installed app's main log on the primary Mac and on the test hosts, and probl
 One Mac in daily use, 2026-12-09 to 2026-12-24, 2,405 lines: the app windows' median is 540 MB, the 95th percentile 1,350 MB, the highest 2,262 MB. Most readings over a gigabyte had several windows open, but one window alone passed it on 10 days. With one window and the same live pages it gained 300 MB or more within a few readings 54 times, then gave it back, as from 1,335 MB to 211 MB in two minutes. That is churn rather than a steady leak.
 
 Of 11 `RPC payload` warnings, two fell near such a reading: `history.live.recent`, and `workspace.chats.live.tasks`, which sent a window 10 MB in a minute, 18 seconds before a reading of 1,073 MB. Whether that caused the climb is not shown, so the snapshot starts there.
+
+A disposable instance on a 16 GB Intel Mac, with a copy of a workspace in daily use and 143 tabs open, measured 2026-12-30. `W` is the window's renderer and heap its JavaScript part, both in MB:
+
+| After | Whole app | `W` | Heap |
+| --- | --- | --- | --- |
+| Opening, one minute idle | 663 to 686 | 153 | 55 |
+| Apps, History and Settings | 1,267 | 362 | 84 |
+| The command menu five times | | 463 | 90 |
+| 20 chats, one after another | | 419 | 104 |
+| Back on a new tab | 1,047 | 338 | 105 |
+
+The heap grew by 50 MB while the renderer grew by 185 to 310, so most of what comes and goes is outside JavaScript: styles, layout and pictures of what was drawn. The heap snapshot (146 MB) has no one large holder: code, images and page elements, with 13,179 detached nodes. Changing chats leaves about 9 MB of garbage each time, without a stall. Nothing here came near a gigabyte, so the climbs in daily use need something this run left out, and streaming replies are the first to try.
+
+Open web pages did not add to `W`: it stayed at 146 to 164 MB with 1, 5, 10 and 20 plain test pages, while their own renderers went 51, 166, 299 and 566 MB (about 27 each) and the GPU process 252, 305, 384 and 464.

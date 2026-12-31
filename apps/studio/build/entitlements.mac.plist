@@ -30,6 +30,12 @@
          a profile grants. -->
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Lets a page in the in-app browser use the computer's location. Under
+         the hardened runtime macOS never shows its prompt without it; with
+         it, macOS asks the user once. A hardened-runtime key, not one a
+         profile grants. -->
+    <key>com.apple.security.personal-information.location</key>
+    <true/>
     <!-- Lets the app's own scripts control Mail, Notes and Messages for a
          task. Under the hardened runtime, Apple Events the app is
          responsible for are refused without asking unless this is claimed;
@@ -41,8 +47,8 @@
          and has to match it exactly: the profile is made for the App ID
          Y83DK4YU3N.com.oldhabit.instrument (APP_BUNDLE_ID) and grants
          keychain-access-groups "Y83DK4YU3N.*", which covers the group below,
-         CloudKit with the container below, and the key-value store
-         "Y83DK4YU3N.*", which covers the one below.
+         and CloudKit with the container below. It also grants the iCloud
+         key-value store, which the app does not claim.
          Claiming more than the profile grants fails the same way as having no
          profile, and the failure is an app that will not launch rather than a
          build error. These keys belong to the app alone;
@@ -68,9 +74,5 @@
     </array>
     <key>com.apple.developer.icloud-container-environment</key>
     <string>Production</string>
-    <!-- Reads the iCloud key-value store the iPhone app writes
-         (key-value-store/watch.m), which is the one both apps name here. -->
-    <key>com.apple.developer.ubiquity-kvstore-identifier</key>
-    <string>Y83DK4YU3N.com.oldhabit.instrument</string>
   </dict>
 </plist>

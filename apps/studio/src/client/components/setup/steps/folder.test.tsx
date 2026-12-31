@@ -1,5 +1,5 @@
 import { type Destination } from "@/client/components/instrument-folder-steps";
-import { type LostFolder } from "@/shared/setup";
+import { type LostFolder, type PageAfterSetup } from "@/shared/setup";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ const main = vi.hoisted(() => ({
     | { kind: "on"; path: string },
   lost: null as LostFolder | null,
   network: { status: "online" },
+  page: null as null | PageAfterSetup,
   place:
     vi.fn<(input: { create?: boolean; path: string }) => Promise<unknown>>(),
 }));
@@ -31,6 +32,13 @@ const query = (key: string, answer: () => unknown) => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     features: { openPrivacySettings: { call: () => Promise.resolve() } },
+    setup: {
+      live: {
+        page: {
+          experimental_liveOptions: () => query("page", () => main.page),
+        },
+      },
+    },
     utils: { openExternalLink: { call: () => Promise.resolve() } },
     workspaces: {
       checkPick: {
@@ -86,7 +94,7 @@ const folder = (
   folder: { contents: "empty", path, verdict },
 });
 
-async function renderStep() {
+function renderWelcome() {
   renderWithProviders(
     <FolderStep
       hold={() => {}}
@@ -97,6 +105,10 @@ async function renderStep() {
       step="folder"
     />,
   );
+}
+
+async function renderStep() {
+  renderWelcome();
   fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
   await screen.findByText("Where do you want to place your Instrument folder?");
 }
@@ -116,8 +128,23 @@ beforeEach(() => {
   main.iCloud = { kind: "on", path: ICLOUD };
   main.lost = null;
   main.network = { status: "online" };
+  main.page = null;
   main.checkPick.mockReset();
   main.place.mockReset().mockResolvedValue({ kind: "relaunching" });
+});
+
+describe("FolderStep's first page", () => {
+  it("shows the page that opens after setup, and starts setup as ever", async () => {
+    main.page = { guide: { steps: 3 }, picture: null, title: "Repot a fern" };
+    renderWelcome();
+    await screen.findByText("Repot a fern");
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(
+      await screen.findByText(
+        "Where do you want to place your Instrument folder?",
+      ),
+    ).toBeDefined();
+  });
 });
 
 describe("FolderStep's iCloud Drive choice", () => {

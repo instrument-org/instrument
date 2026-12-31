@@ -110,6 +110,21 @@ export function claimUpgradeIntro(id: UpgradeIntroId): boolean {
   return true;
 }
 
+/**
+ * Whether the asking window may show the Update memories chat's coach mark,
+ * which keeps to one introduction a launch as the rest do. It comes after
+ * every one an upgrade owes, scheduled chats' above all, since it is about
+ * one of them.
+ */
+export function claimUpdateMemoriesIntro(): boolean {
+  const states = getMachineState().get("upgradeIntros") ?? {};
+  if (isClaimed || UPGRADE_INTROS.some(({ id }) => states[id] === "due")) {
+    return false;
+  }
+  isClaimed = true;
+  return true;
+}
+
 function setIntro(id: UpgradeIntroId, state: "due" | "seen"): void {
   const store = getMachineState();
   store.set("upgradeIntros", { ...store.get("upgradeIntros"), [id]: state });

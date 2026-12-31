@@ -25,7 +25,7 @@ function hrefsIn(group: string | undefined) {
     .map((tab) => (tab.kind === "screen" ? tab.href : tab.kind));
 }
 
-it("opens a built-in page as a tab of the group up, and only Settings and Help as groups of their own", async () => {
+it("opens a built-in page as a tab of the group up, and only Settings, Help and Scheduled chats as groups of their own", async () => {
   await renderAppWindow();
   window.__studioDrive?.goto("/bookmarks");
   await settled();
@@ -44,6 +44,22 @@ it("opens a built-in page as a tab of the group up, and only Settings and Help a
   expect(help).not.toBe(working);
   expect(hrefsIn(help)).toEqual(["/help"]);
   expect(hrefsIn(working)).toEqual([...before, "/extensions"]);
+
+  // Scheduled chats keeps a group of its own too, whichever of its addresses
+  // a tab saved by an earlier build stands at.
+  openBuiltInPage("/scheduled");
+  await settled();
+  const scheduled = up();
+  expect(scheduled).not.toBe(help);
+  expect(hrefsIn(scheduled)).toEqual(["/scheduled"]);
+  const saved = getDefaultStore()
+    .get(windowTabsAtom)
+    .tabs.find((tab) => tab.group === scheduled);
+  getGroupTabRouter(saved?.id ?? "")?.history.replace(
+    "/chat-list?place=scheduled",
+  );
+  await expect.poll(() => hrefsIn(scheduled)).toEqual(["/scheduled"]);
+  expect(document.querySelector("[data-side-panel]")).toBeNull();
 
   requestSettings({});
   await settled();

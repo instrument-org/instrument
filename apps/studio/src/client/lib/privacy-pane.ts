@@ -22,6 +22,14 @@ export function privacyPaneForApp(
   }
 }
 
+/**
+ * What macOS calls the app it asks about for one of the bundled Mac apps:
+ * the Mac's settings are changed through System Events, which has them.
+ */
+export function macosNameOf(name: string): string {
+  return name === "System Settings" ? "System Events" : name;
+}
+
 /** Each pane's name as System Settings shows it. */
 const PANE_TITLES = {
   Automation: "Automation",
@@ -43,10 +51,11 @@ export function macAppPermission(name: string): {
   turnOn: string;
 } {
   const pane = privacyPaneForApp(name);
+  const asked = macosNameOf(name);
   return pane === "Automation"
     ? {
-        need: `Instrument needs permission to control ${name}`,
-        turnOn: `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation`,
+        need: `Instrument needs permission to control ${asked}`,
+        turnOn: `Turn on ${asked} under Instrument in System Settings › Privacy & Security › Automation`,
       }
     : {
         need: `Instrument needs access to ${name}`,

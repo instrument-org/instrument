@@ -18,24 +18,32 @@ import {
 import { appleAppFoldersIn } from "../permissions/ask-target";
 import { reachedByPermission } from "../permissions/macos-permission-apps";
 import { workspacePlaces } from "../workspace-places";
-import { bundledMacApp, macosRefusalError } from "./bundled-mac-app";
+import {
+  bundledMacApp,
+  macosRefusalError,
+  platformOf,
+} from "./bundled-mac-app";
 import type { AppConnection } from "./connection";
 import { type AppManifest } from "./manifest";
 
 /**
  * The bundled Mac app for the Mac app `bundleId` names, where this computer
- * and build can run it: macOS, the server shipped, and the helper too for
- * the apps it answers.
+ * and build can run it: the app's own system, the server shipped, and the
+ * helper too for the apps it answers.
  */
 export function bundledMacAppHere(
   bundleId: string,
 ): MacAppDefinition | undefined {
   const { macAppsServer, macHelperBinPath } = workspacePlaces();
-  if (process.platform !== "darwin" || macAppsServer === undefined) {
+  const app = macAppWithBundleId(bundleId);
+  if (
+    app === undefined ||
+    macAppsServer === undefined ||
+    process.platform !== platformOf(app)
+  ) {
     return undefined;
   }
-  const app = macAppWithBundleId(bundleId);
-  return app?.through === "helper" && macHelperBinPath === undefined
+  return app.through === "helper" && macHelperBinPath === undefined
     ? undefined
     : app;
 }
@@ -159,12 +167,14 @@ export async function macosRefusalCard({
   if (refusal.folder !== undefined) {
     return macosAppFolderCard(asker, app, refusal.folder);
   }
-  const { automation } = refusal;
+  const { automation, bundleId, name } = refusal;
+  // Another app one of the tools controls is named by the refusal.
+  const refused = name === undefined ? app : { bundleId, name };
   if (refusal.reason === "denied") {
-    noteMacAppAnswer(app, "denied", { automation });
-    return macosAppCard(asker, app, { automation, known: "denied" });
+    noteMacAppAnswer(refused, "denied", { automation });
+    return macosAppCard(asker, refused, { automation, known: "denied" });
   }
-  return macosAppCard(asker, app, { automation });
+  return macosAppCard(asker, refused, { automation });
 }
 
 /**

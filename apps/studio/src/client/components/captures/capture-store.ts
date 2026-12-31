@@ -181,6 +181,7 @@ const SCREEN_NAMES: Record<string, string> = {
   namedScreen: "Screen",
   newTab: "New tab",
   projects: "Projects",
+  scheduled: "Scheduled chats",
   help: "Help",
   setting: "Settings",
   site: "Browser",

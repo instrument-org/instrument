@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { execa } from "execa";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -19,6 +20,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
+import { grantApp } from "./permissions/apps";
 import { updatePermissionSettings } from "./permissions/rules";
 import { usePlaces } from "../test/helpers/use-places";
 import { type WorkspaceServices } from "./workspace-services";
@@ -174,5 +176,41 @@ describe.runIf(heardHere)("a native program Seatbelt refused", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).not.toContain("needs the person's yes");
+  });
+
+  // `defaults import` ends with 0 though its change was refused, so only the
+  // log knows. The domain is made up and deleted after each test.
+  describe("changing a preference", () => {
+    const DOMAIN = `com.example.refused-${process.pid}`;
+    const NOTE =
+      "This Mac's settings were not changed: using System Settings needs the person's yes. If the work needs it, ask for System Settings with ask_permission.";
+    const importing = `printf '%s' '<plist version="1.0"><dict><key>a</key><string>b</string></dict></plist>' | /usr/bin/defaults import ${DOMAIN} -`;
+
+    afterEach(async () => {
+      await execa("/usr/bin/defaults", ["delete", DOMAIN], { reject: false });
+    });
+
+    it(
+      "is told to ask for System Settings, however the program ended",
+      { retry: 2 },
+      async () => {
+        const written = await run(`/usr/bin/defaults write ${DOMAIN} a b`);
+        expect(written.exitCode).not.toBe(0);
+        expect(written.stderr).toContain(NOTE);
+
+        expect((await run(importing)).stderr).toContain(NOTE);
+        const read = await run(`/usr/bin/defaults read ${DOMAIN} a`);
+        expect(read.exitCode).not.toBe(0);
+      },
+    );
+
+    it("changes it once the chat may use System Settings", async () => {
+      await grantApp(chatId, "com.apple.systempreferences");
+      const result = await run(
+        `/usr/bin/defaults write ${DOMAIN} a b && /usr/bin/defaults read ${DOMAIN} a`,
+      );
+      expect(result.stdout).toBe("b\n");
+      expect(result.stderr).toBe("");
+    });
   });
 });

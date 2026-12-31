@@ -87,8 +87,29 @@ function isContextMessage(
 }
 
 /**
+ * Whether the session's newest message came so long after its last reply that
+ * the provider's cache is taken to be gone, read from the messages' own times.
+ */
+export function isCacheCold(messages: readonly SessionMessage.WithParts[]) {
+  const said = alphabetical(
+    messages.filter((message) => !isContextMessage(message)),
+    (message) => message.id,
+  );
+  const newest = said.at(-1);
+  const reply = said.findLast((message) => message.role === "assistant");
+  if (newest === undefined || reply === undefined) {
+    return false;
+  }
+  const repliedAt = reply.metadata.finishedAt ?? reply.metadata.createdAt;
+  return (
+    newest.metadata.createdAt.getTime() - repliedAt.getTime() >=
+    CACHE_COLD_AFTER_MS
+  );
+}
+
+/**
  * Whether the session's newest message is the person coming back to it after
- * its provider's cache went cold, read from the messages' own times.
+ * its provider's cache went cold (`isCacheCold`).
  *
  * Only a message the person sent, since that one carries a note for each thing
  * that changed since the session was last told (`newMessage`). A scheduled run
@@ -102,15 +123,7 @@ function cameBackCold(messages: SessionMessage.WithParts[]) {
     (message) => message.id,
   );
   const newest = said.at(-1);
-  const reply = said.findLast((message) => message.role === "assistant");
-  if (newest === undefined || reply === undefined || !isFromUser(newest)) {
-    return false;
-  }
-  const repliedAt = reply.metadata.finishedAt ?? reply.metadata.createdAt;
-  return (
-    newest.metadata.createdAt.getTime() - repliedAt.getTime() >=
-    CACHE_COLD_AFTER_MS
-  );
+  return newest !== undefined && isFromUser(newest) && isCacheCold(messages);
 }
 
 /** The system prompt `baseline` holds. */

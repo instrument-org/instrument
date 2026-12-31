@@ -1,4 +1,4 @@
-import { nextRunTimes } from "@instrument-org/workspace/client";
+import { nextRunTimes, type Schedule } from "@instrument-org/workspace/client";
 import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,10 +6,14 @@ import { runTimeWords } from "@/shared/run-time-words";
 
 import {
   comingRuns,
+  howOftenWords,
   missedAtWords,
-  missedCaption,
+  missedElsewhereCaption,
+  missedTitle,
   runCaption,
   shortRunTime,
+  skipLabel,
+  stoppedTitle,
   waitingCaption,
 } from "./schedule-times";
 
@@ -23,15 +27,78 @@ const day = (date: number, hour: number) =>
   new Date(2026, 11, date, hour).getTime();
 const now = dec7(10);
 
-describe("missedCaption", () => {
+describe("missedTitle", () => {
   it.each([
     ["one run", dec7(8), dec7(8), "today at 8:00 AM"],
     ["several on one day", dec7(6), dec7(9), "today from 6:00 AM to 9:00 AM"],
     ["several over days", day(3, 8), day(6, 8), "Thursday to yesterday"],
   ])("says %s", (_case, first, last, when) => {
-    expect(missedCaption({ first, last }, now)).toBe(
-      `Didn’t run ${when}. Instrument was closed.`,
-    );
+    expect(missedTitle({ first, last }, now)).toBe(`Didn’t run ${when}`);
+  });
+});
+
+describe("stoppedTitle", () => {
+  it.each([
+    ["partway", true, "Stopped partway today at 8:00 AM"],
+    ["before it did anything", undefined, "Stopped today at 8:00 AM"],
+  ])("says when a run stopped %s", (_case, partway, said) => {
+    expect(stoppedTitle({ last: dec7(8), partway }, now)).toBe(said);
+  });
+});
+
+describe("skipLabel", () => {
+  it.each([
+    ["by its day", day(8, 8), day(9, 8), "Skip Tomorrow"],
+    ["the last run by its day", dec7(15), undefined, "Skip Today"],
+    [
+      "by its time too where another run comes that day",
+      dec7(15),
+      dec7(16),
+      "Skip Today at 3:00 PM",
+    ],
+  ])("names the next run %s", (_case, next, after, said) => {
+    expect(skipLabel({ after, next, now })).toBe(said);
+  });
+});
+
+describe("howOftenWords", () => {
+  type Rule = NonNullable<Schedule["rule"]["recurrenceRules"]>[number];
+  const on = (...days: NonNullable<Rule["byDay"]>[number]["day"][]) =>
+    days.map((each) => ({ day: each }));
+  it.each<[Rule, string]>([
+    [{ frequency: "daily" }, "Daily"],
+    [
+      { byDay: on("mo", "tu", "we", "th", "fr"), frequency: "weekly" },
+      "Weekdays",
+    ],
+    [{ byDay: on("mo"), frequency: "weekly" }, "Weekly"],
+    [{ byMonthDay: [1], frequency: "monthly" }, "Monthly"],
+    [{ frequency: "daily", interval: 2 }, "Every 2 days at 8:00 AM"],
+    [
+      { byHour: [8, 17], frequency: "daily" },
+      "Every day at 8:00 AM and 5:00 PM",
+    ],
+    [
+      { byDay: on("mo", "th"), frequency: "weekly" },
+      "Mondays and Thursdays at 8:00 AM",
+    ],
+  ])("reads %j as %s", (each, words) => {
+    expect(
+      howOftenWords({
+        recurrenceRules: [each],
+        start: "2026-12-07T08:00:00",
+        timeZone: "UTC",
+      }),
+    ).toBe(words);
+  });
+});
+
+describe("missedElsewhereCaption", () => {
+  it.each([
+    ["Sam’s iMac", 4, "Sam’s iMac missed the last 4 runs"],
+    ["another computer", 1, "Another computer missed the last run"],
+  ])("says of %s, %i missed", (computer, missed, said) => {
+    expect(missedElsewhereCaption(computer, missed)).toBe(said);
   });
 });
 

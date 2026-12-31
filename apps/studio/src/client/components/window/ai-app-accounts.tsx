@@ -3,17 +3,7 @@ import {
   claudeWaitingLine,
   grokWaitingLine,
 } from "@/client/components/connect-button";
-import { ProviderLead } from "@/client/components/toast-brand-leads";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/client/components/ui/alert-dialog";
+import { PlanSignOutDialog } from "@/client/components/plan-sign-out-dialog";
 import { Button } from "@/client/components/ui/button";
 import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
@@ -249,7 +239,7 @@ function usePlan({
   const { data: claude } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
-  const [signingOut, setSigningOut] = useState<PlanAccount>();
+  const [signingOut, setSigningOut] = useState<null | PlanAccount>(null);
   const signOutOfChatGPT = useMutation(
     rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
   );
@@ -344,40 +334,14 @@ function usePlan({
 
   return {
     dialog: (
-      <AlertDialog
-        onOpenChange={(open) => {
-          if (!open) {
-            setSigningOut(undefined);
-          }
+      <PlanSignOutDialog
+        account={signingOut}
+        onClose={() => {
+          setSigningOut(null);
         }}
-        open={signingOut !== undefined}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader
-            lead={<ProviderLead type={`${provider}-account`} />}
-          >
-            <AlertDialogTitle>
-              Sign out of {signingOut?.label}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Chats on this account’s models will need another model until you
-              sign in again.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (signingOut) {
-                  signOut(signingOut);
-                }
-              }}
-            >
-              Sign out
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onSignOut={signOut}
+        provider={provider}
+      />
     ),
     isImpossible,
     /** Nothing connected, nothing under way, and nothing to say about the last try. */

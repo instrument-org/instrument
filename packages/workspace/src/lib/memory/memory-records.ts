@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { heldStore } from "../synced-store/held-stores";
 import {
+  type ChangeMaker,
   type SyncedOp,
   withUnknownFieldsOf,
 } from "../synced-store/synced-record";
@@ -55,10 +56,17 @@ export async function readMemoryRecords(
   return records;
 }
 
-/** One change to a memory's record: set whole, or gone with its file. */
-export type MemoryRecordOp =
-  | { fileName: string; record: MemoryRecord }
-  | { fileName: string; gone: true };
+/**
+ * One change to a memory's record: set whole, or gone with its file, `record`
+ * then being what the memory had until then.
+ */
+export interface MemoryRecordOp {
+  /** What made the change where it was not the person. */
+  by?: ChangeMaker;
+  fileName: string;
+  gone?: true;
+  record: MemoryRecord;
+}
 
 /**
  * Writes the changes as the running workspace's device, each record with
@@ -72,22 +80,41 @@ export async function writeMemoryRecords(
   const store = await memoryStore(dir);
   await store.exclusive(() =>
     store.apply(
-      ops.map(
-        (op): SyncedOp =>
-          "gone" in op
-            ? { key: op.fileName, t: "del" }
-            : {
-                key: op.fileName,
-                t: "set",
-                value: withUnknownFieldsOf(
-                  store.get(op.fileName),
-                  MemoryRecordSchema.parse(op.record),
-                  MemoryRecordSchema.shape,
-                ),
-              },
-      ),
+      ops.flatMap(({ by, fileName, gone, record }): SyncedOp[] => {
+        const stored = store.get(fileName);
+        const set: SyncedOp = {
+          key: fileName,
+          t: "set",
+          value: withUnknownFieldsOf(
+            stored,
+            MemoryRecordSchema.parse(record),
+            MemoryRecordSchema.shape,
+          ),
+        };
+        if (!gone) {
+          return [{ ...set, by }];
+        }
+        return [
+          // A file written by hand has no record, and the store keeps no
+          // delete of a key it does not have.
+          ...(stored === undefined ? [set] : []),
+          { by, key: fileName, t: "del" },
+        ];
+      }),
     ),
   );
+}
+
+/**
+ * When the person deleted each memory they have not brought back since, by
+ * its file's name. The store has a deleted memory's name and never its
+ * words, and has it for good.
+ */
+export async function readDeletedByPerson(
+  dir: string,
+): Promise<Map<string, Date>> {
+  const store = await memoryStore(dir);
+  return store.deletedByPerson();
 }
 
 /**

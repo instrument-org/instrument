@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "windows.svg",
+  "version": "69f2cee92685f6e933ac7b1d9c9ba81c56568ca2",
+  "license": "MIT",
+  "look": {
+    "digest": "6af90da8aa504db40368cf088675f1982aee2a465f904bfc3bbac1e68d6d94dd",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.794,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

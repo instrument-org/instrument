@@ -6,7 +6,7 @@ import {
 
 // The one message a launch shows about scheduled runs missed while the app
 // was closed: which window shows it, and which runs it may name. The
-// workspace says what was missed (`workspace.chats.live.missedRuns`).
+// workspace says what was missed (`workspace.chats.live.unfinishedRuns`).
 
 /** The window that has the message, by the read it listens on. */
 let holder: symbol | undefined;
@@ -37,8 +37,9 @@ export function releaseMissedRunsOffer(window: symbol): void {
 }
 
 /**
- * The person answered the message: `run` starts what it named, and `close`
- * keeps every run missed by this launch from being offered again.
+ * The person answered the message: `run` starts what it named, and `close`,
+ * which is closing it or opening the Scheduled chats page to them, keeps
+ * every run missed by this launch from being offered again.
  */
 export function answerMissedRuns(answer: "close" | "run"): void {
   isAnswered = true;

@@ -5,6 +5,7 @@ import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { cn, osConventions } from "@/client/lib/utils";
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import { versionLabel } from "@/client/lib/release-notes";
@@ -197,6 +198,14 @@ function usePageStartLines(): Record<ScreenName, string> {
   const extensions = useQuery(
     rpcClient.browserExtensions.live.list.experimental_liveOptions(),
   ).data;
+  const scheduled = useQuery({
+    ...chatListOptions(),
+    select: (list) =>
+      list.filter(
+        ({ archived, schedule }) =>
+          !archived && hasRunLeft(schedule, Date.now()),
+      ).length,
+  }).data;
   const version = useQuery(rpcClient.preferences.getAppVersion.queryOptions())
     .data?.version;
   const count = (n: number | undefined, what: string) =>
@@ -205,6 +214,12 @@ function usePageStartLines(): Record<ScreenName, string> {
     ...PAGE_START_LINES,
     bookmarks: count(bookmarks.length, "saved"),
     extensions: count(extensions?.length, "installed"),
+    scheduled:
+      scheduled === undefined
+        ? ""
+        : scheduled === 0
+          ? "None scheduled"
+          : `${scheduled} scheduled ${scheduled === 1 ? "chat" : "chats"}`,
     help: version === undefined ? "" : versionLabel(version),
   };
 }

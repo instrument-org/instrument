@@ -163,8 +163,8 @@ const VARIABLE_FOLDERS = [
  * command here, and `example` a settings link, written the way the reply
  * writes it.
  */
-function settingsGuidance(shell: string, example: string): string {
-  return `A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
+function settingsGuidance(shell: string, example: string, app: string): string {
+  return `The \`${app}\` app, once connected (\`${APP_COMMAND.name} catalog ${app}\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: ${example}. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in ${shell}: never sudo, and never ask for the user's password. If they don't allow it, link its page.`;
 }
 
 /**
@@ -197,6 +197,7 @@ export function platformGuidance({
         settingsGuidance(
           "the Mac's own bash, not your shell",
           "[Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`, and any other pane by the `CFBundleIdentifier` of its `.appex` in `/System/Library/ExtensionKit/Extensions/`",
+          "system-settings",
         ),
         OTHER_APP_LINKS,
       ].join(" ");
@@ -208,6 +209,7 @@ export function platformGuidance({
         settingsGuidance(
           "Windows PowerShell",
           "[Open Sound settings](ms-settings:sound)",
+          "windows-settings",
         ),
         OTHER_APP_LINKS,
       ].join(" ");

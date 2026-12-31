@@ -1739,12 +1739,12 @@ The user gave tab tab_1 back with Continue; it is now at https://example.com ("S
 The user took over tab tab_1, at https://example.com, and that stopped your work. They may change the page while they have it.
 </instrument-system-note>",
   "platformGuidance": [
-    "The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
+    "The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. The \`system-settings\` app, once connected (\`instrument app catalog system-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
     undefined,
-    "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
+    "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. The \`windows-settings\` app, once connected (\`instrument app catalog windows-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
     undefined,
   ],
-  "platformGuidanceWindowsSandboxed": "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. Instrument's sandbox keeps programs you run from writing the registry, \`HKCU\` included, so a setting stored there (dark mode, the taskbar, wallpaper) can't be changed from a command. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
+  "platformGuidanceWindowsSandboxed": "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. Instrument's sandbox keeps programs you run from writing the registry, \`HKCU\` included, so a setting stored there (dark mode, the taskbar, wallpaper) can't be changed from a command. The \`windows-settings\` app, once connected (\`instrument app catalog windows-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
   "processesElsewhere": "
 <instrument-system-note>
 Left running on another of the user's computers: bg_1 (\`pnpm dev\`) on Laptop. It may still be running there, and its id means nothing on this computer, which can neither read nor stop it. Do not start a second copy here of anything with an effect outside this conversation.
@@ -1951,6 +1951,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
     \`\`\`
 
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
+    \`\`\`
+
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).
 
     \`\`\`chart
@@ -2069,7 +2079,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
 - Refer to work by what it is, in the user's words, never by id. A thing inside the app is a Markdown link with the app's own address, labeled in the user's words: \`[Tuesday's chat](instrument://chat/<id>)\`, \`[no stevia](instrument://memory/<name>)\`, \`[Linear](instrument://app/<slug>)\`, \`[instrument-page](instrument://skill/<name>)\`, \`[Daily](instrument://project/<id>)\` with the id \`instrument projects list\` prints. A file is never one of these: it is a card in the files fence or a link by its full path. Anything else you made, changed or read (a page, a document, a row, an issue, an event in one of their apps) is linked by the address you were given for it, and a web address is a link only as Markdown with its full URL, \`[the patch notes](https://…)\`.
 - A call's \`activity\` heading changes when the objective does (exploring gives way to building, building to checking the result); about six calls is as far as one phase stretches.",
   "<system_info>
-The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
+The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. The \`system-settings\` app, once connected (\`instrument app catalog system-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
 Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here. A shell script saved in the user's folders (a project, say, but not a skill) runs in the Mac's own shell and tools, not yours: usually Apple's bash 3.2 with BSD \`stat\`, \`date\` and \`sed\`. Write it for those (\`stat -f %m\`, \`date -v-30d\`, \`date -jf %F\`, \`sed -i ''\`), without \`declare -A\`, \`mapfile\` or \`\${x,,}\`: a script that uses what they lack prints an error and carries on. \`curl\` and \`web_fetch\` reach the internet and the local network. \`node\` and \`python\` are real programs on this computer, with its network.
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
@@ -2100,7 +2110,7 @@ A repository in a folder is read in place: \`git -C '<folder>' log\`, or \`cd\` 
 </folders>
 
 No apps are connected yet. An app is a service you reach with the \`instrument app\` command once it is set up with it.
-The directory (\`instrument app catalog <words>\`) knows 306 services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached. It also lists 1446 websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`instrument app catalog <name>\`: its row sets it up as an app worked in the browser. Searching X and reading its threads is Instrument's own, on the user's Grok subscription: set up \`x\` from the directory, then \`instrument app tools x\`.
+The directory (\`instrument app catalog <words>\`) knows 307 services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached. It also lists 1446 websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`instrument app catalog <name>\`: its row sets it up as an app worked in the browser. Searching X and reading its threads is Instrument's own, on the user's Grok subscription: set up \`x\` from the directory, then \`instrument app tools x\`.
 
 The skills installed on this machine when this session started. Load one with \`load_skill\` by the exact name shown here.
 
@@ -2236,6 +2246,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
     \`\`\`
 
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
+    \`\`\`
+
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).
 
     \`\`\`chart
@@ -2354,7 +2374,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
 - Refer to work by what it is, in the user's words, never by id. A thing inside the app is a Markdown link with the app's own address, labeled in the user's words: \`[Tuesday's chat](instrument://chat/<id>)\`, \`[no stevia](instrument://memory/<name>)\`, \`[Linear](instrument://app/<slug>)\`, \`[instrument-page](instrument://skill/<name>)\`, \`[Daily](instrument://project/<id>)\` with the id \`instrument projects list\` prints. A file is never one of these: it is a card in the files fence or a link by its full path. Anything else you made, changed or read (a page, a document, a row, an issue, an event in one of their apps) is linked by the address you were given for it, and a web address is a link only as Markdown with its full URL, \`[the patch notes](https://…)\`.
 - A call's \`activity\` heading changes when the objective does (exploring gives way to building, building to checking the result); about six calls is as far as one phase stretches.",
   "<system_info>
-The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
+The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The Mac's own Calendar, Contacts, Mail, Messages, Music, Notes, Phone, Photos, Reminders, Safari bookmarks and history, Voice Memos are apps like any other (\`apple-calendar\`, \`apple-contacts\`, \`apple-mail\`, \`apple-messages\`, \`apple-music\`, \`apple-notes\`, \`apple-phone\`, \`apple-photos\`, \`apple-reminders\`, \`apple-safari\`, \`apple-voice-memos\`), set up from \`instrument app catalog\`. To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in. The \`system-settings\` app, once connected (\`instrument app catalog system-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, \`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone\`, and any other pane by the \`CFBundleIdentifier\` of its \`.appex\` in \`/System/Library/ExtensionKit/Extensions/\`. Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in the Mac's own bash, not your shell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
 Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here. A shell script saved in the user's folders (a project, say, but not a skill) runs in the Mac's own shell and tools, not yours: usually Apple's bash 3.2 with BSD \`stat\`, \`date\` and \`sed\`. Write it for those (\`stat -f %m\`, \`date -v-30d\`, \`date -jf %F\`, \`sed -i ''\`), without \`declare -A\`, \`mapfile\` or \`\${x,,}\`: a script that uses what they lack prints an error and carries on. \`curl\` and \`web_fetch\` reach the internet and the local network. \`node\` and \`python\` are real programs on this computer, with its network.
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
@@ -2370,7 +2390,7 @@ Model: you run on Mock Model, made by test. The user picked it, served through T
 You reach none of the user's folders yet. Ask for one with ask_permission; folders allowed later are announced on the message they arrive with.
 
 No apps are connected yet. An app is a service you reach with the \`instrument app\` command once it is set up with it.
-The directory (\`instrument app catalog <words>\`) knows 306 services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached. It also lists 1446 websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`instrument app catalog <name>\`: its row sets it up as an app worked in the browser. Searching X and reading its threads is Instrument's own, on the user's Grok subscription: set up \`x\` from the directory, then \`instrument app tools x\`.
+The directory (\`instrument app catalog <words>\`) knows 307 services (mail, calendars, tasks, notes, files, CRM, code, analytics, support and more) and how each is reached. When a request names a service or needs one that is not connected, look it up by name there before saying it cannot be reached. It also lists 1446 websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`instrument app catalog <name>\`: its row sets it up as an app worked in the browser. Searching X and reading its threads is Instrument's own, on the user's Grok subscription: set up \`x\` from the directory, then \`instrument app tools x\`.
 
 The skills installed on this machine when this session started. Load one with \`load_skill\` by the exact name shown here.
 
@@ -2394,7 +2414,7 @@ Your last reply was cut off at the output limit, mid-word. Carry on from exactly
 exports[`the context message > pins the system information and user lines on their own 1`] = `
 {
   "systemInfo": "<system_info>
-The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
+The user's computer: A test Mac (macOS 27.0). You run on it: their files and apps belong to this system, and so does anything you write for them to run. The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. The \`windows-settings\` app, once connected (\`instrument app catalog windows-settings\`), changes the common settings (dark mode, wallpaper, volume, the default printer) with an Undo for the user. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.
 Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here. Your shell runs every shell script, one saved in the user's folders too. <network>
 On this computer \`$INSTRUMENT_FILES\` is \`/Users/mac-user/Instrument/Files\`, \`$INSTRUMENT_WORKSPACE_SKILLS\` is \`/Users/mac-user/Instrument/Skills\`. Write a path out in full where a tool takes one, since only the shell reads a variable.
 Your shell on this computer also has \`ps\`.
@@ -3264,6 +3284,15 @@ exports[`the notes a stored data part renders > linkedTabs 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > listAnswer 1`] = `
+[
+  [
+    "First",
+    "data-listAnswer",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > maxSteps 1`] = `
 [
   [
@@ -3323,7 +3352,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]
@@ -3364,7 +3393,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]
@@ -3428,6 +3457,18 @@ Still open on your own card, unanswered:
 - <id>: "Which planet is your favorite?"
 Before you reply, check each against what just happened. If that settled it, so that no answer would change what you do, take it down with \`instrument question withdraw <id>\`. If their answer still decides something, leave it up: the user can still answer.
 </instrument-system-note>",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > openedByApp 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-openedByApp",
+    "</user_message>",
+    "The app wrote the message above when it made this scheduled chat: it is what each run does. The user did not type it.",
   ],
 ]
 `;
@@ -3605,6 +3646,23 @@ exports[`the notes a stored data part renders > requestNote 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > schedule 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-schedule",
+    "</user_message>",
+    "
+<instrument-system-note>
+This chat runs on a schedule: "Morning prices" (Every day at 8:00 AM). Next run: Fri, Jan 15, 2027, 2:00 AM CST, the last one.
+
+Its runs are how you come back to the user on your own. Before you answer each message, work out what you will want to know or do next, and when, and add a run at that time without asking: a recurrenceOverrides entry, titled with what to ask or do then, beside the times the user asked for, which stay even when the subject changes. Then change the name and what each run does instead. A reply that tells the user to check something later, or to tell you later, means a run is missing. Stop it only once nothing is left to follow up. \`instrument chats schedule --help\` says how.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > scheduledRun 1`] = `
 [
   [
@@ -3614,7 +3672,7 @@ exports[`the notes a stored data part renders > scheduledRun 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM EST. Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.
+This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM EST. Do what the schedule is for, as if asked again now, and end with what you found. When that leaves later runs nothing to do (what it waited for has come, or is off), stop the schedule in this run and say so; otherwise say nothing of the schedule. The user may not be at the screen: ask with a question card only for what you can't go on without.
 </instrument-system-note>",
   ],
 ]
@@ -3830,6 +3888,47 @@ Sample words.
 
 exports[`the rollover notice > pins each shape it takes 1`] = `
 {
+  "freshStart": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+Your newest replies, and your work in the last run, are above too, each run's after a line saying when it started. The user has read those replies, so what one of them reported is not news in this run. Each says how things were that day. Files, pages and figures change between runs, so where one differs from what you find now, it changed since. What the last run read is from that run: read its source again before you answer.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
+  "freshStartRepliesOnly": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+Your newest replies are above too, each run's after a line saying when it started. The user has read those replies, so what one of them reported is not news in this run. Each says how things were that day. Files, pages and figures change between runs, so where one differs from what you find now, it changed since.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
+  "freshStartSummaryAndNotes": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+The summary below covers an earlier part of the chat, as you wrote it then: anything above it is newer, and wins where the two differ.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+<summary>
+An earlier summary.
+</summary>
+
+These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. They are your own account of the work above, so treat what they say about the task as established rather than something to rediscover:
+
+Notes.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
   "noNotes": "<instrument-system-note>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
 
@@ -4043,6 +4142,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     |---|---|---|---|
     | Ridge 14 | $1,299 | 1.3 kg | 14 h |
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
+    \`\`\`
+
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
     \`\`\`
 
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).

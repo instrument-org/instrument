@@ -217,7 +217,7 @@ async function openAt(
  * (`page-host.ts`).
  */
 export function placeAgentPopups(): void {
-  getBrowserViewManager().whenAgentPageOpens(agentPopupPlace);
+  getBrowserViewManager().whenAgentPageOpens(agentPopupPlace, agentScreenPlace);
   publisher.subscribe(
     "browser.popup-closed",
     ({ hostId, openerId, targetId }) => {
@@ -253,9 +253,7 @@ function agentPopupPlace(
         }
       : undefined;
   }
-  const chatId =
-    sessionOfPage(opener)?.by?.chatId ??
-    tablessPages.list().find(({ targetId }) => targetId === opener)?.chatId;
+  const chatId = chatOfTablessPage(opener);
   if (chatId === undefined) {
     return undefined;
   }
@@ -273,6 +271,33 @@ function agentPopupPlace(
     }
     notePageOpenedTab(opener, { tabId, url });
   };
+}
+
+/** The chat whose agent opened a page with no tab. */
+function chatOfTablessPage(page: BrowserTargetId) {
+  return (
+    sessionOfPage(page)?.by?.chatId ??
+    tablessPages.list().find(({ targetId }) => targetId === page)?.chatId
+  );
+}
+
+/**
+ * Where a screen of the app opens for a link an agent pressed on a page:
+ * after the page's own tab, or, for a page with no tab, `after` its chat's.
+ * Undefined with no window open to show it, or no tab of the chat's.
+ */
+function agentScreenPlace(
+  opener: BrowserTargetId,
+): undefined | { after?: string } {
+  if (getAppWindows().length === 0) {
+    return undefined;
+  }
+  if (isPageInTab(opener)) {
+    return {};
+  }
+  const chatId = chatOfTablessPage(opener);
+  const chatTab = chatId === undefined ? undefined : agentChatTab(chatId);
+  return chatTab && { after: chatTab.id };
 }
 
 /**

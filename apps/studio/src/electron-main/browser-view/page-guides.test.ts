@@ -18,7 +18,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startMainPlace } from "@/tests/main-place";
 
 import { requestText } from "./guide-progress";
-import { guideStepOf, serveGuides, writeGuidesAs } from "./page-guides";
+import {
+  guideStepOf,
+  serveGuides,
+  startFirstStepOf,
+  writeGuidesAs,
+} from "./page-guides";
 
 vi.mock("electron", () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
@@ -240,7 +245,18 @@ function servePage({
     willNavigate?.({ isMainFrame: true, preventDefault, url });
     return preventDefault.mock.calls.length === 0;
   };
-  return { call, change, file, navigate, open, start, takeOut, unstage };
+  /** Loads the page: its preload's boot, then the end of the load. */
+  const load = () => {
+    vi.mocked(ipcMain.on).mock.calls.findLast(
+      ([each]) => each === "guide:boot",
+    )?.[1]({ sender: guest, senderFrame: mainFrame } as never);
+    for (const [name, loaded] of guest.once.mock.calls) {
+      if (name === "did-finish-load") {
+        (loaded as () => void)();
+      }
+    }
+  };
+  return { call, change, file, load, navigate, open, start, takeOut, unstage };
 }
 
 describe("starting a guide over", () => {
@@ -319,6 +335,43 @@ describe("starting a guide over", () => {
     expect(await page.call("changedAt")).toBe(
       (await store()).changedAt(GUIDE)?.getTime(),
     );
+  });
+});
+
+describe("a guide opened to be started", () => {
+  const body = `<section data-step="plans"><span class="g-num">1</span><h2>Collect the plans</h2><template data-prompt>Find each plan's price.</template><button data-start>Start</button></section>`;
+
+  it("writes its first step's request as the step's button does, once", async () => {
+    const page = servePage({ body, startsIn: "d1" });
+    startFirstStepOf(page.file);
+    page.load();
+
+    await vi.waitFor(() => {
+      expect(page.start.mock.calls.map(([, , { words }]) => words)).toEqual([
+        requestText(QUOTE, "Find each plan's price."),
+      ]);
+    });
+    page.change([sentDraft("d1")]);
+
+    const again = servePage({ body });
+    again.load();
+    expect(again.start).not.toHaveBeenCalled();
+  });
+
+  it("only opens a guide the person has been through steps of", async () => {
+    const page = servePage({ body });
+    await page.call("check", { done: true, step: "plans" });
+    startFirstStepOf(page.file);
+    const reads = vi.spyOn(fs.promises, "readFile");
+    page.load();
+
+    await vi.waitFor(() => {
+      expect(reads).toHaveBeenCalledWith(page.file, "utf8");
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(page.start).not.toHaveBeenCalled();
+    reads.mockRestore();
   });
 });
 

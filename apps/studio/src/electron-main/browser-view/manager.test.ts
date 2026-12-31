@@ -47,6 +47,7 @@ import { TAB_SESSION_STORAGE_FILE } from "./tab-session-storage";
 import { lastAgentWork } from "./agent-work";
 import {
   agentDownloadsFolderNamed,
+  notePageFollowedLink,
   notePersonUsedTab,
 } from "./workspace-browser";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
@@ -63,6 +64,7 @@ const keyboard = vi.hoisted((): { in: unknown } => ({ in: null }));
 /** The window of each host that has one, by the host's id. */
 const windowsOfHosts = vi.hoisted(() => new Map<number, unknown>());
 vi.mock("electron", () => ({
+  app: { getApplicationNameForProtocol: () => "Another App" },
   BrowserWindow: {
     fromWebContents: ({ id }: { id: number }) => windowsOfHosts.get(id) ?? null,
   },
@@ -112,6 +114,7 @@ vi.mock(import("./workspace-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The downloads folder of the chat whose session last acted in each tab.
   agentDownloadsFolderNamed: vi.fn(() => undefined),
+  notePageFollowedLink: vi.fn(),
   notePersonUsedTab: vi.fn(),
 }));
 // Which chat's agent opened each tab, as the tabs are kept.
@@ -579,6 +582,45 @@ describe("getBrowserViewManager", () => {
       },
     );
 
+    it("gives a reopened tab, under an id of its own, the pages behind its closed one", async () => {
+      const host = hostWith(316);
+      const manager = getBrowserViewManager();
+      const closedId = browserTargetOf(StoreId.newTabId());
+      const reopenedId = browserTargetOf(StoreId.newTabId());
+      const open = (targetId: BrowserTargetId) =>
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 316 }, A_AND_B[1])
+          .catch(() => undefined);
+      open(closedId);
+      attachGuest(host, closedId, 3160, visited);
+      await manager.closeForReopen(closedId);
+      expect(manager.browser.getTargetMeta(closedId)).toBeNull();
+
+      // Off the closed list a moment before the reopen asks.
+      manager.forgetKeptPage(closedId);
+      await vi.advanceTimersByTimeAsync(1000);
+      manager.reopenPage(closedId, reopenedId);
+      open(reopenedId);
+      const { restore } = attachGuest(host, reopenedId, 3161);
+      expect(restore.mock.calls).toEqual([[visited]]);
+    });
+
+    it("forgets a closed tab's pages once nothing can bring it back", async () => {
+      const host = hostWith(317);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 317 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 3170, visited);
+      await manager.closeForReopen(targetId);
+      expect(manager.keptPages()).toContain(targetId);
+
+      manager.forgetKeptPage(targetId);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(manager.keptPages()).not.toContain(targetId);
+    });
+
     it("brings a let-go tab back once, where it stood with its history and scroll, for the app and an agent asking together while no host runs", async () => {
       const host = hostWith(315);
       const manager = getBrowserViewManager();
@@ -1043,6 +1085,43 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(true);
     });
 
+    it.each([
+      { action: "deny", from: "file:///home/person/notes/page.html" },
+      { action: "allow", from: "https://shop.example/cart" },
+    ])(
+      "answers a popup that keeps its opener with $action from $from",
+      ({ action, from }) => {
+        const hostId = action === "deny" ? 1252 : 1253;
+        const host = Object.assign(hostWith(hostId), {
+          isDestroyed: () => true,
+          isFocused: () => false,
+        });
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void getBrowserViewManager()
+          .browser.createTarget(targetId, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        const { guest } = attachGuest(host, targetId, hostId * 10);
+        guests.track(guest as unknown as WebContents, "webview");
+        // What Chromium reports for a page at the address.
+        guest.mainFrame.origin = from.startsWith("file:")
+          ? "file://"
+          : new URL(from).origin;
+        const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+        const actionFor = (url: string): unknown =>
+          openFromPage({
+            disposition: "new-window",
+            features: "width=500,height=600",
+            frameName: "popup",
+            url,
+          }).action;
+
+        expect(actionFor("about:blank")).toBe(action);
+        expect(actionFor("https://accounts.example.com/authorize")).toBe(
+          action,
+        );
+      },
+    );
+
     /** A popup shown as a tab, taken from the window that opened it by another. */
     const popupInAnotherWindow = (openedIn: number, takenBy: number) => {
       const windowOf = (hostId: number) => {
@@ -1457,6 +1536,126 @@ describe("getBrowserViewManager", () => {
         ]);
       }
     });
+
+    it.each([
+      {
+        case: "an agent's press on a file's page",
+        by: "agent",
+        opens: { asBookmark: true, background: true, byAgent: true },
+        page: "file:///Users/mac-user/report.html",
+        tells: true,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "an agent's press on a page with no tab",
+        by: "agent",
+        opens: {
+          after: "chat-tab",
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+        },
+        page: "file:///Users/mac-user/report.html",
+        place: { after: "chat-tab" },
+        tells: true,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "an agent's press on a link that opens over the window",
+        by: "agent",
+        page: "file:///Users/mac-user/report.html",
+        tells: false,
+        url: "instrument://project/garden",
+      },
+      {
+        case: "an agent's press on a website's page",
+        by: "agent",
+        page: "https://example.com/",
+        tells: false,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a file's page",
+        by: "person",
+        opens: { asBookmark: true, background: false },
+        page: "file:///Users/mac-user/report.html",
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a website's page",
+        by: "person",
+        asks: true,
+        page: "https://example.com/",
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a link that starts a chat",
+        by: "person",
+        asks: true,
+        page: "file:///Users/mac-user/report.html",
+        url: "instrument://new?text=hello",
+      },
+    ])(
+      "follows a link into the app that asks for a tab: $case",
+      async ({ asks = false, by, opens, page, place = {}, tells, url }) => {
+        const host = Object.assign(hostWith(1261), {
+          isDestroyed: () => true,
+          isFocused: () => false,
+        });
+        const manager = getBrowserViewManager();
+        const { browser } = manager;
+        manager.whenAgentPageOpens(
+          () => undefined,
+          () => place,
+        );
+        onTestFinished(() => {
+          manager.whenAgentPageOpens(() => undefined);
+        });
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void browser
+          .createTarget(targetId, partition, { webContentsId: 1261 })
+          .catch(() => undefined);
+        const { guest } = attachGuest(host, targetId, 12610);
+        guests.track(guest as unknown as WebContents, "webview");
+        const shows = vi.spyOn(guests, "documentOf").mockReturnValue(page);
+        onTestFinished(() => {
+          shows.mockRestore();
+        });
+        vi.mocked(publisher.publish).mockClear();
+        vi.mocked(notePageFollowedLink).mockClear();
+        if (by === "agent") {
+          void browser
+            .sendCommand(targetId, "DOM.focus", {})
+            .catch(() => undefined);
+          await vi.advanceTimersByTimeAsync(100);
+        } else {
+          guest.emit("before-mouse-event", {}, { type: "mouseDown" });
+        }
+
+        guest.loadURL.mockClear();
+        const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+        expect(
+          openFromPage({
+            disposition: "foreground-tab",
+            features: "",
+            frameName: "",
+            url,
+          }),
+        ).toEqual({ action: "deny" });
+        expect(
+          vi
+            .mocked(publisher.publish)
+            .mock.calls.filter(([event]) => event === "browser.open-in-new-tab")
+            .map(([, sent]) => sent),
+        ).toEqual(opens === undefined ? [] : [{ ...opens, targetId, url }]);
+        expect(vi.mocked(notePageFollowedLink).mock.calls).toEqual(
+          tells === undefined ? [] : [[targetId, { opened: tells, url }]],
+        );
+        // Its page following it in place is what asks the person.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(guest.loadURL.mock.calls).toEqual(asks ? [[url]] : []);
+      },
+    );
 
     it("hands what a page with no tab opens to its place, as its session's, though no agent has used the page yet", () => {
       const host = Object.assign(hostWith(1257), {

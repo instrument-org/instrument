@@ -2,6 +2,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
 import { TabIdSchema } from "@/shared/tabs";
+import { StoreId } from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, renderHook } from "@testing-library/react";
@@ -47,12 +48,20 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
+const reopenPages = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("@/client/rpc/main-client", async () => ({
+  mainClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    browser: { reopenPages: { call: reopenPages } },
+  }),
+}));
+
 const WINDOW_TAB = TabIdSchema.parse("window");
 const GROUP = "group:a";
 const CLOSED_GROUP = "group:closed";
 const CHAT_TAB = "tab_chat";
 const NOTES = "tab_notes";
 const PRICING = "https://example.com/pricing";
+const PRICING_TAB = StoreId.newTabId();
 const CLOSED_TAB = TabIdSchema.parse("closed_tab");
 const CLOSED_WHOLE = TabIdSchema.parse("closed_group");
 
@@ -101,7 +110,7 @@ function windowWithCloses() {
   );
   const closedPage: WindowTab = {
     group: GROUP,
-    id: "tab_pricing",
+    id: PRICING_TAB,
     kind: "page",
     openedAt: 2,
     side: 1,
@@ -166,6 +175,19 @@ function windowWithCloses() {
 }
 
 describe("a closed tab reopened into a group on screen", () => {
+  it("takes over what main kept of the page it had", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      reopens().reopenClosed(CLOSED_TAB);
+    });
+    const reopened = store
+      .get(windowTabsAtom)
+      .tabs.find((tab) => tab.kind === "page" && tab.url === PRICING);
+    expect(reopenPages.mock.calls).toEqual([
+      [[{ from: PRICING_TAB, to: reopened?.visitId }]],
+    ]);
+  });
+
   it("comes up with the keyboard for the person", () => {
     const { layout, pricing, reopens } = windowWithCloses();
     act(() => {

@@ -72,11 +72,16 @@ export function appStartValues({
           "document-text-worker.js",
         ),
       },
-      // The Mac apps' MCP server, run as Node by this executable, so
-      // macOS holds the app responsible for it and what it starts.
+      // The MCP server of the Mac apps and of Windows' settings, run as
+      // Node by this executable, so macOS holds the app responsible for it
+      // and what it starts.
       macAppsServer:
-        process.platform === "darwin"
-          ? { args: [macAppsServerPath()], command: process.execPath }
+        process.platform === "darwin" || process.platform === "win32"
+          ? {
+              args: [macAppsServerPath()],
+              command: process.execPath,
+              ...(process.platform === "win32" && { platform: "win32" }),
+            }
           : undefined,
       macHelperBinPath: macHelperBinPath(),
       seatbeltHelperPath: seatbeltHelperPath(),

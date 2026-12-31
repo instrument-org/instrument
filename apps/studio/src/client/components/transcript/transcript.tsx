@@ -66,7 +66,6 @@ import { type MovedCardsCache, withoutMovedCards } from "./moved-task-cards";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
-import { ScheduleLine } from "./schedule-line";
 import {
   useIsCardAway,
   useRunningWork,
@@ -95,6 +94,7 @@ export function Transcript({
   elsewhere,
   hasOlder = false,
   isAccountNoted = false,
+  isCutOffInBar = false,
   isLoadingOlder = false,
   isRunning,
   keptOpen: givenKeptOpen,
@@ -132,6 +132,8 @@ export function Transcript({
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
   isAccountNoted?: boolean;
+  /** The bar over the reply box has what the app closed on; see `TranscriptActions`. */
+  isCutOffInBar?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
@@ -148,6 +150,7 @@ export function Transcript({
   onLoadOlder?: () => void;
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
+  /** Runs again from a reply that stopped short, which offers no Continue or Try again without it. */
   onRunAgain?: RunAgain;
   /** Stops the step in flight and sends a queued message; given only for a chat's own conversation. */
   onSendQueued?: (messageId: StoreId.Message) => void;
@@ -211,6 +214,7 @@ export function Transcript({
   );
   const actions = useStableActions({
     isAccountNoted,
+    isCutOffInBar,
     isRunning,
     onBranch,
     onChooseModel,
@@ -397,12 +401,6 @@ export function Transcript({
               <RunningLine items={inLine} videoSpaces={spaces} />
             </MessageScrollerItem>
           )}
-          {chatEnd &&
-            !chatEnd.isWaiting &&
-            !isRunning &&
-            running.length === 0 && (
-              <ScheduleLine chatId={chatId} key="schedule" />
-            )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
               <ChatBox role="alert">
@@ -662,6 +660,8 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
   const canBranch = actions.onBranch !== undefined;
   // Whether failed replies offer Change model, which needs a picker to open.
   const canChooseModel = actions.onChooseModel !== undefined;
+  // Whether a reply that stopped short offers to run again from it.
+  const canRunAgain = actions.onRunAgain !== undefined;
   // Whether a queued message offers Stop and send, which only a chat's own does.
   const canSendQueued = actions.onSendQueued !== undefined;
   // Whether a queued message offers Undo Send, which only a chat's box takes.
@@ -670,19 +670,23 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
     () => ({
       ...handlers,
       isAccountNoted: actions.isAccountNoted,
+      isCutOffInBar: actions.isCutOffInBar,
       isRunning: actions.isRunning,
       waitingElsewhere: actions.waitingElsewhere,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
+      ...(!canRunAgain && { onRunAgain: undefined }),
       ...(canSendQueued && { onSendQueued }),
       ...(canUndoSend && { onUndoSend }),
     }),
     [
       actions.isAccountNoted,
+      actions.isCutOffInBar,
       actions.isRunning,
       actions.waitingElsewhere,
       canBranch,
       canChooseModel,
+      canRunAgain,
       canSendQueued,
       canUndoSend,
       handlers,

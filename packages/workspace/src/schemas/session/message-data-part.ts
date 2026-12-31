@@ -69,6 +69,7 @@ export namespace SessionMessageDataPart {
     "skillMentions",
     "stepFacts",
     "suggestions",
+    "listAnswer",
     "summarizing",
     "maxSteps",
     "memory",
@@ -88,8 +89,10 @@ export namespace SessionMessageDataPart {
     "ratingCard",
     "requestFailure",
     "requestNote",
+    "schedule",
     "scheduledRun",
     "startedFromChat",
+    "openedByApp",
     "unknown",
     "viewContext",
     "replyQuestion",
@@ -209,6 +212,9 @@ export namespace SessionMessageDataPart {
     // the only record a pre-fence conversation has of what a turn produced, and
     // the person who wants that is the person whose task it is.
     fileChanges: { author: "any", cadence: "unwritten", shown: "always" },
+    // On the message the app opened a scheduled chat with, which says what its
+    // runs do: the agent's word that nobody typed it.
+    openedByApp: { author: "app", cadence: "event", shown: "dev" },
     // The files a reply handed over as its turn left them, which the reply's
     // cards are drawn from once a later turn changes one.
     fileVersions: { author: "any", cadence: "event", shown: "hidden" },
@@ -281,6 +287,9 @@ export namespace SessionMessageDataPart {
     // What one request went out with, kept for the margins and said again just
     // before its reply on every later request; nobody reads it in the column.
     requestNote: { author: "any", cadence: "event", shown: "hidden" },
+    // The schedule the chat runs on. Context for the model; the person's copy
+    // is over the chat's box and in the side panel.
+    schedule: { author: "any", cadence: "state", shown: "dev" },
     // A run of a scheduled chat: the line that opens the turn in place of a
     // message, saying when it was due or that the person started it.
     scheduledRun: { author: "app", cadence: "event", shown: "always" },
@@ -309,6 +318,9 @@ export namespace SessionMessageDataPart {
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
     suggestions: { author: "person", cadence: "event", shown: "dev" },
+    // The list in a reply the person answered with its button: the list reads
+    // it to stand as answered. The message's own words say it to the agent.
+    listAnswer: { author: "person", cadence: "event", shown: "hidden" },
     // A summary being written, which the working line names while it is; only
     // ever held in a running turn's memory.
     summarizing: { author: "any", cadence: "unwritten", shown: "hidden" },
@@ -573,16 +585,27 @@ export namespace SessionMessageDataPart {
    * window is sent beside them (`carriedReply`). Absent on a mark from a build
    * that carried none, whose window goes on without them.
    *
+   * `datesRuns` is whether the window says when each run of the chat's
+   * schedule started, before the replies it carries of it. Absent on a mark
+   * from a build that dated none, whose window stays as it was first sent.
+   *
+   * `freshStart` marks one drawn as a run of the chat's schedule began, for a
+   * chat grown long that sat idle (`runStartsFresh`), rather than for room.
+   * Its window has the last run's newest steps too (`lastRunSteps`).
+   *
    * `summary` is the model's own account of the conversation before the
    * boundary, on a rollover taken to keep a request under its model's price
    * step (`summarizeBeforePriceStep`): sent with the handoff notes on every
    * request after it, and `summaryUsage` what writing it took, its charge in
    * `raw` as the provider reported it. Both absent on a rollover taken
-   * because the window was full.
+   * because the window was full. A fresh start hands on the summary of the
+   * window it replaces, with no usage of its own.
    */
   const ContextRolloverDataPartSchema = z.object({
     carriedReplyCharacters: z.number().int().nonnegative().optional(),
+    datesRuns: z.literal(true).optional(),
     droppedMessages: z.number().int().nonnegative(),
+    freshStart: z.literal(true).optional(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),
     summaryUsage: z
@@ -968,6 +991,8 @@ export namespace SessionMessageDataPart {
     /** The setting's address in the app, where it has a row in Settings. */
     link: z.string().optional(),
     title: z.string(),
+    /** Set where the value from before can't be set again, so Undo leaves it. */
+    undoable: z.literal(false).optional(),
   });
 
   export type SettingChange = z.output<typeof SettingChangeSchema>;
@@ -1054,6 +1079,28 @@ export namespace SessionMessageDataPart {
   });
 
   export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
+
+  /**
+   * A list in a reply the person answered by pressing its button: the list by
+   * its reply's text part and its title, and each of its lines, by its words
+   * without Markdown, as it stood at the press. Never told to the model, which
+   * reads the message the press wrote.
+   */
+  export const ListAnswerDataPartSchema = z.object({
+    lines: z
+      .array(
+        z.object({
+          checked: z.boolean(),
+          item: z.string(),
+          /** What the person wrote on the line. */
+          note: z.string().optional(),
+        }),
+      )
+      .min(1),
+    list: z.object({ partId: StoreId.PartSchema, title: z.string() }),
+  });
+
+  export type ListAnswerDataPart = z.output<typeof ListAnswerDataPartSchema>;
 
   /**
    * The message card in a reply the person pressed Send on, written before a
@@ -2045,6 +2092,11 @@ export namespace SessionMessageDataPart {
   export const ScheduledRunDataPartSchema = z.object({
     /** Who started it: the schedule's own time, or the person's Run Now. */
     by: z.enum(["schedule", "person"]),
+    /**
+     * Set only in the window a rollover leaves, never stored: the note says
+     * when the run started and nothing else, above the replies carried of it.
+     */
+    dateOnly: z.literal(true).optional(),
     /** The run time it was for, in epoch ms; absent for one the person started. */
     due: z.number().optional(),
     /** What the schedule says each run is to do, as it said then. */
@@ -2078,6 +2130,11 @@ export namespace SessionMessageDataPart {
   export type StartedFromChatDataPart = z.output<
     typeof StartedFromChatDataPartSchema
   >;
+
+  /** On the message the app opened a chat with, which starts no turn: the chat's schedule runs it. */
+  export const OpenedByAppDataPartSchema = z.object({});
+
+  export type OpenedByAppDataPart = z.output<typeof OpenedByAppDataPartSchema>;
 
   /**
    * What the session waited on is connected: the person signed in to
@@ -2863,6 +2920,23 @@ export namespace SessionMessageDataPart {
     typeof FolderSkillsDataPartSchema
   >;
 
+  /** The chat's own schedule as a message was sent, or null for none. */
+  const ScheduleDataPartSchema = z.object({
+    schedule: z
+      .object({
+        name: z.string(),
+        /** The coming runs, in epoch ms, soonest first; empty when none is left. */
+        next: z.array(z.number()),
+        paused: z.boolean(),
+        /** When it runs, in words: "Every day at 8:00 PM". */
+        times: z.string(),
+        timeZone: z.string(),
+      })
+      .nullable(),
+  });
+
+  export type ScheduleDataPart = z.output<typeof ScheduleDataPartSchema>;
+
   /** The root AGENTS.md snapshot for this turn, bounded before it is stored. */
   const WorkspaceInstructionsDataPartSchema = z.object({
     file: z.string(),
@@ -2955,12 +3029,14 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.chatChanges]: ChatChangesDataPartSchema,
     [NameSchema.enum.chatContext]: ChatContextDataPartSchema,
     [NameSchema.enum.project]: ProjectDataPartSchema,
+    [NameSchema.enum.schedule]: ScheduleDataPartSchema,
     [NameSchema.enum.projects]: ProjectsDataPartSchema,
     [NameSchema.enum.ratingCard]: RatingCardDataPartSchema,
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,
     [NameSchema.enum.scheduledRun]: ScheduledRunDataPartSchema,
     [NameSchema.enum.startedFromChat]: StartedFromChatDataPartSchema,
+    [NameSchema.enum.openedByApp]: OpenedByAppDataPartSchema,
     [NameSchema.enum.contextRollover]: ContextRolloverDataPartSchema,
     [NameSchema.enum.dateChange]: DateChangeDataPartSchema,
     [NameSchema.enum.diskSpace]: DiskSpaceDataPartSchema,
@@ -2995,6 +3071,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,
     [NameSchema.enum.suggestions]: SuggestionsDataPartSchema,
+    [NameSchema.enum.listAnswer]: ListAnswerDataPartSchema,
     [NameSchema.enum.summarizing]: SummarizingDataPartSchema,
     [NameSchema.enum.taskEvent]: TaskEventDataPartSchema,
     [NameSchema.enum.toolResultsCleared]: ToolResultsClearedDataPartSchema,

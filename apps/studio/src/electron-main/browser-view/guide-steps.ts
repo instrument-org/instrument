@@ -46,6 +46,73 @@ function textOf(node: Node, skip: (element: Element) => boolean): string {
   return node.childNodes.map((child) => textOf(child, skip)).join("");
 }
 
+/** Every element of a page as written, in order, without what is inside a `<template>`. */
+function* elementsIn(
+  node: DefaultTreeAdapterTypes.ParentNode,
+): Generator<Element> {
+  for (const child of node.childNodes) {
+    if ("tagName" in child) {
+      yield child;
+      if (child.tagName !== "template") {
+        yield* elementsIn(child);
+      }
+    }
+  }
+}
+
+/**
+ * What the first step's own button asks with, as the guide kit reads it from
+ * the page (`kit.js`): its id, its name with its number, and the words of its
+ * `<template data-prompt>`. Nothing for a guide that opens on a step the
+ * person does themselves, or one that offers a choice of requests.
+ */
+export function firstRequestIn(
+  html: string,
+): undefined | { step: string; title: string; words: string } {
+  const section = [...elementsIn(parse(html))].find(
+    (each) =>
+      attributeOf(each, "data-step") !== undefined &&
+      attributeOf(each, "data-optional") === undefined,
+  );
+  if (section === undefined) {
+    return undefined;
+  }
+  const inside = [...elementsIn(section)];
+  const starts = inside.filter(
+    (each) => attributeOf(each, "data-start") !== undefined,
+  );
+  const template = inside.find(
+    (each): each is DefaultTreeAdapterTypes.Template =>
+      each.tagName === "template" &&
+      attributeOf(each, "data-prompt") !== undefined,
+  );
+  if (
+    template === undefined ||
+    starts.length !== 1 ||
+    starts.some((each) => attributeOf(each, "data-choice") !== undefined)
+  ) {
+    return undefined;
+  }
+  const wordsOf = (element: Element | undefined) =>
+    element === undefined
+      ? ""
+      : textOf(element, (each) => hasClass(each, "g-optional"))
+          .replaceAll(/\s+/g, " ")
+          .trim();
+  const number = wordsOf(inside.find((each) => hasClass(each, "g-num")));
+  const name = wordsOf(inside.find((each) => each.tagName === "h2"));
+  return {
+    step: attributeOf(section, "data-step") ?? "",
+    title:
+      attributeOf(section, "data-title") ||
+      [number && `Step ${number}`, name].filter(Boolean).join(" · "),
+    words: template.content.childNodes
+      .map((node) => textOf(node, () => false))
+      .join("")
+      .trim(),
+  };
+}
+
 /**
  * The steps of a guide's page, in the order its file writes them: each
  * `[data-step]` element by that id, named by its `h2` (an "Optional" mark

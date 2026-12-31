@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { ProjectLead } from "@/client/components/toast-leads";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
@@ -906,6 +907,8 @@ export function NewChatView({
     />
   );
 
+  /** `max-w-2xl` and `max-w-3xl`, as the composer below is held to. */
+  const columnMaxPx = isCentered ? 672 : 768;
   return (
     <div className="flex h-full min-h-0 flex-col">
       {pageOf && (
@@ -939,6 +942,7 @@ export function NewChatView({
                   : "min-h-0 justify-center",
               ),
         )}
+        {...{ [FOLLOWS_SLIDE]: columnMaxPx }}
       >
         {pageOf ? (
           <div className="flex w-full max-w-2xl flex-col gap-8 px-3">
@@ -968,6 +972,7 @@ export function NewChatView({
           isCentered ? "max-w-2xl" : "max-w-3xl pb-3",
         )}
         ref={noteEdits}
+        {...{ [FOLLOWS_SLIDE]: columnMaxPx }}
         onKeyDownCapture={(event) => {
           // React carries keys up from a portal too, so a key typed into the
           // Project list's field would reach the box's list here first.
@@ -1355,7 +1360,10 @@ export function NewChatView({
           middle; on a project's page, the rest of the page. */}
       {isCentered &&
         (pageOf ? (
-          <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-6 pt-8">
+          <div
+            className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-6 pt-8"
+            {...{ [FOLLOWS_SLIDE]: columnMaxPx }}
+          >
             <div className="mx-auto w-full max-w-2xl px-3">
               <ProjectPageParts
                 onOpenBeside={openBeside}

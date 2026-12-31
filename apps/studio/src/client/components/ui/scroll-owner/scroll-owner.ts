@@ -1135,7 +1135,7 @@ function layoutHeight(element: HTMLElement, style: CSSStyleDeclaration) {
 }
 
 /** Whether an element between `target` and the viewport scrolls by `deltaY` itself. */
-function scrollsInside(
+export function scrollsInside(
   target: Element,
   viewport: HTMLElement,
   deltaY: number,

@@ -3,6 +3,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { cluster } from "radashi";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
+import { isStopped } from "@/shared/chat-need";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import { keptAtom } from "@/client/lib/kept-state";
@@ -56,7 +57,6 @@ import {
   noteTypedPage,
   useBrowserStartPages,
 } from "@/client/hooks/use-browser-history";
-import { useNow } from "@/client/hooks/use-now";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import {
@@ -82,7 +82,7 @@ import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
-  type Schedule,
+  updateMemoriesChatAmong,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -93,9 +93,11 @@ import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { UpdateMemoriesIntro } from "@/client/components/upgrade-intro/update-memories-intro";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -134,11 +136,10 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
-import {
-  comingRuns,
-  shortRunTime,
-  waitingCaption,
-} from "@/client/lib/schedule-times";
+import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
+import { useOtherComputers, useScheduledChats } from "./scheduled-chats";
+import { useUnfinishedChats } from "./unfinished-runs";
+import { SCREENS } from "@/shared/instrument-screens";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -202,7 +203,6 @@ import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
 import {
   notePanelPickAcross,
   sidePanelChatFiltersAtom,
-  sidePanelScheduledWholeAtom,
   sidePanelSearchAskedAtom,
   type SidePanelView,
   sidePanelViewAtom,
@@ -965,7 +965,7 @@ function PanelHome({
   const apps = useOwnApps();
   const picked = usePickedToSetUp();
   const chats = useListedChats();
-  const scheduled = useScheduledRows(group);
+  const scheduled = useScheduledRows();
   const inScheduled = new Set(scheduled.shown.map(({ chat }) => chat.id));
   const unscheduled = chats.filter((chat) => !inScheduled.has(chat.id));
   const files = useFilesRows();
@@ -975,10 +975,7 @@ function PanelHome({
     (barItems(bookmarks).length > 0 ? 1 : 0) +
     rootItems(bookmarks, OTHER_ROOT).length;
   const [folded, setFolded] = useAtom(keptFoldedSectionsAtom);
-  const [isWhole, setWhole] = useAtom(sidePanelScheduledWholeAtom(group));
-  // Asked for whole, Scheduled opens however it was left.
-  const isFolded = (section: PanelSectionId) =>
-    folded.includes(section) && !(section === "scheduled" && isWhole);
+  const isFolded = (section: PanelSectionId) => folded.includes(section);
   const [isFolding, setFolding] = useState(false);
   const foldSettle = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(
@@ -1003,9 +1000,6 @@ function PanelHome({
             }, FIT_ROW_SETTLE_MS);
             const others = folded.filter((each) => each !== section);
             setFolded(isFolded(section) ? others : [...others, section]);
-            if (section === "scheduled") {
-              setWhole(false);
-            }
           },
         }
       : undefined;
@@ -1642,47 +1636,20 @@ function useListedChats() {
   return byLastUserMessage((data ?? []).filter((chat) => !chat.archived));
 }
 
-/** How many scheduled chats the panel lists until all are asked for. */
+/** How many scheduled chats the panel lists. */
 const SCHEDULED_SHOWN = 4;
-
-/** How often the scheduled rows read the clock again, so "Tomorrow" moves on. */
-const SCHEDULED_CLOCK_MS = 60_000;
 
 /**
  * The chats whose schedule has a run left, soonest first, and the ones the
  * panel's Scheduled section shows, which its Chats section leaves out.
  */
-function useScheduledRows(group: string) {
-  const { data } = useQuery({
-    ...chatListOptions(),
-    select: (list) => list.filter((chat) => chat.schedule && !chat.archived),
-  });
-  const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
+function useScheduledRows() {
   const isFolded = useAtomValue(keptFoldedSectionsAtom).includes("scheduled");
-  const now = useNow(SCHEDULED_CLOCK_MS);
-  const scheduled = (data ?? [])
-    .flatMap((chat) => {
-      const { schedule } = chat;
-      if (!schedule) {
-        return [];
-      }
-      const runs = comingRuns(schedule.rule, now, 2);
-      const [next] = runs;
-      return next === undefined
-        ? []
-        : [{ chat, isLast: runs.length === 1, next, schedule }];
-    })
-    .sort(
-      (a, b) =>
-        (a.schedule.paused ? Infinity : a.next) -
-        (b.schedule.paused ? Infinity : b.next),
-    );
+  const { now, scheduled } = useScheduledChats();
   return {
     now,
     scheduled,
-    shown: isAll
-      ? scheduled
-      : scheduled.slice(0, isFolded ? 1 : SCHEDULED_SHOWN),
+    shown: scheduled.slice(0, isFolded ? 1 : SCHEDULED_SHOWN),
   };
 }
 
@@ -1691,7 +1658,8 @@ function useScheduledRows(group: string) {
  * mark, its title in bold while it is unread, and its next run in the date
  * column, its schedule in a tooltip, and Run Now, Pause and Stop
  * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; See
- * all lists every one, as the menu bar's All Scheduled Chats does.
+ * all opens the Scheduled chats page, as the row on top does, which counts
+ * the ones whose run didn't finish while any waits on the person.
  */
 function ScheduledSection({
   fold,
@@ -1707,32 +1675,39 @@ function ScheduledSection({
 }) {
   const appWindow = useWindow();
   const openChat = useOpenChat(group, open);
-  const setAll = useSetAtom(sidePanelScheduledWholeAtom(group));
+  const waiting = useUnfinishedChats().filter(
+    ({ run }) => run.progress === undefined,
+  ).length;
+  const openPage = () => {
+    openBuiltInPage(SCREENS.scheduled.href);
+  };
+  const didNotFinish = waiting > 0 && (
+    <button
+      className={cn(ROW, "bg-foreground/6 font-medium")}
+      onClick={openPage}
+      type="button"
+    >
+      <WarningCircleIcon className="size-4 shrink-0 text-destructive" />
+      <span className="min-w-0 flex-1 truncate">{waiting} didn’t finish</span>
+      <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
+    </button>
+  );
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
-  const devices = [
-    ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
-  ];
-  const computers = useQueries({
-    queries: devices.map((device) =>
-      rpcClient.workspace.chats.computer.queryOptions({
-        input: { device },
-      }),
-    ),
-  });
-  /** The computer the schedule runs on, when it is another one. */
-  const elsewhere = (schedule: Schedule) => {
-    const computer = computers[devices.indexOf(schedule.runsOn)]?.data;
-    return computer?.here === false ? computer.name : undefined;
-  };
+  const elsewhere = useOtherComputers(scheduled.map((row) => row.schedule));
+  const updateMemoriesRow = useRef<HTMLButtonElement>(null);
+  const updateMemories = updateMemoriesChatAmong(
+    shown.flatMap(({ chat, schedule }) => (schedule.paused ? [] : [chat.id])),
+  );
   if (scheduled.length === 0) {
     return (
       <div className="flex shrink-0 flex-col">
         <Heading>Scheduled</Heading>
+        {didNotFinish}
         <button
           className={cn(
             EMPTY_SLOT,
@@ -1752,20 +1727,12 @@ function ScheduledSection({
   return (
     <div className="flex shrink-0 flex-col">
       <Heading
-        all={
-          scheduled.length > Math.max(shown.length, SCHEDULED_SHOWN)
-            ? {
-                label: "See all scheduled chats",
-                onClick: () => {
-                  setAll(true);
-                },
-              }
-            : undefined
-        }
+        all={{ label: "See all scheduled chats", onClick: openPage }}
         fold={fold}
       >
         Scheduled
       </Heading>
+      {didNotFinish}
       {shown.map(({ chat, isLast, next, schedule }) => (
         <ContextMenu key={chat.id}>
           <Tooltip>
@@ -1777,6 +1744,9 @@ function ScheduledSection({
                     openChat(chat.id);
                   }}
                   type="button"
+                  {...(chat.id === updateMemories && {
+                    ref: updateMemoriesRow,
+                  })}
                 >
                   <span className="flex shrink-0 text-foreground/65">
                     <ChatMark chat={chat} size={16} />
@@ -1790,7 +1760,11 @@ function ScheduledSection({
                     {chat.title}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {schedule.paused ? "Paused" : shortRunTime(next, now)}
+                    {schedule.paused
+                      ? "Paused"
+                      : isStopped(chat)
+                        ? "Didn’t finish"
+                        : shortRunTime(next, now)}
                   </span>
                 </button>
               </TooltipTrigger>
@@ -1811,15 +1785,15 @@ function ScheduledSection({
             </TooltipContent>
           </Tooltip>
           <ContextMenuContent>
-            {elsewhere(schedule) === undefined && (
-              <ContextMenuItem
-                onSelect={() => {
-                  runNow.mutate({ id: chat.id });
-                }}
-              >
-                Run Now
-              </ContextMenuItem>
-            )}
+            <ContextMenuItem
+              onSelect={() => {
+                runNow.mutate({ id: chat.id });
+              }}
+            >
+              {elsewhere(schedule) === undefined
+                ? "Run Now"
+                : "Run Once on This Computer"}
+            </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
                 change.mutate({
@@ -1842,6 +1816,9 @@ function ScheduledSection({
           </ContextMenuContent>
         </ContextMenu>
       ))}
+      {updateMemories !== undefined && (
+        <UpdateMemoriesIntro key={updateMemories} row={updateMemoriesRow} />
+      )}
     </div>
   );
 }

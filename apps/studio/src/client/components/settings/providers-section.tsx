@@ -24,7 +24,19 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
-import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
+import {
+  useDefaultModelURI,
+  useSaveDefaultModel,
+} from "@/client/hooks/use-default-model-uri";
+import { ChangeDefaultModelDialog } from "@/client/components/settings/change-default-model-dialog";
+import { firstAndMore } from "@/client/components/toast-leads";
+import {
+  readScheduledChatsHere,
+  type ScheduledChat,
+  useScheduledChatsHere,
+} from "@/client/hooks/use-scheduled-chats-here";
+import { displayLocale } from "@/client/lib/display-locale";
+import { toast } from "@/client/lib/toast";
 import { ActionLabel } from "@/client/components/action-label";
 import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { useModelActions } from "@/client/hooks/use-model-actions";
@@ -35,7 +47,11 @@ import {
 } from "@/client/lib/model-status";
 import { rpcClient } from "@/client/rpc/client";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useQuery } from "@tanstack/react-query";
+import {
+  type AIGatewayModelURI,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
@@ -116,6 +132,14 @@ export function ProvidersSection() {
   );
 }
 
+/** A default picked while scheduled chats are on other models, which waits for the person's answer about them. */
+interface DefaultToConfirm {
+  /** The scheduled chats on another model than the one picked. */
+  chats: readonly ScheduledChat[];
+  choice: ModelChoice | undefined;
+  uri: AIGatewayModelURI.Type;
+}
+
 /** The model new chats start with, chosen in the picker a chat's composer uses. */
 function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
@@ -133,10 +157,41 @@ function DefaultModelRow() {
   const disabled = new Set(disabledProviders);
   const signedOut = new Set(signedOutAccounts.map((account) => account.id));
   // The default as a new chat reaches it, which its composer shows.
-  const reached = reachModel(
-    { ...modelsData, unavailable: new Set([...disabled, ...signedOut]) },
-    modelURI,
-  );
+  const here = {
+    ...modelsData,
+    unavailable: new Set([...disabled, ...signedOut]),
+  };
+  const reached = reachModel(here, modelURI);
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState<DefaultToConfirm>();
+  const { mutateAsync: saveDefault } = useSaveDefaultModel();
+  // Read ahead, so a pick knows whether to ask as soon as it is made.
+  useScheduledChatsHere();
+  const change = (
+    uri: AIGatewayModelURI.Type,
+    nextChoice: ModelChoice | undefined,
+  ) => {
+    setModelURI(uri);
+    setChoice(nextChoice);
+    saveModelURI(uri, nextChoice);
+  };
+  /** Changes the default, asking first about the scheduled chats on other models. */
+  const pick = async (
+    uri: AIGatewayModelURI.Type,
+    nextChoice: ModelChoice | undefined,
+  ) => {
+    const chats =
+      uri === reached.uri
+        ? []
+        : (await readScheduledChatsHere(queryClient)).filter(
+            (scheduled) => reachModel(here, scheduled.modelURI).uri !== uri,
+          );
+    if (chats.length > 0) {
+      setConfirming({ chats, choice: nextChoice, uri });
+    } else {
+      change(uri, nextChoice);
+    }
+  };
   const retry = () => {
     void refetch();
   };
@@ -146,9 +201,7 @@ function DefaultModelRow() {
     },
     onRetry: retry,
     onSwitch: ({ model }) => {
-      setModelURI(model.uri);
-      setChoice(undefined);
-      saveModelURI(model.uri, undefined);
+      void pick(model.uri, undefined);
     },
   });
   const status = readModelStatus({
@@ -241,14 +294,97 @@ function DefaultModelRow() {
             : uri === reached.uri
               ? choice
               : undefined;
-          setModelURI(uri);
-          setChoice(nextChoice);
-          saveModelURI(uri, nextChoice);
+          void pick(uri, nextChoice);
         }}
         open={pickerOpen}
         selectedModel={reached.model}
         signedOut={signedOutAccounts}
       />
+      {confirming && (
+        <ChangeDefaultModelDialog
+          chats={confirming.chats}
+          from={reached.uri}
+          here={here}
+          onCancel={() => {
+            setConfirming(undefined);
+          }}
+          onChange={(chats) => {
+            setConfirming(undefined);
+            void (async () => {
+              const left = confirming.chats.filter(
+                (each) => !chats.includes(each),
+              );
+              if (!(await keepChatModels(left))) {
+                return;
+              }
+              try {
+                await saveDefault({
+                  choice: confirming.choice,
+                  modelURI: confirming.uri,
+                });
+              } catch {
+                // The save says so itself, and the chats stay as they are.
+                return;
+              }
+              await setChatModels(chats, confirming);
+            })();
+          }}
+          to={confirming.uri}
+        />
+      )}
     </SettingsRow>
   );
+}
+
+/**
+ * Has the chats the person left out of a new default stay on the models they
+ * were shown on: one whose model was chosen on another computer and isn't
+ * reached here runs on the default, and would change with it. Says so and
+ * answers false where one can't be kept, and the default is then not to change.
+ */
+async function keepChatModels(chats: readonly ScheduledChat[]) {
+  const following = chats.filter(({ isChosenHere }) => !isChosenHere);
+  const answers = await Promise.allSettled(
+    following.map(({ chat, modelURI }) =>
+      rpcClient.workspace.chats.setModel.call({ id: chat.id, modelURI }),
+    ),
+  );
+  const failed = following.filter(
+    (_, index) => answers[index]?.status === "rejected",
+  );
+  const refused = answers.find((answer) => answer.status === "rejected");
+  if (refused) {
+    toast.error("Couldn’t change the default model", {
+      cause: refused.reason,
+      line: firstAndMore(failed.map(({ chat }) => chat.title)),
+    });
+  }
+  return refused === undefined;
+}
+
+/** Sets the scheduled chats' model to the default just saved, saying which would not change. */
+async function setChatModels(
+  chats: readonly ScheduledChat[],
+  { choice, uri }: Pick<DefaultToConfirm, "choice" | "uri">,
+) {
+  const answers = await Promise.allSettled(
+    chats.map(({ chat }) =>
+      rpcClient.workspace.chats.setModel.call({
+        id: chat.id,
+        modelChoice: choice ?? null,
+        modelURI: uri,
+      }),
+    ),
+  );
+  const failed = chats.filter(
+    (_, index) => answers[index]?.status === "rejected",
+  );
+  if (failed.length > 0) {
+    toast.error(
+      failed.length === 1
+        ? "Couldn’t change a scheduled chat’s model"
+        : `Couldn’t change the model of ${failed.length.toLocaleString(displayLocale)} scheduled chats`,
+      { line: firstAndMore(failed.map(({ chat }) => chat.title)) },
+    );
+  }
 }

@@ -46,6 +46,13 @@ export function modelPickKey(kind: ModelKind, device: DeviceId): string {
   return `${kind}/${device}`;
 }
 
+/**
+ * The key that says the workspace's Update memories chat was made once, on
+ * any computer, so the app makes no other by itself (`update-memories.ts`).
+ * It is there or it isn't: its value is an empty object.
+ */
+export const UPDATE_MEMORIES_MADE = "update-memories";
+
 type SettingName = keyof typeof SETTINGS;
 type SettingValue<Name extends SettingName> = z.output<(typeof SETTINGS)[Name]>;
 

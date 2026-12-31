@@ -102,7 +102,9 @@ describe("macAppStatus", () => {
       },
     });
 
-    for (const app of bundledMacApps()) {
+    for (const app of bundledMacApps().filter(
+      ({ platform }) => platform === undefined,
+    )) {
       const status = await macAppStatus(app, {
         request: true,
         // An app whose data is in a folder is asked about only for its scripts.

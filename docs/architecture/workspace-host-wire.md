@@ -181,7 +181,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-73 procedures only main may call, and the 249 of the window port below.
+74 procedures only main may call, and the 252 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -244,6 +244,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.debug.replaceDefaultModel` | call |
 | `internal.events.agent` | stream |
 | `internal.events.recordChanges` | stream |
+| `internal.files.keepWatchesClosed` | stream |
 | `internal.inbox.post` | call |
 | `internal.models.forgetTurnedOff` | call |
 | `internal.privateChats.live` | stream |
@@ -273,6 +274,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `mainStateChanged` | wait | covered |
 | `noteConnection` | wait | again |
 | `notePageDownload` | untilStarted | once |
+| `notePageFollowedLink` | drop | once |
 | `notePageKept` | drop | once |
 | `notePageOpenedTab` | untilStarted | once |
 | `notePageRefusedPicker` | drop | once |
@@ -284,7 +286,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-249 procedures, served to each window on a port of its own and to main on the host port.
+252 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -358,7 +360,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.folders` | stream |
 | `workspace.chats.live.info` | stream |
 | `workspace.chats.live.leftOpen` | stream |
-| `workspace.chats.live.missedRuns` | stream |
 | `workspace.chats.live.nextMessages` | stream |
 | `workspace.chats.live.ratedReplies` | stream |
 | `workspace.chats.live.rows` | stream |
@@ -368,6 +369,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.ticks` | stream |
 | `workspace.chats.live.turnElsewhere` | stream |
 | `workspace.chats.live.undoOffer` | stream |
+| `workspace.chats.live.unfinishedRuns` | stream |
 | `workspace.chats.live.untoldEdits` | stream |
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
@@ -382,6 +384,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.runHere` | call |
 | `workspace.chats.runMissed` | call |
 | `workspace.chats.runScheduleNow` | call |
+| `workspace.chats.scheduledModels` | call |
 | `workspace.chats.sendPrompt` | call |
 | `workspace.chats.session` | call |
 | `workspace.chats.setComputer` | call |
@@ -389,6 +392,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.setProject` | call |
 | `workspace.chats.settleFeedbackOffer` | call |
 | `workspace.chats.settleRatingCard` | call |
+| `workspace.chats.skipUnfinished` | call |
 | `workspace.chats.star` | call |
 | `workspace.chats.startMovedTurn` | call |
 | `workspace.chats.state` | call |
@@ -438,6 +442,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.memory.locate` | call |
 | `workspace.memory.putBack` | call |
 | `workspace.memory.setCleanUpSince` | call |
+| `workspace.memory.setWeeklyUpdates` | call |
 | `workspace.memory.sources` | call |
 | `workspace.memory.undoChanges` | call |
 | `workspace.message.create` | call |

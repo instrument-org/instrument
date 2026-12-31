@@ -1,5 +1,6 @@
 import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { takeKeyboardOnArrival } from "@/client/lib/page-keyboard";
@@ -75,6 +76,7 @@ import {
   chatOfSessionPrefix,
   chatSessionOfHref,
   matchScreen,
+  showsSame,
 } from "@/shared/window/window-href";
 import { flashTabOnceDrawn } from "./tab-strip";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
@@ -124,10 +126,7 @@ export function useOpeners({
   /** Brings one entry of this window's closed list back, as Shift+Cmd+T does. */
   reopenClosed: (entry: string) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
-  showGroup: (
-    group: string,
-    options?: { at?: readonly string[]; newWindow?: boolean },
-  ) => void;
+  showGroup: (group: string, options?: { newWindow?: boolean }) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const queryClient = useQueryClient();
@@ -343,10 +342,10 @@ export function useOpeners({
       windowTabs.startedOver(active.id);
     }
   };
-  /** Brings a group on screen at a tab shown into it from outside it. */
-  const bringUp = (group: string, id: string | undefined) => {
+  /** Brings a group on screen for something shown into it from outside it. */
+  const bringUp = (group: string) => {
     if (group !== windowTabs.groupOnScreen) {
-      showGroup(group, id === undefined ? {} : { at: [id] });
+      showGroup(group);
     }
   };
   /**
@@ -537,19 +536,18 @@ export function useOpeners({
         return id;
       }
       case "beside": {
-        const opened = opener.beside(besideAskOf(placement.place, asked));
         if (placement.bringUp) {
-          bringUp(placement.place.group, opened?.id);
+          bringUp(placement.place.group);
         }
+        const opened = opener.beside(besideAskOf(placement.place, asked));
         noteListOpened(placement.place, opened);
         return opened?.id;
       }
       case "after": {
-        const id = opener.after(placement.place, placement.up);
         if (placement.bringUp) {
-          bringUp(placement.place.group, id);
+          bringUp(placement.place.group);
         }
-        return id;
+        return opener.after(placement.place, placement.up);
       }
       case "new-tab":
         return opener.newTab(placement.behind);
@@ -698,21 +696,20 @@ export function useOpeners({
       const isShowing =
         beside.group === windowTabs.groupOnScreen &&
         windowTabs.selectShowing(at);
-      let opened: string | undefined;
       if (!isShowing && beside.isBeside) {
-        opened = windowTabs.openScreenBeside(at, {
+        windowTabs.openScreenBeside(at, {
           chatTab: beside.after,
           gesture: gestureOf(asked),
-        })?.id;
+        });
       } else if (!isShowing) {
-        opened = windowTabs.openOrFocusScreen(at, {
+        windowTabs.openOrFocusScreen(at, {
           after: beside.after,
           from: { reason: "link", tab: beside.after },
           group: beside.group,
           select: true,
         });
       }
-      bringUp(beside.group, opened);
+      showGroup(beside.group);
       return;
     }
     // A task stands only beside its chat, so one whose chat is not named and
@@ -827,14 +824,11 @@ export function useOpeners({
    * Brings a tab group up where the person can see it: its window in front,
    * showing it. Which side has the keyboard stays as the group left it.
    */
-  const showWholeGroup = (
-    group: string,
-    at?: readonly string[],
-  ): { error?: string } => {
+  const showWholeGroup = (group: string): { error?: string } => {
     if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
       return { error: `no tab group ${group} is open.` };
     }
-    showGroup(group, { at });
+    showGroup(group);
     if (!document.hasFocus()) {
       void safe(rpcClient.window.bringForward.call());
     }
@@ -870,7 +864,7 @@ export function useOpeners({
     const raised = raiseTabWhereItIs(tabId);
     const tab = raised.shown;
     if (tab?.group !== undefined && tab.group !== windowTabs.groupOnScreen) {
-      return { ...showWholeGroup(tab.group, [tab.id]), shown: tab };
+      return { ...showWholeGroup(tab.group), shown: tab };
     }
     return raised;
   };
@@ -941,6 +935,50 @@ export function useOpeners({
   };
 
   /**
+   * A link into the app an agent pressed on a page (`opensBehindForAgent`):
+   * a tab of its own after `beside` in its group, behind whatever is up,
+   * unless a tab of the group shows it. A chat there is none of opens nothing.
+   */
+  const openBehindForAgent = (url: string, beside: WindowTab | undefined) => {
+    const target = targetOfAddress(url);
+    if (target?.kind !== "screen" || beside?.group === undefined) {
+      return;
+    }
+    const screen = matchScreen(target.href);
+    const chats = queryClient.getQueryData(chatListOptions().queryKey);
+    if (
+      screen.kind === "chat" &&
+      chats !== undefined &&
+      !names.chatTitles.has(screen.chat)
+    ) {
+      return;
+    }
+    const href =
+      screen.kind === "setting"
+        ? settingsHrefOf({ setting: screen.name })
+        : target.href;
+    // Settings is one tab at any of its parts (`showsSame`), and a tab at
+    // another part does not show what this link names.
+    const pathOf = (address: string) => address.split("?")[0];
+    const isShown = store
+      .get(windowTabsAtom)
+      .tabs.some(
+        (tab) =>
+          tab.kind === "screen" &&
+          tab.group === beside.group &&
+          pathOf(tab.href) === pathOf(href) &&
+          showsSame(tab.href, href),
+      );
+    if (!isShown) {
+      windowTabs.openScreenInNewTab(href, {
+        behind: true,
+        from: beside.id,
+        group: beside.group,
+      });
+    }
+  };
+
+  /**
    * A tab a page asked for (a `target=_blank` link, a sign-in button, a
    * middle-, Cmd- or Shift-click, the page's menu) opens right after the page
    * that asked, on its side of its group, so a sign-in started there stays
@@ -948,6 +986,7 @@ export function useOpeners({
    * makes a group.
    */
   const openFromPage = ({
+    after,
     asBookmark = false,
     background,
     byAgent = false,
@@ -958,6 +997,7 @@ export function useOpeners({
     targetId,
     url,
   }: {
+    after?: string;
     asBookmark?: boolean;
     background: boolean;
     byAgent?: boolean;
@@ -973,6 +1013,15 @@ export function useOpeners({
     // An address the app opens itself, as a bookmark of it opens: in a tab
     // of its own for an extension, and where a page's menu picked for a
     // link into the app, its Open Link in the page's own tab.
+    if (asBookmark && byAgent) {
+      openBehindForAgent(
+        url,
+        asking?.group === undefined
+          ? windowTabs.allTabs.find((tab) => tab.id === after)
+          : asking,
+      );
+      return;
+    }
     if (asBookmark) {
       openAddressBy(
         url,
@@ -1083,7 +1132,7 @@ export function useOpeners({
     }
     windowTabs.arriveAt(tab.id);
     if (tab.group !== undefined) {
-      showGroup(tab.group, { at: [tab.id] });
+      showGroup(tab.group);
     }
   };
 

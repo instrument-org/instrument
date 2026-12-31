@@ -91,7 +91,7 @@ function SheetOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
-  useCoversGuests();
+  useCoversGuests(className);
 
   return (
     <SheetPrimitive.Overlay

@@ -1,5 +1,5 @@
 import { browserSessionDir } from "@/electron-main/lib/main-place";
-import { BrowserWindow, session, type Session } from "electron";
+import { app, BrowserWindow, session, type Session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -13,6 +13,7 @@ import {
 import { routeGuestDownloads } from "./downloads";
 import { keepSessionCookies } from "./session-cookies";
 import { lastWindowInputAt, mayOpenInAnotherApp } from "./external-app-links";
+import { opensItsOwnPage } from "@/electron-main/lib/hosted-page";
 import { askToOpenInAnotherApp } from "./external-app-prompt";
 import {
   enableBrowserExtensions,
@@ -34,6 +35,7 @@ import {
   listenForPageCapture,
   originOf,
 } from "./page-capture";
+import { handleLocationRequest, hasLocation } from "./page-location";
 import { listenForPageEdits } from "./page-edits";
 import { listenForCommandMenuTaken } from "./command-menu-in-page";
 import { listenForUnusedPageChords } from "./unused-page-chords";
@@ -193,6 +195,10 @@ export function configureGuestSession(profileDir: string): Session {
         );
         return;
       }
+      if (permission === "geolocation") {
+        handleLocationRequest(wc, callback);
+        return;
+      }
       if (permission === "fullscreen") {
         const record = guests.get(wc.id);
         const host = hostOfGuest(wc);
@@ -237,6 +243,10 @@ export function configureGuestSession(profileDir: string): Session {
       const externalURL =
         "externalURL" in details ? (details.externalURL ?? "") : "";
       const record = guests.get(wc.id);
+      if (record?.entry?.takeAppLink?.(externalURL, details.requestingUrl)) {
+        callback(false);
+        return;
+      }
       const windowInputAt = lastWindowInputAt(hostOfGuest(wc)?.id);
       if (!mayOpenInAnotherApp(record, windowInputAt)) {
         const now = Date.now();
@@ -244,6 +254,14 @@ export function configureGuestSession(profileDir: string): Session {
           `link to another app refused guest=${wc.id} scheme=${URL.parse(externalURL)?.protocol ?? "none"} role=${record?.role ?? "none"} tabInputAgoMs=${record?.userInputAt ? now - record.userInputAt : "never"} windowInputAgoMs=${windowInputAt ? now - windowInputAt : "never"}`,
         );
         callback(false);
+        return;
+      }
+      // A shared page's own button to open it in Instrument: the person is in
+      // it, so there is nothing to ask, and the link goes to this instance
+      // rather than to whichever one the system gives the scheme.
+      if (opensItsOwnPage(externalURL, details.requestingUrl)) {
+        callback(false);
+        app.emit("open-url", { preventDefault: () => undefined }, externalURL);
         return;
       }
       askToOpenInAnotherApp(wc, externalURL, details.requestingUrl).then(
@@ -255,13 +273,15 @@ export function configureGuestSession(profileDir: string): Session {
     },
   );
   // A page granted the microphone or camera in a tab sees them as granted
-  // there (device names included) until the tab leaves for another origin.
+  // there (device names included) until the tab leaves for another origin,
+  // and so the location.
   guestSession.setPermissionCheckHandler(
     (wc, permission, requestingOrigin) =>
       permission === "clipboard-sanitized-write" ||
       (permission === "media" &&
         !!wc &&
-        grantedTo(wc, originOf(requestingOrigin))),
+        grantedTo(wc, originOf(requestingOrigin))) ||
+      (permission === "geolocation" && !!wc && hasLocation(wc)),
   );
   // The identity of stock Chrome for this engine on every page but the origins
   // `identity-exceptions.ts` lists, decided per top-level page and the same in

@@ -552,6 +552,20 @@
   },
   {
     "data": {
+      "schedule": {
+        "name": "Morning prices",
+        "next": [1798639200000],
+        "paused": false,
+        "timeZone": "America/New_York",
+        "times": "Every day at 9:00 AM"
+      }
+    },
+    "note": "as written on 2026-12-30",
+    "reads": "data-schedule",
+    "type": "data-schedule"
+  },
+  {
+    "data": {
       "changes": [
         {
           "change": "added",
@@ -950,11 +964,39 @@
     "type": "data-startedFromChat"
   },
   {
+    "data": {},
+    "note": "as written on 2026-12-30",
+    "reads": "data-openedByApp",
+    "type": "data-openedByApp"
+  },
+  {
     "data": {
       "question": "Leave out the pretzels?"
     },
     "note": "as written on 2026-12-28",
     "reads": "data-replyQuestion",
     "type": "data-replyQuestion"
+  },
+  {
+    "type": "data-listAnswer",
+    "data": {
+      "lines": [
+        {
+          "checked": true,
+          "item": "Kitchen remodel: finished in March, 2.1 GB"
+        },
+        {
+          "checked": false,
+          "item": "Tax scans: opened last week",
+          "note": "ask me in May"
+        }
+      ],
+      "list": {
+        "partId": "prt_01M0000000000000000000000R",
+        "title": "Old project folders to archive"
+      }
+    },
+    "note": "as written on 2026-12-30",
+    "reads": "data-listAnswer"
   }
 ]

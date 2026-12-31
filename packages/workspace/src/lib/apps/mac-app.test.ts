@@ -60,6 +60,14 @@ import { bundledMacApp } from "./bundled-mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide, writeAppGuide } from "./store";
+import { SETTINGS_ARE_THE_CHATS } from "../../model-text/commands/settings-command";
+import {
+  beginSettingChangeTracking,
+  consumeSettingChanges,
+  settingValues,
+  undoSettingChanges,
+} from "../setting-changes";
+import { beginTurn, withTurnContext } from "../turn-context";
 import { usePlaces } from "../../test/helpers/use-places";
 
 // These are about where a call goes; the guide before a first call is the
@@ -130,10 +138,10 @@ async function chatWith(
   });
   return {
     chatId,
-    exec: async (command: string) => {
+    exec: async (command: string, role: "chat" | "task" = "chat") => {
       const bash = await createLocalBashEnv({
         chatId,
-        role: "chat",
+        role,
         services,
         sessionId,
       });
@@ -141,6 +149,7 @@ async function chatWith(
       const result = await withRaisedAsks(asks, () => bash.exec(command));
       return { asks, result };
     },
+    sessionId,
   };
 }
 
@@ -186,6 +195,60 @@ describe("a call to a Mac app", () => {
       "
     `);
     expect(asks).toEqual([]);
+    expect(standIn.calls()).toEqual([]);
+  });
+
+  it("has a settings change on the turn's card, which Undo takes back", async () => {
+    const chat = await chatWith("mac-app-settings", "system-settings");
+    const turn = { id: chat.chatId, sessionId: chat.sessionId };
+    beginTurn(turn);
+    beginSettingChangeTracking(turn);
+    const set = await withTurnContext(turn, () =>
+      chat.exec(
+        `instrument app call system-settings set_settings '{"dark_mode": true, "hide_dock": false, "stay_awake_until": "2099-01-01T12:00:00Z"}'`,
+      ),
+    );
+    expect(set.result.stderr).toBe("");
+    expect(JSON.parse(set.result.stdout)).toMatchObject({
+      notChanged: [{ id: "hide_dock", why: "Already Off." }],
+    });
+    const changes = consumeSettingChanges(turn);
+    expect(changes).toEqual([
+      {
+        after: { label: "On", value: "true" },
+        before: { label: "Off", value: "false" },
+        id: "computer:dark_mode",
+        title: "Dark mode",
+      },
+      {
+        after: {
+          label: expect.any(String),
+          value: '"2099-01-01T12:00:00.000Z"',
+        },
+        before: { label: "Off", value: "false" },
+        id: "computer:stay_awake_until",
+        title: "Stay awake",
+      },
+    ]);
+
+    const values = await settingValues({}, ["computer:dark_mode"]);
+    expect(values.get("computer:dark_mode")).toBe("true");
+    const undo = () => undoSettingChanges({}, changes);
+    // The app starts the server itself here, and finds what the chat's call
+    // left running.
+    expect(await undo()).toMatchObject({ skipped: 0, undone: 2 });
+    // Off again, so neither holds what the change set.
+    expect(await undo()).toMatchObject({ skipped: 2, undone: 0 });
+  }, 60_000);
+
+  it("leaves a task's settings change to the chat", async () => {
+    const chat = await chatWith("mac-app-settings-task", "system-settings");
+    const { result } = await chat.exec(
+      `instrument app call system-settings set_settings '{"dark_mode": true}'`,
+      "task",
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(SETTINGS_ARE_THE_CHATS);
     expect(standIn.calls()).toEqual([]);
   });
 

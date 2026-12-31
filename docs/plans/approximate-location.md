@@ -2,7 +2,7 @@
 
 Status: done. The app side landed in `216cd03c5`, with evals in `23aceef62`, and the API's `GET /location` is live in production. Native OS location was left out on purpose.
 
-The agent knows the computer's time zone and nothing finer, so "plan a weekend somewhere I've never been" gets a random place. Native location services are impractical outside the App Store, so the place comes from an IP lookup through the platform API, behind a permission the person answers in the chat.
+The agent knows the computer's time zone and nothing finer, so "plan a weekend somewhere I've never been" gets a random place. The place comes from an IP lookup through the platform API, which works on every system, behind a permission the person answers in the chat.
 
 ## What it does
 
@@ -24,4 +24,4 @@ One lookup an hour per computer, and one after each wake from sleep. A VPN or a 
 
 ## Not built
 
-The wireframe's B (three buttons) and C (asking in setup) rounds. Native OS location.
+The wireframe's B (three buttons) and C (asking in setup) rounds. The system's own location for the agent, which a page in the browser can have ([what it takes on a Mac](../findings/chromium-never-asks-macos-for-location.md)).

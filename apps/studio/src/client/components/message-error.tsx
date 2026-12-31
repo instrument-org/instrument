@@ -79,6 +79,8 @@ interface MessageErrorProps {
   /** What `errorOutcomeOf` decided it draws; a card when nothing says otherwise. */
   draws?: "card" | "cut-off" | "nothing" | "online-retry";
   isAgentRunning: boolean;
+  /** The bar over the reply box says the app closed on it, so the cut-off line does not. */
+  isCutOffInBar?: boolean;
   isLastMessage: boolean;
   /** Last, or above a retry that hasn't said anything yet (`isLatestAttempt`). */
   isLatestAttempt?: boolean;
@@ -122,6 +124,7 @@ export function MessageError({
   chatId,
   draws = "card",
   isAgentRunning,
+  isCutOffInBar = false,
   isLastMessage,
   isLatestAttempt = isLastMessage,
   message,
@@ -175,7 +178,7 @@ export function MessageError({
   });
 
   if (draws === "cut-off") {
-    return (
+    return isCutOffInBar ? null : (
       <AppClosedLine
         // A transcript's reply carries its parts, which this prop's type
         // leaves out; a call a restart cut off is read from them.

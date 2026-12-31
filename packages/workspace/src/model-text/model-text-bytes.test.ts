@@ -298,7 +298,7 @@ const MODULES = {
  * chat carries it, and it grows a line at a time. It sits a little above
  * today's size, so an ordinary edit fits and a run of additions does not.
  */
-const MAX_SYSTEM_PROMPT_CHARACTERS = 42_000;
+const MAX_SYSTEM_PROMPT_CHARACTERS = 42_500;
 
 describe.skipIf(WINDOWS)("the system prompt", () => {
   it("is pinned", () => {
@@ -494,6 +494,22 @@ describe.skipIf(WINDOWS)("the rollover notice", () => {
         step: true,
       }),
       withNotes: contextRolloverNotice("Notes.", notesPath),
+      freshStart: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { freshStart: true },
+        { lastRun: true, replies: true, step: false },
+      ),
+      freshStartRepliesOnly: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { freshStart: true },
+        { replies: true, step: false },
+      ),
+      freshStartSummaryAndNotes: contextRolloverNotice("Notes.", notesPath, {
+        freshStart: true,
+        summary: "An earlier summary.",
+      }),
     }).toMatchSnapshot();
   });
 });

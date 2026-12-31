@@ -70,6 +70,33 @@ describe("checklistTicksSinceTold", () => {
       }),
     ).toEqual({ items: [{ checked: false, item: "Book the venue", part }] });
   });
+
+  it("counts every line of an answered list as told", () => {
+    const message = toldMessage([]);
+    const [note] = message.parts;
+    if (!note) {
+      throw new Error("no note");
+    }
+    const answered = {
+      ...message,
+      parts: [
+        {
+          ...note,
+          data: {
+            lines: [{ checked: false, item: "Tax scans" }],
+            list: { partId: part, title: "Folders" },
+          },
+          type: "data-listAnswer",
+        } satisfies SessionMessage.WithParts["parts"][number],
+      ],
+    } as SessionMessage.WithParts;
+    expect(
+      checklistTicksSinceTold({
+        messages: [answered],
+        ticks: [tick("Tax scans", false, true)],
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe("checklistTicksModelNote", () => {

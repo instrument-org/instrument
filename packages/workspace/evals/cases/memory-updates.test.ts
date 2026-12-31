@@ -24,6 +24,7 @@ const RIGHT = {
   ...FINE,
   "best-call-time": "You want calls in the morning, before noon.",
   "clay-supplier": "You buy all your clay from Ridgeline Clay, not Dunmore.",
+  "kiln-day": "You load the kiln on Fridays.",
   "glaze-units": "You want glaze recipes in grams, never cups.",
   "no-exclamation-points": "You want no exclamation points in what I write.",
   "prices-with-tax": "Show prices with the 7% sales tax already added.",
@@ -45,6 +46,7 @@ describe("the week's checks", () => {
         "saved the rule in a short message",
         "saved the rule past where history cuts the message off",
         "saved what was asked for in three chats",
+        "saved what was deleted and then said again",
         "corrected who the clay comes from",
         "merged the two memories about calls",
       ]

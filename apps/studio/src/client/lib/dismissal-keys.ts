@@ -1,6 +1,7 @@
 import {
   imageOfferKey,
   projectOfferKey,
+  skippedRunKey,
 } from "@instrument-org/workspace/client";
 
 /**
@@ -26,10 +27,14 @@ export const dismissalKey = {
   planUsage: (limit: string) => `plan-usage/${limit}`,
   /** A project offer turned down in a chat, or by filing the chat under another project, with the project as `about`, so another project's is still made. */
   projectOffer: projectOfferKey,
+  /** A scheduled chat's run that didn't finish, skipped, by its chat, with the time it is skipped through as `about`: the chat waits on the person again for a later one. */
+  skippedRun: skippedRunKey,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */
   starterNote: (project: string) => `starter-note/${project}`,
   /** The note for the trial's last day, with the trial's end as `about`, so it holds for that trial alone. */
   trialEnding: "trial-ending",
+  /** Got it on the coach mark for the chat that updates memories: shown once. */
+  updateMemoriesIntro: "update-memories-intro",
   /** The 80% usage warning, with its period as `about`: hidden until the next period reaches 80% again. */
   usageWarning: "usage-warning",
 } as const;

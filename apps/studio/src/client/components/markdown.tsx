@@ -33,6 +33,7 @@ import {
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
   AGENT_PALETTE_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
   isAddressableChatFilePath,
@@ -140,6 +141,7 @@ import { NumbersBlock } from "./reply-blocks/numbers-block";
 import { PaletteBlock } from "./reply-blocks/palette-block";
 import { shortcutAccelerator } from "./reply-blocks/parse-shortcut";
 import { ShortcutKeys } from "./shortcut-keys";
+import { DecideBlock } from "./reply-blocks/decide-block";
 import { OptionsBlock } from "./reply-blocks/options-block";
 import { rehypeChecklistLabel } from "./reply-blocks/rehype-checklist-label";
 import { rehypeTextDirection } from "./reply-blocks/rehype-text-direction";
@@ -487,6 +489,9 @@ const REPLY_BLOCK_RENDERERS: ReadonlyMap<
     ),
     [AGENT_OPTIONS_LANGUAGE]: ({ code, isArriving }) => (
       <OptionsBlock code={code} isArriving={isArriving} />
+    ),
+    [AGENT_DECIDE_LANGUAGE]: ({ code, isArriving }) => (
+      <DecideBlock code={code} isArriving={isArriving} />
     ),
     [AGENT_CHART_LANGUAGE]: ({ code, isArriving }) => (
       <ChartBlock code={code} isArriving={isArriving} />

@@ -7,6 +7,7 @@ import {
   newTabOpenOf,
   newWindowOpenOf,
   pageAddressOfLink,
+  isForAnotherApp,
   sameTabNavigationUrl,
 } from "./window-open-policy";
 
@@ -257,6 +258,19 @@ describe("sameTabNavigationUrl", () => {
   it.each(ignoredCases)("leaves $name alone", ({ overrides }) => {
     expect(sameTabNavigationUrl(details(overrides))).toBeNull();
   });
+});
+
+it.each([
+  { is: true, url: "slack://open" },
+  { is: false, url: "nobody-opens-this://open" },
+  // An app may register for one of the browser's own.
+  { is: false, url: "file:///etc/passwd" },
+  { is: false, url: "chrome://settings" },
+  { is: false, url: "not a url" },
+])("follows a link for another app in place: $url, $is", ({ is, url }) => {
+  expect(
+    isForAnotherApp(url, (link) => (link.startsWith("nobody") ? "" : "An app")),
+  ).toBe(is);
 });
 
 describe("newTabOpenOf", () => {

@@ -1188,6 +1188,13 @@ export type InboxMessage =
       type: "notePageOpenedTab";
       url: string;
     }
+  /** A page an agent drove followed a link to an app, which opened or was refused (`notePageFollowedLink`). */
+  | {
+      from: BrowserTargetId;
+      opened: boolean;
+      type: "notePageFollowedLink";
+      url: string;
+    }
   /** A picker the page was refused while an agent drove it (`notePageRefusedPicker`). */
   | { from: BrowserTargetId; picker: PagePicker; type: "notePageRefusedPicker" }
   /**
@@ -1252,6 +1259,7 @@ export interface InboxRule {
  * | `setWorkspaceInFront`       | wait         | Kept as whether a window is in front, which the lookers read        |
  * | `lookAgainAtBundledMacApps` | drop         | A run looks afresh, so it has nothing to look again at              |
  * | `notePageDownload`          | untilStarted | A page's download goes on between runs, and its session is told     |
+ * | `notePageFollowedLink`      | drop         | For the command driving the page, which ended with its run          |
  * | `notePageKept`              | drop         | A blank page closes with the run it was opened for                  |
  * | `notePageOpenedTab`         | untilStarted | The chat's record of the tabs its agents opened has this one        |
  * | `notePageRefusedPicker`     | drop         | For the command driving the page, which ended with its run          |
@@ -1275,6 +1283,7 @@ export const INBOX = {
   mainStateChanged: { beforeStart: "wait", eachRun: "covered" },
   noteConnection: { beforeStart: "wait", eachRun: "again" },
   notePageDownload: { beforeStart: "untilStarted", eachRun: "once" },
+  notePageFollowedLink: { beforeStart: "drop", eachRun: "once" },
   notePageKept: { beforeStart: "drop", eachRun: "once" },
   notePageOpenedTab: { beforeStart: "untilStarted", eachRun: "once" },
   notePageRefusedPicker: { beforeStart: "drop", eachRun: "once" },
@@ -1316,6 +1325,7 @@ export interface Notice {
  */
 export const HOST_STREAMS = [
   "internal.control.start.startRecordArrivals",
+  "internal.files.keepWatchesClosed",
   "internal.tray.view",
   "workspace.devices.notices",
   "workspace.devices.running",

@@ -1,24 +1,24 @@
 // The in-process half of the Mac bridge, loaded by Instrument's main process
 // as instrument-mac.node. It answers what macOS keys to the app itself, where
 // a helper process would be asked about the wrong app: notification
-// permission belongs to the bundle that shows the notification. It also
+// permission belongs to the bundle that shows the notification, and location
+// permission to the bundle whose pages use it. It also
 // answers what the file browser asks of every folder it lists, and what Open
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
 // `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and
-// `watchKeyValueStore` and `watchPresses`, which call back for as long as the
-// app runs, returns a
+// `watchPresses`, which calls back for as long as the app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
 // lives. Node-API is ABI-stable, so one build serves every Electron version.
 
 #import <AppKit/AppKit.h>
+#import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
-#include "../key-value-store/watch.h"
 #include <math.h>
 #include <node_api.h>
 #include <objc/message.h>
@@ -173,6 +173,71 @@ static NSArray *stringArguments(napi_env env, napi_callback_info info, size_t co
     free(buffer);
   }
   return strings;
+}
+
+/// One question to macOS about the computer's location, alive until it is
+/// answered: the manager holds its delegate weakly.
+@interface InstrumentLocationQuestion : NSObject <CLLocationManagerDelegate>
+@property(nonatomic, strong) CLLocationManager *manager;
+@property(nonatomic, copy) Done done;
+@property(nonatomic) BOOL asks;
+@property(nonatomic, strong) InstrumentLocationQuestion *untilAnswered;
+@end
+
+@implementation InstrumentLocationQuestion
+- (void)answer:(NSString *)status {
+  self.done(@{@"status" : status});
+  self.done = nil;
+  self.untilAnswered = nil;
+}
+
+/// Told the standing answer once the manager is made, then each change to it.
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  if (self.done == nil) {
+    return;
+  }
+  if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) {
+    [self answer:manager.authorizationStatus == kCLAuthorizationStatusAuthorizedAlways ? @"allowed"
+                                                                                       : @"denied"];
+  } else if (self.asks) {
+    [manager requestWhenInUseAuthorization];
+  } else {
+    [self answer:@"not-asked"];
+  }
+}
+@end
+
+/// Whether macOS lets the app use the computer's location, asked for first
+/// when nobody has answered and the argument is `request`: Chromium waits for
+/// that answer and never asks for it, so a page's own request would go
+/// nowhere. `denied` too while Location Services is off for the whole Mac.
+/// macOS shows no prompt for an app whose Info.plist gives no reason, so there
+/// the answer is an error.
+static napi_value locationAccess(napi_env env, napi_callback_info info) {
+  BOOL asks = [stringArguments(env, info, 1).firstObject isEqual:@"request"];
+  return answer(env, ^(Done done) {
+    if (!inAppBundle() ||
+        [NSBundle.mainBundle objectForInfoDictionaryKey:@"NSLocationUsageDescription"] == nil) {
+      done(@{@"error" : @"macOS asks for location only for an app that says why"});
+      return;
+    }
+    // Off the main thread, which the system warns this can block. The manager
+    // answers on the thread it is made on, which needs a run loop.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      if (!CLLocationManager.locationServicesEnabled) {
+        done(@{@"status" : @"denied"});
+        return;
+      }
+      dispatch_async(dispatch_get_main_queue(), ^{
+        InstrumentLocationQuestion *question = [[InstrumentLocationQuestion alloc] init];
+        question.done = done;
+        question.asks = asks;
+        question.untilAnswered = question;
+        question.manager = [[CLLocationManager alloc] init];
+        question.manager.delegate = question;
+      });
+    });
+  });
 }
 
 /// What the Finder knows about each entry of a folder beyond what `stat`
@@ -1175,50 +1240,6 @@ static void tell(napi_env env, napi_value js_callback, void *context, void *data
   free(json);
 }
 
-/// Removes a watch's observer as the JS environment goes, when the function
-/// it calls goes too.
-static void endWatch(napi_env env, void *data, void *hint) {
-  NSArray *observers = CFBridgingRelease(data);
-  for (id observer in observers) {
-    [NSNotificationCenter.defaultCenter removeObserver:observer];
-  }
-}
-
-/// Calls the function it is given with what the app's iCloud key-value store
-/// holds, then with each change another device makes to it, as JSON text.
-/// Answers at once whether it watches: false in a build not signed for the
-/// store.
-static napi_value watchKeyValueStore(napi_env env, napi_callback_info info) {
-  napi_value argv[1];
-  size_t argc = 1;
-  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  napi_valuetype type = napi_undefined;
-  if (argc > 0) {
-    napi_typeof(env, argv[0], &type);
-  }
-  BOOL watches = type == napi_function && InstrumentMayUseKeyValueStore();
-  if (watches) {
-    NSMutableArray *observers = [NSMutableArray array];
-    napi_value name;
-    napi_create_string_utf8(env, "instrument-mac-watch", NAPI_AUTO_LENGTH, &name);
-    napi_threadsafe_function tsfn;
-    napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1,
-                                    (void *)CFBridgingRetain(observers), endWatch, NULL, tell,
-                                    &tsfn);
-    // The watch alone never keeps the process running.
-    napi_unref_threadsafe_function(env, tsfn);
-    [observers addObject:InstrumentWatchKeyValueStore(^(NSString *kind, NSDictionary *values) {
-                 char *text = jsonText(@{@"kind" : kind, @"values" : values});
-                 if (text != NULL) {
-                   napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking);
-                 }
-               })];
-  }
-  napi_value result;
-  napi_get_boolean(env, watches, &result);
-  return result;
-}
-
 /// Puts a notification in Notification Center from its id, the id of the
 /// chat whose notifications the system stacks together, its title, subtitle
 /// and body, as a passive one: macOS lists it with no banner and no sound,
@@ -1360,11 +1381,11 @@ static const struct {
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
+    {"locationAccess", locationAccess},
     {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},
-    {"watchKeyValueStore", watchKeyValueStore},
     {"watchPresses", watchPresses},
 };
 

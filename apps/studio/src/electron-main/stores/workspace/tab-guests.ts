@@ -1,4 +1,5 @@
 import { visitIdOf } from "@/shared/window/tab-history";
+import { closedTabsOf, newestFirst } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { noteRestored } from "@/electron-main/browser-view/history-intents";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
@@ -18,7 +19,9 @@ import ms from "ms";
 
 import { logger } from "../../lib/electron-logger";
 import { countPageTabsWith, noteLoad } from "../../lib/load-note";
-import { everyKeptTabs, onTabGroupsKept } from "./kept-state";
+import { type ClosedEntry } from "./closed-list";
+import { everyClosedEntry, everyKeptTabs, onTabGroupsKept } from "./kept-state";
+import { isHistoryOff } from "./preferences";
 import { tabMembersIn } from "./tab-service";
 
 /**
@@ -100,9 +103,11 @@ export const NO_TAB_GUESTS: TabGuestsMemo = {
 };
 
 /**
- * The guests to end for the tabs kept now: every guest, live or gone with its
- * history kept, of a tab that has gone, this run or before, the tab no longer kept anywhere. A tab kept again
- * (a step forward back onto a page) is no longer gone.
+ * The guests to end for the tabs kept now: every live guest of a tab that has
+ * gone, this run or before, the tab no longer kept anywhere. A tab kept again
+ * (a step forward back onto a page) is no longer gone. What is kept of pages
+ * whose guests have gone is ended by the same rule, a closed tab that can
+ * come back counting as kept.
  */
 export function guestsToEnd({
   held,
@@ -135,12 +140,34 @@ export function guestsToEnd({
 }
 
 /**
+ * How many closes, newest first, keep their pages' histories for a reopen:
+ * as many as Chrome does, fewer than the closed list has, since every history
+ * saved is in one file written whole.
+ */
+const REOPENS_WITH_HISTORY = 25;
+
+/** The pages of the tabs closed last, each tab's steps back and forward included; none for a person who keeps no history. */
+export function reopenablePages(closed: readonly ClosedEntry[]): Set<VisitId> {
+  return new Set(
+    newestFirst(closed)
+      .slice(0, REOPENS_WITH_HISTORY)
+      .flatMap(closedTabsOf)
+      .flatMap((tab) =>
+        [tab, ...(tab.past ?? []), ...(tab.future ?? [])].map(visitIdOf),
+      ),
+  );
+}
+
+/**
  * Ends each page's guest as its tab goes, and tells the browser which pages
  * are kept only as a step of a tab's history (`put-away-sound.ts`). Run as
  * the tabs or the guests change, once for all that changed together.
  */
 export function followTabsWithGuests() {
   let memo = NO_TAB_GUESTS;
+  let keptMemo = NO_TAB_GUESTS;
+  // What calls off forgetting each page nothing can bring back.
+  const forgetting = new Map<BrowserTargetId, () => void>();
   const ending = new Set<BrowserTargetId>();
   let isWaiting = false;
   const run = async () => {
@@ -153,19 +180,43 @@ export function followTabsWithGuests() {
         return id === null ? [] : [id];
       }),
     );
-    const next = guestsToEnd({
-      held: new Set([...up, ...steps]),
-      live: new Set([...live, ...manager.keptPages()]),
-      memo,
-    });
+    const held = new Set([...up, ...steps]);
+    const next = guestsToEnd({ held, live, memo });
     memo = next.memo;
+    const reopenable = isHistoryOff()
+      ? new Set<VisitId>()
+      : reopenablePages(everyClosedEntry());
+    const comesBack = new Set([...held, ...reopenable]);
+    const nextKept = guestsToEnd({
+      held: comesBack,
+      live: new Set(manager.keptPages()),
+      memo: keptMemo,
+    });
+    keptMemo = nextKept.memo;
+    const kept = new Set(nextKept.end);
+    for (const [target, callOff] of forgetting) {
+      if (!kept.has(target)) {
+        forgetting.delete(target);
+        callOff();
+      }
+    }
+    for (const target of kept) {
+      if (!forgetting.has(target)) {
+        forgetting.set(target, manager.forgetKeptPage(target));
+      }
+    }
+    const reopens = new Set([...reopenable].map(browserTargetOrNull));
     for (const target of next.end) {
       if (ending.has(target)) {
         continue;
       }
       ending.add(target);
       logger.info(`Closing the page of a tab that went, targetId=${target}`);
-      void manager.browser.closeTarget(target).finally(() => {
+      void (
+        reopens.has(target)
+          ? manager.closeForReopen(target)
+          : manager.browser.closeTarget(target)
+      ).finally(() => {
         ending.delete(target);
       });
     }

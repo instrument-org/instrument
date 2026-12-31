@@ -68,6 +68,9 @@ it("rings only what the keyboard moved to, and a text field", async () => {
   await userEvent.click(page.getByRole("button", { name: "Site" }));
   await settled();
   expect(focused()).toBe("Connection is secure");
+  // An arrow key rings what already has the keyboard.
+  await userEvent.keyboard("{ArrowDown}");
+  expect(focused()).toBe("Connection is secure (ringed)");
   await userEvent.keyboard("{Escape}");
   await userEvent.click(page.getByRole("textbox", { name: "Address" }));
   expect(focused()).toBe("Address (ringed)");
@@ -87,6 +90,9 @@ it("rings only what the keyboard moved to, and a text field", async () => {
   await userEvent.keyboard("{Escape}");
   await settled();
   expect(focused()).toBe("Site (ringed)");
+  // A press that leaves the keyboard where it is.
+  window.dispatchEvent(new PointerEvent("pointerdown"));
+  expect(focused()).toBe("Site");
   await userEvent.click(page.getByRole("button", { name: "About" }));
   await settled();
   expect(focused()).toBe("Close");

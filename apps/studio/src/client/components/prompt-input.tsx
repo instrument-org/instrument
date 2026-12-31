@@ -35,7 +35,10 @@ import {
 } from "@/client/components/composer-add-menu";
 import { ComposerActions } from "@/client/components/composer-actions";
 import { type useModelPickerThere } from "@/client/components/computer-picker";
-import { ComposerFrame } from "@/client/components/composer-frame";
+import {
+  type ComposerFolds,
+  ComposerFrame,
+} from "@/client/components/composer-frame";
 import { FileDropRegion } from "@/client/components/file-drop-region";
 import {
   DictationControls,
@@ -318,8 +321,8 @@ interface PromptInputProps {
   keyboardHome?: boolean;
   /** Where the box stops growing and the draft starts scrolling, in layout px or a CSS length in them. Null leaves the cap to the host's layout. */
   autoResizeMaxHeight?: null | number | string;
-  /** Whether the box with nothing to send is only its line until it has the keyboard (`ComposerFrame`'s `folds`). */
-  folds?: boolean;
+  /** When the box with nothing to send is only its line (`ComposerFrame`'s `folds`). */
+  folds?: ComposerFolds;
   className?: string;
   draftKey: PromptDraftKey;
   /** Whether `attachmentsLead` holds anything, which is enough to send with no words. */
@@ -444,7 +447,7 @@ export const PromptInput = ({
   keepsWords = false,
   keyboardHome = false,
   autoResizeMaxHeight,
-  folds = false,
+  folds,
   className,
   draftFor,
   draftKey,
@@ -1942,7 +1945,7 @@ export const PromptInput = ({
             )
           }
           emptied={emptied}
-          folds={folds && hasNothing}
+          folds={hasNothing ? folds : undefined}
           maxHeight={maxHeight}
           overlay={overlay}
           ref={setComposerBounds}

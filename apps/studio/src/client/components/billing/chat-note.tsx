@@ -4,7 +4,7 @@ import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
-import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
+import { useSavePickAsDefault } from "@/client/hooks/use-default-model-uri";
 import {
   accountNotice,
   type BillingNotice,
@@ -144,7 +144,7 @@ export function useChatNote({
   modelURI,
   onContinue,
 }: {
-  /** The chat a "Contact us" from the note sends feedback about. */
+  /** The chat the note is in, which a "Contact us" from it sends feedback about. */
   chatId?: ChatId;
   isAgentRunning: boolean;
   messages: readonly (SessionMessage.WithParts | TranscriptMessage)[];
@@ -169,7 +169,7 @@ export function useChatNote({
   const { data: defaultModelURI } = useQuery(
     rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
-  const { mutate: saveDefaultModel } = useSaveDefaultModel();
+  const saveDefaultModel = useSavePickAsDefault(chatId);
   // When Start free trial sent the person to the website, so the trial
   // that starts there leads back into the chat.
   const [trialStartedAt, setTrialStartedAt] = useState<number>();

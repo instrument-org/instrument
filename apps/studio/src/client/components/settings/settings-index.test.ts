@@ -105,6 +105,7 @@ describe("matchSettings", () => {
     expect(titles("memory")).toEqual([
       "Memory folder",
       "Import from another AI",
+      "Update memories every week",
     ]);
   });
 

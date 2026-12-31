@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
@@ -58,7 +59,7 @@ import {
 import { captureException } from "@/client/lib/capture-exception";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
-import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
+import { useSavePickAsDefault } from "@/client/hooks/use-default-model-uri";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
@@ -158,6 +159,7 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "../prompt-input";
+import { ScheduleBar, useScheduleBar } from "../schedule-bar";
 import { SendingFilesContext } from "../sent-file-chips";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
@@ -188,9 +190,12 @@ import {
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
+  editsIn,
+  type FinishedCardEdit,
   isSameMessage,
   MessageCardSendsContext,
   messageCardKey,
+  openCardForms,
 } from "../message-card-sends";
 import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
@@ -222,6 +227,7 @@ import { type ChatBadge, chatBadgeOf } from "@/shared/chat-need";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
 import { useChatTasks } from "../window/child-tasks-query";
+import { ListAnswersContext, listKey } from "../list-answers";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -248,6 +254,9 @@ const NO_NEXT_STEPS: readonly string[] = [];
 
 /** What a box that writes into no chat's reply reads for its reply. */
 const noReplyLinksAtom = atom(undefined);
+
+/** The most the transcript and the composer are wide: `max-w-3xl`. */
+const COLUMN_MAX_PX = 768;
 
 /** What the person pressed on a message card, where the part is that. */
 function pressOf(
@@ -566,8 +575,8 @@ export function ChatConversation({
     }),
   );
   // A pick in a chat is also the model new chats start with, as a send from
-  // a new chat makes it.
-  const { mutate: saveDefaultModel } = useSaveDefaultModel();
+  // a new chat makes it, but not one in a scheduled chat.
+  const saveDefaultModel = useSavePickAsDefault(chatId);
   const pickModel = (modelURI: AIGatewayModelURI.Type) => {
     setSelectedModelURI(modelURI);
     saveModel({ id: chatId, modelURI });
@@ -793,6 +802,11 @@ export function ChatConversation({
       chatBadgeOf(chats.find((chat) => chat.id === id)) ?? null,
   });
   const isWaiting = badge === "asking";
+  const scheduleBar = useScheduleBar({
+    chatId: id,
+    isWorking: isChatRunning || isRunningElsewhere,
+    messages: shownMessages,
+  });
   const { data: isStopped = false } = useQuery({
     ...chatListOptions(),
     select: (chats) =>
@@ -941,6 +955,8 @@ export function ChatConversation({
     shownVersion !== undefined &&
     versionFrom !== -1 &&
     versionQuery.data !== undefined;
+  const hasScheduleBar = scheduleBar.state !== undefined && !isLookingBack;
+  const isCutOffInBar = hasScheduleBar && scheduleBar.state?.id === "cutOff";
   const transcriptMessages = withSentSwitch(
     isLookingBack
       ? [...shownMessages.slice(0, versionFrom), ...versionQuery.data]
@@ -1427,6 +1443,7 @@ export function ChatConversation({
   // ones a message on its way carries.
   const [editsLeftOut, setEditsLeftOut] = useState<readonly string[]>([]);
   const [editsOnTheWay, setEditsOnTheWay] = useState<readonly string[]>([]);
+  const [cardForms] = useState(openCardForms);
   const [pressedCard, setPressedCard] = useState<{
     action: string;
     after: number;
@@ -1464,6 +1481,15 @@ export function ChatConversation({
       beingDone.clear();
     }
   }
+  const listAnswers = new Map(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "data-listAnswer"
+          ? [[listKey(part.data.list), part.data] as const]
+          : [],
+      ),
+    ),
+  );
   const newest = messages.findLast((message) => message.role === "user");
   for (const press of pressesIn(newest?.parts ?? [])) {
     markBeingDone(press);
@@ -1484,7 +1510,11 @@ export function ChatConversation({
   if (editsLeftOut.some((key) => !untoldKeys.has(key))) {
     setEditsLeftOut(editsLeftOut.filter((key) => untoldKeys.has(key)));
   }
-  if (editsOnTheWay.some((key) => !untoldKeys.has(key))) {
+  // An edit a send finished is not among them until its record is read back.
+  if (
+    shownMessages.length === messages.length &&
+    editsOnTheWay.some((key) => !untoldKeys.has(key))
+  ) {
     setEditsOnTheWay(editsOnTheWay.filter((key) => untoldKeys.has(key)));
   }
   const goingAlong = untold.filter(
@@ -1495,26 +1525,33 @@ export function ChatConversation({
    * over the box, which the message may answer by a choice's number, and the
    * chat's message cards the person edited and has not sent, leaving out
    * the ones whose button this message carries and any edit they took out of
-   * the message. With nothing else said, the
+   * the message, and with the edits `finished` by sending it. With nothing else said, the
    * conversation is what was in view.
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
     pressing?: SessionMessageDataPart.MessageActionDataPart,
+    finished: readonly FinishedCardEdit[] = [],
   ) => {
     const question = questionDock.questionOnScreen();
     const leftOut = untold.filter(({ key }) => editsLeftOut.includes(key));
-    const editedMessages = standingCardEdits.filter(
-      (edited) =>
-        !leftOut.some(
-          (edit) =>
-            edit.kind === "card" &&
-            messageCardKey(edit.card.card) === messageCardKey(edited.card),
-        ) &&
-        !pressing?.messages.some(
-          ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
-        ),
-    );
+    const editedMessages = [
+      ...standingCardEdits.filter(
+        (edited) =>
+          !leftOut.some(
+            (edit) =>
+              edit.kind === "card" &&
+              messageCardKey(edit.card.card) === messageCardKey(edited.card),
+          ) &&
+          !pressing?.messages.some(
+            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
+          ) &&
+          !finished.some(
+            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
+          ),
+      ),
+      ...editsIn(finished),
+    ];
     const ticksLeftOut = leftOut.flatMap((edit) =>
       edit.kind === "tick" ? [edit.tick] : [],
     );
@@ -1559,12 +1596,14 @@ export function ChatConversation({
     prompt: string,
     {
       from,
+      listAnswer,
       messageAction,
       onFailed,
       suggestions,
     }: {
       /** Where its words stand now, which the message comes from. */
       from?: SentFrom | undefined;
+      listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
       messageAction?: SessionMessageDataPart.MessageActionDataPart;
       onFailed?: () => void;
       suggestions?: SessionMessageDataPart.SuggestionsDataPart;
@@ -1576,6 +1615,8 @@ export function ChatConversation({
       });
       return false;
     }
+    // A card's button says what it sends, and leaves another card's form be.
+    const finished = messageAction ? [] : cardForms.finishAll();
     setIsFollowingSubmit(true);
     slideToSentRef.current(from);
     const dropPending = showPending(prompt, selectedModelURI);
@@ -1590,13 +1631,14 @@ export function ChatConversation({
           sendMessage({
             id,
             ...(layout ? { layout } : {}),
+            ...(listAnswer && { listAnswer }),
             ...(messageAction && { messageAction }),
             modelChoice: sentChoice,
             modelURI: selectedModelURI,
             prompt,
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withCardsOnScreen(viewing, messageAction),
+            viewing: withCardsOnScreen(viewing, messageAction, finished),
           }).then(noop, failed),
         (error: unknown) => {
           failed();
@@ -1644,6 +1686,7 @@ export function ChatConversation({
           },
           lastPress: (card: { fence: number; partId: string }) =>
             lastPresses.get(messageCardKey(card)),
+          onFormOpen: cardForms.onFormOpen,
           press: (
             messageAction: SessionMessageDataPart.MessageActionDataPart,
           ) => {
@@ -1663,6 +1706,23 @@ export function ChatConversation({
               });
             }
           },
+        }
+      : undefined;
+
+  const listAnswersHere =
+    draftKey.scope === "chat" && !isLookingBack && !isArchived
+      ? {
+          answerTo: (list: SessionMessageDataPart.ListAnswerDataPart["list"]) =>
+            listAnswers.get(listKey(list)),
+          send: ({
+            answer,
+            onFailed,
+            prompt,
+          }: {
+            answer: SessionMessageDataPart.ListAnswerDataPart;
+            onFailed: () => void;
+            prompt: string;
+          }) => sendNextStep(prompt, { listAnswer: answer, onFailed }),
         }
       : undefined;
 
@@ -2009,8 +2069,15 @@ export function ChatConversation({
       // it sooner than a box on a page of its own: a handful of lines, then
       // the words scroll.
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
-      // Under a question, answered in its card, the box waits as one line.
-      folds={questionDock.docked.length > 0}
+      // Under a question, answered in its card, the box waits as one line, and
+      // so it does in a scheduled chat, worked from the bar over it.
+      folds={
+        hasScheduleBar
+          ? "until-used"
+          : questionDock.docked.length > 0
+            ? "without-keyboard"
+            : undefined
+      }
       keyboardHome
       className="relative z-10"
       draftFor={staging.draftId}
@@ -2129,7 +2196,11 @@ export function ChatConversation({
           ? () => undefined
           : showPending(prompt, modelURI, draft?.items);
         const layout = layoutContext();
-        const sentEdits = goingAlong.map(({ key }) => key);
+        const finished = cardForms.finishAll();
+        const sentEdits = [
+          ...goingAlong,
+          ...editsOf({ cards: editsIn(finished), ticks: [] }),
+        ].map(({ key }) => key);
         setEditsOnTheWay((now) => [...now, ...sentEdits]);
         const giveBackUnsent = () => {
           setEditsOnTheWay((now) =>
@@ -2213,10 +2284,14 @@ export function ChatConversation({
                 ...(nextSteps.length > 0 && {
                   suggestions: { lines: [...nextSteps] },
                 }),
-                viewing: withDraftLinks(withCardsOnScreen(viewing), links, {
-                  chatTitle: (chat) => shell?.chatTitles.get(chat),
-                  screen: "conversation",
-                }),
+                viewing: withDraftLinks(
+                  withCardsOnScreen(viewing, undefined, finished),
+                  links,
+                  {
+                    chatTitle: (chat) => shell?.chatTitles.get(chat),
+                    screen: "conversation",
+                  },
+                ),
               }).then(noop, giveBackUnsent);
             },
             (error: unknown) => {
@@ -2241,7 +2316,9 @@ export function ChatConversation({
           ? "Or reply here"
           : sendsEditsAlone
             ? "Add a note, or just send"
-            : `Talk to ${APP_NAME}`
+            : hasScheduleBar
+              ? "Ask about this or change what it does"
+              : `Talk to ${APP_NAME}`
       }
       places={places}
       ref={attachPromptInput}
@@ -2317,7 +2394,10 @@ export function ChatConversation({
             {isCardOn && (
               <ChatCard chatId={id} key={id} onBesideChange={setCardBeside} />
             )}
-            <MessageScroller className="min-h-0 flex-1">
+            <MessageScroller
+              className="min-h-0 flex-1"
+              {...{ [FOLLOWS_SLIDE]: COLUMN_MAX_PX }}
+            >
               {/* Named so a block inside a message can measure the pane rather
               than the column it sits in, and `--transcript-room` declared one
               level in, where `100cqi` resolves against that container. A wide
@@ -2368,113 +2448,128 @@ export function ChatConversation({
                           <StoppedContext value={stopped}>
                             <FoldsOpenedByFind value={foldsOpenedByFind}>
                               <MessageEditingContext value={messageEditing}>
-                                <MessageCardSendsContext
-                                  value={messageCardSends}
-                                >
-                                  <TranscriptStream
-                                    chatEnd={
-                                      isLookingBack ? undefined : { isWaiting }
-                                    }
-                                    chatId={chatId}
-                                    elsewhere={
-                                      turnElsewhere && !isLookingBack
-                                        ? {
-                                            line: (
-                                              <TurnElsewhereLine
-                                                asleep={isElsewhereAsleep}
-                                                menu={
-                                                  computerMove && (
-                                                    <ComputerMenu
-                                                      choice={computerChoice}
-                                                      move={computerMove}
-                                                      on={computerMove.from}
-                                                      onReturnFocus={focusBox}
-                                                    />
-                                                  )
-                                                }
-                                                name={elsewhereName}
-                                                onStartNow={
-                                                  isStartingNow
-                                                    ? undefined
-                                                    : () => {
-                                                        startMovedTurn({
-                                                          id: chatId,
-                                                        });
-                                                      }
-                                                }
-                                                turn={turnElsewhere}
-                                              />
-                                            ),
-                                            ...(turnElsewhere.status ===
-                                              "waiting" &&
-                                              turnElsewhere.movedFrom ===
-                                                undefined && {
-                                                waiting: turnElsewhere.message,
-                                              }),
-                                          }
-                                        : undefined
-                                    }
-                                    hasOlder={
-                                      messagesQuery.data?.hasOlder ?? false
-                                    }
-                                    isAccountNoted={
-                                      note?.isAboutInstrument === true
-                                    }
-                                    isLoadingOlder={
-                                      messagesQuery.isLoadingOlder
-                                    }
-                                    isRunning={isTranscriptRunning}
-                                    turnKeys={turnKeys}
-                                    keptOpen={keptTranscript.open}
-                                    messages={transcriptMessages}
-                                    olderTurns={messagesQuery.data?.olderTurns}
-                                    onBranch={handleBranch}
-                                    // An archived chat has no reply box, so no picker.
-                                    onChooseModel={
-                                      isArchived ? undefined : chooseModel
-                                    }
-                                    onLoadOlder={messagesQuery.loadOlder}
-                                    slideToSentRef={slideToSentRef}
-                                    personFiles={
-                                      messagesQuery.data?.personFiles
-                                    }
-                                    sessionId={selectedSessionId}
-                                    onContinue={
-                                      isLookingBack ? undefined : handleContinue
-                                    }
-                                    onModelChange={(modelURI) => {
-                                      setSelectedModelURI(modelURI);
-                                      saveDefaultModel({ modelURI });
-                                      handleRunAgain(modelURI);
-                                    }}
-                                    onRetry={handleRetry}
-                                    onRunAgain={
-                                      isLookingBack
-                                        ? undefined
-                                        : (options) => {
-                                            handleRunAgain(undefined, options);
-                                          }
-                                    }
-                                    onSendQueued={
-                                      draftKey.scope === "chat" &&
-                                      !isLookingBack
-                                        ? sendQueued
-                                        : undefined
-                                    }
-                                    onUndoSend={
-                                      draftKey.scope === "chat" &&
-                                      !isLookingBack
-                                        ? undoSend
-                                        : undefined
-                                    }
-                                    {...(!isLookingBack && {
-                                      whenDone: {
-                                        actions: whenDoneActions,
-                                        messages: whenDone,
-                                      },
-                                    })}
-                                  />
-                                </MessageCardSendsContext>
+                                <ListAnswersContext value={listAnswersHere}>
+                                  <MessageCardSendsContext
+                                    value={messageCardSends}
+                                  >
+                                    <TranscriptStream
+                                      chatEnd={
+                                        isLookingBack
+                                          ? undefined
+                                          : { isWaiting }
+                                      }
+                                      chatId={chatId}
+                                      elsewhere={
+                                        turnElsewhere && !isLookingBack
+                                          ? {
+                                              line: (
+                                                <TurnElsewhereLine
+                                                  asleep={isElsewhereAsleep}
+                                                  menu={
+                                                    computerMove && (
+                                                      <ComputerMenu
+                                                        choice={computerChoice}
+                                                        move={computerMove}
+                                                        on={computerMove.from}
+                                                        onReturnFocus={focusBox}
+                                                      />
+                                                    )
+                                                  }
+                                                  name={elsewhereName}
+                                                  onStartNow={
+                                                    isStartingNow
+                                                      ? undefined
+                                                      : () => {
+                                                          startMovedTurn({
+                                                            id: chatId,
+                                                          });
+                                                        }
+                                                  }
+                                                  turn={turnElsewhere}
+                                                />
+                                              ),
+                                              ...(turnElsewhere.status ===
+                                                "waiting" &&
+                                                turnElsewhere.movedFrom ===
+                                                  undefined && {
+                                                  waiting:
+                                                    turnElsewhere.message,
+                                                }),
+                                            }
+                                          : undefined
+                                      }
+                                      hasOlder={
+                                        messagesQuery.data?.hasOlder ?? false
+                                      }
+                                      isAccountNoted={
+                                        note?.isAboutInstrument === true
+                                      }
+                                      isCutOffInBar={isCutOffInBar}
+                                      isLoadingOlder={
+                                        messagesQuery.isLoadingOlder
+                                      }
+                                      isRunning={isTranscriptRunning}
+                                      turnKeys={turnKeys}
+                                      keptOpen={keptTranscript.open}
+                                      messages={transcriptMessages}
+                                      olderTurns={
+                                        messagesQuery.data?.olderTurns
+                                      }
+                                      onBranch={handleBranch}
+                                      // An archived chat has no reply box, so no picker.
+                                      onChooseModel={
+                                        isArchived ? undefined : chooseModel
+                                      }
+                                      onLoadOlder={messagesQuery.loadOlder}
+                                      slideToSentRef={slideToSentRef}
+                                      personFiles={
+                                        messagesQuery.data?.personFiles
+                                      }
+                                      sessionId={selectedSessionId}
+                                      onContinue={
+                                        isLookingBack
+                                          ? undefined
+                                          : handleContinue
+                                      }
+                                      onModelChange={(modelURI) => {
+                                        setSelectedModelURI(modelURI);
+                                        saveDefaultModel({ modelURI });
+                                        handleRunAgain(modelURI);
+                                      }}
+                                      onRetry={handleRetry}
+                                      // A run the app closed on goes on from the
+                                      // bar's Continue.
+                                      onRunAgain={
+                                        isLookingBack || isCutOffInBar
+                                          ? undefined
+                                          : (options) => {
+                                              handleRunAgain(
+                                                undefined,
+                                                options,
+                                              );
+                                            }
+                                      }
+                                      onSendQueued={
+                                        draftKey.scope === "chat" &&
+                                        !isLookingBack
+                                          ? sendQueued
+                                          : undefined
+                                      }
+                                      onUndoSend={
+                                        draftKey.scope === "chat" &&
+                                        !isLookingBack
+                                          ? undoSend
+                                          : undefined
+                                      }
+                                      {...(!isLookingBack && {
+                                        whenDone: {
+                                          actions: whenDoneActions,
+                                          messages: whenDone,
+                                        },
+                                      })}
+                                    />
+                                  </MessageCardSendsContext>
+                                </ListAnswersContext>
                               </MessageEditingContext>
                             </FoldsOpenedByFind>
                           </StoppedContext>
@@ -2546,7 +2641,10 @@ export function ChatConversation({
             </MessageScroller>
 
             {/* isolate: keep the prompt input's z-10 contained to the composer. */}
-            <div style={isCardBeside ? CARD_ROOM : undefined}>
+            <div
+              style={isCardBeside ? CARD_ROOM : undefined}
+              {...{ [FOLLOWS_SLIDE]: COLUMN_MAX_PX }}
+            >
               <div
                 className="isolate mx-auto w-full max-w-3xl px-3 pb-3"
                 data-composer-column=""
@@ -2560,6 +2658,15 @@ export function ChatConversation({
                   sendPicked={sendPicked}
                 />
                 <QuestionDock dock={questionDock} />
+                {!isLookingBack && (
+                  <ScheduleBar
+                    bar={scheduleBar}
+                    chatId={id}
+                    hasQuestion={questionDock.docked.length > 0}
+                    isWorking={isChatRunning || isRunningElsewhere}
+                    onStop={stop}
+                  />
+                )}
                 {isArchived ? (
                   <ArchivedFoot chatId={id} />
                 ) : (

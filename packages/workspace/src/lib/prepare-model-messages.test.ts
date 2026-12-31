@@ -2264,6 +2264,200 @@ describe("prepareModelMessages", () => {
       });
     });
 
+    describe("a run of the chat's schedule that starts fresh", () => {
+      const HOUR_MS = 60 * 60 * 1000;
+      const start = new Date(Date.UTC(2026, 11, 1, 8));
+
+      /** `message` as written `hours` after the chat began. */
+      function written<T extends SessionMessage.WithParts>(
+        hours: number,
+        message: T,
+      ): T {
+        const createdAt = new Date(start.getTime() + hours * HOUR_MS);
+        return {
+          ...message,
+          metadata: { ...message.metadata, createdAt },
+          parts: message.parts.map((part) => ({
+            ...part,
+            metadata: { ...part.metadata, createdAt },
+          })),
+        };
+      }
+
+      function run(nudge?: number): SessionMessage.UserWithParts {
+        const id = StoreId.newMessageId();
+        return {
+          id,
+          metadata: { createdAt: new Date(), sessionId },
+          parts: [
+            {
+              data: {
+                by: "schedule",
+                due: start.getTime(),
+                name: "Flour prices",
+                ...(nudge && { nudge }),
+                timeZone: "UTC",
+              },
+              metadata: partMetadata(id),
+              type: "data-scheduledRun",
+            },
+          ],
+          role: "user",
+        };
+      }
+
+      /** What the person typed, then two runs, the last's request holding `tokens`. */
+      async function scheduledChat(tokens: number) {
+        await save(written(0, userMessage("Watch the prices, rye first.")));
+        await save(
+          written(0, assistantMessageWithUsage("I'll check daily.", 100)),
+        );
+        await save(written(12, run()));
+        await save(
+          written(
+            12,
+            toolCallMessage(
+              "rye 3.70, oat 4.00",
+              StoreId.ToolCallSchema.parse("call_first_run"),
+            ),
+          ),
+        );
+        await save(written(12, assistantMessage("Rye is 3.70.")));
+        await save(written(24, run()));
+        await save(written(24, toolCallMessage("rye 3.80, oat 4.10")));
+        await save(
+          written(24, assistantMessageWithUsage("Rye is 3.80.", tokens)),
+        );
+      }
+
+      it("sends what was typed, each run's reply with its date, and the last run's steps alone", async () => {
+        await scheduledChat(200);
+        const next = written(28, run());
+        await save(next);
+
+        const request = await prepare();
+        const texts = modelTexts(request);
+
+        expect(await storedBoundary()).toBe(next.id);
+        expect(texts.filter((text) => text.includes("rye first"))).toHaveLength(
+          1,
+        );
+        const dated = texts.findIndex((text) =>
+          text.includes(`("Flour prices") started Tue, Dec 1,`),
+        );
+        expect(texts[dated + 1]).toBe("Rye is 3.70.");
+        expect(texts[dated + 2]).toContain(
+          `("Flour prices") started Wed, Dec 2,`,
+        );
+        const sent = JSON.stringify(request);
+        expect(sent).toContain("rye 3.80, oat 4.10");
+        expect(sent).not.toContain("rye 3.70, oat 4.00");
+        const notice = requestNotesIn(request)[0]?.text;
+        expect(notice).toContain("This run starts in a fresh window");
+        expect(notice).toContain("your work in the last run");
+        expect(notice).not.toContain("ran out of context");
+      });
+
+      it.each([
+        ["within four hours of the last reply", 200, 27.99, () => run()],
+        ["before the window has doubled", 199, 28, () => run()],
+        ["for a nudge", 200, 28, () => run(1)],
+        ["for a message the person wrote", 200, 28, () => userMessage("Hi")],
+      ])("does not start fresh %s", async (_, tokens, hours, next) => {
+        await scheduledChat(tokens);
+        await save(written(hours, next()));
+
+        await prepare();
+
+        expect(await storedBoundary()).toBeUndefined();
+      });
+
+      it("sends the same window on, and starts fresh again only once that one has doubled", async () => {
+        await scheduledChat(200);
+        await save(written(28, run()));
+        const first = await prepare();
+        await answer(
+          first,
+          "",
+          0,
+          written(28, assistantMessageWithUsage("Rye is 3.90.", 110)),
+        );
+        await save(written(52, run()));
+
+        const later = await prepare();
+
+        expect(withoutProviderOptions(later.slice(0, first.length))).toEqual(
+          withoutProviderOptions(first),
+        );
+        expect(await storedRolloverParts()).toHaveLength(1);
+
+        await save(written(52, assistantMessageWithUsage("Still 3.90.", 220)));
+        await save(written(76, run()));
+        await prepare();
+        expect(await storedRolloverParts()).toHaveLength(2);
+      });
+
+      it("holds under a model with a larger window", async () => {
+        await scheduledChat(200);
+        await save(written(28, run()));
+        await prepare(createMockAIGatewayModel({ contextLength: 100_000 }));
+        await save(written(28, assistantMessage("Rye is 3.90.")));
+        await save(written(29, userMessage("Thanks")));
+
+        const request = await prepare(
+          createMockAIGatewayModel({
+            canonicalId: "roomier-model",
+            contextLength: 1_000_000,
+          }),
+        );
+
+        expect(JSON.stringify(request)).not.toContain("rye 3.70, oat 4.00");
+      });
+
+      it("hands on the summary of the window it replaces", async () => {
+        await scheduledChat(100);
+        const summarized = assistantMessage("All settled.");
+        await save(
+          written(25, {
+            ...summarized,
+            parts: [
+              ...summarized.parts,
+              {
+                data: {
+                  droppedMessages: 1,
+                  retainedUserMessages: 1,
+                  summary: "The mill is on Orchard Lane.",
+                },
+                metadata: partMetadata(summarized.id),
+                type: "data-contextRollover",
+              },
+            ],
+          }),
+        );
+        (
+          await ChatWrites.rollover({
+            after: summarized.id,
+            chatId,
+            sessionId,
+            usableTokens: undefined,
+            windows: undefined,
+          })
+        )._unsafeUnwrap();
+        for (const tokens of [100, 200]) {
+          await save(written(26, assistantMessageWithUsage("Same.", tokens)));
+        }
+        const next = written(48, run());
+        await save(next);
+
+        const request = await prepare();
+
+        expect(await storedBoundary()).toBe(next.id);
+        expect(requestNotesIn(request)[0]?.text).toContain(
+          "The mill is on Orchard Lane.",
+        );
+      });
+    });
+
     describe("a task whose chat rolls over while it runs", () => {
       /** A step that read `line`, under a call id of its own. */
       function step(line: string, inputTokens: number) {

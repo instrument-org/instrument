@@ -37,6 +37,8 @@ export function signedOut() {
   answers.set("auth.live.hasToken", false);
   answers.set("user.live.me", null);
   answers.set("workspace.providerConfig.live.list", []);
+  answers.set("workspace.providerConfig.live.disabled", []);
+  answers.set("notices.live.signedOut", []);
   answers.set("workspace.chatgptAccount.live.status", { accounts: [] });
   answers.set("claudeAccount.live.status", {
     accounts: [],

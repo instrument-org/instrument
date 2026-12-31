@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
@@ -9,6 +9,7 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
+import { setChatSchedule } from "./chat-settings";
 import { setChatProject } from "./chat/chats";
 import { createProject, updateProject } from "./chat/projects";
 import { saveNote, type WakePart } from "./chat/wake-queue";
@@ -111,6 +112,59 @@ it("leaves the notes off a nudge and off any other wake", async () => {
   ).toEqual(["data-taskEvent"]);
 });
 
+// A run that starts fresh reads nothing of the messages before it but what was
+// typed, so what stands is on its own message whether or not it changed.
+it("puts the workspace's instructions and the chat's folder skills on every run, said once", async () => {
+  const { chatId, wake } = await told("run-notes-standing");
+  const root = workspacePlaces().rootDir;
+  const instructions = path.join(root, "AGENTS.md");
+  await fs.writeFile(instructions, "Prices are in euros.");
+  onTestFinished(() => fs.rm(instructions));
+  const folder = path.join(root, "Standing");
+  const skill = path.join(folder, ".agents", "skills", "price-table");
+  await fs.mkdir(skill, { recursive: true });
+  await fs.writeFile(
+    path.join(skill, "SKILL.md"),
+    "---\nname: price-table\ndescription: Lays prices out as a table.\n---\nUse two columns.\n",
+  );
+  const project = await createProject({ folder, name: "Standing" });
+  await setChatProject(chatId, project.id);
+
+  const runs = [(await wake(RUN)).message, (await wake(RUN)).message];
+
+  for (const run of runs) {
+    const read = SessionMessage.toUIMessages([run])
+      .flatMap(({ parts }) => parts)
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n");
+    expect(read).toContain("Prices are in euros.");
+    expect(read).toContain("Lays prices out as a table.");
+    expect(read).toContain('filed under the project "Standing"');
+  }
+  expect(
+    SessionMessage.toUIMessages(runs)
+      .at(-1)
+      ?.parts.filter((part) => part.type === "text"),
+  ).toHaveLength(1);
+});
+
+it("carries on a run the person asks for with what changed since it stopped", async () => {
+  const { wake } = await told("run-notes-carried-on");
+  await saveMemory(memoryDir(), {
+    name: "home-town",
+    text: "The user lives in Oakridge.",
+  });
+
+  expect(
+    (
+      await wake({
+        ...RUN,
+        data: { ...RUN.data, by: "person", nudge: 1 },
+      } as WakePart)
+    ).types,
+  ).toContain("data-memory");
+});
+
 it("tells a scheduled run its project's folder moved, and that the project was deleted, once each", async () => {
   const { chatId, wake } = await told("run-notes-project");
   const projects = path.join(workspacePlaces().rootDir, "Moving");
@@ -153,6 +207,43 @@ it("tells a scheduled run its project's folder moved, and that the project was d
     ),
   ]);
   expect(await run()).toEqual([]);
+});
+
+it("tells a chat its schedule once, again when it changes, and that it was taken off", async () => {
+  const { chatId, wake } = await told("run-notes-schedule");
+  const messages: SessionMessage.WithParts[] = [];
+  /** What the model reads of the chat's schedule on a turn that starts now. */
+  const read = async () => {
+    messages.push((await wake(RUN)).message);
+    return SessionMessage.toUIMessages(messages)
+      .at(-1)
+      ?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .filter((text) => /runs on a schedule|no schedule now/.test(text));
+  };
+  const schedule = {
+    name: "Seed prices",
+    paused: false,
+    rule: { start: "2099-01-05T09:00:00", timeZone: "America/Chicago" },
+    runsOn: workspacePlaces().deviceId,
+  };
+
+  expect(await read()).toEqual([]);
+  (await setChatSchedule(chatId, schedule))._unsafeUnwrap();
+  expect(await read()).toEqual([
+    expect.stringContaining(
+      '"Seed prices" (Once, Jan 5 at 9:00 AM). Next run: Mon, Jan 5, 2099, 9:00 AM CST, the last one.',
+    ),
+  ]);
+  expect(await read()).toEqual([]);
+  (
+    await setChatSchedule(chatId, { ...schedule, paused: true })
+  )._unsafeUnwrap();
+  expect(await read()).toEqual([expect.stringContaining("It is paused")]);
+  (await setChatSchedule(chatId, null))._unsafeUnwrap();
+  expect(await read()).toEqual([
+    expect.stringContaining("This chat has no schedule now."),
+  ]);
+  expect(await read()).toEqual([]);
 });
 
 it("claims no more of a project's old folder than is so", async () => {

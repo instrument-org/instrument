@@ -47,13 +47,13 @@ it("tells a late run the time, how late it is, and to leave out a job whose time
     .toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      This is the run of this chat's schedule ("Turn on the heater") due Sat, Dec 5, 3:00 PM CST. It is now Sun, Dec 6, 8:00 AM CST, so this run is 17 hours late, most likely because the computer was asleep or this chat was still at work. The runs due Thu, Dec 3, 3:00 PM CST, Fri, Dec 4, 3:00 PM CST passed without running. If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.
+      This is the run of this chat's schedule ("Turn on the heater") due Sat, Dec 5, 3:00 PM CST. It is now Sun, Dec 6, 8:00 AM CST, so this run is 17 hours late, most likely because the computer was asleep or this chat was still at work. The runs due Thu, Dec 3, 3:00 PM CST, Fri, Dec 4, 3:00 PM CST passed without running. If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise do what the schedule is for, as if asked again now, and end with what you found. When that leaves later runs nothing to do (what it waited for has come, or is off), stop the schedule in this run and say so; otherwise say nothing of the schedule. The user may not be at the screen: ask with a question card only for what you can't go on without.
       </instrument-system-note>"
     `);
 });
 
 it("says nothing of the time to a run within five minutes of it", () => {
-  expect(read(DUE + 5 * 60 * 1000)).not.toContain("late");
+  expect(read(DUE + 5 * 60 * 1000)).not.toContain("so this run is");
   expect(read(DUE + 5 * 60 * 1000 + 1)).toContain("5 minutes late");
 });
 
@@ -68,6 +68,21 @@ it("tells a run whose first request went out late the same, after its note", () 
     "
     <instrument-system-note>
     This scheduled run waited before it could begin. It is now Sun, Dec 6, 8:00 AM CST, so this run is 17 hours late, most likely because the computer was offline or asleep. If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise go on with it.
+    </instrument-system-note>"
+  `);
+});
+
+it("says only when a run started above the replies a rollover carried of it", () => {
+  expect(
+    read(DUE + 17 * HOUR, {
+      dateOnly: true,
+      instructions: "Turn it on.",
+      skipped: [DUE - 24 * HOUR],
+    }),
+  ).toMatchInlineSnapshot(`
+    "
+    <instrument-system-note>
+    A run of this chat's schedule ("Turn on the heater") started Sun, Dec 6, 8:00 AM CST. What you told the user in it:
     </instrument-system-note>"
   `);
 });

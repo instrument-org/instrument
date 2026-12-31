@@ -6,7 +6,7 @@ import { type BrowserWindow, WebContentsView } from "electron";
  * drawn over everything the window draws, so the window's own overlay is
  * under it; this one is a view of its own laid over the popup's: the glow
  * and the chip, and every press, scroll and hover of the person's stops on
- * it. A press anywhere but the chip shakes the chip; a press of its X is
+ * it. A press or a scroll anywhere but the chip shakes the chip; a press of its X is
  * handed back to the window, which dismisses the chip and closes this view,
  * letting the person into the popup's page. The agent's input goes to the
  * popup's page over CDP and is unaffected.
@@ -57,11 +57,14 @@ a:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 <a href="${DISMISS_URL}" aria-label="${escapeHtml(look.words.dismiss)}" title="${escapeHtml(look.words.dismiss)}">${icon(X_PATH)}</a>
 </div></div><script>
 const chip = document.querySelector(".chip");
+let scrolledAt = -Infinity;
 for (const type of ["mousedown", "contextmenu", "wheel"]) {
   addEventListener(type, (event) => {
     if (chip.contains(event.target)) return;
     event.preventDefault();
-    if (type === "mousedown" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const isNewScroll = type === "wheel" && event.timeStamp - scrolledAt > 200;
+    if (type === "wheel") scrolledAt = event.timeStamp;
+    if ((type === "mousedown" || isNewScroll) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       chip.animate([0, -10, 10, -7, 7, -3, 0].map((x) => ({ transform: "translateX(" + x + "px)" })), { duration: 400, easing: "ease-out" });
     }
   }, { passive: false });

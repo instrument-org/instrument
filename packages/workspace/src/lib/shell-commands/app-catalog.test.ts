@@ -398,6 +398,8 @@ describe("app catalog", () => {
     ],
     ["microsoft", ["microsoft-copilot", "onedrive", "onenote", "outlook"]],
   ])("answers %s with its products first", (query, slugs) => {
+    // Windows Settings is offered only on Windows.
+    onTestFinished(stubPlatform("win32"));
     expect(
       searchAppCatalog(query)
         .slice(0, slugs.length)

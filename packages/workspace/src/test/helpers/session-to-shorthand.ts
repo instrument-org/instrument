@@ -185,6 +185,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-projects": {
       return `<data-projects>${part.data.names.join(",")}</data-projects>`;
     }
+    case "data-schedule": {
+      return `<data-schedule>${part.data.schedule?.name ?? ""}</data-schedule>`;
+    }
     case "data-folderSkills": {
       return `<data-folderSkills>${part.data.skills.map((skill) => skill.name).join(",")}</data-folderSkills>`;
     }
@@ -222,6 +225,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     }
     case "data-startedFromChat": {
       return `<data-startedFromChat chat="${part.data.chat}">${part.data.title}</data-startedFromChat>`;
+    }
+    case "data-openedByApp": {
+      return "<data-openedByApp />";
     }
     case "data-fromChat": {
       return `<data-fromChat kind="${part.data.kind}">${part.data.text}</data-fromChat>`;
@@ -293,6 +299,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     }
     case "data-stepFacts": {
       return `<data-stepFacts step="${part.data.step}" />`;
+    }
+    case "data-listAnswer": {
+      return `<data-listAnswer list="${part.data.list.title}" />`;
     }
     case "data-suggestions": {
       return `<data-suggestions${part.data.picked === undefined ? "" : ` picked="${String(part.data.picked)}"`}>${part.data.lines.join(",")}</data-suggestions>`;

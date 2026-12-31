@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   forgetMemory,
+  listDeletedMemories,
   listMemories,
   listMemoriesAtHand,
   type Memory,
@@ -15,7 +16,9 @@ import {
 } from "../memory/store";
 import { learnedIn } from "../memory/learned-in";
 import { relatedMemories } from "../memory/related";
+import { isRunAlone } from "../schedule/last-run";
 import { recordMemoryChange } from "../setup-changes";
+import { type ChangeMaker } from "../synced-store/synced-record";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { MEMORY_COMMAND } from "../../model-text/commands/memory-command";
 import { type ChatId } from "../../schemas/chat-id";
@@ -44,6 +47,13 @@ const MemoryOutput = z.object({
 /** A memory whose file can't be read right now, named in a list all the same. */
 const UnreadMemory = z.object({ name: z.string(), unread: z.literal(true) });
 
+/** A memory the user deleted, of which its name and when are all that is stored. */
+const DeletedMemory = z.object({
+  name: z.string(),
+  /** When, to the minute, in UTC as the chats' records are. */
+  deleted: z.string(),
+});
+
 const ShownMemory = MemoryOutput.extend({ text: z.string() });
 
 const Said = z.string();
@@ -65,6 +75,10 @@ function described(
   };
 }
 
+function minute(at: Date): string {
+  return `${at.toISOString().slice(0, 16)}Z`;
+}
+
 function counted(count: number): string {
   return `${count} ${count === 1 ? "memory" : "memories"}`;
 }
@@ -74,6 +88,11 @@ function origin(memory: z.output<typeof MemoryOutput>): string {
   return memory.learned_in
     ? `from "${memory.learned_in}" · ${memory.day}`
     : memory.day;
+}
+
+/** What a save or a forget in the chat is marked as made by: nothing where the user asked. */
+async function changeMaker(chatId: ChatId): Promise<ChangeMaker | undefined> {
+  return (await isRunAlone(chatId)) ? "run" : undefined;
 }
 
 /** A field naming one memory, with what to do when it is left out. */
@@ -102,16 +121,22 @@ function notForgotten(error: unknown): Error {
 export const memoryList = defineCapability({
   input: z.object({}),
   name: "memory.list",
-  output: z.array(z.union([MemoryOutput, UnreadMemory])),
-  async run() {
+  output: z.array(z.union([MemoryOutput, UnreadMemory, DeletedMemory])),
+  async run(_input, ctx) {
     const { memories, notAtHand, unreadable } =
       await listMemoriesAtHand(memoryDir());
     const titles = await learnedIn(memories);
+    // Only a run goes back through chats from before the user deleted
+    // something. Anywhere else a save is of what they just said.
+    const deleted = (await isRunAlone(ctx.chatId))
+      ? await listDeletedMemories(memoryDir())
+      : [];
     return [
       ...memories.map((memory) => described(memory, titles)),
       ...[...notAtHand, ...unreadable]
         .toSorted()
         .map((name) => ({ name, unread: true as const })),
+      ...deleted.map(({ at, name }) => ({ deleted: minute(at), name })),
     ];
   },
   summary:
@@ -122,15 +147,18 @@ export const memoryList = defineCapability({
   },
   text(listed) {
     const memories = listed.flatMap((memory) =>
-      "unread" in memory ? [] : [memory],
+      "headline" in memory ? [memory] : [],
     );
     const unread = listed.flatMap((memory) =>
       "unread" in memory ? [memory.name] : [],
     );
-    if (listed.length === 0) {
-      return `Nothing remembered yet. ${NAME} save <name> keeps something.`;
-    }
+    const deleted = listed.flatMap((memory) =>
+      "deleted" in memory ? [memory] : [],
+    );
     return [
+      ...(memories.length === 0 && unread.length === 0
+        ? [`Nothing remembered yet. ${NAME} save <name> keeps something.`]
+        : []),
       ...(memories.length > 0
         ? [
             `${counted(memories.length)}, newest first (${NAME} show <name> for one whole):`,
@@ -143,6 +171,12 @@ export const memoryList = defineCapability({
       ...(unread.length > 0
         ? [
             `${memories.length > 0 ? `${unread.length} more` : counted(unread.length)} can't be read right now: ${unread.join(", ")}`,
+          ]
+        : []),
+      ...(deleted.length > 0
+        ? [
+            "Deleted by the user, newest first, by name alone. Don't save what one of these says, under any name, unless the user has said it again since the time beside it:",
+            ...deleted.map((memory) => `  ${memory.name}  ${memory.deleted}`),
           ]
         : []),
     ].join("\n");
@@ -199,6 +233,7 @@ export const memorySave = defineCapability({
       );
     }
     const { memory, replaced } = await saveMemory(memoryDir(), {
+      by: await changeMaker(ctx.chatId),
       chat: ctx.chatId,
       name,
       text: body,
@@ -249,6 +284,7 @@ export const memoryForget = defineCapability({
   output: Said,
   async run({ name }, ctx) {
     const memory = await forgetMemory(memoryDir(), name, {
+      by: await changeMaker(ctx.chatId),
       trash: ctx.services.trash,
     }).catch((error: unknown) => {
       throw notForgotten(error);

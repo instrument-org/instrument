@@ -11,6 +11,7 @@ vi.mock("@/electron-main/stores/machine/state", () => ({
 }));
 
 const {
+  claimUpdateMemoriesIntro,
   claimUpgradeIntro,
   dueUpgradeIntro,
   finishUpgradeIntro,
@@ -99,5 +100,30 @@ describe("the introduction due", () => {
     expect(claimUpgradeIntro("scheduled-chats")).toBe(true);
     finishUpgradeIntro("scheduled-chats");
     expect(dueUpgradeIntro()?.id).toBe("text-size");
+  });
+});
+
+describe("the Update memories mark", () => {
+  beforeEach(() => {
+    state.clear();
+    noteScheduledForIntros(false);
+    // Frees this launch's one showing.
+    replayUpgradeIntro("text-size");
+    finishUpgradeIntro("text-size");
+  });
+
+  it("comes after the introductions an upgrade owes, and never in a launch that showed one", () => {
+    noteUpgradeIntros("3.1.20");
+    expect(claimUpdateMemoriesIntro()).toBe(false);
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(true);
+    finishUpgradeIntro("scheduled-chats");
+    expect(claimUpdateMemoriesIntro()).toBe(false);
+  });
+
+  it("goes to one window, and keeps every introduction to the next launch", () => {
+    expect(claimUpdateMemoriesIntro()).toBe(true);
+    expect(claimUpdateMemoriesIntro()).toBe(false);
+    noteUpgradeIntros("3.1.20");
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(false);
   });
 });

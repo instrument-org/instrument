@@ -127,6 +127,7 @@ import {
   writeInGuide,
 } from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
+import { COMPUTER_SETTINGS_FORMAT } from "../computer-settings/apps";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { macAppNamed } from "../mac-apps/bundled-apps";
 import { bundledMacAppHere } from "../apps/mac-app";
@@ -190,7 +191,9 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           .join("; ");
   const way = catalogWayIn(entry);
   const macApp =
-    way.kind === "mac-app" || way.kind === "app-scripts"
+    way.kind === "mac-app" ||
+    way.kind === "app-scripts" ||
+    way.kind === "computer-settings"
       ? bundledMacAppHere(way.bundleId)
       : undefined;
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
@@ -237,7 +240,8 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
                       : entry.family === "apple"
                         ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
                         : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
-                    : way.kind === "app-scripts"
+                    : way.kind === "app-scripts" ||
+                        way.kind === "computer-settings"
                       ? macApp === undefined
                         ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
                         : `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ask with ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which the user allows on the card once the steps below are done.`
@@ -262,6 +266,8 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         surface.format === "cli" &&
         surface.name === way.command) ||
       (way.kind === "app-scripts" && surface.format === APP_SCRIPTS_FORMAT) ||
+      (way.kind === "computer-settings" &&
+        surface.format === COMPUTER_SETTINGS_FORMAT) ||
       (way.kind === "app-program" && surface.program === way.program) ||
       (way.kind === "app-bundle" && surface.bundle?.url === way.url) ||
       (way.kind === "local" && surface.package === way.package) ||

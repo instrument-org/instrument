@@ -108,12 +108,12 @@ afterEach(() => {
   getDefaultStore().set(chatBoxesAtom, {});
 });
 
-/** Opens an answered chat with `REPLY` waiting in its box. */
-async function openChat() {
+/** Opens a chat answered with `answer`, and `REPLY` waiting in its box. */
+async function openChat(answer = "At nine.") {
   await renderAppWindow();
   const messages =
     buildFrames(
-      [user("When does it open?"), prose("At nine."), stop()],
+      [user("When does it open?"), prose(answer), stop()],
       Date.now() - 60_000,
     ).at(-1)?.messages ?? [];
   const sessionId = messages[0]?.metadata.sessionId;
@@ -292,4 +292,65 @@ it("writes no message for a reply another device is sending, and has back what t
     expect(up?.querySelector(`[aria-label="Remove ${name}"]`)).not.toBeNull();
   }
   expect(up?.textContent).toContain("Shorten this");
+});
+
+const cardButtons = (name: string) =>
+  [
+    ...document.querySelectorAll<HTMLButtonElement>("[data-group-up] button"),
+  ].filter((button) => button.textContent === name);
+
+/** Opens a chat whose reply has an email about each berth, and types a new price in the first one's edit form. */
+async function editFirstEmail() {
+  const email = (berth: string) =>
+    `\`\`\`message\n---\nmessage: email\nto: Harbor Office <office@harbor.example>\nsubject: ${berth}\n---\n${berth} is $4,800.\n\`\`\``;
+  await openChat(
+    `${email("Berth 12")}\n\nAnd the other:\n\n${email("Berth 9")}`,
+  );
+  cardButtons("Edit")[0]?.click();
+  await settled();
+  const form = [
+    ...document.querySelectorAll<HTMLTextAreaElement>(
+      "[data-group-up] textarea",
+    ),
+  ].find(({ value }) => value.includes("$4,800"));
+  if (!form) {
+    throw new Error("the card's edit form is not open");
+  }
+  await userEvent.fill(form, "Berth 12 is $5,400.");
+  return form;
+}
+
+it("sends the words in a message card's open edit form with a typed message, and closes the form", async () => {
+  const form = await editFirstEmail();
+  press("Send");
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledOnce();
+  });
+  expect(create.mock.lastCall?.[0]).toMatchObject({
+    prompt: "Thanks",
+    viewing: {
+      editedMessages: [
+        { body: "Berth 12 is $5,400.", kind: "email", subject: "Berth 12" },
+      ],
+    },
+  });
+  await settled();
+  expect(form.isConnected).toBe(false);
+  expect(document.querySelector("[data-group-up]")?.textContent).toContain(
+    "Berth 12 is $5,400.",
+  );
+});
+
+it("leaves a message card's edit form open when another card's button is pressed", async () => {
+  const form = await editFirstEmail();
+  cardButtons("Compose draft")[0]?.click();
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledOnce();
+  });
+  expect(create.mock.lastCall?.[0]).toMatchObject({
+    messageAction: { messages: [{ subject: "Berth 9" }] },
+    viewing: undefined,
+  });
+  await settled();
+  expect(form.isConnected).toBe(true);
 });

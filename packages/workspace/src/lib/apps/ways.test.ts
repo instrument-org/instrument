@@ -46,7 +46,8 @@ function wayInReach(way: CatalogWayIn, entry: AppCatalogEntry) {
     }
     case "app-bundle":
     case "app-program":
-    case "app-scripts": {
+    case "app-scripts":
+    case "computer-settings": {
       return { at: way.bundleId, id: "app" };
     }
     case "local": {
@@ -256,11 +257,15 @@ describe("an entry first reached through an app on this computer", () => {
           !entry.authMethods.some(
             // A Mac app's scripts are kept from older builds by `automation`,
             // a server that reads a key by `app_key`, one that is a download
-            // by `app_bundle`.
+            // by `app_bundle`, a computer's settings by `computer_settings`.
             (method) =>
-              ["app", "app_bundle", "app_key", "automation"].includes(
-                method.type,
-              ),
+              [
+                "app",
+                "app_bundle",
+                "app_key",
+                "automation",
+                "computer_settings",
+              ].includes(method.type),
           ),
       )
       .map((entry) => entry.slug);

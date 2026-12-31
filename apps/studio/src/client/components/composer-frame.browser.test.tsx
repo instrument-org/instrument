@@ -4,6 +4,7 @@
 // real one: what overflowed the box was a long draft rendered by ProseMirror,
 // not a stand-in of a known height.
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { renderInBrowser } from "@/tests/render-browser";
 
 import { ComposerFrame } from "./composer-frame";
@@ -290,7 +291,7 @@ describe("a folding composer", () => {
         <button type="button">Elsewhere</button>
         <ComposerFrame
           actions={<button type="button">Send</button>}
-          folds
+          folds="without-keyboard"
           maxHeight={400}
         >
           <div aria-label="Reply" contentEditable role="textbox" />
@@ -341,5 +342,82 @@ describe("a folding composer", () => {
     find("button").focus();
     await settled();
     expect(height()).toBe(folded);
+  });
+});
+
+describe("a composer folded until it is used", () => {
+  async function showFolded() {
+    const screen = await renderInBrowser(
+      <div style={{ width: 480 }}>
+        <ComposerFrame
+          actions={<button type="button">Send</button>}
+          folds="until-used"
+          maxHeight={400}
+        >
+          <div aria-label="Reply" contentEditable role="textbox" />
+        </ComposerFrame>
+        <button type="button">Elsewhere</button>
+      </div>,
+    );
+    const reply = screen.getByRole("textbox", { name: "Reply" });
+    const send = screen.getByRole("button", { name: "Send" });
+    window.focus();
+    // The keyboard lands in the box as its screen comes up.
+    (reply.element() as HTMLElement).focus();
+    await expect.element(reply).toHaveFocus();
+    expect(send.elements()).toEqual([]);
+    return { elsewhere: screen.getByText("Elsewhere"), reply, send };
+  }
+
+  it("opens at a click, and folds once the keyboard goes elsewhere", async () => {
+    const { elsewhere, reply, send } = await showFolded();
+    await userEvent.click(reply);
+    await expect.element(send).toBeVisible();
+    (elsewhere.element() as HTMLElement).focus();
+    await expect.poll(() => send.elements()).toEqual([]);
+  });
+
+  it("opens as something is typed, and stays open once that is gone", async () => {
+    const { send } = await showFolded();
+    await userEvent.keyboard("a{Backspace}");
+    await expect.element(send).toBeVisible();
+  });
+
+  it("reaches its buttons with Tab", async () => {
+    const { send } = await showFolded();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(send).toHaveFocus();
+  });
+
+  /** A menu open elsewhere in the window, which takes the keyboard. */
+  function openLayer() {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    menu.dataset.state = "open";
+    menu.tabIndex = -1;
+    document.body.append(menu);
+    menu.focus();
+    return menu;
+  }
+
+  it("stays folded under a menu opened from outside it", async () => {
+    const { send } = await showFolded();
+    const menu = openLayer();
+    await expect.poll(() => document.activeElement).toBe(menu);
+    expect(send.elements()).toEqual([]);
+    menu.remove();
+  });
+
+  it("stays open through a menu that takes the keyboard and gives it back", async () => {
+    const { reply, send } = await showFolded();
+    await userEvent.click(reply);
+    const menu = openLayer();
+    await expect.element(send).toBeVisible();
+    (reply.element() as HTMLElement).focus();
+    menu.remove();
+    for (let frame = 0; frame < 5; frame += 1) {
+      await new Promise(requestAnimationFrame);
+    }
+    await expect.element(send).toBeVisible();
   });
 });

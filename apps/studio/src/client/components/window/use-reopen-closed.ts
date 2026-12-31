@@ -1,5 +1,11 @@
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
+import {
+  type BrowserTargetId,
+  browserTargetOrNull,
+} from "@instrument-org/workspace/client";
+import { visitIdOf } from "@/shared/window/visit-id";
 import { reopeningOf } from "@/shared/window/closed-tabs";
 import { useStore } from "jotai";
 import { appTabCommand } from "@/shared/window/app-tab-ops";
@@ -55,19 +61,15 @@ export function useReopenClosed({
    * one gives way (`givesWay`) and both are this window's, it closes behind
    * the pick, off the list with nothing kept to reopen.
    */
-  const showGroup = (
-    group: string,
-    { at, from }: { at?: readonly string[]; from?: string } = {},
-  ) => {
+  const showGroup = (group: string, { from }: { from?: string } = {}) => {
     if (
       from !== group &&
       givesWay(from) &&
       groupList.open.some((entry) => entry.group === group)
     ) {
-      groups.noteArrival(group, at);
       groups.closeAll([from], group);
     }
-    groups.show(group, { at });
+    groups.show(group);
   };
   /**
    * One entry of the window's closed list back, by its id: a whole tab group
@@ -130,16 +132,31 @@ export function useReopenClosed({
     } = {},
   ): string | undefined => {
     // A tab id is never opened twice. A page's guest went with it, and
-    // comes back when the page shows, at the address it had, the way a
-    // launch brings a tab's page back.
+    // comes back when the page shows, at the address it had and on the
+    // history main kept, the way a launch brings a tab's page back.
+    const pages: { from: BrowserTargetId; to: BrowserTargetId }[] = [];
     const reopening = reopeningOf(entry, {
-      again: (tab) => reopenedTab(tab, newScreenId()),
+      again: (tab) => {
+        const reopened = reopenedTab(tab, newScreenId());
+        const closedPage = browserTargetOrNull(visitIdOf(tab));
+        const page = browserTargetOrNull(visitIdOf(reopened));
+        if (tab.kind === "page" && closedPage !== null && page !== null) {
+          pages.push({ from: closedPage, to: page });
+        }
+        return reopened;
+      },
       isOpen: (group) =>
         groupList.open.some((each) => each.group === group) &&
         windowTabs.allTabs.some((each) => each.group === group),
     });
     if (!reopening) {
       return undefined;
+    }
+    // Sent ahead of the window's asks for the pages themselves.
+    if (pages.length > 0) {
+      void mainClient.browser.reopenPages.call(pages).catch(() => {
+        // The pages come back all the same, at their addresses with no history.
+      });
     }
     noteRestoredTabs(closedTabsOf(entry));
     if (reopening.kind !== "group" && behind) {
@@ -160,13 +177,7 @@ export function useReopenClosed({
       } else {
         windowTabs.reopen(reopening.placing.tab, reopening.placing.index);
       }
-      showGroup(reopening.group, {
-        at:
-          reopening.kind === "side"
-            ? reopening.placing.tabs.map((tab) => tab.id)
-            : [reopening.placing.tab.id],
-        from,
-      });
+      showGroup(reopening.group, { from });
       return undefined;
     }
     const leaving = givesWay(from) ? from : undefined;

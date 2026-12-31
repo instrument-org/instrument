@@ -29,6 +29,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AIProviderIcon } from "./ai-provider-icon";
+import {
+  StoppingChats,
+  stoppingChatsClause,
+  useStoppingChats,
+} from "@/client/components/stopping-chats";
 import { ProviderLead } from "./toast-brand-leads";
 
 const formatCredits = (credits: number) => {
@@ -180,6 +185,7 @@ export function ConfirmRemoveProvider({
   const remove = useMutation(
     rpcClient.workspace.providerConfig.remove.mutationOptions(),
   );
+  const stopping = useStoppingChats(id, open);
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
@@ -187,9 +193,13 @@ export function ConfirmRemoveProvider({
           <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
           <AlertDialogDescription>
             The saved key will be deleted, and chats on its models will need a
-            different model. You’ll need the key to add {label} again.
+            different model.{" "}
+            {stopping.chats.length > 0 &&
+              `${stoppingChatsClause(stopping.chats.length)} until you choose one. `}
+            You’ll need the key to add {label} again.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <StoppingChats stopping={stopping} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction

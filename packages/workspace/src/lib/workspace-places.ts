@@ -130,10 +130,15 @@ export type WorkspacePlaces = Readonly<{
   // server and iCloud Drive's app folders; absent off macOS and in builds that
   // do not carry it.
   macHelperBinPath?: AbsolutePath;
-  // How the Mac apps' MCP server the app ships starts (`lib/mac-apps/main.ts`):
-  // a program and the arguments ahead of the server's name, run with
-  // `nodeExecEnv`. Absent off macOS, where no app is `runtime: bundled`.
-  macAppsServer?: Readonly<{ args: readonly string[]; command: string }>;
+  // How the bundled apps' MCP server the app ships starts
+  // (`lib/mac-apps/main.ts`): a program and the arguments ahead of the
+  // server's name, run with `nodeExecEnv`, and the system whose apps it runs
+  // where that is not a Mac. Absent on Linux, which has none.
+  macAppsServer?: Readonly<{
+    args: readonly string[];
+    command: string;
+    platform?: "win32";
+  }>;
   // The Seatbelt launcher (`instrument-seatbelt`) native commands start
   // through on macOS, applying a profile compiled once per set of rules;
   // absent, they start through sandbox-exec.

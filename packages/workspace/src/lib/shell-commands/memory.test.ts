@@ -17,6 +17,7 @@ import {
   knowChat,
 } from "../../test/helpers/mock-chat-config";
 import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
+import { ensureChat } from "../chat/chat-records";
 import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
 import { createMemoryCommand } from "./memory";
@@ -26,15 +27,16 @@ import { type WorkspaceServices } from "../workspace-services";
 import { createMockServices } from "../../test/helpers/mock-services";
 
 const id = ChatIdSchema.parse("memory-command-test");
-const sessionId = StoreId.newSessionId();
 
 let chatId: ChatId;
+let sessionId: StoreId.Session;
 let services: WorkspaceServices;
 let root: string;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-command-test-"));
   await writeWorkspaceRecord(root);
+  sessionId = StoreId.newSessionId();
   ({ chatId, services } = createMockChatConfig(id));
   usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
@@ -76,6 +78,95 @@ function run(args: string[], stdin = "", role: "chat" | "task" = "chat") {
     }),
   );
 }
+
+/** A message in the chat: a scheduled run's start, or what the user typed. */
+async function arrives(start: "run" | "typed") {
+  const messageId = StoreId.newMessageId();
+  const made = { createdAt: new Date(), sessionId };
+  const metadata = { ...made, id: StoreId.newPartId(), messageId };
+  (
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: made,
+        parts: [
+          start === "typed"
+            ? { metadata, state: "done", text: "Thanks", type: "text" }
+            : {
+                data: {
+                  by: "schedule",
+                  due: Date.parse("2026-12-30T18:00:00Z"),
+                  name: "Every week",
+                  timeZone: "America/Denver",
+                },
+                metadata,
+                type: "data-scheduledRun",
+              },
+        ],
+        role: "user",
+      },
+      chatId,
+    )
+  )._unsafeUnwrap();
+}
+
+describe("the memories the user deleted", () => {
+  beforeEach(async () => {
+    sessionId = StoreId.newSessionId();
+    chatId = await ensureChat(sessionId, "Update memories");
+  });
+
+  it("are named under the list in a scheduled run until the user types, and in no other chat", async () => {
+    await run(["save", "closed-mondays"], "Your studio is closed on Mondays.");
+    await run(["save", "no-stevia"], "No stevia.");
+    await run(["forget", "closed-mondays"]);
+    const dated = async () =>
+      (await run(["list"])).stdout
+        .replaceAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z/g, "<minute>")
+        .replaceAll(/\d{4}-\d{2}-\d{2}/g, "<day>");
+    expect(await dated()).toMatchInlineSnapshot(`
+      "1 memory, newest first (instrument memory show <name> for one whole):
+        no-stevia  from "Untitled chat" · <day>
+          No stevia.
+      "
+    `);
+
+    await arrives("run");
+    expect(await dated()).toMatchInlineSnapshot(`
+      "1 memory, newest first (instrument memory show <name> for one whole):
+        no-stevia  from "Untitled chat" · <day>
+          No stevia.
+      Deleted by the user, newest first, by name alone. Don't save what one of these says, under any name, unless the user has said it again since the time beside it:
+        closed-mondays  <minute>
+      "
+    `);
+    await run(["forget", "no-stevia"]);
+    expect(await dated()).toMatchInlineSnapshot(`
+      "Nothing remembered yet. instrument memory save <name> keeps something.
+      Deleted by the user, newest first, by name alone. Don't save what one of these says, under any name, unless the user has said it again since the time beside it:
+        closed-mondays  <minute>
+      "
+    `);
+
+    await arrives("typed");
+    expect(await dated()).toBe(
+      "Nothing remembered yet. instrument memory save <name> keeps something.\n",
+    );
+  });
+
+  it("stay named after a run saves one under its old name and forgets it", async () => {
+    await run(["save", "closed-mondays"], "Your studio is closed on Mondays.");
+    await run(["forget", "closed-mondays"]);
+    await arrives("run");
+    await run(["save", "closed-mondays"], "Your studio is closed on Mondays.");
+    expect((await run(["list"])).stdout).not.toContain("Deleted by the user");
+    await run(["forget", "closed-mondays"]);
+
+    expect((await run(["list"])).stdout).toMatch(
+      /^Nothing remembered yet\..*\nDeleted by the user, .*\n {2}closed-mondays {2}/,
+    );
+  });
+});
 
 describe("memory", () => {
   it("says there is nothing yet", async () => {

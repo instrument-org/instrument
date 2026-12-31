@@ -93,7 +93,7 @@ importers:
     devDependencies:
       '@instrument-org/agent-hooks':
         specifier: github:instrument-org/agent-hooks
-        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/0740167360f5fd3b423943a4eb0310b7f68c5703
+        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/c8a119e6e783bb3c6ebd7c7da14ab5010dd6a0d0
       '@instrument-org/typescript-config':
         specifier: workspace:*
         version: link:packages/typescript-config
@@ -1159,6 +1159,9 @@ importers:
       jsdom:
         specifier: ^30.1.2
         version: 30.1.2(@noble/hashes@2.2.0)
+      koffi:
+        specifier: 3.5.0
+        version: 3.5.0
       temporal-polyfill:
         specifier: 1.0.8
         version: 1.0.8
@@ -2243,9 +2246,9 @@ packages:
       '@types/node':
         optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/0740167360f5fd3b423943a4eb0310b7f68c5703':
-    resolution: {gitHosted: true, integrity: sha512-mvnAbFqSKiQOAUs/muqVq8SUwnvEJrqdVthLKH8at6Vf5s4+QfXPT/ExuOeG47Fq7g/WFFK84BwDVpu/3wUU5A==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/0740167360f5fd3b423943a4eb0310b7f68c5703}
-    version: 1.22.1
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/c8a119e6e783bb3c6ebd7c7da14ab5010dd6a0d0':
+    resolution: {gitHosted: true, integrity: sha512-FAF1vU3qDBgNwFPlkEbN0ftcKIsOHuZTIZDMn4fQqQJMz2bXE4uihFTyPu+sOi+l2KEtCWxf7WXc2o0BCxwjYA==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/c8a119e6e783bb3c6ebd7c7da14ab5010dd6a0d0}
+    version: 1.23.0
     engines: {node: '>=22'}
 
   '@isaacs/fs-minipass@4.0.1':
@@ -11045,7 +11048,7 @@ snapshots:
       '@types/node': 26.6.12
     optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/0740167360f5fd3b423943a4eb0310b7f68c5703': {}
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/c8a119e6e783bb3c6ebd7c7da14ab5010dd6a0d0': {}
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:

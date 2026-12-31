@@ -58,6 +58,11 @@ export function createMacAppServer(
                       automation: true,
                     }),
                   bundleId: app.bundleId,
+                  // Another app one of the tools controls (Finder, for a
+                  // setting of the Mac's), which has a permission of its own.
+                  ...(error.app !== undefined &&
+                    error.app.bundleId !== app.bundleId &&
+                    error.app),
                   reason: error.reason,
                 },
               },

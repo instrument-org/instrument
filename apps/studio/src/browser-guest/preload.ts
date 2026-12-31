@@ -773,9 +773,53 @@ function reportTakenChords() {
   );
 }
 
+/**
+ * Has a page that has not been let have the location read `prompt` from
+ * `navigator.permissions`, as in Chrome, where Electron can only say
+ * `denied`: a site that looks first would tell the person they blocked it,
+ * and never ask. One the person did block reads `prompt` too, and learns
+ * otherwise when it asks.
+ */
+function sayLocationCanBeAsked() {
+  try {
+    contextBridge.executeInMainWorld({ func: askableLocationInPage });
+  } catch {
+    // A page with no main world to run in reads no permissions either.
+  }
+}
+
+/** Runs in the page's world, so everything it uses is its own. */
+function askableLocationInPage() {
+  if (!isSecureContext || typeof PermissionStatus !== "function") {
+    return;
+  }
+  const proto = PermissionStatus.prototype;
+  const state = Object.getOwnPropertyDescriptor(proto, "state");
+  // oxlint-disable-next-line typescript/unbound-method -- kept to call on each status with `Reflect.apply`, past the wrapper
+  const name = Object.getOwnPropertyDescriptor(proto, "name")?.get;
+  if (!state?.get || !name) {
+    return;
+  }
+  Object.defineProperty(proto, "state", {
+    ...state,
+    // A proxy, so the getter still reads as the browser's own.
+    // oxlint-disable-next-line typescript/unbound-method -- kept to call on each status with `Reflect.apply`, past the wrapper
+    get: new Proxy(state.get, {
+      apply: (native, status, args) => {
+        const said: unknown = Reflect.apply(native, status, args);
+        return said === "denied" &&
+          Reflect.apply(name, status, []) === "geolocation"
+          ? "prompt"
+          : said;
+      },
+    }),
+  });
+}
+
 sizeWindowAsPage();
 reportScriptOpens();
 reportCapture();
+sayLocationCanBeAsked();
 reportEdits();
 reportPictureInPicture();
 reportPlayer();

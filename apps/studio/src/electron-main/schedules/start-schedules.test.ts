@@ -30,7 +30,7 @@ vi.mock("../lib/capture-server-exception", () => ({
 vi.mock("../lib/electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
 }));
-/** Whether anything is scheduled, each time main noted it. */
+/** Whether this computer has anything scheduled, each time main noted it. */
 const noted = vi.hoisted((): boolean[] => []);
 vi.mock("../tray/keeps-running", () => ({
   noteScheduledChats: (has: boolean) => {
@@ -45,7 +45,13 @@ vi.mock("../stores/workspace/state", () => ({
     kept.runs = runs;
   },
 }));
-vi.mock("../lib/upgrade-intros", () => ({ noteScheduledForIntros: vi.fn() }));
+/** Whether anything is scheduled on any computer, each time the introductions were told. */
+const toldIntros = vi.hoisted((): boolean[] => []);
+vi.mock("../lib/upgrade-intros", () => ({
+  noteScheduledForIntros: (has: boolean) => {
+    toldIntros.push(has);
+  },
+}));
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
 const startedAs: DeviceId[] = [];
@@ -140,9 +146,10 @@ describe("main's side of the scheduled runs", () => {
   const facts = (
     underWay: RunUnderWay[],
     any: "not read" | boolean = true,
+    here = any,
   ): KnownFacts => ({
     atWork: { chats: [], pages: [] },
-    schedules: { any, underWay },
+    schedules: { any, here, underWay },
   });
   const CRASHED = {
     cutOff: true,
@@ -239,6 +246,21 @@ describe("main's side of the scheduled runs", () => {
     expect(noted).toEqual([true, false]);
   });
 
+  it("runs in the background for no chat another computer runs, whose introduction still counts as seen", () => {
+    noted.length = 0;
+    toldIntros.length = 0;
+    const reader = start();
+    reader.facts?.(facts([], true, "not read"));
+    reader.facts?.(facts([], true, false));
+    // Moved here, then back.
+    reader.facts?.(facts([], true, true));
+    reader.facts?.(facts([], true, false));
+    expect({ noted, toldIntros }).toEqual({
+      noted: [false, true, false],
+      toldIntros: [true],
+    });
+  });
+
   it("counts a one-off's only run as scheduled until it ends, over a restart of the host too", async () => {
     noted.length = 0;
     const reader = start();
@@ -268,6 +290,28 @@ describe("main's side of the scheduled runs", () => {
     opened(reader);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(noted).toEqual([true, false]);
+  });
+
+  it("doesn't run in the background for a run of Update memories alone, whose run is still kept for the next launch", () => {
+    noted.length = 0;
+    toldIntros.length = 0;
+    const run = {
+      chatId: "update-memories-weekly" as ChatId,
+      due: EIGHT_AM,
+    };
+    const reader = start();
+    const running = facts([run], false);
+    reader.facts?.(running);
+    reader.ended?.(running, CRASHED);
+    reader.facts?.(running);
+    expect({ kept: kept.runs, noted, toldIntros }).toEqual({
+      kept: [run],
+      noted: [false],
+      toldIntros: [false],
+    });
+
+    reader.facts?.(facts([run, { chatId: NEWS, due: EIGHT_AM }], false));
+    expect(noted).toEqual([false, true]);
   });
 
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {

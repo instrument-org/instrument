@@ -1,5 +1,6 @@
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { call, os, ORPCError } from "@orpc/server";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -190,6 +191,22 @@ vi.mock(
   }),
 );
 
+// Each folder moved away while the host kept its watches in it closed.
+const closedWatches = vi.hoisted(() => [] as string[]);
+vi.mock("@/electron-main/lib/host-watches-closed", async () => {
+  const { existsSync } = await import("node:fs");
+  return {
+    withHostWatchesClosed: async <T>(folder: string, act: () => Promise<T>) => {
+      const wasThere = existsSync(folder);
+      const answer = await act();
+      if (wasThere && !existsSync(folder)) {
+        closedWatches.push(folder);
+      }
+      return answer;
+    },
+  };
+});
+
 // The app's runtime folder, as a Windows install has it.
 vi.mock("@/electron-main/lib/runtime-dir", () => ({
   getRuntimeDir: () => String.raw`C:\Users\windows-user\.instrument\runtime`,
@@ -247,6 +264,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   closedFolders.length = 0;
+  closedWatches.length = 0;
   mac.finder.mockReset();
   mac.recycle.mockReset();
   mac.refusesTrash = false;
@@ -333,6 +351,29 @@ it.each([
     expect(await fs.readdir(into)).toEqual([]);
   },
 );
+
+it("has the host keep its watches in a folder closed for each way of moving it", async () => {
+  const { shell } = await import("electron");
+  // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
+  shell.trashItem = (at: string) => fs.rm(at, { recursive: true });
+  const real = await fs.realpath(dir);
+  const site = path.join(real, "Site");
+  const renamed = path.join(real, "Old site");
+  const into = path.join(real, "Papers");
+  const moved = path.join(into, "Old site");
+  await fs.mkdir(site);
+  await fs.mkdir(into);
+
+  await call(files.rename, { name: "Old site", path: site }, options);
+  await call(files.moveInto, { folder: into, paths: [renamed] }, options);
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+  await call(files.trash, { path: site }, options);
+
+  expect(closedWatches).toEqual([site, renamed, moved, renamed, site]);
+  // Drops the delete, which this Trash can't restore, from the journal the tests share.
+  await expect(call(files.undo, undefined, options)).rejects.toThrow();
+});
 
 it("neither reads nor writes the app's own data", async () => {
   const keys = path.join(dir, "keys");
@@ -1247,3 +1288,48 @@ it("lets only the app's own programs through Windows' ransomware protection", as
     Object.defineProperty(process, "platform", { value: real });
   }
 });
+
+it("duplicates a folder with its relative links leading into the copy", async () => {
+  const folder = path.join(dir, "Garden");
+  await fs.mkdir(folder);
+  await fs.writeFile(path.join(folder, "plan.md"), "plan");
+  await fs.symlink("plan.md", path.join(folder, "latest.md"));
+
+  const copy = await call(files.duplicate, { path: folder }, options);
+
+  expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe("plan.md");
+});
+
+it.runIf(process.platform === "darwin")(
+  "saves over a file with its Finder tags, comment and creation date, and no other attribute",
+  async () => {
+    const file = path.join(dir, "notes.md");
+    await fs.writeFile(file, "old");
+    const xattr = (...args: string[]) =>
+      execFileSync("/usr/bin/xattr", args, { encoding: "utf8" });
+    const kept = {
+      "com.apple.FinderInfo": `${"00".repeat(9)}0C${"00".repeat(22)}`,
+      "com.apple.metadata:_kMDItemUserTags": "62706C6973743030A0",
+      "com.apple.metadata:kMDItemFinderComment": "62706C697374303051",
+    };
+    for (const [name, value] of Object.entries(kept)) {
+      xattr("-wx", name, value, file);
+    }
+    xattr("-w", "com.apple.quarantine", "0081;0;Test;", file);
+    const made = new Date("2020-01-02T03:04:05.000Z");
+    await fs.utimes(file, made, made);
+    await fs.chmod(file, 0o444);
+
+    await call(files.write, { content: "new", path: file }, options);
+
+    expect(await fs.readFile(file, "utf8")).toBe("new");
+    for (const [name, value] of Object.entries(kept)) {
+      expect(xattr("-px", name, file).replaceAll(/\s/g, "")).toBe(value);
+    }
+    expect(xattr(file)).not.toContain("com.apple.quarantine");
+    const stats = await fs.stat(file);
+    expect(stats.birthtime).toEqual(made);
+    expect(stats.mtimeMs).toBeGreaterThan(made.getTime() + 1000);
+    expect(stats.mode & 0o777).toBe(0o444);
+  },
+);

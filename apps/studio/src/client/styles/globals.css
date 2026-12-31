@@ -258,8 +258,9 @@ img:not([draggable="true"]) {
 
 /* A ring shows for keyboard navigation and in a text field, never for focus
    code moves after a click (`focus-ring.ts`). Redefined here so every
-   `focus-visible:` utility, the `group-` and `has-` forms included, follows. */
-@custom-variant focus-visible (&:focus-visible:is(:root[data-keyboard-nav] *, input, textarea, select, [contenteditable]:not([contenteditable="false"])));
+   `focus-visible:` utility, the `group-` and `has-` forms included, follows.
+   `:root` is there for its weight, which outranks a `data-` or `hover:` one. */
+@custom-variant focus-visible (&:focus-visible:not(:root [data-no-focus-ring]));
 
 html,
 body,
@@ -269,6 +270,13 @@ body,
 
 body {
   background: var(--background);
+}
+
+/* An overlay takes every press meant for the window under it, so the
+   `pointer-events: none` a modal dialog puts on the body stops here rather
+   than restyling everything in the window (`coverRoot`, `page-pointer.ts`). */
+body[data-root-covered] > #root {
+  pointer-events: auto;
 }
 
 /* A screen's home the window focused for the person, before they press a key
@@ -294,13 +302,7 @@ body {
     outline: 2px solid var(--ring);
     outline-offset: 0;
   }
-  :root:not([data-keyboard-nav])
-    :focus-visible:not(
-      input,
-      textarea,
-      select,
-      [contenteditable]:not([contenteditable="false"])
-    ) {
+  [data-no-focus-ring]:focus-visible {
     outline: none;
   }
 
@@ -1994,6 +1996,14 @@ a.cursor-pointer {
   }
 }
 
+/* The agent's pointer on a tab's icon (`AgentPointerMark`), bobbing as the one
+ * in the page does. */
+@keyframes agent-pointer-float {
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+
 /* A site's app chip as an app added from the page's strip lands in it: a
  * brand wash over the chip and a pop of its icon, once. */
 @keyframes site-app-chip-arrived {
@@ -3232,7 +3242,16 @@ code[data-stream-frame=""] {
     animation: icon-glint 3s infinite;
   }
 
+  .agent-pointer-float {
+    will-change: translate;
+    animation: agent-pointer-float 3s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .agent-pointer-float {
+      animation: none;
+    }
+
     .shimmer-sweep,
     .icon-glint,
     .border-sweep {

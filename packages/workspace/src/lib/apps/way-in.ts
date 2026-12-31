@@ -4,6 +4,7 @@ import {
   type AppProgram,
   catalogEntryCli,
   catalogEntryAppBundle,
+  catalogEntryComputerSettings,
   catalogEntryAppProgram,
   catalogEntryExtension,
   catalogEntryLocalServer,
@@ -34,7 +35,8 @@ export type CatalogWayIn =
     }
   | { bundleId: string; envVar?: string; kind: "app-bundle"; url: string }
   | { bundleId: string; envVar?: string; kind: "app-program"; program: string }
-  | { bundleId: string; kind: "app-scripts"; name: string };
+  | { bundleId: string; kind: "app-scripts"; name: string }
+  | { bundleId: string; kind: "computer-settings"; name: string };
 
 /**
  * Where a keyed surface's key rides, as the --auth the command takes, or
@@ -66,8 +68,9 @@ export function catalogKeyPlacement(
  * How a service is reached, decided once so the index and the detail cannot
  * disagree about it: a hosted server, an API Instrument's own client signs
  * in to, a server that runs here, the server an app on this computer ships
- * (inside itself or as a download) or serves, the scripts the directory has for a Mac app, then an API a key
- * opens. A service with
+ * (inside itself or as a download) or serves, the scripts the directory has
+ * for a Mac app, the settings of this computer, then an API a key opens. A
+ * service with
  * none of those (every way in wants a sign-in client of the user's own,
  * which the card cannot make) is set up as a web app at its home, rather than
  * handed a set-up line of placeholders that no --auth the command takes can
@@ -144,6 +147,14 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
       bundleId: scripted.bundleId,
       kind: "app-scripts",
       name: scripted.name,
+    };
+  }
+  const settings = catalogEntryComputerSettings(entry);
+  if (settings) {
+    return {
+      bundleId: settings.bundleId,
+      kind: "computer-settings",
+      name: settings.name,
     };
   }
   for (const surface of entry.interfaces) {

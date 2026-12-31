@@ -344,6 +344,33 @@ export function UnreachableFileRowCard({
   );
 }
 
+/**
+ * A file whose place on this computer is not known yet, as the row card it is
+ * about to be: its mark, name and kind, all of which its name says. There is
+ * nothing to open until the place is known, so it is not a control.
+ */
+export function PendingFileRowCard({ path }: { path: string }) {
+  const filename = shownName(path);
+  return (
+    <div className={ROW_CARD} data-slot="pending-file">
+      <FileThumbnail
+        file={{ filename, hostPath: "", url: "" }}
+        isActive={false}
+        variant="primary"
+      />
+      <div className="flex min-w-0 flex-1 flex-col justify-center text-left">
+        <span className="truncate text-sm leading-5 text-foreground">
+          {filename}
+        </span>
+        <span className={cn(ROW_CARD_DETAIL, "truncate")}>
+          {getFileKindLabel({ filename })}
+        </span>
+      </div>
+      <OpensArrow />
+    </div>
+  );
+}
+
 function FileRowCard({
   absence,
   file,

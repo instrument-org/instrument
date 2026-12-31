@@ -56,6 +56,12 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
+      /** Dev only: the address that says what a download's code stands for, in place of the website's. See lib/page-after-setup.ts. */
+      INSTRUMENT_DOWNLOAD_LOOKUP: string | undefined;
+      /** Dev only: the name of the file the app was downloaded as, which a first launch reads. See lib/page-after-setup.ts. */
+      INSTRUMENT_DOWNLOAD_NAME: string | undefined;
+      /** Windows only: the person's local application data folder. */
+      LOCALAPPDATA: string | undefined;
       /** Set on the login shell that reads the person's PATH, to when the read began; a launch carrying it during the read exits. See packages/workspace/src/lib/shell-path-probe.ts. */
       INSTRUMENT_SHELL_PATH_PROBE: string | undefined;
       /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */
@@ -145,6 +151,11 @@ declare namespace NodeJS {
        */
       INSTRUMENT_NOTIFICATION_ANSWER: string | undefined;
       /**
+       * Development builds only: how macOS answers when a page's location is
+       * asked for (`allowed`, `denied`), which shows no prompt there.
+       */
+      INSTRUMENT_LOCATION_ANSWER: string | undefined;
+      /**
        * Development builds only: the platform API this launch talks to, over
        * the build's and the one chosen in Settings. See setup-environment.ts.
        */
@@ -156,6 +167,8 @@ declare namespace NodeJS {
        * without changing which one the app opens next. See lib/workspaces.ts.
        */
       INSTRUMENT_WORKSPACE: string | undefined;
+      /** Where the process keeping the computer awake is found, for the program that changes this computer's settings. */
+      INSTRUMENT_STAY_AWAKE_FILE: string | undefined;
       /** CI only, on a landing's run: the files the landing changes, one per line (ci.yml). */
       LANDING_CHANGED_FILES: string | undefined;
       MAIN_VITE_APP_API_BASE_URL: string | undefined;

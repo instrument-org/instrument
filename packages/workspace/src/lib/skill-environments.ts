@@ -810,19 +810,25 @@ async function buildNodeEnvironment({
 /**
  * The skill's files: what its own `.gitignore` leaves out stays out (it
  * speaks for what the skill's folder holds besides itself), and so does
- * what only its development needs (`SKILL_COPY_IGNORE`).
+ * what only its development needs (`SKILL_COPY_IGNORE`). A link is copied as
+ * the file or folder it leads to, and one that leads out of the skill's
+ * folder stays out: any chat can put a link in a workspace skill and read the
+ * copy, and the app copies as itself, held by no folder rule.
  */
 async function copySkillFiles(from: AbsolutePath, to: AbsolutePath) {
   const ignore = (await getIgnore(from)).add(SKILL_COPY_IGNORE);
+  const realFrom = await fs.realpath(from);
   await fs.cp(from, to, {
     dereference: true,
-    filter: (source) => {
+    filter: async (source) => {
       const relativePath = normalizePath(path.relative(from, source));
       // A directory-only rule (`build/`) matches only with the trailing
       // slash, and the filter is not told whether `source` is a directory.
       return (
         relativePath === "" ||
-        (!ignore.ignores(relativePath) && !ignore.ignores(`${relativePath}/`))
+        (!ignore.ignores(relativePath) &&
+          !ignore.ignores(`${relativePath}/`) &&
+          hostPathWithin(realFrom, await fs.realpath(source)) !== null)
       );
     },
     recursive: true,

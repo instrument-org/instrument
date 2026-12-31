@@ -17,6 +17,11 @@ export function bundledMacApp(
     : undefined;
 }
 
+/** The system a bundled app runs on. */
+export function platformOf(app: MacAppDefinition): NodeJS.Platform {
+  return app.platform ?? "darwin";
+}
+
 /**
  * What a connection macOS refuses says of `app`: the permission the app
  * needs, which is controlling a Mac app reached through its scripts and
@@ -25,5 +30,5 @@ export function bundledMacApp(
 export function macosRefusalError(app: MacAppDefinition): string {
   return app.through === "helper"
     ? `${APP_NAME} needs access to ${app.name}.`
-    : `${APP_NAME} needs permission to control ${app.name}.`;
+    : `${APP_NAME} needs permission to control ${app.macosName ?? app.name}.`;
 }

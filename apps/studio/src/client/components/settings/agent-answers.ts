@@ -78,6 +78,9 @@ export const SETTING_ANSWERS = {
   "memory-import": {
     not: "an import the person starts in a chat of its own; the agent saves memories with `instrument memory`",
   },
+  "memory-weekly-updates": {
+    not: "a scheduled chat, which `instrument chats schedule` pauses and resumes",
+  },
   "microphone-access": {
     not: "the computer’s permission, which only the person can give",
   },

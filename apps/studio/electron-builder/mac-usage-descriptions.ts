@@ -33,6 +33,8 @@ export const MAC_USAGE_DESCRIPTIONS = {
   NSMicrophoneUsageDescription: `${APP_NAME} listens when you press the mic to dictate, and when a page you open asks for it, like a video call.`,
   // Asked the first time a page in the browser asks for the camera.
   NSCameraUsageDescription: `${APP_NAME} uses your camera when a page you open asks for it, like a video call.`,
+  // Asked the first time a page in the browser asks for the computer's location.
+  NSLocationUsageDescription: `${APP_NAME} uses your location when a page you open asks for it, like a map or a store finder.`,
   NSNetworkVolumesUsageDescription: `${APP_NAME} reads and writes files on a network drive when you ask it to work there.`,
   NSRemovableVolumesUsageDescription: `${APP_NAME} reads and writes files on a removable drive when you ask it to work there.`,
 } as const;

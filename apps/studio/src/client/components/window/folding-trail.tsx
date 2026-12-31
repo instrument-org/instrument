@@ -256,7 +256,13 @@ export function fitTrail(
   const lastSize = sizes[last];
   return sizes.map((size, index) => {
     if (index === last && lastSize) {
-      const given = Math.max(Math.min(lastSize.name, floor), room - others);
+      // The trail shows its end when it overflows, so a last name wider than
+      // the whole room would lose its first letters.
+      const alone = Math.max(0, room - lastSize.markOnly - lastSize.gap);
+      const given = Math.max(
+        Math.min(lastSize.name, floor, alone),
+        room - others,
+      );
       return given < lastSize.name
         ? { kind: "cut", width: given }
         : { kind: "whole" };

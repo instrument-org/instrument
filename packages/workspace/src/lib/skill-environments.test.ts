@@ -457,6 +457,60 @@ describe("ensureNodeEnvironment", () => {
       vi.mocked(runPnpmCommand).mock.calls.map(([call]) => call.buildFolders),
     ).toEqual([true, false]);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "copies what a link in the skill leads to, and nothing a link leads to outside it",
+    async () => {
+      const { runPnpmCommand } = await import("./run-pnpm");
+      vi.mocked(runPnpmCommand).mockResolvedValue({
+        command: "pnpm install --prod --frozen-lockfile",
+        exitCode: 0,
+        stderr: "",
+        stdout: "",
+      });
+      const real = workspaceSkill("zip", {
+        "lib/pack.ts": "pack",
+        "package.json": "{}",
+      });
+      const closed = path.join(root.path, "closed");
+      write(path.join(closed, "key.txt"), "closed to the agent");
+      fs.symlinkSync("lib", path.join(real, "linked-lib"));
+      fs.symlinkSync("lib/pack.ts", path.join(real, "pack.ts"));
+      fs.symlinkSync(closed, path.join(real, "outside-folder"));
+      fs.symlinkSync(
+        path.join(closed, "key.txt"),
+        path.join(real, "lib", "outside.txt"),
+      );
+      // The skill's own folder is reached through a link, as one kept in
+      // another folder and linked into place is.
+      const linked = path.join(path.dirname(real), "linked-zip");
+      fs.symlinkSync(real, linked);
+
+      const built = await ensureNodeEnvironment({
+        chatId,
+        skillDir: AbsolutePathSchema.parse(linked),
+      });
+      if (!("dir" in built)) {
+        throw new Error(built.error.output);
+      }
+
+      expect(fs.readdirSync(built.dir, { recursive: true }).toSorted()).toEqual(
+        [
+          "SKILL.md",
+          "lib",
+          "lib/pack.ts",
+          "linked-lib",
+          "linked-lib/pack.ts",
+          "node_modules",
+          "pack.ts",
+          "package.json",
+        ],
+      );
+      expect(fs.readFileSync(path.join(built.dir, "pack.ts"), "utf8")).toBe(
+        "pack",
+      );
+    },
+  );
 });
 
 describe("removeUnusedSkillEnvironments", () => {

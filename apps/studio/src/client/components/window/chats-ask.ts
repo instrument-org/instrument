@@ -5,15 +5,12 @@ import { type ChatPlace } from "./chats";
 import { matchScreen } from "@/shared/window/window-href";
 
 /**
- * Which chats a side panel opens on: a place's, words to search for, or
- * every scheduled chat in its sections.
+ * Which chats a side panel opens on: a place's, or words to search for.
  */
 export interface ChatsAsk {
   /** Put the caret in the panel's search. */
   focus?: boolean;
   place?: ChatPlace;
-  /** Every scheduled chat, listed whole in the panel's Scheduled section. */
-  scheduled?: boolean;
   search?: string;
 }
 
@@ -35,8 +32,8 @@ export function showChatsInPanel(ask: ChatsAsk = {}) {
 
 /**
  * The chats an address of the chat list names (`/chat-list`, with a `place`
- * or words `q` to search for, or `place=scheduled` for every scheduled chat),
- * which the side panel shows; nothing for any other address.
+ * or words `q` to search for), which the side panel shows; nothing for any
+ * other address.
  */
 export function chatsAskOf(href: string): ChatsAsk | undefined {
   const screen = matchScreen(href);
@@ -46,9 +43,6 @@ export function chatsAskOf(href: string): ChatsAsk | undefined {
   const query = new URL(href, "http://x").searchParams;
   const place = query.get("place");
   const search = query.get("q");
-  if (place === "scheduled") {
-    return { scheduled: true };
-  }
   return {
     ...(place === "archived" || place === "drafts" ? { place } : {}),
     ...(search ? { search } : {}),

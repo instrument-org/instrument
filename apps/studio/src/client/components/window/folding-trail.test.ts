@@ -35,8 +35,10 @@ describe("fitTrail", () => {
     [300, "folded, folded, folded, cut 72, whole"],
     // Then it folds, and last of all the last name is cut.
     [250, "folded, folded, folded, folded, whole"],
-    // Never narrower than its floor: past that, the head goes off the start.
+    // At its floor, the head goes off the start.
     [150, "folded, folded, folded, folded, cut 40"],
+    // With less room than its mark and floor take, it fits what there is.
+    [50, "folded, folded, folded, folded, cut 30"],
   ])("at %ipx: %s", (width, expected) => {
     expect(fitAt(width)).toBe(expected);
   });

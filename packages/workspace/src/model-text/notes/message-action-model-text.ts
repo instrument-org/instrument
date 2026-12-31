@@ -99,10 +99,11 @@ export function messageActionModelNote({
   }
   const what = data.called ?? WHAT[data.kind];
   const { from, link } = whereFrom(data);
-  const ask =
+  const unsure =
     data.kind === "email"
-      ? ""
-      : ` If the card names no app and more than one could be where it goes, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
+      ? "they have more than one address it could go from"
+      : "more than one app or account could be where it goes";
+  const ask = ` If ${unsure} and the chat doesn't say which, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
   const isSet = messages.length > 1;
   const mark = `${MESSAGE_COMMAND.name} done --card ${isSet ? "<its card>" : cardOf(data)} --as "<what came of it, such as Drafted or Sent>"`;
   const run =

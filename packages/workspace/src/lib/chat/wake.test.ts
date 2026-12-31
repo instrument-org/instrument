@@ -1,4 +1,8 @@
-import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
+import {
+  AIGatewayModelURI,
+  AIGatewayTypedError,
+  fetchModel,
+} from "@instrument-org/ai-gateway";
 import ms from "ms";
 import { ResultAsync } from "neverthrow";
 import fs from "node:fs";
@@ -912,9 +916,8 @@ describe("a wake whose chat's model cannot be found", () => {
       throw new Error("expected the chat's session");
     }
     // As `fetchModel` reports a model its provider's catalog left out.
-    const notListed = Object.assign(
-      new Error("Model zai-org/glm-5.3-flash not found"),
-      { type: "gateway-not-listed-error" },
+    const notListed = new AIGatewayTypedError.NotListed(
+      "Model zai-org/glm-5.3-flash not found",
     );
     vi.mocked(fetchModel).mockImplementation(() =>
       Promise.resolve({ error: notListed, ok: false } as never),
@@ -956,6 +959,7 @@ describe("a wake whose chat's model cannot be found", () => {
           "classification": "transient",
           "kind": "unknown",
           "message": "Model zai-org/glm-5.3-flash not found",
+          "noModel": true,
         },
         "finishReason": "error",
         "synthetic": true,

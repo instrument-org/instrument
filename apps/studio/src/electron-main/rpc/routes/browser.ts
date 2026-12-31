@@ -42,6 +42,13 @@ import {
   stopScreenShare,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
+import {
+  allowLocation,
+  answerLocationAsk,
+  listLocations,
+  reloadLocationPage,
+  setSiteLocation,
+} from "@/electron-main/browser-view/page-location";
 import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
@@ -366,6 +373,14 @@ const live = {
       read: listCaptures,
     });
   }),
+  // Where each tab's page stands with the computer's location, sent again
+  // whenever that changes.
+  locations: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.location-changed", { signal })],
+      read: listLocations,
+    });
+  }),
   // What each tab's page plays (sound, a floating video), sent again
   // whenever that changes.
   media: base.handler(async function* ({ signal }) {
@@ -591,6 +606,20 @@ const keepHistory = base
     }
   });
 
+// Closed tabs coming back, each page under an id of its own (`to`), which
+// takes what the page it had kept.
+const reopenPages = base
+  .input(
+    z.array(
+      z.object({ from: BrowserTargetIdSchema, to: BrowserTargetIdSchema }),
+    ),
+  )
+  .handler(({ input }) => {
+    for (const { from, to } of input) {
+      getBrowserViewManager().reopenPage(from, to);
+    }
+  });
+
 // A guest's history forgotten but for the page it is on.
 const clearHistory = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -668,6 +697,33 @@ const noteWheelMissedPage = base
   .handler(({ input }) => {
     log.warn(
       `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} pressesOffBy=${input.pressesOffBy} visibility=${input.visibility}${input.over ? ` over=${input.over}` : ""}`,
+    );
+  });
+
+// A chat on screen that a person's wheels did not scroll, though it had room.
+// Told by the window at most once every 30 seconds. See
+// docs/follow-ups/chats-that-stop-scrolling.md.
+const noteChatStuck = base
+  .input(
+    z.object({
+      /** How far the wheels turned, in px: down is positive. */
+      down: z.number(),
+      framed: z.boolean(),
+      /** What the chat's scroller was doing (`ScrollMode`). */
+      mode: z.string().max(20),
+      /** The window's own element over the chat the wheels were aimed at, when not the chat. */
+      over: z.string().max(200).optional(),
+      overflow: z.string().max(20),
+      room: z.number(),
+      /** How many times it scrolled all the same, ending where it began. */
+      scrolls: z.number(),
+      scrollTop: z.number(),
+      wheels: z.number(),
+    }),
+  )
+  .handler(({ input }) => {
+    log.warn(
+      `wheel moved no chat scrollTop=${input.scrollTop} room=${input.room} wheels=${input.wheels} down=${input.down} scrolls=${input.scrolls} mode=${input.mode} overflow=${input.overflow} framed=${String(input.framed)}${input.over ? ` over=${input.over}` : ""}`,
     );
   });
 
@@ -1014,6 +1070,44 @@ const allowPageCapture = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
   .handler(({ input }) => {
     allowCapture(input.targetId);
+  });
+
+/** The person's answer to a page's ask for the computer's location. */
+const answerPageLocation = base
+  .input(
+    z.object({
+      answer: z.enum(["always", "dismiss", "never", "once"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    answerLocationAsk(input.targetId, input.answer);
+  });
+
+/** What the page's site gets of the location from now on, set from its mark. */
+const setPageLocationSetting = base
+  .input(
+    z.object({
+      setting: z.enum(["allow", "ask", "block"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    setSiteLocation(input.targetId, input.setting);
+  });
+
+/** Allow on a page that asked for the location with no click to go on: its site may have it in that tab, and the page loads again. */
+const allowPageLocation = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    allowLocation(input.targetId);
+  });
+
+/** Reload on a page refused the location by its site's setting or the system, after the person changed it. */
+const reloadPageForLocation = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    reloadLocationPage(input.targetId);
   });
 
 /**
@@ -1402,9 +1496,11 @@ const showNowPlaying = base
 
 export const browser = {
   allowPageCapture,
+  allowPageLocation,
   allowPageSound,
   hearPageOnReturn,
   answerPageCapture,
+  answerPageLocation,
   answerPageDialog,
   answerCertificateRequest,
   answerScreenShare,
@@ -1418,7 +1514,9 @@ export const browser = {
   keepBusyPage,
   reloadHungPage,
   reloadPageForCapture,
+  reloadPageForLocation,
   setPageCaptureSetting,
+  setPageLocationSetting,
   stopPageCapture,
   stopPageScreenShare,
   waitForHungPage,
@@ -1447,6 +1545,7 @@ export const browser = {
   rejoinSiteZoom,
   zoomsItself,
   keepHistory,
+  reopenPages,
   clearHistory,
   syncGuestSurface,
   returnsKeyboard,
@@ -1454,6 +1553,7 @@ export const browser = {
   syncRasterBudget,
   syncWindowInView,
   noteChordLeftAlone,
+  noteChatStuck,
   noteKeyWentNowhere,
   noteWheelMissedPage,
   turnOnAdBlocking,

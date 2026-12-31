@@ -124,9 +124,19 @@ export const DATA_PART_SAMPLES = {
     settings: "Office Laser · Letter · 1 copy · one-sided · true size",
   },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
+  openedByApp: {},
   startedFromChat: {
     chat: ChatIdSchema.parse("2026-11-08-help-desk-pricing-7k3q"),
     title: "Help desk pricing",
+  },
+  schedule: {
+    schedule: {
+      name: "Morning prices",
+      next: [1_800_000_000_000],
+      paused: false,
+      times: "Every day at 8:00 AM",
+      timeZone: "America/Chicago",
+    },
   },
   scheduledRun: {
     by: "schedule",
@@ -245,6 +255,16 @@ export const DATA_PART_SAMPLES = {
   },
   skillMentions: { names: ["launch"] },
   projectMentions: { projects: [{ id: "prj_reading", name: "Reading" }] },
+  listAnswer: {
+    lines: [
+      { checked: true, item: "Band website: offline since 2023" },
+      { checked: false, item: "Tax scans: opened last week" },
+    ],
+    list: {
+      partId: "prt_01M0000000000000000000000R",
+      title: "Old project folders to archive",
+    },
+  },
   suggestions: { lines: ["Make it shorter", "Add a summary"], picked: 1 },
   summarizing: {},
   stepFacts: {

@@ -1,3 +1,4 @@
+import type { ProjectDeleteChoice } from "./use-delete-project";
 import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
 import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
 import { getDefaultStore } from "jotai";
@@ -60,7 +61,11 @@ async function toastSaying(title: string) {
   };
 }
 
-function deleteTravel({ folderName }: { folderName?: string } = {}) {
+function deleteTravel({
+  chats = CHATS,
+  folderName,
+  pauses = [],
+}: Partial<ProjectDeleteChoice> = {}) {
   const client = new QueryClient();
   const { result } = renderHook(() => useDeleteProjectNow(), {
     wrapper: ({ children }) => (
@@ -69,7 +74,7 @@ function deleteTravel({ folderName }: { folderName?: string } = {}) {
   });
   result.current(
     { id: "travel", name: "Travel" },
-    { chats: CHATS, folderName },
+    { chats, folderName, pauses },
   );
 }
 
@@ -103,6 +108,7 @@ beforeEach(() => {
   answers.clear();
   answers.set("workspace.projects.retire", () => null);
   answers.set("workspace.projects.restore", () => null);
+  answers.set("workspace.chats.changeSchedule", () => ({ before: null }));
 });
 
 it("deletes the chats in one, under one toast that is up before main has answered", async () => {
@@ -172,5 +178,92 @@ it("says once which chats Undo could not restore", async () => {
   await undo("Deleted “Travel” and 3 chats");
   expect(await toastSaying("Couldn’t restore 2 chats")).toMatchObject({
     line: "Tokyo and 1 more",
+  });
+});
+
+/**
+ * Keeps each schedule as the changes asked of it leave it, on for every chat
+ * but those named in `paused`, and answers the calls made in order. A pause
+ * of the chat `refuses` names fails.
+ */
+function schedules({ paused = [] as string[], refuses = "" } = {}) {
+  const calls: string[] = [];
+  const isPaused = new Map(
+    CHATS.map(({ title }) => [title, paused.includes(title)]),
+  );
+  for (const route of [
+    "workspace.projects.retire",
+    "workspace.projects.restore",
+  ]) {
+    answers.set(route, () => {
+      calls.push(route.replace("workspace.projects.", ""));
+      return null;
+    });
+  }
+  answers.set("workspace.chats.changeSchedule", (input) => {
+    // `as`: what the route takes.
+    const { change, id } = input as { change: { kind: string }; id: string };
+    const title = CHATS.find((chat) => chat.id === id)?.title ?? "";
+    calls.push(`${change.kind} ${title}`);
+    if (change.kind === "pause" && title === refuses) {
+      throw new Error("disk full");
+    }
+    const before = { paused: isPaused.get(title) };
+    isPaused.set(title, change.kind === "pause");
+    return { before };
+  });
+  return calls;
+}
+
+it("pauses the schedules before the project goes, and Undo resumes only those it paused", async () => {
+  // Oslo's was paused on another computer while the sheet was open.
+  const calls = schedules({ paused: ["Oslo"] });
+  deleteTravel({ chats: [], pauses: CHATS });
+  await undo("Deleted “Travel”");
+  await waitFor(() => {
+    expect(calls).toEqual([
+      "pause Lisbon",
+      "pause Tokyo",
+      "pause Oslo",
+      "retire",
+      "restore",
+      "resume Lisbon",
+      "resume Tokyo",
+    ]);
+  });
+});
+
+it("deletes nothing where a schedule can’t be paused, and resumes the ones it had", async () => {
+  const calls = schedules({ refuses: "Tokyo" });
+  deleteTravel({ chats: [], folderName: "Travel", pauses: CHATS });
+  expect(await toastSaying("Couldn’t delete the project")).toMatchObject({
+    description: "“Tokyo” couldn’t be paused.",
+    line: "Travel",
+  });
+  expect(calls).toEqual([
+    "pause Lisbon",
+    "pause Tokyo",
+    "pause Oslo",
+    "resume Lisbon",
+    "resume Oslo",
+  ]);
+});
+
+it("resumes the schedules where the project itself would not delete", async () => {
+  const calls = schedules();
+  answers.set("workspace.projects.retire", refuse);
+  deleteTravel({ chats: [], pauses: CHATS.slice(0, 1) });
+  await toastSaying("Couldn’t delete the project");
+  expect(calls).toEqual(["pause Lisbon", "resume Lisbon"]);
+});
+
+it("pauses a chat that would not delete, which Undo resumes", async () => {
+  const calls = schedules();
+  deletesAllBut("oslo");
+  deleteTravel();
+  await toastSaying("Couldn’t delete a chat");
+  await undo("Deleted “Travel” and 3 chats");
+  await waitFor(() => {
+    expect(calls).toEqual(["retire", "pause Oslo", "restore", "resume Oslo"]);
   });
 });

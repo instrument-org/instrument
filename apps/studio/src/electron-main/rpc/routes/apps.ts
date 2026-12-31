@@ -389,7 +389,10 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
   const way = catalogWayIn(entry);
   const keyWay = directoryKeyWay(entry);
   const localServer = catalogEntryLocalServer(entry);
-  const macWay = entry.interfaces.find(({ format }) => format === "mac-app");
+  const macApp =
+    way.kind === "computer-settings"
+      ? way.bundleId
+      : entry.interfaces.find(({ format }) => format === "mac-app")?.bundleId;
   return {
     ...entry,
     // The Chrome extension its page adds, for a service reached only
@@ -400,9 +403,10 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     // Reached only through an app on this computer, so its maker's site is
     // not its to open.
     ...(isDesktopAppOnly(entry) && { desktopAppOnly: true }),
-    // Whether connecting its Mac app has macOS ask the person.
-    ...(macWay?.bundleId !== undefined &&
-      reachedByPermission({ bundleId: macWay.bundleId, name: entry.name }) && {
+    // Whether connecting its Mac app or the Mac's settings has macOS ask
+    // the person.
+    ...(macApp !== undefined &&
+      reachedByPermission({ bundleId: macApp, name: entry.name }) && {
         asksMacos: true,
       }),
     // Whether setup and the Apps page suggest it on this computer; the

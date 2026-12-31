@@ -251,10 +251,10 @@ export const TAB_OPS = {
     ),
 
   /**
-   * A screen beside what the group on screen has up, right after the tab it
-   * was opened from, or at the end of a side (`atEnd`): the side of the tab
-   * it was opened from, else the side with the keyboard. Answers its tab, or
-   * nothing with no group on screen.
+   * A screen beside what a group (the one on screen, unless one is named) has
+   * up, right after the tab it was opened from, or at the end of a side
+   * (`atEnd`): the side of the tab it was opened from, else the side with the
+   * keyboard. Answers its tab, or nothing with no group to open in.
    */
   openScreenInNewTab: (
     state: WindowTabs,
@@ -263,25 +263,25 @@ export const TAB_OPS = {
       atEnd: boolean;
       behind: boolean;
       from: string | undefined;
+      group?: string;
       href: string;
       id: string;
     },
   ): Outcome<string | undefined> => {
-    if (onScreen === undefined) {
+    const group = ask.group ?? onScreen;
+    if (group === undefined) {
       return unchanged(state, undefined);
     }
-    const opening = ask.atEnd
-      ? undefined
-      : openingFrom(state, onScreen, ask.from);
+    const opening = ask.atEnd ? undefined : openingFrom(state, group, ask.from);
     const endOf =
       ask.atEnd && ask.from !== undefined
-        ? sideIndexOf(groupLayoutOf(state, onScreen), ask.from)
+        ? sideIndexOf(groupLayoutOf(state, group), ask.from)
         : undefined;
     return {
       state: addScreen(state, {
         ...(opening?.tab === undefined ? {} : { after: opening.tab }),
         ...(opening === undefined ? {} : { from: opening }),
-        group: onScreen,
+        group,
         href: ask.href,
         id: ask.id,
         select: !ask.behind,

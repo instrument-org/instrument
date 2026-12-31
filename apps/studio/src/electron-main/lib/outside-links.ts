@@ -23,7 +23,12 @@ import {
 import { hostPathOfUrlPath } from "./computer-files";
 import { isFromInternet } from "./download-mark";
 import { logger } from "./electron-logger";
-import { fetchHostedPage, keepHostedPage } from "./hosted-page";
+import {
+  fetchHostedPage,
+  hostedPageUrl,
+  keepHostedPage,
+  withGuideAddress,
+} from "./hosted-page";
 import { isRefusedFile } from "./refused-files";
 import { hostClient } from "./workspace-host-client";
 
@@ -319,7 +324,8 @@ async function askOfPage(
     return { host, type: "pageNotOpened", why: "noAnswer" };
   }
   try {
-    return { hostPath: await keepPage(id, fetched.body), type: "openFile" };
+    const body = withGuideAddress(fetched.body, hostedPageUrl(id, token));
+    return { hostPath: await keepPage(id, body), type: "openFile" };
   } catch (error) {
     logger
       .scope("outside-link")

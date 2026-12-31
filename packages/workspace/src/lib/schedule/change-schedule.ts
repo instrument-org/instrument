@@ -1,24 +1,28 @@
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { type Schedule, ScheduleSchema } from "../../schemas/schedule";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { sessionOfChat } from "../record-folders";
+import { workspacePlaces } from "../workspace-places";
 import { overrideKeyOf } from "./run-times";
 
 /**
  * What the person does to a chat's schedule from its line or its row:
  * pause, resume, stop, skip one run time (an excluded override, as
- * JSCalendar keeps one), or put back the schedule a Stop took off.
+ * JSCalendar keeps one), move it to a computer (this one unless `to` names
+ * another, as Undo does), or put back the schedule a Stop took off.
  */
 export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("pause") }),
   z.object({ kind: z.literal("resume") }),
   z.object({ kind: z.literal("stop") }),
   z.object({ at: z.number(), kind: z.literal("skip") }),
+  z.object({ kind: z.literal("move"), to: DeviceIdSchema.optional() }),
   z.object({ kind: z.literal("restore"), schedule: ScheduleSchema }),
 ]);
 export type ScheduleChange = z.output<typeof ScheduleChangeSchema>;
@@ -39,6 +43,9 @@ export function changedSchedule(
     case "pause":
     case "resume": {
       return had && { ...had, paused: change.kind === "pause" };
+    }
+    case "move": {
+      return had && { ...had, runsOn: change.to ?? workspacePlaces().deviceId };
     }
     case "skip": {
       if (!had) {
@@ -61,7 +68,7 @@ export function changedSchedule(
 
 /**
  * Changes the chat's schedule as the person asked, and says what it was
- * before, which a Stop's Undo puts back.
+ * before, which the Undo of a Stop or a move puts back.
  */
 export async function changeChatSchedule(
   chatId: ChatId,

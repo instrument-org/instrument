@@ -1,6 +1,6 @@
 # Tasks on your other computers
 
-Status: open. Steps 1 to 4 are built behind the `other_computers` developer flag (e1803bc926, fc41d0ae09 and after), except step 2's eval cases, with `taskAsk` since replaced by `deviceAsk` ([sends to other computers](sends-to-other-computers-as-chat-records.md)) and an unanswered ask taken back after 10 minutes. Of step 5, the shared folder is looked over every minute while another device uses it, and replies between two Macs over iCloud Drive took 3.4 to 4.8 seconds (51b7fd98f6). Left: eval cases for when the agent sends work elsewhere, a recorded run of a task between two real computers, and deciding whether to offer it outside developer mode; a faster signal waits on [phone-request-signal.md](../follow-ups/phone-request-signal.md).
+Status: open. Steps 1 to 4 are built behind the `other_computers` developer flag (e1803bc926, fc41d0ae09 and after), except step 2's eval cases, with `taskAsk` since replaced by `deviceAsk` ([sends to other computers](sends-to-other-computers-as-chat-records.md)) and an unanswered ask taken back after 10 minutes. Of step 5, the shared folder is looked over every minute while another device uses it, and replies between two Macs over iCloud Drive took 3.4 to 4.8 seconds (51b7fd98f6). Left: eval cases for when the agent sends work elsewhere, a recorded run of a task between two real computers, and deciding whether to offer it outside developer mode. A value in iCloud's key-value store was timed as a faster signal and is not worth building on ([result](../follow-ups/phone-request-signal.md#result)).
 
 ## Why
 
@@ -45,7 +45,7 @@ Watching a turn run on another computer shows its steps as they settle and sync,
 
 ## Getting there sooner
 
-A computer re-reads the drafts folder every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest of the delay is the sync service's, and an asleep computer sees nothing until it wakes. First, re-read the chats folder on the same interval while a second computer is present. Then measure. A silent push (APNs through the API, or a CloudKit subscription) can nudge a running app at once, but reaches only a running app and does not wake a sleeping Mac. The Mac app is signed for CloudKit, which the [phone's notifications](../architecture/phone-notices.md) use, and its provisioning profile grants iCloud's key-value store too; neither needs a server or an account of ours.
+A computer re-reads the drafts folder every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest of the delay is the sync service's, and an asleep computer sees nothing until it wakes. First, re-read the chats folder on the same interval while a second computer is present. Then measure. A silent push (APNs through the API, or a CloudKit subscription) can nudge a running app at once, but reaches only a running app and does not wake a sleeping Mac. The Mac app is signed for CloudKit, which the [phone's notifications](../architecture/phone-notices.md) use and which needs no server or account of ours.
 
 ## Out of scope
 

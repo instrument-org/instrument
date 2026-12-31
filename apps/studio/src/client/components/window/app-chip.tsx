@@ -22,6 +22,7 @@ import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { ChatsCircleIcon } from "@phosphor-icons/react/ChatsCircle";
 import { NewspaperClippingIcon } from "@phosphor-icons/react/NewspaperClipping";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { ShapesIcon } from "@phosphor-icons/react/Shapes";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
@@ -57,6 +58,7 @@ const SCREEN_MARKS: Record<ScreenName, Glyph> = {
   help: QuestionIcon,
   projects: CardsThreeIcon,
   "release-notes": NewspaperClippingIcon,
+  scheduled: ClockIcon,
   settings: GearSixIcon,
   shortcuts: KeyboardIcon,
 };

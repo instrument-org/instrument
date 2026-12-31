@@ -153,6 +153,14 @@ export function notePageDownload(
   });
 }
 
+/** The page in tab `from` followed a link to an app while an agent drove it, which `opened` or was refused. */
+export function notePageFollowedLink(
+  from: BrowserTargetId,
+  { opened, url }: { opened: boolean; url: string },
+): void {
+  postToHost({ from, opened, type: "notePageFollowedLink", url });
+}
+
 /** A picker the page in tab `from` was refused while an agent drove it. */
 export function notePageRefusedPicker(
   from: BrowserTargetId,

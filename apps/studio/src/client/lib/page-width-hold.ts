@@ -5,7 +5,8 @@
  * against the edge of its frame away from the rail: a rail closing uncovers
  * the page already laid out, and a rail opening covers it. The frame around
  * the page follows the slide on every frame, as a window's resize does,
- * which holds nothing.
+ * which holds nothing, and what is centered in the page or stands at its far
+ * edge moves with the frame (`FOLLOWS_SLIDE`).
  *
  * Driven on the elements themselves, since a slide is a few hundred
  * milliseconds of frames no render should have to keep up with.
@@ -13,6 +14,10 @@
 const pages = new Set<HTMLElement>();
 /** The pages held now, each with the frame it is held in. */
 const heldIn = new Map<HTMLElement, HTMLElement>();
+/** The held pages whose parts follow the frame, by it. */
+const following = new Map<Element, Following>();
+/** The pages a frame has been drawn with: one that comes in with a slide is uncovered as it stands, with nothing to follow from. */
+const drawn = new WeakSet<HTMLElement>();
 /** The slides under way: what lays each one's rail out as the slide leaves it. */
 const slides = new Set<() => () => void>();
 /** How many slides have begun since the window opened. */
@@ -49,6 +54,90 @@ export function holdThroughSlides(part: SlidePart) {
 }
 
 /**
+ * Marks a part of a held page that keeps its place in the frame through a
+ * slide, moved and never laid out: a column centered in the page, by the
+ * most px it is wide, or `end` for what stands at its right edge. Without it the part goes
+ * where the slide leaves it on the first frame, ahead of the frame's edge.
+ */
+export const FOLLOWS_SLIDE = "data-follows-slide";
+
+interface Following {
+  marked: HTMLElement[];
+  railSide: "left" | "right";
+  /** The page's width through the slide. */
+  width: number;
+}
+
+// Told of the frame's width after each frame is laid out and before it is
+// drawn, so the parts move in the frame the rail does and nothing is read.
+const frames = new ResizeObserver((entries) => {
+  for (const { contentRect, target } of entries) {
+    const follows = following.get(target);
+    if (follows) {
+      moveMarked(follows, contentRect.width);
+    }
+  }
+});
+
+/** Puts the parts of a held page where they stand in a frame `frameWidth` wide. */
+function moveMarked(
+  { marked, railSide, width }: Following,
+  frameWidth: number,
+) {
+  const slack = frameWidth - width;
+  // The page is against the frame's left edge beside a rail at the right,
+  // and its right edge beside one at the left (`holdPageWidths`).
+  const pageAt = railSide === "right" ? 0 : slack;
+  for (const part of marked) {
+    const follows = part.getAttribute(FOLLOWS_SLIDE);
+    let to = slack;
+    if (follows !== "end") {
+      // Centered, but never past the frame's left edge: a column laid out for
+      // the room to come is wider than the frame at first, and its lines read
+      // from their start.
+      const margin = Math.max((width - Number(follows)) / 2, 0);
+      to = Math.max(slack / 2, -margin);
+    }
+    const by = to - pageAt;
+    part.style.transform = by === 0 ? "" : `translateX(${by}px)`;
+  }
+}
+
+function followFrame(
+  page: HTMLElement,
+  frame: HTMLElement,
+  held: Pick<Following, "railSide" | "width">,
+) {
+  if (!drawn.has(page)) {
+    return;
+  }
+  const marked =
+    following.get(frame)?.marked ??
+    [...page.querySelectorAll<HTMLElement>(`[${FOLLOWS_SLIDE}]`)].filter(
+      (part) => part.closest("[inert]") === null,
+    );
+  if (marked.length === 0) {
+    return;
+  }
+  for (const part of marked) {
+    part.style.willChange = "transform";
+  }
+  following.set(frame, { ...held, marked });
+  // Observed anew, which tells of the width it has now.
+  frames.unobserve(frame);
+  frames.observe(frame);
+}
+
+function stopFollowing(frame: HTMLElement) {
+  frames.unobserve(frame);
+  for (const part of following.get(frame)?.marked ?? []) {
+    part.style.transform = "";
+    part.style.willChange = "";
+  }
+  following.delete(frame);
+}
+
+/**
  * A ref for a page a slide holds: a side's, or one inside it beside a rail
  * of its own (a folder beside its places). It stands alone in the frame it
  * fills, which is a flex row.
@@ -58,7 +147,11 @@ export function heldThroughSlides(page: HTMLElement | null) {
     return;
   }
   pages.add(page);
+  const firstFrame = requestAnimationFrame(() => {
+    drawn.add(page);
+  });
   return () => {
+    cancelAnimationFrame(firstFrame);
     pages.delete(page);
   };
 }
@@ -81,6 +174,7 @@ function letGo() {
     frame.style.overflow = "";
     frame.style.justifyContent = "";
     delete frame.dataset.guestClip;
+    stopFollowing(frame);
   }
   heldIn.clear();
 }
@@ -148,7 +242,8 @@ export function holdPageWidths(
     part.hold();
   }
   for (const [index, { frame, page }] of outer.entries()) {
-    page.style.width = `${ends[index] ?? 0}px`;
+    const width = ends[index] ?? 0;
+    page.style.width = `${width}px`;
     // A layer of its own, which the frame's changing width moves without
     // painting it again.
     page.style.willChange = "transform";
@@ -158,6 +253,7 @@ export function holdPageWidths(
     // A web page in it is cut to the frame as well (`useBrowserSlot`).
     frame.dataset.guestClip = "";
     heldIn.set(page, frame);
+    followFrame(page, frame, { railSide, width });
   }
   if (inner.length > 0) {
     // Read with the pages around them at the widths just set.

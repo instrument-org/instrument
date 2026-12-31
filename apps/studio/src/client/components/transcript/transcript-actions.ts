@@ -8,6 +8,8 @@ import { type RunAgain } from "../message-error";
 export interface TranscriptActions {
   /** The note over the reply box gives the way past what Instrument's account stopped (`ChatNote.isAboutInstrument`). */
   isAccountNoted?: boolean;
+  /** The bar over the reply box says the app closed on the last reply, and offers Continue. */
+  isCutOffInBar?: boolean;
   isRunning: boolean;
   /** Starts a new chat with the conversation up to `upTo`, a reply's last message; only a chat's own transcript can. */
   onBranch?: (upTo: StoreId.Message) => Promise<void>;

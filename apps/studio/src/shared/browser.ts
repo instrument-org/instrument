@@ -197,8 +197,25 @@ export interface CaptureDevices {
   video: boolean;
 }
 
-/** What a person told the browser about one device on one site: always, never, or ask each time. */
+/** What a person told the browser about one device, or location, on one site: always, never, or ask each time. */
 export type SiteCaptureSetting = "allow" | "ask" | "block";
+
+/** Where a tab's page stands with the computer's location, once it has asked for it. */
+export interface GuestLocation {
+  /** The page's origin, which its setting is kept by. */
+  origin: string;
+  setting: SiteCaptureSetting;
+  /** The page's host, as its mark names it. */
+  site: string;
+  /**
+   * `asking` waits on the person's answer and `allowed` has it; refused
+   * because its site was told never (`blocked`), because no person had just
+   * used the tab (`refused`), or because the Mac lets the app have no
+   * location (`system`).
+   */
+  state: "allowed" | "asking" | "blocked" | "refused" | "system";
+  targetId: BrowserTargetId;
+}
 
 /** What ad blocking did on a tab's page. */
 interface AdBlockingPage {

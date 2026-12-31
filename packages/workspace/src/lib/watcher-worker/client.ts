@@ -29,10 +29,16 @@ type WatchOptions = {
 };
 
 let factory: WatcherWorkerFactory | undefined;
-/** The worker while it runs, with the watches open in it and what waits for it to settle, by id. */
+/** The folders being moved or deleted (`withoutWatchesIn`), each by an object of its own, since one may be there twice. */
+const holds = new Set<{ folder: string }>();
+/**
+ * The worker while it runs, with the watches open in it, what waits for it to
+ * settle, and the opens waiting for a move or delete to end, by id.
+ */
 let running:
   | {
       settling: Map<number, () => void>;
+      waiting: Map<number, Extract<ToWatcherWorker, { t: "watch" }>>;
       watchers: Map<number, WorkerWatcher>;
       worker: Worker;
     }
@@ -134,40 +140,92 @@ export function watch(
   }
   const watcher = new WorkerWatcher(nextId++, path, listener, persistent);
   worker.watchers.set(watcher.id, watcher);
-  send(worker, { id: watcher.id, path, recursive, t: "watch" });
+  const message = { id: watcher.id, path, recursive, t: "watch" } as const;
+  if (isHeld(path)) {
+    worker.waiting.set(watcher.id, message);
+  } else {
+    send(worker, message);
+  }
   keepAliveAsNeeded(worker);
   return watcher;
 }
 
 /**
- * Ends every watch the worker has of `folder` or anything in it, each with
- * an `error`, and resolves once the system has let go of them. Windows
- * refuses to move or delete a folder while a folder inside it is watched. A
- * caller that sets a failed watch up again may open it once more, so what
- * needs the folder let go of acts as this resolves.
+ * Runs `act` with no watch open of `folder` or anything in it, for a move or
+ * a delete, which Windows refuses while anything has a folder inside open.
+ * Every watch there is closed first, and `act` starts once the system has let
+ * go of them. Their owners hear it once `act` is over, as an `error`: told
+ * before, they would read the folder again just then, which holds it open
+ * too. A watch asked for meanwhile opens once `act` is over, and ends with
+ * the error of a folder that is not there if it has gone.
  */
-export async function releaseWatchesIn(folder: string): Promise<void> {
+export async function withoutWatchesIn<T>(
+  folder: string,
+  act: () => Promise<T>,
+): Promise<T> {
+  const hold = { folder };
+  holds.add(hold);
   const worker = running;
-  if (!worker) {
-    return;
+  const closed = worker ? closeWatchesIn(folder, worker) : [];
+  try {
+    if (worker) {
+      await settled(worker);
+    }
+    return await act();
+  } finally {
+    holds.delete(hold);
+    openWaiting();
+    for (const watcher of closed) {
+      watcher.end(new Error("Closed for its folder to be moved or deleted"));
+    }
   }
+}
+
+/** Has the worker close the watches at and in `folder`, and answers them, their owners not told yet. */
+function closeWatchesIn(
+  folder: string,
+  worker: NonNullable<typeof running>,
+): WorkerWatcher[] {
   const inFolder = [...worker.watchers.values()].filter((watcher) =>
     isAtOrIn(folder, watcher.path),
   );
   for (const watcher of inFolder) {
-    // One an earlier one's listener closed is gone from the list by now.
-    if (worker.watchers.delete(watcher.id)) {
-      send(worker, { id: watcher.id, t: "close" });
-      watcher.end(new Error("Closed for its folder to be moved or deleted"));
-    }
+    worker.watchers.delete(watcher.id);
+    send(worker, { id: watcher.id, t: "close" });
   }
   keepAliveAsNeeded(worker);
-  // Asked with none to end as well: one just closed may still be open there.
+  return inFolder;
+}
+
+/** Resolves once the worker has done all it was asked so far, a close an owner just asked for included. */
+async function settled(worker: NonNullable<typeof running>): Promise<void> {
   await new Promise<void>((resolve) => {
     const id = nextId++;
     worker.settling.set(id, resolve);
     send(worker, { id, t: "settle" });
   });
+}
+
+/** Whether a watch of `path` waits for a move or delete under way (`withoutWatchesIn`). */
+function isHeld(path: string): boolean {
+  return [...holds].some(({ folder }) => isAtOrIn(folder, path));
+}
+
+/** Opens the watches asked for during a move or delete that is over. */
+function openWaiting(): void {
+  const worker = running;
+  if (!worker) {
+    return;
+  }
+  for (const [id, message] of worker.waiting) {
+    if (!worker.watchers.has(id)) {
+      // Closed before it ever opened.
+      worker.waiting.delete(id);
+    } else if (!isHeld(message.path)) {
+      worker.waiting.delete(id);
+      send(worker, message);
+    }
+  }
 }
 
 /** Whether `path` is `folder` or inside it, as the two are spelled. */
@@ -283,6 +341,7 @@ function runningWorker(
   }
   const started = {
     settling: new Map<number, () => void>(),
+    waiting: new Map<number, Extract<ToWatcherWorker, { t: "watch" }>>(),
     watchers: new Map<number, WorkerWatcher>(),
     worker,
   };

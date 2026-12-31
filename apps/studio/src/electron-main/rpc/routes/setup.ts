@@ -7,6 +7,10 @@ import {
   resetSetup,
   setupStateKnown,
 } from "@/electron-main/lib/setup-state";
+import {
+  openPageAfterSetup,
+  readPageAfterSetup,
+} from "@/electron-main/lib/page-after-setup";
 import { finishUpgradeIntro } from "@/electron-main/lib/upgrade-intros";
 import { startSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
@@ -30,6 +34,7 @@ const answer = base
       finishUpgradeIntro("text-size");
     }
     gettingStartedAfterSetup();
+    openPageAfterSetup();
   });
 
 /** Back from `step` to the step before it, which setup asks again. */
@@ -42,6 +47,7 @@ const back = base
 const finish = base.handler(() => {
   finishSetup();
   gettingStartedAfterSetup();
+  openPageAfterSetup();
 });
 
 /** Setup's last page is on screen, with nothing left but to finish. */
@@ -50,6 +56,13 @@ const lastPage = base.handler(() => {
 });
 
 const live = {
+  /** The page that opens when setup finishes, or null for none. */
+  page: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("setup.page-updated", { signal })],
+      read: () => readPageAfterSetup(),
+    });
+  }),
   state: base.handler(async function* ({ signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("setup.updated", { signal })],

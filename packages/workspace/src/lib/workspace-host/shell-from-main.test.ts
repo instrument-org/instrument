@@ -186,7 +186,18 @@ describe(
 
     it("fails what runs in a shell whose process exits, and starts another for the next command", async () => {
       const dead = lastShell();
-      const run = remoteBash().exec("sleep 30");
+      // Ended before it has the command, another shell would run it instead.
+      let markRunning: () => void = noop;
+      const running = new Promise<void>((resolve) => {
+        markRunning = resolve;
+      });
+      const run = withShellOutputSink(noop, () =>
+        withSubprocessTreeListener(
+          { settled: noop, started: () => markRunning() },
+          () => remoteBash().exec(`node -e 'setTimeout(() => {}, 30_000)'`),
+        ),
+      );
+      await running;
       await dead.worker.terminate();
 
       await expect(run).rejects.toThrow(

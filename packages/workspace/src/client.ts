@@ -9,6 +9,7 @@ export {
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
@@ -188,6 +189,7 @@ export {
   repliesOf,
   type TurnsCache,
   type TurnStep,
+  startsScheduledRun,
   turnsOf,
   firstSearched,
 } from "./lib/transcript/turns-of";
@@ -209,6 +211,12 @@ export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
+export {
+  type DecideLine,
+  decideLineName,
+  type DecideList,
+  parseDecide,
+} from "./lib/parse-decide";
 export { parseFilesBlock } from "./lib/parse-files-block";
 export { isTimelineEntry, parseTimeline } from "./lib/parse-timeline";
 export {
@@ -311,4 +319,12 @@ export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
 export { LATE_RUN_MS, nextRunTimes } from "./lib/schedule/run-times";
 export { runTitle, scheduleWords } from "./lib/schedule/schedule-words";
+export {
+  isUpdateMemoriesChat,
+  updateMemoriesChatAmong,
+} from "./lib/schedule/update-memories-chat";
+export {
+  skippedRunKey,
+  type UnfinishedRun,
+} from "./lib/schedule/unfinished-run";
 export { type Schedule } from "./schemas/schedule";

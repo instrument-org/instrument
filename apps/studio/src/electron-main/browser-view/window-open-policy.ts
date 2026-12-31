@@ -237,6 +237,25 @@ export function sameTabNavigationUrl(details: HandlerDetails): null | string {
   return details.url;
 }
 
+/** Addresses the browser itself answers or refuses, whatever app is registered for one. */
+const BROWSER_SCHEME =
+  /^(?:about|blob|chrome[a-z-]*|data|devtools|file|filesystem|https?|javascript|view-source|wss?):/i;
+
+/**
+ * Whether a refused open is of a link only another app opens (`slack://`,
+ * `mailto:`), by the app the system names for it, empty where there is none.
+ * Its page follows it in place, as it does one with no `target=_blank`, which
+ * puts it to the session's permission handler and leaves the page as it is.
+ */
+export function isForAnotherApp(
+  url: string,
+  appNameFor: (url: string) => string,
+): boolean {
+  return (
+    URL.canParse(url) && !BROWSER_SCHEME.test(url) && appNameFor(url) !== ""
+  );
+}
+
 function clampPopupDimension(value: null | string, fallback: number): number {
   const parsed = value == null ? Number.NaN : Number.parseInt(value, 10);
   if (Number.isNaN(parsed)) {

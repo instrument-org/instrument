@@ -61,6 +61,7 @@ The services Instrument works in for you, and connecting another.
 What Instrument remembers about you, one file per memory, which you can search, open, delete or add to from another AI.
 
 - **Import from another AI** (`memory-import`): Bring in what another AI knows about you.
+- **Update memories every week** (`memory-weekly-updates`): Read recent chats once a week and save what’s worth remembering.
 - **Memory folder** (`memory-folder`): Open the folder of your memories, where each one is a file you can read or change.
 
 ### Skills (`skills`)
@@ -139,6 +140,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 - **Extensions** (`extensions`): The Chrome extensions in your browser, and adding more from the Chrome Web Store.
 - **Files** (`files`): The folders and files on this computer, starting at home.
 - **Projects** (`projects`): Every project, newest chat first, to search, open, pin to the sidebar or make a new one.
+- **Scheduled chats** (`scheduled`): Every scheduled chat, soonest first, with the runs that didn't finish: run, skip, pause or change one.
 - **About Instrument** (`about`): The version running, checking for updates and the open source licenses.
 - **Help** (`help`): Asking about Instrument, sending feedback, what needs you (an update ready, an account signed out, a crash to report) and news from the Instrument team.
 - **What's new** (`release-notes`): What changed in each version.

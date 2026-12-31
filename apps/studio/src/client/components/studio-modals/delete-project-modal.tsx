@@ -2,7 +2,7 @@ import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { FolderTrail } from "@/client/components/folder-trail";
-import { ProjectLead } from "@/client/components/toast-leads";
+import { moreWords, ProjectLead } from "@/client/components/toast-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +20,7 @@ import {
   type ProjectToDelete,
   useDeleteProjectNow,
 } from "@/client/components/window/use-delete-project";
+import { hasRunLeft, listed } from "@/client/lib/schedule-times";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -29,7 +30,8 @@ import { type ReactNode, useId, useState } from "react";
 /**
  * The Delete Project… sheet: deleting the project alone, as the menus did
  * before it asked, or with its folder and its chats as well, each offered
- * only where it can go.
+ * only where it can go. Chats that stay and run on a schedule are paused
+ * unless the person clears their box.
  */
 export function DeleteProjectModal() {
   const [asking, setAsking] = useAtom(deleteProjectModalAtom);
@@ -78,19 +80,46 @@ function workingLine(working: number, chats: number) {
     : `${working.toString()} are still working.`;
 }
 
-/** The chats box's words, counting the archived ones, which the project's page leaves out. */
-function alsoChatsLabel(chats: number, archived: number) {
+/** The chats box's words, counting the archived ones, which the project's page leaves out, and the ones that stop running on a schedule. */
+function alsoChatsLabel(chats: number, archived: number, scheduled: number) {
   if (chats === 1) {
     return archived === 1
       ? "Also delete its archived chat"
-      : "Also delete its chat";
+      : scheduled === 1
+        ? "Also delete its scheduled chat"
+        : "Also delete its chat";
   }
   const count = chats.toLocaleString(displayLocale);
-  return archived === chats
-    ? `Also delete its ${count} archived chats`
-    : archived > 0
-      ? `Also delete its ${count} chats, including ${archived.toLocaleString(displayLocale)} archived`
-      : `Also delete its ${count} chats`;
+  if (archived === chats) {
+    return `Also delete its ${count} archived chats`;
+  }
+  if (scheduled === chats) {
+    return `Also delete its ${count} scheduled chats`;
+  }
+  const including = listed([
+    ...(scheduled > 0
+      ? [`${scheduled.toLocaleString(displayLocale)} scheduled`]
+      : []),
+    ...(archived > 0
+      ? [`${archived.toLocaleString(displayLocale)} archived`]
+      : []),
+  ]);
+  return including === ""
+    ? `Also delete its ${count} chats`
+    : `Also delete its ${count} chats, including ${including}`;
+}
+
+function alsoPauseLabel(scheduled: number) {
+  return scheduled === 1
+    ? "Also pause its scheduled chat"
+    : `Also pause its ${scheduled.toLocaleString(displayLocale)} scheduled chats`;
+}
+
+/** The scheduled chats under their box, by title: all of up to three, or two and how many more. */
+function scheduledTitlesLine(titles: readonly string[]) {
+  return titles.length <= 3
+    ? listed(titles)
+    : `${titles.slice(0, 2).join(", ")} ${moreWords(titles.length - 2)}`;
 }
 
 function DeleteProjectSheet({
@@ -103,6 +132,8 @@ function DeleteProjectSheet({
   const deleteNow = useDeleteProjectNow();
   const [isFolderChecked, setFolderChecked] = useState(false);
   const [isChatsChecked, setChatsChecked] = useState(false);
+  const [isPauseChecked, setPauseChecked] = useState(true);
+  const [openedAt] = useState(() => Date.now());
   const folder = useQuery(
     rpcClient.files.projectFolderToTrash.queryOptions({
       input: { projectId: project.id },
@@ -130,9 +161,15 @@ function DeleteProjectSheet({
       isTurnRunning(chat) || (running[index]?.data?.length ?? 0) > 0,
   ).length;
   const archived = chats.filter((chat) => chat.archived).length;
+  // The ones that run by themselves: an archived chat runs nothing.
+  const scheduled = chats.filter(
+    ({ archived: isArchived, schedule }) =>
+      !isArchived && hasRunLeft(schedule, openedAt) && !schedule.paused,
+  );
   const folderName = folder === undefined ? undefined : shownName(folder);
   const isFolderGoing = folderName !== undefined && isFolderChecked;
   const isChatsGoing = chats.length > 0 && isChatsChecked;
+  const isPausing = scheduled.length > 0 && !isChatsGoing && isPauseChecked;
   return (
     <AlertDialog
       onOpenChange={(open) => {
@@ -173,8 +210,30 @@ function DeleteProjectSheet({
                     </span>
                   ) : undefined
                 }
-                label={alsoChatsLabel(chats.length, archived)}
+                label={alsoChatsLabel(
+                  chats.length,
+                  archived,
+                  isChatsChecked ? scheduled.length : 0,
+                )}
                 onCheckedChange={setChatsChecked}
+              />
+            )}
+            {scheduled.length > 0 && !isChatsGoing && (
+              <AlsoBox
+                checked={isPauseChecked}
+                detail={
+                  <span className="text-xs text-muted-foreground">
+                    {isFolderGoing && !isPauseChecked
+                      ? scheduled.length === 1
+                        ? "It’ll keep running without the project’s folder."
+                        : "They’ll keep running without the project’s folder."
+                      : scheduledTitlesLine(
+                          scheduled.map(({ title }) => title),
+                        )}
+                  </span>
+                }
+                label={alsoPauseLabel(scheduled.length)}
+                onCheckedChange={setPauseChecked}
               />
             )}
           </div>
@@ -189,6 +248,9 @@ function DeleteProjectSheet({
                   ? chats.map(({ id, title }) => ({ id, title }))
                   : [],
                 folderName: isFolderGoing ? folderName : undefined,
+                pauses: isPausing
+                  ? scheduled.map(({ id, title }) => ({ id, title }))
+                  : [],
               });
             }}
             variant={isFolderGoing || isChatsGoing ? "destructive" : "default"}
@@ -205,7 +267,7 @@ function DeleteProjectSheet({
   );
 }
 
-/** One more thing to delete with the project, with where it is under it: its box under the project's mark, its words under the title. */
+/** One more thing to do with the project's delete, with what it is about under it: its box under the project's mark, its words under the title. */
 function AlsoBox({
   checked,
   detail,

@@ -1,7 +1,7 @@
 import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /** How many histories are kept; the one kept longest ago goes first. */
-const HISTORIES_KEPT = 200;
+const HISTORIES_KEPT = 300;
 
 /**
  * The histories of guests that have gone, or gone on, each for the guest that
@@ -40,6 +40,16 @@ export function createKeptHistories<History extends { url: string }>() {
       if (kept.size > HISTORIES_KEPT && oldest !== undefined) {
         kept.delete(oldest);
       }
+    },
+    /** What is kept under one target, under another. Whether anything was. */
+    move: (from: BrowserTargetId, to: BrowserTargetId) => {
+      const history = kept.get(from);
+      if (!history) {
+        return false;
+      }
+      kept.delete(from);
+      kept.set(to, history);
+      return true;
     },
     /**
      * The history of a tab coming back, spent as it is taken. Nothing where

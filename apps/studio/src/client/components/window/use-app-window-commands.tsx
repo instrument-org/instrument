@@ -536,13 +536,12 @@ export function useAppWindowCommands({
               windowTabs.arriveAt(first);
             }
           }
-          return shown.filter((id) => id !== undefined);
+          return shown.find((id) => id !== undefined);
         };
         if (joined !== undefined) {
           const sides = windowTabs.layoutOf(joined).sides.length;
-          const at = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
-          const [first] = at;
-          groups.show(joined, { at });
+          const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
+          groups.show(joined);
           if (first !== undefined) {
             light(
               store.get(windowTabsAtom).tabs.find((tab) => tab.id === first),
@@ -592,8 +591,7 @@ export function useAppWindowCommands({
           group !== undefined &&
           store.get(windowTabGroupsAtom)?.includes(group)
         ) {
-          const up = selectedTabIn(store.get(windowTabsAtom), group);
-          groups.show(group, up === undefined ? {} : { at: [up.id] });
+          groups.show(group);
           return true;
         }
         return showFromOutside(href);

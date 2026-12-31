@@ -450,9 +450,14 @@ export function parseCsv(text: string, delimiter: string): CsvDocument {
   const rowRecords: number[] = [];
   let headerRecord = -1;
   for (const [r, record] of values.entries()) {
-    // Blank lines are not rows. A line of bare delimiters is one, though,
-    // unlike in Papa's `greedy` skip: it is what inserting a row writes.
-    if (record.length === 1 && (record[0] ?? "").trim() === "") {
+    // Blank lines are not rows. A line of bare delimiters or a lone quoted
+    // blank is one, though, unlike in Papa's `greedy` skip: they are what
+    // inserting a row and clearing a row's only field write.
+    if (
+      record.length === 1 &&
+      (record[0] ?? "").trim() === "" &&
+      quoted[recordField[r] ?? 0] !== 1
+    ) {
       continue;
     }
     if (headerRecord === -1) {
@@ -627,7 +632,12 @@ export function spliceCell(
   const count = (doc.recordField[record + 1] ?? first) - first;
   if (column < count) {
     const field = first + column;
-    const quote = doc.fieldQuoted[field] === 1 || columnAllQuoted(doc, column);
+    const quote =
+      doc.fieldQuoted[field] === 1 ||
+      columnAllQuoted(doc, column) ||
+      // Unquoted, a blank in a row's only field would leave a blank line,
+      // which is not a row.
+      (count === 1 && value.trim() === "");
     return {
       from: doc.fieldStart[field] ?? 0,
       insert: encodeField(doc, value, quote),
@@ -687,13 +697,13 @@ export function spliceDeleteRows(
   return splices;
 }
 
-/** An empty record as wide as the table, next to `record`. */
+/** An empty record as wide as the table, next to `record`: delimiters, or quotes in a table of one column. */
 export function spliceInsertRow(
   doc: CsvDocument,
   record: number,
   where: "above" | "below",
 ): Splice {
-  const blank = doc.delimiter.repeat(Math.max(widthOf(doc) - 1, 0));
+  const blank = doc.delimiter.repeat(Math.max(widthOf(doc) - 1, 0)) || '""';
   const { end, start } = recordSpan(doc, record);
   return where === "above"
     ? { from: start, insert: blank + doc.eol, to: start }

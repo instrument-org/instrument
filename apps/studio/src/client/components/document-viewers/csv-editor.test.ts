@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createCsvSession } from "./csv-editor";
-import { parseCsv } from "./csv-text";
+import { parseCsv, recordKey } from "./csv-text";
 
 const disk = vi.hoisted(() => ({ text: "", version: 0 }));
 
@@ -205,4 +205,21 @@ it("asks for a check when an earlier table's row can't be told from others", asy
   expect(onNotes).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ byPosition: 1 }),
   );
+});
+
+it("keeps a cleared row and an inserted one in a file with one column", () => {
+  const emails = "email\nann@example.com\nbo@example.com\n";
+  open(emails);
+  setCell(1, 0, "");
+  expect(session.doc().rowRecords).toEqual([1, 2]);
+  session.undo();
+  expect(session.doc().values).toEqual(parseCsv(emails, ",").values);
+  expect(onRefused).not.toHaveBeenCalled();
+
+  session.apply({
+    kind: "insertRow",
+    ref: { key: recordKey(session.doc(), 2), record: 2 },
+    where: "below",
+  });
+  expect(session.doc().rowRecords).toEqual([1, 2, 3]);
 });

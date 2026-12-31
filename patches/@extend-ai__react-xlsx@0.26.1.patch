@@ -1,7 +1,16 @@
 diff --git a/dist/chunk-RPQFMPJP.js b/dist/chunk-RPQFMPJP.js
-index b3ee33f8919e46a566ab4056a8acda1f22c799d7..45cf287650f1c7a6ceac1d7a138d916dec2a14ec 100644
+index b3ee33f8919e46a566ab4056a8acda1f22c799d7..f1c42764a5396a6316290cbc03613b26dc705513 100644
 --- a/dist/chunk-RPQFMPJP.js	
 +++ b/dist/chunk-RPQFMPJP.js	
+@@ -12152,7 +12152,7 @@ function buildCellStyle(style, palette, themePalette, options2) {
+     boxShadow: gridlineShadow,
+     color: resolveReadableTextColor(null, baseSurface, palette),
+     fontFamily: buildSpreadsheetFontFamily({ scheme: "minor" }, themePalette) ?? '"Segoe UI", Tahoma, Arial, sans-serif',
+-    fontSize: "12px",
++    fontSize: "11pt",
+     lineHeight: String(resolveSpreadsheetLineHeight(11)),
+     overflow: "hidden",
+     padding: DEFAULT_CELL_PADDING,
 @@ -12349,7 +12349,7 @@ function getCellDisplayValue(worksheet, row3, col, activeSheet, locale = "en-US"
      return cellValue.asError() ?? "";
    }
@@ -130,7 +139,7 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..b49e39dfd6c0b4f053d9c523c81998a2
      editorElement: HTMLDivElement;
      /** The expanded editor rectangle in viewport pixels. The overlay container already fills it. */
 diff --git a/dist/index.js b/dist/index.js
-index 11a81474389ec0c6207da17013b7e94519947f8b..1ccd7eb9ee6313777e99c3540eae5f2f8cf3c84b 100644
+index 11a81474389ec0c6207da17013b7e94519947f8b..05f86d8270e5605a015889796cf24dfaebc1a120 100644
 --- a/dist/index.js	
 +++ b/dist/index.js	
 @@ -1935,6 +1935,22 @@ function cloneCellStyle(style) {
@@ -277,6 +286,15 @@ index 11a81474389ec0c6207da17013b7e94519947f8b..1ccd7eb9ee6313777e99c3540eae5f2f
        setCellValue,
        setRangeStyle,
        setSelectedFormula,
+@@ -8490,7 +8562,7 @@ function buildCellStyle(style, palette, themePalette, options2) {
+     boxShadow: gridlineShadow,
+     color: resolveReadableTextColor(null, baseSurface, palette),
+     fontFamily: buildSpreadsheetFontFamily({ scheme: "minor" }, themePalette) ?? '"Segoe UI", Tahoma, Arial, sans-serif',
+-    fontSize: "12px",
++    fontSize: "11pt",
+     lineHeight: String(resolveSpreadsheetLineHeight(11)),
+     overflow: "hidden",
+     padding: DEFAULT_CELL_PADDING,
 @@ -8654,7 +8726,7 @@ function getCellDisplayValue(worksheet, row2, col, activeSheet, locale = "en-US"
      return cellValue.asError() ?? "";
    }

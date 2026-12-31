@@ -28,7 +28,7 @@ Six checks. Skipping one is how a release ships something nobody tried, or fails
 
 **1. Release what is on main.** The person coordinates the sessions and says when to cut. Don't message other sessions to hold, wait, resume or vouch for their work, and don't tag around a commit because its session asks. Everything on main is meant to ship, whichever session landed it: a commit that is large, new or just landed is checked and shipped, and only a failure you have seen keeps one out. The tag takes HEAD's tree, so uncommitted work stays out on its own; never touch another session's files. Read `git log <last tag>..HEAD`, so the notes and the report cover the other sessions' commits too.
 
-**2. Pin the registry.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
+**2. Pin the registry and the ad-blocking scripts.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
 
 Check that the skills repo's main is green: a red submodule pin is a red release.
 
@@ -36,7 +36,15 @@ Check that the skills repo's main is green: a red submodule pin is a red release
 pnpm scripts:update-registry     # moves the pin to the skills repo's pushed main and commits it
 ```
 
-Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned LibreOffice build it lists as missing still downloads from its original host, so it doesn't hold the tag, but run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
+The in-app browser's ad-blocking scripts are pinned too, and block-list rules that need a newer script do nothing until the pin moves:
+
+```bash
+pnpm --filter @instrument-org/studio content-blocking-scripts:update --dry-run
+```
+
+It says when there is no newer file that is a week old. When there is one, read what changed, run it without `--dry-run` and commit the files it wrote. Leave the pin for the next release when a newer commit reverted that file ("Too new to take" lists them) or the command refuses it; neither holds the tag. A refusal goes in the release report.
+
+Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned file it lists as missing still downloads from its original host, so it doesn't hold the tag, but once the pins are on origin's main run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
 
 **3. Verify in a separate worktree, not this one.** A green run in the shared checkout tests other agents' uncommitted edits, not what you are about to tag. Keep `<scratch>` short, such as `$WORKTREE_ROOT/<repo>/verify`: under a long path like a session's scratchpad, the background-process tests (`bash-background`, `background-jobs`, `device-file`) fail with `Called _unsafeUnwrap on an Err` and pass at the same sha from a short one.
 

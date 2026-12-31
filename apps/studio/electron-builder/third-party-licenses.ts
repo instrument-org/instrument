@@ -27,6 +27,8 @@ import path from "node:path";
 
 import type { ElectronPlatform } from "./paths";
 
+import SCRIPTS from "../src/electron-main/browser-view/content-blocking-scripts.json";
+import { SCRIPTS_FOLDER } from "../src/electron-main/browser-view/content-blocking-sources";
 import { DARKLINE_VERSION } from "./darkline-release";
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
@@ -429,6 +431,22 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     origin: { from: "studio", package: "@tailwindcss/browser" },
     ships: ["resources/tailwind-browser.js"],
     version: packageVersion,
+  },
+  {
+    // Not in the app: the in-app browser downloads them, from the copy we host
+    // or from Ghostery (content-blocking.ts). `content-blocking-scripts:update`
+    // writes both texts, which are also beside the hosted copy.
+    checkedIn: ["LICENSE.txt", "SOURCE.txt"],
+    files: [],
+    id: SCRIPTS_FOLDER,
+    license: () => "GPL-3.0-or-later",
+    name: "uBlock Origin's scripts, downloaded to block ads in the in-app browser",
+    origin: { dir: path.join(CHECKED_IN_LICENSES_DIR, SCRIPTS_FOLDER) },
+    ships: [],
+    source: () => [
+      `${SCRIPTS_FOLDER}/SOURCE.txt names the file and the uBlock Origin commit it was built from.`,
+    ],
+    version: () => `Ghostery's build of ${SCRIPTS.date}`,
   },
 ];
 

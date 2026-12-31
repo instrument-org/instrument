@@ -35,6 +35,7 @@
     "check:lint": "oxlint --type-aware --quiet",
     "check:react-compiler": "node scripts/react-compiler-skips.ts --all",
     "check:types": "node ../../scripts/tsc.ts --noEmit",
+    "content-blocking-scripts:update": "node scripts/update-content-blocking-scripts.ts",
     "dmg-background:generate": "node scripts/generate-dmg-background.ts",
     "directory-icons:measure": "node scripts/measure-directory-icons.ts",
     "dev": "cross-env NODE_OPTIONS=--enable-source-maps node scripts/dev-supervisor.ts dev --sourcemap",

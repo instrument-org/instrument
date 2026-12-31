@@ -8,6 +8,8 @@ import { parentPort, workerData } from "node:worker_threads";
 
 /** What `buildEngine` hands the worker: the lists' text and the engine's resources. */
 export interface EngineSources {
+  /** The SHA-256 of `resources`, which the engine keeps to name what it holds. */
+  checksum: string;
   /** Lists that may not run the scripts uBlock Origin trusts only its own with. */
   lists: string;
   resources: string;
@@ -59,8 +61,8 @@ function runsNoTrustedScript(rule: CosmeticFilter, resources: Resources) {
 // module that starts it, where `?nodeWorker` imports it plainly) it does
 // nothing.
 if (parentPort) {
-  const { lists, resources, trustedLists } = workerData as EngineSources;
-  const checksum = `${resources.length}`;
+  const { checksum, lists, resources, trustedLists } =
+    workerData as EngineSources;
   const scripts = Resources.parse(resources, { checksum });
   const others = parseFilters(readableRules(lists));
   const trusted = parseFilters(readableRules(trustedLists));

@@ -44,6 +44,7 @@
     "./document-text-worker": "./src/lib/document-text/worker.ts",
     "./office-text-worker": "./src/lib/office-text/worker.ts",
     "./pdf-pages-worker": "./src/lib/pdf-pages/worker.ts",
+    "./pinned-download": "./src/lib/pinned-download.ts",
     "./program-runner": "./src/lib/program-runner.ts",
     "./records-copier": "./src/lib/local-records/copier-main.ts",
     "./bare-name-spawns": "./src/test/helpers/bare-name-spawns.ts",

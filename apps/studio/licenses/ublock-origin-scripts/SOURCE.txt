@@ -1,0 +1,3 @@
+resources.json is uBlock Origin's scripts and its stand-ins for blocked files, licensed under GPL-3.0-or-later (LICENSE.txt).
+Ghostery builds them into one file, and this is an unmodified copy: https://github.com/ghostery/adblocker/blob/7f5784d0a1dc177171ee3d6d39a7e4ac7a7eecec/packages/adblocker/assets/ublock-origin/resources.json
+Source: uBlock Origin on 2026-08-14, in src/js and src/web_accessible_resources: https://github.com/gorhill/uBlock/tree/8a476e57063bfe4997ce84a1d4738a6a894b95d6

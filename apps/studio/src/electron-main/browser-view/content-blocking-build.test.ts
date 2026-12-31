@@ -22,6 +22,7 @@ describe("buildEngine", () => {
   it("builds an engine that blocks what the lists name", async () => {
     const engine = FiltersEngine.deserialize(
       await buildEngine(start, {
+        checksum: "test",
         lists: "||ads.example^",
         resources: NO_RESOURCES,
         trustedLists: "",
@@ -44,6 +45,7 @@ describe("buildEngine", () => {
   it("leaves out a rule whose last option's pattern ends in a dollar sign", async () => {
     const engine = FiltersEngine.deserialize(
       await buildEngine(start, {
+        checksum: "test",
         lists: [
           String.raw`/^https:\/\/[a-z]{6,12}\.com\/$/$script,3p,to=com|de|in,ipaddress=/^64\.120\.1[34]$/`,
           String.raw`/^https:\/\/[a-z]{6,12}\.com\/$/$script,3p,to=com|de|in,header=etag:/^[0-9a-f]{32}$/`,
@@ -97,7 +99,7 @@ describe("buildEngine", () => {
     /** The function each script run on example.com names, and how often. */
     const ran = async (sources: { lists: string; trustedLists: string }) => {
       const engine = FiltersEngine.deserialize(
-        await buildEngine(start, { ...sources, resources }),
+        await buildEngine(start, { ...sources, checksum: "test", resources }),
       );
       const { scripts } = engine.getCosmeticsFilters({
         domain: "example.com",
@@ -128,6 +130,7 @@ describe("buildEngine", () => {
     }, 5);
     const parsing = performance.now();
     await buildEngine(start, {
+      checksum: "test",
       lists: LONG_LISTS,
       resources: NO_RESOURCES,
       trustedLists: "",

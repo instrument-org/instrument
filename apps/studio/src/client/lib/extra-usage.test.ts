@@ -1,7 +1,7 @@
 import { type SessionMessage } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
-import { extraUsageRun } from "./extra-usage";
+import { extraUsageNoteText, extraUsageRun } from "./extra-usage";
 
 const NOW = new Date("2026-12-17T12:00:00Z");
 const RESETS_AT = NOW.getTime() / 1000 + 3600;
@@ -86,5 +86,25 @@ describe("extraUsageRun", () => {
     },
   ])("is nothing once $name", ({ messages }) => {
     expect(run(...messages)).toBeUndefined();
+  });
+});
+
+describe("extraUsageNoteText", () => {
+  const planResetsAt = new Date(2026, 11, 17, 15, 40);
+  const now = new Date(2026, 11, 17, 12);
+
+  it("names the account where there are several", () => {
+    const account = "sam@finchmail.example";
+    expect([
+      extraUsageNoteText({ planResetsAt }, now).line,
+      extraUsageNoteText({ planResetsAt }, now, account).line,
+      extraUsageNoteText({}, now, account).line,
+    ]).toMatchInlineSnapshot(`
+      [
+        "Your usage limit resets at 3:40 PM.",
+        "sam@finchmail.example · Usage limit resets at 3:40 PM",
+        "sam@finchmail.example",
+      ]
+    `);
   });
 });

@@ -29,6 +29,8 @@ import { reachModel } from "@/client/lib/model-status";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { contactReport } from "@/client/lib/problem-reports";
+import { useSignInAccounts } from "@/client/hooks/use-sign-in-accounts";
+import { accountLabel } from "@/client/lib/sign-in-accounts";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
@@ -194,6 +196,7 @@ export function useChatNote({
     },
     modelURI,
   ).uri;
+  const accounts = useSignInAccounts();
   const provider = providerOf(reachedURI);
   const providerConfigId = providerConfigIdOf(reachedURI);
   const isOurs = provider === OUR_MODELS.providerType;
@@ -503,6 +506,10 @@ export function useChatNote({
         rank: isReady ? "ready" : age === "stale" ? "quiet" : "stop",
         render: (context) => (
           <PlanAccountNote
+            account={accountLabel(
+              accounts,
+              plan.providerConfigId ?? providerConfigId ?? undefined,
+            )}
             context={context}
             isReady={isReady}
             isStale={age === "stale"}
@@ -580,7 +587,11 @@ export function useChatNote({
     dismissals !== undefined &&
     extraUsage.about !== dismissals[extraUsageKey]?.about
   ) {
-    const { line, title } = extraUsageNoteText(extraUsage, now);
+    const { line, title } = extraUsageNoteText(
+      extraUsage,
+      now,
+      accountLabel(accounts, providerConfigId ?? undefined),
+    );
     return {
       holdsSend: false,
       rank: "quiet",
@@ -617,6 +628,11 @@ export function useChatNote({
     planUsage.resetsAt.toISOString() !==
       dismissals[dismissalKey.planUsage(planUsage.key)]?.about
   ) {
+    const { line, title } = planUsageWarningText(
+      planUsage,
+      now,
+      accountLabel(accounts, providerConfigId ?? undefined),
+    );
     return {
       holdsSend: false,
       rank: "quiet",
@@ -633,6 +649,7 @@ export function useChatNote({
           }
           data-plan-account-note="near-limit"
           icon={GaugeIcon}
+          line={line}
           onDismiss={() => {
             dismiss(
               dismissalKey.planUsage(planUsage.key),
@@ -641,7 +658,7 @@ export function useChatNote({
           }}
           tone="neutral"
         >
-          {planUsageWarningText(planUsage, now)}
+          {title}
         </ReplyNote>
       ),
     };
@@ -835,6 +852,7 @@ function BillingNote({
  * and can be set aside.
  */
 function PlanAccountNote({
+  account,
   context,
   isReady,
   isStale,
@@ -845,6 +863,8 @@ function PlanAccountNote({
   stop,
   usageBack,
 }: {
+  /** The account's label, where there are several of its subscription. */
+  account: string | undefined;
   context: ChatNoteContext;
   isReady: boolean;
   /** A limit with no reset time, old enough that it may well be gone. */
@@ -861,7 +881,10 @@ function PlanAccountNote({
   const openSettings = useOpenSettings();
   const openUsage = useOpenUsagePage("chatgpt");
   const openClaudeUsage = useOpenUsagePage("claude");
-  const { line, title } = planAccountNoteText(stop, now, usageBack);
+  const { line, title } = planAccountNoteText(stop, now, {
+    account,
+    usageBack,
+  });
   if (isStale) {
     return (
       <ReplyNote
@@ -886,6 +909,7 @@ function PlanAccountNote({
         }
         data-plan-account-note="usage-limit-stale"
         icon={GaugeIcon}
+        line={line}
         onDismiss={onDismiss}
         tone="neutral"
       >
@@ -908,6 +932,7 @@ function PlanAccountNote({
         }
         data-plan-account-note="usage-returned"
         icon={CheckCircleIcon}
+        line={line}
         onDismiss={onDismiss}
         tone="neutral"
       >

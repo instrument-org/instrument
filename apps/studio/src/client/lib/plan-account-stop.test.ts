@@ -197,6 +197,92 @@ describe("planAccountStop", () => {
   });
 });
 
+describe("the note on one of several accounts", () => {
+  const account = "sam@finchmail.example";
+  const said = (
+    turn: Parameters<typeof stoppedTurn>[0],
+    now = STOPPED_AT,
+    usageBack = false,
+  ) => {
+    const stop = planAccountStop(stoppedTurn(turn) as SessionMessage.Assistant);
+    if (!stop) {
+      throw new Error("expected a stop");
+    }
+    const { line, title } = planAccountNoteText(stop, now, {
+      account,
+      usageBack,
+    });
+    return [title, line];
+  };
+  const claude = (type: string, resetsAt?: number) => ({
+    body: { ...(resetsAt && { resets_at: resetsAt }), type },
+    provider: "claude-account",
+  });
+  const limit = "claude_account_usage_limit_exceeded";
+  const day = 24 * 60 * 60;
+
+  it("says which account in every form it takes", () => {
+    expect({
+      "resets another day": said(claude(limit, RESET + 3 * day)),
+      "resets later today": said(claude(limit, RESET)),
+      "no known reset": said({ provider: "chatgpt-account" }),
+      "no known reset, hours on": said(
+        { provider: "chatgpt-account" },
+        new Date(2026, 9, 8, 20, 0),
+      ),
+      "past its reset": said(claude(limit, RESET), new Date(2026, 9, 8, 16, 0)),
+      "answered since": said({ provider: "grok-account" }, STOPPED_AT, true),
+      "out of credits, plan spent": said(
+        claude("claude_account_credits_required", RESET),
+      ),
+      "out of credits": said(claude("claude_account_credits_required")),
+      "no paid plan": said({
+        classification: "auth",
+        provider: "grok-account",
+      }),
+    }).toMatchInlineSnapshot(`
+      {
+        "answered since": [
+          "Your Grok usage limit has reset.",
+          "sam@finchmail.example",
+        ],
+        "no known reset": [
+          "You’ve reached your ChatGPT usage limit.",
+          "sam@finchmail.example",
+        ],
+        "no known reset, hours on": [
+          "You reached your ChatGPT usage limit earlier today.",
+          "sam@finchmail.example",
+        ],
+        "no paid plan": [
+          "Your Grok account doesn’t have a paid plan.",
+          "sam@finchmail.example",
+        ],
+        "out of credits": [
+          "You’re out of Claude usage credits.",
+          "sam@finchmail.example",
+        ],
+        "out of credits, plan spent": [
+          "You’re out of Claude usage credits.",
+          "sam@finchmail.example · Usage limit resets at 3:40 PM",
+        ],
+        "past its reset": [
+          "Your Claude usage limit has reset.",
+          "sam@finchmail.example",
+        ],
+        "resets another day": [
+          "You’ve reached your Claude usage limit.",
+          "sam@finchmail.example · Resets Sunday at 3:40 PM",
+        ],
+        "resets later today": [
+          "You’ve reached your Claude usage limit.",
+          "sam@finchmail.example · Resets at 3:40 PM",
+        ],
+      }
+    `);
+  });
+});
+
 describe("a ChatGPT limit with no reset time", () => {
   const stop = planAccountStop(
     stoppedTurn({ provider: "chatgpt-account" }) as SessionMessage.Assistant,
@@ -244,7 +330,7 @@ describe("a ChatGPT limit with no reset time", () => {
   });
 
   it("says the usage is back once the connection has answered since", () => {
-    expect(planAccountNoteText(stop, hoursOn(1), true)).toEqual({
+    expect(planAccountNoteText(stop, hoursOn(1), { usageBack: true })).toEqual({
       title: "Your ChatGPT usage limit has reset.",
     });
   });

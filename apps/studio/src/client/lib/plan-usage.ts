@@ -5,6 +5,7 @@ import {
 
 import { USAGE_WARNING_PERCENT } from "./billing";
 import { resetsWhen } from "./connect-copy";
+import { accountLine } from "./sign-in-accounts";
 
 /** Claude Code's limits, as the words after "your Claude plan for" or "your Claude usage limit for". */
 export const PLAN_PERIODS: Record<string, string | undefined> = {
@@ -69,6 +70,15 @@ export function planUsageWarning({
   return undefined;
 }
 
-export function planUsageWarningText(warning: PlanUsageWarning, now: Date) {
-  return `You’ve used ${warning.percent}% of your Claude plan for ${warning.period}. It resets ${resetsWhen(warning.resetsAt, now)}.`;
+/** The warning's words; `account` is the account's label where there are several. */
+export function planUsageWarningText(
+  warning: PlanUsageWarning,
+  now: Date,
+  account?: string,
+): { line?: string; title: string } {
+  const used = `You’ve used ${warning.percent}% of your Claude plan for ${warning.period}.`;
+  const resets = resetsWhen(warning.resetsAt, now);
+  return account
+    ? { line: accountLine(account, `Resets ${resets}`), title: used }
+    : { title: `${used} It resets ${resets}.` };
 }

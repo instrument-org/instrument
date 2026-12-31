@@ -95,6 +95,7 @@ import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
 import { draftLinksOf, withChatAttached } from "@/shared/window/draft-links";
 import { useShell } from "./shell-context";
+import { unfileDraftAtom } from "./unfiled-drafts";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";
 import {
@@ -402,6 +403,7 @@ export function NewChatView({
       ? liveProject(pickedId, shell.projects)
       : undefined;
   const pickProject = useSetAtom(pickNewChatProjectAtom);
+  const unfileDraft = useSetAtom(unfileDraftAtom);
   /**
    * A new tab's chat filed under a project from its Project button, or taken
    * out of the one it is under.
@@ -424,7 +426,7 @@ export function NewChatView({
   // into a new tab with no project, its draft and words kept, and one of a
   // folded-in id into the page of the project it went into; a new tab's
   // pick follows the same way. Undo of the delete leaves the tab as it
-  // turned.
+  // turned, with its draft filed under the project again (`useRefileDrafts`).
   const projectsRead = useQuery(
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
@@ -475,13 +477,12 @@ export function NewChatView({
       if (next === undefined && deleted && !deletedHere.delete(deleted.id)) {
         sayDeletedElsewhere(deleted);
       }
-      if (draft) {
+      if (draft && next === undefined) {
+        unfileDraft({ id: draft.id, projectId: projectPage });
+      } else if (draft) {
         updateDraft({
           id: draft.id,
-          update: ({ projectId: _was, ...current }) => ({
-            ...current,
-            ...(next === undefined ? {} : { projectId: next }),
-          }),
+          update: (current) => ({ ...current, projectId: next }),
         });
       }
       getGroupTabRouter(tabId)?.history.replace(
@@ -489,10 +490,16 @@ export function NewChatView({
       );
     } else if (
       projectPage === undefined &&
+      pickedId !== undefined &&
       isListed(pickedId) &&
       picked?.id !== pickedId
     ) {
-      fileUnder(picked);
+      if (draft && picked === undefined) {
+        pickProject({ projectId: undefined, tabId });
+        unfileDraft({ id: draft.id, projectId: pickedId });
+      } else {
+        fileUnder(picked);
+      }
     }
   });
   useEffect(() => {

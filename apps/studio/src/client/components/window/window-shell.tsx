@@ -18,6 +18,7 @@ import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
 import { useRefetchOnWindowSwitch } from "@/client/hooks/use-refetch-on-window-switch";
 import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-change";
+import { useRefileDrafts } from "@/client/components/window/unfiled-drafts";
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
@@ -430,6 +431,7 @@ export function WindowShell({
   );
   const projects = projectsQuery.data ?? [];
   useOpenRecentChats({ projects: projectsQuery.data });
+  useRefileDrafts(projectsQuery.data);
   const setChatProject = useSetChatProject();
   const [newProject, setNewProject] = useState<NewProject>();
 

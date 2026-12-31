@@ -463,7 +463,7 @@ function boxWords() {
   return page.getByRole("textbox").element().textContent;
 }
 
-it("turns a project's page into a new tab as its own Delete deletes the project, its words kept, and Undo leaves it a new tab", async () => {
+it("turns a project's page into a new tab as its own Delete deletes the project, its words kept, and Undo leaves it a new tab with the project picked", async () => {
   await withProjects();
   await userEvent.click(
     page.getByRole("button", { name: "New chat in “Travel”" }),
@@ -505,22 +505,22 @@ it("turns a project's page into a new tab as its own Delete deletes the project,
     )
     .toBeUndefined();
   expect(pageProject()).toBeUndefined();
-  expect(filedProject()).toBeUndefined();
+  await expect.poll(filedProject).toBe("travel");
   expect(boxWords()).toBe("Hotels in Lisbon");
 });
 
-it("turns a project's page into a new tab as another window deletes the project, says so with Undo, and Undo leaves it one", async () => {
+it("turns a project's page into a new tab as another window deletes the project, says so with Undo, and Undo leaves it one with the project picked", async () => {
   await withProjects();
   await userEvent.click(
     page.getByRole("button", { name: "New chat in “Travel”" }),
   );
   await settled();
-  await typed("Hotels in Lisbon");
+  await typed("Trains to Porto");
 
   await projectsListed([{ ...TRAVEL, retired: true }, GARDEN]);
   await expect.poll(pageProject).toBeUndefined();
   expect(filedProject()).toBeUndefined();
-  expect(boxWords()).toBe("Hotels in Lisbon");
+  expect(boxWords()).toBe("Trains to Porto");
   expect(document.title).toBe("New Tab");
   await expect.element(page.getByText("“Travel” was deleted")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Undo" }));
@@ -537,10 +537,11 @@ it("turns a project's page into a new tab as another window deletes the project,
   await projectsListed([TRAVEL, GARDEN]);
   expect(pageProject()).toBeUndefined();
   await expect.element(pageHeading("Travel")).not.toBeInTheDocument();
-  expect(boxWords()).toBe("Hotels in Lisbon");
+  await expect.poll(filedProject).toBe("travel");
+  expect(boxWords()).toBe("Trains to Porto");
 });
 
-it("takes a deleted project off a new tab's pill, and reads a folded-in one as the project it went into", async () => {
+it("takes a deleted project off a new tab's pill until it is back, and reads a folded-in one as the project it went into", async () => {
   await withProjects();
   runWindowCommand("newChat");
   await settled();
@@ -557,6 +558,10 @@ it("takes a deleted project off a new tab's pill, and reads a folded-in one as t
     .toBeVisible();
   await expect.poll(filedProject).toBeUndefined();
   expect(boxWords()).toBe("Roses");
+
+  // Its delete undone in another window.
+  await projectsListed([TRAVEL, GARDEN]);
+  await expect.poll(filedProject).toBe("garden");
 });
 
 it("turns the page of a project folded into another into that project's page", async () => {

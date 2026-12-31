@@ -457,7 +457,7 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * is pressed, the card shows what Send took, from the person's message that
  * carries it.
  *
- * A message that is a new version of earlier text (`edit`) tints its new
+ * A message that is a new version of an earlier one (`edit`) tints its new
  * words, each saying what it replaced while pointed at; its ⋯ hides the tint
  * and copies the original, and is gone while the card shows the person's edit,
  * whose own menu takes its place.
@@ -1217,7 +1217,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
         <MessageCard
           edit={
             sources && !isStreaming
-              ? findMessageEdit(message.body, sources)
+              ? findMessageEdit(message, sources)
               : undefined
           }
           isStreaming={isStreaming}
@@ -1589,7 +1589,7 @@ const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
 
 /**
  * A ```message fence in a reply, drawn as the card while it streams in. Once
- * the fence is closed, a message that is a new version of text earlier in the
+ * the fence is closed, a message that is a new version of one earlier in the
  * chat shows what changed (`findMessageEdit`). The first message of a set
  * draws the whole set, from its reply's text, and the others draw nothing.
  */
@@ -1620,7 +1620,7 @@ export function MessageFence({
     ) : null;
   }
   const edit =
-    sources && !isArriving ? findMessageEdit(message.body, sources) : undefined;
+    sources && !isArriving ? findMessageEdit(message, sources) : undefined;
   const copy = isArriving ? 0 : messageCopiesIn(textBefore(), message);
   return (
     <MessageCard

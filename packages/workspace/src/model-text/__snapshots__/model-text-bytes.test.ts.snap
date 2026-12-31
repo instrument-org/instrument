@@ -2070,7 +2070,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   \`\`\`
 - A caveat the user must not miss (a health or legal risk, money at stake, a deadline) is a GitHub alert: a quote whose first line is \`[!WARNING]\`, or \`[!NOTE]\` for a condition that would change your answer.
 - Words quoted from a file or a page are a quote whose last line links to where they came from, with the page for a PDF: \`> [Warranty, page 3](</Users/sam/Bike/Warranty.pdf#page=3>)\`.
-- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
+- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed since your own earlier draft. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
 
   \`\`\`message
   ---
@@ -2353,7 +2353,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   \`\`\`
 - A caveat the user must not miss (a health or legal risk, money at stake, a deadline) is a GitHub alert: a quote whose first line is \`[!WARNING]\`, or \`[!NOTE]\` for a condition that would change your answer.
 - Words quoted from a file or a page are a quote whose last line links to where they came from, with the page for a PDF: \`> [Warranty, page 3](</Users/sam/Bike/Warranty.pdf#page=3>)\`.
-- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
+- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed since your own earlier draft. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
 
   \`\`\`message
   ---
@@ -4241,7 +4241,7 @@ Save a script and what it makes in its job's folder until the result is checked 
   \`\`\`
 - A caveat the user must not miss (a health or legal risk, money at stake, a deadline) is a GitHub alert: a quote whose first line is \`[!WARNING]\`, or \`[!NOTE]\` for a condition that would change your answer.
 - Words quoted from a file or a page are a quote whose last line links to where they came from, with the page for a PDF: \`> [Warranty, page 3](</Users/sam/Bike/Warranty.pdf#page=3>)\`.
-- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
+- Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`message fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed since your own earlier draft. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.
 
   \`\`\`message
   ---

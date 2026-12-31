@@ -65,57 +65,21 @@ const MESSAGES = [
   said("user", "Thanks!"),
 ];
 
-it("gives each turn that wrote a message the text before it, newest first", () => {
+it("gives each turn that wrote a message the messages of earlier turns", () => {
   const turns = turnsOf(MESSAGES, { isRunning: false, sessionId });
   const sources = keptEditSources(new Map(), turns);
   expect(turns.map((turn) => sources.get(turn.id))).toMatchInlineSnapshot(`
     [
+      [],
       [
         {
-          "from": "person",
-          "text": "Tighten this:
-
-    I am writing to you today.",
-        },
-      ],
-      [
-        {
-          "from": "person",
-          "text": "Warmer?",
-        },
-        {
-          "from": "draft",
-          "text": "I am writing to you.",
-        },
-        {
-          "from": "person",
-          "text": "Tighten this:
-
-    I am writing to you today.",
+          "body": "I am writing to you.",
+          "kind": "other",
         },
       ],
       undefined,
     ]
   `);
-});
-
-it("reads a long paste as its words alone", () => {
-  const turns = turnsOf(
-    [
-      said(
-        "user",
-        'Tighten this:\n\n<pasted_text chars="26">I am writing to you today.</pasted_text>',
-      ),
-      said(
-        "assistant",
-        "```message\nmessage: other\n\nI am writing to you.\n```",
-      ),
-    ],
-    { isRunning: false, sessionId },
-  );
-  const [source] = [...keptEditSources(new Map(), turns).values()][0] ?? [];
-  expect(source?.text).toContain("I am writing to you today.");
-  expect(source?.text).not.toContain("pasted_text");
 });
 
 it("keeps a turn's sources while they read the same", () => {

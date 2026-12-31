@@ -1,15 +1,17 @@
-import { MESSAGE_LINK } from "@instrument-org/workspace/client";
+import {
+  MESSAGE_LINK,
+  type MessageDraft,
+} from "@instrument-org/workspace/client";
 
-/**
- * Text earlier in a chat that a message the agent wrote may be a new version
- * of: what the person sent, which also holds what they asked for, or the body
- * of a message the agent wrote before.
- */
-export interface EditSource {
-  from: "draft" | "person";
-  /** A draft's subject, when it had one. */
-  subject?: string;
-  text: string;
+/** A message a reply wrote, as far as comparing one with another reads it. */
+export type ComparedMessage = Pick<
+  MessageDraft,
+  "body" | "kind" | "subject" | "to" | "via"
+>;
+
+/** Whether two messages are of one kind, to the same recipient, sent the same way. */
+export function isSentAlike(a: ComparedMessage, b: ComparedMessage): boolean {
+  return a.kind === b.kind && a.to === b.to && a.via === b.via;
 }
 
 /** A stretch of a revised message: words it kept, or new words and what they replaced. */
@@ -22,7 +24,7 @@ export type EditStretch =
       was: string;
     };
 
-/** A message found to be a new version of earlier text, and what changed. */
+/** A message found to be a new version of an earlier one, and what changed. */
 export interface MessageEdit {
   original: { body: string; subject?: string };
   /**
@@ -55,73 +57,40 @@ const REWRITE = 0.6;
 /** Comparisons past this many word pairs are skipped rather than paid for. */
 const MAX_CELLS = 2_000_000;
 
-const SENTENCE_END = /[.!?:]["'”’)\]]*$/;
-const ASKS = /[?:]["'”’)\]]*$/;
-
 /**
- * The text a revised message body replaces, from `sources`, newest first: the
- * first one it shares enough words with, in long enough runs, to have been
- * made from it. From what the person sent, only the part the message was made
- * from is taken, so what they asked for around it, and quotation marks they
- * put it in, are left out. Undefined when
- * nothing qualifies, or when the body is the text unchanged.
+ * The message a revised one replaces, from `earlier`, newest first: the first
+ * one sent alike (`isSentAlike`) whose body it shares enough words with, in
+ * long enough runs, to have been made from it. Undefined when nothing
+ * qualifies, or when the body is unchanged.
  */
 export function findMessageEdit(
-  revised: string,
-  sources: readonly EditSource[],
+  revised: ComparedMessage,
+  earlier: readonly ComparedMessage[],
 ): MessageEdit | undefined {
-  const words = wordsOf(revised);
+  const words = wordsOf(revised.body);
   if (words.length < RUN) {
     return undefined;
   }
-  for (const source of sources) {
-    const theirs = wordsOf(source.text);
+  for (const message of earlier) {
+    if (!isSentAlike(message, revised)) {
+      continue;
+    }
+    const theirs = wordsOf(message.body);
     const pairs = sharedWords(words, theirs, (word) => word.key);
     if (!pairs || !madeFrom(pairs, Math.min(words.length, theirs.length))) {
       continue;
     }
-    const body =
-      source.from === "draft"
-        ? source.text.trim()
-        : (quotedMadeFrom(revised, source.text, theirs, pairs) ??
-          spanMadeFrom(source.text, theirs, pairs));
-    if (body === revised.trim()) {
+    const body = message.body.trim();
+    if (body === revised.body.trim()) {
       return undefined;
     }
     return {
       original: {
         body,
-        ...(source.subject !== undefined && { subject: source.subject }),
+        ...(message.subject !== undefined && { subject: message.subject }),
       },
-      ...stretchesOf(revised, words, body),
+      ...stretchesOf(revised.body, words, body),
     };
-  }
-  return undefined;
-}
-
-const QUOTED = /"([^"]+)"|“([^”]+)”/g;
-
-/**
- * The words inside the quotation marks a person put around the text they gave
- * (`I want to post "Gone fishing" today`), when every shared word is inside
- * them. Undefined when none are, or when the revision opens with a mark of its
- * own, so the marks are part of the text.
- */
-function quotedMadeFrom(
-  revised: string,
-  text: string,
-  words: readonly Word[],
-  pairs: readonly [number, number][],
-): string | undefined {
-  if (/^["“]/.test(revised.trim())) {
-    return undefined;
-  }
-  const first = words[pairs[0]?.[1] ?? 0]?.start ?? 0;
-  const last = words[pairs.at(-1)?.[1] ?? 0]?.start ?? 0;
-  for (const match of text.matchAll(QUOTED)) {
-    if (match.index <= first && last < match.index + match[0].length) {
-      return (match[1] ?? match[2])?.trim();
-    }
   }
   return undefined;
 }
@@ -131,7 +100,7 @@ const WORD = new RegExp(String.raw`(?:${MESSAGE_LINK.source}|\S)+`, "g");
 /**
  * The words of a text, with where each sits. A link is one word however long
  * its label, so no stretch ever starts or ends inside one. Curly apostrophes compare as
- * straight ones, so a model's `don’t` keeps the person's `don't`.
+ * straight ones, so `don’t` in one matches `don't` in the other.
  */
 function wordsOf(text: string): Word[] {
   return [...text.matchAll(WORD)].map((match) => {
@@ -217,92 +186,14 @@ function runsOf(pairs: readonly [number, number][]): [number, number][][] {
  * Whether the shared words say the revision was made from the text: enough
  * of the shorter one's words match, and enough of them in runs too long to
  * share by chance. Measured on the shorter, so a draft that grew (a warmer
- * second pass) still reads as made from the one before. A reply to a pasted
- * email shares words but almost never a run.
+ * second pass) still reads as made from the one before. Two messages about
+ * different things share words but almost never a run.
  */
 function madeFrom(pairs: readonly [number, number][], count: number): boolean {
   const inRuns = runsOf(pairs)
     .filter((run) => run.length >= RUN)
     .reduce((sum, run) => sum + run.length, 0);
   return pairs.length / count >= MATCHED && inRuns / count >= IN_RUNS;
-}
-
-/**
- * The part of what the person sent that the revision was made from: the
- * lines holding its long runs and those between them, with a line next to
- * them that is mostly matched words (a greeting, a sign-off), and less any
- * question or lead-in ("Can you tighten this?", "Shorter:") sharing a line
- * with it.
- */
-function spanMadeFrom(
-  text: string,
-  words: readonly Word[],
-  pairs: readonly [number, number][],
-): string {
-  const matched = new Set(pairs.map(([, at]) => at));
-  const mostlyMatched = (indexes: readonly number[]) =>
-    indexes.filter((index) => matched.has(index)).length >= indexes.length / 2;
-  const lines = linesOf(text, words);
-  const lineOf = new Map(
-    lines.flatMap((line, at) => line.map((index) => [index, at] as const)),
-  );
-  const anchors = runsOf(pairs)
-    .filter((run) => run.length >= RUN)
-    .flat()
-    .map(([, at]) => lineOf.get(at) ?? 0);
-  let first = Math.min(...anchors);
-  let last = Math.max(...anchors);
-  while (first > 0 && mostlyMatched(lines[first - 1] ?? [])) {
-    first--;
-  }
-  while (last < lines.length - 1 && mostlyMatched(lines[last + 1] ?? [])) {
-    last++;
-  }
-  const isAsk = (sentence: readonly number[]) =>
-    ASKS.test(words[sentence.at(-1) ?? 0]?.text ?? "") &&
-    !mostlyMatched(sentence);
-  const firstSentences = sentencesOf(words, lines[first] ?? []);
-  while (firstSentences.length > 1 && isAsk(firstSentences[0] ?? [])) {
-    firstSentences.shift();
-  }
-  const lastSentences =
-    first === last ? firstSentences : sentencesOf(words, lines[last] ?? []);
-  while (lastSentences.length > 1 && isAsk(lastSentences.at(-1) ?? [])) {
-    lastSentences.pop();
-  }
-  const start = words[firstSentences[0]?.[0] ?? 0]?.start ?? 0;
-  const end = words[lastSentences.at(-1)?.at(-1) ?? 0]?.end ?? text.length;
-  return text.slice(start, end);
-}
-
-/** A text's words by the line they are on, as word indexes; blank lines have none. */
-function linesOf(text: string, words: readonly Word[]): number[][] {
-  const lines: number[][] = [];
-  words.forEach((word, index) => {
-    const before = words[index - 1];
-    const line = lines.at(-1);
-    if (!line || !before || text.slice(before.end, word.start).includes("\n")) {
-      lines.push([index]);
-    } else {
-      line.push(index);
-    }
-  });
-  return lines;
-}
-
-/** A line's words split into sentences, as word indexes. */
-function sentencesOf(
-  words: readonly Word[],
-  line: readonly number[],
-): number[][] {
-  const sentences: number[][] = [[]];
-  for (const index of line) {
-    sentences.at(-1)?.push(index);
-    if (SENTENCE_END.test(words[index]?.text ?? "")) {
-      sentences.push([]);
-    }
-  }
-  return sentences.filter((sentence) => sentence.length > 0);
 }
 
 /**

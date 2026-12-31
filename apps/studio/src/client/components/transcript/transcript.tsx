@@ -39,7 +39,7 @@ import {
 } from "react";
 
 import { MessageEditingContext } from "./message-editing";
-import { type EditSource } from "../reply-blocks/message-edits";
+import { type ComparedMessage } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
 import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
@@ -706,7 +706,7 @@ type TurnVersions = ReadonlyMap<string, CardFileVersion>;
  * holds none, and a turn's file map is compared entry by entry.
  */
 interface KeptPerTurn {
-  editSources: Map<StoreId.Message, readonly EditSource[]>;
+  editSources: Map<StoreId.Message, readonly ComparedMessage[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
   videoCards: Map<StoreId.Message, VideoCard>;
   revised: { current: ReadonlySet<string> };

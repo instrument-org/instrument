@@ -13,7 +13,7 @@ import { userEvent } from "vitest/browser";
 import { AssistantMessage } from "./assistant-message";
 import { MessageCardSendsContext } from "./message-card-sends";
 import { PageOpenContext } from "./page-open-context";
-import { type EditSource } from "./reply-blocks/message-edits";
+import { type ComparedMessage } from "./reply-blocks/message-edits";
 import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
 
 const chatId = ChatIdSchema.parse("dishwasher");
@@ -579,8 +579,9 @@ describe("an email card in a chat's own reply", () => {
           <MessageEditSourcesContext
             value={[
               {
-                from: "person",
-                text: "Can you tighten this?\n\nHi Marcy,\n\nI wanted to let you know that the dishwasher has been out for two weeks now. Would it be possible for someone to come by this week?\n\nThanks so much,\nCasey",
+                body: "Hi Marcy,\n\nI wanted to let you know that the dishwasher has been out for two weeks now. Would it be possible for someone to come by this week?\n\nThanks so much,\nCasey",
+                kind: "email",
+                to: "Marcy <marcy@example.com>",
               },
             ]}
           >
@@ -1098,14 +1099,11 @@ describe("an email card in a chat's own reply", () => {
   });
 });
 
-describe("a message that is a new version of earlier text", () => {
+describe("a message that is a new version of an earlier one", () => {
   const WORDY =
     "I am writing to you today in order to express my very strong interest in the Marketing Coordinator position that I saw posted on your website. I truly believe that I would be a really great fit for this role because of the fact that I have basically spent the last four years working in marketing at a small nonprofit organization.";
   const TIGHT =
     "I am writing to express my strong interest in the Marketing Coordinator position posted on your website. I would be a great fit for this role because I have spent the last four years working in marketing at a small nonprofit organization.";
-  const LANDLORD =
-    "Hi, this is Marcus from Alder Street Properties. We need to do the annual smoke detector inspection in your unit. Would Thursday between 10 and 2 work for you? If not, let me know a day that does. Thanks, Marcus";
-
   const reply = (body: string) =>
     textPart(
       ["Here it is.", "", "```message", "message: other", "", body, "```"].join(
@@ -1113,7 +1111,7 @@ describe("a message that is a new version of earlier text", () => {
       ),
     );
 
-  const renderReply = (body: string, sources: readonly EditSource[]) =>
+  const renderReply = (body: string, sources: readonly ComparedMessage[]) =>
     renderInBrowser(
       <div style={{ width: 560 }}>
         <MessageEditSourcesContext value={sources}>
@@ -1122,15 +1120,12 @@ describe("a message that is a new version of earlier text", () => {
       </div>,
     );
 
-  const pasted: EditSource = {
-    from: "person",
-    text: `Can you tighten this paragraph?\n\n${WORDY}`,
-  };
+  const wordy: ComparedMessage = { body: WORDY, kind: "other" };
 
   test("tints new words until Hide Changes, and copies the original", async () => {
     const screen = await renderReply(
       "I am writing to express my strong interest in the Marketing Coordinator role on your website. I would be a great fit for this role because I have spent four years working in marketing at a small nonprofit organization.",
-      [pasted],
+      [wordy],
     );
 
     await expect
@@ -1178,9 +1173,8 @@ describe("a message that is a new version of earlier text", () => {
     const second =
       "I would love to join you as Marketing Coordinator. I have spent the last four years working in marketing at a small nonprofit organization.";
     const screen = await renderReply(second, [
-      { from: "person", text: "Shorter please, and warmer." },
-      { from: "draft", text: TIGHT },
-      pasted,
+      { body: TIGHT, kind: "other" },
+      wordy,
     ]);
 
     const writeText = vi
@@ -1193,25 +1187,10 @@ describe("a message that is a new version of earlier text", () => {
     expect(writeText).toHaveBeenCalledWith(TIGHT);
   });
 
-  test("is drawn as any message when it replies to a pasted email", async () => {
-    const screen = await renderReply(
-      "Hi Marcus, Thursday works for me, but I'm only home after noon. Could the inspection be between 12 and 2? Thanks, Sam",
-      [
-        {
-          from: "person",
-          text: `My landlord sent this. Can you write a reply saying Thursday works but I'll be home only after noon?\n\n${LANDLORD}`,
-        },
-      ],
-    );
-
-    await expect.element(screen.getByText(/^Hi Marcus/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "More" }).all()).toEqual([]);
-  });
-
   test("keeps the original but marks no words in a rewrite", async () => {
     const screen = await renderReply(
       "Your Marketing Coordinator opening caught my eye. For the last four years working in marketing at a small nonprofit organization, I ran every social account and doubled what we raised each spring, which is the work I want to keep doing.",
-      [pasted],
+      [wordy],
     );
 
     await userEvent.click(screen.getByRole("button", { name: "More" }));

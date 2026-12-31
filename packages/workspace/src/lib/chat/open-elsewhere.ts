@@ -130,10 +130,34 @@ export async function openTurnsElsewhere(
  * launch starts again (`startsAgain`). One at rest on a card is ended, and
  * outlives a launch.
  */
-export function isCutOffByLaunch(turn: SessionTurn, launchedAt: Date): boolean {
+function isCutOffByLaunch(turn: SessionTurn, launchedAt: Date): boolean {
   const lastAt = turn.replies.at(-1)?.metadata.createdAt ?? turn.at;
   return (
     turn.standing === "atWork" && lastAt < launchedAt && !startsAgain(turn)
+  );
+}
+
+/**
+ * Whether the computer a turn was asked of can still be at it, its records
+ * leaving it open: not once it has been closed, or asleep for longer than it
+ * may wake to go on, or has launched since. One a launch starts again is
+ * still to come, however long that takes, and a computer that says nothing
+ * of how it stands is taken at its records' word.
+ */
+export async function mayStillRun(
+  turn: SessionTurn,
+  now = new Date(),
+): Promise<boolean> {
+  if (startsAgain(turn)) {
+    return true;
+  }
+  const computer = (await listComputers({ now })).find(
+    ({ device }) => device === turn.device,
+  );
+  return (
+    computer === undefined ||
+    (mayGoOn(computer, now) &&
+      !(computer.launchedAt && isCutOffByLaunch(turn, computer.launchedAt)))
   );
 }
 

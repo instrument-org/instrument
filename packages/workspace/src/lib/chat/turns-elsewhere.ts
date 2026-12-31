@@ -54,7 +54,7 @@ import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
 import {
-  isCutOffByLaunch,
+  mayStillRun,
   type OpenTurn,
   openTurnsElsewhere,
 } from "./open-elsewhere";
@@ -476,19 +476,19 @@ async function askedTurnElsewhere(
     ) {
       return undefined;
     }
-    const launchedAt = (await listComputers()).find(
-      ({ device }) => device === ask.device,
-    )?.launchedAt;
-    if (turn && launchedAt && isCutOffByLaunch(turn, launchedAt)) {
+    if (turn && !(await mayStillRun(turn))) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(
       (each) => askOfKind(each.ask, "stop")?.stop.ask === ask.id,
     );
-    // Stopped there before it began, which leaves nothing in its log.
+    // Stopped there before it began, which leaves nothing in its log, or
+    // answered that nothing of it is left there to stop.
     if (
       stopsAsked.some(
-        (each) => each.status === "taken" && each.answer.reason === "unstarted",
+        (each) =>
+          (each.status === "taken" && each.answer.reason === "unstarted") ||
+          (each.status === "refused" && each.reason === "ended"),
       )
     ) {
       return undefined;

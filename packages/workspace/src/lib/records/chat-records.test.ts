@@ -1088,6 +1088,25 @@ describe("ChatRecords", () => {
     expect(await read()).toMatchObject({ ask: "ask-a", turn: messageId(4) });
   });
 
+  it("names the open turn in a stop, though a message was stored as it began", async () => {
+    const { service } = records;
+    await replyUnderWay();
+    await service.turnEnded(CHAT, chatSession, "finished");
+    const sentAt = (n: number) => ({
+      id: messageId(n),
+      metadata: { createdAt: at(0), sessionId: chatSession },
+      role: "user" as const,
+    });
+    await service.appendMessage(CHAT, sentAt(5));
+    await service.appendMessage(CHAT, sentAt(6));
+    await service.turnBegan(CHAT, chatSession, { after: messageId(5) });
+
+    await service.stopped(CHAT, chatSession, "person");
+
+    const { stops } = (await service.read(CHAT)).chat.sessions[0] ?? {};
+    expect(stops?.at(-1)).toMatchObject({ turn: messageId(5) });
+  });
+
   it("ends a turn once, however many say it ended", async () => {
     const { service } = records;
     await replyUnderWay();

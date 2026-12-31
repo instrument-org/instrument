@@ -551,9 +551,20 @@ describe("a turn asked of this computer", () => {
   });
 
   it.each([
-    ["is not run again at launch once the turn it joined read it", true],
-    ["runs at launch when the turn it joined ended before reading it", false],
-  ])("%s", async (_, read) => {
+    {
+      end: "read",
+      name: "is not run again at launch once the turn it joined read it",
+    },
+    {
+      end: "quit",
+      name: "runs at launch when the app quit before the turn it joined read it",
+    },
+    {
+      end: "stopped",
+      name: "is not run at launch when the person stopped the turn it waited behind",
+    },
+  ])("$name", async ({ end }) => {
+    const read = end === "read";
     const chat = await chatWithMessage();
     const first = await askedHere(chat);
     await taken(chat, first);
@@ -568,6 +579,15 @@ describe("a turn asked of this computer", () => {
     await taken(chat, second);
     const notes = await notesFor(chat.chatId, chat.sessionId, second);
     if (read) await replied(chat, "stop");
+    if (end === "stopped") {
+      const stop = await ChatWrites.stopped(
+        chat.chatId,
+        chat.sessionId,
+        "person",
+        new Date(),
+      );
+      if (stop.isErr()) throw stop.error;
+    }
     const ended = await ChatWrites.turnEnded(
       chat.chatId,
       chat.sessionId,
@@ -578,8 +598,8 @@ describe("a turn asked of this computer", () => {
 
     await answerAsksHere(workspace, chat.chatId, actions);
 
-    expect(ran).toEqual(read ? [] : [messageId]);
-    expect(startedFrom).toEqual(read ? [] : [notes]);
+    expect(ran).toEqual(end === "quit" ? [messageId] : []);
+    expect(startedFrom).toEqual(end === "quit" ? [notes] : []);
   });
 
   it("is not started again once the chat has gone on here since it was cut off", async () => {
@@ -1174,6 +1194,17 @@ describe("a turn this computer asked of another", () => {
     });
   });
 
+  it("still runs when its message, sent on another model, stopped the turn there", async () => {
+    const chat = await followUpThere();
+    await turnEnds(chat, "stopped");
+
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
+      askId: chat.ask,
+      status: "running",
+    });
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
+  });
+
   it.each([{ read: true }, { read: false }])(
     "stops the turn its message was sent into there, read by it: $read",
     async ({ read }) => {
@@ -1186,6 +1217,13 @@ describe("a turn this computer asked of another", () => {
       await answerAsksHere(workspace, chat.chatId, chat.actions);
       expect(chat.stopped).toEqual([chat.sessionId]);
 
+      const stop = await ChatWrites.stopped(
+        chat.chatId,
+        chat.sessionId,
+        "person",
+        new Date(),
+      );
+      if (stop.isErr()) throw stop.error;
       await turnEnds(chat, "stopped");
       expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
     },

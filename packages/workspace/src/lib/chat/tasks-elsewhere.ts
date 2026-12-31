@@ -43,7 +43,11 @@ import { isWorking, ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
-import { type OpenTurn, openTurnsElsewhere } from "./open-elsewhere";
+import {
+  mayStillRun,
+  type OpenTurn,
+  openTurnsElsewhere,
+} from "./open-elsewhere";
 import { movedOnTo, moveStep, runRecords } from "./moved-turn";
 import { saveFailedTurn } from "./wake-queue";
 import { type Workspace } from "../workspace";
@@ -1153,6 +1157,11 @@ export async function answerAsksHere(
       (each): each is SessionMessage.UserWithParts =>
         each.role === "user" && each.metadata.turnAsk === ask,
     );
+    // Stopped while it waited behind another: the person's to send again.
+    if (turns.some(({ held }) => held?.includes(ask))) {
+      turnsRunHere.add(ask);
+      return;
+    }
     // A message that joined a turn already running has notes and no turn of
     // its own. A reply after the notes is that turn's, which read it.
     const { messages } = history.value;
@@ -1546,7 +1555,8 @@ async function holdsMessage(
 
 /**
  * Whether a task another computer runs is at work, as its log says: it has
- * started and its latest turn is not over, one at rest on a card included.
+ * started and its latest turn is not over, one at rest on a card included,
+ * and that computer can still be at it (`mayStillRun`).
  * This computer holds no agent of it, so `isWorking` never says so.
  */
 export async function workingElsewhere(
@@ -1559,5 +1569,9 @@ export async function workingElsewhere(
   }
   const turns = await ChatReads.turns({ chatId, sessionId });
   const newest = turns.unwrapOr([]).at(-1);
-  return newest !== undefined && newest.standing !== "over";
+  return (
+    newest !== undefined &&
+    (newest.standing === "onCard" ||
+      (newest.standing === "atWork" && (await mayStillRun(newest))))
+  );
 }

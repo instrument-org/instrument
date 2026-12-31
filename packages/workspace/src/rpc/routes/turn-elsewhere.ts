@@ -56,8 +56,8 @@ const TurnElsewhereSchema = z
   .nullable();
 
 /**
- * How often a turn another computer began by itself is read again with no
- * record of it moving: it holds the chat only while that computer is awake,
+ * How often a turn running on another computer is read again with no record
+ * of it moving: it holds the chat only while that computer can be at it,
  * which its `status.json` says and the chat's records do not.
  */
 const LOOK_MS = ms("5 seconds");
@@ -71,7 +71,7 @@ function readAgainAt(turn: TurnElsewhere | undefined): number | undefined {
     return turn.at.getTime() + MOVE_WAIT_MS;
   }
   const looksAt =
-    turn.askId === undefined || turn.onEarlierTurn
+    turn.askId === undefined || turn.onEarlierTurn || turn.status === "running"
       ? Date.now() + LOOK_MS
       : Infinity;
   const givesUpAt =

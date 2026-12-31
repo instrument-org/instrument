@@ -45,6 +45,7 @@ import * as recordFolders from "../lib/record-folders";
 import * as turnRequests from "../lib/turn-request";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { getCurrentDate } from "../lib/get-current-date";
 import { newMessage, pickSentModel } from "../lib/new-message";
 import { chatRecords } from "../lib/records/chat-records";
 import { foldChatInFolder } from "../lib/records/fold-folder";
@@ -646,6 +647,45 @@ describe("sessionMachine", () => {
     });
     await runTestMachine(result);
     expect(await writtenEnds(result.chatId)).toEqual(["finished"]);
+  });
+
+  it("writes that a turn finished though a second message was stored as it began", async () => {
+    const result = await createActorAndTask({
+      chunkSets: [finishChunks],
+      queuedMessages: [],
+    });
+    const [first, second] = ["One", "And two"].map((text) => {
+      const message = userMessage(text);
+      return {
+        ...message,
+        metadata: { ...message.metadata, createdAt: getCurrentDate() },
+      };
+    });
+    if (!first || !second) throw new Error("No messages");
+    for (const message of [first, second]) {
+      await ChatWrites.saveMessageWithParts(message, result.chatId);
+    }
+    const send = (value: SessionMessage.UserWithParts) => {
+      result.actor.send({
+        model: createMockAIGatewayModel(),
+        saved: true,
+        type: "addMessage",
+        value,
+      });
+    };
+    result.actor.start();
+    send(first);
+    await waitFor(result.actor, (state) =>
+      state.matches("SavingMessageAndSpawningAgent"),
+    );
+    send(second);
+    await runTestMachine(result);
+
+    expect(await writtenEnds(result.chatId)).toEqual(["finished"]);
+    const turns = await ChatReads.turns(result);
+    expect(turns._unsafeUnwrap().map(({ standing }) => standing)).toEqual([
+      "over",
+    ]);
   });
 
   it("writes that a turn whose requests all fail ended so", async () => {

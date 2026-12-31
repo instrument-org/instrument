@@ -943,11 +943,18 @@ export class ChatRecords {
         return undefined;
       }
       const at = asked ?? this.#now();
-      const turn = endsTurn
-        ? sessionTurns(chat.fold.chat(), sessionId).findLast(
-            ({ device }) => device === this.device,
-          )?.message
-        : undefined;
+      const last = read?.turnRecords?.findLast(
+        ({ device }) => device === this.device,
+      );
+      // The turn its log leaves open, whatever was sent since; one stopped
+      // before its begin was written is read from the messages.
+      const turn = !endsTurn
+        ? undefined
+        : last?.t === "turnBegan"
+          ? last.turn
+          : sessionTurns(chat.fold.chat(), sessionId).findLast(
+              ({ device }) => device === this.device,
+            )?.message;
       return this.#log(chat, sessionId, {
         t: "stop",
         at,

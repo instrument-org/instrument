@@ -61,4 +61,3 @@ export function windowCardTop(isMac: boolean) {
 export function stripBand(isMac: boolean) {
   return TOOLBAR_HEIGHT + windowCardTop(isMac) - WINDOW_CARD_GAP;
 }
-export const SIDEBAR_WIDTH = 250;

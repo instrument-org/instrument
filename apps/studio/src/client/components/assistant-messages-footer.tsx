@@ -180,9 +180,9 @@ export function AssistantMessagesFooter({
     }
   };
 
-  // The message that recorded the files the reply handed over, which Undo
-  // is asked about.
-  const handedOver = messages.find((message) =>
+  // The messages that recorded files the reply handed over, which Undo is
+  // asked about: more than one where a task's finish brought a follow-up.
+  const handedOver = messages.filter((message) =>
     message.parts.some(
       (part) =>
         part.type === "data-fileVersions" && part.data.kind === undefined,
@@ -365,11 +365,14 @@ export function AssistantMessagesFooter({
             </div>
           </div>
           {chatId !== undefined &&
-            handedOver && (
+            handedOver.length > 0 && (
               // At the far end, apart from Copy and Branch: the one button
               // here that changes files.
               <div className={cn("-mr-1 shrink-0", onHover)}>
-                <UndoReplyFiles chatId={chatId} messageId={handedOver.id} />
+                <UndoReplyFiles
+                  chatId={chatId}
+                  messageIds={handedOver.map(({ id }) => id)}
+                />
               </div>
             )}
         </div>

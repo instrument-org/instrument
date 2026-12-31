@@ -197,6 +197,21 @@ describe("AssistantMessagesFooter at narrow widths", () => {
 });
 
 describe("AssistantMessagesFooter's Undo changes", () => {
+  // Undo is named for the last of them: the follow-up once a task finished.
+  it("shows for a reply whose earlier message handed over a file too", async () => {
+    const earlier = { ...reply, id: StoreId.newMessageId() };
+    const screen = await renderInBrowser(
+      <AssistantMessagesFooter
+        alwaysVisible
+        chatId={"chat" as never}
+        messages={[earlier, reply]}
+      />,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Undo changes" }))
+      .toBeVisible();
+  });
+
   it("says the file has changed when it was edited after the button showed", async () => {
     onTestFinished(() => {
       file.isAsLeft = true;

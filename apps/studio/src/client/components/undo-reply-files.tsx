@@ -65,20 +65,23 @@ function useUndoableReplies(chatId: ChatId) {
  */
 export function UndoReplyFiles({
   chatId,
-  messageId,
+  messageIds,
 }: {
   chatId: ChatId;
-  messageId: StoreId.Message;
+  /** The reply's messages that handed files over, of which Undo is named for one. */
+  messageIds: readonly StoreId.Message[];
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const undoable = useUndoableReplies(chatId);
-  const reply = undoable.data?.find((each) => each.messageId === messageId);
+  const reply = undoable.data?.findLast((each) =>
+    messageIds.includes(each.messageId),
+  );
   if (reply === undefined) {
     return null;
   }
-  const { back, stay } = reply;
+  const { back, messageId, stay } = reply;
   // Every file was edited, or put back, since the button last showed.
   const sayChanged = () => {
     toast.info(

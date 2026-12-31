@@ -24,7 +24,10 @@ import {
   installChatRecords,
   writingChatRecords,
 } from "../../src/lib/records/chat-records";
-import { writeDeviceFile } from "../../src/lib/records/device-file";
+import {
+  DEVICE_IN_USE_MS,
+  writeDeviceFile,
+} from "../../src/lib/records/device-file";
 import {
   chatDir,
   chatIdTaken,
@@ -177,11 +180,14 @@ async function seedChats({
   if (borrowed === undefined) {
     installChatRecords(records);
   }
-  // Every reader of the workspace names a record's device by this.
+  // Every reader of the workspace names a record's device by this. Last seen
+  // too long ago to count as a computer in use, so the app that opens the
+  // fixture is its only one.
   await writeDeviceFile({
     device: records.device,
     devicesDir: workspaceLayout(rootDir).devicesDir,
     file: { name: SEEDER_DEVICE_NAME, platform: process.platform },
+    now: new Date(Date.now() - 2 * DEVICE_IN_USE_MS),
   });
 
   const seeded: SeededTask[] = [];

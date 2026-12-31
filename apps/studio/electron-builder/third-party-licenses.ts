@@ -52,7 +52,7 @@ const MINGIT_TAG = "v2.56.1.windows.1";
 const VSCODE_RIPGREP_VERSION = "1.18.0";
 const RIPGREP_TAG = "15.0.0";
 const JQ_VERSION = "1.8.2";
-const UV_VERSION = "0.12.4";
+const UV_VERSION = "0.13.17";
 const DARKLINE_TEXTS_VERSION = "1.6.1";
 
 type PackageJson = { version: string };

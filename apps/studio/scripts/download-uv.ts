@@ -27,7 +27,7 @@ import { fetchPinned } from "./shared-copies.ts";
 // release, download each archive, hash it, and compare with its `.sha256`. The
 // license texts in `licenses/uv/` are the release tag's, and packaging fails
 // until they are refreshed with it (electron-builder/third-party-licenses.ts).
-const UV_VERSION = "0.12.4";
+const UV_VERSION = "0.13.17";
 
 const RESOURCES_UV_DIR = path.resolve(import.meta.dirname, "../resources/uv");
 
@@ -43,36 +43,36 @@ const TARGETS: Record<
   darwin: {
     arm64: {
       checksum:
-        "99a913b606194867b43086404412c1afe079547fee72ecfb6af7e7b0dd54b0c6",
+        "12d7e5283a4107716389940d8b7b9eff3e5e8152edf3cf51b26d3a7b6736b4ab",
       target: "aarch64-apple-darwin",
     },
     x64: {
       checksum:
-        "e603f1eb634ca97a2a125539b983891f53235e901511ed10c32c08c86e253ecd",
+        "eb37547e938896bcaa35fb0d7e52b41cb5f62cf4e41f5ea5cc676216e8ef25ff",
       target: "x86_64-apple-darwin",
     },
   },
   linux: {
     arm64: {
       checksum:
-        "49d881b3403187e1f1789720881e77e4251ad4259d86c4844862657d2a35d13f",
+        "2eefc2d3869caf3d37b709ac7c06b5edf41fedae286a0c0d98f62ee20f8980b4",
       target: "aarch64-unknown-linux-gnu",
     },
     x64: {
       checksum:
-        "c8c60f47e6f88d18dbf6f33d7279fb1fbf7ae76631768152cf5578c3d65729b4",
+        "aed32e5d7f83da8d91dc5cd266791282eb2c4d0393ae825d26786d1cf72ac55c",
       target: "x86_64-unknown-linux-gnu",
     },
   },
   win32: {
     arm64: {
       checksum:
-        "3290abffee78c30e3113f5113e26684fd057287e89124a588dcdcdd6ceec0fea",
+        "7f95115162af9e345304e9b4e3c7a24e0d0e1601220103b4fbffb7c1dd6adfe9",
       target: "aarch64-pc-windows-msvc",
     },
     x64: {
       checksum:
-        "4f3b7d63cd81fca0da5a655d973d20affca89ce6e5f9a29fd0183cc4204a7639",
+        "36f0b1614657755db8782842a627bc56f293a6275cfc5d14fa2d62b215646a55",
       target: "x86_64-pc-windows-msvc",
     },
   },

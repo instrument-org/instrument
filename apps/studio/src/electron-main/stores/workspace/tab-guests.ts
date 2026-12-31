@@ -205,17 +205,18 @@ export function followTabsWithGuests() {
         forgetting.set(target, manager.forgetKeptPage(target));
       }
     }
-    const reopens = new Set([...reopenable].map(browserTargetOrNull));
     for (const target of next.end) {
       if (ending.has(target)) {
         continue;
       }
       ending.add(target);
       logger.info(`Closing the page of a tab that went, targetId=${target}`);
+      // One on no closed list can still come back, by the Undo of the delete
+      // of the chat it closed with.
       void (
-        reopens.has(target)
-          ? manager.closeForReopen(target)
-          : manager.browser.closeTarget(target)
+        isHistoryOff()
+          ? manager.browser.closeTarget(target)
+          : manager.closeForReopen(target)
       ).finally(() => {
         ending.delete(target);
       });

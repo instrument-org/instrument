@@ -617,7 +617,10 @@ describe("getBrowserViewManager", () => {
       expect(manager.keptPages()).toContain(targetId);
 
       manager.forgetKeptPage(targetId);
-      await vi.advanceTimersByTimeAsync(5000);
+      // The Undo of the delete of the chat it closed with can still be taken.
+      await vi.advanceTimersByTimeAsync(62_000);
+      expect(manager.keptPages()).toContain(targetId);
+      await vi.advanceTimersByTimeAsync(10_000);
       expect(manager.keptPages()).not.toContain(targetId);
     });
 

@@ -581,7 +581,7 @@ export interface BrowserViewManager {
   // which goes by an id of its own.
   reopenPage: (from: BrowserTargetId, to: BrowserTargetId) => void;
   // Forget what is kept of a page no tab can bring back: not saved from now,
-  // and gone once a reopen under way has had time to ask for it.
+  // and gone once a reopen or an Undo has had time to ask for it.
   // Answers what calls it off, for a page a tab has again by then.
   forgetKeptPage: (targetId: BrowserTargetId) => () => void;
   // Forget a guest's history but for the page it is on.
@@ -680,8 +680,14 @@ export interface BrowserViewManager {
 
 let managerInstance: BrowserViewManager | undefined;
 
-/** How long what is kept of a page outlives the last tab that could bring it back, for a reopen that takes the tab off the closed list first. */
-const REOPEN_ASK_MS = 5000;
+/**
+ * How long what is kept of a page outlives the last tab that could bring it
+ * back: past the minute and two seconds the Undo of a chat's delete can be
+ * taken (`undo-offers.ts` in the workspace package), whose tabs are on no
+ * closed list. A reopen that takes its tab off the list first needs a moment
+ * of it.
+ */
+const REOPEN_ASK_MS = 65_000;
 
 /** How long a closing tab's page gets to run its leave handlers before its guest goes anyway. */
 const PAGE_CLOSE_MS = 1000;

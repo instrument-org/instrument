@@ -115,6 +115,14 @@ describe("a closed tab's page", () => {
     expect(manager.browser.closeTarget).toHaveBeenCalledTimes(reopens ? 0 : 1);
   });
 
+  it("is closed for a reopen where only the Undo of a chat's delete has it", async () => {
+    state.live = [String(targetOf(tab))];
+    await change({ closed: [], open: [tab] });
+    await change({ closed: [], open: [] });
+    expect(manager.closeForReopen.mock.calls).toEqual([[targetOf(tab)]]);
+    expect(manager.browser.closeTarget).not.toHaveBeenCalled();
+  });
+
   it("is forgotten as it leaves the closed list, unless a tab has it again", async () => {
     state.kept = [String(targetOf(tab))];
     await change({ closed: [entry(tab)], open: [] });

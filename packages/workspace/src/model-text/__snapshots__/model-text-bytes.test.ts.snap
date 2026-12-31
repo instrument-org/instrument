@@ -2668,7 +2668,11 @@ exports[`the exported text constants > mapsCommand 1`] = `
 
 exports[`the exported text constants > maxSteps 1`] = `{}`;
 
-exports[`the exported text constants > memory 1`] = `{}`;
+exports[`the exported text constants > memory 1`] = `
+{
+  "MEMORY_CUT_MARK": "…",
+}
+`;
 
 exports[`the exported text constants > memoryCommand 1`] = `
 {

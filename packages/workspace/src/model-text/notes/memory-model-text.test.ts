@@ -75,24 +75,54 @@ describe("memoryModelNote", () => {
     );
   });
 
-  it("counts what it left out", () => {
+  it("says which memories are only a start, and names the ones not shown", () => {
     expect(
       memoryModelNote({
         forgotten: [],
         memories: [
-          {
-            at: sentAt,
-            name: "one",
-            text: "One.",
-          },
+          { at: sentAt, name: "one", text: "One." },
+          { at: sentAt, name: "piano-tuner", text: "Your piano tuner is…" },
         ],
-        more: 70,
+        more: 2,
         sentAt,
         tells: "whole",
-        told: {},
+        told: {
+          one: "a1",
+          "piano-tuner": "d4",
+          "bike-size": "b2",
+          roofer: "c3",
+        },
       }),
-    ).toContain(
-      "(71):\nFrom no chat, 0 seconds ago:\n- one: One.\n...and 70 more; `instrument memory list` names them all.",
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      What you remember about the user, kept for every chat (4):
+      From no chat, 0 seconds ago:
+      - one: One.
+      - piano-tuner: Your piano tuner is…
+      Only the start is shown of a memory that ends in "…": \`instrument memory show <name>\` has the whole.
+      Not shown: bike-size, roofer. Before you answer or start work, read each one whose name bears on it with \`instrument memory show <name>\`.
+      Each is what was true when it was saved. When one disagrees with what the user says now or a task reports, the present wins, and \`instrument memory save\` under the same name corrects it.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("counts what it has no room to name", () => {
+    const names = Array.from({ length: 300 }, (_, at) =>
+      `memory-${at}`.padEnd(40, "x"),
+    );
+    const note = memoryModelNote({
+      forgotten: [],
+      memories: [{ at: sentAt, name: "one", text: "One." }],
+      more: names.length,
+      sentAt,
+      tells: "whole",
+      told: Object.fromEntries(["one", ...names].map((name) => [name, "a1"])),
+    });
+    expect(note).toContain(names[199]);
+    expect(note).not.toContain(names[200]);
+    expect(note).toContain(
+      "\n...and 100 more; `instrument memory list` names them all.",
     );
   });
 

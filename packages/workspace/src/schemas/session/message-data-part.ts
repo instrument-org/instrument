@@ -2748,7 +2748,7 @@ export namespace SessionMessageDataPart {
     /** Names forgotten since the chat was last told; only on a change. */
     forgotten: z.array(z.string()).default([]),
     /**
-     * The whole of memory up to the note's ceiling, or, on a change, only the
+     * The memories a whole note shows, or, on a change, only the
      * memories saved or corrected since the chat was last told.
      */
     memories: z.array(
@@ -2757,11 +2757,11 @@ export namespace SessionMessageDataPart {
         /** The title of the chat it was learned in, when a chat saved it. */
         from: z.string().optional(),
         name: z.string(),
-        /** The whole memory on one line; only a file longer than a save allows is cut. */
+        /** The memory on one line: whole, or its start where a whole note has no room for it or the file is longer than a save allows. */
         text: z.string(),
       }),
     ),
-    /** How many memories a whole note left out past its ceiling. */
+    /** How many memories a whole note does not show. Their names are in `told`. */
     more: z.number().int().nonnegative().default(0),
     sentAt: z.number(),
     /** Whether the note carries the whole of memory or the change since the chat was last told. */

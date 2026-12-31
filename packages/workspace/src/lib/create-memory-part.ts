@@ -5,6 +5,7 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
+import { MEMORY_CUT_MARK } from "../model-text/notes/memory-model-text";
 import { cutText } from "./cut-note";
 import { partsInWindow } from "./last-told";
 import { learnedIn } from "./memory/learned-in";
@@ -18,9 +19,14 @@ import {
 } from "./memory/store";
 import { type SetupChange } from "./setup-changes";
 import { report } from "./reporter";
+import { truncateAtWordBoundary } from "./sanitize-model-text";
 
-/** How many memories a whole note lists before the rest are counted. */
-const MEMORIES_IN_NOTE = 64;
+/** How many characters of memories a whole note tells in full, newest first. */
+const IN_FULL_MAX = 32_000;
+/** How many characters of the memories after those it tells the start of; it names the rest. */
+const STARTS_MAX = 8000;
+/** How much of a memory its start is: enough for the rule or fact most open with. */
+const START_LENGTH = 120;
 
 /**
  * Each memory the session's model was last told of, by name, with a digest of
@@ -120,11 +126,26 @@ export async function createMemoryPart({
     // A chat told nothing yet hears the whole; so does one whose memory is
     // gone, since "empty now" says more than a list of every name forgotten.
     if (Object.keys(state).length === 0 || Object.keys(digests).length === 0) {
+      const inFull = memories.slice(
+        0,
+        countFitting(memories, MEMORY_TEXT_MAX, IN_FULL_MAX),
+      );
+      const others = memories.slice(inFull.length);
+      const started = others.slice(
+        0,
+        countFitting(others, START_LENGTH, STARTS_MAX),
+      );
       return {
         data: {
           forgotten: [],
-          memories: await noteRows(memories.slice(0, MEMORIES_IN_NOTE)),
-          more: Math.max(0, memories.length - MEMORIES_IN_NOTE),
+          memories: [
+            ...(await noteRows(inFull)),
+            ...(await noteRows(started)).map((row) => ({
+              ...row,
+              text: startOf(row.text),
+            })),
+          ],
+          more: others.length - started.length,
           sentAt,
           tells: "whole",
           told: digests,
@@ -188,6 +209,23 @@ export async function memoryToldByTurn(
       unread.includes(name) ? [] : [[name, digests[name] ?? null]],
     ),
   );
+}
+
+/** How many of the memories, from the first, fit in `room` characters at up to `each` of their text. */
+function countFitting(memories: Memory[], each: number, room: number): number {
+  let size = 0;
+  const cutAt = memories.findIndex(({ name, text }) => {
+    size += name.length + Math.min(text.length, each);
+    return size > room;
+  });
+  return cutAt === -1 ? memories.length : cutAt;
+}
+
+/** A memory's first line or so, ending in the mark the note explains where there is more. */
+function startOf(text: string): string {
+  return text.length > START_LENGTH
+    ? `${truncateAtWordBoundary(text, START_LENGTH)}${MEMORY_CUT_MARK}`
+    : text;
 }
 
 /** A memory's name as one word of a command, quoted where the person's own file name needs it. */

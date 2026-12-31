@@ -1111,9 +1111,15 @@ async function updateProjectNow(
  * into the workspace is made a `home` only where the app made the folder:
  * another computer can have a folder of its own for any other project, which
  * a `home` would take that computer off.
+ *
+ * A move `found` on the disk, rather than made here, can be another
+ * computer's rename of the project, whose folder arrived before its record.
+ * So its `home` is stamped just past the record it changes, and any change
+ * made to the project since on another computer stands over it, name and all.
  */
 export async function moveProjectFolders(
   where: (hostPath: string) => string,
+  { found = false }: { found?: boolean } = {},
 ): Promise<void> {
   const { rootDir } = workspacePlaces();
   await alone(async (store) => {
@@ -1175,8 +1181,10 @@ export async function moveProjectFolders(
           return [];
         }
         const { hints: _hints, home: _home, ...rest } = record;
+        const changedAt = found ? store.changedAt(id) : undefined;
         return [
           {
+            ...(changedAt && { at: changedAt.getTime() + 1 }),
             id,
             record: {
               ...rest,
@@ -1222,7 +1230,9 @@ async function followMoves(moved: ReadonlyMap<string, string>): Promise<void> {
     // Before the folder lists are written: where the records can't be
     // yet, a list that went ahead would leave `home` on the old place.
     await (await projectsStore()).caughtUp();
-    await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath);
+    await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath, {
+      found: true,
+    });
   } catch (error) {
     if (!(error instanceof SyncedStoreBehindError)) {
       throw error;

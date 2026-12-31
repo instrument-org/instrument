@@ -7,7 +7,10 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { updatePermissionSettings } from "../permissions/rules";
+import { DEVICE_B } from "../records/test-records";
 import { closeHeldStores } from "../synced-store/held-stores";
+import { syncedLine } from "../synced-store/synced-record";
+import { workspaceLayout } from "../workspace-layout";
 import { findProjectFoldersWith } from "./moved-project-folders";
 import {
   projectFoldersFileIn,
@@ -106,6 +109,45 @@ it("moves a workspace folder's home with it, which every computer finds it by", 
   expect(projectRecords(await projectsStore()).get(id)?.home).toBe(
     "Projects/Travel",
   );
+});
+
+it("keeps the name another computer gave a project, whose folder's rename arrived here before the record of it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { id } = await createProject({ name: "Trips" });
+  await listProjects();
+  const store = await projectsStore();
+  const record = projectRecords(store).get(id);
+
+  vi.advanceTimersByTime(1000);
+  const renamedAt = new Date();
+  vi.advanceTimersByTime(1000);
+  fs.renameSync(
+    at("workspace", "Projects", "Trips"),
+    at("workspace", "Projects", "Travel"),
+  );
+  expect(await foldersNow(id)).toEqual([at("workspace", "Projects", "Travel")]);
+
+  const { devicesDir } = workspaceLayout(at("workspace"));
+  fs.mkdirSync(path.join(devicesDir, DEVICE_B), { recursive: true });
+  fs.writeFileSync(
+    path.join(devicesDir, DEVICE_B, "projects.jsonl"),
+    syncedLine({
+      at: renamedAt,
+      device: DEVICE_B,
+      key: id,
+      seq: 0,
+      t: "set",
+      value: { ...record, home: "Projects/Travel", name: "Travel" },
+    }),
+  );
+  await store.caughtUp();
+  expect(projectRecords(store).get(id)).toMatchObject({
+    home: "Projects/Travel",
+    name: "Travel",
+  });
 });
 
 it("takes no other folder for a deleted one, by a number its disk gave out again", async () => {

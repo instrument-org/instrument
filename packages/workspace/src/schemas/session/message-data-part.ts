@@ -709,8 +709,11 @@ export namespace SessionMessageDataPart {
   });
 
   const ChecklistTicksDataPartSchema = z.object({
-    /** Each item whose state moved since the session was last told, as it stands now. */
-    items: ToldTickSchema.array(),
+    /** Each item whose state or note moved since the session was last told, as it stands now. */
+    items: ToldTickSchema.extend({
+      /** What the person wrote on it, where they did. */
+      note: z.string().optional(),
+    }).array(),
   });
 
   /**

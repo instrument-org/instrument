@@ -19,6 +19,7 @@ export interface DecideList {
 const SETTING = /^\s*(title|button|actions?)\s*:\s*(.*)$/i;
 const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+)$/;
 const BULLET = /^\s*[-*+]\s+(.+)$/;
+const UNINDENTED_BULLET = /^(?:[-*+]|\d+[.)])\s+(.+)$/;
 const RULE = /^\s*-{3,}\s*$/;
 
 const unquoted = (text: string) => text.trim().replace(/^(["'])(.*)\1$/, "$2");
@@ -27,7 +28,8 @@ const unquoted = (text: string) => text.trim().replace(/^(["'])(.*)\1$/, "$2");
  * Reads a list to decide on: `title:` and `button:` lines, then a task list.
  * Tolerant of the shape a message's fence has, which models also write here:
  * the settings between rules, and the button as the first of an `actions`
- * list. A list still arriving reads as the lines it has.
+ * list. An item written with no box, after one that has it, is a line nobody
+ * suggested. A list still arriving reads as the lines it has.
  */
 export function parseDecide(source: string): DecideList {
   const lines: DecideLine[] = [];
@@ -56,8 +58,11 @@ export function parseDecide(source: string): DecideList {
       continue;
     }
     const bullet = isInActions && lines.length === 0 ? BULLET.exec(line) : null;
+    const boxless = lines.length > 0 ? UNINDENTED_BULLET.exec(line) : null;
     if (bullet) {
       button ??= unquoted(bullet[1] ?? "");
+    } else if (boxless) {
+      lines.push({ checked: false, markdown: (boxless[1] ?? "").trim() });
     } else if (line.trim() !== "" && !RULE.test(line)) {
       rest.push(line);
     }
@@ -70,7 +75,27 @@ export function parseDecide(source: string): DecideList {
   };
 }
 
+const BOLD_LEAD = /^\*\*(.+?)\*\*/;
+
 /** What a line names: its bold lead, or all of it where it has none. */
 export function decideLineName({ markdown }: DecideLine): string {
-  return /^\*\*(.+?)\*\*/.exec(markdown)?.[1]?.replace(/:$/, "") ?? markdown;
+  return BOLD_LEAD.exec(markdown)?.[1]?.replace(/:$/, "") ?? markdown;
+}
+
+/**
+ * What a line says after its name, which stands on a row of its own, so an
+ * ordinary first word starts it with a capital. Empty where the line is its
+ * name alone.
+ */
+export function decideLineDetail({ markdown }: DecideLine): string {
+  const lead = BOLD_LEAD.exec(markdown)?.[0];
+  return lead === undefined
+    ? ""
+    : markdown
+        .slice(lead.length)
+        .replace(/^\s*(?:[:,\u2013\u2014]|-(?=\s))?\s*/, "")
+        .replace(
+          /^\p{Ll}+(?=[\s,;:.]|$)/u,
+          (word) => word.charAt(0).toUpperCase() + word.slice(1),
+        );
 }

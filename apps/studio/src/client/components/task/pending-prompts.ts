@@ -38,6 +38,7 @@ export type SentFiles = ReadonlyMap<
 export function pendingPrompt({
   change,
   items = [],
+  listAnswer,
   messages,
   prompt,
   sessionId,
@@ -46,6 +47,8 @@ export function pendingPrompt({
   change?: SessionMessageDataPart.ModelChangeDataPart;
   /** The files and folders in the box. */
   items?: readonly AttachedItem[];
+  /** The list the prompt answers, which it is drawn by. */
+  listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
   messages: readonly Shown[];
   prompt: string;
   sessionId: StoreId.Session;
@@ -97,6 +100,20 @@ export function pendingPrompt({
           text,
           type: "text",
         },
+        ...(listAnswer
+          ? [
+              {
+                data: listAnswer,
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-listAnswer" as const,
+              },
+            ]
+          : []),
         ...(items.length > 0
           ? [
               {

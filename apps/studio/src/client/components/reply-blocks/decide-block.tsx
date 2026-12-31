@@ -8,31 +8,34 @@ import {
 import { cn } from "@/client/lib/utils";
 import {
   type ChatId,
+  decideLineDetail,
+  decideLineName,
   type DecideList,
   parseDecide,
   type SessionMessageDataPart,
   type StoreId,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
-import { atom, useAtom } from "jotai";
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useState } from "react";
 
 import { ChatBox, ChatBoxActions } from "../chat-box";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { decideAnswerText } from "./decide-answer-text";
+import { decideAnswerText, NONE_OF_THESE } from "./decide-answer-text";
 import { completeLines } from "./parse-body";
 import { plainTextOf } from "./plain-text";
 import { useReplyMarkdown } from "./reply-markdown-context";
 
 type AnswerLine = SessionMessageDataPart.ListAnswerDataPart["lines"][number];
 
-/**
- * What the person wrote on lines of lists they have not answered yet, by the
- * reply's part and the line, so a list scrolled away and back still has it.
- */
-const notesAtom = atom<Readonly<Record<string, string>>>({});
+/** A change shown at once, only while the records still hold what it was made over. */
+type Pending<T> = Readonly<Record<string, { over: T | undefined; value: T }>>;
+
+/** A line's note as it is being written. */
+interface Writing {
+  item: string;
+  text: string;
+}
 
 /**
  * A list the person has the say on line by line: ticked where the reply
@@ -123,89 +126,147 @@ function OpenList({
   written: readonly AnswerLine[];
 }) {
   const ticks = useChecklistTicks(chatId);
-  const [notes, setNotes] = useAtom(notesAtom);
   const [isSent, setIsSent] = useState(false);
-  // Shown at once, and only while the records still hold what each was set
-  // over, as a checklist's are (`TickableBox`).
-  const [pending, setPending] = useState<
-    Readonly<Record<string, { checked: boolean; over: boolean | undefined }>>
-  >({});
-  const tick = useTickChecklistItem({
+  const [writing, setWriting] = useState<Writing>();
+  const [lastTicked, setLastTicked] = useState<string>();
+  // A tick never flickers back while its write is on its way, and another
+  // device's after it still shows, as a checklist's do (`TickableBox`).
+  const [pendingTicks, setPendingTicks] = useState<Pending<boolean>>({});
+  const [pendingNotes, setPendingNotes] = useState<Pending<string>>({});
+  const save = useTickChecklistItem({
     onError: () => {
-      setPending({});
+      setPendingTicks({});
+      setPendingNotes({});
     },
   });
-  const noteKey = (item: string) => `${partId}\n${item}`;
   const storedFor = (item: string) =>
-    ticks?.find((each) => each.part === partId && each.item === item)?.checked;
-  const lines = written.map(({ checked, item }): AnswerLine => {
-    const stored = storedFor(item);
-    const set = pending[item];
-    const note = notes[noteKey(item)]?.trim();
-    return {
-      checked: set && set.over === stored ? set.checked : (stored ?? checked),
-      item,
-      ...(note && { note }),
-    };
+    ticks?.find((each) => each.part === partId && each.item === item);
+  const suggested = (item: string) =>
+    written.find((each) => each.item === item)?.checked ?? false;
+  const checkedOf = (item: string) => {
+    const stored = storedFor(item)?.checked;
+    const pending = pendingTicks[item];
+    return pending && pending.over === stored
+      ? pending.value
+      : (stored ?? suggested(item));
+  };
+  const noteOf = (item: string) => {
+    const stored = storedFor(item)?.note;
+    const pending = pendingNotes[item];
+    return (pending && pending.over === stored ? pending.value : stored) ?? "";
+  };
+  const lines = written.map(({ item }): AnswerLine => {
+    const note = noteOf(item);
+    return { checked: checkedOf(item), item, ...(note && { note }) };
   });
+
+  const tick = (item: string, checked: boolean) => {
+    setLastTicked(item);
+    setPendingTicks((all) => ({
+      ...all,
+      [item]: { over: storedFor(item)?.checked, value: checked },
+    }));
+    save({ checked, id: chatId, item, part: partId, written: suggested(item) });
+  };
+  const saveNote = ({ item, text }: Writing) => {
+    const note = text.trim();
+    if (note === noteOf(item)) {
+      return;
+    }
+    setPendingNotes((all) => ({
+      ...all,
+      [item]: { over: storedFor(item)?.note, value: note },
+    }));
+    save({
+      checked: checkedOf(item),
+      id: chatId,
+      item,
+      note,
+      part: partId,
+      written: suggested(item),
+    });
+  };
+  const finishNote = () => {
+    if (writing) {
+      saveNote(writing);
+      setWriting((now) => (now?.item === writing.item ? undefined : now));
+    }
+  };
+  // A field taken away while it is written in, as by another tab, gives no blur.
+  const saveUnfinished = useEffectEvent(() => {
+    if (writing) {
+      saveNote(writing);
+    }
+  });
+  useEffect(
+    () => () => {
+      saveUnfinished();
+    },
+    [],
+  );
+
+  const press = () => {
+    const note = writing?.text.trim();
+    const answered = lines.map(
+      (line): AnswerLine =>
+        line.item === writing?.item
+          ? { checked: line.checked, item: line.item, ...(note && { note }) }
+          : line,
+    );
+    setIsSent(
+      send({
+        answer: { lines: answered, list: { partId, title } },
+        onFailed: () => {
+          setIsSent(false);
+        },
+        prompt: decideAnswerText(list.button, answered, list.lines),
+      }),
+    );
+  };
   const count = lines.filter(({ checked }) => checked).length;
   return (
     <ListBox
       foot={
         <span className="text-xs text-faint-foreground">
-          {count} of {lines.length} selected
+          {count > 0 && `${String(count)} of ${String(lines.length)} selected`}
         </span>
       }
       button={
         <Button
-          disabled={isSent || count === 0}
-          onClick={() => {
-            setIsSent(
-              send({
-                answer: { lines, list: { partId, title } },
-                onFailed: () => {
-                  setIsSent(false);
-                },
-                prompt: decideAnswerText(list.button, lines, list.lines),
-              }),
-            );
-          }}
+          disabled={isSent}
+          onClick={press}
           size="compact"
-          variant="brand"
+          variant={count > 0 ? "brand" : "secondary"}
         >
-          {list.button}
+          {count > 0 ? list.button : NONE_OF_THESE}
         </Button>
       }
       lines={lines}
       list={list}
-      onNote={
+      onTick={isSent ? undefined : tick}
+      notes={
         isSent
           ? undefined
-          : (item, note) => {
-              const key = noteKey(item);
-              setNotes((all) => ({ ...all, [key]: note }));
-            }
-      }
-      onTick={
-        isSent
-          ? undefined
-          : (item, checked) => {
-              setPending((all) => ({
-                ...all,
-                [item]: { checked, over: storedFor(item) },
-              }));
-              tick({
-                checked,
-                id: chatId,
-                item,
-                part: partId,
-                written:
-                  written.find((each) => each.item === item)?.checked ?? false,
-              });
+          : {
+              finish: finishNote,
+              isOffered: (item) =>
+                item === lastTicked && checkedOf(item) !== suggested(item),
+              set: setWriting,
+              writing,
             }
       }
     />
   );
+}
+
+/** What lets the person write on a list's lines, one at a time. */
+interface NoteWriting {
+  /** Saves the note being written and closes its field. */
+  finish: () => void;
+  /** Whether a line shows that a note can be added with no pointer over it. */
+  isOffered: (item: string) => boolean;
+  set: (writing: undefined | Writing) => void;
+  writing: undefined | Writing;
 }
 
 function ListBox({
@@ -213,7 +274,7 @@ function ListBox({
   foot,
   lines,
   list,
-  onNote,
+  notes,
   onTick,
 }: {
   button?: React.ReactNode;
@@ -221,14 +282,29 @@ function ListBox({
   foot?: React.ReactNode;
   lines: readonly AnswerLine[];
   list: DecideList;
-  onNote?: ((item: string, note: string) => void) | undefined;
+  notes?: NoteWriting | undefined;
   onTick?: ((item: string, checked: boolean) => void) | undefined;
 }) {
   const markdown = useReplyMarkdown();
+  const isWriting = notes?.writing !== undefined;
+  const isInField = (target: EventTarget) =>
+    target instanceof HTMLTextAreaElement;
   return (
     <ChatBox
       className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
       data-slot="decide-list"
+      onClickCapture={(event) => {
+        if (isWriting && !isInField(event.target)) {
+          notes.finish();
+        }
+      }}
+      // A field that closed on the way down would move what is under the
+      // pointer before the press is let go, so the click closes it instead.
+      onMouseDown={(event) => {
+        if (isWriting && !isInField(event.target)) {
+          event.preventDefault();
+        }
+      }}
     >
       {list.title && (
         <div className="px-3.5 pb-1 text-sm leading-5 font-medium" dir="auto">
@@ -236,15 +312,20 @@ function ListBox({
         </div>
       )}
       <ul>
-        {lines.map((line, index) => (
-          <Line
-            key={line.item}
-            line={line}
-            onNote={onNote && ((note) => onNote(line.item, note))}
-            onTick={onTick && ((checked) => onTick(line.item, checked))}
-            words={markdown.inline(list.lines[index]?.markdown ?? line.item)}
-          />
-        ))}
+        {lines.map((line, index) => {
+          const said = list.lines[index];
+          const detail = said && decideLineDetail(said);
+          return (
+            <Line
+              detail={detail ? markdown.inline(detail) : undefined}
+              key={line.item}
+              line={line}
+              name={markdown.inline(said ? decideLineName(said) : line.item)}
+              notes={notes}
+              onTick={onTick && ((checked) => onTick(line.item, checked))}
+            />
+          );
+        })}
       </ul>
       {list.rest.length > 0 && (
         <div className="px-3.5 py-1.5 text-[13px] text-muted-foreground">
@@ -266,27 +347,24 @@ function ListBox({
 }
 
 function Line({
+  detail,
   line: { checked, item, note },
-  onNote,
+  name,
+  notes,
   onTick,
-  words,
 }: {
+  detail: React.ReactNode;
   line: AnswerLine;
-  onNote?: ((note: string) => void) | undefined;
-  onTick?: ((checked: boolean) => void) | undefined;
-  words: React.ReactNode;
+  name: React.ReactNode;
+  notes: NoteWriting | undefined;
+  onTick: ((checked: boolean) => void) | undefined;
 }) {
   const boxId = useId();
-  const [writing, setWriting] = useState<string>();
-  const keep = () => {
-    if (writing !== undefined) {
-      onNote?.(writing);
-      setWriting(undefined);
-    }
-  };
+  const writing =
+    notes?.writing?.item === item ? notes.writing.text : undefined;
   return (
     <li className="group/line flex items-start gap-2.5 px-3.5 py-1.5 hover:bg-foreground/2.5">
-      <span className="grid h-5.5 place-items-center">
+      <span className="grid h-5 place-items-center">
         <Checkbox
           aria-label={item}
           checked={checked}
@@ -298,67 +376,91 @@ function Line({
           }}
         />
       </span>
-      <div className="min-w-0 flex-1 text-sm/5.5">
-        <label
-          className="block text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground"
-          dir="auto"
-          htmlFor={boxId}
-        >
-          {words}
-        </label>
-        {writing === undefined ? (
-          note && (
+      <div className="min-w-0 flex-1 text-[13px] leading-5">
+        <div className="flex items-start gap-3">
+          <label
+            className="min-w-0 flex-1 text-sm leading-5 font-medium text-foreground"
+            dir="auto"
+            htmlFor={boxId}
+          >
+            {name}
+          </label>
+          {notes && !note && writing === undefined && (
             <button
-              className="flex items-baseline gap-1.5 text-left text-[13px]"
-              disabled={onNote === undefined}
+              aria-label={`Add a note to ${item}`}
+              className={cn(
+                "shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring/50",
+                !notes.isOffered(item) &&
+                  "opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100",
+              )}
               onClick={() => {
-                setWriting(note);
+                notes.set({ item, text: "" });
               }}
               type="button"
             >
-              <PencilSimpleIcon className="size-3.25 shrink-0 translate-y-0.5 text-muted-foreground" />
-              {note}
+              Add a note
             </button>
-          )
-        ) : (
-          <input
+          )}
+        </div>
+        {detail !== undefined && (
+          <label
+            className="block text-muted-foreground"
+            dir="auto"
+            htmlFor={boxId}
+          >
+            {detail}
+          </label>
+        )}
+        {/* The field and the note are the same box, so words stay where they
+            were as one becomes the other. */}
+        {writing !== undefined ? (
+          <textarea
             aria-label={`Note on ${item}`}
             autoFocus
-            className="mt-0.5 h-7 w-full rounded-md border border-input bg-background px-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring"
-            onBlur={keep}
+            className="mt-1 block field-sizing-content w-full resize-none rounded-md border border-input bg-background px-2 py-1 outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+            dir="auto"
+            onBlur={notes?.finish}
             onChange={(event) => {
-              setWriting(event.target.value);
+              notes?.set({ item, text: event.target.value });
+            }}
+            onFocus={({ currentTarget }) => {
+              currentTarget.setSelectionRange(
+                currentTarget.value.length,
+                currentTarget.value.length,
+              );
             }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) {
                 return;
               }
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                keep();
+                notes?.finish();
               } else if (event.key === "Escape") {
                 event.stopPropagation();
-                setWriting(undefined);
+                notes?.set(undefined);
               }
             }}
             placeholder="Add a note"
+            rows={1}
             value={writing}
           />
+        ) : (
+          note && (
+            <button
+              className="mt-1 block w-full cursor-text border-l-2 border-foreground/20 py-1.25 pr-2.25 pl-1.75 text-left wrap-break-word whitespace-pre-wrap text-foreground disabled:cursor-default"
+              dir="auto"
+              disabled={notes === undefined}
+              onClick={() => {
+                notes?.set({ item, text: note });
+              }}
+              type="button"
+            >
+              {note}
+            </button>
+          )
         )}
       </div>
-      {onNote && !note && writing === undefined && (
-        <Button
-          aria-label={`Add a note to ${item}`}
-          className="-my-0.5 size-6.5 opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100"
-          onClick={() => {
-            setWriting("");
-          }}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <PencilSimpleIcon />
-        </Button>
-      )}
     </li>
   );
 }

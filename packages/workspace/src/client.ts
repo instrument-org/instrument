@@ -219,6 +219,7 @@ export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
 export {
   type DecideLine,
+  decideLineDetail,
   decideLineName,
   type DecideList,
   parseDecide,

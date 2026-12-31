@@ -14,7 +14,7 @@ function tick(item: string, checked: boolean, written = false): FoldedTick {
 }
 
 function toldMessage(
-  items: { checked: boolean; item: string }[],
+  items: { checked: boolean; item: string; note?: string }[],
 ): SessionMessage.WithParts {
   return {
     id: StoreId.MessageSchema.parse("msg_01M0000000000000000000000M"),
@@ -71,6 +71,20 @@ describe("checklistTicksSinceTold", () => {
     ).toEqual({ items: [{ checked: false, item: "Book the venue", part }] });
   });
 
+  it("names an item for a note alone, once", () => {
+    const noted = { ...tick("Tax scans", false), note: "Keep 2025" };
+    const item = { checked: false, item: "Tax scans", note: "Keep 2025", part };
+    expect(checklistTicksSinceTold({ messages: [], ticks: [noted] })).toEqual({
+      items: [item],
+    });
+    expect(
+      checklistTicksSinceTold({
+        messages: [toldMessage([item])],
+        ticks: [noted],
+      }),
+    ).toBeUndefined();
+  });
+
   it("counts every line of an answered list as told", () => {
     const message = toldMessage([]);
     const [note] = message.parts;
@@ -83,7 +97,7 @@ describe("checklistTicksSinceTold", () => {
         {
           ...note,
           data: {
-            lines: [{ checked: false, item: "Tax scans" }],
+            lines: [{ checked: false, item: "Tax scans", note: "Keep 2025" }],
             list: { partId: part, title: "Folders" },
           },
           type: "data-listAnswer",
@@ -93,13 +107,29 @@ describe("checklistTicksSinceTold", () => {
     expect(
       checklistTicksSinceTold({
         messages: [answered],
-        ticks: [tick("Tax scans", false, true)],
+        ticks: [{ ...tick("Tax scans", false, true), note: "Keep 2025" }],
       }),
     ).toBeUndefined();
   });
 });
 
 describe("checklistTicksModelNote", () => {
+  it("quotes what the user wrote on an item, with where its box stands", () => {
+    expect(
+      checklistTicksModelNote({
+        items: [
+          { checked: false, item: "Order the cake", part },
+          { checked: true, item: "Send invites", note: "not to Sam", part },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      In the checklists of your replies, the user unticked "Order the cake"; wrote "not to Sam" on "Send invites", which is ticked.
+      </instrument-system-note>"
+    `);
+  });
+
   it("says what the user ticked and unticked", () => {
     expect(
       checklistTicksModelNote({

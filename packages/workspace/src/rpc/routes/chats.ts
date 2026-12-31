@@ -1318,12 +1318,7 @@ const liveTicksRoute = base
           }
           const ticks = await ChatReads.ticks({ chatId: input.id, sessionId });
           return ticks.isOk()
-            ? ticks.value.map(({ checked, item, part, written }) => ({
-                checked,
-                item,
-                part,
-                written,
-              }))
+            ? ticks.value.map(({ at: _at, ...tick }) => tick)
             : [];
         },
       }),

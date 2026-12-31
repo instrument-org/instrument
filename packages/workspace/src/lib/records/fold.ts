@@ -251,6 +251,8 @@ interface SessionState {
    */
   keeps: Map<string, number>;
   ticks: Map<string, Newest<FoldedTick>>;
+  /** The newest note on each ticked item, apart from its ticks, which may not name it. */
+  tickNotes: Map<string, Newest<string>>;
   cardEdits: Map<string, Newest<FoldedCardEdit>>;
   updatedAt: number;
 }
@@ -879,13 +881,16 @@ export class ChatFold {
         });
         break;
       case "tick": {
-        const { at, checked, item, part, written } = record;
+        const { at, checked, item, note, part, written } = record;
         keepNewest(
           session.ticks,
           tickKey(record),
           { at, checked, item, part, written },
           place,
         );
+        if (note !== undefined) {
+          keepNewest(session.tickNotes, tickKey(record), note, place);
+        }
         break;
       }
       case "cardEdit": {
@@ -1007,6 +1012,7 @@ export class ChatFold {
       seqs: new Map(),
       stops: new Map(),
       personStops: [],
+      tickNotes: new Map(),
       ticks: new Map(),
       touched: new Set(),
       turnRecords: [],
@@ -1310,9 +1316,12 @@ function folded(
         .map(({ value }) => value),
     }),
     ...(session.ticks.size > 0 && {
-      ticks: [...session.ticks.values()]
-        .toSorted((a, b) => compare(a.place, b.place))
-        .map(({ value }) => value),
+      ticks: [...session.ticks]
+        .toSorted(([, a], [, b]) => compare(a.place, b.place))
+        .map(([key, { value }]) => {
+          const note = session.tickNotes.get(key)?.value;
+          return note ? { ...value, note } : value;
+        }),
     }),
     ...(session.cardEdits.size > 0 && {
       cardEdits: [...session.cardEdits.values()]

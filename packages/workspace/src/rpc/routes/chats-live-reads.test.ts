@@ -216,6 +216,27 @@ async function fileReadIn(
   )._unsafeUnwrap();
 }
 
+describe("chats.live.ticks", () => {
+  it("answers with the note a tick was given", async () => {
+    const chatId = await chatFor();
+    await writtenIn(chatId);
+    const ticked = {
+      checked: false,
+      item: "Tax scans",
+      note: "Keep 2025",
+      part: StoreId.newPartId(),
+      written: true,
+    };
+    await call(chats.tick, { ...ticked, id: chatId }, { context });
+    const live = await call(
+      chats.live.ticks,
+      { id: chatId },
+      { context, signal: controller.signal },
+    );
+    expect((await live.next()).value).toEqual([ticked]);
+  });
+});
+
 describe("a task's files in chats.tasks", () => {
   /** A chat whose first message puts it in a project, with two tasks that have ended. */
   async function harborChat() {

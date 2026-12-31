@@ -721,7 +721,13 @@ export function ChatConversation({
       (
         prompt: string,
         modelURI: AIGatewayModelURI.Type,
-        items?: readonly AttachedItem[],
+        {
+          items,
+          listAnswer,
+        }: {
+          items?: readonly AttachedItem[] | undefined;
+          listAnswer?: SessionMessageDataPart.ListAnswerDataPart | undefined;
+        } = {},
       ) => {
         const now = atSend.current;
         // A message on another model runs as a turn of its own, stopping the one
@@ -738,6 +744,7 @@ export function ChatConversation({
             model &&
             modelChangeSincePreviousTurn({ messages: now.messages, model }),
           ...(items && { items }),
+          ...(listAnswer && { listAnswer }),
           messages: now.messages,
           prompt,
           sessionId: now.selectedSessionId,
@@ -1574,7 +1581,7 @@ export function ChatConversation({
     const finished = messageAction ? [] : cardForms.finishAll();
     setIsFollowingSubmit(true);
     slideToSentRef.current(from);
-    const dropPending = showPending(prompt, selectedModelURI);
+    const dropPending = showPending(prompt, selectedModelURI, { listAnswer });
     const failed = () => {
       dropPending();
       onFailed?.();
@@ -2144,7 +2151,7 @@ export function ChatConversation({
         // moment, and the send is only stored once that is in.
         const dropPending = sendsWhenDone
           ? () => undefined
-          : showPending(prompt, modelURI, draft?.items);
+          : showPending(prompt, modelURI, { items: draft?.items });
         const layout = layoutContext();
         const finished = cardForms.finishAll();
         const sentEdits = [

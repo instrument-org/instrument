@@ -656,6 +656,9 @@ function OpenerView({
         <UserMessage
           isOverMessage={isOverMessage}
           isQueued={isQueued}
+          listAnswer={
+            message.parts.find((part) => part.type === "data-listAnswer")?.data
+          }
           onEdit={
             canEdit
               ? () => {

@@ -1647,6 +1647,27 @@ describe("ChatRecords", () => {
     await queued;
   });
 
+  it("keeps an item's note through a tick that names none, until one takes it off", async () => {
+    await replyUnderWay();
+    const item = { item: "Tax scans", part: partId(2), written: false };
+    const tick = (checked: boolean, note?: string) =>
+      records.service.tick(CHAT, chatSession, {
+        ...item,
+        checked,
+        ...(note !== undefined && { note }),
+      });
+    const read = async () =>
+      (await foldedFromDisk()).sessions[0]?.ticks?.map(({ checked, note }) => ({
+        checked,
+        note,
+      }));
+    await tick(false, "Keep 2025");
+    await tick(true);
+    expect(await read()).toEqual([{ checked: true, note: "Keep 2025" }]);
+    await tick(true, "");
+    expect(await read()).toEqual([{ checked: true, note: undefined }]);
+  });
+
   it("keeps the newest edit of each message card, from any device, a revert and one still on its way", async () => {
     await replyUnderWay();
     const card = { fence: 0, partId: partId(2) };

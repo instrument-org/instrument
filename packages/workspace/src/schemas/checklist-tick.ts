@@ -11,13 +11,19 @@ import { StoreId } from "./store-id";
 export const ChecklistTickSchema = z.object({
   checked: z.boolean(),
   item: z.string(),
+  /**
+   * What the person wrote on a line of a list to answer. Empty takes the note
+   * off, and a tick without one leaves the note as it was, as every tick of an
+   * older build does.
+   */
+  note: z.string().optional(),
   part: StoreId.PartSchema,
   written: z.boolean(),
 });
 
 export type ChecklistTick = z.output<typeof ChecklistTickSchema>;
 
-/** A tick as the chat's records hold it, the newest per item standing. */
+/** A tick as the chat's records hold it, the newest per item standing with the item's newest note. */
 export type FoldedTick = ChecklistTick & { at: Date };
 
 /** What names an item across devices: its reply's part and its words. */

@@ -2,6 +2,7 @@ import { fileLine } from "@/client/components/toast-leads";
 import { ReadOnlyNote } from "@/client/components/read-only-note";
 import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useMarkUpdated } from "@/client/components/updated-note";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { displayLocale } from "@/client/lib/display-locale";
 import { isKeyboardNowhere } from "@/client/lib/keyboard-home";
@@ -58,6 +59,7 @@ import { readFormula } from "./xlsx-cell-entry";
 import { editingController, openedText } from "./xlsx-editing";
 import { cellName } from "./xlsx-formulas";
 import { type SheetsEngine } from "./xlsx-save";
+import { type HeldKeys, holdKeys } from "./xlsx-held-keys";
 import { forEngine, withRelativeTargets } from "./xlsx-package";
 
 /** Past this a workbook opens read only: each save compares every cell it uses twice over. */
@@ -121,6 +123,13 @@ export function XlsxViewer({
   const [viewer] = useState(() => crypto.randomUUID());
   /** Where the workbook that closed stood, until the one opened after it is there. */
   const placeRef = useRef<null | WorkbookPlace>(null);
+  const { onReturned, openAgain } = useHeldKeys({
+    hostPath,
+    placeRef,
+    readAgain: () => {
+      setReads((count) => count + 1);
+    },
+  });
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
@@ -190,9 +199,7 @@ export function XlsxViewer({
           ? {
               engine: data.engine,
               hostPath,
-              onReopen: () => {
-                setReads((count) => count + 1);
-              },
+              onReopen: openAgain,
               original: data.original,
               readDisk: () => fetchBytes(url),
               version: data.version,
@@ -202,6 +209,7 @@ export function XlsxViewer({
       file={data.file}
       filename={filename}
       key={data.version || url}
+      onReturned={onReturned}
       placeRef={placeRef}
       readOnly={readOnly}
     />
@@ -227,6 +235,7 @@ function XlsxWorkbook({
   editing,
   file,
   filename,
+  onReturned,
   placeRef,
   readOnly,
 }: {
@@ -241,6 +250,7 @@ function XlsxWorkbook({
   };
   file: ArrayBuffer;
   filename: string;
+  onReturned: (gridInCell: HTMLElement | null) => void;
   /** Where to go on from, in a workbook opened again; left there again as this one closes. */
   placeRef: RefObject<null | WorkbookPlace>;
   /** Why a workbook in the file's own place opens read only. */
@@ -284,6 +294,7 @@ function XlsxWorkbook({
     controller,
     grid,
     isEdited: editing !== undefined,
+    onReturned,
     placeRef,
   });
 
@@ -534,12 +545,16 @@ function useXlsxSaves({
       return false;
     }
     const { activeCell } = controller;
-    controller.undo();
-    // The library's undo goes back to the cell it changed, and the next value
-    // typed belongs in the one gone on to.
-    if (activeCell) {
-      controller.selectCell(activeCell);
-    }
+    // Drawn at once: the library closes the open cell as it draws the undo,
+    // and a key pressed before then would open one.
+    flushSync(() => {
+      controller.undo();
+      // The library's undo goes back to the cell it changed, and the next
+      // value typed belongs in the one gone on to.
+      if (activeCell) {
+        controller.selectCell(activeCell);
+      }
+    });
     return true;
   });
   const fileNow = useEffectEvent(() => editing);
@@ -547,12 +562,13 @@ function useXlsxSaves({
   const seen = useRef(revision);
   const isReported = useEffectEvent(() => revision === seen.current);
   // A cell's editor closes in the render that has what was typed, a moment
-  // before the effect below reports it as an edit.
+  // before the effect below reports it as an edit, and the next key can open
+  // another by then.
   const whenIdle = useEffectEvent(async () => {
     do {
       await whenNoCellIsEdited(grid);
       await sleep(0);
-    } while (!isReported());
+    } while (!isReported() || isCellOpen(grid));
   });
   const start = useEffectEvent(() => {
     if (!editing) {
@@ -639,6 +655,75 @@ function useXlsxSaves({
 }
 
 /**
+ * Opens the workbook again, holding what is pressed from then on when its grid
+ * had the keyboard. It is pressed in the cell the workbook goes on in
+ * (`useReturnToPlace`), and the person is told when there is none.
+ */
+function useHeldKeys({
+  hostPath,
+  placeRef,
+  readAgain,
+}: {
+  hostPath: string | undefined;
+  placeRef: RefObject<null | WorkbookPlace>;
+  readAgain: () => void;
+}) {
+  const heldRef = useRef<HeldKeys | null>(null);
+  const letGo = () => {
+    const held = heldRef.current;
+    heldRef.current = null;
+    held?.stop();
+    if (held?.hasEdit() && hostPath !== undefined) {
+      toast.warning("Change undone", {
+        description: refusalSentence({ kind: "uncarried" }),
+        line: fileLine({ path: hostPath }),
+      });
+    }
+  };
+  const isUp = useIsActiveTab();
+  const onLeft = useEffectEvent(letGo);
+  useEffect(() => {
+    if (!isUp) {
+      onLeft();
+    }
+  }, [isUp]);
+  useEffect(
+    () => () => {
+      onLeft();
+    },
+    [],
+  );
+  return {
+    onReturned: (gridInCell: HTMLElement | null) => {
+      const held = heldRef.current;
+      if (!gridInCell || !held) {
+        letGo();
+        return;
+      }
+      void held.pressIn(gridInCell).then((isDone) => {
+        if (heldRef.current !== held) {
+          return;
+        }
+        if (isDone) {
+          heldRef.current = null;
+        } else if (gridInCell.isConnected) {
+          letGo();
+        }
+        // Else the workbook is being opened once more, and the rest is pressed there.
+      });
+    },
+    openAgain: () => {
+      heldRef.current = heldRef.current ?? holdKeys();
+      // Closed at once: a key pressed before then would open a cell in it.
+      flushSync(readAgain);
+      if (!placeRef.current?.selected?.hasKeyboard) {
+        letGo();
+      }
+    },
+  };
+}
+
+/**
  * Goes on where the workbook stood when it was opened again: on its sheet, at
  * its zoom, and in its cell where that cell's row and column still say the
  * same, so the next key is typed in it. Leaves its own place as it closes.
@@ -647,15 +732,20 @@ function useReturnToPlace({
   controller,
   grid,
   isEdited,
+  onReturned,
   placeRef,
 }: {
   controller: XlsxViewerController;
   grid: HTMLDivElement | null;
   isEdited: boolean;
+  /** The workbook is where it goes on, with its grid where that is in the cell it was in, with the keyboard. */
+  onReturned: (gridInCell: HTMLElement | null) => void;
   placeRef: RefObject<null | WorkbookPlace>;
 }) {
   const sheet = controller.isLoading ? undefined : controller.activeSheet?.name;
-  const { zoomScale } = controller;
+  const { activeCell, zoomScale } = controller;
+  /** The place whose cell was just selected, until the grid is drawn with it. */
+  const selecting = useRef<null | WorkbookPlace["selected"]>(null);
   const goOn = useEffectEvent(() => {
     const at = placeRef.current;
     if (!at) {
@@ -673,12 +763,14 @@ function useReturnToPlace({
       return;
     }
     placeRef.current = null;
-    if (index === -1 || controller.activeCell) {
+    if (index === -1 || activeCell) {
+      onReturned(null);
       return;
     }
     const scroller = gridElementIn(grid);
     const { selected } = at;
     if (!selected) {
+      onReturned(null);
       scroller?.scrollTo(at.scroll);
       return;
     }
@@ -686,17 +778,12 @@ function useReturnToPlace({
       !isEqual(rowText(controller, selected.cell.row), selected.row) ||
       !isEqual(columnHeader(controller, selected.cell.col), selected.column)
     ) {
+      onReturned(null);
       return;
     }
+    selecting.current = selected;
     controller.selectCell(selected.cell);
     scroller?.scrollTo(at.scroll);
-    // The keyboard went to the viewer around the grid as the grid closed.
-    if (
-      selected.hasKeyboard &&
-      (isKeyboardNowhere() || document.activeElement?.contains(grid))
-    ) {
-      scroller?.focus({ preventScroll: true });
-    }
   });
   useEffect(() => {
     if (sheet !== undefined) {
@@ -704,22 +791,41 @@ function useReturnToPlace({
     }
   }, [sheet, zoomScale]);
 
+  const onSelected = useEffectEvent(() => {
+    const scroller = gridElementIn(grid);
+    // The keyboard went to the viewer around the grid as the grid closed.
+    if (
+      selecting.current?.hasKeyboard &&
+      (isKeyboardNowhere() || document.activeElement?.contains(grid))
+    ) {
+      scroller?.focus({ preventScroll: true });
+    }
+    selecting.current = null;
+    onReturned(scroller?.contains(document.activeElement) ? scroller : null);
+  });
+  // The grid's keys go by the cell it was last drawn with, so it has the
+  // keyboard only once that is this one.
+  useEffect(() => {
+    if (activeCell && selecting.current) {
+      onSelected();
+    }
+  }, [activeCell]);
+
   const leave = useEffectEvent(() => {
     const scroller = gridElementIn(grid);
     // One still set is where this workbook has yet to go itself.
     if (placeRef.current || sheet === undefined || !scroller) {
       return;
     }
-    const { activeCell: cell } = controller;
     placeRef.current = {
       scroll: { left: scroller.scrollLeft, top: scroller.scrollTop },
       selected:
-        isEdited && cell
+        isEdited && activeCell
           ? {
-              cell,
-              column: columnHeader(controller, cell.col),
+              cell: activeCell,
+              column: columnHeader(controller, activeCell.col),
               hasKeyboard: scroller.contains(document.activeElement),
-              row: rowText(controller, cell.row),
+              row: rowText(controller, activeCell.row),
             }
           : null,
       sheet,
@@ -876,21 +982,25 @@ function refusalSentence(refusal: XlsxRefusal) {
  * the workbook again would throw away what is typed in it.
  */
 function whenNoCellIsEdited(grid: HTMLDivElement | null) {
-  const isEditing = () =>
-    Boolean(grid?.isConnected && grid.querySelector("[data-xlsx-cell-editor]"));
   return new Promise<void>((resolve) => {
-    if (!grid || !isEditing()) {
+    if (!grid || !isCellOpen(grid)) {
       resolve();
       return;
     }
     const observer = new MutationObserver(() => {
-      if (!isEditing()) {
+      if (!isCellOpen(grid)) {
         observer.disconnect();
         resolve();
       }
     });
     observer.observe(grid, { childList: true, subtree: true });
   });
+}
+
+function isCellOpen(grid: HTMLDivElement | null) {
+  return Boolean(
+    grid?.isConnected && grid.querySelector("[data-xlsx-cell-editor]"),
+  );
 }
 
 /** The library's own grid, which scrolls and takes the keys. */

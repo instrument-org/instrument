@@ -20,6 +20,15 @@ index b3ee33f8919e46a566ab4056a8acda1f22c799d7..cb83031d9884a9ae2c661a149b1f8423
      return cachedFormulaValue;
    }
    return value;
+@@ -17009,7 +17009,7 @@ function XlsxGrid({
+       rowElement.style.height = heightPx === null ? "" : `${heightPx}px`;
+     }
+   }, []);
+-  h(() => {
++  _(() => {
+     pendingSelectionDragCleanupRef.current?.();
+     selectionDragCleanupRef.current?.();
+     fillDragCleanupRef.current?.();
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..2e8007b0ab9e865812a3593c37c7f5daa87ad919 100644
 --- a/dist/index.d.ts	

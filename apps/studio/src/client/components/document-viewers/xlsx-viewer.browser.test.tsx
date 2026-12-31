@@ -1,5 +1,6 @@
 import { finishAllBeforeLeaving } from "@/client/lib/before-leaving";
 import { takeInFileWrites } from "@/client/lib/live-file";
+import { toast } from "@/client/lib/toast";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
   TextReader,
@@ -407,6 +408,130 @@ it("goes on typing in the cell it was in after something else wrote the file, un
   await userEvent.keyboard("95{Enter}");
   await finishAllBeforeLeaving();
   expect(await cellOnDisk("F4")).toBe("95");
+});
+
+it("types what was pressed while the workbook was read again after something else wrote the file, or says it was not", async () => {
+  const url = "/shop/budget.xlsx";
+  const grid = await openBudget((xml) => xml);
+  const warning = vi.spyOn(toast, "warning");
+  /** Something else writes the file, and `press` is done before the workbook is read again. */
+  const writeAndPress = async (
+    from: string,
+    to: string,
+    press: () => Promise<void>,
+  ) => {
+    const was = grid.element();
+    disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+      xml.replace(from, to),
+    );
+    let onPressed = () => {};
+    const isPressed = new Promise<void>((resolve) => {
+      onPressed = resolve;
+    });
+    // The first read is for the edits to be saved to.
+    let reads = 0;
+    vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+      if (input !== url) {
+        return load(input, init);
+      }
+      reads += 1;
+      if (reads > 1) {
+        await isPressed;
+      }
+      return new Response(disk.bytes.slice());
+    });
+    await takeInFileWrites(url);
+    await expect.poll(() => was.isConnected).toBe(false);
+    await press();
+    onPressed();
+  };
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await writeAndPress("Line 8", "Line 80", () =>
+    userEvent.keyboard("811{Backspace}2{Enter}=B3+{Enter}"),
+  );
+  await userEvent.keyboard("1{Enter}813{Tab}814{Enter}");
+  await expect.poll(() => cellOnDisk("C5"), { timeout: 10_000 }).toBe("814");
+  expect(await cellOnDisk("B3")).toBe("812");
+  expect(await formulaOnDisk("B4")).toBe("B3+1");
+  expect(await cellOnDisk("B5")).toBe("813");
+  expect(warning).not.toHaveBeenCalled();
+
+  // Before the new grid can take another key.
+  const order: string[] = [];
+  await writeAndPress("Line 9", "Line 90", async () => {
+    await userEvent.keyboard("7");
+    const once = { capture: true, once: true };
+    window.addEventListener("keydown", ({ key }) => order.push(key), once);
+    window.addEventListener(
+      "focusin",
+      () => {
+        queueMicrotask(() => order.push("next key"));
+      },
+      once,
+    );
+  });
+  await expect.poll(openCellText, { timeout: 10_000 }).toBe("7");
+  expect(order).toEqual(["7", "next key"]);
+  await userEvent.keyboard("{Escape}");
+
+  // The row it is in is another one by then.
+  await writeAndPress("Line 6", "Line 60", () => userEvent.keyboard("815"));
+  await expect
+    .poll(() => warning.mock.calls.length, { timeout: 10_000 })
+    .toBe(1);
+  expect(await cellOnDisk("C6")).toBe("72");
+  await userEvent.click(grid, { position: { x: 230, y: 135 } });
+  const cleared = await cellOnDisk("B6");
+  await writeAndPress("Line 60", "Line 6", () =>
+    userEvent.keyboard("{Delete}"),
+  );
+  await expect
+    .poll(() => warning.mock.calls.length, { timeout: 10_000 })
+    .toBe(2);
+  expect(await cellOnDisk("B6")).toBe(cleared);
+});
+
+/** Presses a key in the grid as soon as the open cell closes, before anything else can run. */
+function pressAsCellCloses(grid: Element, key: string) {
+  const observer = new MutationObserver(() => {
+    if (openCellText() === undefined) {
+      observer.disconnect();
+      grid.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
+    }
+  });
+  observer.observe(grid, { childList: true, subtree: true });
+}
+
+it("types a key pressed right after Return or Tab in the next cell", async () => {
+  const grid = await openBudget((xml) => xml);
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("91");
+  pressAsCellCloses(grid.element(), "8");
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("2");
+  pressAsCellCloses(grid.element(), "7");
+  await userEvent.keyboard("{Tab}");
+  await userEvent.keyboard("3{Enter}");
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("B3")).toBe("91");
+  expect(await cellOnDisk("B4")).toBe("82");
+  expect(await cellOnDisk("C4")).toBe("73");
+});
+
+it("leaves the cell opened right after Return open when a change waits to be undone", async () => {
+  const grid = await openBudget((xml) =>
+    xml.replace("</sheetData>", '</sheetData><sheetProtection sheet="1"/>'),
+  );
+  const warning = vi.spyOn(toast, "warning");
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("91{Enter}{F2}");
+  // The undo waits for the open cell.
+  await expect.poll(() => warning.mock.calls.length).toBe(1);
+  pressAsCellCloses(grid.element(), "7");
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("8");
+  expect(openCellText()).toBe("78");
+  await userEvent.keyboard("{Escape}");
 });
 
 it("goes on typing in the open cell when the file is moved, and saves it where it went", async () => {

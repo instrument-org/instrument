@@ -1,10 +1,29 @@
 import { keptByTab } from "@/client/lib/kept-by-tab";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
+import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import {
   SCREEN_SCROLL_EVENT,
   SCREEN_SCROLL_SHARE,
 } from "@/client/lib/screen-scroll";
+import { toast } from "@/client/lib/toast";
+import { registerUnsavedCopy } from "@/client/lib/unsaved-copies";
+import { registerOpenEditor } from "@/client/lib/unsaved-files";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
+import { rpcClient } from "@/client/rpc/client";
+import { actionsPlugin, useActionsUiAdapter } from "@embedpdf/react/actions";
+import {
+  AnnotationLayer,
+  annotationPlugin,
+  useAnnotation,
+  useAnnotationEvent,
+} from "@embedpdf/react/annotation";
+import { FormLayer, formPlugin, useFormEvent } from "@embedpdf/react/form";
+import {
+  historyPlugin,
+  useHistory,
+  useHistoryEvent,
+} from "@embedpdf/react/history";
 import { interactionPlugin } from "@embedpdf/react/interaction";
 import { linkPlugin } from "@embedpdf/react/link";
 import { outlinePlugin } from "@embedpdf/react/outline";
@@ -15,7 +34,6 @@ import {
   PluginError,
   useDocuments,
   useKernel,
-  Viewer,
 } from "@embedpdf/react/runtime";
 import {
   SearchLayer,
@@ -30,6 +48,7 @@ import {
   useSelection,
   useSelectionEvent,
 } from "@embedpdf/react/selection";
+import { signaturePlugin, useSignatureEvent } from "@embedpdf/react/signature";
 import {
   Scrollbar,
   Stage,
@@ -39,7 +58,9 @@ import {
   useStage as usePdfStage,
   useStageState,
 } from "@embedpdf/react/stage";
+import { stampPlugin, useStamp } from "@embedpdf/react/stamp";
 import {
+  type FormEvent,
   type KeyboardEvent,
   useEffect,
   useEffectEvent,
@@ -49,13 +70,28 @@ import {
 } from "react";
 
 import { FileLoading } from "../file-loading";
+import { useGroupTab } from "../window/group-tab";
+import { useMarkUpdated } from "../updated-note";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useAskSelection } from "./ask-selection-context";
 import { bytesVersion } from "./bytes-version";
 import { type KeptPlaces, useKeptPlace } from "./kept-place";
+import { PDF_ACCENT } from "./pdf-accent";
+import { addressOf } from "./pdf-address";
 import { PdfContents, usePdfHasContents } from "./pdf-contents";
-import { pdfEngine } from "./pdf-engine";
+import {
+  dismissUnsaved,
+  savePdfCopy,
+  sayChangedOnDisk,
+  sayDiscarded,
+  sayNotSaved,
+  sayUnsaved,
+} from "./pdf-edit-toasts";
+import { createPdfEdits, type PdfEdits, type PdfEditsState } from "./pdf-edits";
+import { PdfKernel } from "./pdf-kernel";
 import { PdfLinkLayer } from "./pdf-links";
+import { PdfSaveControl } from "./pdf-save-control";
+import { PdfSignControl } from "./pdf-sign-control";
 import { useHeldView } from "./use-held-view";
 import { useZoomGlide } from "./use-zoom-glide";
 import { PdfOpenError, ViewerPasswordContext } from "./viewer-error";
@@ -115,21 +151,60 @@ const PLUGINS = [
   searchPlugin({ reveal: { align: { x: 0.5, y: 0.5 }, behavior: "instant" } }),
   linkPlugin(),
   outlinePlugin(),
+  // A form's own scripts add up its totals and check its dates, in a sandbox
+  // of the library's. What a file asks for as it opens (a page to go to, an
+  // alert) is left out: the reader's place is ours to keep.
+  actionsPlugin({
+    javascript: { enabled: true },
+    openSequence: "off",
+    triggers: { document: false, page: false },
+  }),
+  formPlugin({ fields: { tint: 0.12, tintColor: PDF_ACCENT } }),
+  historyPlugin(),
+  // Only a signature can be moved or deleted; the comments and highlights a
+  // file came with are read.
+  annotationPlugin({
+    afterCreate: { select: true, tool: "default" },
+    editable: ["stamp"],
+  }),
+  stampPlugin(),
+  signaturePlugin({ mode: "visual" }),
 ];
 
-const PAGE_LOOK = {
-  shadow: "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
-};
+/** The viewers a file is open to edit in, by its path. */
+const editorsAt = new Map<string, Set<PdfEdits>>();
+/** The files just left, each settled once its edits are kept. */
+const leavingAt = new Map<string, Promise<void>>();
 
+/**
+ * A PDF. Where the surface is the file's own place (its tab), its form can be
+ * filled in and it can be signed, and Save writes that to the file; a glance
+ * at the file only reads it. A `hostPath` that changes is the file renamed or
+ * moved, and the document goes on as it was.
+ */
 export function PdfViewer({
   atPage,
+  editable = false,
+  hostPath,
   url,
 }: {
   /** The page to open at, counted from 1. */
   atPage?: number;
+  editable?: boolean;
   filename: string;
+  hostPath?: string;
   url: string;
 }) {
+  const [editState, setEditState] = useState<PdfEditsState>({
+    isEdited: false,
+    isSaving: false,
+  });
+  const [edits] = useState(() =>
+    editable && hostPath !== undefined
+      ? createPdfEdits({ hostPath, onState: setEditState })
+      : null,
+  );
+  useEditsKept(edits, hostPath);
   const rootRef = useRef<HTMLDivElement>(null);
   const holdRef = useRef<HTMLDivElement>(null);
   const releaseHeldView = useHeldView(rootRef, holdRef);
@@ -137,19 +212,24 @@ export function PdfViewer({
     // The same box as the viewer's own content area, so a view left here
     // lays out the same in the next viewer's layer.
     <div className="relative flex min-h-0 flex-1 flex-col" ref={rootRef}>
-      <Viewer
-        engine={pdfEngine}
+      <PdfKernel
         fallback={<FileLoading />}
-        page={PAGE_LOOK}
+        onLeaving={async () => {
+          if (edits && hostPath !== undefined) {
+            await leaveEdits(edits, hostPath);
+          }
+        }}
         plugins={PLUGINS}
-        renderError={(error) => <Rethrow error={error} />}
       >
         <PdfDocument
+          editState={editState}
+          edits={edits}
+          hostPath={hostPath}
           onLocked={releaseHeldView}
           url={url}
           {...(atPage === undefined ? {} : { atPage })}
         />
-      </Viewer>
+      </PdfKernel>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 z-10 flex flex-col empty:hidden"
@@ -159,10 +239,79 @@ export function PdfViewer({
   );
 }
 
-// Thrown rather than drawn so it reaches the surface's `CatchBoundary`, which
-// owns the "preview unavailable" card for every viewer.
-function Rethrow({ error }: { error: unknown }): never {
-  throw error;
+/**
+ * Keeps a file's edits as the window or the app goes, and gives them to what
+ * the window does with an open file. A close or a quit asks first where they
+ * could not be kept.
+ */
+function useEditsKept(edits: null | PdfEdits, hostPath: string | undefined) {
+  const tabId = useGroupTab()?.id;
+  useEffect(() => {
+    if (!edits || hostPath === undefined) {
+      return;
+    }
+    edits.moveTo(hostPath);
+    const editors = editorsAt.get(hostPath) ?? new Set();
+    editorsAt.set(hostPath, editors.add(edits));
+    const withdraw = registerUnsavedCopy(
+      hostPath,
+      async () => (await edits.copy())?.data ?? null,
+    );
+    // Each job runs once, and a close or a quit asked for can still be called
+    // off, so the job puts itself back for the next one.
+    let stop = () => {};
+    const keepBeforeLeaving = () => {
+      stop = finishBeforeLeaving(() => {
+        keepBeforeLeaving();
+        return edits.keep();
+      });
+    };
+    keepBeforeLeaving();
+    return () => {
+      stop();
+      withdraw();
+      editors.delete(edits);
+      if (editors.size === 0) {
+        editorsAt.delete(hostPath);
+      }
+    };
+  }, [edits, hostPath]);
+  useEffect(() => {
+    if (!edits || hostPath === undefined) {
+      return;
+    }
+    return registerOpenEditor({
+      discard: edits.letGo,
+      flush: edits.flush,
+      hasFailed: edits.hasFailed,
+      hostPath,
+      isUnsaved: edits.isUnkept,
+      tabId,
+    });
+  }, [edits, hostPath, tabId]);
+}
+
+/**
+ * Keeps what the person did to a file they have left, and says so where they
+ * don't have it open somewhere else.
+ */
+async function leaveEdits(edits: PdfEdits, hostPath: string) {
+  const left = edits.keep().then(
+    (edited) => {
+      if (edited && !editorsAt.has(hostPath)) {
+        sayUnsaved(hostPath, edited);
+      }
+    },
+    (error: unknown) => {
+      sayNotSaved(hostPath, null, error);
+    },
+  );
+  leavingAt.set(hostPath, left);
+  await left;
+  edits.forget();
+  if (leavingAt.get(hostPath) === left) {
+    leavingAt.delete(hostPath);
+  }
 }
 
 /** Where each tab's visits left a PDF. */
@@ -172,14 +321,22 @@ const pdfPlaces =
 /**
  * Opens the file at `url`, and again at each new address it comes at, having
  * been written, renamed or moved. The document on screen stays until the next
- * is ready, which goes on at its place and zoom.
+ * is ready, which goes on at its place and zoom. One with edits not saved
+ * stays, whatever is written to the file, and is opened with them where they
+ * were left.
  */
 function PdfDocument({
   atPage,
+  edits,
+  editState,
+  hostPath,
   onLocked,
   url,
 }: {
   atPage?: number;
+  edits: null | PdfEdits;
+  editState: PdfEditsState;
+  hostPath: string | undefined;
   /** The document asks for a password, so no page is coming yet. */
   onLocked: () => void;
   url: string;
@@ -195,9 +352,13 @@ function PdfDocument({
     id: string;
     isChecking: boolean;
     isWrong: boolean;
+    source: PdfSource;
     url: string;
   }>(null);
-  const { keep, kept } = useKeptPlace(pdfPlaces, url);
+  const { keep, kept: keptPlace } = useKeptPlace(pdfPlaces, url);
+  const markUpdated = useMarkUpdated();
+  /** Counts the times the file is asked for again from its start. */
+  const [reads, setReads] = useState(0);
   /** The page last gone to because it was asked for. */
   const askedPage = useRef<number>(undefined);
   const shownVersion = useRef<string>(undefined);
@@ -205,11 +366,11 @@ function PdfDocument({
   // password it had.
   const lastPassword = useRef<string>(undefined);
 
-  const show = (id: string) => {
+  const show = (id: string, source: PdfSource) => {
     const stage = kernel.capability(StageToken, id);
     const lastStage =
       shownId === null ? null : kernel.tryCapability(StageToken, shownId);
-    const left = lastStage?.getViewpoint() ?? kept;
+    const left = lastStage?.getViewpoint() ?? keptPlace;
     // Both of these wait until the pages are laid out.
     if (left) {
       const { anchor, zoom } = left;
@@ -229,6 +390,7 @@ function PdfDocument({
       askedPage.current = atPage;
       stage.goToPage(atPage - 1, { behavior: "instant" });
     }
+    edits?.show({ ...source, read: () => documents.download(id) });
     documents.setActive(id);
     setLocked(null);
     setShownId(id);
@@ -237,56 +399,101 @@ function PdfDocument({
     }
   };
   const onOpened = useEffectEvent(show);
+  /** The file as the person left it, where they had edits not saved. */
+  const readKept = useEffectEvent(async (version: string) => {
+    if (!edits || hostPath === undefined) {
+      return null;
+    }
+    await leavingAt.get(hostPath);
+    dismissUnsaved(hostPath);
+    try {
+      return await rpcClient.files.unsavedEdits.call({
+        path: hostPath,
+        version,
+      });
+    } catch (error) {
+      toast.error("Couldn’t open your unsaved changes", { cause: error });
+      return null;
+    }
+  });
+  const onChangedOnDisk = useEffectEvent(async () => {
+    const edited = await edits?.copy();
+    if (edited && hostPath !== undefined) {
+      sayChangedOnDisk(hostPath, edited.data);
+    }
+  });
 
   useEffect(() => {
     const leaving = new AbortController();
     const isLeft = () => leaving.signal.aborted;
     let lockedId: string | undefined;
-    void (async () => {
-      try {
-        const response = await fetch(url, { signal: leaving.signal });
-        if (!response.ok) {
-          throw new Error(`The file could not be read (${response.status})`);
-        }
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        const version = await bytesVersion(bytes);
-        if (isLeft() || version === shownVersion.current) {
-          return;
-        }
-        const password = openedPasswords.get(url) ?? lastPassword.current;
-        const { document } = await documents.open(
-          { bytes, kind: "bytes" },
-          {
-            activate: false,
-            signal: leaving.signal,
-            ...(password === undefined ? {} : { password }),
-          },
-        );
-        if (isLeft()) {
-          void documents.close(document.id);
-          return;
-        }
-        shownVersion.current = version;
-        if (document.status === "locked") {
-          lockedId = document.id;
-          setLocked({
-            id: document.id,
-            isChecking: false,
-            isWrong: false,
-            url,
-          });
-          return;
-        }
-        if (password !== undefined) {
-          openedPasswords.set(url, password);
-        }
-        onOpened(document.id);
-      } catch (error) {
-        if (!isLeft()) {
-          setFailure({ error, url });
-        }
+    const open = async () => {
+      let bytes = await readBytes(url, leaving.signal);
+      const version = await bytesVersion(bytes);
+      // A save of ours comes back as a new address too, perhaps before the
+      // save has said which version it wrote.
+      await edits?.settled();
+      const shown = edits ? edits.baseVersion() : shownVersion.current;
+      if (isLeft() || version === shown) {
+        return;
       }
-    })();
+      if (edits?.isEdited()) {
+        await onChangedOnDisk();
+        return;
+      }
+      const kept = await readKept(version);
+      if (isLeft()) {
+        return;
+      }
+      if (kept) {
+        bytes = new Uint8Array(await kept.data.arrayBuffer());
+      }
+      const source = {
+        baseVersion: kept?.baseVersion ?? version,
+        isEdited: kept !== null,
+      };
+      const password = openedPasswords.get(url) ?? lastPassword.current;
+      const { document } = await documents.open(
+        { bytes, kind: "bytes" },
+        {
+          activate: false,
+          signal: leaving.signal,
+          ...(password === undefined ? {} : { password }),
+        },
+      );
+      if (isLeft()) {
+        void documents.close(document.id);
+        return;
+      }
+      shownVersion.current = version;
+      if (document.status === "locked") {
+        lockedId = document.id;
+        setLocked({
+          id: document.id,
+          isChecking: false,
+          isWrong: false,
+          source,
+          url,
+        });
+        return;
+      }
+      if (password !== undefined) {
+        openedPasswords.set(url, password);
+      }
+      onOpened(document.id, source);
+      // The parent leaves it to an editor to say so.
+      if (edits && shown !== undefined) {
+        markUpdated();
+      }
+      if (kept && kept.baseVersion !== version) {
+        await onChangedOnDisk();
+      }
+    };
+    open().catch((error: unknown) => {
+      if (!isLeft()) {
+        setFailure({ error, url });
+      }
+    });
     return () => {
       leaving.abort();
       if (
@@ -296,7 +503,7 @@ function PdfDocument({
         void documents.close(lockedId);
       }
     };
-  }, [documents, url]);
+  }, [documents, edits, markUpdated, reads, url]);
 
   // For this tab drawn afresh, once it has been behind others for a while.
   const leave = useEffectEvent((id: string) => {
@@ -351,7 +558,7 @@ function PdfDocument({
               () => {
                 openedPasswords.set(url, password);
                 lastPassword.current = password;
-                show(locked.id);
+                show(locked.id, locked.source);
               },
               () => {
                 setLocked({ ...locked, isChecking: false, isWrong: true });
@@ -377,10 +584,44 @@ function PdfDocument({
   }
   return (
     <DocumentScope id={shownId}>
-      <PdfDocumentView />
+      <PdfDocumentView
+        editing={
+          edits && hostPath !== undefined && documents.canDownload(shownId)
+            ? {
+                edits,
+                hostPath,
+                onDiscarded: () => {
+                  edits.forget();
+                  setReads((count) => count + 1);
+                },
+                state: editState,
+              }
+            : null
+        }
+      />
     </DocumentScope>
   );
 }
+
+async function readBytes(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`The file could not be read (${response.status})`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** What a document was opened from: the version of the file, and whether it has edits that are not in it. */
+type PdfSource = { baseVersion: string; isEdited: boolean };
+
+/** A document that can be filled in and signed. */
+type PdfEditing = {
+  edits: PdfEdits;
+  hostPath: string;
+  /** The edits are gone, and the file is to be shown as it is on disk. */
+  onDiscarded: () => void;
+  state: PdfEditsState;
+};
 
 function openError(error: unknown) {
   if (!(error instanceof PluginError)) {
@@ -394,7 +635,49 @@ function openError(error: unknown) {
   });
 }
 
-function PdfDocumentView() {
+/** What the person can do with their edits to a document. */
+function pdfSaving({ edits, hostPath, onDiscarded }: PdfEditing) {
+  const save = async () => {
+    try {
+      if ((await edits.save()) === "changed") {
+        const edited = await edits.copy();
+        if (edited) {
+          sayChangedOnDisk(hostPath, edited.data);
+        }
+      }
+    } catch (error) {
+      const edited = await edits.copy().catch(() => null);
+      sayNotSaved(hostPath, edited?.data ?? null, error);
+    }
+  };
+  const saveCopy = async () => {
+    const edited = await edits.copy();
+    if (edited) {
+      savePdfCopy(hostPath, edited.data);
+    }
+  };
+  const discard = async () => {
+    const edited = await edits.discard();
+    onDiscarded();
+    if (edited) {
+      sayDiscarded(hostPath, () => {
+        void rpcClient.files.keepUnsavedEdits
+          .call({
+            baseVersion: edited.baseVersion,
+            data: new Blob([edited.data]),
+            path: hostPath,
+          })
+          .then(onDiscarded)
+          .catch((error: unknown) => {
+            toast.error("Couldn’t restore your changes", { cause: error });
+          });
+      });
+    }
+  };
+  return { discard, save, saveCopy };
+}
+
+function PdfDocumentView({ editing }: { editing: null | PdfEditing }) {
   const [railOpen, setRailOpen] = useState(false);
   const [railShows, setRailShows] = useState<"contents" | "thumbnails">(
     "thumbnails",
@@ -413,6 +696,8 @@ function PdfDocumentView() {
   const { activeHitIndex, hitCount } = useSearchState();
   const search = useSearch();
   useAskAboutSelection(pageArea);
+  usePdfScripts();
+  const editingKeys = useNotedEdits(editing);
 
   // An emptied query clears the highlights. The first match of a new one
   // comes into view; one searched again because the file was written leaves
@@ -460,7 +745,20 @@ function PdfDocumentView() {
   }, [pageArea, stage]);
 
   return (
-    <>
+    <div
+      className="contents"
+      onKeyDown={(event) => {
+        if (
+          editing?.state.isEdited &&
+          commandKeyHeld(event) &&
+          !event.shiftKey &&
+          event.key.toLowerCase() === "s"
+        ) {
+          event.preventDefault();
+          void pdfSaving(editing).save();
+        }
+      }}
+    >
       <ViewerToolbar>
         <ViewerRailToggle
           onToggle={() => {
@@ -477,6 +775,15 @@ function PdfDocumentView() {
           page={currentPageIndex + 1}
         />
         <ViewerToolbarSpacer />
+        {editing?.state.isEdited && <PdfSaving editing={editing} />}
+        {editing && (
+          <PdfSignControl
+            onSigned={() => {
+              pageAreaRef.current?.focus({ preventScroll: true });
+              editingKeys.onPress();
+            }}
+          />
+        )}
         <ViewerZoomControl
           isFit={zoomMode === "fit-width"}
           onFit={zoom.fit}
@@ -545,7 +852,13 @@ function PdfDocumentView() {
         <div
           className="absolute inset-0 outline-none select-none"
           data-screen-scroll
+          onBlur={editingKeys.onLeftField}
+          onInput={editingKeys.onInput}
           onKeyDown={(event) => {
+            editingKeys.onKeyDown(event);
+            if (event.defaultPrevented) {
+              return;
+            }
             const scroll = keyScroll(event, event.currentTarget.clientHeight);
             if (scroll) {
               event.preventDefault();
@@ -553,7 +866,11 @@ function PdfDocumentView() {
             }
           }}
           onPointerDownCapture={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
+            editingKeys.onPress();
+            // A form's field takes the focus itself.
+            if (!isField(event.target)) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
             if (event.button === 2) {
               event.stopPropagation();
             }
@@ -578,13 +895,19 @@ function PdfDocumentView() {
                 <RenderLayer />
                 <SearchLayer />
                 <SelectionLayer />
+                {editing && (
+                  <>
+                    <AnnotationLayer />
+                    <FormLayer />
+                  </>
+                )}
                 <PdfLinkLayer />
               </div>
             )}
           </Stage>
         </div>
       </ViewerBody>
-    </>
+    </div>
   );
 }
 
@@ -668,6 +991,126 @@ function useAskAboutSelection(pageArea: HTMLDivElement | null) {
   );
 }
 
+/** Save and what goes with it, up while there are edits to save. */
+function PdfSaving({ editing }: { editing: PdfEditing }) {
+  const { discard, save, saveCopy } = pdfSaving(editing);
+  return (
+    <PdfSaveControl
+      isSaving={editing.state.isSaving}
+      onDiscard={() => void discard()}
+      onSave={() => void save()}
+      onSaveCopy={() => void saveCopy()}
+    />
+  );
+}
+
+/** What a form's own scripts ask the app to do. */
+function usePdfScripts() {
+  const gesturesFor = useGesturesFor();
+  useActionsUiAdapter({
+    alert: (message) => {
+      toast.info(message);
+    },
+    openUri: (uri) => {
+      const url = addressOf(uri);
+      if (url !== undefined) {
+        gesturesFor({ kind: "page", url }).primary?.run();
+      }
+    },
+    print: () => {
+      // Print is in the file's own menu.
+    },
+  });
+}
+
+/**
+ * Tells the edits of each change the person makes to the document, and
+ * answers the keys that change it. What the document does to itself before
+ * they have pressed or typed in it is not an edit.
+ */
+function useNotedEdits(editing: null | PdfEditing) {
+  const annotation = useAnnotation();
+  const history = useHistory();
+  const stamp = useStamp();
+  const hasPressed = useRef(false);
+  const saving = editing === null ? null : editing.edits;
+  const changed = () => {
+    if (hasPressed.current) {
+      saving?.typing(false);
+      saving?.edited();
+    }
+  };
+  useFormEvent((form) => form.onValueChanged, changed);
+  useSignatureEvent((signature) => signature.onFilled, changed);
+  useSignatureEvent((signature) => signature.onCleared, changed);
+  useAnnotationEvent((events) => events.onCreated, changed);
+  useAnnotationEvent((events) => events.onUpdated, changed);
+  useAnnotationEvent((events) => events.onDeleted, changed);
+  // A signature brought back by an undo is not announced as created.
+  useHistoryEvent((events) => events.onUndone, changed);
+
+  return {
+    onInput: (event: FormEvent<HTMLElement>) => {
+      hasPressed.current = true;
+      if (isField(event.target)) {
+        saving?.typing(isTextField(event.target));
+        saving?.edited();
+      }
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      hasPressed.current = true;
+      if (saving === null || isField(event.target)) {
+        return;
+      }
+      if (commandKeyHeld(event) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          history.redo();
+        } else {
+          history.undo();
+        }
+      } else if (event.key === "Escape" && stamp.getArmedAsset()) {
+        event.preventDefault();
+        stamp.disarm();
+      } else if (event.key === "Backspace" || event.key === "Delete") {
+        const picked = annotation.selection
+          .getSelected()
+          .filter(({ ref }) => annotation.isEditable(ref));
+        if (picked.length > 0) {
+          event.preventDefault();
+          for (const { ref } of picked) {
+            void annotation.delete(ref);
+          }
+        }
+      }
+    },
+    onLeftField: () => {
+      saving?.typing(false);
+    },
+    onPress: () => {
+      hasPressed.current = true;
+    },
+  };
+}
+
+function isField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      // A form's boxes to tick are drawn over the page by the library.
+      target.matches(
+        "input, textarea, select, [role=checkbox], [role=radio], [role=listbox]",
+      ))
+  );
+}
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    target.matches("input:not([type=checkbox], [type=radio]), textarea")
+  );
+}
+
 const LINE_SCROLL = 40;
 /** Further than any document goes, which stops at its end. */
 const TO_THE_END = 1e9;
@@ -681,11 +1124,7 @@ function keyScroll(
   height: number,
 ): null | { behavior?: "smooth"; left?: number; top?: number } {
   const { target } = event;
-  if (
-    event.altKey ||
-    (target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select")))
-  ) {
+  if (event.altKey || isField(target)) {
     return null;
   }
   if (commandKeyHeld(event)) {
@@ -698,6 +1137,10 @@ function keyScroll(
   const screen = height * SCREEN_SCROLL_SHARE;
   switch (event.key) {
     case " ": {
+      // Presses a button the keyboard is on.
+      if (target instanceof HTMLElement && target.matches("button")) {
+        return null;
+      }
       return { behavior: "smooth", top: event.shiftKey ? -screen : screen };
     }
     case "ArrowDown": {

@@ -1,6 +1,6 @@
 # Document viewers
 
-Status: done. Completed. The five document formats landed via PR #87; the data and container formats, the shared grid, and the range-read archive path via PR #88 (`9659bc76e`); the notebook viewer via PR #92. Kept for the engine, format and dependency rationale below, none of which the code states. The follow-ons it names are still open: thumbnails split out into [document-thumbnails.md](document-thumbnails.md), and a custom SQL box, CSV export of a selection, multi-column sort and `.eml` were all deliberately left undone.
+Status: done. Completed. The five document formats landed via PR #87; the data and container formats, the shared grid, and the range-read archive path via PR #88 (`9659bc76e`); the notebook viewer via PR #92. Kept for the engine, format and dependency rationale below, none of which the code states. The follow-ons it names are still open: thumbnails split out into [document-thumbnails.md](document-thumbnails.md), and a custom SQL box, CSV export of a selection, multi-column sort and `.eml` were all deliberately left undone. Editing came later, for spreadsheets ([spreadsheet-editing.md](spreadsheet-editing.md)) and PDFs ([pdf-editing.md](pdf-editing.md)).
 
 Give the artifact panel real viewers for the document formats people open in a task — PDF, DOCX, PPTX, XLSX, CSV, and Jupyter notebooks — replacing the `<iframe>` PDF preview and the "preview unavailable" card. Read-only, no editing.
 
@@ -33,7 +33,7 @@ The deciding factor is what this product has to open. Users bring arbitrary PDFs
 
 What pdf.js buys is a real positioned text layer, so selection, copy, and find are native browser behavior. pdfium rasterizes to canvas, so selection has to be reconstructed above it. `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, and those do cover *rendering* a highlight and performing a clipboard write — but not the interactions a browser gives text for free, which is where the cost of this trade actually landed.
 
-Annotation, form filling, redaction, signature, and export ship as further plugins over the same engine, so PDF editing is closer to enabling a plugin and wiring a save path back into the task folder than to a project. Out of scope here; recorded because it is cheap to reach and the engine choice is what makes it cheap.
+Annotation, form filling, redaction, signature, and export ship as further plugins over the same engine, so PDF editing is closer to enabling a plugin and wiring a save path back into the task folder than to a project. Out of scope here, and built later ([pdf-editing.md](pdf-editing.md)).
 
 ### What a reconstructed selection cannot do
 
@@ -108,7 +108,7 @@ Each engine counts zoom in its own units, and the toolbar's are factors where 1 
 
 `readOnly` and `allowResizeInReadOnly` are both properties of the XLSX *controller*, not of the viewer component, and this is worth stating once because it caught us twice. The component reads its state from whichever controller it is handed and only builds one from its own props when none is supplied, so both props are inert on the component when a controller is passed. `readOnly` there alone leaves cell editing, paste and undo live; `allowResizeInReadOnly` there alone leaves columns stuck at their stored widths, because the controller is what resolves the pair into its own `canResizeReadOnly`.
 
-Fit-width is a mode everywhere, not a one-shot. PDF gets that from pdfium's own `ZoomMode.FitWidth`; DOCX and PPTX get it from `use-fit-width.ts`, which recomputes the level from a `ResizeObserver` on the scroll container. A one-shot is wrong here because both things that change the available width — dragging the artifact panel's splitter and zooming the app — are continuous, so a level computed once is stale before the drag ends. DOCX opens fitted: a Word page is 8.5in of content, which overflows the panel at any usual width, so opening at 100% means opening on a horizontal scrollbar.
+Fit-width is a mode everywhere, not a one-shot. PDF gets that from the library's own `fit-width` zoom; DOCX and PPTX get it from `use-fit-width.ts`, which recomputes the level from a `ResizeObserver` on the scroll container. A one-shot is wrong here because both things that change the available width — dragging the artifact panel's splitter and zooming the app — are continuous, so a level computed once is stale before the drag ends. DOCX opens fitted: a Word page is 8.5in of content, which overflows the panel at any usual width, so opening at 100% means opening on a horizontal scrollbar.
 
 The recompute is coalesced to one per frame and applied only when the level moves by a whole percent. For DOCX every distinct scale is a re-layout of the document through wasm, so passing each sub-percent difference of a drag straight through is most of what makes the drag feel heavy. It is still not free, and a slow drag over a long document is visibly steppy.
 
@@ -250,14 +250,14 @@ Every wasm library exposes `setWasmSource()`, so no bundler aliasing is needed.
 
 | Source | Served as |
 | --- | --- |
-| `@embedpdf/pdfium/dist/pdfium.wasm` | `instrument://vendor/pdfium.wasm` |
+| `@embedpdf/engine-runtime-wasm32/embedpdf.wasm` | `instrument://vendor/embedpdf.wasm` |
 | `@extend-ai/react-docx/dist/docx_wasm_bg.wasm` | `instrument://vendor/docx.wasm` |
 | `@extend-ai/react-pptx/dist/pptx_wasm_bg.wasm` | `instrument://vendor/pptx.wasm` |
 | `@extend-ai/react-xlsx/dist/duke_sheets_wasm_bg.wasm` | `instrument://vendor/xlsx.wasm` |
 
-`@embedpdf/pdfium` is transitive through `@embedpdf/engines`, so under pnpm's isolated layout it only resolves from the engines package.
+`pdfium.wasm` sits beside these for the workspace package, which draws PDF pages for the agent.
 
-`@embedpdf/engines` builds its parser worker from a blob, which is why `worker-src blob:` is in the CSP; the spreadsheet and slide engines put their embedded images on blob URLs, which is why `img-src` needs it too.
+`@embedpdf/engine` builds its worker from a blob, which is why `worker-src blob:` is in the CSP; the spreadsheet and slide engines put their embedded images on blob URLs, which is why `img-src` needs it too.
 
 The copy step runs on `buildStart` of the main build alone, and skips when the destination already holds the current bytes — `buildStart` fires on every watch rebuild and this is ~11MB. The mtime check has to be exact rather than newer: pnpm hard-links from its store, so a reinstall can drop in a same-size asset older than what was copied.
 
@@ -267,7 +267,7 @@ Module workers do still work from `file://`: the `grantFileProtocolExtraPrivileg
 
 `@extend-ai/react-{docx,pptx,xlsx}` each spawn their parser with `new Worker(new URL("./x.js", import.meta.url), { type: "module" })`. Dev pre-bundling rewrites `import.meta.url` to `node_modules/.vite/deps/`, where the sibling worker file does not exist, so the dev server answers with SPA fallback HTML and the worker dies on load with an empty `error` event. The renderer lists all three in `optimizeDeps.exclude`, plus their CommonJS-only imports (`utif`, `regl`, `react-dom/server`) in `optimizeDeps.include` so those still get ESM interop.
 
-`@embedpdf/engines/pdfium-worker-engine` builds its worker from `URL.createObjectURL(new Blob([...]))` instead, which needs `blob:` in `worker-src`.
+`@embedpdf/engine` builds its worker from `URL.createObjectURL(new Blob([...]))` instead, which needs `blob:` in `worker-src`.
 
 ### CSP
 
@@ -281,10 +281,6 @@ The viewers take the renderer from ~5.3k to ~13k modules:
 - Rendering that many chunks with sourcemaps exceeds Node's default heap. The default is derived from the machine's memory, so a dev Mac builds fine while the macOS CI runner caps out around 2GB and dies mid-`transforming` with an allocation failure. The three `electron-vite build` scripts invoke the bin through `node --max-old-space-size=8192` rather than a `NODE_OPTIONS` prefix, which would not survive the Windows release runner. Do not take a green local build as evidence this is unnecessary.
 
 Nothing loaded during renderer startup may statically import a viewer library. Each ships as a single side-effectful entry point, so importing one symbol pulls the whole package: configuring all three wasm sources from `main.tsx` put 5.6MB of library source in the entry chunk. `lib/document-viewers.ts` reaches each library through a dynamic import and owns the `lazy()` handles that pair wasm configuration with the viewer's own import, so no host can mount a viewer that would fall back to the library's default wasm source.
-
-### `@embedpdf`'s preact peer
-
-`@embedpdf/*` declares a `preact: ^10.26.4` peer alongside React, Svelte, and Vue. On the earlier spike, pnpm auto-installed one and picked up `@pierre/trees`' v11 prerelease, which does not satisfy `^10`; the fix was carrying `preact` as a devDependency. `@pierre/trees` was a file-browser dependency and is not in this branch, so the conflict may not reproduce — verify at install time and only add `preact` if it does.
 
 ## Data flow
 

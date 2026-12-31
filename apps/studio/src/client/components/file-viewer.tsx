@@ -680,7 +680,7 @@ const VIEWERS = {
     ),
     scrolls: "self",
   },
-  pdf: { hasToolbar: true, render: renderPdf, scrolls: "self" },
+  pdf: { edits: true, hasToolbar: true, render: renderPdf, scrolls: "self" },
   photoshop: {
     hasToolbar: false,
     render: ({ fallback, file, imageLoadError, onImageError }) => {
@@ -843,12 +843,17 @@ function renderCodeEditor(
   );
 }
 
-function renderPdf({ atPage, fallback, file }: ViewerContext) {
+/** An Illustrator file has a PDF in it to look at, and its artwork beside that, which a save would leave behind. */
+const EDITABLE_PDF = /\.pdf$/i;
+
+function renderPdf({ atPage, editable, fallback, file }: ViewerContext) {
   return (
     <ViewerSurface fallback={fallback} resetKey={file.url}>
       <AskSelection path={file.hostPath}>
         <LazyPdfViewer
+          editable={editable && EDITABLE_PDF.test(file.filename)}
           filename={file.filename}
+          hostPath={file.hostPath}
           url={file.url}
           {...(atPage === undefined ? {} : { atPage })}
         />
@@ -1070,6 +1075,7 @@ export function FileViewer({
       fileType === "csv" ||
       fileType === "excalidraw" ||
       fileType === "markdown" ||
+      (fileType === "pdf" && EDITABLE_PDF.test(filename)) ||
       fileType === "text" ||
       (fileType === "xlsx" && /\.xlsx$/i.test(filename)) ||
       (fileType === "html" && page === undefined));

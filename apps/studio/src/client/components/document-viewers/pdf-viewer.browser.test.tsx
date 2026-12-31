@@ -5,6 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 
 import { FilePreviewFallback } from "../file-preview-fallback";
+import { pdfUrl } from "@/tests/pdf-file";
 import { PdfViewer } from "./pdf-viewer";
 import { ViewerSurface } from "./viewer-surface";
 
@@ -77,23 +78,6 @@ function pdfWithLinksAndContents(): string {
 /** A one-page PDF that opens with the password "garden". */
 const LOCKED_PDF =
   "data:application/pdf;base64,JVBERi0xLjcKJcK1wrYKJSBXcml0dGVuIGJ5IE11UERGIDEuMjguNwoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFIvSW5mbzw8L1Byb2R1Y2VyPEZCNjREMjgwQ0ZGMTc2NDA2NENEQUZERD4+Pj4+CmVuZG9iagoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0NvdW50IDEvS2lkc1s0IDAgUl0+PgplbmRvYmoKCjMgMCBvYmoKPDwvRm9udDw8L2hlbHYgNSAwIFI+Pj4+CmVuZG9iagoKNCAwIG9iago8PC9UeXBlL1BhZ2UvTWVkaWFCb3hbMCAwIDIwMCAyMDBdL1JvdGF0ZSAwL1Jlc291cmNlcyAzIDAgUi9QYXJlbnQgMiAwIFIvQ29udGVudHNbNiAwIFJdPj4KZW5kb2JqCgo1IDAgb2JqCjw8L1R5cGUvRm9udC9TdWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYS9FbmNvZGluZy9XaW5BbnNpRW5jb2Rpbmc+PgplbmRvYmoKCjYgMCBvYmoKPDwvTGVuZ3RoIDU3L0ZpbHRlci9GbGF0ZURlY29kZT4+CnN0cmVhbQrouJO7h9CsH8XsliRmB/HYFkXwhPgCblQl3SvKnRzF/hRrxZsKv19mDYCFBRcftbHSs7ZzmV0rhVAKZW5kc3RyZWFtCmVuZG9iagoKeHJlZgowIDcKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDQyIDAwMDAwIG4gCjAwMDAwMDAxMzIgMDAwMDAgbiAKMDAwMDAwMDE4NCAwMDAwMCBuIAowMDAwMDAwMjI1IDAwMDAwIG4gCjAwMDAwMDAzMzIgMDAwMDAgbiAKMDAwMDAwMDQyMSAwMDAwMCBuIAoKdHJhaWxlcgo8PC9TaXplIDcvUm9vdCAxIDAgUi9JRFs8Qjc1M0I5NzVCMjU1MkU0NUFDOTFGMEE5QkI3MTk1NTg+PDJBRDFCMzQzQzJDMzY5MzIzQkQ2NThBOUM3RThERjREPl0vRW5jcnlwdDw8L0ZpbHRlci9TdGFuZGFyZC9SIDMvViAyL0xlbmd0aCAxMjgvUCAtNC9FbmNyeXB0TWV0YWRhdGEgdHJ1ZS9PPEVEMUI1NUI5RUM4NEFENjUzMDI1MENBNTNDNEYzOURGQzUxRjdDNjlEN0YzQUM3QTk3MDkxQzhGMTAxQTQ2RDM+L1U8NjYxNUIyQ0VEM0JGNUU4RjA2ODM3RTFBQzczN0E4MDAyOEJGNEU1RTRFNzU4QTQxNjQwMDRFNTZGRkZBMDEwOD4+Pj4+CnN0YXJ0eHJlZgo1NDYKJSVFT0YK";
-
-/** The address of a PDF of `objects`, numbered from 1, the first its catalog. */
-function pdfUrl(objects: string[]): string {
-  let body = "%PDF-1.4\n";
-  const offsets = objects.map((object, index) => {
-    const offset = body.length;
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return offset;
-  });
-  const xref = body.length;
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  body += offsets
-    .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
-    .join("");
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return URL.createObjectURL(new Blob([body], { type: "application/pdf" }));
-}
 
 const GAP = 16;
 

@@ -27,12 +27,12 @@ What remains genuinely impossible on pdfium is right-click Copy and Look Up. Chr
 - Right-click Copy and Look Up do not work over a PDF selection, and will not. Cmd/Ctrl+C is the copy path.
 - Removing pdf.js takes 6.2MB out of what was an 18MB `resources/vendor` payload — character maps, color profiles, standard fonts and codec wasm, all of which shipped whether the flag was on or not. The recursive build-time tree walk that copied them goes with it, and the `vendor` protocol host narrows to serving wasm alone.
 - It also retires three overrides that fought pdf.js's defaults, each a maintenance liability across upgrades: `content-box` restored for its subtree against Tailwind's preflight, or find highlights drift up to 2% off their words; `AnnotationMode.ENABLE` instead of `ENABLE_FORMS`, or a viewer with no save path invites people to type into a form and lose it; and link borders suppressed with `!important`, since pdf.js writes the PDF's own border as an inline style.
-- Editing, if it ever comes, is cheaper on pdfium: annotation, form filling, redaction, signature and export are further plugins over the same engine.
+- Editing is cheaper on pdfium: annotation, form filling, redaction, signature and export are further plugins over the same engine.
 - The viewer is recoverable rather than gone. Its commits stay on the pull request that introduced it, viewable after a squash-merge and restorable from the branch ref, so revisiting means reading real code rather than rebuilding from this description.
 
 ## The library's third version
 
-The viewer runs EmbedPDF 3, whose engine is a build of PDFium of the library's own (`@embedpdf/engine-runtime-wasm32`), while the workspace package draws and reads pages for the agent with `@embedpdf/pdfium` 2. Both files ship in `resources/vendor/`, about 3 MB compressed for the newer one. Version 2 has a form plugin too; version 3 was taken for editing because fixes go to it, it runs a form's own scripts in a sandbox (sums, formats and checks), and it saves the changes to a file as a small layer apart from the file.
+The viewer runs EmbedPDF 3, whose engine is a build of PDFium of the library's own (`@embedpdf/engine-runtime-wasm32`), while the workspace package draws and reads pages for the agent with `@embedpdf/pdfium` 2. Both files ship in `resources/vendor/`, about 3 MB compressed for the newer one. Version 2 has a form plugin too; version 3 was taken for editing because fixes go to it, it runs a form's own scripts in a sandbox (sums, formats and checks), and it saves changes by adding them after the file's own bytes. [Filling in and signing a PDF](../plans/pdf-editing.md) is built on it.
 
 ## The option not taken
 

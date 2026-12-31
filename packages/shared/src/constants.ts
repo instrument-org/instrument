@@ -439,6 +439,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   workFolders: "work-folders.json",
   /**
+   * A file as the person edited it and has not saved, one for each path, for
+   * the next time they open it (`electron-main/lib/unsaved-edits.ts`).
+   */
+  unsavedEdits: "unsaved-edits",
+  /**
    * The process keeping this computer awake for a chat, and until when: what
    * a later change or an Undo finds it by. Gone while nothing does.
    */

@@ -12,7 +12,7 @@ Each of these opens in a tab of its own in Instrument. Opened from Files, a file
 - PowerPoint presentation, view: .fodg .fodp .odg .odp .otg .otp .pot .potm .potx .pps .ppsm .ppsx .ppt .pptm .pptx
 - Excel spreadsheet, editor: .xls .xlsb .xlsm .xlsx .xlt .xltm .xltx
 - CSV data, editor: .csv .tsv
-- PDF, view: .ai .pdf
+- PDF, editor: .ai .pdf
 - iWork document, view: .key .numbers .pages
 - Markdown, editor: .markdown .md .mdown .mdx .mkd
 - HTML, page: .htm .html
@@ -46,11 +46,13 @@ Double-clicking a .zip in Files extracts it beside itself; on Windows it opens l
 
 ## Editors
 
-Open as editors: Excel spreadsheet, CSV data, Markdown, Text file, Code, Excalidraw drawing. A file edits only in its own tab; Quick Look, the preview beside a list in Files and a past version of it show it read only. Everything else opens as a view only.
+Open as editors: Excel spreadsheet, CSV data, PDF, Markdown, Text file, Code, Excalidraw drawing. A file edits only in its own tab; Quick Look, the preview beside a list in Files and a past version of it show it read only. Everything else opens as a view only.
 
 HTML opens as the page it draws, and Edit Source edits its text.
 
 Edit Source, in the tab’s ⋯ menu, edits the text under the view of: CSV data, Markdown, HTML, JSON data, Jupyter notebook, Excalidraw drawing, Image (.svg only).
+
+A PDF’s form can be filled in, and Sign puts a drawn or typed signature on it, with no certificate. The other editors save as the person types; changes to a PDF are written to the file only when they press Save or its shortcut, so until then the file on disk is without them. Its text and pictures can’t be edited there.
 
 ## Read only
 
@@ -64,6 +66,8 @@ An editor opens read only, with a note saying why, when:
 - Code, Text file or HTML with a line over 500,000 characters: “This file’s lines are too long to edit.”
 - Code, Text file or HTML with bytes that aren’t text: “This file has data that isn’t text, so it can’t be edited.”
 - Markdown, Code, Text file, HTML or CSV data in a text encoding Instrument can only read: “Instrument can’t save files in this text format.”
+
+A PDF in .ai, and one whose author doesn’t allow changes, opens read only with no note.
 
 ## Open With
 

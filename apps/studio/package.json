@@ -125,6 +125,7 @@
     "@embedpdf/engine-runtime-wasm32": "^3.10.0",
     "@embedpdf/pdfium": "catalog:",
     "@embedpdf/react": "^3.10.0",
+    "@embedpdf/web": "^3.10.0",
     "@excalidraw/excalidraw": "0.18.1",
     "@extend-ai/react-docx": "0.15.5",
     "@extend-ai/react-pptx": "0.7.0",

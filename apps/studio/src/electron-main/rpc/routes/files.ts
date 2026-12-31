@@ -103,6 +103,11 @@ import {
   rememberReplaced,
   whereFileMoved,
 } from "@/electron-main/lib/open-file-moves";
+import {
+  readUnsavedEdits,
+  removeUnsavedEdits,
+  writeUnsavedEdits,
+} from "@/electron-main/lib/unsaved-edits";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -1439,6 +1444,43 @@ const writeBytes = base
     }
   });
 
+/** What the person did to a file and has not saved, to open it with (`unsaved-edits.ts`). */
+const unsavedEdits = base
+  .errors({ FORBIDDEN: { message: "This file is protected" } })
+  .input(z.object({ path: HostPathSchema, version: z.string() }))
+  .output(
+    z.object({ baseVersion: z.string(), data: z.instanceof(Blob) }).nullable(),
+  )
+  .handler(async ({ errors, input }) => {
+    if (await isClosed(input.path, await followAliases(input.path))) {
+      throw errors.FORBIDDEN();
+    }
+    const kept = await readUnsavedEdits(input);
+    return kept && { ...kept, data: new Blob([kept.data]) };
+  });
+
+/** Keeps a file as the person has edited it, until they save or discard it. */
+const keepUnsavedEdits = base
+  .input(
+    z.object({
+      baseVersion: z.string(),
+      data: z.instanceof(Blob),
+      path: HostPathSchema,
+    }),
+  )
+  .handler(async ({ input }) => {
+    await writeUnsavedEdits({
+      ...input,
+      data: new Uint8Array(await input.data.arrayBuffer()),
+    });
+  });
+
+const dropUnsavedEdits = base
+  .input(z.object({ path: HostPathSchema }))
+  .handler(async ({ input }) => {
+    await removeUnsavedEdits(input.path);
+  });
+
 /**
  * A text file's contents and version, for an editor that will write it back.
  * A file in an encoding the app only reads (`decodeFileText`) comes back with
@@ -2104,7 +2146,10 @@ export const files = {
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
   bytesVersion,
+  dropUnsavedEdits,
+  keepUnsavedEdits,
   movedTo,
+  unsavedEdits,
   write,
   writeBytes,
 };

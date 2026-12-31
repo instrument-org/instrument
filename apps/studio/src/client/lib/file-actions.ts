@@ -9,6 +9,7 @@ import { rpcClient } from "../rpc/client";
 import { KEPT_COPY, versionOfComputerFileUrl } from "./computer-file-url";
 import { downloadBlob } from "./download-blob";
 import { flushFileWrites } from "./file-flush";
+import { unsavedCopyOf } from "./unsaved-copies";
 
 /**
  * Copies a file as itself, as the file manager's Copy does, for a chat app,
@@ -90,7 +91,8 @@ export function hasTextToCopy(file: ViewerFile) {
 
 export async function downloadFile(file: ViewerFile) {
   try {
-    const response = await fetch(file.url);
+    const edited = await unsavedCopyOf(file.hostPath);
+    const response = edited ? new Response(edited) : await fetch(file.url);
     if (!response.ok) {
       throw new Error(`Failed to fetch file: ${response.statusText}`);
     }

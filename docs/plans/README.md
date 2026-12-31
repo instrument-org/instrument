@@ -131,6 +131,7 @@ Each entry is the plan's title and the opening of its status.
 - [Threads, topics, and activity in the orchestrator conversation](orchestrator-threads.md): Landed, then overtaken.
 - [Oxlint / oxfmt migration](oxlint-oxfmt-migration.md): Completed.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
+- [Filling in and signing a PDF in its tab](pdf-editing.md): done
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
 - [A page's popup is a tab of its group](popups-as-tabs.md): Popups open as tabs of their group (cfe11ee33d), and so do an extension's windows (9ea8dbea05).
 - [How the agent presents files, data, and artifacts](presentation-syntax.md): The files fence, its file and folder cards and the prompt are built.

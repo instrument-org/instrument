@@ -48,7 +48,10 @@ export function useHeldView(
       return;
     }
     const place = root.getBoundingClientRect();
-    const taken = [...leftViews].find((left) => isSamePlace(left.place, place));
+    // A hot reload runs this again in the same viewer, whose own view is left.
+    const taken = [...leftViews].find(
+      (left) => left.root !== root && isSamePlace(left.place, place),
+    );
     if (taken) {
       leftViews.delete(taken);
     }

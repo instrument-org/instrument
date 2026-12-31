@@ -1301,6 +1301,59 @@ describe("a web app's row while the chat waits on it", () => {
     expect(openPage).not.toHaveBeenCalled();
   });
 
+  it("leaves the tab with the row whose Sign in was pressed, where two are on one site", async () => {
+    const web = (slug: string, name: string) => ({
+      connection: { status: "needs-sign-in", updatedAt: 1 },
+      endpoint: `https://${slug}.harbor-office.example`,
+      keys: [],
+      name,
+      signIn: `https://${slug}.harbor-office.example/login`,
+      slug,
+      status: "needs-sign-in",
+      type: "web",
+    });
+    const both = [web("files", "Files"), web("dates", "Dates")];
+    agentTabUrl = "https://accounts.harbor-office.example/";
+    mocks.apps.mockResolvedValue({ apps: both });
+    mocks.signIn.mockResolvedValue({
+      ...outlookAsk(true),
+      apps: both.map(({ name, slug }) => ({ name, slug, standing: "waiting" })),
+    });
+    const { store } = renderCard("chat-1", {
+      apps: both.map(({ name, signIn, slug }) => ({
+        kind: "web",
+        name,
+        slug,
+        state: "asked",
+        url: signIn,
+      })),
+    });
+    const markedFor = () =>
+      store
+        .get(windowTabsAtom)
+        .tabs.flatMap((tab) => (tab.signIn ? [tab.signIn.slug] : []));
+    await waitFor(() => {
+      expect(markedFor()).toHaveLength(1);
+    });
+    let changes = 0;
+    store.sub(windowTabsAtom, () => {
+      changes += 1;
+      // Two rows taking the tab from each other never settle by themselves.
+      if (changes > 20) {
+        throw new Error("The rows keep taking the tab from each other");
+      }
+    });
+
+    // The first row, then the other, whose Sign in is the one left.
+    for (const slug of ["files", "dates"]) {
+      const [signIn] = screen.getAllByRole("button", { name: /^Sign in/ });
+      fireEvent.click(signIn!);
+      await settled();
+      expect(markedFor()).toEqual([slug]);
+    }
+    expect(changes).toBeLessThan(5);
+  });
+
   it("leaves the tab alone once the chat no longer waits on the card", async () => {
     agentTabUrl = "https://outlook.office.com/mail/";
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));

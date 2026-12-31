@@ -987,7 +987,7 @@ function AdoptTabOnSite({
   name: string;
   slug: string;
 }) {
-  const { hasPage, opened, tabOnSite } = useSiteSignIn({
+  const { hasPage, opened, tabToAdopt } = useSiteSignIn({
     askedIn,
     name,
     slug,
@@ -996,10 +996,10 @@ function AdoptTabOnSite({
     opened(tab, { adopted: true });
   });
   useEffect(() => {
-    if (!hasPage && tabOnSite !== undefined) {
-      adopt(tabOnSite);
+    if (!hasPage && tabToAdopt !== undefined) {
+      adopt(tabToAdopt);
     }
-  }, [hasPage, tabOnSite]);
+  }, [hasPage, tabToAdopt]);
   return null;
 }
 

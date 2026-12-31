@@ -213,8 +213,12 @@ export function useSiteSignIn({
       opened(appWindow?.openPage(signInPage), { loadsSignIn: true });
     },
     opened,
-    /** The tab of the group on screen already on the site, newest first (`tabOnSite`). */
-    tabOnSite: onSite?.id,
+    /**
+     * The tab a row may take unpressed: the group on screen's newest already
+     * on the site (`tabOnSite`), unless another app's sign-in is in it, as
+     * where two rows of a card are on one site.
+     */
+    tabToAdopt: onSite?.signIn === undefined ? onSite?.id : undefined,
   };
 }
 

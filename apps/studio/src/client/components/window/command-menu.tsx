@@ -171,12 +171,8 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SunIcon } from "@phosphor-icons/react/Sun";
 import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
-import {
-  keepPreviousData,
-  skipToken,
-  useMutation,
-  useQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useChatsSaidIn } from "./use-chats-said-in";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type AccountFace,
@@ -270,8 +266,6 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
   return within;
 }
 
-/** Fewer typed letters than this are said in nearly every chat. */
-const FEWEST_LETTERS_FOR_MESSAGES = 3;
 /** The chats asked for by what was said in them: more than are listed, since some already are by name. */
 const MESSAGES_ASKED = 20;
 
@@ -1041,17 +1035,22 @@ export function useCommandMenuRows({
   const pages = [...bookmarkPages, ...recentPages];
 
   const isSearch = words !== "" && !isBang;
-  const { data: saidIn = [] } = useQuery(
-    rpcClient.workspace.chats.findMessages.queryOptions({
-      input:
-        active &&
-        isSearch &&
-        typedWords.join("").length >= FEWEST_LETTERS_FOR_MESSAGES
-          ? { limit: MESSAGES_ASKED, words: words.slice(0, 200) }
-          : skipToken,
-      placeholderData: keepPreviousData,
-    }),
+  // The archived chats are looked through apart, and only once no other chat
+  // has the words, so none takes a place from the ones listed.
+  const archivedIds = new Set(
+    sources.archivedChats.map(({ value }) => value.id),
   );
+  const saidIn = useChatsSaidIn({
+    chatIds: chats.flatMap(({ id }) => (archivedIds.has(id) ? [] : [id])),
+    enabled: active && isSearch,
+    limit: MESSAGES_ASKED,
+    words,
+  });
+  const archivedSaidIn = useChatsSaidIn({
+    chatIds: [...archivedIds],
+    enabled: active && isSearch && !saidIn?.length,
+    words,
+  });
   const typedPath = isSearch ? typedPathHere(words) : undefined;
   const typedFile = typedPath && typedFileName(typedPath);
   const address = isSearch && !typedPath ? typedAddress(words) : undefined;
@@ -1499,7 +1498,12 @@ export function useCommandMenuRows({
   // The archived chats the words find are only counted, as the chat list
   // counts what its filter keeps out, and its search lists them.
   const archivedCount = isSearch
-    ? findNamed(sources.archivedChats, folded).length
+    ? new Set([
+        ...findNamed(sources.archivedChats, folded).map(
+          ({ entry }) => entry.value.id,
+        ),
+        ...(archivedSaidIn ?? []).map(({ chatId }) => chatId),
+      ]).size
     : 0;
   const archivedItem: Item = {
     icon: <ArchiveIcon />,
@@ -1522,19 +1526,16 @@ export function useCommandMenuRows({
         ? rememberedPicks(picks.log, words, sources.now)
         : [],
     }).map((found) => found.entry);
-  // The chats the words were said in, but the ones a row lists already and
-  // the archived ones, which are only counted.
+  // The chats the words were said in, but the ones a row lists already.
   const listedIds = new Set(bestNamed(BEST_SHOWN).map((entry) => entry.id));
   for (const row of sources.groupRows) {
     if (row.chat !== undefined && listedIds.has(`group:${row.entry.group}`)) {
       listedIds.add(`chat:${row.chat}`);
     }
   }
-  const unlistedSaidIn = (isSearch ? saidIn : []).flatMap((said) => {
+  const unlistedSaidIn = (saidIn ?? []).flatMap((said) => {
     const chat = chats.find((each) => each.id === said.chatId);
-    return chat === undefined ||
-      listedIds.has(`chat:${said.chatId}`) ||
-      (chat.archived && !bookmarkedChats.has(said.chatId))
+    return chat === undefined || listedIds.has(`chat:${said.chatId}`)
       ? []
       : [{ ...said, chat }];
   });

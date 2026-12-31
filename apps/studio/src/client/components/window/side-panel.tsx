@@ -199,6 +199,7 @@ import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
 import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
+import { useChatsSaidIn } from "./use-chats-said-in";
 import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
 import {
   notePanelPickAcross,
@@ -1967,8 +1968,22 @@ export function AllChats({
       setSearchAsked(false);
     }
   }, [isSearchAsked, setSearchAsked]);
+  // Archived also finds a chat by what was said in it, since the command menu
+  // counts those and opens it on the same words.
+  const archivedSaidIn = useChatsSaidIn({
+    chatIds: chats.flatMap(({ archived, id }) => (archived ? [id] : [])),
+    enabled: filters.place === "archived",
+    words: filters.search,
+  });
+  const saidInIds = new Set(archivedSaidIn?.map(({ chatId }) => chatId));
   const matched = byLastUserMessage(
-    chats.filter((chat) => matchesFilters(chat, filters, projectNames)),
+    chats.filter((chat) =>
+      matchesFilters(
+        chat,
+        saidInIds.has(chat.id) ? { ...filters, search: "" } : filters,
+        projectNames,
+      ),
+    ),
   );
   const outside = outsideFilters(chats, filters, projectNames);
   // The matches outside the filters, once asked for, show under the list

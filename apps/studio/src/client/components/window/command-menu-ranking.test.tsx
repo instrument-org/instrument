@@ -27,7 +27,12 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      query: (route) => answers.get(route),
+      query: (route, input) => {
+        const answer = answers.get(route);
+        return typeof answer === "function"
+          ? (answer(input) as unknown)
+          : answer;
+      },
     },
   ),
 }));
@@ -403,6 +408,45 @@ describe("archived chats alone", () => {
 
     await screen.findByRole("button", { name: "1 archived chat" });
     expect(listed()[0]).toBe("1 archived chat");
+  });
+});
+
+describe("words said in an archived chat", () => {
+  const saidIn = (...order: Chat[]) => {
+    // As the index answers: the phrase, in whichever chats asked about have
+    // it, ends the search before words said apart.
+    answers.set(
+      "workspace.chats.findMessages",
+      ({ chatIds }: { chatIds?: string[] }) =>
+        order
+          .filter(({ id }) => chatIds?.includes(id) ?? true)
+          .slice(0, 1)
+          .map(({ id }) => ({
+            at: NOW,
+            chatId: id,
+            excerpt: [{ isMatch: true, text: "quarterly budget" }],
+          })),
+    );
+  };
+
+  it("count it where no other chat has them", async () => {
+    const archived = { ...FARMERS, archived: true };
+    shell.chats = [REVIEW, archived];
+    saidIn(archived);
+    renderWithProviders(<MenuRows words="quarterly budget" />);
+
+    await screen.findByRole("button", { name: "1 archived chat" });
+    expect(listed()[0]).toBe("1 archived chat");
+  });
+
+  it("never hide a chat that is not archived", async () => {
+    const archived = { ...FARMERS, archived: true };
+    shell.chats = [REVIEW, archived];
+    saidIn(archived, REVIEW);
+    renderWithProviders(<MenuRows words="quarterly budget" />);
+
+    await screen.findByRole("button", { name: REVIEW.title });
+    expect(listed()[0]).toBe(REVIEW.title);
   });
 });
 

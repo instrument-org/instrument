@@ -426,13 +426,16 @@ const chatByIdRoute = base
   });
 
 /**
- * The chats the words were said in, newest first, each with the words around
- * the newest message that says them (`findMessages`).
+ * The chats among `chatIds` the words were said in, newest first, each with
+ * the words around the newest message that says them (`findMessages`). A chat
+ * left out of `chatIds` takes no place from those in it.
  */
 const findMessagesRoute = base
   .input(
     z.object({
-      limit: z.number().int().positive().max(50),
+      chatIds: ChatIdSchema.array(),
+      /** Every chat found, where none is given. */
+      limit: z.number().int().positive().max(50).optional(),
       words: z.string().max(200),
     }),
   )
@@ -445,12 +448,13 @@ const findMessagesRoute = base
       }),
     ),
   )
-  .handler(({ input }) =>
-    findMessages(input.words, {
-      chatIds: new Set(listChatIds()),
-      limit: input.limit,
-    }),
-  );
+  .handler(({ input }) => {
+    const known = new Set(listChatIds());
+    return findMessages(input.words, {
+      chatIds: new Set(input.chatIds.filter((id) => known.has(id))),
+      limit: input.limit ?? Infinity,
+    });
+  });
 
 /**
  * The chats, oldest first: every row, then the rows each change moved and

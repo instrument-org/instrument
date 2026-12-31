@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
+import { showChatsInPanel } from "./chats-ask";
 import { runWindowCommand } from "./use-window-commands";
 
 const COUNT = 300;
@@ -62,6 +63,28 @@ it("draws only the rows of All chats on screen in a workspace of hundreds", asyn
   expect(scroller).toBeTruthy();
   scroller?.scrollTo({ top: scroller.scrollHeight });
   await expect.poll(() => drawnTitles().includes("Chat number 0")).toBe(true);
+});
+
+it("lists in Archived a chat the words were only said in, as the command menu counts it", async () => {
+  await renderAppWindow();
+  const archived = { ...chatAt(0), archived: true };
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+    archived,
+    { ...chatAt(1), archived: true },
+  ]);
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.chats.findMessages.queryKey({
+      input: {
+        chatIds: [archived.id, chatAt(1).id],
+        words: "quarterly budget",
+      },
+    }),
+    [{ at: START, chatId: archived.id, excerpt: [] }],
+  );
+  showChatsInPanel({ place: "archived", search: "quarterly budget" });
+  await expect
+    .poll(() => new Set(drawnTitles()))
+    .toEqual(new Set(["Chat number 0"]));
 });
 
 it("says it is waiting for the cloud service under Chats and Bookmarks while they may still arrive", async () => {

@@ -26,6 +26,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { fetchPinned } from "./shared-copies.ts";
+
 const RESOURCES_UUTILS_DIR = path.resolve(
   import.meta.dirname,
   "../resources/uutils",
@@ -114,16 +116,6 @@ const ARCHIVES: Record<
   },
 };
 
-async function fetchBuffer(url: string): Promise<Buffer> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  return Buffer.from(await response.arrayBuffer());
-}
-
 /**
  * Extract an archive into `extractDir`. On Windows the `tar` on PATH is often
  * Git's GNU tar, which cannot read a zip and parses `D:\...` as a remote host,
@@ -177,14 +169,7 @@ async function vendor(
   platform: NodePlatform,
 ) {
   const url = `https://github.com/instrument-org/uutils-build/releases/download/${RELEASE}/${asset}`;
-  console.log(`Downloading ${asset}...`);
-  const bytes = await fetchBuffer(url);
-  const actual = sha256(bytes);
-  if (actual !== expected) {
-    throw new Error(
-      `Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`,
-    );
-  }
+  const bytes = await fetchPinned(url, expected);
   const extractDir = mkdtempSync(path.join(tmpdir(), "uutils-download-"));
   try {
     writeFileSync(path.join(extractDir, asset), bytes);

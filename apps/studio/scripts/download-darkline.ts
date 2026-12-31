@@ -7,7 +7,6 @@
 // apps/studio/package.json `darkline:download`).
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -25,30 +24,12 @@ import {
   darklineProgram,
   darklineTarget,
 } from "../electron-builder/darkline-release.ts";
+import { fetchPinned } from "./shared-copies.ts";
 
 const RESOURCES_DARKLINE_DIR = path.resolve(
   import.meta.dirname,
   "../resources/darkline",
 );
-
-async function fetchVerified(asset: string, expected: string) {
-  const url = `https://github.com/anomalyco/darkline/releases/download/v${DARKLINE_VERSION}/${asset}`;
-  console.log(`Downloading ${asset}...`);
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== expected) {
-    throw new Error(
-      `Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`,
-    );
-  }
-  return bytes;
-}
 
 async function main() {
   // Honor electron-builder's ARCH convention so a cross-arch package build
@@ -70,7 +51,10 @@ async function main() {
     return;
   }
 
-  const bytes = await fetchVerified(asset, sha256);
+  const bytes = await fetchPinned(
+    `https://github.com/anomalyco/darkline/releases/download/v${DARKLINE_VERSION}/${asset}`,
+    sha256,
+  );
   rmSync(RESOURCES_DARKLINE_DIR, { force: true, recursive: true });
   mkdirSync(RESOURCES_DARKLINE_DIR, { recursive: true });
   if (asset.endsWith(".tar.gz")) {

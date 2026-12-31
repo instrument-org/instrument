@@ -6,7 +6,6 @@
 // (see apps/studio/package.json `uv:download`).
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -20,6 +19,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { fetchPinned } from "./shared-copies.ts";
 
 // Bump deliberately, together with every checksum in TARGETS: they are kept here
 // because the ones beside the archives can be replaced along with them. For a new
@@ -110,16 +111,6 @@ function extractArchive({
   execFileSync("tar", ["-xf", asset], { cwd: extractDir, stdio: "inherit" });
 }
 
-async function fetchBuffer(url: string): Promise<Buffer> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  return Buffer.from(await response.arrayBuffer());
-}
-
 // uv tarballs nest the binary under `uv-<target>/`; the Windows zip keeps it at
 // the root. Search both layouts.
 function findUvBinary(extractDir: string, binaryName: string): string {
@@ -158,15 +149,7 @@ async function main() {
   const asset = `uv-${target}.${ext}`;
   const baseUrl = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}`;
 
-  console.log(`Downloading ${asset} (uv ${UV_VERSION})...`);
-  const archive = await fetchBuffer(`${baseUrl}/${asset}`);
-
-  const actual = sha256(archive);
-  if (actual !== checksum) {
-    throw new Error(
-      `Checksum mismatch for ${asset}: expected ${checksum}, got ${actual}`,
-    );
-  }
+  const archive = await fetchPinned(`${baseUrl}/${asset}`, checksum);
 
   const extractDir = mkdtempSync(path.join(tmpdir(), "uv-download-"));
   try {
@@ -206,10 +189,6 @@ function resolvePlatform(): NodePlatform {
     return platform;
   }
   throw new Error(`Unsupported platform for uv: ${platform}`);
-}
-
-function sha256(buffer: Buffer): string {
-  return createHash("sha256").update(buffer).digest("hex");
 }
 
 await main();

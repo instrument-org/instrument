@@ -12,7 +12,6 @@
 // apps/studio/package.json `ffmpeg:download`).
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -28,21 +27,12 @@ import {
   ffmpegTarget,
   ffmpegTreeSha256,
 } from "../electron-builder/ffmpeg-release.ts";
+import { fetchPinned } from "./shared-copies.ts";
 
 const RESOURCES_FFMPEG_DIR = path.resolve(
   import.meta.dirname,
   "../resources/ffmpeg",
 );
-
-async function fetchBuffer(url: string): Promise<Buffer> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  return Buffer.from(await response.arrayBuffer());
-}
 
 /**
  * Extract an archive into `dir`. On Windows the `tar` on PATH is often Git's
@@ -64,10 +54,6 @@ function extractArchive(archivePath: string, dir: string) {
     return;
   }
   execFileSync("tar", ["-xf", archivePath, "-C", dir], { stdio: "inherit" });
-}
-
-function sha256(buffer: Buffer): string {
-  return createHash("sha256").update(buffer).digest("hex");
 }
 
 // Honor electron-builder's ARCH convention so a cross-arch package build
@@ -97,14 +83,7 @@ async function main() {
 
   const asset = `ffmpeg-${target}${exe ? ".zip" : ".tar.gz"}`;
   const url = `https://github.com/instrument-org/ffmpeg-build/releases/download/${FFMPEG_RELEASE}/${asset}`;
-  console.log(`Downloading ${asset}...`);
-  const bytes = await fetchBuffer(url);
-  const actual = sha256(bytes);
-  if (actual !== pinned.archive) {
-    throw new Error(
-      `Checksum mismatch for ${asset}: expected ${pinned.archive}, got ${actual}`,
-    );
-  }
+  const bytes = await fetchPinned(url, pinned.archive);
 
   rmSync(RESOURCES_FFMPEG_DIR, { force: true, recursive: true });
   mkdirSync(RESOURCES_FFMPEG_DIR, { recursive: true });

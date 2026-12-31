@@ -16,7 +16,6 @@
 // apps/studio/package.json `7zip:download`).
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -31,6 +30,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { fetchPinned } from "./shared-copies.ts";
 
 const RESOURCES_7ZIP_DIR = path.resolve(
   import.meta.dirname,
@@ -94,34 +95,13 @@ const SEVEN_ZR = {
 
 const DOCS = ["License.txt", "readme.txt"];
 
-async function fetchVerified({
-  asset,
-  sha256: expected,
-}: {
-  asset: string;
-  sha256: string;
-}): Promise<Buffer> {
-  const url = `${RELEASE_URL}/${asset}`;
-  console.log(`Downloading ${asset}...`);
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Failed to download ${url}: ${response.status} ${response.statusText}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const actual = createHash("sha256").update(bytes).digest("hex");
-  if (actual !== expected) {
-    throw new Error(
-      `Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`,
-    );
-  }
-  return bytes;
+function fetchAsset({ asset, sha256 }: { asset: string; sha256: string }) {
+  return fetchPinned(`${RELEASE_URL}/${asset}`, sha256);
 }
 
 /** Writes `asset` into `dir` and unpacks it there with `tar`, which reads xz. */
 async function untar(archive: { asset: string; sha256: string }, dir: string) {
-  writeFileSync(path.join(dir, archive.asset), await fetchVerified(archive));
+  writeFileSync(path.join(dir, archive.asset), await fetchAsset(archive));
   execFileSync("tar", ["-xf", archive.asset], { cwd: dir, stdio: "inherit" });
 }
 
@@ -129,7 +109,7 @@ async function untar(archive: { asset: string; sha256: string }, dir: string) {
 async function hostSevenZip(dir: string): Promise<string> {
   if (process.platform === "win32") {
     const file = path.join(dir, SEVEN_ZR.asset);
-    writeFileSync(file, await fetchVerified(SEVEN_ZR));
+    writeFileSync(file, await fetchAsset(SEVEN_ZR));
     return file;
   }
   const host = `${process.platform}-${process.arch}`;
@@ -151,7 +131,7 @@ async function vendor(target: Target) {
         mkdtempSync(path.join(extractDir, "host-")),
       );
       const installer = path.join(extractDir, archive.asset);
-      writeFileSync(installer, await fetchVerified(archive));
+      writeFileSync(installer, await fetchAsset(archive));
       execFileSync(
         unpacker,
         [

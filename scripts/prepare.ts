@@ -15,7 +15,7 @@
 //    cannot be fooled by state files left from another branch.
 // 4. The app directory, assembled from its folders: install assembles it
 //    only when it installs something.
-// 5. The Mac bridge, when it is missing or older than its sources.
+// 5. The Mac bridge, when it is missing or built from other sources.
 //
 //   node scripts/prepare.ts
 

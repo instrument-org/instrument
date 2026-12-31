@@ -33,9 +33,10 @@
 // The products are left alone when nothing they are built from has changed:
 // the sources, this script, the architectures, the Node-API headers and the
 // compilers. A universal build takes minutes on a CI Mac, and release legs
-// restore the products from a cache.
+// restore the products from a cache. A checkout's `--host-arch` build is shared
+// with the Mac's other checkouts (shared-copies.ts).
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, type StdioOptions } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -51,11 +52,14 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { keepSharedCopy, sharedCopy } from "./shared-copies.ts";
+
 const helperDir = path.resolve(import.meta.dirname, "../native/mac-helper");
 // Where both land, whatever folder this Swift puts its products in (it has
 // varied by Xcode: .build/out, .build/apple), so packaging and the app look
 // in one place.
 const outDir = path.join(helperDir, ".build/bridge");
+const fingerprintFile = path.join(outDir, "fingerprint");
 
 /** What build() writes to outDir. */
 const PRODUCTS = [
@@ -66,31 +70,112 @@ const PRODUCTS = [
   "instrument-keychain-check",
 ];
 
+/** Holds a hash of the products beside them, in a shared copy. */
+const HASH_FILE = "products.sha256";
+
+/**
+ * Everything the compilers print goes to stdout, warnings included, which
+ * mac-bridge.ts shows only when the build fails.
+ */
+const COMPILER_STDIO = [
+  "ignore",
+  process.stdout.fd,
+  process.stdout.fd,
+] satisfies StdioOptions;
+
 const target = process.env.TARGET_PLATFORM ?? process.platform;
 if (target !== "darwin" || process.platform !== "darwin") {
   console.log(
     `build-mac-helper: skipped, the bridge is macOS only (${target}).`,
   );
 } else {
-  const archs = process.argv.includes("--host-arch")
+  const hostArch = process.argv.includes("--host-arch");
+  const universal = ["arm64", "x86_64"];
+  const archs = hostArch
     ? [process.arch === "x64" ? "x86_64" : process.arch]
-    : ["arm64", "x86_64"];
+    : universal;
   const headersPackage = createRequire(import.meta.url).resolve(
     "node-api-headers/package.json",
   );
-  const fingerprintFile = path.join(outDir, "fingerprint");
   const fingerprint = fingerprintOf(archs, headersPackage);
+  // A package build's universal products run on this Mac too.
   if (
-    PRODUCTS.every((name) => existsSync(path.join(outDir, name))) &&
-    existsSync(fingerprintFile) &&
-    readFileSync(fingerprintFile, "utf8") === fingerprint
+    isBuilt(fingerprint) ||
+    (hostArch && isBuilt(fingerprintOf(universal, headersPackage)))
   ) {
     console.log("build-mac-helper: up to date, skipped.");
   } else {
     rmSync(fingerprintFile, { force: true });
-    build(archs, headersPackage);
+    const name = `mac-bridge/${fingerprint}`;
+    const copy = hostArch ? sharedCopy(name) : undefined;
+    if (!copy || !takeProducts(copy)) {
+      console.error("build-mac-helper: building the Mac bridge");
+      build(archs, headersPackage);
+      // Sources edited during the build may be in the products.
+      if (hostArch && fingerprintOf(archs, headersPackage) === fingerprint) {
+        keepSharedCopy(name, (to) => {
+          copyProducts(outDir, to);
+          writeFileSync(path.join(to, HASH_FILE), hashOfProducts(outDir));
+          // One that could not be taken, which the new one cannot replace.
+          if (copy) {
+            rmSync(copy, { force: true, recursive: true });
+          }
+        });
+      }
+    }
     writeFileSync(fingerprintFile, fingerprint);
   }
+}
+
+function hasProducts(dir: string) {
+  return PRODUCTS.every((name) => existsSync(path.join(dir, name)));
+}
+
+/** Whether outDir holds every product, built from what this fingerprint is of. */
+function isBuilt(fingerprint: string) {
+  return (
+    hasProducts(outDir) &&
+    existsSync(fingerprintFile) &&
+    readFileSync(fingerprintFile, "utf8") === fingerprint
+  );
+}
+
+function copyProducts(from: string, to: string) {
+  // Unlinked rather than written over: macOS kills a program whose signed file
+  // changed under it.
+  rmSync(to, { force: true, recursive: true });
+  mkdirSync(to, { recursive: true });
+  for (const name of PRODUCTS) {
+    copyFileSync(path.join(from, name), path.join(to, name));
+  }
+}
+
+/**
+ * Copies a shared copy's products to outDir, and says whether they are whole:
+ * macOS may clear part of a cache directory, and a crash can cut a file short.
+ */
+function takeProducts(copy: string) {
+  try {
+    copyProducts(copy, outDir);
+    if (
+      hashOfProducts(outDir) ===
+      readFileSync(path.join(copy, HASH_FILE), "utf8")
+    ) {
+      return true;
+    }
+  } catch {
+    // Not all there, or not readable.
+  }
+  rmSync(outDir, { force: true, recursive: true });
+  return false;
+}
+
+function hashOfProducts(dir: string) {
+  const hash = createHash("sha256");
+  for (const name of PRODUCTS) {
+    hash.update(readFileSync(path.join(dir, name)));
+  }
+  return hash.digest("hex");
 }
 
 /** A hash of everything the products are built from. */
@@ -130,7 +215,7 @@ function build(archs: string[], headersPackage: string) {
     // working with the Command Line Tools alone.
     ...(archs.length > 1 ? archs.flatMap((arch) => ["--arch", arch]) : []),
   ];
-  execFileSync("swift", swiftArgs, { stdio: "inherit" });
+  execFileSync("swift", swiftArgs, { stdio: COMPILER_STDIO });
   const binPath = execFileSync("swift", [...swiftArgs, "--show-bin-path"], {
     encoding: "utf8",
   }).trim();
@@ -167,7 +252,7 @@ function build(archs: string[], headersPackage: string) {
       "-o",
       path.join(outDir, "instrument-mac.node"),
     ],
-    { stdio: "inherit" },
+    { stdio: COMPILER_STDIO },
   );
   // The Seatbelt launcher every native command starts through
   // (native-sandbox/seatbelt.ts in the workspace package).
@@ -183,7 +268,7 @@ function build(archs: string[], headersPackage: string) {
       "-o",
       path.join(outDir, "instrument-seatbelt"),
     ],
-    { stdio: "inherit" },
+    { stdio: COMPILER_STDIO },
   );
   // The launcher of the records copier
   // (local-records/copier-main.ts in the workspace package).
@@ -201,7 +286,7 @@ function build(archs: string[], headersPackage: string) {
       "-o",
       path.join(outDir, "instrument-records-copier"),
     ],
-    { stdio: "inherit" },
+    { stdio: COMPILER_STDIO },
   );
   // swiftc builds one architecture at a time with the Command Line Tools
   // alone; lipo joins them. The legacy keychain calls it makes (SecAccess has
@@ -220,7 +305,7 @@ function build(archs: string[], headersPackage: string) {
         "-o",
         slice,
       ],
-      { stdio: "inherit" },
+      { stdio: COMPILER_STDIO },
     );
     return slice;
   });
@@ -232,7 +317,7 @@ function build(archs: string[], headersPackage: string) {
       "-output",
       path.join(outDir, "instrument-keychain-check"),
     ],
-    { stdio: "inherit" },
+    { stdio: COMPILER_STDIO },
   );
   rmSync(checkParts, { force: true, recursive: true });
 }

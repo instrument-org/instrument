@@ -5,7 +5,8 @@
 // Unpacking the release zip writes about 300 MB of new files into every
 // checkout, and agents working in worktrees make new checkouts daily. An APFS
 // clone shares the copy's blocks, so a checkout after the first costs next to
-// nothing. Whichever checkout installs a version first leaves the copy behind.
+// nothing. A checkout on another volume gets a full copy, which `cp -c` makes
+// there. Whichever checkout installs a version first leaves the copy behind.
 //
 //   node scripts/install-electron.ts
 //
@@ -108,7 +109,7 @@ if (!holdsBuild(electronDir)) {
       cloneBuild(copyDir, electronDir);
       cloned = holdsBuild(electronDir);
     } catch {
-      // A volume that cannot clone, such as a checkout on another disk.
+      // Another install dropped the copy, or the disk is full: unpack instead.
     }
   }
   if (!cloned) {

@@ -28,6 +28,9 @@ export function opensTurn(message: {
           part.data.files.length > 0 || (part.data.folders?.length ?? 0) > 0
         );
       }
+      case "data-viewContext": {
+        return (part.data.attached?.length ?? 0) > 0;
+      }
       case "data-actions":
       case "data-adminAskOpen":
       case "data-appEvent":
@@ -92,7 +95,6 @@ export function opensTurn(message: {
       case "data-turnEndLayout":
       case "data-unknown":
       case "data-videoEvent":
-      case "data-viewContext":
       case "data-workSummary":
       case "data-workspaceInstructions":
       case "file":

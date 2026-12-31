@@ -9,18 +9,18 @@ import { type SessionMessage } from "../../schemas/session/message";
 
 /**
  * What a chat's records say of which files are the person's: the ones they
- * attached or a reply handed them, and the folders they gave the chat. Every
- * path is in one spelling (`comparable`). A row shows a file only where this
- * says it is theirs, so a script, a download or a note of the agent's never
- * shows, and neither does a file nothing here speaks for.
+ * attached, marked a place in or were handed by a reply, and the folders they
+ * gave the chat. Every path is in one spelling (`comparable`). A row shows a
+ * file only where this says it is theirs, so a script, a download or a note of
+ * the agent's never shows, and neither does a file nothing here speaks for.
  */
 export interface PersonFiles {
   /** Folders of the app's inside the person's: the workspace's skills and memories. */
   appFolders: string[];
   chatId: ChatId;
   /**
-   * Files attached or handed over; one in the work folder also by its path
-   * from there. A copy in the chat's `attachments/` is known by where it is.
+   * Files attached, marked or handed over; one in the work folder also by its
+   * path from there. A copy in the chat's `attachments/` is known by where it is.
    */
   files: string[];
   /** The person's Files folder, the chat's project's folders and the folders granted to it. */
@@ -109,6 +109,16 @@ export class PersonFilesReader {
     }
     for (const part of message.parts) {
       switch (part.type) {
+        case "data-asks": {
+          add(
+            this.attached,
+            ...part.data.asks.flatMap(({ file }) => [
+              file.path,
+              inWorkFolder(comparable(file.path) ?? "", this.chatId),
+            ]),
+          );
+          break;
+        }
         case "data-attachments": {
           add(
             this.attached,
@@ -170,7 +180,6 @@ export class PersonFilesReader {
         case "data-actions":
         case "data-adminAskOpen":
         case "data-appEvent":
-        case "data-asks":
         case "data-backgroundProcesses":
         case "data-bookmarkChanges":
         case "data-branchedFrom":

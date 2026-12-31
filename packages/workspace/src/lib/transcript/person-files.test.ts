@@ -367,6 +367,29 @@ describe("the files a chat's rows show", () => {
     ).toEqual(["./letter.md"]);
   });
 
+  it("are those the person marked a place in, by either path of one in the work folder", () => {
+    const path = "/Users/mac-user/Desktop/menu.docx";
+    const mark = (file: string) => ({
+      file: { name: "menu", path: file },
+      instruction: "Shorten this",
+      target: "page 1",
+    });
+    expect(
+      filesOn(
+        opened(),
+        typed({
+          data: { asks: [mark(path), mark(`${WORK}/letter.md`)] },
+          type: "data-asks",
+        }),
+        worked(
+          step("read_file", path),
+          step("read_file", "/Users/mac-user/Desktop/other.docx"),
+          step("edit_file", "./letter.md"),
+        ),
+      ),
+    ).toEqual([path, "./letter.md"]);
+  });
+
   it("are none for a copy the app kept that no reply handed over", () => {
     expect(
       filesOn(

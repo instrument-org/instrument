@@ -216,6 +216,33 @@ describe("turnsOf", () => {
     ]);
   });
 
+  it("opens a turn with a page sent without words, and none with a wake that only says what is on screen", () => {
+    const viewing = (data: Record<string, unknown>) =>
+      message("user", (id) => [
+        {
+          data: { screen: "conversation", ...data },
+          metadata: meta(id),
+          type: "data-viewContext",
+        } as SessionMessagePart.Type,
+      ]);
+    const page = {
+      kind: "page",
+      title: "Sourdough hours",
+      url: "https://bakery.example/hours",
+    };
+    const turns = turnsOf(
+      [
+        typed("Compare these"),
+        message("assistant", (id) => [call(id, "web_search", { query: "x" })]),
+        viewing({}),
+        viewing({ attached: [] }),
+        viewing({ attached: [page] }),
+      ],
+      { isRunning: false },
+    );
+    expect(turns.map((turn) => turn.opener?.chips)).toEqual([[], [page]]);
+  });
+
   it("gathers a run of calls into one row, named by its newest named call", () => {
     const [turn] = turnsOf(
       [

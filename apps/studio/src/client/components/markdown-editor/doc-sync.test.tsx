@@ -362,6 +362,13 @@ describe("merge", () => {
       "One.\n\nNew.\n\nTwo.\n",
       "One.\n\nNew.\n\nTwo, typed on.\n",
     ],
+    [
+      "a paragraph rewritten past recognition while it is typed in, beside it",
+      "First.\n\nLast para.\n",
+      "First.\n\nLast para. And more.\n",
+      "First.\n\nWe finish here, reworked.\n",
+      "First.\n\nLast para. And more.\n\nWe finish here, reworked.\n",
+    ],
   ])("takes in %s", (_name, base, ours, theirs, expected) => {
     expect(merge(base, ours, theirs)).toEqual({ conflicts: 0, text: expected });
   });

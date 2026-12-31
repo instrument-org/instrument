@@ -1688,11 +1688,16 @@ function planMerge(
     if (bTo > b && isWhole) {
       replace(first, first + bTo - b, theirs.slice(t, tTo));
     } else {
+      // With as many added there as went, text that went may have been
+      // rewritten past recognition: the person's stays, theirs goes in beside
+      // it, and nothing is left out to say. A list, quote or table that stays
+      // brings back whatever theirs took out of it, which is said.
+      const isReplaced = tTo - t >= bTo - b;
       for (; b < bTo; b++) {
         const o = inOurs[b] ?? -1;
         if (isUntouched(b)) {
           replace(o, o + 1, []);
-        } else if (o >= 0) {
+        } else if (o >= 0 && !(isReplaced && base[b]?.isTextblock)) {
           plan.conflicts++;
         }
       }

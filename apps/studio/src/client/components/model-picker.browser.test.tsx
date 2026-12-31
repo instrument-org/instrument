@@ -32,22 +32,29 @@ const claudeUsage = vi.hoisted(() => ({
   read: undefined as Promise<void> | undefined,
   windows: [] as { label: string; resetsAt?: string; used: number }[],
 }));
-/** The Claude accounts' status. */
-const claudeStatus = vi.hoisted(() => ({
+/** The Claude accounts' status, and a sign-in that waits until it is canceled. */
+const claudeSignIn = vi.hoisted(() => ({
   accounts: [] as {
     id: string;
     kind: "signed-in";
     label: string;
     plan: string;
   }[],
+  cancel: vi.fn(() => Promise.resolve()),
+  start: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
-    {},
+    {
+      claudeAccount: {
+        cancelSignIn: { call: claudeSignIn.cancel },
+        signIn: { call: claudeSignIn.start },
+      },
+    },
     {
       query: async (route) => {
         if (route === "claudeAccount.live.status") {
-          return { accounts: claudeStatus.accounts };
+          return { accounts: claudeSignIn.accounts };
         }
         if (route !== "workspace.models.live.claudeUsage") {
           return undefined;
@@ -492,8 +499,10 @@ describe("ModelPicker in a browser", () => {
 
     beforeEach(async () => {
       onValueChange.mockReset();
+      claudeSignIn.cancel.mockClear();
+      claudeSignIn.start.mockClear();
       claudeUsage.windows = [{ label: "5-hour", used: 18 }];
-      claudeStatus.accounts = [
+      claudeSignIn.accounts = [
         {
           id: "claude-home",
           kind: "signed-in",
@@ -538,6 +547,32 @@ describe("ModelPicker in a browser", () => {
       await expect.element(accounts()).toBeVisible();
       expect(onValueChange).not.toHaveBeenCalled();
     });
+
+    it("signs in to another account in place, says it waits, and stops on Cancel", async () => {
+      await userEvent.click(accounts());
+      await userEvent.click(
+        page.getByRole("menuitem", { name: "Add Another Account…" }),
+      );
+      expect(claudeSignIn.start).toHaveBeenCalledWith(
+        expect.objectContaining({ another: true, opensIn: "external" }),
+        expect.anything(),
+      );
+      await expect
+        .element(page.getByText("Finish signing in with your browser"))
+        .toBeVisible();
+      await userEvent.click(accounts());
+      await expect
+        .element(page.getByRole("menuitem", { name: "Add Another Account…" }))
+        .toHaveAttribute("aria-disabled", "true");
+      await userEvent.keyboard("{Escape}");
+
+      await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+      expect(claudeSignIn.cancel).toHaveBeenCalledOnce();
+      await expect
+        .element(page.getByText("Finish signing in with your browser"))
+        .not.toBeInTheDocument();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
   });
 
   it("shows each account's plan and usage, in a menu that keeps its size", async () => {
@@ -547,7 +582,7 @@ describe("ModelPicker in a browser", () => {
     });
     claudeUsage.windows = [{ label: "5-hour", used: 18 }];
     const ids = ["claude-one", "claude-two", "claude-three"];
-    claudeStatus.accounts = ids.map((id) => ({
+    claudeSignIn.accounts = ids.map((id) => ({
       id,
       kind: "signed-in",
       label: `${id}@finchmail.example`,

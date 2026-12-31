@@ -62,6 +62,9 @@ import { providerSettingsRequest } from "@/client/lib/provider-settings";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type SignedOutAccount } from "@/shared/notices";
+import { type ConnectPhase } from "@/client/hooks/use-connect-flow";
+import { type PlanProvider } from "@/client/hooks/use-connected-plans";
+import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { useManageConnection } from "@/client/hooks/use-manage-connection";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import {
@@ -127,6 +130,10 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { Spinner } from "./ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { usePendingGrokCode } from "./window/plan-sign-in";
+import { SignInWaitingLine, WaitingLine } from "./window/sign-in-button";
+import { usePlanConnect } from "./window/use-plan-connect";
+import { type SignInDestinationOrLink } from "./window/use-sign-in-landing";
 
 /**
  * The size the panel asks for before the window has a say: a rail of
@@ -1182,6 +1189,13 @@ const RUNNING_LOW_PERCENT = 80;
 /** A reading older than this says when it was read: another computer's can be, while that one sleeps. */
 const USAGE_SAYS_WHEN_READ_AFTER_MS = 60 * 60_000;
 
+/** The plan each account type signs in to. */
+const PLAN_OF: Partial<Record<AIProviderType, PlanProvider>> = {
+  [CHATGPT_ACCOUNT_PROVIDER_CONFIG.type]: "chatgpt",
+  [CLAUDE_ACCOUNT_PROVIDER_CONFIG.type]: "claude",
+  [GROK_ACCOUNT_PROVIDER_CONFIG.type]: "grok",
+};
+
 /** Each account of `provider` by id: its label, and its plan where the provider names one. */
 function useAccountDetails(provider: AIProviderType | undefined) {
   const { data: claude } = useQuery(
@@ -1219,7 +1233,8 @@ function useAccountDetails(provider: AIProviderType | undefined) {
 
 /**
  * Which of a plan's accounts the list shows, when the plan has several: their
- * one rail entry opens on one of them, and this changes it.
+ * one rail entry opens on one of them, and this changes it. Adding another
+ * signs in right here, and the line under the menu says so while it waits.
  */
 export function AccountMenu({
   accounts,
@@ -1241,8 +1256,10 @@ export function AccountMenu({
   /** Another computer's readings of its accounts' usage, by connection id. */
   usageThere?: ReadonlyMap<string, AccountUsage>;
 }) {
-  const openSettings = useOpenSettings();
+  const connect = usePlanConnect();
   const details = useAccountDetails(canManage ? provider : undefined);
+  const plan = PLAN_OF[provider];
+  const isSigningIn = plan !== undefined && connect.phase(plan) !== "idle";
   const reportsUsage =
     canManage && provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type;
   const opened = accounts.find((account) => account.id === openId);
@@ -1288,16 +1305,24 @@ export function AccountMenu({
                   usageThere={usageThere?.get(account.id)}
                 />
               ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  onOpenLink();
-                  openSettings({ setting: provider, tab: "Providers" });
-                }}
-              >
-                <PlusIcon />
-                Add Another Account…
-              </DropdownMenuItem>
+              {canManage && plan && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={isSigningIn}
+                    onSelect={() => {
+                      connect.start(plan, {
+                        another: true,
+                        asksDefaultModel: false,
+                        where: "external",
+                      });
+                    }}
+                  >
+                    <PlusIcon />
+                    Add Another Account…
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </span>
@@ -1310,6 +1335,16 @@ export function AccountMenu({
           />
         )}
       </div>
+      {canManage && plan && isSigningIn && (
+        <SigningIn
+          onCancel={() => {
+            connect.cancel(plan);
+          }}
+          phase={connect.phase(plan)}
+          plan={plan}
+          where={connect.waitingIn(plan) ?? "external"}
+        />
+      )}
     </>
   );
 }
@@ -1368,6 +1403,52 @@ function AccountItem({
         problemOf(account) && <TroubleMark />
       )}
     </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Where a sign-in to one of the plan's accounts stands, over the list, with the way to give it up. */
+function SigningIn({
+  onCancel,
+  phase,
+  plan,
+  where,
+}: {
+  onCancel: () => void;
+  phase: ConnectPhase;
+  plan: PlanProvider;
+  where: SignInDestinationOrLink;
+}) {
+  const grokCode = usePendingGrokCode();
+  return (
+    <div
+      className="mx-3 flex shrink-0 items-center justify-between gap-2 pt-1 pl-2.5 text-xs text-muted-foreground"
+      role="status"
+    >
+      {phase === "checking" ? (
+        <WaitingLine>
+          Checking your {CONNECT_NAMES[plan]} subscription
+        </WaitingLine>
+      ) : plan === "grok" && where !== "app" && grokCode ? (
+        <WaitingLine>
+          Enter{" "}
+          <span className="font-mono font-medium text-foreground select-all">
+            {grokCode.userCode}
+          </span>{" "}
+          on the page that opened in your browser.
+        </WaitingLine>
+      ) : (
+        <SignInWaitingLine where={where} />
+      )}
+      <Button
+        onClick={onCancel}
+        // The list takes Enter for its lit row.
+        onKeyDown={stopEvent}
+        size="xs"
+        variant="ghost"
+      >
+        Cancel
+      </Button>
+    </div>
   );
 }
 

@@ -36,10 +36,13 @@ export function usePlanConnect() {
     {
       accountId,
       another,
+      asksDefaultModel,
       where,
     }: {
       accountId?: string;
       another?: boolean;
+      /** Asks for the default model once a new account connects; it does unless said. */
+      asksDefaultModel?: boolean;
       where: SignInDestinationOrLink;
     },
   ) => {
@@ -48,7 +51,7 @@ export function usePlanConnect() {
         accountId,
         ...(another === true && { another }),
         // One signed in to again leaves the default where it was.
-        asksDefaultModel: accountId === undefined,
+        asksDefaultModel: asksDefaultModel ?? accountId === undefined,
         openPage: appWindow.openPage,
         where: where === "app" && !canSignInHere ? "external" : where,
       });

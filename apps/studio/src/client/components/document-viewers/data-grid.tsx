@@ -133,10 +133,16 @@ export interface GridEditing {
     rows: (null | number)[];
   };
   onAddColumn: () => void;
-  /** Cells changed from the grid: typed, cleared or pasted. */
+  /** Cells changed from the grid: typed or cleared. */
   onChange: (changes: { column: number; row: number; value: string }[]) => void;
   onDeleteRows: (rows: number[]) => void;
   onInsertRow: (row: number, where: "above" | "below") => void;
+  /** Pasted values by row, and the row and column each row and column of them goes in, null past the last one shown. */
+  onPaste: (paste: {
+    columns: (null | number)[];
+    rows: (null | number)[];
+    values: string[][];
+  }) => void;
   onRedo: () => void;
   onRenameColumn: (column: number, name: string) => void;
   onUndo: () => void;
@@ -546,30 +552,28 @@ export function DataGrid({
 
   /**
    * Pastes tab-separated text (what a spreadsheet or this grid copies) from
-   * the focused cell rightwards and down, over the rows as they are sorted
-   * and filtered on screen.
+   * the top left of the selected block rightwards and down, over the rows as
+   * they are sorted and filtered on screen.
    */
   const pasteText = (text: string) => {
-    const at = selection?.focus;
-    if (!edit || !at) {
+    if (!edit || !selectedRange || text === "") {
       return;
     }
-    const block = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
+    const { firstColumn, firstRow } = selectedRange;
+    const values = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
       delimiter: "\t",
     }).data;
-    const changes: { column: number; row: number; value: string }[] = [];
-    for (const [rowOffset, values] of block.entries()) {
-      const record = visibleRows[at.row + rowOffset];
-      for (const [columnOffset, value] of values.entries()) {
-        const id = visibleColumns[at.column + columnOffset]?.id;
-        if (record && id !== undefined) {
-          changes.push({ column: Number(id), row: record.index, value });
-        }
-      }
-    }
-    if (changes.length > 0) {
-      edit.onChange(changes);
-    }
+    const width = Math.max(0, ...values.map((row) => row.length));
+    edit.onPaste({
+      columns: Array.from({ length: width }, (_, offset) => {
+        const id = visibleColumns[firstColumn + offset]?.id;
+        return id === undefined ? null : Number(id);
+      }),
+      rows: values.map(
+        (_, offset) => visibleRows[firstRow + offset]?.index ?? null,
+      ),
+      values,
+    });
   };
 
   /** The platform's undo and redo. Reports whether it acted. */

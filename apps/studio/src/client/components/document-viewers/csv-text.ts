@@ -49,6 +49,13 @@ export type CsvEdit =
       kind: "cells";
     }
   | { kind: "addColumn"; name: string }
+  | {
+      /** What `columnNames` gives for the table the rows were made for. */
+      columns: string[];
+      kind: "appendRows";
+      /** Each row's values, one for each of `columns`. */
+      rows: string[][];
+    }
   | { kind: "deleteRows"; refs: RecordRef[] }
   | { column: number; kind: "dropEmptyColumn"; name: string }
   | { kind: "insertRow"; ref: RecordRef; where: "above" | "below" }
@@ -102,6 +109,34 @@ export function applyEdit(
       return {
         edit,
         text: applySplices(doc.text, spliceAddColumn(doc, edit.name)),
+      };
+    }
+    case "appendRows": {
+      const columns = columnNames(doc);
+      const columnNow = columnMoves(edit.columns, columns);
+      const places = edit.columns.map((_, column) => columnNow(column));
+      const rows = edit.rows.map((values) => {
+        const row = columns.map(() => "");
+        for (const [column, value] of values.entries()) {
+          const at = places[column] ?? null;
+          if (at !== null) {
+            row[at] = value;
+          } else if (value !== "") {
+            notes.lost += 1;
+          }
+        }
+        return row;
+      });
+      const { end } = recordSpan(doc, lastRowOf(doc));
+      return {
+        edit: { columns, kind: "appendRows", rows },
+        text: applySplices(doc.text, [
+          {
+            from: end,
+            insert: rows.map((row) => doc.eol + encodeRow(doc, row)).join(""),
+            to: end,
+          },
+        ]),
       };
     }
     case "cells": {
@@ -420,6 +455,13 @@ export function inverseOf(
         name: edit.name,
       };
     }
+    case "appendRows": {
+      const first = lastRowOf(before) + 1;
+      return {
+        kind: "deleteRows",
+        refs: edit.rows.map((_, i) => refTo(after, first + i)),
+      };
+    }
     case "cells": {
       return {
         cells: edit.cells.map((cell) => ({
@@ -501,6 +543,7 @@ export function movesOfEdit(edit: CsvEdit): CsvMoves {
   const stay = (index: number) => index;
   switch (edit.kind) {
     case "addColumn":
+    case "appendRows":
     case "cells": {
       return { column: stay, record: stay };
     }
@@ -892,6 +935,16 @@ export function refTo(doc: CsvDocument, record: number): RecordRef {
   };
 }
 
+/** An edit's row restated for `after`, which is `before` with columns added. */
+export function refWithColumns(
+  ref: RecordRef,
+  before: CsvDocument,
+  after: CsvDocument,
+): RecordRef {
+  const at = locate(before, ref);
+  return at?.exact ? refTo(after, at.record) : ref;
+}
+
 /**
  * Each of `records` in `before` as a row of `after` to edit: found by its text,
  * or by what it says in the columns both versions have. Null when it can't be
@@ -1200,6 +1253,25 @@ function encodeField(doc: CsvDocument, value: string, forceQuote: boolean) {
     text.includes("\n") ||
     text.includes("\r");
   return needs || forceQuote ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+/** A row of values as this file writes them, quoted where a lone blank would leave a blank line. */
+function encodeRow(doc: CsvDocument, values: string[]) {
+  return values
+    .map((value, column) =>
+      encodeField(
+        doc,
+        value,
+        columnAllQuoted(doc, column) ||
+          (values.length === 1 && value.trim() === ""),
+      ),
+    )
+    .join(doc.delimiter);
+}
+
+/** The record of the table's last row, or of its header when it has none. */
+function lastRowOf(doc: CsvDocument) {
+  return doc.rowRecords.at(-1) ?? doc.headerRecord;
 }
 
 /** Where an added column now is, or null when it is gone or has something in it. */

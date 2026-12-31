@@ -560,3 +560,95 @@ it("sets the cells of a short row again on a file someone else wrote meanwhile",
   await session.flush();
   expect(disk.text).toBe("name,city,phone,email\nZed,Rome\nBob,Oslo,555,b@x\n");
 });
+
+// Only the first cell is in the table. Its blank last row and column add nothing.
+const PAST_THE_EDGE = {
+  columns: [1, null, null],
+  records: [2, null, null],
+  values: [
+    ["20", "x, y", ""],
+    ["30", "z", ""],
+    ["", "", ""],
+  ],
+};
+
+it("adds the rows and columns a paste runs past the end, as one change", async () => {
+  const text = "name,qty\r\nTea,1\r\nMilk,2";
+  open(text);
+  session.paste(session.doc(), PAST_THE_EDGE);
+  const pasted = 'name,qty,Column 3\r\nTea,1,\r\nMilk,20,"x, y"\r\n,30,z';
+  expect(session.doc().text).toBe(pasted);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith({
+    byPosition: 0,
+    keptYours: 0,
+    lost: 0,
+  });
+
+  session.undo();
+  expect(session.doc().values).toEqual(parseCsv(text, ",").values);
+  session.redo();
+  expect(session.doc().text).toBe(pasted);
+  session.undo();
+  await session.flush();
+  expect(parseCsv(disk.text, ",").values).toEqual(parseCsv(text, ",").values);
+  expect(onRefused).not.toHaveBeenCalled();
+});
+
+it("pastes past the end again on a file someone else wrote meanwhile", async () => {
+  open("name,qty\nTea,1\nMilk,2\n");
+  session.paste(session.doc(), PAST_THE_EDGE);
+  onNotes.mockReset();
+  disk.text = "name,qty\nRice,5\nTea,1\nMilk,2\nOil,9\n";
+  disk.version += 1;
+  session.pull();
+  await session.flush();
+  expect(disk.text).toBe(
+    'name,qty,Column 3\nRice,5,\nTea,1,\nMilk,20,"x, y"\nOil,9,\n,30,z\n',
+  );
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith({
+    byPosition: 0,
+    keptYours: 0,
+    lost: 0,
+  });
+
+  session.undo();
+  expect(session.doc().values).toEqual(
+    parseCsv("name,qty\nRice,5\nTea,1\nMilk,2\nOil,9\n", ",").values,
+  );
+});
+
+it("pastes over an earlier table by its own rows and columns", async () => {
+  open("name,qty\nTea,1\nMilk,2\n");
+  const drawn = session.doc();
+  await writeFromOutside("name,note,qty\nMilk,b,2\nTea,a,1\n");
+  onNotes.mockReset();
+  session.paste(drawn, PAST_THE_EDGE);
+  expect(session.doc().text).toBe(
+    'name,note,qty,Column 4\nMilk,b,20,"x, y"\nTea,a,1,\n,,30,z\n',
+  );
+});
+
+it("changes nothing when part of a paste can't be undone", async () => {
+  open("name,qty\nTea,1\nMilk,2\n");
+  session.paste(session.doc(), PAST_THE_EDGE);
+  await session.flush();
+  // Someone else filled in the new column of a row the paste left alone.
+  const filled = disk.text.replace("Tea,1,", "Tea,1,hot");
+  await writeFromOutside(filled);
+  session.undo();
+  await session.flush();
+  expect(onRefused).toHaveBeenCalledExactlyOnceWith("undo");
+  expect(disk.text).toBe(filled);
+});
+
+it("adds a blank line pasted past the end of a one-column table as a row", () => {
+  open("email\nann@example.com\n");
+  session.paste(session.doc(), {
+    columns: [0],
+    records: [1, null, null],
+    values: [["cy@example.com"], [""], ["bo@example.com"]],
+  });
+  expect(session.doc().text).toBe(
+    'email\ncy@example.com\n""\nbo@example.com\n',
+  );
+});

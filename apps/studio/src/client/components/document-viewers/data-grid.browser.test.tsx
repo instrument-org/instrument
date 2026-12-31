@@ -121,6 +121,7 @@ it("types after a line break in a cell where the break is", async () => {
           onChange: nothing,
           onDeleteRows: nothing,
           onInsertRow: nothing,
+          onPaste: nothing,
           onRedo: nothing,
           onRenameColumn: nothing,
           onUndo: nothing,
@@ -165,6 +166,7 @@ it("writes an open cell to the row it was opened in when the table changes under
           },
           onDeleteRows: nothing,
           onInsertRow: nothing,
+          onPaste: nothing,
           onRedo: nothing,
           onRenameColumn: nothing,
           onUndo: nothing,
@@ -217,6 +219,7 @@ it("undoes the delete of the last row, then the edit before it", async () => {
               setTableRows([]);
             },
             onInsertRow: nothing,
+            onPaste: nothing,
             onRedo: nothing,
             onRenameColumn: nothing,
             onUndo,
@@ -236,3 +239,63 @@ it("undoes the delete of the last row, then the edit before it", async () => {
   await userEvent.keyboard("{Meta>}z{/Meta}");
   expect(undone).toHaveBeenCalledTimes(2);
 });
+
+// Dragged from its first cell to its last, or back from its last to its first.
+it.each([
+  ["apple", "9"],
+  ["9", "apple"],
+])(
+  "pastes from the top left of a block dragged from %s to %s",
+  async (from, to) => {
+    const nothing = () => {
+      // Only the paste matters here.
+    };
+    const onPaste = vi.fn();
+    await renderInBrowser(
+      <div className="flex h-96 w-[48rem] flex-col">
+        <DataGrid
+          columns={columns}
+          editing={{
+            flashed: new Set(),
+            follow: (_from, block) => ({ ...block, isOwn: true }),
+            onAddColumn: nothing,
+            onChange: nothing,
+            onDeleteRows: nothing,
+            onInsertRow: nothing,
+            onPaste,
+            onRedo: nothing,
+            onRenameColumn: nothing,
+            onUndo: nothing,
+          }}
+          rows={rows}
+        />
+      </div>,
+    );
+    await userEvent.click(page.getByText(from, { exact: true }));
+    await userEvent.click(page.getByText(to, { exact: true }), {
+      modifiers: ["Shift"],
+    });
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "a\t1\tx\nb\t2\ty\nc\t3\tz\nd\t4\tw\n");
+    page
+      .getByRole("grid")
+      .element()
+      .dispatchEvent(
+        new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData,
+        }),
+      );
+    expect(onPaste).toHaveBeenCalledExactlyOnceWith({
+      columns: [0, 1, null],
+      rows: [1, 2, 3, null],
+      values: [
+        ["a", "1", "x"],
+        ["b", "2", "y"],
+        ["c", "3", "z"],
+        ["d", "4", "w"],
+      ],
+    });
+  },
+);

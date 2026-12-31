@@ -69,6 +69,8 @@ export interface Splice {
 
 /** A record an edit was made to, and how to find it again. */
 interface RecordRef {
+  /** Set for the header, found again as the header whatever it says. */
+  isHeader?: boolean;
   /** The record's text when the edit was made. */
   key: string;
   record: number;
@@ -111,6 +113,10 @@ export function applyEdit(
           const named = cell.header === "" ? -1 : header.indexOf(cell.header);
           if (named !== -1) {
             column = named;
+          } else if (cell.ref.isHeader) {
+            // Someone else renamed or removed the column being renamed.
+            notes.lost += 1;
+            continue;
           }
           notes.byPosition += 1;
         } else if (!at.exact) {
@@ -128,7 +134,11 @@ export function applyEdit(
           ...cell,
           before: current,
           column,
-          ref: { key: recordKey(doc, at.record), record: at.record },
+          ref: {
+            ...cell.ref,
+            key: recordKey(doc, at.record),
+            record: at.record,
+          },
         });
       }
       return {
@@ -264,7 +274,7 @@ export function detectDelimiter(filename: string, text: string) {
  * found by what the row says, wherever it now is; null when any of them is
  * gone or says something else. Quoting and empty fields at a row's end don't
  * count: undoing a cell can leave its field quoted, and a new column adds an
- * empty one to every row.
+ * empty one to every row. A renamed column is found by the name it was given.
  */
 export function findEditedRows(
   doc: CsvDocument,
@@ -293,8 +303,16 @@ export function findEditedRows(
     const isBelow = below - ref.record <= ref.record - above;
     return records.splice(isBelow ? low : low - 1, 1)[0];
   };
+  const header = doc.values[doc.headerRecord] ?? [];
   const found = new Map<number, number>();
-  for (const { ref } of edit.cells) {
+  for (const { before, column, ref } of edit.cells) {
+    if (ref.isHeader) {
+      if (header[column] !== before) {
+        return null;
+      }
+      found.set(ref.record, doc.headerRecord);
+      continue;
+    }
     if (found.has(ref.record)) {
       continue;
     }
@@ -304,7 +322,6 @@ export function findEditedRows(
     }
     found.set(ref.record, record);
   }
-  const header = doc.values[doc.headerRecord] ?? [];
   return {
     cells: edit.cells.map((cell) => {
       const record = found.get(cell.ref.record) ?? cell.ref.record;
@@ -313,7 +330,7 @@ export function findEditedRows(
         // The row says the same, so the cell is where it was in it, whatever
         // its column is called.
         header: header[cell.column] ?? "",
-        ref: { key: recordKey(doc, record), record },
+        ref: { ...cell.ref, key: recordKey(doc, record), record },
       };
     }),
     kind: "cells",
@@ -502,12 +519,12 @@ export function findRows(
   const refs = new Map<number, null | RecordRef>();
   let shared: null | ReturnType<typeof sharedRows> = null;
   for (const record of records) {
-    const ref = { key: recordKey(before, record), record };
-    if (
-      before === after ||
-      record === before.headerRecord ||
-      locate(after, ref)?.exact
-    ) {
+    const ref = {
+      isHeader: record === before.headerRecord,
+      key: recordKey(before, record),
+      record,
+    };
+    if (before === after || ref.isHeader || locate(after, ref)?.exact) {
       refs.set(record, ref);
       continue;
     }
@@ -760,6 +777,10 @@ function locate(
   doc: CsvDocument,
   ref: RecordRef,
 ): null | { exact: boolean; record: number } {
+  if (ref.isHeader) {
+    const record = doc.headerRecord;
+    return record === -1 ? null : { exact: true, record };
+  }
   const records = doc.values.length;
   if (ref.record < records && recordKey(doc, ref.record) === ref.key) {
     return { exact: true, record: ref.record };

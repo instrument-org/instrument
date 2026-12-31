@@ -223,3 +223,44 @@ it("keeps a cleared row and an inserted one in a file with one column", () => {
   });
   expect(session.doc().rowRecords).toEqual([1, 2, 3]);
 });
+
+it("undoes and redoes a renamed column on the header, never on a row that reads the same", async () => {
+  open("name,qty\nTea,3\n");
+  setCell(0, 1, "count");
+  await writeFromOutside("name,count,status\nname,count,\nTea,3,\n");
+
+  session.undo();
+  expect(session.doc().text).toBe("name,qty,status\nname,count,\nTea,3,\n");
+  session.redo();
+  expect(session.doc().text).toBe("name,count,status\nname,count,\nTea,3,\n");
+  expect(onRefused).not.toHaveBeenCalled();
+
+  await writeFromOutside("name,total,status\nname,count,\nTea,3,\n");
+  session.undo();
+  expect(onRefused).toHaveBeenCalledExactlyOnceWith("undo");
+});
+
+it("renames a column of an earlier table by its name, or not at all once it is gone", async () => {
+  open("name,qty\nTea,3\n");
+  const drawn = session.doc();
+  const rename = () => {
+    onNotes.mockReset();
+    session.setCells(drawn, [{ column: 1, record: 0, value: "count" }]);
+  };
+  await writeFromOutside("name,qty,status\nTea,3,ok\n");
+  rename();
+  expect(session.doc().text).toBe("name,count,status\nTea,3,ok\n");
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith({
+    byPosition: 0,
+    keptYours: 0,
+    lost: 0,
+  });
+
+  const renamed = "name,total\nTea,3\n";
+  await writeFromOutside(renamed);
+  rename();
+  expect(session.doc().text).toBe(renamed);
+  expect(onNotes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ lost: 1 }),
+  );
+});

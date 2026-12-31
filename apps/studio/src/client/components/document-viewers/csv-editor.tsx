@@ -278,7 +278,7 @@ export function createCsvSession(options: {
     cells: entry.cells.map((cell) => ({
       ...cell,
       before: cell.value,
-      ref: { key: recordKey(after, cell.ref.record), record: cell.ref.record },
+      ref: { ...cell.ref, key: recordKey(after, cell.ref.record) },
       value: cell.before,
     })),
     kind: "cells",

@@ -38,6 +38,12 @@ const FROM_CHAT = message("user", {
   type: "data-fromChat",
 });
 
+const STARTED_FROM_CHAT = message(
+  "user",
+  { data: { chatId: "asking-chat" }, type: "data-startedFromChat" },
+  { text: "Open the report in a new window", type: "text" },
+);
+
 beforeEach(() => {
   working.value = true;
 });
@@ -51,6 +57,18 @@ describe("isPersonsTurn", () => {
       [ASK, REPLY, FROM_CHAT],
       true,
       false,
+    ],
+    [
+      "what another chat started this one with",
+      [STARTED_FROM_CHAT, REPLY],
+      true,
+      false,
+    ],
+    [
+      "their message in a chat another started",
+      [STARTED_FROM_CHAT, REPLY, ASK],
+      true,
+      true,
     ],
     ["their message since a wake", [WAKE, REPLY, ASK], true, true],
     ["a turn that has ended", [ASK, REPLY], false, false],

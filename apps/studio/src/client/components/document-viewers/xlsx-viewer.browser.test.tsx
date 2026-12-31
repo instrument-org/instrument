@@ -180,9 +180,8 @@ it("moves a formula's references as it is copied and pasted, by keyboard and fro
   vi.spyOn(navigator.clipboard, "read").mockImplementation(() =>
     Promise.resolve(items),
   );
-  const command = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
   await userEvent.click(grid, { position: { x: 370, y: 55 } });
-  await userEvent.keyboard(`{${command}>}c{/${command}}`);
+  await userEvent.keyboard("{Meta>}c{/Meta}");
   await userEvent.click(grid, { position: { x: 370, y: 75 } });
   const clipboardData = new DataTransfer();
   for (const type of ["text/html", "text/plain"]) {

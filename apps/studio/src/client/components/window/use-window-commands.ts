@@ -73,6 +73,20 @@ export type ChordCommand = Extract<
 /** The window's own handling of a chord's command, while it listens for them. */
 let commandRunner: ((command: ChordCommand) => void) | undefined;
 
+/** The window's own handling of a swipe, while it listens for commands. */
+let swipeRunner: ((swipe: Swipe) => void) | undefined;
+
+/** A swipe through history, with the pointer at `at` in the window's CSS px. */
+type Swipe = {
+  at: { x: number; y: number };
+  direction: "back" | "forward";
+};
+
+/** Steps what is under the pointer, for a swipe the window followed itself. */
+export function runSwipe(swipe: Swipe) {
+  swipeRunner?.(swipe);
+}
+
 /**
  * The group Close Tab's chord, held down, may go on closing tabs in: set by a
  * press that closed a tab there, cleared by one that closed anything else (a
@@ -551,13 +565,7 @@ export function useWindowCommands(
         }
       }
     };
-    const swipe = ({
-      at,
-      direction,
-    }: {
-      at: { x: number; y: number };
-      direction: "back" | "forward";
-    }) => {
+    const swipe = ({ at, direction }: Swipe) => {
       const over = document.elementFromPoint(at.x, at.y);
       if (heldByModal(direction, over)) {
         return;
@@ -577,6 +585,7 @@ export function useWindowCommands(
       }
     };
     commandRunner = runCommand;
+    swipeRunner = swipe;
     const controller = new AbortController();
     const listen = async () => {
       try {
@@ -760,6 +769,9 @@ export function useWindowCommands(
       controller.abort();
       if (commandRunner === runCommand) {
         commandRunner = undefined;
+      }
+      if (swipeRunner === swipe) {
+        swipeRunner = undefined;
       }
       window.removeEventListener("keydown", onBackspace);
       window.removeEventListener("keydown", onKeyDown, { capture: true });

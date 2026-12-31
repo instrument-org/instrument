@@ -266,6 +266,7 @@ import {
 } from "./site-zoom";
 import { readPageSpot } from "./page-spot";
 import { type PagePress, type PageSpot } from "@/shared/page-spot";
+import { keepsSwipe } from "@/shared/trackpad-swipe";
 import {
   followGuestState,
   forgetGuestMoved,
@@ -343,6 +344,9 @@ const RESTORE_WAIT_MS = 5000;
 // left: Chromium hears where that page was scrolled as it unloads, a moment
 // after the new one commits.
 const LEFT_PAGE_STATE_MS = 150;
+
+/** The isolated world a page is asked in whether it keeps a swipe. */
+const SWIPE_WORLD = 1085;
 
 /** How often the live pages' `sessionStorage` is read for the next launch. */
 export const SESSION_STORAGE_READ_MS = 10_000;
@@ -614,6 +618,12 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     press: PagePress,
   ) => Promise<null | PageSpot>;
+  // Whether a guest's page keeps a sideways swipe at a point of it for
+  // itself (`keepsSwipe`), the point from the page's corner in the window's px.
+  pageKeepsSwipe: (
+    targetId: BrowserTargetId,
+    at: { x: number; y: number },
+  ) => Promise<boolean>;
   // Whether a guest's page zooms itself (Chromium's PDF viewer, in `manual`
   // zoom mode), whose zoom is the viewer's own fit rather than a page zoom.
   zoomsItself: (targetId: BrowserTargetId) => boolean;
@@ -4039,6 +4049,23 @@ function createBrowserViewManager(): BrowserViewManager {
       return (
         !!guest && !guest.isDestroyed() && guest.getZoomMode() === "manual"
       );
+    },
+    pageKeepsSwipe: async (targetId, { x, y }) => {
+      const guest = entries.get(targetId)?.webContents;
+      if (!guest || guest.isDestroyed()) {
+        return false;
+      }
+      const zoom = guest.getZoomFactor();
+      // Cast: Electron types the script's answer as `any`.
+      const answer = (await guest.executeJavaScriptInIsolatedWorld(
+        SWIPE_WORLD,
+        [
+          {
+            code: `(${keepsSwipe.toString()})(${String(x / zoom)}, ${String(y / zoom)})`,
+          },
+        ],
+      )) as unknown;
+      return answer === true;
     },
     readPageSpot: async (targetId, press) => {
       const guest = entries.get(targetId)?.webContents;

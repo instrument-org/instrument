@@ -126,6 +126,15 @@ Electron takes every notification it posted out of Notification Center as the ap
 
 After a crash Electron's notifications stay in Notification Center, and a click on one only brings the app forward.
 
+## Two-finger swipes
+
+Electron's `swipe` event is the three-finger gesture alone. Two fingers scroll, and only Chromium knows whether a page used the scroll, so the module puts a recognizer ([`swipe.m`](../../apps/studio/native/mac-helper/addon/swipe.m)) where Chrome puts its own: the responder delegate of the window's page view, which Electron leaves empty. It has Chrome's distances and follows the Mac's Swipe Between Pages setting.
+
+- **When it is a swipe.** Only once Chromium reports a scroll nothing used, and none that was used, since the gesture began. A table, a map or a code block with room that way scrolls. One view draws the whole window, and the pages inside it pass up only what they left.
+- **What the window decides.** Each step goes to the window (`window.trackpad-swipe`), where [`trackpad-swipe-arrow.tsx`](../../apps/studio/src/client/components/window/trackpad-swipe-arrow.tsx) shows the arrow and steps history on release. It gives the scroll back (`refuseTrackpadSwipe`) where there is nowhere to go, over the sidebar, with a dialog open, and where the page's `overscroll-behavior` keeps sideways swipes. Chromium drops that last one on the way up from a page, so the page is asked (`keepsSwipe`).
+- **The scroll's end always reaches Chromium.** After a scroll whose end was kept from it, it stops reporting what pages did with later ones, and no swipe begins again.
+- **After an Electron upgrade.** The delegate is Chromium's own and no Electron API. `mac-swipes.test.ts` fails when the framework loses it, and the app then only scrolls.
+
 ## Adding a capability
 
 1. **Native side.**

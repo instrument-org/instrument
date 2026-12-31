@@ -1,3 +1,4 @@
+import { TrackpadSwipeArrow } from "./trackpad-swipe-arrow";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useMoveDismissalsFromThisComputer } from "@/client/lib/dismissals-from-this-computer";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
@@ -772,6 +773,7 @@ export function WindowShell({
               />
               <MissedRunsToast />
               <SidebarHiddenHint />
+              <TrackpadSwipeArrow />
               <UpdateCheckToast />
               <BookmarkAllTabs
                 pages={() =>

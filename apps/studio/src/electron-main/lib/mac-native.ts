@@ -1,3 +1,4 @@
+import { TrackpadSwipeSchema } from "@/shared/trackpad-swipe";
 import { MAC_BRIDGE_FILES, PACKAGED_RESOURCES } from "@instrument-org/shared";
 // From `launch`: the iCloud check reaches this file before the window is up,
 // where the rest of the workspace package must not load (check-startup-bundle.ts).
@@ -162,6 +163,10 @@ type MacModule = MacAsyncCalls & {
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
   watchPresses?: (heard: (json: string) => void) => boolean;
+  /** Missing, with the two after it, from a module built before it had the call. */
+  watchSwipes?: (heard: (json: string) => void) => void;
+  followSwipes?: (windowNumber: number) => boolean;
+  refuseSwipe?: (windowNumber: number) => void;
 };
 
 /** What a function of the module answers when it could not do what it was asked. */
@@ -1223,4 +1228,39 @@ export function watchPresses(
       heard(press.data);
     }
   });
+}
+
+const SwipeOverWindowSchema = TrackpadSwipeSchema.extend({
+  windowNumber: z.number(),
+});
+
+/**
+ * Hears each step of a two-finger swipe over a window `followSwipes` was told
+ * of, for as long as the app runs. Hears nothing off macOS and in a build
+ * without the module.
+ */
+export function watchSwipes(
+  heard: (swipe: z.output<typeof SwipeOverWindowSchema>) => void,
+): void {
+  loadModule()?.watchSwipes?.((json) => {
+    const swipe = SwipeOverWindowSchema.safeParse(JSON.parse(json));
+    if (swipe.success) {
+      heard(swipe.data);
+    }
+  });
+}
+
+/**
+ * Watches for swipes on what a window, named by its window number, shows, and
+ * answers whether it could: false where Chromium's page view goes by another
+ * name or has no place for a recognizer. Undefined off macOS and in a build
+ * without the module.
+ */
+export function followSwipes(windowNumber: number): boolean | undefined {
+  return loadModule()?.followSwipes?.(windowNumber);
+}
+
+/** Ends the swipe under way over a window, and gives its scrolling back to the page. */
+export function refuseSwipe(windowNumber: number): void {
+  loadModule()?.refuseSwipe?.(windowNumber);
 }

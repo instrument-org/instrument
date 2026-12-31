@@ -256,6 +256,9 @@ export function GroupItem({
   const stepPage = useEffectEvent((direction: "back" | "forward") => {
     steps.go(direction);
   });
+  const canStep = useEffectEvent((direction: "back" | "forward") =>
+    direction === "back" ? canGoBack : canGoForward,
+  );
   useEffect(() => {
     if (targetId === undefined) {
       return;
@@ -273,6 +276,7 @@ export function GroupItem({
     }
     return registerHistorySurface({
       anchor: () => anchorRef.current,
+      canStep: (direction) => canStep(direction),
       step: (direction) => {
         stepPage(direction);
       },

@@ -18,6 +18,8 @@ import { keyboardPlace } from "@/client/lib/keyboard-place";
 type HistorySurface = {
   /** The view's outermost element; null while it is not mounted. */
   anchor: () => Element | null;
+  /** Whether a step that way goes anywhere. */
+  canStep: (direction: "back" | "forward") => boolean;
   step: (direction: "back" | "forward") => void;
 };
 
@@ -81,6 +83,25 @@ export function stepSurfaceAt(
   chosen.step(direction);
   steppedIn = chosen;
   return true;
+}
+
+/**
+ * What a swipe over `place` would step that way, by its element, or null
+ * where nothing there has anywhere to go. `side` is the split's side it is
+ * on, which stands in for a page, drawn on the body outside every view.
+ */
+export function steppableAt(
+  place: Element,
+  side: Element | null,
+  direction: "back" | "forward",
+): Element | null {
+  const chosen =
+    surfaceAt(place) ??
+    registered.find((surface) => {
+      const element = surface.anchor();
+      return element !== null && side?.contains(element) && isOnScreen(surface);
+    });
+  return chosen?.canStep(direction) ? chosen.anchor() : null;
 }
 
 function surfaceAt(place: Element | null) {

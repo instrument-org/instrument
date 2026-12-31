@@ -11,7 +11,10 @@ import {
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
-import { macSetWakeOnlyAreas } from "@/electron-main/lib/mac-native";
+import {
+  macSetWakeOnlyAreas,
+  refuseSwipe,
+} from "@/electron-main/lib/mac-native";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -169,6 +172,17 @@ const events = {
     )) {
       if (webContentsId === context.webContentsId) {
         yield press;
+      }
+    }
+  }),
+  /** Each step of a two-finger swipe over this window that nothing under it used to scroll. */
+  trackpadSwipe: base.handler(async function* ({ context, signal }) {
+    for await (const { swipe, webContentsId } of publisher.subscribe(
+      "window.trackpad-swipe",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield swipe;
       }
     }
   }),
@@ -591,6 +605,15 @@ const openLink = base
     }
   });
 
+/** Gives the scroll of the two-finger swipe under way back to what is under the pointer. */
+const refuseTrackpadSwipe = base.handler(({ context }) => {
+  const contents = webContents.fromId(context.webContentsId);
+  const window = contents ? BrowserWindow.fromWebContents(contents) : null;
+  if (window) {
+    refuseSwipe(Number(window.getMediaSourceId().split(":")[1]));
+  }
+});
+
 /** Where in the asking window a click that brings it forward presses nothing (macOS). */
 const wakeOnlyLog = createScopedLogger("wake-only-areas");
 let saidNoWakeOnlyAreas = false;
@@ -650,6 +673,7 @@ export const window = {
   noteMenuActions,
   noteMissedPress,
   noteWakeOnlyAreas,
+  refuseTrackpadSwipe,
   noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,

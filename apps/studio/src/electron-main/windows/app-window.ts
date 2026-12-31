@@ -161,6 +161,7 @@ import {
   noteMadeAt,
   trackWindowBounds,
 } from "@/electron-main/windows/window-bounds";
+import { followTrackpadSwipes } from "@/electron-main/lib/trackpad-swipes";
 import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
 import {
@@ -1959,6 +1960,8 @@ function createAppWindow(
       commandWindow(window, "forward");
     }
   });
+
+  followTrackpadSwipes(window);
 
   // The guests of the pages this window shows are mounted by its pool and
   // driven by the manager, so a task can be handed a tab by target id.

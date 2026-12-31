@@ -1,4 +1,5 @@
 import { type SystemPress } from "@/shared/system-press";
+import { type TrackpadSwipe } from "@/shared/trackpad-swipe";
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MenuActionId } from "@/shared/menu-actions";
 import {
@@ -278,6 +279,8 @@ interface PublisherEvents {
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
   // macOS gave a window a press of the main button.
+  // A step of a two-finger swipe over a window; see `trackpad-swipes.ts`.
+  "window.trackpad-swipe": { swipe: TrackpadSwipe; webContentsId: number };
   "window.system-press": { press: SystemPress; webContentsId: number };
   // Main built the window's menu again.
   "menu.updated": null;

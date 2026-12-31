@@ -92,7 +92,12 @@ import {
 } from "@/shared/browser";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
-import { app, Menu, nativeTheme } from "electron";
+import {
+  app,
+  Menu,
+  nativeTheme,
+  webContents as electronWebContents,
+} from "electron";
 import { pathAfterMoves } from "@/shared/window/host-path";
 import { z } from "zod";
 
@@ -1119,6 +1124,23 @@ const pageSpot = base
       : null,
   );
 
+/** Whether a tab's page keeps a sideways swipe for itself at a point from its corner, in the window's CSS px. */
+const pageKeepsSwipe = base
+  .input(
+    z.object({ targetId: BrowserTargetIdSchema, x: z.number(), y: z.number() }),
+  )
+  .output(z.boolean())
+  .handler(({ context, input: { targetId, x, y } }) => {
+    const zoom =
+      electronWebContents.fromId(context.webContentsId)?.getZoomFactor() ?? 1;
+    return isForHost(context.webContentsId, targetId)
+      ? getBrowserViewManager().pageKeepsSwipe(targetId, {
+          x: x * zoom,
+          y: y * zoom,
+        })
+      : false;
+  });
+
 /**
  * Allow on a page that asked for the microphone or camera with no click to
  * go on: its site may have them in that tab, and the page loads again.
@@ -1585,6 +1607,7 @@ export const browser = {
   open,
   page,
   popup,
+  pageKeepsSwipe,
   pageSpot,
   readPageWords,
   rememberPageIcon,

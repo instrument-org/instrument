@@ -574,7 +574,13 @@ describe("a swipe in a split", () => {
     if (pane) {
       pane.checkVisibility = () => true;
     }
-    undo.push(registerHistorySurface({ anchor: () => pane, step: steps.pane }));
+    undo.push(
+      registerHistorySurface({
+        anchor: () => pane,
+        canStep: () => true,
+        step: steps.pane,
+      }),
+    );
     await swipeOver("main");
     expect(handlers.focusSide).toHaveBeenCalledExactlyOnceWith(1);
     expect(steps.pane).toHaveBeenCalledExactlyOnceWith("back");

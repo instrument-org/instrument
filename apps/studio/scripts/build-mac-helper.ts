@@ -248,6 +248,7 @@ function build(archs: string[], headersPackage: string) {
       "-framework",
       "Security",
       path.join(helperDir, "addon/addon.m"),
+      path.join(helperDir, "addon/swipe.m"),
       path.join(helperDir, "cloudkit/notice.m"),
       "-o",
       path.join(outDir, "instrument-mac.node"),

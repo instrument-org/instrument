@@ -39,7 +39,10 @@ import {
   commandsAnswered,
   commandTarget,
   onAnswersChange,
+  sideUnder,
 } from "@/client/lib/keyboard-place";
+import { stepPage } from "@/client/lib/browser-pool";
+import { pageOfGuest } from "@/client/lib/page-keyboard";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { toast } from "@/client/lib/toast";
 import { PRESS_AGAIN_MS, WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -54,6 +57,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
 import { MENU_BAR_FIRST, menuBarOpenAtom } from "@/client/atoms/menu-bar";
 import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 
 /** How long the window waits before listening again to a stream that dropped. */
 const RECONNECT_DELAY_MS = 1000;
@@ -122,7 +126,9 @@ const MODAL_SAFE_COMMANDS = new Set([
  * first, which steps the way a thumb press over it does, then to the view
  * with a history of its own the keyboard is in (a chat's pane), and then to
  * the window. A thumb press goes where it is pressed: a view's own steps
- * over that view, the window's over the window's own chrome.
+ * over that view, the window's over the window's own chrome. A swipe goes
+ * where the pointer is in the same way, and as a press does, gives the side
+ * of a split it is over the keyboard.
  */
 export function useWindowCommands(
   handlers: {
@@ -545,6 +551,31 @@ export function useWindowCommands(
         }
       }
     };
+    const swipe = ({
+      at,
+      direction,
+    }: {
+      at: { x: number; y: number };
+      direction: "back" | "forward";
+    }) => {
+      const over = document.elementFromPoint(at.x, at.y);
+      if (heldByModal(direction, over)) {
+        return;
+      }
+      const page = over && pageOfGuest(over);
+      const side = over && sideUnder(over, page);
+      if (side && !side.hasAttribute("data-keyboard")) {
+        // Rendered before the step, which reads the side with the keyboard.
+        flushSync(() => {
+          latest.current.focusSide(side.dataset.groupSide === "0" ? 0 : 1);
+        });
+      }
+      if (page) {
+        stepPage(page, direction);
+      } else if (!stepSurfaceAt(over, direction)) {
+        runCommand(direction);
+      }
+    };
     commandRunner = runCommand;
     const controller = new AbortController();
     const listen = async () => {
@@ -586,6 +617,8 @@ export function useWindowCommands(
                   latest.current.selectGroup(command.index);
                 }
               }
+            } else if (command.type === "swipe") {
+              swipe(command);
             } else if (command.type === "closeTabHeld") {
               if (!isWindowHeld() && closesHeldIn !== undefined) {
                 closesHeldIn = latest.current.closeTab(closesHeldIn);

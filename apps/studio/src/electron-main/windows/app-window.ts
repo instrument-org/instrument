@@ -168,7 +168,13 @@ import {
   browserTargetOrNull,
   type ChatId,
 } from "@instrument-org/workspace/schemas";
-import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  powerMonitor,
+  screen,
+  type WebContents,
+} from "electron";
 import { statSync } from "node:fs";
 
 /** How far a new window stands off the one in front of it, so both show. */
@@ -1926,13 +1932,23 @@ function createAppWindow(
   // A trackpad swipe, a keyboard's back and forward keys, and on Linux a mouse
   // thumb button ask for history here rather than in the page; the window's
   // own router answers. A thumb button on a Mac or Windows reaches only the
-  // page, which answers it itself.
+  // page, which answers it itself. A swipe's event says nothing of where it
+  // was, which is what it is about, so the pointer's place goes with it.
   window.on("swipe", (_event, direction) => {
-    if (direction === "left") {
-      commandWindow(window, "back");
-    } else if (direction === "right") {
-      commandWindow(window, "forward");
+    if (direction !== "left" && direction !== "right") {
+      return;
     }
+    const pointer = screen.getCursorScreenPoint();
+    const content = window.getContentBounds();
+    const zoom = window.webContents.getZoomFactor();
+    commandWindow(window, {
+      at: {
+        x: (pointer.x - content.x) / zoom,
+        y: (pointer.y - content.y) / zoom,
+      },
+      direction: direction === "left" ? "back" : "forward",
+      type: "swipe",
+    });
   });
   window.on("app-command", (event, command) => {
     if (command === "browser-backward") {

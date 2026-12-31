@@ -381,6 +381,12 @@ export type WindowCommand =
   | { tabId: string; type: "guideOpen"; url: string }
   /** A guide was started over: take its requests out of the boxes of these drafts. */
   | { drafts: string[]; type: "guideTakeOut" }
+  /** A trackpad swipe for history, with the pointer at `at` in the window's own px. */
+  | {
+      at: { x: number; y: number };
+      direction: "back" | "forward";
+      type: "swipe";
+    }
   | { index: number; type: "selectTab" }
   | { index: number; type: "selectGroup" }
   /** An extension's shortcut for its button: press it, as a click does. */

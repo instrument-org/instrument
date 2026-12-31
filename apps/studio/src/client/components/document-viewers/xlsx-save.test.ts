@@ -11,7 +11,7 @@ import {
   ZipReader,
   ZipWriter,
 } from "@zip.js/zip.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { withRelativeTargets } from "./xlsx-package";
 import { readBaseline, saveWorkbook, type SheetsEngine } from "./xlsx-save";
@@ -301,6 +301,38 @@ describe("saveWorkbook cell by cell", () => {
     expect(await partText(result.bytes, sheet1)).toContain(
       '<c r="B4" t="s"><v>2</v></c><c r="C4"><v>9</v></c><extLst>',
     );
+  });
+
+  it("looks for a row's extension list in that row alone", async () => {
+    const original = await withPart(fixture("comments.xlsx"), sheet1, (xml) =>
+      xml.replace(
+        "</sheetData>",
+        `${Array.from({ length: 500 }, (_, i) => `<row r="${i + 10}"><c r="A${i + 10}"><v>1</v></c></row>`).join("")}</sheetData>`,
+      ),
+    );
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("A20", 7);
+    });
+    // Counted in characters, since the time a search takes varies.
+    const { indexOf } = String.prototype;
+    let searched = 0;
+    const spy = vi
+      .spyOn(String.prototype, "indexOf")
+      .mockImplementation(function (this: string, term, from = 0) {
+        if (term === "<extLst") {
+          searched += this.length - from;
+        }
+        return indexOf.call(this, term, from);
+      });
+    const result = await save(original, bytes).finally(() => {
+      spy.mockRestore();
+    });
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    const xml = await partText(result.bytes, sheet1);
+    expect(xml).toContain('<c r="A20"><v>7</v></c>');
+    expect(searched).toBeLessThan(xml.length);
   });
 
   it("sets calculation on open over a setting written in single quotes", async () => {

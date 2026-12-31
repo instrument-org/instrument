@@ -1475,12 +1475,12 @@ function scanSheetData(source: string) {
       });
     }
     const afterCells = cells.at(-1)?.span.end ?? openEnd;
-    const extension = source.indexOf("<extLst", afterCells);
+    const extension = source.slice(afterCells, rowClose).indexOf("<extLst");
     rows.push({
       cells,
       close: rowClose,
       end: rowClose + "</row>".length,
-      extension: extension >= 0 && extension < rowClose ? extension : undefined,
+      extension: extension >= 0 ? afterCells + extension : undefined,
       number,
       openEnd,
       start: match.index,

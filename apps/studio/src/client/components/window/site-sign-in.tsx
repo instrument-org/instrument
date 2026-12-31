@@ -58,6 +58,28 @@ function useApp(slug: string | undefined) {
 }
 
 /**
+ * Whether the app is a new account of a service another account is already
+ * here for. A tab on the site is likely signed in as that one, so the new
+ * one signs in on its own sign-in page, never in such a tab.
+ */
+function useAddsAccount(app: App | undefined): boolean {
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
+  return (
+    app?.service !== undefined &&
+    app.neverConnected === true &&
+    (apps.data?.apps.some(
+      (each) =>
+        each.slug !== app.slug &&
+        each.service === app.service &&
+        each.neverConnected !== true,
+    ) ??
+      false)
+  );
+}
+
+/**
  * Whether a sign-in on an app's site, opened when its connection record was
  * written at `from`, has ended signed in: a web app connected, or any other
  * app's site seen signed in since, whatever its direct connection.
@@ -88,7 +110,8 @@ function useMarkSignedIn(name: string) {
  * opening it again shows the tab it is in, or opens it anew once that tab is
  * closed.
  * A tab of the group on screen already on the site, such as one the agent
- * opened to look, is where it opens first, unless it opens `beside` a tab.
+ * opened to look, is where it opens first, unless it opens `beside` a tab or
+ * signs in to another account of a service already here (`addsAccount`).
  */
 export function useSiteSignIn({
   askedIn,
@@ -109,6 +132,7 @@ export function useSiteSignIn({
   const appWindow = useContext(WindowContext);
   const windowTabs = useWindowTabs();
   const app = useApp(slug);
+  const addsAccount = useAddsAccount(app);
   const mark = useMarkSignedIn(name);
   const start = useMutation(rpcClient.apps.startWebSignIn.mutationOptions());
   const started = useSiteSignIns().get(slug);
@@ -116,7 +140,7 @@ export function useSiteSignIn({
   const readsCookies = app?.type === "web";
   const startedTab = windowTabs.allTabs.find(({ id }) => id === started?.tab);
   const onSite =
-    signInPage === undefined
+    signInPage === undefined || addsAccount
       ? undefined
       : tabOnSite(windowTabs, [
           signInPage,

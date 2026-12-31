@@ -21,7 +21,7 @@ index b3ee33f8919e46a566ab4056a8acda1f22c799d7..cb83031d9884a9ae2c661a149b1f8423
    }
    return value;
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..c669b392361b79355d1b1ccbca262e968a9ab4e4 100644
+index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..2e8007b0ab9e865812a3593c37c7f5daa87ad919 100644
 --- a/dist/index.d.ts	
 +++ b/dist/index.d.ts	
 @@ -2342,6 +2342,12 @@ interface UseXlsxViewerControllerOptions {
@@ -44,7 +44,7 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..c669b392361b79355d1b1ccbca262e96
 +    /**
 +     * Writes cells of the active worksheet as they are given, as one undoable
 +     * edit: a formula without reading it as typed text, a value without
-+     * coercing it. Returns false when nothing was written, in a read-only
++     * coercing it, null to leave the cell blank. Returns false when nothing was written, in a read-only
 +     * workbook or where a cell is in a pivot table.
 +     */
 +    setCells: (updates: ReadonlyArray<{
@@ -67,7 +67,7 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..c669b392361b79355d1b1ccbca262e96
 +    /**
 +     * Writes cells of the active worksheet as they are given, as one undoable
 +     * edit: a formula without reading it as typed text, a value without
-+     * coercing it. Returns false when nothing was written, in a read-only
++     * coercing it, null to leave the cell blank. Returns false when nothing was written, in a read-only
 +     * workbook or where a cell is in a pivot table.
 +     */
 +    setCells: (updates: ReadonlyArray<{
@@ -84,7 +84,7 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..c669b392361b79355d1b1ccbca262e96
       * Sets the value for a cell in the active worksheet.
       *
 diff --git a/dist/index.js b/dist/index.js
-index 11a81474389ec0c6207da17013b7e94519947f8b..7373d860980583c54132995653db53024e5828b5 100644
+index 11a81474389ec0c6207da17013b7e94519947f8b..ebe24e761460d7f2df2a22af0facda91f20b4d1d 100644
 --- a/dist/index.js	
 +++ b/dist/index.js	
 @@ -1935,6 +1935,22 @@ function cloneCellStyle(style) {
@@ -188,7 +188,7 @@ index 11a81474389ec0c6207da17013b7e94519947f8b..7373d860980583c54132995653db5302
 +      if (formula) {
 +        worksheet.setFormula(cellAddressToA1(cell), formula);
 +      } else if (value !== void 0) {
-+        worksheet.setCell(cellAddressToA1(cell), normalizeCellValue(value));
++        worksheet.setCell(cellAddressToA1(cell), value);
 +      }
 +      if (style) worksheet.setCellStyleAt(cell.row, cell.col, style);
 +    }

@@ -10,7 +10,7 @@ import {
   ZipWriter,
 } from "@zip.js/zip.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import "../../styles/globals.css";
 import budgetUrl from "../../../tests/fixtures/xlsx/openpyxl-budget.xlsx?url";
@@ -48,6 +48,11 @@ async function cellOnDisk(name: string) {
   if (disk.bytes.length === 0) {
     return null;
   }
+  const xml = await firstSheetOnDisk();
+  return xml.querySelector(`c[r="${name}"] v`)?.textContent;
+}
+
+async function firstSheetOnDisk() {
   const entries = await new ZipReader(
     new Uint8ArrayReader(disk.bytes),
   ).getEntries();
@@ -55,9 +60,7 @@ async function cellOnDisk(name: string) {
     ({ filename }) => filename === "xl/worksheets/sheet1.xml",
   );
   const xml = sheet?.directory ? "" : await sheet?.getData(new TextWriter());
-  return new DOMParser()
-    .parseFromString(xml ?? "", "application/xml")
-    .querySelector(`c[r="${name}"] v`)?.textContent;
+  return new DOMParser().parseFromString(xml ?? "", "application/xml");
 }
 
 /** The workbook with its first sheet's XML rewritten. */
@@ -129,6 +132,84 @@ it("calculates a whole column and more than a thousand formulas as a cell is edi
   // C13's formula opens as it was written.
   await userEvent.dblClick(grid, { position: { x: 300, y: 275 } });
   expect(openCellText()).toBe("=SUM(B:B)");
+});
+
+/** What the file has in a cell of its first sheet, its formula where it has one. */
+async function formulaOnDisk(name: string) {
+  const xml = await firstSheetOnDisk();
+  return xml.querySelector(`c[r="${name}"] f`)?.textContent;
+}
+
+it("moves a formula's references as it is filled down, and leaves deleted cells blank", async () => {
+  const grid = await openBudget((xml) =>
+    xml.replaceAll(/<c r="D[34]">.*?<\/c>/g, ""),
+  );
+  // D2, the total of its row, dragged by the handle at its corner to D4.
+  await userEvent.click(grid, { position: { x: 370, y: 55 } });
+  const handle = [...grid.element().querySelectorAll("div")].find(
+    ({ style }) => style.cursor === "crosshair" && style.display === "block",
+  );
+  if (!handle) {
+    throw new Error("The selection has no fill handle");
+  }
+  await userEvent.dragAndDrop(handle, grid, {
+    targetPosition: { x: 370, y: 95 },
+  });
+  await finishAllBeforeLeaving();
+  expect(await formulaOnDisk("D3")).toBe("B3+C3");
+  expect(await formulaOnDisk("D4")).toBe("B4+C4");
+  expect(await cellOnDisk("D4")).toBe("88");
+
+  // Without B4, D4 is C4 alone.
+  await userEvent.click(grid, { position: { x: 230, y: 95 } });
+  await userEvent.keyboard("{Delete}");
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("D4")).toBe("48");
+});
+
+it("moves a formula's references as it is copied and pasted, by keyboard and from the menu", async () => {
+  const grid = await openBudget((xml) =>
+    xml.replaceAll(/<c r="D[3-6]">.*?<\/c>/g, ""),
+  );
+  // The page may not use the clipboard itself here.
+  let items: ClipboardItem[] = [];
+  vi.spyOn(navigator.clipboard, "write").mockImplementation((written) => {
+    items = [...written];
+    return Promise.resolve();
+  });
+  vi.spyOn(navigator.clipboard, "read").mockImplementation(() =>
+    Promise.resolve(items),
+  );
+  const command = navigator.platform.startsWith("Mac") ? "Meta" : "Control";
+  await userEvent.click(grid, { position: { x: 370, y: 55 } });
+  await userEvent.keyboard(`{${command}>}c{/${command}}`);
+  await userEvent.click(grid, { position: { x: 370, y: 75 } });
+  const clipboardData = new DataTransfer();
+  for (const type of ["text/html", "text/plain"]) {
+    clipboardData.setData(
+      type,
+      (await (await items[0]?.getType(type))?.text()) ?? "",
+    );
+  }
+  expect(clipboardData.getData("text/plain")).toBe("44");
+  grid.element().dispatchEvent(
+    new ClipboardEvent("paste", {
+      bubbles: true,
+      cancelable: true,
+      clipboardData,
+    }),
+  );
+  await expect.poll(() => formulaOnDisk("D3")).toBe("B3+C3");
+
+  const choose = async (y: number, name: string) => {
+    await userEvent.click(grid, { button: "right", position: { x: 370, y } });
+    await userEvent.click(
+      page.getByRole("menuitem", { name: new RegExp(`^${name}`) }),
+    );
+  };
+  await choose(55, "Copy");
+  await choose(95, "Paste");
+  await expect.poll(() => formulaOnDisk("D4")).toBe("B4+C4");
 });
 
 it("saves what is typed in an open cell when the app quits and when the workbook closes", async () => {

@@ -51,6 +51,7 @@ import {
   type XlsxRefusal,
 } from "./xlsx-edit-session";
 import { calculateWorkbook } from "./xlsx-calculate";
+import { keepCopiedCells, selectedBlock } from "./xlsx-clipboard";
 import { editingController } from "./xlsx-editing";
 import { cellName } from "./xlsx-formulas";
 import { forEngine, withRelativeTargets } from "./xlsx-package";
@@ -249,7 +250,12 @@ function XlsxWorkbook({
     file,
     readOnly: editing === undefined,
   });
-  const controller = editing ? editingController(library) : library;
+  const controller = editing
+    ? editingController(library, {
+        copy: () => copyBlock(library, editing.hostPath),
+        file: editing.hostPath,
+      })
+    : library;
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
@@ -274,6 +280,8 @@ function XlsxWorkbook({
   // The rows are read asynchronously and the clipboard entry is handed the
   // promise rather than awaited, which is what keeps the write attached to the
   // gesture that asked for it.
+  // A workbook open to edit has its cells on the main thread, and copies its
+  // selection with the formulas kept for a paste (`copyBlock`).
   const copyRange = (
     range: null | ReturnType<typeof selectedRange>,
     format?: TableCopyFormat,
@@ -291,7 +299,20 @@ function XlsxWorkbook({
 
   useCopyShortcut({
     container: grid,
-    onCopy: () => copyRange(selectedRange(controller)),
+    onCopy: () => {
+      if (!editing) {
+        return copyRange(selectedRange(controller));
+      }
+      // An open cell's own text is the browser's to copy.
+      const isInOpenCell = document.activeElement?.closest(
+        "[data-xlsx-cell-editor]",
+      );
+      if (isInOpenCell || !selectedBlock(controller)) {
+        return false;
+      }
+      void controller.copySelectionToClipboard();
+      return true;
+    },
   });
 
   // A block of cells dragged out on the canvas offers itself to Instrument,
@@ -783,6 +804,25 @@ async function readRange({
       ),
     ),
   );
+}
+
+/** Copies the selected cells of a workbook open to edit, keeping their formulas for a paste. */
+async function copyBlock(controller: XlsxViewerController, file: string) {
+  const block = selectedBlock(controller);
+  if (!block) {
+    return false;
+  }
+  const id = keepCopiedCells(controller, block, file);
+  const shown = block.rows.map((row) =>
+    block.cols.map((col) => controller.getCellDisplayValue({ col, row })),
+  );
+  try {
+    await navigator.clipboard.write([tableClipboardItem(shown, "table", id)]);
+    return true;
+  } catch (error) {
+    logger.error("Copying the spreadsheet failed", error);
+    return false;
+  }
 }
 
 /**

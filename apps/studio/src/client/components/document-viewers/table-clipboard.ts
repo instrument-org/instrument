@@ -28,17 +28,21 @@ const PLAIN_TEXT: Record<TableCopyFormat, (rows: string[][]) => string> = {
  * `rows` may be a promise, for a viewer whose cells live in a worker. The item
  * still has to be constructed inside the gesture that asked for the copy;
  * handing it pending blobs is what keeps the write attached to that gesture.
+ *
+ * `id` names the copy in the HTML's table, for a viewer that keeps more of the
+ * cells than their text to know its own copy again when it is pasted.
  */
 export function tableClipboardItem(
   rows: Promise<string[][]> | string[][],
   format: TableCopyFormat = "table",
+  id?: string,
 ) {
   const resolved = Promise.resolve(rows);
   const toPlainText = PLAIN_TEXT[format];
 
   return new ClipboardItem({
     "text/html": resolved.then(
-      (value) => new Blob([toHtmlTable(value)], { type: "text/html" }),
+      (value) => new Blob([toHtmlTable(value, id)], { type: "text/html" }),
     ),
     "text/plain": resolved.then(
       (value) => new Blob([toPlainText(value)], { type: "text/plain" }),
@@ -90,14 +94,14 @@ function escapeMarkdownCell(value: string) {
     .replaceAll(/[\n\r]/g, " ");
 }
 
-function toHtmlTable(rows: string[][]) {
+function toHtmlTable(rows: string[][], id?: string) {
   const cells = rows
     .map(
       (row) =>
         `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`,
     )
     .join("");
-  return `<table>${cells}</table>`;
+  return `<table${id ? ` data-copied-cells="${id}"` : ""}>${cells}</table>`;
 }
 
 export function toTabSeparated(rows: string[][]) {

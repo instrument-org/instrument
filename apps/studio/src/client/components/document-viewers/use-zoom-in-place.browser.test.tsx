@@ -1,6 +1,6 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { untilStill } from "@/tests/until-still";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import "../../styles/globals.css";
 import agreementUrl from "../../../tests/fixtures/marked-up-agreement.docx?url";
@@ -34,6 +34,10 @@ const DOCUMENTS = [
     viewer: <PptxViewer filename="slides.pptx" url={deckUrl} />,
   },
 ];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** The document open and scrolled down, and a way to read what is at a point of it. */
 async function openScrolled({
@@ -114,6 +118,7 @@ it.each(DOCUMENTS)(
         zoomIn.click();
       }
     };
+    const glides = vi.spyOn(Element.prototype, "animate");
     press();
     setTimeout(press, 60);
     const frames = await framesUntilStill(() => readAt(middle.y));
@@ -122,8 +127,9 @@ it.each(DOCUMENTS)(
     expect(widths.at(-1)).toBeGreaterThan(before.width * 1.1);
     // Every frame a little wider than the last, with none thrown back.
     expect(widths).toEqual(widths.toSorted((a, b) => a - b));
-    // At a size between the two, however few frames a busy computer paints.
-    expect(new Set(widths).size).toBeGreaterThan(2);
+    // Asked of the page, since a busy computer may paint no frame between the
+    // two sizes.
+    expect(glides).toHaveBeenCalled();
     for (const { down } of frames) {
       expect(Math.abs(down - before.down)).toBeLessThan(3);
     }

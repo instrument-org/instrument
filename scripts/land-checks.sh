@@ -15,16 +15,19 @@
 #   scripts/land-checks.sh modes             # the modes above, for land.sh to ask
 #
 # What is checked is `git diff <target>...HEAD`, so a batch of branches is
-# checked as one change; `moved` checks the types and the given files' lint
-# and related tests. Of the tests a change reaches, at most the
-# RELATED_TESTS_LIMIT nearest it run. A failing test in a file the change does not touch runs
-# once more, and then on the target, before it fails the landing, and is
-# logged as flaky either way.
+# checked as one change; `moved` checks the types and the given files' lint.
 # Exits nonzero on the first failing check.
 #
-# A landing's own checks run on this Mac alone and with no browser tests, so
-# what only Linux, Windows or a browser test shows comes from CI after the
-# push, which `after-push` reports for the landing's session to fix.
+# A landing runs no tests and does not build Studio: CI does both after the
+# push, on Linux and Windows. A test only a Mac runs is not in CI, so run it
+# before landing a change it covers. `LAND_TESTS=1 scripts/land.sh` runs them first, for a change likely to
+# break something, and `moved` then runs the given files' related tests too.
+# Of the tests a change reaches, at most the RELATED_TESTS_LIMIT nearest it
+# run. A failing test in a file the change does not touch runs once more, and
+# then on the target, before it fails the landing, and is logged as flaky
+# either way.
+#
+# What a test or the build shows comes from CI after the push, which `after-push` reports for the landing's session to fix.
 # `LAND_CI=1 scripts/land.sh` runs CI first, for a change most likely to break
 # on another platform: `ci` pushes the change merged onto the target as a
 # commit of its own to `land/<branch>`, which ci.yml runs on, and waits for
@@ -100,7 +103,7 @@ run_checks() {
   # checks it. Its build is the slowest check here, so only a branch that
   # changes what a build bundles runs it: source outside tests, a manifest,
   # the lockfile, or the build's own config.
-  if grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
+  if [[ -n "${LAND_TESTS:-}" ]] && grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
     grep -qvE '\.test\.tsx?$|\.test-d\.ts$|/__tests__/|/test-utils?/'; then
     pnpm --filter @instrument-org/studio run --if-present check:startup ||
       fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
@@ -121,7 +124,11 @@ run_checks() {
   fi
 
   check_claude_code
-  related_tests "$changed"
+  if [[ -n "${LAND_TESTS:-}" ]]; then
+    related_tests "$changed"
+  else
+    echo "land: CI runs the tests and Studio's build after the push; LAND_TESTS=1 runs them before landing"
+  fi
 }
 
 # Whether the Claude Code a new Agent SDK brings still reads the transcripts
@@ -309,7 +316,7 @@ moved_checks() {
   files=$(printf '%s\n' "$@" | sed '/^$/d' | sort -u)
   check_types
   lint_files "$files"
-  related_tests "$files"
+  [[ -z "${LAND_TESTS:-}" ]] || related_tests "$files"
 }
 
 # With LAND_CI=1, CI on the change merged onto the target, before it queues.

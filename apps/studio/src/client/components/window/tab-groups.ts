@@ -239,19 +239,6 @@ export function groupLists({
   };
 }
 
-/** The chats no tab group in this window has a tab on. */
-export function chatsWithNoTab(
-  chats: readonly Chat[],
-  state: WindowTabs,
-): Chat[] {
-  const withTabs = new Set(
-    state.tabs.flatMap((tab) =>
-      tab.group === undefined ? [] : [chatOfTab(tab)],
-    ),
-  );
-  return chats.filter((chat) => !withTabs.has(chat.id));
-}
-
 /** Groups in the order the sidebar lists them: pinned ones first, whatever their places in the window's own list. */
 export function inSidebarOrder(open: readonly TabGroup[]): TabGroup[] {
   return [

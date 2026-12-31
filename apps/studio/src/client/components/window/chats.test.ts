@@ -1,32 +1,25 @@
-import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import {
   activityLabel,
-  byActivity,
   byLastUserMessage,
   byNewestChat,
   type ChatFilters,
-  chatTabMark,
   dayHeading,
   draftName,
   draftTitle,
   emptyLineFor,
   type Filterable,
   hasWords,
-  inPlace,
   matchesFilters,
   NO_FILTERS,
   outsideFilters,
-  type RailChatMark,
   railMarkOf,
   projectSearch,
   searchPlaceholderFor,
-  strongestMark,
   wordRanges,
 } from "./chats";
 import { type Draft } from "@/shared/drafts";
-import { chatHref } from "@/shared/window/window-href";
 
 function chat({
   holds,
@@ -287,32 +280,6 @@ describe("the marks the search narrows by", () => {
   });
 });
 
-describe("moving the column", () => {
-  const searched = {
-    ...NO_FILTERS,
-    search: "fence",
-    tags: ["bookmarked" as const],
-  };
-
-  it("leaves an app for a place, keeping the search and its marks", () => {
-    expect(inPlace({ ...searched, apps: ["gmail"] }, "archived")).toEqual({
-      ...searched,
-      place: "archived",
-    });
-    expect(inPlace({ ...searched, place: "archived" }, undefined)).toEqual(
-      searched,
-    );
-  });
-
-  it("drops the marks in Drafts, since a draft carries neither", () => {
-    expect(inPlace(searched, "drafts")).toEqual({
-      ...searched,
-      place: "drafts",
-      tags: [],
-    });
-  });
-});
-
 describe("the projects' order", () => {
   it("puts the project with the newest chat first, and one with none by when it was made", () => {
     const projects = [
@@ -345,33 +312,6 @@ describe("day headings", () => {
     ["December 30, 2025", new Date(2025, 11, 30, 9)],
   ])("says %s", (heading, date) => {
     expect(dayHeading(date, now)).toBe(heading);
-  });
-});
-
-describe("activity order", () => {
-  it("puts the item something last happened in at the top", () => {
-    const chats = [
-      { id: "b", updatedAt: new Date(2026, 8, 15, 8).getTime() },
-      { id: "d", updatedAt: new Date(2026, 8, 16, 11).getTime() },
-      { id: "a", updatedAt: new Date(2026, 8, 14, 8).getTime() },
-      { id: "c", updatedAt: new Date(2026, 8, 16, 9).getTime() },
-    ];
-    expect(byActivity(chats).map((row) => row.id)).toEqual([
-      "d",
-      "c",
-      "b",
-      "a",
-    ]);
-  });
-
-  it("leaves the list it was given as it was", () => {
-    const chats = [
-      { id: "a", updatedAt: 1 },
-      { id: "b", updatedAt: 2 },
-    ];
-    const sorted = byActivity(chats);
-    expect(sorted).not.toBe(chats);
-    expect(chats.map((row) => row.id)).toEqual(["a", "b"]);
   });
 });
 
@@ -600,55 +540,6 @@ describe("the rail's Chat dot", () => {
     ],
   ])("%s: %j", (_label, chats, mark) => {
     expect(railMarkOf(chats)).toBe(mark);
-    // The rail's Chat never wears the unread dot.
-    expect(
-      strongestMark(chats.flatMap((each) => railMarkOf([each]) ?? [])),
-    ).toBe(mark === "unread" ? undefined : mark);
-  });
-});
-
-describe("chatTabMark", () => {
-  const ONE = ChatIdSchema.parse("2026-10-23-pricing-ab12");
-  const OTHER = ChatIdSchema.parse("2026-10-23-quotes-cd34");
-  const marks = new Map<ChatId, RailChatMark>([
-    [ONE, "unread"],
-    [OTHER, "waiting"],
-  ]);
-
-  it.each<
-    [
-      string,
-      string,
-      Map<ChatId, RailChatMark>,
-      boolean,
-      ReturnType<typeof chatTabMark>,
-    ]
-  >([
-    [
-      "an unread chat behind",
-      chatHref(ONE),
-      marks,
-      false,
-      { dot: "unread", isWorking: false },
-    ],
-    ["the same chat up", chatHref(ONE), marks, true, { isWorking: false }],
-    [
-      "a chat waiting behind",
-      chatHref(OTHER),
-      marks,
-      false,
-      { dot: "waiting", isWorking: false },
-    ],
-    [
-      "a working chat up",
-      chatHref(ONE),
-      new Map([[ONE, "working"]]),
-      true,
-      { isWorking: true },
-    ],
-    ["the inbox", "/chats", marks, false, { isWorking: false }],
-  ])("%s", (_label, href, chatMarks, isUp, expected) => {
-    expect(chatTabMark(href, chatMarks, { isUp })).toEqual(expected);
   });
 });
 

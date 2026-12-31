@@ -1,6 +1,5 @@
-// What every Markdown editor in Studio sets up on Crepe alike, whether it
-// edits a file (editor-session.ts) or a value a form saves (value-session.ts):
-// the icons its menus wear, how it writes Markdown back, and the decoration
+// What the Markdown editor (editor-session.ts) sets up on Crepe: the icons its
+// menus wear, how it writes Markdown back, and the decoration
 // the stylesheet lays out the caret's blocks by.
 import { codeHighlighting } from "@/client/components/code-editor/theme";
 import { type Editor, remarkStringifyOptionsCtx } from "@milkdown/kit/core";

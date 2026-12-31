@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { openOwnFileToRead, ownFolder, writeOwnFile } from "./own-file";
+import { openOwnFile, openOwnFileToRead, ownFolder } from "./own-file";
 
 // The app writes as itself into folders the agent's programs can change, so a
 // link planted anywhere on the way must stop it rather than be followed.
@@ -54,7 +54,12 @@ describe("own-file", () => {
     fs.rmSync(folder, { recursive: true });
     fs.symlinkSync(real, folder);
     expect(() => {
-      writeOwnFile({ data: "x", file: path.join(folder, "a.log"), folder });
+      openOwnFile({
+        file: path.join(folder, "a.log"),
+        flags: fs.constants.O_WRONLY | fs.constants.O_CREAT,
+        folder,
+        make: true,
+      });
     }).toThrow(expect.objectContaining({ code: "ELOOP" }));
     expect(fs.readdirSync(real)).toEqual([]);
   });
@@ -66,19 +71,6 @@ describe("own-file", () => {
     }).toThrow(expect.objectContaining({ code: "ENOENT" }));
     ownFolder({ dir, folder, make: true });
     expect(fs.statSync(dir).isDirectory()).toBe(true);
-  });
-
-  it("writes whole, leaving no temp file, and replaces a link at the file's name", () => {
-    const secret = path.join(root, "secret");
-    fs.writeFileSync(secret, "keep");
-    const file = path.join(folder, "sub", "app.json");
-    fs.mkdirSync(path.dirname(file));
-    fs.symlinkSync(secret, file);
-    writeOwnFile({ data: "new", file, folder });
-    expect(fs.readFileSync(secret, "utf8")).toBe("keep");
-    expect(fs.lstatSync(file).isSymbolicLink()).toBe(false);
-    expect(fs.readFileSync(file, "utf8")).toBe("new");
-    expect(fs.readdirSync(path.dirname(file))).toEqual(["app.json"]);
   });
 
   it("opens to read only a regular file, never through a link", async () => {

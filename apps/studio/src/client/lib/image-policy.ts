@@ -128,14 +128,6 @@ export function isImageKindAllowed(
   return kind !== "rejected" && kinds.includes(kind);
 }
 
-/** Whether a source is one of the kinds this surface takes. */
-export function isImageSourceAllowed(
-  src: string | undefined,
-  kinds: readonly ImageSourceKind[],
-): boolean {
-  return isImageKindAllowed(classifyImageSource(src), kinds);
-}
-
 /**
  * Markdown the agent wrote, or the user did.
  *

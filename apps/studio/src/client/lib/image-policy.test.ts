@@ -4,13 +4,19 @@ import { rendererContentSecurityPolicy } from "../../content-security-policy";
 import {
   classifyImageSource,
   fileImageKinds,
-  isImageSourceAllowed,
+  isImageKindAllowed,
+  type ImageSourceKind,
   MARKDOWN_IMAGE_KINDS,
   REMOTE_HOST_SUFFIXES,
   REMOTE_HOSTS,
   UNTRUSTED_FILE_IMAGE_KINDS,
   UNTRUSTED_TASK_FILE_IMAGE_KINDS,
 } from "./image-policy";
+
+/** Whether a surface that takes `kinds` draws `src`, asked as the surfaces ask. */
+function isDrawn(src: string, kinds: readonly ImageSourceKind[]) {
+  return isImageKindAllowed(classifyImageSource(src), kinds);
+}
 
 describe("classifyImageSource", () => {
   it.each([
@@ -56,7 +62,7 @@ describe("classifyImageSource", () => {
   });
 });
 
-describe("isImageSourceAllowed", () => {
+describe("isImageKindAllowed", () => {
   // Markdown written for this reader points wherever the classifier knows a
   // source to be, since every kind it names is one such a document may mean.
   it("gives markdown every kind it can read", () => {
@@ -65,7 +71,7 @@ describe("isImageSourceAllowed", () => {
       "./output/plot.png",
       "https://raw.githubusercontent.com/o/r/main/p.png",
     ]) {
-      expect(isImageSourceAllowed(src, MARKDOWN_IMAGE_KINDS)).toBe(true);
+      expect(isDrawn(src, MARKDOWN_IMAGE_KINDS)).toBe(true);
     }
   });
 
@@ -73,10 +79,7 @@ describe("isImageSourceAllowed", () => {
   // the narrowest answer costs it nothing.
   it("gives an untrusted file embedded bytes and nothing else", () => {
     expect(
-      isImageSourceAllowed(
-        "data:image/png;base64,QUJD",
-        UNTRUSTED_FILE_IMAGE_KINDS,
-      ),
+      isDrawn("data:image/png;base64,QUJD", UNTRUSTED_FILE_IMAGE_KINDS),
     ).toBe(true);
 
     for (const src of [
@@ -84,7 +87,7 @@ describe("isImageSourceAllowed", () => {
       "http://assets.task-1.localhost:4321/p.png",
       "https://raw.githubusercontent.com/o/r/main/p.png",
     ]) {
-      expect(isImageSourceAllowed(src, UNTRUSTED_FILE_IMAGE_KINDS)).toBe(false);
+      expect(isDrawn(src, UNTRUSTED_FILE_IMAGE_KINDS)).toBe(false);
     }
   });
 
@@ -99,25 +102,21 @@ describe("isImageSourceAllowed", () => {
       "/output/plot.png",
       "../output/plot.png",
     ]) {
-      expect(isImageSourceAllowed(src, UNTRUSTED_TASK_FILE_IMAGE_KINDS)).toBe(
-        true,
-      );
+      expect(isDrawn(src, UNTRUSTED_TASK_FILE_IMAGE_KINDS)).toBe(true);
     }
 
     for (const src of [
       "http://assets.task-1.localhost:4321/p.png",
       "https://raw.githubusercontent.com/o/r/main/p.png",
     ]) {
-      expect(isImageSourceAllowed(src, UNTRUSTED_TASK_FILE_IMAGE_KINDS)).toBe(
-        false,
-      );
+      expect(isDrawn(src, UNTRUSTED_TASK_FILE_IMAGE_KINDS)).toBe(false);
     }
   });
 
   // Listing every kind must not be a way to say yes to anything.
   it("never admits a rejected source", () => {
     expect(
-      isImageSourceAllowed("https://tracker.test/pixel.png", [
+      isDrawn("https://tracker.test/pixel.png", [
         "embedded",
         "rejected",
         "remote",
@@ -139,15 +138,13 @@ describe("fileImageKinds", () => {
     [undefined, false],
   ] as const)("a %s file draws web images: %s", (mark, drawn) => {
     for (const relative of [true, false]) {
-      expect(
-        isImageSourceAllowed(web, fileImageKinds(mark, { relative })),
-      ).toBe(drawn);
+      expect(isDrawn(web, fileImageKinds(mark, { relative }))).toBe(drawn);
     }
   });
 
   it("never admits plain http, whatever the mark", () => {
     expect(
-      isImageSourceAllowed(
+      isDrawn(
         "http://example.test/chart.png",
         fileImageKinds("unmarked", { relative: true }),
       ),

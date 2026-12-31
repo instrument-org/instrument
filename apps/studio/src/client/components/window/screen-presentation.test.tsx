@@ -1,4 +1,4 @@
-import { outputFolderHref } from "@/client/lib/output-folder";
+import { folderHref } from "@/shared/computer-href";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
@@ -64,7 +64,7 @@ describe("screenIdentity", () => {
     ["the home folder", "/files?path=&root=~", "sam"],
     [
       "the Instrument folder a Finder opens at",
-      outputFolderHref("~/Documents/Instrument"),
+      folderHref("~/Documents/Instrument"),
       "Instrument",
     ],
     [
@@ -141,7 +141,7 @@ describe("screenIdentity location", () => {
     ["the home folder", "/files?path=&root=~", "~"],
     [
       "the Instrument folder a Finder opens at",
-      outputFolderHref("~/Documents/Instrument"),
+      folderHref("~/Documents/Instrument"),
       "~/Documents/Instrument",
     ],
     [

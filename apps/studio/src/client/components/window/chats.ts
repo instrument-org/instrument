@@ -1,6 +1,6 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { stripPastedText } from "@instrument-org/shared/pasted-text";
-import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
+import { type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
 import { shownName, APP_NAME, placeholderTitle } from "@instrument-org/shared";
@@ -12,7 +12,6 @@ import { isSameYear } from "date-fns/isSameYear";
 import { unique } from "radashi";
 
 import { type Draft } from "@/shared/drafts";
-import { matchScreen } from "@/shared/window/window-href";
 
 /** A chat as the chat lists it: the first message, the title, and where it stands. */
 export type Chat = NonNullable<RPCOutput["workspace"]["chats"]["byId"]>;
@@ -63,25 +62,6 @@ export interface Filterable {
   project?: string;
   /** Whether it carries the unread mark: something in it not yet looked at. */
   unread: boolean;
-}
-
-/**
- * The column standing in a place: the inbox (none), Drafts or Archived, the
- * tabs under the search. A place is a view of every chat, so it leaves an
- * app behind; the marks narrowing the search stay, except in Drafts, where a
- * draft carries neither.
- */
-export function inPlace(
-  filters: ChatFilters,
-  place: ChatPlace | undefined,
-): ChatFilters {
-  const { place: _place, ...rest } = filters;
-  return {
-    ...rest,
-    apps: [],
-    ...(place === undefined ? {} : { place }),
-    tags: place === "drafts" ? [] : filters.tags,
-  };
 }
 
 /** Whether every word searched for turns up in what a row shows, whatever its case. Nothing searched for matches everything. */
@@ -337,11 +317,6 @@ export function shortActivityLabel(date: Date, now: Date): string {
       });
 }
 
-/** Items by when something last happened in each, newest first. */
-export function byActivity<T extends { updatedAt: number }>(chats: T[]): T[] {
-  return [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
-}
-
 /**
  * What a draft is called wherever one is named: by its words, or with none
  * by what it holds, which is the first comment typed on a file, else its
@@ -419,49 +394,6 @@ export function railMarkOf(
     return "working";
   }
   return inbox.some((chat) => chat.unread) ? "unread" : undefined;
-}
-
-/**
- * The dot the rail's Chat wears for the marks its chats wear alone: a chat
- * waiting on the user, or else one working. An unread chat wears its dot on
- * its own tab but never badges the rail.
- */
-export function strongestMark(
-  marks: Iterable<RailChatMark>,
-): RailChatMark | undefined {
-  const worn = new Set(marks);
-  return (["waiting", "working"] as const).find((mark) => worn.has(mark));
-}
-
-/**
- * What one chat wears where it stands outside the chat itself, in its window
- * tab or its bar along the foot: its title shimmers while it works, and the
- * rail's dot sits on its icon for a reply not yet seen or a question waiting,
- * except where the chat is up, which is the chat on screen.
- */
-function chatMarkShown(
-  mark: RailChatMark | undefined,
-  { isUp }: { isUp: boolean },
-): { dot?: "unread" | "waiting"; isWorking: boolean } {
-  return {
-    ...(!isUp && (mark === "unread" || mark === "waiting")
-      ? { dot: mark }
-      : {}),
-    isWorking: mark === "working",
-  };
-}
-
-/** What a window tab standing at `href` wears for its chat (`chatMarkShown`). */
-export function chatTabMark(
-  href: string,
-  chatMarks: ReadonlyMap<ChatId, RailChatMark>,
-  { isUp }: { isUp: boolean },
-): { dot?: "unread" | "waiting"; isWorking: boolean } {
-  const screen = matchScreen(href);
-  return chatMarkShown(
-    screen.kind === "chat" ? chatMarks.get(screen.chat) : undefined,
-    { isUp },
-  );
 }
 
 /** Chats by when the user last messaged them, newest first. */

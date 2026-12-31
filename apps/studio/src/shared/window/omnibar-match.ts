@@ -1,5 +1,4 @@
 import { isPathLike } from "@/shared/typed-path";
-import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { searchedWordsOf } from "@/shared/resolve-url-or-search";
 import { withoutWww } from "@instrument-org/shared";
 import { type PickLog, picksStartingWith } from "@/shared/remembered-picks";
@@ -56,8 +55,6 @@ export interface PathQuery {
   /** The start of the name the words are reaching for; empty after a separator. */
   prefix: string;
 }
-
-const fuzzy = boundedFuzzy({ intraMode: 1 });
 
 /** An address as a person reads it: the host and the path, no scheme, no trailing slash. */
 export function shownAddress(url: string): string {
@@ -164,43 +161,6 @@ export function pickedPageCompletion(
   return byWords
     ? { rest: byWords.typed.slice(typed.length), url: byWords.url }
     : undefined;
-}
-
-/**
- * Things in a list the words name, best first: a name the words start, then
- * one with a word the words start, then one holding the words anywhere, then
- * one holding the words' letters in order and close together, which is the
- * matcher the app's other searches use.
- */
-export function matchNames<T>(
-  typed: string,
-  items: T[],
-  nameOf: (item: T) => string,
-): T[] {
-  const lower = typed.trim().toLowerCase();
-  if (!lower) {
-    return [];
-  }
-  const names = items.map((item) => nameOf(item).toLowerCase());
-  const tier = (name: string) =>
-    name.startsWith(lower)
-      ? 0
-      : name.split(/[\s\-_./]+/).some((word) => word.startsWith(lower))
-        ? 1
-        : name.includes(lower)
-          ? 2
-          : undefined;
-  const loose = new Set(fuzzy.filter(names, lower) ?? []);
-  return items
-    .map((item, index) => ({
-      item,
-      rank: tier(names[index] ?? "") ?? (loose.has(index) ? 3 : undefined),
-    }))
-    .filter(
-      (entry): entry is { item: T; rank: number } => entry.rank !== undefined,
-    )
-    .sort((a, b) => a.rank - b.rank)
-    .map((entry) => entry.item);
 }
 
 /**

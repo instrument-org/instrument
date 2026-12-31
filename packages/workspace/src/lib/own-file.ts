@@ -1,14 +1,4 @@
-import {
-  closeSync,
-  constants,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { constants, lstatSync, mkdirSync, openSync } from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { noFollowFlag, nonBlockFlag } from "./open-flags";
@@ -128,52 +118,6 @@ export async function openOwnFileToRead({
     });
   }
   return handle;
-}
-
-/**
- * Writes a file whole, as {@link openOwnFile} opens it, making its folders:
- * to a temp name beside it no sync engine carries, synced to disk, then
- * renamed over it, so a reader sees one version or the one before it and a
- * crash mid-write leaves the older file. A link planted at the file's name
- * is replaced by the rename rather than followed.
- */
-export function writeOwnFile({
-  data,
-  file,
-  folder,
-}: {
-  data: string | Uint8Array;
-  file: string;
-  folder: string;
-}): void {
-  const temporary = path.join(
-    path.dirname(file),
-    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
-  );
-  try {
-    // One a crash left under this process id.
-    rmSync(temporary, { force: true });
-    const fd = openOwnFile({
-      file: temporary,
-      flags:
-        constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        constants.O_TRUNC,
-      folder,
-      make: true,
-    });
-    try {
-      writeFileSync(fd, data);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(temporary, file);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
-  }
 }
 
 function isCode(error: unknown, code: string): boolean {

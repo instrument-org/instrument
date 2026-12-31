@@ -14,10 +14,12 @@ export const SCHEDULED_CHATS_LINE = `Work of yours can run later here, as a sche
 export const SCHEDULE_HELP = `<chat> is a chat's id, "$${CHAT_VARIABLE}" for this one, which it also is when
 left out. With nothing else, shows the chat's schedule and its next runs;
 \`${CHATS_COMMAND.name} list --scheduled\` shows every chat's.
-A chat has one schedule, and a new rule replaces it. Each run is a new turn in
-the chat that starts from a note saying which run it is, with the instructions
-stdin gives: what each run does, kept with the schedule and changed by giving
-them again. The user sees the change as a step with Undo.
+A chat has one schedule, and a new rule replaces it. A paused one stays paused
+through a new rule, until --resume, which is for when the user wants its runs
+again. Each run is a new turn in the chat that starts from a note saying which
+run it is, with the instructions stdin gives: what each run does, kept with the
+schedule and changed by giving them again. The user sees the change as a step
+with Undo.
 
   ${SCHEDULE} <chat> '<rule>' [--name "Panthers home games"] <<'EOF'
   <what each run does>

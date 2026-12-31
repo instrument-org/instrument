@@ -75,6 +75,12 @@ describe("changedSchedule", () => {
     expect(changedSchedule(null, { kind: "move" })).toBeNull();
   });
 
+  it("says the person paused it, until it is resumed", () => {
+    const paused = changedSchedule(schedule, { kind: "pause" });
+    expect(paused).toEqual({ ...schedule, paused: true, pausedBy: "person" });
+    expect(changedSchedule(paused, { kind: "resume" })).toEqual(schedule);
+  });
+
   it("puts back a stopped schedule only while the chat has none", () => {
     const restore = { kind: "restore", schedule } as const;
     const setSince = { ...schedule, name: "Every Monday" };

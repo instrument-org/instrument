@@ -31,7 +31,7 @@ import {
 import { type Workspace } from "../workspace";
 import { workspaceLayout } from "../workspace-layout";
 import { workspacePlaces } from "../workspace-places";
-import { changeChatSchedule } from "./change-schedule";
+import { changeChatSchedule, withPause } from "./change-schedule";
 import { nextRunTimes } from "./run-times";
 import { temporal } from "./temporal";
 import {
@@ -243,7 +243,7 @@ async function stoppedSchedule(chatId: ChatId): Promise<Schedule | undefined> {
   // `field` is what says which change it is, which `findLast` doesn't narrow by.
   const schedule = stopped?.field === "schedule" ? stopped.before : null;
   return schedule && nextRunTimes(schedule.rule, Date.now(), 1).length > 0
-    ? { ...schedule, paused: false }
+    ? withPause(schedule, false)
     : undefined;
 }
 

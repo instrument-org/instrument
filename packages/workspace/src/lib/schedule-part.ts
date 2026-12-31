@@ -37,6 +37,7 @@ export async function createSchedulePart({
               name: schedule.name,
               next: nextRunTimes(schedule.rule, Date.now(), RUNS_NAMED),
               paused: schedule.paused,
+              ...(schedule.pausedBy && { pausedBy: schedule.pausedBy }),
               times: scheduleWords(schedule.rule, LOCALE),
               timeZone: schedule.rule.timeZone,
             }

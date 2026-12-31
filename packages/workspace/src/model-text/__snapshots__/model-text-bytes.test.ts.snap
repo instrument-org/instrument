@@ -1758,6 +1758,12 @@ Your last 3 steps made the same tool calls and got the same results. The turn is
 The user restored /Users/mac-user/Instrument/faq.md to v2. That is the file now, v6, kept at /Users/mac-user/.instrument/work/Instrument/chat/Versions/faq.md/v6.md.
 </instrument-system-note>",
   "runningRouterModel": "Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id openrouter). You are still Instrument, the agent. Asked what model you are, name the model plainly.",
+  "schedulePaused": "
+<instrument-system-note>
+This chat has a schedule: "Morning prices" (Every day at 8:00 AM). The user paused it, so nothing runs until it is resumed.
+
+Its runs are how you come back to the user on your own, and none will come while it is paused. Before you answer each message, work out whether you will want to know or do something later. If so, ask in your reply whether to resume the schedule for it, and resume it only once the user says yes. When the user's message itself asks for the runs to start again, that is the yes. Asking to change its time, name or what it does is not: make the change, which leaves it paused, tell the user it is still paused, and ask. Never say you will check back while it is paused. \`instrument chats schedule --help\` says how.
+</instrument-system-note>",
   "scheduleStopped": "
 <instrument-system-note>
 The user stopped this chat's schedule ("Every weekday at 8:00 AM") in the app; it runs no more unless set again.
@@ -2698,10 +2704,12 @@ exports[`the exported text constants > scheduleCommand 1`] = `
   "SCHEDULE_HELP": "<chat> is a chat's id, "$INSTRUMENT_CHAT" for this one, which it also is when
 left out. With nothing else, shows the chat's schedule and its next runs;
 \`instrument chats list --scheduled\` shows every chat's.
-A chat has one schedule, and a new rule replaces it. Each run is a new turn in
-the chat that starts from a note saying which run it is, with the instructions
-stdin gives: what each run does, kept with the schedule and changed by giving
-them again. The user sees the change as a step with Undo.
+A chat has one schedule, and a new rule replaces it. A paused one stays paused
+through a new rule, until --resume, which is for when the user wants its runs
+again. Each run is a new turn in the chat that starts from a note saying which
+run it is, with the instructions stdin gives: what each run does, kept with the
+schedule and changed by giving them again. The user sees the change as a step
+with Undo.
 
   instrument chats schedule <chat> '<rule>' [--name "Panthers home games"] <<'EOF'
   <what each run does>

@@ -1,3 +1,4 @@
+import { omit } from "radashi";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -27,7 +28,12 @@ export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
 ]);
 export type ScheduleChange = z.output<typeof ScheduleChangeSchema>;
 
-/** The schedule `change` leaves, from the one the chat has. */
+/** `schedule` paused or running, with no word of the person pausing it. */
+export function withPause(schedule: Schedule, paused: boolean): Schedule {
+  return { ...omit(schedule, ["pausedBy"]), paused };
+}
+
+/** The schedule `change` leaves, from the one the chat has, as the person makes it. */
 export function changedSchedule(
   had: null | Schedule,
   change: ScheduleChange,
@@ -40,9 +46,11 @@ export function changedSchedule(
     case "stop": {
       return null;
     }
-    case "pause":
+    case "pause": {
+      return had && { ...had, paused: true, pausedBy: "person" };
+    }
     case "resume": {
-      return had && { ...had, paused: change.kind === "pause" };
+      return had && withPause(had, false);
     }
     case "move": {
       return had && { ...had, runsOn: change.to ?? workspacePlaces().deviceId };

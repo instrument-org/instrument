@@ -130,8 +130,8 @@ export type ScheduleRule = z.output<typeof ScheduleRuleSchema>;
 
 /**
  * A chat's schedule, as its `schedule` setting holds it: the rule, the name
- * its agent gave it, whether the person paused it, and the one computer
- * that runs it.
+ * its agent gave it, whether it is paused, and the one computer that runs
+ * it.
  */
 export const ScheduleSchema = z.object({
   /** What each run is to do, as the agent that set the schedule wrote it; without it a run goes by what the chat says. */
@@ -140,6 +140,11 @@ export const ScheduleSchema = z.object({
   name: z.string().min(1),
   /** Run times that pass while paused are skipped, never caught up. */
   paused: z.boolean(),
+  /**
+   * Set while the person's own Pause stands, which the agent is told of.
+   * Absent where an agent paused it, or a build that didn't say who did.
+   */
+  pausedBy: z.literal("person").optional(),
   rule: ScheduleRuleSchema,
   /** The computer that runs it; every other only shows it. */
   runsOn: DeviceIdSchema,

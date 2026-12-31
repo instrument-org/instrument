@@ -2948,6 +2948,8 @@ export namespace SessionMessageDataPart {
         /** The coming runs, in epoch ms, soonest first; empty when none is left. */
         next: z.array(z.number()),
         paused: z.boolean(),
+        /** Set while the person's own Pause stands. */
+        pausedBy: z.literal("person").optional(),
         /** When it runs, in words: "Every day at 8:00 PM". */
         times: z.string(),
         timeZone: z.string(),

@@ -78,6 +78,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { type ModelAccess } from "../model-access/model-access";
+import { changeChatSchedule } from "../schedule/change-schedule";
 import { NO_MODELS } from "../../test/helpers/no-models";
 
 const apps = createMemoryAppsConfig();
@@ -1662,6 +1663,25 @@ describe("instrument chats schedule", () => {
       ...second,
       instructions: "Check hotels.",
     });
+  });
+
+  it("keeps a schedule the user paused paused through a new rule, saying so, until --resume", async () => {
+    await one(`instrument chats schedule '${DAILY}'`);
+    await changeChatSchedule(own.chatId, { kind: "pause" });
+
+    const { stdout } = await one(`instrument chats schedule '${MONDAYS}'`);
+    expect(await scheduleIn(own.chatId)).toMatchObject({
+      name: "Every Monday at 9:00 AM",
+      paused: true,
+      pausedBy: "person",
+    });
+    expect(stdout).toContain("It is still paused.");
+    expect(stdout).toContain("Paused by the user:");
+
+    await one("instrument chats schedule --resume");
+    const resumed = await scheduleIn(own.chatId);
+    expect(resumed?.paused).toBe(false);
+    expect(resumed).not.toHaveProperty("pausedBy");
   });
 
   it("takes a rule alone as this chat's", async () => {

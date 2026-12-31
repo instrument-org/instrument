@@ -1,3 +1,4 @@
+import { pick } from "radashi";
 import { z } from "zod";
 
 import {
@@ -12,7 +13,7 @@ import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { chatById } from "../chat/chats";
 import { listComputers } from "../computers";
 import { resolveChat } from "../record-folders";
-import { changedSchedule } from "../schedule/change-schedule";
+import { changedSchedule, withPause } from "../schedule/change-schedule";
 import { checkScheduleRule } from "../schedule/check-schedule";
 import { nextRunTimes, overrideKeyOf } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
@@ -37,14 +38,14 @@ export async function scheduleText(
   schedule: Schedule,
   nowMs: number,
 ): Promise<string> {
-  const { instructions, name, paused, rule, runsOn } = schedule;
+  const { instructions, name, paused, pausedBy, rule, runsOn } = schedule;
   const runs = nextRunTimes(rule, nowMs, RUNS_LISTED);
   const where =
     runsOn === workspacePlaces().deviceId
       ? ""
       : `\nIt runs on ${await computerNamed(runsOn)}, not this computer. The user can move it: Move Here, over the chat's reply box.`;
   const state = paused
-    ? "\nPaused: run times pass without running until it is resumed."
+    ? `\nPaused${pausedBy === "person" ? " by the user" : ""}: run times pass without running until it is resumed.`
     : "";
   const next =
     runs.length === 0
@@ -253,13 +254,16 @@ export const chatsSchedule = defineCapability({
         nowMs: now,
         rule,
       });
-      const after =
-        isThisChat || had === null ? made : { ...made, runsOn: had.runsOn };
+      const after: Schedule = {
+        ...made,
+        ...(had?.paused && pick(had, ["paused", "pausedBy"])),
+        ...(had !== null && !isThisChat && { runsOn: had.runsOn }),
+      };
       return set(
         after,
         had === null
           ? `Scheduled ${which}.`
-          : `Scheduled ${which}, in place of its schedule "${had.name}" (rule: ${JSON.stringify(had.rule)}).`,
+          : `Scheduled ${which}, in place of its schedule "${had.name}" (rule: ${JSON.stringify(had.rule)}).${had.paused ? " It is still paused." : ""}`,
       );
     }
     if (read === undefined || had === null) {
@@ -293,7 +297,7 @@ export const chatsSchedule = defineCapability({
         return `The schedule of ${which} is already ${pause ? "paused" : "running"}.`;
       }
       return set(
-        { ...had, paused: pause },
+        withPause(had, pause),
         `${pause ? "Paused" : "Resumed"} the schedule of ${which}.`,
       );
     }

@@ -333,24 +333,25 @@ describe("turned on and off in Settings", () => {
     const chatId = await made();
     const before = await scheduleOf(chatId);
     await turnUpdateMemories(false, services());
-    expect(await scheduleOf(chatId)).toEqual({ ...before, paused: true });
+    expect(await scheduleOf(chatId)).toEqual({
+      ...before,
+      paused: true,
+      pausedBy: "person",
+    });
     await turnUpdateMemories(true, services());
     expect(await scheduleOf(chatId)).toEqual(before);
   });
 
   it("puts back the schedule the person's Stop took off, as they had changed it", async () => {
     const chatId = await made();
-    const theirs = {
-      ...(await scheduleOf(chatId))!,
-      name: "Sundays",
-      paused: true,
-    };
+    const running = { ...(await scheduleOf(chatId))!, name: "Sundays" };
+    const theirs = { ...running, paused: true, pausedBy: "person" as const };
     (await setChatSchedule(chatId, theirs))._unsafeUnwrap();
     await changeChatSchedule(chatId, { kind: "stop" });
     await keepScheduleStop(chatId, theirs);
 
     await turnUpdateMemories(true, services());
-    expect(await scheduleOf(chatId)).toEqual({ ...theirs, paused: false });
+    expect(await scheduleOf(chatId)).toEqual(running);
   });
 
   it("sets the weekly schedule where the one stopped has no run left", async () => {

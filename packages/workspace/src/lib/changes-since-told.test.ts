@@ -218,7 +218,9 @@ it("tells a chat its schedule once, again when it changes, and that it was taken
     return SessionMessage.toUIMessages(messages)
       .at(-1)
       ?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))
-      .filter((text) => /runs on a schedule|no schedule now/.test(text));
+      .filter((text) =>
+        /has a schedule|runs on a schedule|no schedule now/.test(text),
+      );
   };
   const schedule = {
     name: "Seed prices",

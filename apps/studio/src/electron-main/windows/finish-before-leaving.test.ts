@@ -1,4 +1,5 @@
 import { LEAVING_CHANNEL } from "@/shared/leaving";
+import { UNSAVED_FILES_CHANNEL } from "@/shared/unsaved-files";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -13,7 +14,7 @@ vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { finishBeforeLeaving, serveLeaving } =
+const { finishBeforeLeaving, serveLeaving, unsavedFilesIn } =
   await import("./finish-before-leaving");
 serveLeaving();
 
@@ -27,7 +28,8 @@ function windowAnswering(
   {
     hasStarted = true,
     isLoading = false,
-  }: { hasStarted?: boolean; isLoading?: boolean } = {},
+    unsaved,
+  }: { hasStarted?: boolean; isLoading?: boolean; unsaved?: string[] } = {},
 ) {
   const contents = Object.assign(new EventEmitter(), {
     id,
@@ -35,10 +37,17 @@ function windowAnswering(
     isDestroyed: () => false,
     isLoadingMainFrame: () => isLoading,
     send: (channel: string, token: unknown) => {
-      expect(channel).toBe(LEAVING_CHANNEL.ask);
+      expect(channel).toBe(
+        unsaved ? UNSAVED_FILES_CHANNEL.ask : LEAVING_CHANNEL.ask,
+      );
       if (answerMs !== null) {
         setTimeout(() => {
-          ipc.main?.emit(LEAVING_CHANNEL.done, { sender: { id } }, token);
+          ipc.main?.emit(
+            unsaved ? UNSAVED_FILES_CHANNEL.answer : LEAVING_CHANNEL.done,
+            { sender: { id } },
+            token,
+            unsaved && { areSavesUnderWay: false, paths: unsaved },
+          );
         }, answerMs);
       }
     },
@@ -131,4 +140,25 @@ it("goes on without waiting for a window whose page has not started", async () =
   });
   await vi.advanceTimersByTimeAsync(10);
   expect(settled).toBe(true);
+});
+
+it("names each window's unsaved files once, and says where a window did not answer", async () => {
+  const answering = [
+    windowAnswering(1, 10, { unsaved: ["/Garden/beds.md"] }),
+    windowAnswering(2, 20, { unsaved: ["/Garden/beds.md", "/Garden/a.csv"] }),
+  ];
+  const all = unsavedFilesIn(answering as never, { saves: true });
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await all).toEqual({
+    areSavesUnderWay: false,
+    isComplete: true,
+    paths: ["/Garden/beds.md", "/Garden/a.csv"],
+  });
+
+  const some = unsavedFilesIn(
+    [...answering, windowAnswering(3, null, { unsaved: [] })] as never,
+    { saves: false },
+  );
+  await vi.runAllTimersAsync();
+  expect((await some).isComplete).toBe(false);
 });

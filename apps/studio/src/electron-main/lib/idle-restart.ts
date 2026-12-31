@@ -8,6 +8,7 @@ import {
   recordAutomaticInstall,
 } from "../stores/machine/state";
 import { getAppWindows } from "../windows/app-window";
+import { unsavedFilesIn } from "../windows/finish-before-leaving";
 import { type AppUpdaterHandle } from "./create-app-updater";
 import { logger } from "./electron-logger";
 import {
@@ -90,8 +91,9 @@ export function startIdleRestart({
     return lockedAt ?? lockSeenAt;
   };
 
-  // Agents, jobs, scheduled runs, dictation and drafts not saved; a check that fails or takes longer than
-  // `checkTimeoutMs` makes the answer unknown.
+  // Agents, jobs, scheduled runs, dictation, and drafts and files not saved; a
+  // check that fails or takes longer than `checkTimeoutMs` makes the answer
+  // unknown.
   const readWork = async (): Promise<IdleRestartFacts["work"]> => {
     const work = await withTimeout(
       readRunningWork(),
@@ -176,6 +178,12 @@ export function startIdleRestart({
           if (await getBrowserViewManager().wouldPagesAskToLeave()) {
             pageAskedAt = Date.now();
           }
+          // A save tried now, so a file whose changes cannot be saved is
+          // among what the last look finds: no one is here to answer for them.
+          await unsavedFilesIn(
+            getAppWindows().map((window) => window.webContents),
+            { saves: true },
+          );
           // The last look, as one more reading: the lock, the windows and
           // everything running are read again. The install has just decided
           // on the update, and its own request is what makes the updater

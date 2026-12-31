@@ -98,7 +98,7 @@ export interface CodeSessionOptions {
   onExternalChange: (change: CodeExternalChange) => void;
   /** The find as it stands after each change while it is open, and null once it closes. */
   onFind: (find: CodeFind | null) => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   /**
    * The file on disk turned out to be in an encoding the app only reads: the
    * editor has gone read only, and what is still unsaved stays unsaved.
@@ -646,14 +646,17 @@ export function createCodeSession(options: CodeSessionOptions) {
       }
       setFocused(false);
       stopFlushOnLeave();
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       clearTimeout(flashTimer);
       saves.cancel();
       view.destroy();
     },
     disk: () => disk,
+    discard: saves.discard,
     flush: saves.flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
     moveTo: (next: string) => {
       if (next === hostPath) {

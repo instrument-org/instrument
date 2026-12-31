@@ -38,6 +38,7 @@ import {
   type DraftTrashRequest,
 } from "@/shared/drafts";
 import { LEAVING_CHANNEL } from "@/shared/leaving";
+import { UNSAVED_FILES_CHANNEL } from "@/shared/unsaved-files";
 import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
@@ -461,6 +462,16 @@ const api: Window["api"] = {
         });
     });
     ipcRenderer.send(LEAVING_CHANNEL.ready);
+  },
+  onUnsavedFilesAsked: (read) => {
+    ipcRenderer.on(
+      UNSAVED_FILES_CHANNEL.ask,
+      (_event, token: unknown, saves: boolean) => {
+        void read({ saves }).then((files) => {
+          ipcRenderer.send(UNSAVED_FILES_CHANNEL.answer, token, files);
+        });
+      },
+    );
   },
   onGuestState: (listener) => {
     const forward = (_event: unknown, told: GuestStateMessage) => {

@@ -81,7 +81,7 @@ export function createXlsxEditSession({
   onRefused: (refusals: XlsxRefusal[]) => void;
   /** The view is to be opened again from the file, which has every edit that could be saved. */
   onReopen: (reason: { changedOnDisk: boolean }) => void;
-  onState: (state: { status: SaveStatus }) => void;
+  onState: (state: { isTold?: boolean; status: SaveStatus }) => void;
   /** The file's bytes as they were opened. */
   original: Uint8Array;
   readDisk: () => Promise<Uint8Array>;
@@ -112,8 +112,8 @@ export function createXlsxEditSession({
 
   const saves = createSaveQueue({
     label: "xlsx editor",
-    onStatus: (status) => {
-      onState({ status });
+    onStatus: (status, _detail, isTold) => {
+      onState({ isTold, status });
     },
     save,
   });
@@ -270,9 +270,9 @@ export function createXlsxEditSession({
     });
   };
 
-  const flush = () => {
+  const flush: typeof saves.flush = (how) => {
     commitCell();
-    return saves.flush();
+    return saves.flush(how);
   };
   const stopFlushOnLeave = flushOnLeave(flush);
 
@@ -284,7 +284,7 @@ export function createXlsxEditSession({
       }
       ending = true;
       stopFlushOnLeave();
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       saves.cancel();
     },
@@ -302,7 +302,10 @@ export function createXlsxEditSession({
       undoing = false;
       saves.schedule();
     },
+    discard: saves.discard,
     flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
     moveTo: (next: string) => {
       if (next !== hostPath) {

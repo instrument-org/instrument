@@ -4,10 +4,15 @@
  * follows the person leaving, the watch that pulls the agent's writes in, and
  * the file's renames and moves.
  */
+import { useGroupTab } from "@/client/components/window/group-tab";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { flushFileWrites, registerFileFlush } from "@/client/lib/file-flush";
 import { logger } from "@/client/lib/logger";
+import {
+  type OpenEditor,
+  registerOpenEditor,
+} from "@/client/lib/unsaved-files";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -70,7 +75,10 @@ export function createDiskQueue({
  * One file's saves on its disk queue ({@link createDiskQueue}). Saves are
  * debounced, but never postponed past the max wait: a steady stream of edits
  * or agent writes must not keep the person's changes off disk. A task that
- * throws reports an error status and the queue goes on.
+ * throws reports an error status and the queue goes on: with `isTold` where
+ * the person has been told of the failure or is about to be, for another try
+ * at one said before, a save a close asks for (`flush`'s `isAsking`), or
+ * changes they let go of.
  */
 export function createSaveQueue({
   label,
@@ -79,16 +87,20 @@ export function createSaveQueue({
 }: {
   /** Names the editor in the log when a task fails. */
   label: string;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   save: () => Promise<void>;
 }) {
   // The last status said was a failure's.
   let isFailing = false;
+  // A close waits on the saves, and asks about the ones that fail.
+  let isAskedFor = false;
+  let isDiscarded = false;
   const disk = createDiskQueue({
     label,
     onError: (message) => {
+      const isTold = isFailing || isAskedFor || isDiscarded;
       isFailing = true;
-      onStatus("error", message);
+      onStatus("error", message, isTold);
     },
   });
   const enqueue = disk.run;
@@ -109,6 +121,7 @@ export function createSaveQueue({
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saveQueued = false;
+  let isSaving = false;
   let pendingSince = 0;
   // The last save threw, so what it held is not on disk.
   let saveFailed = false;
@@ -121,6 +134,7 @@ export function createSaveQueue({
       saveQueued = false;
       await againIfMoved(
         async () => {
+          isSaving = true;
           try {
             await save();
             saveFailed = false;
@@ -128,6 +142,8 @@ export function createSaveQueue({
           } catch (error) {
             saveFailed = true;
             throw error;
+          } finally {
+            isSaving = false;
           }
         },
         () => {
@@ -151,6 +167,7 @@ export function createSaveQueue({
     clearTimeout(saveTimer);
     pendingSince ||= Date.now();
     isFailing = false;
+    isDiscarded = false;
     onStatus("unsaved");
     saveTimer = setTimeout(
       () => {
@@ -167,13 +184,30 @@ export function createSaveQueue({
     cancel: () => {
       clearTimeout(saveTimer);
     },
+    /** Lets go of what is not saved: no save is tried again until the next edit schedules one. */
+    discard: () => {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      pendingSince = 0;
+      saveFailed = false;
+      isDiscarded = true;
+    },
     /**
      * Runs a scheduled save now, or tries again, once, a save that failed;
      * settles once everything queued is done, including the saves those saves
      * schedule (a conflict merged in, text typed while one was in flight),
-     * for a few rounds at most.
+     * for a few rounds at most. With `isAsking`, whoever flushes tells the
+     * person what fails. With `isLast`, the editor is going and what fails
+     * goes with it, so a failure said before is said again.
      */
-    flush: async () => {
+    flush: async ({
+      isAsking = false,
+      isLast = false,
+    }: { isAsking?: boolean; isLast?: boolean } = {}) => {
+      isAskedFor ||= isAsking;
+      if (isLast) {
+        isFailing = false;
+      }
       if (saveFailed && !saveWaiting()) {
         queueSave();
       }
@@ -186,8 +220,11 @@ export function createSaveQueue({
         }
         await disk.settled();
         if (!saveWaiting()) {
-          return;
+          break;
         }
+      }
+      if (isAsking) {
+        isAskedFor = false;
       }
     },
     /** Whether, once the queue settles, no save is waiting. */
@@ -195,6 +232,10 @@ export function createSaveQueue({
       await disk.settled();
       return !saveQueued && saveTimer === undefined;
     },
+    /** Whether the last save failed, with none waiting or under way that may land yet. */
+    hasFailed: () => saveFailed && !isSaving && !saveWaiting(),
+    /** Whether an edit is not on disk: its save waits, is under way or failed. */
+    isUnsaved: () => saveFailed || isSaving || saveWaiting(),
     /** The file was renamed or moved: what failed at its old path is tried again. */
     moved: () => {
       moves += 1;
@@ -275,15 +316,17 @@ export function useOpenedFile(hostPath: string) {
 /**
  * Keeps an open editor's session on its file: told where the file is each time
  * it is renamed or moved, and its unsaved words within reach by that path
- * (`file-flush.ts`).
+ * (`file-flush.ts`) and of a close or a quit (`unsaved-files.ts`).
  */
 export function useSessionOnFile(
   hostPath: string,
-  session: null | {
-    flush: () => Promise<unknown>;
-    moveTo: (hostPath: string) => void;
-  },
+  session:
+    | null
+    | (Pick<OpenEditor, "discard" | "flush" | "hasFailed" | "isUnsaved"> & {
+        moveTo: (hostPath: string) => void;
+      }),
 ) {
+  const tabId = useGroupTab()?.id;
   useEffect(() => {
     if (!session) {
       return;
@@ -291,6 +334,20 @@ export function useSessionOnFile(
     session.moveTo(hostPath);
     return registerFileFlush(hostPath, session.flush);
   }, [hostPath, session]);
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+    const { discard, flush, hasFailed, isUnsaved } = session;
+    return registerOpenEditor({
+      discard,
+      flush,
+      hasFailed,
+      hostPath,
+      isUnsaved,
+      tabId,
+    });
+  }, [hostPath, session, tabId]);
 }
 
 /**

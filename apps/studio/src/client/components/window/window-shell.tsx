@@ -394,6 +394,7 @@ export function WindowShell({
     askToCloseSide,
     askToCloseTab,
     closingAsWritten,
+    discarding,
     stopping,
   } = useWindowCloses({
     groupList,
@@ -797,6 +798,7 @@ export function WindowShell({
             </WindowFrame>
             {/* Quick Look for what a message or the reply box asks to see large. */}
             <WindowLook />
+            {discarding.dialog}
             {stopping.dialog}
           </PageOpenContext>
         </FileOpenContext>

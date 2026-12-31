@@ -101,9 +101,9 @@ function LiveCanvas({
           });
         }
       },
-      onStatus: (next, detail) => {
+      onStatus: (next, detail, isTold) => {
         setStatus(next);
-        if (next === "error") {
+        if (next === "error" && !isTold) {
           toast.error("Couldn’t save your changes", {
             cause: detail,
             line: fileLine({ path: hostPathNow() }),

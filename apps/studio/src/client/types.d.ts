@@ -6,6 +6,7 @@ import type { BootMark } from "@/shared/constants";
 import type { KeptFile, KeptSnapshot } from "@/shared/kept-state";
 import type { MenuLinkRow } from "@/shared/link-menu";
 import type { SetupState } from "@/shared/setup";
+import type { UnsavedFiles } from "@/shared/unsaved-files";
 import type {
   AgentTabAnswer,
   AgentTabTold,
@@ -119,6 +120,12 @@ declare global {
       // a quit runs and waits on before the app exits (`shared/leaving.ts`).
       // Absent outside Electron.
       onLeaving?: (finish: () => Promise<void>) => void;
+      // Hands main the window's answer to which of its open files are not
+      // saved (`shared/unsaved-files.ts`), tried again first with `saves`.
+      // Absent outside Electron.
+      onUnsavedFilesAsked?: (
+        read: (ask: { saves: boolean }) => Promise<UnsavedFiles>,
+      ) => void;
       // What main says of each guest in the window's `<webview>`s
       // (`GuestStateMessage`), each heard before the guest's event it was
       // sent ahead of. Answers a way to stop listening. Absent outside

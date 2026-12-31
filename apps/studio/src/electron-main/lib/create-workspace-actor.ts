@@ -21,7 +21,10 @@ import {
   whenNoQuitUnderWay,
 } from "@/electron-main/lib/quit";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
-import { finishBeforeLeaving } from "@/electron-main/windows/finish-before-leaving";
+import {
+  finishBeforeLeaving,
+  unsavedFilesIn,
+} from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { keepsOffScreen } from "@/electron-main/windows/on-screen";
 import { comeBack } from "@/electron-main/tray/tray";
@@ -29,6 +32,7 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { chatsWaitingToRunCount } from "@/electron-main/lib/agent-facts";
 import { is } from "@electron-toolkit/utils";
 import { type DeviceId } from "@instrument-org/workspace/device";
+import { shownName } from "@instrument-org/shared";
 import { STOP_AGENTS_FOR_QUIT_MS } from "@instrument-org/workspace/programs";
 import { upgradeWorkspace } from "@instrument-org/workspace/upgrade";
 import { installFileChecks } from "@instrument-org/workspace/workspace-files";
@@ -241,6 +245,9 @@ function handleWorkspaceQuit(
 ): void {
   const browserViewManager = getBrowserViewManager();
 
+  const appWindowContents = () =>
+    getAppWindows().map((window) => window.webContents);
+
   // The window a quit's question hangs from, so it is a sheet on the window
   // it asks about rather than a detached app-modal box that can end up
   // behind it: the one in front where it is on screen. With none on screen
@@ -291,13 +298,23 @@ function handleWorkspaceQuit(
 
   // What quitting now would cost, read at each quit: the chats at work and
   // the jobs chats left running, from the workspace running now, the
-  // downloads still running, the scheduled chats about to run, and, for a
-  // quit a person started, the ones that stop running here. A question the workspace does not answer
+  // downloads still running, the scheduled chats about to run, the open files
+  // whose changes a last try could not save, and, for a quit a person started,
+  // the ones that stop running here. A question the workspace does not answer
   // in time adds nothing. A chat waiting on the person is not counted: its
   // question is still there at the next launch.
   addWorkspaceQuitReasons(hostClientNow);
   addQuitReason(() => [{ kind: "downloads", names: runningDownloadNames() }]);
   addQuitReason(() => [{ count: chatsWaitingToRunCount(), kind: "waiting" }]);
+  addQuitReason(async () => {
+    const { areSavesUnderWay, paths } = await unsavedFilesIn(
+      appWindowContents(),
+      { saves: true },
+    );
+    return [
+      { areSavesUnderWay, kind: "unsavedFiles", names: paths.map(shownName) },
+    ];
+  });
   addQuitReason(async ({ byPerson }) =>
     byPerson
       ? [
@@ -428,9 +445,7 @@ function handleWorkspaceQuit(
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
           void keepNotificationsForQuit();
-          return finishBeforeLeaving(
-            getAppWindows().map((window) => window.webContents),
-          );
+          return finishBeforeLeaving(appWindowContents());
         }),
         stopAgents: fromPromise(quitStages.stopAgents),
         // The cookies are encrypted, which takes a turn the exit doesn't
@@ -446,12 +461,23 @@ function handleWorkspaceQuit(
     }),
     {
       // Throws when the agents cannot be counted, or the workspace does not
-      // answer in time, which a quit nobody asked for reads as busy.
-      runningWork: async () => ({
-        ...(await readWorkspaceWork(hostClientNow)),
-        dictating: isDictationInProgress(),
-        unsavedDrafts: hasUnsavedDrafts(),
-      }),
+      // answer in time, or a window does not say which files are not saved,
+      // which a quit nobody asked for reads as busy.
+      runningWork: async () => {
+        const [work, files] = await Promise.all([
+          readWorkspaceWork(hostClientNow),
+          unsavedFilesIn(appWindowContents(), { saves: false }),
+        ]);
+        if (!files.isComplete) {
+          throw new Error("A window did not say which files are not saved");
+        }
+        return {
+          ...work,
+          dictating: isDictationInProgress(),
+          unsavedDrafts: hasUnsavedDrafts(),
+          unsavedFiles: files.paths.length > 0,
+        };
+      },
     },
   );
 

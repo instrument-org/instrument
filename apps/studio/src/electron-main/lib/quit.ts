@@ -23,6 +23,8 @@ export type RunningWork = {
   scheduledRun: boolean;
   /** Whether a draft is not saved (`hasUnsavedDrafts`). */
   unsavedDrafts: boolean;
+  /** Whether an open file has changes that are not saved (`unsavedFilesIn`). */
+  unsavedFiles: boolean;
 };
 
 /**
@@ -146,7 +148,8 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
       work.jobs > 0 ||
       work.dictating ||
       work.scheduledRun ||
-      work.unsavedDrafts
+      work.unsavedDrafts ||
+      work.unsavedFiles
       ? "busy"
       : "idle";
   } catch {

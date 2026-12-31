@@ -177,7 +177,7 @@ export function createCsvSession(options: {
   onNotes: (notes: ReplayNotes) => void;
   /** An undo or a redo was not made: a row it is for is gone or says something else. */
   onRefused: (step: "redo" | "undo") => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
 }) {
@@ -503,9 +503,9 @@ export function createCsvSession(options: {
     };
   };
 
-  const flush = () => {
+  const flush: typeof saves.flush = (how) => {
     options.commitCell();
-    return saves.flush();
+    return saves.flush(how);
   };
   const stopFlushOnLeave = flushOnLeave(flush);
 
@@ -522,13 +522,16 @@ export function createCsvSession(options: {
         return;
       }
       stopFlushOnLeave();
-      await flush();
+      await flush({ isLast: true });
       destroyed = true;
       saves.cancel();
     },
     disk: () => disk,
     doc: () => local,
+    discard: saves.discard,
     flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     follow,
     /** The file was renamed or moved: it goes on being edited, as it stands, at its new path. */
     moveTo: (path: string) => {
@@ -646,9 +649,9 @@ function LiveTable({
       onUnsaveable: () => {
         setUnsaveable(true);
       },
-      onStatus: (saveStatus, detail) => {
+      onStatus: (saveStatus, detail, isTold) => {
         setStatus(saveStatus);
-        if (saveStatus === "error") {
+        if (saveStatus === "error" && !isTold) {
           toast.error("Couldn’t save your changes", {
             cause: detail,
             line: fileLine({ path: hostPathNow() }),

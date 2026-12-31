@@ -607,7 +607,7 @@ function useXlsxSaves({
       },
       onState: (saveState) => {
         setStatus(saveState.status);
-        if (saveState.status === "error") {
+        if (saveState.status === "error" && !saveState.isTold) {
           toast.error("Couldn’t save your changes", { line: line() });
         }
       },

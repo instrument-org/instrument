@@ -12,6 +12,8 @@ export type QuitReason =
   | { kind: "jobs"; names: string[] }
   /** Scheduled chats this computer runs, which wait for the next launch. */
   | { count: number; kind: "scheduled" }
+  /** Files open in an editor with changes not saved, by name, and whether any is being saved still. */
+  | { areSavesUnderWay: boolean; kind: "unsavedFiles"; names: string[] }
   /** One of the launch's upgrades of the workspace folder running. */
   | { kind: "updating" }
   /** Scheduled chats whose run has come and waits to start. */
@@ -84,6 +86,8 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
   let scheduledCount = 0;
   const downloadNames: string[] = [];
   const jobNames: string[] = [];
+  const unsavedFileNames: string[] = [];
+  let areSavesUnderWay = false;
   let updating = false;
   let waitingCount = 0;
   for (const reason of reasons) {
@@ -100,6 +104,10 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
       case "scheduled":
         scheduledCount += reason.count;
         break;
+      case "unsavedFiles":
+        unsavedFileNames.push(...reason.names);
+        areSavesUnderWay ||= reason.areSavesUnderWay;
+        break;
       case "updating":
         updating = true;
         break;
@@ -113,6 +121,8 @@ export function quitPromptFor(reasons: readonly QuitReason[]) {
     downloadNames,
     jobNames,
     scheduledCount,
+    areSavesUnderWay,
+    unsavedFileNames,
     updating,
     waitingCount,
   });

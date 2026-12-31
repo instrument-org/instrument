@@ -92,7 +92,7 @@ export interface EditorSessionOptions {
   onFrontMatter: (fm: string) => void;
   /** Opens what a followed link names, where its gesture asked. */
   onOpenLink: (target: OpenTarget, place: LinkPlace) => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
   /** Draws a fence Studio shows as something other than code; the element is filled in by the caller. */
@@ -734,7 +734,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
         return;
       }
       stopFlushOnLeave();
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       clearTimeout(flashTimer);
       saves.cancel();
@@ -747,7 +747,10 @@ export async function createEditorSession(options: EditorSessionOptions) {
       crepe = null;
     },
     disk: () => disk,
+    discard: saves.discard,
     flush: saves.flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     frontMatter: currentFrontMatter,
     /** Whether nothing is waiting to be written. */
     idle: async () =>

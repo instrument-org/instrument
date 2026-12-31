@@ -29,6 +29,61 @@ describe("quitPrompt", () => {
     `);
   });
 
+  it("leads with the files whose changes are lost, alone and with the rest", () => {
+    // A snapshot, so review shows a change to the words the person reads.
+    expect([
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: [],
+        unsavedFileNames: ["Garden beds.md"],
+      }),
+      quitPrompt({
+        areSavesUnderWay: true,
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: [],
+        unsavedFileNames: ["Garden beds.md"],
+      }),
+      quitPrompt({
+        chatCount: 2,
+        downloadNames: ["report.pdf"],
+        jobNames: [],
+        unsavedFileNames: ["Garden beds.md", "Seeds.csv"],
+        updating: true,
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "confirm": "Discard and Quit",
+          "detail": "Your changes to this file couldn’t be saved and will be lost:
+      Garden beds.md",
+          "message": "Discard changes and quit?",
+        },
+        {
+          "confirm": "Discard and Quit",
+          "detail": "Your changes to this file haven’t been saved yet and will be lost:
+      Garden beds.md",
+          "message": "Discard changes and quit?",
+        },
+        {
+          "confirm": "Discard and Quit",
+          "detail": "Your changes to these files couldn’t be saved and will be lost:
+      Garden beds.md
+      Seeds.csv
+
+      Quitting also stops what 2 chats are working on.
+
+      Your Instrument folder is also being updated. If you quit, the update finishes the next time you open Instrument.
+
+      Quitting also cancels this download:
+      report.pdf",
+          "message": "Discard changes and quit?",
+        },
+      ]
+    `);
+  });
+
   it("names a job left running", () => {
     expect(
       quitPrompt({

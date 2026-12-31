@@ -88,6 +88,7 @@ describe("a code editor whose file changes to an encoding it only reads", () => 
     expect(options.onStatus).toHaveBeenLastCalledWith(
       "error",
       CANT_SAVE_TEXT_FORMAT,
+      false,
     );
     expect(files.write.call).not.toHaveBeenCalled();
   });

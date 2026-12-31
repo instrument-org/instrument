@@ -51,16 +51,19 @@ function AlertDialog(
 function AlertDialogAction({
   children,
   className,
+  isDefault: isDefaultAsked,
   keys,
   size = "default",
   variant = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
   VariantProps<typeof buttonVariants> & {
+    /** Whether Return presses it wherever the keyboard is: any filled one does. */
+    isDefault?: boolean;
     /** The keys shown beside the words, where they are not Return's. */
     keys?: ShortcutAccelerator;
   }) {
-  const isDefault = variant !== "outline";
+  const isDefault = isDefaultAsked ?? variant !== "outline";
   return (
     <AlertDialogPrimitive.Action
       className={cn(buttonVariants({ size, variant }), className)}

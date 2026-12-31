@@ -54,7 +54,7 @@ export function createExcalidrawSession(options: {
   initial: { scene: DiskScene; version: string };
   /** The agent's write reached the canvas; `conflicts` counts where the person's edit was kept over it. */
   onExternalChange: (change: { changed: number; conflicts: number }) => void;
-  onStatus: (status: SaveStatus, detail?: string) => void;
+  onStatus: (status: SaveStatus, detail?: string, isTold?: boolean) => void;
 }) {
   const { api } = options;
   let { hostPath } = options;
@@ -326,12 +326,15 @@ export function createExcalidrawSession(options: {
       closing = true;
       stopFlushOnLeave();
       clearTimeout(busyTimer);
-      await saves.flush();
+      await saves.flush({ isLast: true });
       destroyed = true;
       saves.cancel();
     },
     disk: () => disk,
+    discard: saves.discard,
     flush: saves.flush,
+    hasFailed: saves.hasFailed,
+    isUnsaved: saves.isUnsaved,
     /** The file was renamed or moved: it goes on being drawn on, as it stands, at its new path. */
     moveTo: (next: string) => {
       if (next !== hostPath) {

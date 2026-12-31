@@ -177,6 +177,9 @@ jobs:
           $outDir  = Join-Path $env:RUNNER_TEMP "kmscng-$version"
 
           Invoke-WebRequest $zipUrl -OutFile $zipPath
+          if ((Get-FileHash $zipPath -Algorithm SHA256).Hash -ne '2ef04422c33a7f3323acddaf8c096f2b5f11036bca6dce6f84f0e6650fcec42b') {
+            throw "The kmscng zip does not match its pinned hash."
+          }
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           Expand-Archive -Path $zipPath -DestinationPath $outDir -Force
 

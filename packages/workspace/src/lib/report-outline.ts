@@ -743,12 +743,21 @@ const NOTES_KEPT = new Set([
   "data-permissionAnswer",
   "data-printAnswer",
   "data-questionAnswer",
-  "data-setupChanges",
   "data-skillMentions",
   "data-taskEvent",
-  "data-project",
-  "data-workspaceInstructions",
 ]);
+
+/** `value` with each of `keys` it has as its length. */
+function sizing(value: unknown, keys: readonly string[]): unknown {
+  return isObj(value)
+    ? Object.fromEntries(
+        Object.entries(value).map(([key, each]) => [
+          key,
+          keys.includes(key) ? size(each) : each,
+        ]),
+      )
+    : value;
+}
 
 /** Fields of a tab group's layout that hold only the app's own ids and states. */
 const LAYOUT_KEPT = new Set(["change", "id", "kind"]);
@@ -868,6 +877,45 @@ function notePart(part: Obj, sources: OutlineSources): Obj {
         ...part,
         data: {
           files: list("files").map((file) => pick(file, ["mimeType", "size"])),
+        },
+      };
+    }
+    // What the person wrote for every chat to follow, and what a project is
+    // for, go as their length.
+    case "data-project": {
+      return {
+        ...part,
+        data: {
+          ...data,
+          project: sizing(data.project, ["about", "instructions"]),
+        },
+      };
+    }
+    case "data-workspaceInstructions": {
+      return { ...part, data: sizing(data, ["instructions"]) };
+    }
+    case "data-setupChanges": {
+      // `told` is keyed by what it names, a memory by its name, so it goes as a count.
+      return {
+        ...part,
+        data: {
+          ...data,
+          changes: list("changes").map((change) => {
+            const kept = sizing(change, ["memory"]);
+            return isObj(kept) && Array.isArray(kept.fields)
+              ? {
+                  ...kept,
+                  fields: kept.fields.map((field: unknown) =>
+                    isObj(field) && field.field === "about"
+                      ? sizing(field, ["after", "before"])
+                      : field,
+                  ),
+                }
+              : kept;
+          }),
+          ...("told" in data && {
+            told: isObj(data.told) ? Object.keys(data.told).length : 0,
+          }),
         },
       };
     }

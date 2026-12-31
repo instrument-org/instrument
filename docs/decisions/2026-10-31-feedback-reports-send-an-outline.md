@@ -21,6 +21,7 @@ A feedback report sent each of a chat's session logs whole, through a redactor t
 A report sends an outline of the chat's records (`packages/workspace/src/lib/report-outline.ts`).
 
 - Every kind of record has a rule naming each field: kept as written, written as its length (`"<2373 chars>"`), or kept as the host it names. What the person and the agent said goes as written; what a step read or wrote goes as its length.
+- What the person wrote down for every chat to follow (a project's instructions and description, the workspace's instructions) and the text of a memory go as their length.
 - A kind with no rule keeps its keys and numbers, and every string goes as its length. A new tool or note sends nothing it read until it gets a rule.
 - A shell call's output is what the agent read, so it goes as its length however the call ended. How a call failed goes as the start and end of its stderr, 500 characters at most, which can quote what a program read: a risk accepted so a report can explain a bug. A tool's error keeps its end.
 - A command line goes through the sandbox's shell parser, so heredoc bodies and long quoted words go as their length and its words, flags and paths stay.

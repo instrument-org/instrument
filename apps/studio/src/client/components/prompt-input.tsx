@@ -397,8 +397,12 @@ interface PromptInputProps {
   overlay?: React.ReactNode;
   /** An item the person took out of the box, by its chip or by putting its words back in the message. */
   onItemRemoved?: (item: AttachedItem) => void;
-  onModelChange: (modelURI: AIGatewayModelURI.Type) => void;
-  /** Without it, the box offers no choices about the model. */
+  /** The model picked, with what is chosen for it. */
+  onModelChange: (
+    modelURI: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => void;
+  /** A choice changed for the model already picked. Without it, the box offers no choices about the model. */
   onModelChoiceChange?: (choice: ModelChoice | undefined) => void;
   onSubmit: (value: {
     /** A file to copy goes as its copy, which `useDraftStaging`'s `filesOf` gives. */
@@ -799,17 +803,13 @@ export const PromptInput = ({
   const selectedModel = reached.model;
   const readModelChoice = readChoice(selectedModel, modelChoice);
   // A model's choices go with it: another starts on its defaults, unless it
-  // was picked with a choice of its own.
+  // was picked with a choice of its own, and the same one keeps what it has.
   const changeModel = (
     uri: AIGatewayModelURI.Type,
     picked?: { choice: ModelChoice | undefined },
   ) => {
-    if (picked) {
-      onModelChoiceChange?.(picked.choice);
-    } else if (uri !== reached.uri) {
-      onModelChoiceChange?.(undefined);
-    }
-    onModelChange(uri);
+    const kept = uri === reached.uri ? modelChoice : undefined;
+    onModelChange(uri, picked ? picked.choice : kept);
   };
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,

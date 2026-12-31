@@ -100,7 +100,7 @@ it("saves only the choice for a model sent with and not picked", async () => {
     result.current[5](SAVED, undefined);
   });
   act(() => {
-    result.current[1](SAVED);
+    result.current[1](SAVED, undefined);
   });
   act(() => {
     result.current[5](SAVED, undefined);
@@ -126,7 +126,7 @@ it("goes back to the default that stands where a pick was not saved, and says so
   });
 
   act(() => {
-    result.current[1](PICKED);
+    result.current[1](PICKED, undefined);
   });
   expect(modelURI()).toBe(PICKED);
 

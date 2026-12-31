@@ -37,7 +37,10 @@ export interface MessageEditing {
   modelURI?: AIGatewayModelURI.Type;
   onCancel: () => void;
   onEdit: (message: StoreId.Message) => void;
-  onModelChange: (modelURI: AIGatewayModelURI.Type) => void;
+  onModelChange: (
+    modelURI: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => void;
   onModelChoiceChange: (choice: ModelChoice | undefined) => void;
   onSend: (message: StoreId.Message, value: EditedSend) => void;
   /** Puts up one of a message's versions; the last is the conversation as it stands. */

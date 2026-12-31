@@ -171,8 +171,7 @@ function DefaultModelRow() {
     uri: AIGatewayModelURI.Type,
     nextChoice: ModelChoice | undefined,
   ) => {
-    setModelURI(uri);
-    setChoice(nextChoice);
+    setModelURI(uri, nextChoice);
     saveModelURI(uri, nextChoice);
   };
   /** Changes the default, asking first about the scheduled chats on other models. */

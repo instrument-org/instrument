@@ -56,7 +56,10 @@ export interface WindowShell {
     name?: string,
   ) => void;
   setDefaultModelChoice: (choice: ModelChoice | undefined) => void;
-  setDefaultModelURI: (modelURI: AIGatewayModelURI.Type) => void;
+  setDefaultModelURI: (
+    modelURI: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => void;
   /** Starts the chat a draft is for, from what its composer sends, in the tab it was written in; `fromPage` keeps the page the box was on for back, `ready` is waited for before the message goes, which fails with it, and `withPage` sends the page as where the chat was asked. */
   startChat: (
     id: string,

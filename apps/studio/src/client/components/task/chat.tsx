@@ -577,7 +577,7 @@ export function ChatConversation({
 
   // A pick is the chat's model from that moment, so a turn the chat starts
   // itself, such as a task's event waking it, runs on what is on screen. One
-  // scope keeps the picks in order, since a switch resets the choice first.
+  // scope keeps the picks in order.
   const { mutate: saveModel } = useMutation(
     rpcClient.workspace.chats.setModel.mutationOptions({
       onError: (error) => {
@@ -589,20 +589,20 @@ export function ChatConversation({
   // A pick in a chat is also the model new chats start with, as a send from
   // a new chat makes it, but not one in a scheduled chat.
   const saveDefaultModel = useSavePickAsDefault(chatId);
-  const pickModel = (modelURI: AIGatewayModelURI.Type) => {
+  const pickModel = (
+    modelURI: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => {
     setSelectedModelURI(modelURI);
-    saveModel({ id: chatId, modelURI });
-    saveDefaultModel({ modelURI });
+    setModelChoice(choice);
+    saveModel({ id: chatId, modelChoice: choice ?? null, modelURI });
+    saveDefaultModel({ choice, modelURI });
   };
   const pickModelChoice = (choice: ModelChoice | undefined) => {
-    setModelChoice(choice);
     if (selectedModelURI) {
-      saveModel({
-        id: chatId,
-        modelChoice: choice ?? null,
-        modelURI: selectedModelURI,
-      });
-      saveDefaultModel({ choice, modelURI: selectedModelURI });
+      pickModel(selectedModelURI, choice);
+    } else {
+      setModelChoice(choice);
     }
   };
 

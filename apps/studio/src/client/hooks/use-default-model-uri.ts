@@ -82,8 +82,12 @@ export function useDefaultModelURI() {
 
   const modelURI = localModelURI ?? serverModelURI;
 
-  const setModelURI = (uri: AIGatewayModelURI.Type) => {
+  const setModelURI = (
+    uri: AIGatewayModelURI.Type,
+    choice: ModelChoice | undefined,
+  ) => {
     setLocalModelURI(uri);
+    setLocalChoice({ choice });
   };
 
   // One not saved gives way to the default that stands.

@@ -20,9 +20,14 @@ import { useState } from "react";
  * the cache has for the file, so a file opened from its folder is fetched once
  * and cached, rather than once without a version and again with one. With
  * neither, and while the file is not there, the URL carries no version and is
- * answered `no-store`.
+ * answered `no-store`. A caller that shows for itself that the file is gone
+ * takes `keepWhileGone`: the URL it last had, so its viewer keeps what it
+ * loaded until the file is found where it was moved, or is back.
  */
-export function useWatchedFileUrl(hostPath: string | undefined) {
+export function useWatchedFileUrl(
+  hostPath: string | undefined,
+  { keepWhileGone = false }: { keepWhileGone?: boolean } = {},
+) {
   const isActiveTab = useIsActiveTab();
   const queryClient = useQueryClient();
   const { data } = useQuery(
@@ -34,17 +39,21 @@ export function useWatchedFileUrl(hostPath: string | undefined) {
     data === undefined && hostPath !== undefined
       ? listedModifiedAt(queryClient, hostPath)
       : data?.modifiedAt;
-  const url =
+  const current =
     hostPath === undefined
       ? undefined
       : version === undefined
         ? getComputerFileAddress(hostPath)
         : getComputerFileUrl({ hostPath, version });
-  const [kept, setKept] = useState(url);
-  if (isActiveTab && kept !== url) {
-    setKept(url);
+  const [kept, setKept] = useState({ hostPath, url: current });
+  const url =
+    keepWhileGone && data === null && kept.hostPath === hostPath
+      ? kept.url
+      : current;
+  if (isActiveTab && (kept.hostPath !== hostPath || kept.url !== url)) {
+    setKept({ hostPath, url });
   }
-  return isActiveTab ? url : kept;
+  return isActiveTab ? url : kept.url;
 }
 
 /**

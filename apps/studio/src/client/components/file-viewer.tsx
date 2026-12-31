@@ -422,7 +422,8 @@ const AudioPlayer = lazy(() =>
  * ever made to find out and thrown away. It opens paused, the way a movie
  * opened from the desktop does, unless the surface asks for it to start (where
  * a person is looking through files) and they are here (`isPersonPresent`),
- * decided once, as it opens. Keyed per file by the caller.
+ * decided once, as it opens. A file renamed or moved goes on in the player it
+ * is in.
  */
 function MediaViewer({
   context: {
@@ -446,6 +447,8 @@ function MediaViewer({
       // Asked afresh each time a file opens, so a file written since is read
       // again; the main process keeps the answer per version.
       gcTime: 0,
+      // The player stays up while the file is asked about at a new path.
+      placeholderData: keepPreviousData,
       retry: false,
     }),
   );
@@ -540,9 +543,7 @@ const VIEWERS = {
   },
   audio: {
     hasToolbar: false,
-    render: (context) => (
-      <MediaViewer context={context} key={context.file.hostPath} kind="audio" />
-    ),
+    render: (context) => <MediaViewer context={context} kind="audio" />,
     scrolls: "container",
   },
   code: {
@@ -760,11 +761,7 @@ const VIEWERS = {
     render: (context) => (
       <ContextMenu>
         <ContextMenuTrigger className="size-full">
-          <MediaViewer
-            context={context}
-            key={context.file.hostPath}
-            kind="video"
-          />
+          <MediaViewer context={context} kind="video" />
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ShownFileMenuItems file={context.file} />

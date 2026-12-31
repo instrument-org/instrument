@@ -698,8 +698,12 @@ export function FilesScreen({
         : undefined,
   });
   // Watched, so the viewer shows the file as it is rather than as it was
-  // opened: a write lands in the open tab.
-  const activeFileUrl = useWatchedFileUrl(activeFile?.hostPath);
+  // opened: a write lands in the open tab. One moved by another program is
+  // gone from its path for a moment before it is found at the new one, and
+  // its viewer stays up through that, at its place in the file.
+  const activeFileUrl = useWatchedFileUrl(activeFile?.hostPath, {
+    keepWhileGone: true,
+  });
   const viewerFile =
     activeFile && activeFileUrl !== undefined
       ? {

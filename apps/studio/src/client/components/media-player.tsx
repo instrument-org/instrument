@@ -1,5 +1,6 @@
 import { AudioSkin } from "@/client/components/videojs/audio/skin";
 import { VideoSkin } from "@/client/components/videojs/video/skin";
+import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { focusQuietly } from "@/client/lib/keyboard-home";
 import { readUnknownDuration } from "@/client/lib/media-duration";
 import { players } from "@/client/lib/media-players";
@@ -8,7 +9,14 @@ import { useStoryboardTrack } from "@/client/lib/use-storyboard-track";
 import { useContainer } from "@videojs/react";
 import { Audio, AudioPlayer as AudioPlayerRoot } from "@videojs/react/audio";
 import { Video, VideoPlayer as VideoPlayerRoot } from "@videojs/react/video";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** Played this far, a video is being watched, and its timeline previews are made. */
 const WATCHED_SECONDS = 10;
@@ -22,7 +30,8 @@ const WATCHED_SECONDS = 10;
  *
  * It starts at `startAt` where the surface names a moment, as a reply's
  * card pressed at one does, and goes there again when a later ask names
- * another.
+ * another. A `src` that is the same file renamed or moved goes on from where
+ * it was (`usePlaceKept`).
  *
  * Its timeline previews are asked for once the pointer is on the player or
  * it has played a while, never as it opens, so a video glanced at costs
@@ -51,6 +60,7 @@ export function VideoPlayer({
   const [wantsPreviews, setWantsPreviews] = useState(false);
   const storyboard = useStoryboardTrack(hostPath, wantsPreviews);
   const mediaRef = usePlayerSession<HTMLVideoElement>(autoPlay);
+  const place = usePlaceKept(src, mediaRef);
   // Once its length is known: a recording that names none is read to its
   // end first and goes back to the start (`readUnknownDuration`).
   const goToStart = (media: HTMLVideoElement) => {
@@ -59,8 +69,10 @@ export function VideoPlayer({
     }
   };
   const onMetadata = (media: HTMLVideoElement) => {
-    readUnknownDuration(media);
-    goToStart(media);
+    if (!place.goOn(media)) {
+      readUnknownDuration(media);
+      goToStart(media);
+    }
   };
   const goToStartNow = useEffectEvent(() => {
     const media = mediaRef.current;
@@ -104,7 +116,7 @@ export function VideoPlayer({
           ref={(media) => {
             whenLoadedBeforeMount(media, onMetadata);
           }}
-          src={src}
+          src={place.src}
         >
           {captions ? (
             <track
@@ -154,6 +166,12 @@ export function AudioPlayer({
   takesKeyboard?: boolean;
 }) {
   const mediaRef = usePlayerSession<HTMLAudioElement>(autoPlay);
+  const place = usePlaceKept(src, mediaRef);
+  const onMetadata = (media: HTMLAudioElement) => {
+    if (!place.goOn(media)) {
+      readUnknownDuration(media);
+    }
+  };
   return (
     <AudioPlayerRoot>
       <AudioSkin compact={compact} name={name}>
@@ -161,13 +179,13 @@ export function AudioPlayer({
           mediaRef={mediaRef}
           onError={onError}
           onLoadedMetadata={(event) => {
-            onMetadataOnce(event.currentTarget, readUnknownDuration);
+            onMetadataOnce(event.currentTarget, onMetadata);
           }}
           onPlay={pauseOtherPlayers}
           ref={(media) => {
-            whenLoadedBeforeMount(media, readUnknownDuration);
+            whenLoadedBeforeMount(media, onMetadata);
           }}
-          src={src}
+          src={place.src}
         />
         <PlayerKeyboard takes={takesKeyboard} />
       </AudioSkin>
@@ -228,6 +246,76 @@ function usePlayerSession<T extends HTMLMediaElement>(autoPlay: boolean) {
   // Decided once, as the player opens.
   useEffect(() => startSession(), []);
   return mediaRef;
+}
+
+/**
+ * Keeps a player where it is, playing or paused, as its file is renamed or
+ * moved: the new address loads the file over again from its start. It is the
+ * same file while its version is, or while the address has none yet, before
+ * the watch on its new path first answers. One written over starts again.
+ *
+ * `src` is what the element plays, a render behind the address it is given, so
+ * that the element is read before the new address empties it.
+ */
+function usePlaceKept<T extends HTMLMediaElement>(
+  address: string,
+  mediaRef: RefObject<null | T>,
+) {
+  const [src, setSrc] = useState(address);
+  const version = useRef(versionOfComputerFileUrl(address));
+  const left = useRef<null | { at: number; plays: boolean; rate: number }>(
+    null,
+  );
+  const changeTo = useEffectEvent((next: string) => {
+    if (next === src) {
+      return;
+    }
+    const media = mediaRef.current;
+    const nextVersion = versionOfComputerFileUrl(next);
+    if (
+      version.current === "" ||
+      (nextVersion !== "" && nextVersion !== version.current)
+    ) {
+      left.current = null;
+    } else if (
+      // Not where the last address left it when this one has yet to go there.
+      media &&
+      metadataRead.get(media) === media.currentSrc &&
+      Number.isFinite(media.duration)
+    ) {
+      left.current = {
+        at: media.currentTime,
+        plays: !media.paused,
+        rate: media.playbackRate,
+      };
+    }
+    version.current = nextVersion || version.current;
+    setSrc(next);
+  });
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the element is read before it is given the address, which empties it
+    changeTo(address);
+  }, [address]);
+  return {
+    /** Goes to where the player was, once a new address has loaded; false when it starts afresh. */
+    goOn: (media: T) => {
+      const place = left.current;
+      if (!place) {
+        return false;
+      }
+      media.playbackRate = place.rate;
+      if (Number.isFinite(media.duration)) {
+        media.currentTime = Math.min(place.at, media.duration);
+      } else {
+        readUnknownDuration(media, place.at);
+      }
+      if (place.plays) {
+        media.play().catch(() => undefined);
+      }
+      return true;
+    },
+    src,
+  };
 }
 
 /**

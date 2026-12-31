@@ -10,9 +10,11 @@ import { fileUrlOf } from "@/shared/file-url";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { pathAfterMoves } from "@/shared/window/host-path";
 import { getDefaultStore } from "jotai";
+import { withResolvers } from "radashi";
 import { page, userEvent } from "vitest/browser";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import videoUrl from "../../../tests/fixtures/thirty-seconds.webm?url";
 import { windowTabsAtom } from "./window-tabs";
 
 // A file being typed in goes on in the same editor when it is renamed or
@@ -29,7 +31,15 @@ const disk = vi.hoisted(() => {
     }
     return { content, saveable: true, version: content };
   };
-  return { files, movedTo: new Map<string, string>(), read };
+  return {
+    /** The paths main was asked for the new place of. */
+    asked: [] as string[],
+    files,
+    /** Main's word on where a file went waits for this. */
+    looking: Promise.resolve() as Promise<unknown>,
+    movedTo: new Map<string, string>(),
+    read,
+  };
 });
 const main = vi.hoisted(() => ({
   movePage: vi.fn(() => Promise.resolve()),
@@ -49,6 +59,9 @@ vi.mock("@/client/rpc/client", async () => {
       switch (route) {
         case "files.downloadMark": {
           return { mark: "unmarked" };
+        }
+        case "files.probeMedia": {
+          return { picture: true };
         }
         case "files.live.info": {
           const { path } = input as { path: string };
@@ -71,8 +84,10 @@ vi.mock("@/client/rpc/client", async () => {
         browser: { open: { call: main.openGuest } },
         files: {
           movedTo: {
-            call: ({ path }: { path: string }) =>
-              Promise.resolve(disk.movedTo.get(path) ?? null),
+            call: ({ path }: { path: string }) => {
+              disk.asked.push(path);
+              return disk.looking.then(() => disk.movedTo.get(path) ?? null);
+            },
           },
           write: {
             // As main does with no way to ask the disk where a file went: one
@@ -97,14 +112,30 @@ vi.mock("@/client/rpc/client", async () => {
     ),
   };
 });
-vi.mock("@/client/lib/computer-file-url", async (importOriginal) => ({
-  ...(await importOriginal()),
-  getComputerFileAddress: (path: string) => `/computer${path}`,
-}));
+vi.mock("@/client/lib/computer-file-url", async (importOriginal) => {
+  /** A video plays from the fixture while it is there, and from nowhere once it is not. */
+  const address = (path: string) =>
+    path.endsWith(".webm") && disk.files.has(path)
+      ? `${new URL(videoUrl, location.href).href}?in=${path}`
+      : `/computer${path}`;
+  return {
+    ...(await importOriginal()),
+    getComputerFileAddress: address,
+    getComputerFileUrl: ({
+      hostPath,
+      version,
+    }: {
+      hostPath: string;
+      version: number | string;
+    }) =>
+      `${address(hostPath)}${hostPath.endsWith(".webm") ? "&" : "?"}version=${version}`,
+  };
+});
 
 beforeEach(() => {
   disk.files.clear();
   disk.movedTo.clear();
+  disk.looking = Promise.resolve();
   const load = window.fetch.bind(window);
   vi.spyOn(window, "fetch").mockImplementation((input, init) => {
     const [, path] = /^\/computer(\/.*)$/.exec(String(input)) ?? [];
@@ -289,4 +320,36 @@ it("leaves an HTML file's page up as another program moves the file", async () =
     expect.objectContaining({ from, to }),
   );
   expect(main.openGuest).not.toHaveBeenCalled();
+}, 60_000);
+
+it("plays a video on from where it was as another program moves it", async () => {
+  const from = "/Users/sam/Garden/walk.webm";
+  const to = "/Users/sam/Yard/walk.webm";
+  disk.files.set(from, "a video");
+  await renderAppWindow();
+  window.__studioDrive?.goto(fileHref(from));
+  const video = () => document.querySelector("video");
+  await expect.poll(() => video()?.duration, { timeout: 20_000 }).toBe(30);
+  const opened = video();
+  if (!opened) {
+    throw new Error("no video");
+  }
+  opened.currentTime = 12;
+  await expect.poll(() => opened.seeking).toBe(false);
+  const playing = opened.currentSrc;
+
+  // Gone from its old path, with main still looking for where it went.
+  const found = withResolvers<undefined>();
+  disk.looking = found.promise;
+  disk.asked.length = 0;
+  await moveFromOutside(from, to);
+  await expect.poll(() => disk.asked).toEqual([from]);
+  expect(video()).toBe(opened);
+  expect(opened.currentSrc).toBe(playing);
+
+  found.resolve(undefined);
+  await expect.poll(() => opened.currentSrc).toContain(`in=${to}`);
+  // Past it where the video started by itself, as one does with someone here.
+  await expect.poll(() => opened.currentTime).toBeGreaterThanOrEqual(12);
+  expect(video()).toBe(opened);
 }, 60_000);

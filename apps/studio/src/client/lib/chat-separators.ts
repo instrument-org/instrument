@@ -105,7 +105,12 @@ export function chatSeparators(
       const change = switchOn(message);
       const gap =
         previous !== undefined && isGap(previous.metadata.createdAt, at);
-      const on = "writtenOn" in message ? message.writtenOn : undefined;
+      // The notes a turn another computer runs begins with are written on
+      // that one, and nobody sent them.
+      const on =
+        "writtenOn" in message && message.metadata.turnAsk === undefined
+          ? message.writtenOn
+          : undefined;
       const computer =
         on && lastOn && on.device !== lastOn.device && !(on.here && lastOn.here)
           ? { back: on.here && wasHere, from: lastOn, to: on }

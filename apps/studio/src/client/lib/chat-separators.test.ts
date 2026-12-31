@@ -145,6 +145,30 @@ describe("chatSeparators", () => {
     ]);
   });
 
+  it("marks no move where another computer answers messages from one phone", () => {
+    const written = (
+      message: SessionMessage.WithParts,
+      device: string,
+      turnAsk?: string,
+    ) =>
+      ({
+        ...message,
+        metadata: { ...message.metadata, ...(turnAsk && { turnAsk }) },
+        writtenOn: { device, here: false, name: device },
+      }) as unknown as SessionMessage.WithParts;
+    const messages = [
+      written(sent("2026-11-12T09:00:00"), "dev_PHONE000"),
+      written(sent("2026-11-12T09:00:01"), "dev_STUDIO00", "ask-1"),
+      reply("2026-11-12T09:00:05", glm),
+      written(sent("2026-11-12T09:10:00"), "dev_PHONE000"),
+      written(sent("2026-11-12T09:10:01"), "dev_STUDIO00", "ask-2"),
+      reply("2026-11-12T09:10:05", glm),
+    ];
+    expect(
+      [...chatSeparators(messages).values()].map(({ computer }) => computer),
+    ).toEqual([undefined]);
+  });
+
   it("names the model above the first message only, in a chat that stays on it", () => {
     expect(
       describeSeparators([

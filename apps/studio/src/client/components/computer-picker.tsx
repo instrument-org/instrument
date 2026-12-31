@@ -84,8 +84,6 @@ export interface ComputerChoice {
   pick: (device: string) => void;
   /** Picks a model from that computer's list, with what was chosen for it. */
   pickModel: (model: ListedModel, choice?: ModelChoice) => void;
-  /** Changes what was chosen for the model picked there. */
-  pickModelChoice: (choice: ModelChoice | undefined) => void;
   /** The computer the next message runs on, while there is a choice. */
   picked: WorkspaceDevice | undefined;
   /** The computer the chat's turn waits for or runs on, which every other one gives way to meanwhile. */
@@ -172,21 +170,6 @@ export function useComputerChoice(
           ...(choice && { choice }),
         },
       }));
-    },
-    pickModelChoice: (choice) => {
-      setModelPicks((current) => {
-        const was = current[keyString];
-        return was === undefined
-          ? current
-          : {
-              ...current,
-              [keyString]: {
-                id: was.id,
-                provider: was.provider,
-                ...(choice && { choice }),
-              },
-            };
-      });
     },
     picked,
     runsOn: computers.some((device) => device.device === runsOn)
@@ -428,7 +411,12 @@ export function useModelPickerThere({
     isOtherComputer: true,
     models,
     modelURI: selectedModel?.uri,
-    onChoiceChange: choice.pickModelChoice,
+    // The model shown may be one nobody picked there, which a choice for it picks.
+    onChoiceChange: (next: ModelChoice | undefined) => {
+      if (model) {
+        choice.pickModel(model, next);
+      }
+    },
     onValueChange: (
       uri: AIGatewayModelURI.Type,
       picked?: { choice: ModelChoice | undefined },
@@ -444,7 +432,8 @@ export function useModelPickerThere({
       if (pickedModel === undefined) {
         return;
       }
-      choice.pickModel(pickedModel, picked?.choice);
+      const kept = uri === selectedModel?.uri ? choice.modelChoice : undefined;
+      choice.pickModel(pickedModel, picked ? picked.choice : kept);
       onPick?.(pickedModel);
     },
     selectedModel,

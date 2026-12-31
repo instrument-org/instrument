@@ -39,7 +39,6 @@ const choice: ComputerChoice = {
   nameOf: () => DESKTOP.name,
   pick: () => {},
   pickModel: () => {},
-  pickModelChoice: () => {},
   picked: DESKTOP,
   runsOn: DESKTOP.device,
   sendsOn: DESKTOP.device,

@@ -217,7 +217,7 @@ async function broker(host) {
     console.error(message);
     shutdown(1);
   });
-  const server = createServer(async (socket) => {
+  const answer = async (socket) => {
     resetIdle();
     try {
       const { method, params } = JSON.parse(await readLine(socket));
@@ -230,7 +230,8 @@ async function broker(host) {
     } catch (error) {
       socket.end(`${JSON.stringify({ error: error.message })}\n`);
     }
-  });
+  };
+  const server = createServer((socket) => void answer(socket));
   server.listen(file);
   process.on("SIGTERM", () => shutdown(0));
   resetIdle();

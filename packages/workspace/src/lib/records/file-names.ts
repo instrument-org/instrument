@@ -78,6 +78,26 @@ const COPY_PATTERN = [
  */
 export const COPY_SUFFIXES = `(?:(?=(?<copy>(?:${COPY_PATTERN})+))\\k<copy>)?`;
 
+/**
+ * What a sync service adds to the name of a folder it keeps two of. A
+ * computer's name after a hyphen is left out, since a person's own
+ * `.instrument-backup` reads the same.
+ */
+const FOLDER_COPY = "(?: [0-9]+| ?\\([^)]*\\))+";
+
+/**
+ * Whether `name` is a sync service's second folder of the name `folder`:
+ * `chats (1)`, `chats 2`. For a folder whose name begins with a dot, iCloud
+ * for Windows puts what it adds first, as before an extension:
+ * `(1).instrument`.
+ */
+export function isFolderCopyName(name: string, folder: string): boolean {
+  const plain = folder.replaceAll(".", "\\.");
+  return new RegExp(
+    `^(?:${plain}${FOLDER_COPY}${folder.startsWith(".") ? `|${FOLDER_COPY}${plain}` : ""})$`,
+  ).test(name);
+}
+
 const LOG_NAME = new RegExp(
   `^(${SESSION_ID_PATTERN})\\.(${DEVICE_ID_PATTERN})(?:\\.(${GENERATION_PATTERN}))?${COPY_SUFFIXES}\\.jsonl$`,
 );

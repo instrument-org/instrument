@@ -1,10 +1,10 @@
 # A synced folder splits when two computers each make it
 
-**Status:** open, last checked 2026-12-30. Setup waits for a folder it can tell is still arriving, asks about one that looks empty, and asks before it opens one anyway. The copier waits for `chats/` and `devices/` in a folder just opened here. Nothing repairs a folder already split.
+**Status:** open, last checked 2026-12-31. Setup waits for a folder it can tell is still arriving, asks about one that looks empty, and asks before it opens one anyway. The copier waits for `chats/` and `devices/` in a folder just opened here. A folder already split is read whole, and stays in two.
 
 ## What happens
 
-Setup on a Windows PC ran in an iCloud Drive folder before the Mac's `.instrument/` had arrived, so it made its own. The Mac's came more than an hour and a half later. iCloud for Windows did not merge the two folders: it kept both and named the later one `(1).instrument`. The app reads only `.instrument/`, so the Mac's chats were on the PC's disk and on no screen, and the copier reported nothing arriving.
+Setup on a Windows PC ran in an iCloud Drive folder before the Mac's `.instrument/` had arrived, so it made its own. The Mac's came more than an hour and a half later. iCloud for Windows did not merge the two folders: it kept both and named the later one `(1).instrument`. The app read only `.instrument/`, so the Mac's chats were on the PC's disk and on no screen, and the copier reported nothing arriving.
 
 The dot is not the cause. The folder and everything in it synced, and a folder of any name would have collided. The odd name fits a client that puts `(1)` before the last dot, though Apple documents no rule for it.
 
@@ -15,7 +15,13 @@ What still allows it:
 - Settings › Storage moving a workspace into such a folder, which has no such check.
 - **`drafts/`, one level down.** Setup's wait ends when `workspace.json` can be read, which can be before the folders beside it arrive. The copier makes neither `chats/` nor `devices/` for up to a day after that (`foldersMayArriveUntil` in [`copier.ts`](../../packages/workspace/src/lib/local-records/copier.ts)), and sends to each once it is here. Drafts are written straight into the folder with no local copy, so the first draft makes `drafts/`, and another computer's drafts that arrive later would be under another name.
 
-Given a second copy of any folder in `.instrument/`, the copier takes in nothing from it and logs nothing: `chats (1)/`, a chat's own folder, a device's, or the `blobs/`, `attachments/` and `notes/` in a chat, which each computer that adds to the chat makes where it sees none. This holds for every service, whether or not `cloudServiceOf` recognizes it. A copy of a log or a synced store's file beside its original is read (`COPY_SUFFIXES` in [`file-names.ts`](../../packages/workspace/src/lib/records/file-names.ts)), and so is a draft in a day's second folder, since a draft is told by its id. Of the services, Syncthing is known to merge two folders of one name; what OneDrive, Dropbox and Google Drive do with folders two computers each made has not been measured, and Google Drive allows two folders of one name. Whether iCloud for Windows ever lists a folder's record before its sibling folders is not known.
+The copier reads both halves of a split folder, and nothing in either is moved, renamed or deleted ([chat-records.md](../architecture/chat-records.md#a-workspace-folder-in-two-halves)). It covers a second `.instrument/`, a second `chats/` or `devices/` in it, and a second `blobs/`, `attachments/` or `notes/` in a chat, which each computer that adds to the chat makes where it sees none, for every service, whether or not `cloudServiceOf` recognizes it. Not read:
+
+- Drafts in a second `.instrument/`: main reads and writes them in the folder itself, not through the copier.
+- A second folder of one chat or one device (`<chat> (1)/`). One computer makes each, so nothing is known to split them.
+- A second folder named with a computer's name after a hyphen (`.instrument-LAPTOP`), which a person's own `.instrument-backup` reads the same as. Which services name folders so has not been measured.
+
+A copy of a log or a synced store's file beside its original is read (`COPY_SUFFIXES` in [`file-names.ts`](../../packages/workspace/src/lib/records/file-names.ts)), and so is a draft in a day's second folder, since a draft is told by its id. Of the services, Syncthing is known to merge two folders of one name; what OneDrive, Dropbox and Google Drive do with folders two computers each made has not been measured, and Google Drive allows two folders of one name. Whether iCloud for Windows ever lists a folder's record before its sibling folders is not known.
 
 ## How other apps deal with it
 
@@ -31,5 +37,5 @@ Read at the commits linked. Cryptomator's and Joplin's licenses allow learning f
 
 ## What might resolve it
 
-- **Merge a split folder**, at every level of `.instrument/` and not only the top. It is the one repair that needs no list of services, so it covers those the app does not recognize. Every record has one device's id in its name, so copying what `.instrument/` lacks loses nothing: a simulation with the copier brought back every chat on both sides. Renaming the other folder into place without that left this computer's own chats and device folder out of the synced folder. From Cryptomator: decide only once both folders have what identifies them, retry at the next look otherwise, and remove a copy only when everything in it is known to be in the other. The two `workspace.json` ids differ in a split, so an id cannot say the folders belong together.
-- **Report a copy.** A folder whose name is one of ours with a service's suffix is worth a line in the log even before anything merges it.
+- **Read drafts in the other half**, once a report shows someone missing one.
+- **Join the halves into one folder.** Not done, because which half the other computers have as `.instrument/` cannot be told from here: moving a chat out of the one iCloud renamed only on this computer would delete it on the others. The two `workspace.json` ids differ in a split, so an id cannot say either.

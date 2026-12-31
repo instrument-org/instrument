@@ -26,6 +26,7 @@ import { runRound } from "./simulated-round";
  */
 const FROM = Number(process.env.SYNC_SIMULATION_FROM ?? 1);
 const ROUNDS = Number(process.env.SYNC_SIMULATION_ROUNDS ?? 45);
+const SPLIT_ROUNDS = Number(process.env.SYNC_SIMULATION_ROUNDS ?? 20);
 
 const names = vi.hoisted(() => ({ made: 0 }));
 
@@ -95,6 +96,20 @@ describe("two computers sharing a workspace folder", () => {
       if (known.length > 0) {
         knownRaces.push(seed);
       }
+      expect(
+        broken,
+        `Seed ${seed}:\n${story.map((each) => `  ${each}`).join("\n")}`,
+      ).toEqual([]);
+    },
+  );
+
+  it.each(Array.from({ length: SPLIT_ROUNDS }, (_, round) => FROM + round))(
+    "both have every message in the end of a folder a sync service split, seed %i",
+    { timeout: 60_000 },
+    async (seed) => {
+      const { broken, story } = await runRound(seed, dir.path, {
+        isSplit: true,
+      });
       expect(
         broken,
         `Seed ${seed}:\n${story.map((each) => `  ${each}`).join("\n")}`,

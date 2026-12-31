@@ -118,7 +118,7 @@ function actionPhrase({ apps, count, kind }: Row) {
       return "cleared browsing data";
     }
     case "change-bookmarks": {
-      return "undid an agent's bookmark changes";
+      return "changed bookmarks";
     }
     case "update": {
       return one ? `updated ${APP_NAME}` : `updated ${APP_NAME} ${count} times`;

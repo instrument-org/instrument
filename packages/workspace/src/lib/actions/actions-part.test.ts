@@ -328,6 +328,42 @@ describe("actionsModelNote", () => {
       </instrument-system-note>"
     `);
   });
+
+  it("says bookmarks changed, whether the user added them or undid an agent's changes", () => {
+    const rows = actionsNoteRows(
+      [
+        at(9, {
+          did: "added",
+          kind: "change",
+          name: "Harbor timetable",
+          thing: "bookmark",
+        }),
+        at(6, {
+          did: "removed",
+          kind: "change",
+          name: "3 bookmarks",
+          thing: "bookmarks",
+        }),
+        at(5, { kind: "file", path: "/Users/mac-user/a.txt" }),
+        at(2, {
+          did: "undone",
+          kind: "change",
+          name: "2 bookmarks",
+          thing: "bookmarks",
+        }),
+      ],
+      { chatId, sentAt: SENT },
+    );
+    expect(actionsModelNote({ rows })).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Background, not something they sent: what the user did in this app before this message. When their words point at one of these, \`instrument activity\` gives its name and path.
+      - 6m ago · changed bookmarks
+      - 5m ago · opened a file
+      - 2m ago · changed bookmarks
+      </instrument-system-note>"
+    `);
+  });
 });
 
 describe("createActionsPart", () => {

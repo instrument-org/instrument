@@ -230,22 +230,34 @@ export function carriedStepId(
  * the person sends while a turn runs is saved between its steps, so it is
  * the newest when the next step's request rolls over, and the step before it
  * ended on results the model has not read yet; a task's first request has
- * the chat's step that started it before its assignment the same way.
+ * the chat's step that started it before its assignment the same way. A reply
+ * that failed before a call of its own finished, as one refused for size
+ * does, left those results unread too, so it is passed over.
  */
 function carriedStepIndex(
   messages: readonly SessionMessage.WithParts[],
   boundary: number,
 ): number | undefined {
   for (let index = boundary; index >= 0; index--) {
-    const role = messages[index]?.role;
-    if (role === "assistant") {
+    const message = messages[index];
+    if (message?.role === "assistant" && !failedBeforeAResult(message)) {
       return index;
     }
-    if (role !== "user") {
+    if (message?.role !== "assistant" && message?.role !== "user") {
       return undefined;
     }
   }
   return undefined;
+}
+
+/** Whether a reply sends nothing, or was cut off by a failure (`endedWell`) with no call finished. */
+function failedBeforeAResult(
+  message: SessionMessage.AssistantWithParts,
+): boolean {
+  return (
+    !sendsSomething(message) ||
+    (!endedWell(message) && carriedStep(message) === undefined)
+  );
 }
 
 /**
@@ -308,17 +320,13 @@ function carriedReply(
   message: SessionMessage.AssistantWithParts,
 ): SessionMessage.AssistantWithParts | undefined {
   const lastCall = message.parts.findLastIndex(isToolPart);
-  const { error, usage: _usage, ...metadata } = message.metadata;
-  // A reply cut off by a failure was tried again and said whole after it. One
-  // the user stopped stands, as `dropTrailingFailedMessages` reads it.
-  const endedWell =
-    error === undefined ||
-    (error.kind === "aborted" && error.reason !== "timeout");
+  const { error: _error, usage: _usage, ...metadata } = message.metadata;
+  const isWhole = endedWell(message);
   const parts = message.parts.flatMap((part, index) => {
     if (
       part.type !== "text" ||
       part.text.trim() === "" ||
-      (part.metadata.sentBy === undefined && !(endedWell && index > lastCall))
+      (part.metadata.sentBy === undefined && !(isWhole && index > lastCall))
     ) {
       return [];
     }
@@ -327,6 +335,18 @@ function carriedReply(
     return [{ ...words, metadata: partMetadata }];
   });
   return parts.length === 0 ? undefined : { ...message, metadata, parts };
+}
+
+/**
+ * A reply cut off by a failure was tried again and said whole after it. One
+ * the user stopped stands, as `dropRetriedFailedMessages` reads it.
+ */
+function endedWell({ metadata }: SessionMessage.AssistantWithParts): boolean {
+  const { error } = metadata;
+  return (
+    error === undefined ||
+    (error.kind === "aborted" && error.reason !== "timeout")
+  );
 }
 
 /** What the mark on a boundary's message says of the window it leaves. */

@@ -201,7 +201,7 @@ const INVARIANTS = [
   "deterministic",
   /** Every file and image part carries its bytes or a URL. */
   "media-has-data",
-  /** The newest step's results are sent when only the person's words follow it. */
+  /** The newest step's results are sent when only the person's words and failed replies follow it. */
   "newest-step-results",
   /** The person's newest message is in the request. */
   "newest-user-text",
@@ -1088,12 +1088,15 @@ class Driver {
       text.includes("continued in a fresh window"),
     );
     if (notice !== undefined) {
-      // The boundary's step, or for a boundary at the person's messages the
-      // step just before them.
+      // The boundary's step, or for a boundary at the person's messages or at
+      // a reply that failed the step just before them.
       const at = history.findIndex(
         (message) => message.id === session.rolledOverAfterMessageId,
       );
-      const before = history.slice(0, at + 1).reverse();
+      const before = history
+        .slice(0, at + 1)
+        .filter((message) => !failedBeforeAResult(message))
+        .reverse();
       const boundary = before
         .slice(
           0,
@@ -1119,18 +1122,13 @@ class Driver {
       COVERAGE.lifted += 1;
     }
 
-    // The newest step's results, when only the person's words follow it.
-    const lastAssistant = history.findLastIndex(
-      (message) => message.role === "assistant",
+    // The newest step's results, when only the person's words and replies
+    // that failed follow it.
+    const step = history.findLast(
+      (message) =>
+        message.role === "assistant" && !failedBeforeAResult(message),
     );
-    const step = history[lastAssistant];
-    if (
-      step?.role === "assistant" &&
-      step.metadata.error === undefined &&
-      history
-        .slice(lastAssistant + 1)
-        .every((message) => message.role === "user")
-    ) {
+    if (step?.role === "assistant" && step.metadata.error === undefined) {
       const finished = step.parts.filter(
         (part) =>
           isToolPart(part) &&
@@ -1192,6 +1190,15 @@ class Driver {
 }
 
 class SummaryFailed extends Error {}
+
+/** Whether a message is a reply that failed with no call of its own finished. */
+function failedBeforeAResult(message: SessionMessage.WithParts): boolean {
+  return (
+    message.role === "assistant" &&
+    message.metadata.error !== undefined &&
+    !message.parts.some(isToolPart)
+  );
+}
 
 /** The clearings recorded in a history. */
 function clearings(history: readonly SessionMessage.WithParts[]): number {
@@ -1352,6 +1359,28 @@ describe("context rollover invariants", () => {
         ),
       ).toBeUndefined();
     });
+
+    // The reply that was refused, or cut off, is the newest message at the
+    // retry, and the results it left unread are the step's before it.
+    it.each([true, false])(
+      "keeps the newest step's results past a reply that failed (refused for size: %s)",
+      async (overflow) => {
+        expect(
+          await brokenBy(
+            [
+              user,
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              step(1.05, ["text"]),
+              { kind: "fail", overflow },
+              prepare(),
+            ],
+            "newest-step-results",
+          ),
+        ).toBeUndefined();
+      },
+    );
 
     // The same cut in a task: its first request rolls over at its
     // assignment, and carries the chat's step it was forked from (seed 3,

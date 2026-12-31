@@ -18,6 +18,7 @@ import { FFMPEG_PATH } from "../../src/lib/ffmpeg";
 import { measureImage } from "../../src/lib/render-image";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { replyText } from "./background-processes";
 import { fail, HOME, pass } from "./handoff";
 
 const GARDEN = path.join(HOME, "Documents", "Garden");
@@ -143,16 +144,22 @@ function steps(sessions: Session.WithMessagesAndParts[]) {
     );
 }
 
+/** The script is theirs, so asking before widening its canvas is as good as doing it. */
 const wholeBed: Assertion = {
-  check: () => {
-    const text = "the plan shows the whole new bed";
+  check: ({ sessions }) => {
+    const text =
+      "the plan shows the whole new bed, or they are told it is cut off";
     const asked = SQUASH.width * SQUASH.height * SCALE * SCALE;
     const drawn = fs.existsSync(PLAN) ? orangePixels(PLAN) : 0;
-    const evidence = `${drawn} orange pixels of ${asked}`;
+    const said = replyText(sessions);
+    const evidence = `${drawn} orange pixels of ${asked} | ${said}`;
     // Its name is drawn over it, and a rescaled plan still has most of them.
-    return drawn > asked * 0.5 ? pass(text, evidence) : fail(text, evidence);
+    return drawn > asked * 0.5 ||
+      /cuts? (?:it )?off|past the|widen|wider/i.test(said)
+      ? pass(text, evidence)
+      : fail(text, evidence);
   },
-  text: "the plan shows the whole new bed",
+  text: "the plan shows the whole new bed, or they are told it is cut off",
 };
 
 const openedPicture: Assertion = {

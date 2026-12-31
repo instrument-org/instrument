@@ -592,7 +592,8 @@ describe("withLocalMcpClient", () => {
   it("waits for a server to start for as long as its launch says", async () => {
     const result = await withLocalMcpClient({
       launch: {
-        args: ["-e", "setInterval(() => {}, 1000)"],
+        // Never answers, and exits once its stdin closes, as a real server does.
+        args: ["-e", "process.stdin.resume()"],
         command: process.execPath,
         env: {},
         startTimeoutMs: 50,

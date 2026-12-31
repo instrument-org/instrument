@@ -16,7 +16,8 @@ import {
  * A rollover keeps what the user and the model said to each other and
  * discards the model's work, and of every user message but the newest it keeps
  * only the words and what was sent with them, not the notes the app attached
- * (`typedOnly`). The user's words are the part that cannot be reconstructed: a
+ * (`typedOnly`), but for what a scheduled run still under way was told to do
+ * (`runUnderWay`). The user's words are the part that cannot be reconstructed: a
  * constraint given forty turns ago is still binding, and a summary of it is a
  * paraphrase we chose to trust. The model's newest replies stand between them
  * (`carriedReply`), up to a budget, because the user answers what they read:
@@ -152,9 +153,11 @@ export function applyContextRollover({
   const lastRun =
     freshStart || mark?.freshStart ? lastRunSteps(beforeCut, budget) : [];
 
+  const current = runUnderWay(beforeCut);
+
   // Each where it stood in the conversation. The step comes last, so it is
-  // sent whole in place of its words alone, as the newest user message is in
-  // place of the date it started a run on.
+  // sent whole in place of its words alone, as the newest user message and
+  // the run under way are in place of the date a run started on.
   const newest = retained.at(-1);
   const kept = new Map(
     [
@@ -162,6 +165,7 @@ export function applyContextRollover({
       ...replies,
       ...runs,
       ...lastRun,
+      ...(current ? [current] : []),
       ...(newest ? [newest] : []),
       ...(step ? [step] : []),
     ].map((message) => [message.id, message]),
@@ -375,6 +379,42 @@ function datedRun(
           ...typedOnly(message).parts,
           { ...run, data: { ...run.data, dateOnly: true } },
         ],
+      };
+}
+
+/**
+ * The message the run of the chat's schedule the cut falls in began with,
+ * with what the run was told to do, which a nudge or a task's report after it
+ * doesn't say. Undefined where the user wrote after the run's last note, or
+ * where the chat gave a task forked from it work of its own.
+ */
+function runUnderWay(
+  beforeCut: readonly SessionMessage.WithParts[],
+): SessionMessage.WithParts | undefined {
+  const last = beforeCut.findLastIndex((message) =>
+    message.parts.some((part) => part.type === "data-scheduledRun"),
+  );
+  const isOver = beforeCut
+    .slice(last + 1)
+    .some(
+      (message) =>
+        message.role === "user" &&
+        (isTypedByUser(message) ||
+          message.parts.some(
+            (part) =>
+              SessionMessageDataPart.kindOf(part.type)?.author === "chat",
+          )),
+    );
+  const start = beforeCut
+    .slice(0, last + 1)
+    .findLast((message) => datedRun(message) !== undefined);
+  return isOver || start === undefined
+    ? undefined
+    : {
+        ...start,
+        parts: start.parts.filter(
+          (part) => part.type === "data-scheduledRun" || isCarried(part),
+        ),
       };
 }
 

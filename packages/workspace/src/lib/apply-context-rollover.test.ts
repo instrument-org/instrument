@@ -469,6 +469,46 @@ describe("applyContextRollover", () => {
         ]);
       });
 
+      it.each([
+        { after: [run("m3", 1)], name: "nudged on", told: ["m2"] },
+        {
+          after: [app("m3", { data: {}, type: "data-taskEvent" })],
+          name: "woken by its task",
+          told: ["m2"],
+        },
+        {
+          after: [message("m3", "user", "thanks"), run("m4", 1)],
+          name: "nudged on after the user wrote",
+          told: ["m2"],
+        },
+        {
+          after: [message("m3", "user", "thanks")],
+          name: "the user wrote after",
+          told: [],
+        },
+        // A task forked from the run has work of its own.
+        {
+          after: [app("m3", { data: {}, type: "data-fromChat" })],
+          name: "a task was given its own work after",
+          told: [],
+        },
+      ])("tells a run $name what to do: $told", ({ after, told }) => {
+        const messages = [...news.slice(0, 2), ...after];
+        const newest = messages.at(-1)?.id;
+        expect(
+          applyContextRollover({ messages, rolledOverAfterMessageId: newest })
+            .filter(
+              (entry) =>
+                entry.id !== newest &&
+                entry.parts.some(
+                  (part) =>
+                    part.type === "data-scheduledRun" && !part.data.dateOnly,
+                ),
+            )
+            .map((entry) => entry.id),
+        ).toEqual(told);
+      });
+
       it("counts the date against the replies' budget", () => {
         const messages = [
           ...news,

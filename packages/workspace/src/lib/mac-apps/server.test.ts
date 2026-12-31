@@ -682,6 +682,28 @@ No longer in Photos: D`,
     });
   });
 
+  it("says macOS's dialog can still delete the photos when the wait for it runs out", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr:
+        "Stopped after 60 minutes without an answer. Try fewer at a time.",
+      stdout: "",
+      timedOut: true,
+    });
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { ids: ["A", "B"] },
+      name: "delete_photos",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        text: expect.stringContaining("Delete there still deletes"),
+        type: "text",
+      },
+    ]);
+  });
+
   it("finds by Photos' own search, then reads what it found", async () => {
     const { backend, helper, scripts } = searching(ok("A/L0/001\nB/L0/001"));
     const client = await connect("apple-photos", backend);

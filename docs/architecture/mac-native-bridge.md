@@ -73,7 +73,7 @@ A photo's size (`bytes`) is PhotoKit's from macOS 27 (`PHAssetResource.dataSize`
 
 - **The name in the dialog** is the helper's signing identifier, whatever its Info.plist says, so [`mac-sign.ts`](../../apps/studio/electron-builder/mac-sign.ts) signs the helper as the app's name. A build that isn't signed there reads `instrument-mac`. The library's own permission prompt names the app, as every other does.
 - **What went** is found by looking again, not from the call having worked: the answer counts the photos gone, names the ones PhotoKit won't delete (a shared album's, one synced from a computer) and the ids in no photo, and says when the person said no.
-- **The dialog outlives the helper.** Stopping the chat stops the helper, and the dialog stays: a person who then presses Delete still deletes the photos, with nobody left to hear of it.
+- **The dialog outlives the helper.** Stopping the chat stops the helper, and the dialog stays: a person who then presses Delete still deletes the photos, with nobody left to hear of it. The hour a run of the helper may take stops it the same way, so the tool then says the dialog can still delete rather than that it failed.
 - With iCloud Photos on, a delete goes to every device. PhotoKit has no way to ask whether it is on, so the tool's description says both.
 
 ## Photos in a reply

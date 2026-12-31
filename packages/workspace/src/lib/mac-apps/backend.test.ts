@@ -10,7 +10,7 @@ describe("a helper run", () => {
       "-e",
       "setTimeout(() => {}, 10_000)",
     ]);
-    expect(result?.exitCode).toBe(1);
+    expect(result).toMatchObject({ exitCode: 1, timedOut: true });
     expect(result?.stderr).toMatch(
       /^Stopped after \d+ minutes without an answer/,
     );

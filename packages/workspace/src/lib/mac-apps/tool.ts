@@ -6,6 +6,9 @@ import { type MacAppBackend, type ScriptLanguage } from "./backend";
 /** A call the tool turns down, in words the agent can act on. */
 export class ToolRefusal extends Error {}
 
+/** The refusal for a run of the helper stopped for taking too long. */
+export class HelperTimedOut extends ToolRefusal {}
+
 /**
  * macOS keeping Instrument out of the app: the privacy setting is off,
  * Automation was refused, or an Apple Event timed out the way one does
@@ -304,6 +307,9 @@ export async function runHelper<T extends z.ZodType>(
   const result = await backend.helper(args, signal);
   if (result.exitCode === 2) {
     throw new MacosRefused("denied", result.stderr.trim());
+  }
+  if (result.timedOut) {
+    throw new HelperTimedOut(result.stderr.trim());
   }
   if (result.exitCode !== 0) {
     throw new ToolRefusal(

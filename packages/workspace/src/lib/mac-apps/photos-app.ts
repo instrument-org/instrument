@@ -12,6 +12,7 @@ import {
 import {
   defineTool,
   helperFlags,
+  HelperTimedOut,
   type MacAppDefinition,
   runHelper,
   runScript,
@@ -127,6 +128,10 @@ const DeletedSchema = z.object({
   kept: z.array(z.object({ id: z.string(), why: z.string() })),
   missing: z.array(z.string()),
 });
+
+/** macOS's dialog outlives the helper that raised it (`PhotoDeleting.swift`). */
+const DELETE_UNANSWERED =
+  "The person hasn't answered macOS's dialog about this delete, so this stopped waiting. The dialog may still be on their screen, and Delete there still deletes every one of these photos. Don't tell them nothing was deleted, and don't call this again yet: a second call puts up a second dialog. Ask them to answer the one on screen, and what they pressed.";
 
 const photos = (count: number) => `${count} photo${count === 1 ? "" : "s"}`;
 
@@ -443,7 +448,11 @@ export const PHOTOS_APP: MacAppDefinition = {
           context,
           ["delete-photos", ...helperFlags({ ids: ids.join(",") })],
           DeletedSchema,
-        );
+        ).catch((error: unknown) => {
+          throw error instanceof HelperTimedOut
+            ? new ToolRefusal(DELETE_UNANSWERED)
+            : error;
+        });
         const left =
           new Set(ids).size - deleted.length - kept.length - missing.length;
         return {

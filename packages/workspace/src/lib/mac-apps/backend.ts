@@ -14,6 +14,8 @@ export interface RunResult {
   exitCode: number;
   stderr: string;
   stdout: string;
+  /** Stopped for taking too long, so what it started may still go through. */
+  timedOut?: true;
 }
 
 /** The languages `osascript` runs a script in, by its own names for them. */
@@ -134,6 +136,7 @@ function run(
             exitCode: 1,
             stderr: `Stopped after ${Math.round(timeoutMs / 60_000)} minutes without an answer. Try fewer at a time.`,
             stdout: "",
+            timedOut: true,
           });
           return;
         }

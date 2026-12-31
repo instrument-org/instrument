@@ -16,6 +16,7 @@ import {
   noteMacAppAnswer,
 } from "../permissions/macos";
 import { appleAppFoldersIn } from "../permissions/ask-target";
+import { macosAccess } from "../permissions/macos-access";
 import { reachedByPermission } from "../permissions/macos-permission-apps";
 import { workspacePlaces } from "../workspace-places";
 import {
@@ -24,6 +25,7 @@ import {
   platformOf,
 } from "./bundled-mac-app";
 import type { AppConnection } from "./connection";
+import { lookAgainAtShownPermissions } from "./mac-permissions";
 import { type AppManifest } from "./manifest";
 
 /**
@@ -190,15 +192,59 @@ async function lookAgainAtFolderOf(app: MacAppDefinition): Promise<void> {
 }
 
 /**
- * macOS's answer on the app reaching the Mac app the manifest runs the
- * bundled server of, asked now: its prompt when nobody has answered yet,
- * waited on. Undefined for any other app.
+ * Whether macOS lets Instrument use the Mac app the manifest runs the bundled
+ * server of, asked now: its prompt when nobody has answered yet, waited on.
+ * One refused its data still answers `allowed` where it may be controlled
+ * and has tools that need no more (Music's playback), which is asked next.
+ * `unsaid` when macOS gave no answer. Undefined where macOS asks nothing
+ * about it: an app read from its folder, and any other app.
  */
 export async function askMacosForBundledApp(
   manifest: AppManifest,
-): Promise<"allowed" | "denied" | "not-asked" | "unknown" | undefined> {
+): Promise<"allowed" | "denied" | "unsaid" | undefined> {
   const app = bundledMacApp(manifest);
-  return app === undefined ? undefined : macAppStatus(app, { request: true });
+  if (
+    app === undefined ||
+    !reachedByPermission(app) ||
+    macosAccess().macAppAccess === undefined
+  ) {
+    return undefined;
+  }
+  let answer = await macAppStatus(app, { request: true });
+  if (answer === "denied" && worksByControlAlone(app)) {
+    answer = await macAppStatus(app, { automation: true, request: true });
+  }
+  return answer === "allowed" || answer === "denied" ? answer : "unsaid";
+}
+
+/** Whether some of the app's tools only control it, so they work while macOS keeps its data closed. */
+function worksByControlAlone(app: MacAppDefinition): boolean {
+  return (
+    reachedByPermission(app) &&
+    app.tools.some((tool) => tool.automation === true)
+  );
+}
+
+/**
+ * Whether macOS keeps Instrument from everything the app's tools do, as last
+ * looked at, or now with `look`. Asks nothing and opens nothing.
+ */
+export async function macosKeepsAppClosed(
+  app: MacAppDefinition,
+  { look = false }: { look?: boolean } = {},
+): Promise<boolean> {
+  const status = await (look ? macAppStatus(app) : lookedAtMacAppStatus(app));
+  if (status !== "denied") {
+    return false;
+  }
+  if (!worksByControlAlone(app)) {
+    return true;
+  }
+  const controlled = await macAppStatus(app, {
+    automation: true,
+    opens: false,
+  });
+  return controlled === "denied" || controlled === "not-asked";
 }
 
 /**
@@ -217,22 +263,12 @@ export async function connectionAsMacosSays(
   if (app === undefined || connection?.status !== "connected") {
     return connection;
   }
-  switch (await lookedAtMacAppStatus(app)) {
-    case "not-asked": {
-      return { ...connection, status: "needs-approval" };
-    }
-    case "denied": {
-      return {
-        ...connection,
-        error: macosRefusalError(app),
-        status: "failed",
-      };
-    }
-    case "allowed":
-    case "unknown": {
-      return connection;
-    }
+  if ((await lookedAtMacAppStatus(app)) === "not-asked") {
+    return { ...connection, status: "needs-approval" };
   }
+  return (await macosKeepsAppClosed(app))
+    ? { ...connection, error: macosRefusalError(app), status: "failed" }
+    : connection;
 }
 
 /**
@@ -305,7 +341,11 @@ export async function connectionsAsMacosSays(
  * moved.
  */
 export async function lookAgainAtBundledMacApps(): Promise<void> {
-  if (await lookAgainAtMacApps()) {
+  const [appsMoved, permissionsMoved] = await Promise.all([
+    lookAgainAtMacApps(),
+    lookAgainAtShownPermissions(),
+  ]);
+  if (appsMoved || permissionsMoved) {
     publisher.publish("app.updated", null);
   }
 }

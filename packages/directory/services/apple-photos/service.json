@@ -7,7 +7,7 @@
     "Where did I take the most photos this year?",
     "Which screenshots did I take this week?"
   ],
-  "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
+  "description": "The Mac's own Photos library, iCloud Photos included. When you connect it, macOS asks before Instrument can see your photos, and again before it can search in Photos.",
   "domain": "apple.com",
   "offMac": {
     "home": "https://www.icloud.com/photos",

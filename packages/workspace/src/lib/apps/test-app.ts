@@ -9,7 +9,7 @@ import {
 } from "../../model-text/commands/app-command";
 import { webSignInStanding } from "./browser-site-data";
 import { type AppStep, catalogApiAt, catalogEntryForApp } from "./catalog";
-import { macAppStatus } from "../permissions/macos";
+import { macosKeepsAppClosed } from "./mac-app";
 import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
@@ -253,7 +253,10 @@ export async function runAppTest({
   // One of the Mac's own apps answers only while macOS lets the app in,
   // which the person can take back in System Settings at any time.
   const macApp = bundledMacApp(app.manifest);
-  if (macApp !== undefined && (await macAppStatus(macApp)) === "denied") {
+  if (
+    macApp !== undefined &&
+    (await macosKeepsAppClosed(macApp, { look: true }))
+  ) {
     checks.push({
       name: "macos",
       ...failure(

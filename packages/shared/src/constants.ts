@@ -300,6 +300,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   localApps: "local-apps",
   /**
+   * What macOS last allowed the app of the Mac apps it asks about, so one
+   * that is closed, which macOS says nothing of, is still known to be allowed.
+   */
+  macosAllowed: "macos-allowed.json",
+  /**
    * Folders that moved on this computer whose bookmarks are not yet written
    * where they went, taken off once they are.
    */

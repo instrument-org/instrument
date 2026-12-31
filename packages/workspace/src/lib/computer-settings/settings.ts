@@ -20,7 +20,7 @@ import {
 } from "./setting";
 import { soundDevice } from "./sound-devices";
 
-const FINDER = { bundleId: "com.apple.finder", name: "Finder" };
+export const FINDER = { bundleId: "com.apple.finder", name: "Finder" };
 
 /** The answer of an AppleScript, its values handed over as `argv`. */
 function script(

@@ -10,6 +10,7 @@ import {
   withFailed,
 } from "./records";
 import { formatBytes } from "../format-bytes";
+import { MESSAGES_ATTACHMENTS_FOLDER } from "../permissions/ask-target";
 import { type MacAppBackend } from "./backend";
 import { type History, type SentStatus } from "./messages-history";
 import { isHandleSpelling, readPeople } from "./messages-people";
@@ -1448,9 +1449,21 @@ function refuseTextOverIMessage(context: ToolContext, to: string) {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages, and then the first copy puts up one more card.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which connecting asks for too; reading works without it, and a send macOS has yet to ask about waits for the answer. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages: connecting asks for them too, and a copy macOS still refuses puts up a card.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
+  permissions: [
+    { allows: "Read messages", id: "read", needs: "app" },
+    { allows: "Send messages", id: "send", needs: "control" },
+    {
+      allows: "Save photos and files from messages",
+      id: "attachments",
+      needs: {
+        folder: MESSAGES_ATTACHMENTS_FOLDER,
+        holds: "photos and files from Messages",
+      },
+    },
+  ],
   server: "apple-messages",
   through: "script",
   tools: [

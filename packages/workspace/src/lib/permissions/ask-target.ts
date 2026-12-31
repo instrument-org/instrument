@@ -8,7 +8,7 @@ export const MESSAGES_FOLDER = "Library/Messages";
  * Where Messages keeps the photos and files of its conversations. Newer
  * macOS guards it apart from the folder around it, so it takes a yes of its own.
  */
-const MESSAGES_ATTACHMENTS_FOLDER = `${MESSAGES_FOLDER}/Attachments`;
+export const MESSAGES_ATTACHMENTS_FOLDER = `${MESSAGES_FOLDER}/Attachments`;
 
 export const VOICE_MEMOS_FOLDER =
   "Library/Group Containers/group.com.apple.VoiceMemos.shared";

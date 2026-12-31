@@ -14,7 +14,7 @@ import {
   WINDOWS_SETTINGS_PAGES,
 } from "./pages";
 import { type SettingContext, type SettingHere } from "./setting";
-import { COMPUTER_SETTINGS } from "./settings";
+import { COMPUTER_SETTINGS, FINDER } from "./settings";
 
 const SettingValueSchema = z.object({ label: z.string(), value: z.string() });
 
@@ -224,8 +224,17 @@ const SYSTEM_SETTINGS_APP: MacAppDefinition = {
   // The app macOS asks about, which has the appearance and Dock settings.
   bundleId: "com.apple.systemevents",
   changesSettings: true,
+  faceless: true,
   macosName: "System Events",
   name: "System Settings",
+  permissions: [
+    { allows: "Change settings on this Mac", id: "settings", needs: "app" },
+    {
+      allows: "Show or hide file extensions",
+      id: "file-extensions",
+      needs: { control: FINDER },
+    },
+  ],
   server: "system-settings",
   through: "script",
   tools: settingsTools(rowsOn("mac"), MAC_SETTINGS_PAGES),

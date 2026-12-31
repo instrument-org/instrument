@@ -28,7 +28,7 @@ import {
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { recordSettingChange, type SettingChange } from "../setting-changes";
 import { appClosedInSettings, type MacApp } from "../permissions/apps";
-import { macosAppCard } from "../permissions/macos";
+import { macosAppGate } from "../permissions/macos";
 import {
   keyAddress,
   keyOrigins,
@@ -598,13 +598,19 @@ function firstSentence(text: string): string {
 }
 
 /**
+ * How long before its command would be left running in the background a call
+ * stops waiting on macOS's prompt, so its card ends the turn.
+ */
+const ANSWER_MARGIN_MS = ms("3 seconds");
+
+/**
  * `apps.call`'s gate: the app connected, an MCP app, and for one of the
  * Mac's own apps, macOS letting Instrument in, under Automation too for a
  * call that controls the app by its scripting (Photos' search), or under
  * Automation alone for a tool that only does (Music's playback). Where
- * macOS says no, or has not been asked yet, its card goes up and the call
- * is not made. An X app needs a Grok plan signed in here instead, before
- * its guide is handed over.
+ * macOS has not been asked yet, the call waits on its prompt; refused or
+ * left unanswered, its card goes up and the call is not made. An X app
+ * needs a Grok plan signed in here instead, before its guide is handed over.
  */
 async function callGate(
   {
@@ -640,9 +646,14 @@ async function callGate(
     macApp && toolReachesApp(macApp, tool)
       ? ((toolOnlyControlsApp(macApp, tool)
           ? undefined
-          : await macosAppCard(ctx.asker, macApp)) ??
+          : await macosAppGate(ctx.asker, macApp, {
+              waitMs: ctx.remainingYieldMs() - ANSWER_MARGIN_MS,
+            })) ??
         (callNeedsAutomation(macApp, tool, args)
-          ? await macosAppCard(ctx.asker, macApp, { automation: true })
+          ? await macosAppGate(ctx.asker, macApp, {
+              automation: true,
+              waitMs: ctx.remainingYieldMs() - ANSWER_MARGIN_MS,
+            })
           : undefined))
       : undefined;
   return card ? { ...card, kind: "card" } : mcpGuideGate(app, tool, ctx);

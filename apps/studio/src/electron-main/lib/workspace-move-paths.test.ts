@@ -158,6 +158,7 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
   imageModel: "a model",
   keys: "sign-ins and keys",
   localApps: "apps, by their own addresses",
+  macosAllowed: "bundle ids",
   moveLock: "the launch making the move",
   movedOutputs: (file) => {
     write(file, { c1: { "output/page.html": at.page } });

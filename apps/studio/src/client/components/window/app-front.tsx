@@ -66,6 +66,7 @@ import {
 } from "@/client/components/window/app-page-parts";
 import { AppOffers } from "@/client/components/window/app-offers";
 import { computerSettingsPlatform } from "@/client/components/window/app-website";
+import { MacAppPermissions } from "@/client/components/window/mac-app-permissions";
 import { PageSection } from "@/client/components/window/page-section";
 import {
   CloudFolderRow,
@@ -704,6 +705,10 @@ export function AppFront({
 
         {!isSettingUp && app && app.status === "connected" ? (
           <AppThenSteps name={name} slug={app.slug} />
+        ) : null}
+
+        {!isSettingUp && app?.type === "mcp-local" && app.bundled ? (
+          <MacAppPermissions slug={app.slug} />
         ) : null}
 
         {app && showsFurther ? (

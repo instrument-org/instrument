@@ -653,7 +653,7 @@ describe("a call to a Mac app", () => {
     ["not-asked", "macos-asking"],
     ["denied", "macos-refused"],
   ] as const)(
-    "raises Automation's card before a Photos search macOS answers %s",
+    "raises Automation's card before a Photos search left %s",
     async (answer, status) => {
       const asked: unknown[] = [];
       const chat = await chatWith(`mac-app-photos-${answer}`, "apple-photos", {
@@ -670,6 +670,10 @@ describe("a call to a Mac app", () => {
       expect(asked).toEqual([
         { request: false },
         { automation: true, request: false },
+        // Its prompt, where nobody has answered it.
+        ...(answer === "not-asked"
+          ? [{ automation: true, request: true }]
+          : []),
       ]);
       expect(standIn.calls()).toEqual([]);
       const cards = await openPermissionAsks(chat.chatId);
@@ -709,6 +713,61 @@ describe("a call to a Mac app", () => {
     ]);
     noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
   }, 30_000);
+
+  /** A chat whose first message macOS asks about, and the person's answer to its prompt. */
+  async function chatAskedToSend(name: string) {
+    let answer: (said: "allowed" | "denied") => void = () => {};
+    const prompt = vi.fn(
+      () =>
+        new Promise<"allowed" | "denied">((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const chat = await chatWith(name, "apple-messages", {
+      macAppAccess: (_app, { request }) =>
+        request ? prompt() : Promise.resolve("not-asked"),
+    });
+    const stop = new AbortController();
+    const sent = chat.exec(
+      `instrument app call apple-messages send_message '{"to": "+16155550100", "text": "On my way"}'`,
+      "chat",
+      stop.signal,
+    );
+    await vi.waitFor(
+      () => {
+        expect(prompt).toHaveBeenCalled();
+      },
+      { timeout: 30_000 },
+    );
+    return { allow: () => answer("allowed"), chat, sent, stop };
+  }
+
+  it("sends the message in the same call once the person allows it, with no card", async () => {
+    const { allow, chat, sent } = await chatAskedToSend("mac-app-send-held");
+    expect(standIn.calls()).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toEqual([]);
+
+    allow();
+    const { asks, result } = await sent;
+    expect(result.stderr).toBe("");
+    expect(asks).toEqual([]);
+    expect(standIn.calls().length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("sends nothing when the chat was stopped before the person allowed it", async () => {
+    const { allow, chat, sent, stop } = await chatAskedToSend(
+      "mac-app-send-stopped",
+    );
+    stop.abort();
+    await sent;
+    allow();
+    // A later call that does run shows nothing of the stopped one came first.
+    await chat.exec(`instrument app call apple-messages list_chats '{}'`);
+    expect(
+      standIn.calls().filter((made) => made.values?.includes("On my way")),
+    ).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toEqual([]);
+  }, 60_000);
 
   // Sending controls Messages, which macOS alone is asked about then.
   it("raises Automation's card before a message is sent", async () => {
@@ -1025,6 +1084,33 @@ describe("a Mac app's connection as macOS says", () => {
     },
   );
 
+  // Music plays by being controlled alone, so its library refused leaves
+  // that much of it.
+  it.each([
+    ["allowed", "allowed", "connected"],
+    ["denied", "denied", "failed"],
+  ] as const)(
+    "connects Music refused its library by whether it may be controlled: %s",
+    async (control, answered, status) => {
+      const music = AppManifestSchema.parse({
+        auth: { kind: "none" },
+        package: "apple-music",
+        runtime: "bundled",
+        type: "mcp-local",
+      });
+      onTestFinished(
+        installMacosAccess({
+          macAppAccess: (_app, { automation }) =>
+            Promise.resolve(automation ? control : "denied"),
+        }),
+      );
+      expect(await askMacosForBundledApp(music)).toBe(answered);
+      expect((await connectionAsMacosSays(music, connected))?.status).toBe(
+        status,
+      );
+    },
+  );
+
   it("leaves a connection that isn't connected, and other apps, as recorded", async () => {
     await macosSays("denied");
     const waiting = { status: "needs-approval", updatedAt: 1 } as const;
@@ -1083,7 +1169,7 @@ describe("a Mac app's connection as macOS says", () => {
       await folderIs("system");
       const asked = vi.fn(() => Promise.resolve("denied" as const));
       onTestFinished(installMacosAccess({ macAppAccess: asked }));
-      expect(await askMacosForBundledApp(messages)).toBe("not-asked");
+      expect(await askMacosForBundledApp(messages)).toBeUndefined();
       expect(asked).not.toHaveBeenCalled();
       expect(await askMacosForBundledApp(reminders)).toBe("denied");
     });

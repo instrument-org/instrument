@@ -85,6 +85,7 @@ export {
 } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export type { AppList, AppListItem } from "./lib/apps/app-list";
+export type { MacPermissions } from "./lib/apps/mac-permissions";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { ownWayId, splitWay } from "./lib/apps/app-ways";
 export {

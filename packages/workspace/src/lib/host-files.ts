@@ -68,13 +68,14 @@ export interface HostFiles {
    * Contacts and Photos by their own privacy settings, any other app by
    * whether it may be controlled. `request` raises the system's prompt when nobody has
    * answered it, and waits for the answer. `automation` asks whether an app
-   * whose data has a setting of its own may be controlled (Photos' search).
+   * whose data has a setting of its own may be controlled (Photos' search),
+   * opening it hidden first where it isn't running unless `opens` is false.
    * `unknown` where macOS can't say now (an app it only answers for while it
    * runs); absent off macOS.
    */
   macAppAccess?: (
     app: { bundleId: string; name: string },
-    options: { automation?: true; request: boolean },
+    options: { automation?: true; opens?: false; request: boolean },
   ) => Promise<"allowed" | "denied" | "not-asked" | "unknown">;
   /**
    * Whether one of macOS's own permission prompts is on screen now, as the

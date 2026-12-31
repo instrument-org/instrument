@@ -182,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-76 procedures only main may call, and the 259 of the window port below.
+76 procedures only main may call, and the 261 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -289,7 +289,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-259 procedures, served to each window on a port of its own and to main on the host port.
+261 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -300,6 +300,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.addToSetUp` | call |
 | `workspace.apps.allow` | call |
 | `workspace.apps.allowKeyHosts` | call |
+| `workspace.apps.askPermission` | call |
 | `workspace.apps.cancelOAuth` | call |
 | `workspace.apps.catalogByMeaning` | call |
 | `workspace.apps.disconnect` | call |
@@ -307,6 +308,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.dropToSetUp` | call |
 | `workspace.apps.inspect` | call |
 | `workspace.apps.live.list` | stream |
+| `workspace.apps.live.permissions` | stream |
 | `workspace.apps.live.signInsOn` | stream |
 | `workspace.apps.packagePublished` | call |
 | `workspace.apps.read` | call |

@@ -183,6 +183,14 @@ export const PHOTOS_APP: MacAppDefinition = {
     "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, marks favorites, and deletes photos, which macOS asks the person about each time.",
   bundleId: "com.apple.Photos",
   name: "Photos",
+  permissions: [
+    { allows: "See and organize your photos", id: "library", needs: "app" },
+    {
+      allows: "Search for people, places and things in photos",
+      id: "search",
+      needs: "control",
+    },
+  ],
   server: "apple-photos",
   through: "helper",
   tools: [
@@ -201,7 +209,7 @@ export const PHOTOS_APP: MacAppDefinition = {
     }),
     defineTool({
       automation: ["search"],
-      description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}. ${SHOWING_WORDS}`,
+      description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which needs the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}. ${SHOWING_WORDS}`,
       input: {
         ...Filters,
         kind: z.enum(["photo", "video"]).optional(),

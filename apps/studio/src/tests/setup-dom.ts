@@ -23,18 +23,21 @@ afterEach(clearKeptState);
 
 // A timer set from a frame, as `focusScreenHome` sets one, is Node's and outlives
 // jsdom, so one still waiting as the file ends would run with no `document` and
-// fail the whole run. This waits out one jsdom frame, then the timers it set, on
+// fail the whole run. A menu unmounted by `cleanup` calls it from a timer of its
+// own, so this waits out the timers already set, then one jsdom frame, then the
+// timers that set, each wait starting once the one before is over. It runs on
 // the clock from before a test could put a fake one in its place.
 const FRAME_MS = 17;
 const realTimeout = setTimeout;
-afterAll(
-  () =>
-    new Promise<void>((resolve) => {
-      realTimeout(() => {
-        realTimeout(resolve);
-      }, FRAME_MS);
-    }),
-);
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    realTimeout(resolve, ms);
+  });
+afterAll(async () => {
+  await wait(0);
+  await wait(FRAME_MS);
+  await wait(0);
+});
 
 // jsdom draws nothing and has no `checkVisibility`: everything it holds counts
 // as shown, and what a hidden element does is a browser test's to check.

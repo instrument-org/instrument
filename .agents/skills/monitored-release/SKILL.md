@@ -134,7 +134,7 @@ The script rebases the branch onto origin's, bumps `apps/studio/package.json`, c
 
 The rebase brings in whatever reached origin since you verified. The script prints those commits; name them in your report as unverified.
 
-If origin moves between the rebase and the push, the push is rejected, and the script deletes its unpushed tag, rebases the release commit, tags it again, and retries. Never fix a rejected release push with `git merge origin/main`: that leaves a merge commit on main. If the script gives up, HEAD is the untagged release commit and its error prints the tag-and-push command to run after you rebase by hand. Do not rerun the script, which would bump the version again.
+If origin moves between the rebase and the push, the push is rejected, and the script deletes its unpushed tag, rebases the release commit, tags it again, and retries. GitHub can start a release run from the rejected push all the same: its jobs fail at checkout, since the tag names another commit, and it posts no Slack card, so watch the run whose sha is the tag's. Never fix a rejected release push with `git merge origin/main`: that leaves a merge commit on main. If the script gives up, HEAD is the untagged release commit and its error prints the tag-and-push command to run after you rebase by hand. Do not rerun the script, which would bump the version again.
 
 A pushed tag cannot be moved. A mistake costs the next version number.
 

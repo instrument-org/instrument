@@ -34,7 +34,12 @@ import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
 import { isArrivingWords } from "../records/arriving-words";
-import { type CopiedKind, type CopyWrite, RecordsCopy } from "./records-copy";
+import {
+  type CopiedKind,
+  type CopyWrite,
+  RecordsCopy,
+  removeUnfinishedCopies,
+} from "./records-copy";
 import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
@@ -150,6 +155,13 @@ export function runCopier(
   const folderChats = path.join(start.folderDataDir, "chats");
   const workspaceRecord = path.join(start.folderDataDir, "workspace.json");
   const onError = options.onError ?? (() => undefined);
+  try {
+    removeUnfinishedCopies(local.devicesDir);
+    removeUnfinishedCopies(local.chatsDir);
+  } catch (error) {
+    // They only take up space, and the next start tries again.
+    onError(error);
+  }
   const rows = options.database
     ? rowsInDatabase(options.database, onError, options.databaseRetryMs)
     : {

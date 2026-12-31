@@ -1413,7 +1413,7 @@ export class RecordsCopy implements DevicesCopy {
         throw error;
       }
       for (const name of names) {
-        const group = groupOfInterruptedMove(name);
+        const group = nameOfTemporary(name);
         if (group === undefined) {
           continue;
         }
@@ -2277,11 +2277,7 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await placeNew(
-      this.localPath(file),
-      (temp) => this.#copyFromFolder(file, temp, stats.size),
-      this.#makeLocalDir,
-    );
+    await this.#placeFromFolder(file, stats.size);
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     return "changed";
   }
@@ -2339,11 +2335,7 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    const placed = await placeNew(
-      this.localPath(file),
-      (temp) => this.#copyFromFolder(file, temp, stats.size),
-      this.#makeLocalDir,
-    );
+    const placed = await this.#placeFromFolder(file, stats.size);
     // Written here meanwhile: that is the file, still to be sent.
     if (!placed) {
       this.wrote(file);
@@ -2546,11 +2538,7 @@ export class RecordsCopy implements DevicesCopy {
           void this.#fetch(file);
           return false;
         }
-        await placeNew(
-          this.localPath(file),
-          (temp) => this.#copyFromFolder(file, temp, stats.size),
-          this.#makeLocalDir,
-        );
+        await this.#placeFromFolder(file, stats.size);
         return true;
       })().finally(() => this.#seeding.delete(file));
       this.#seeding.set(file, seeding);
@@ -2617,15 +2605,10 @@ export class RecordsCopy implements DevicesCopy {
     const mine = await readIfThere(to);
     let result: "changed" | "same" = "same";
     if (mine === undefined) {
-      await placeNew(
-        to,
-        async (temp) => {
-          await this.#copyFromFolder(file, temp, stats.size);
-          const copied = await fs.promises.readFile(temp);
-          await fs.promises.truncate(temp, wholeLength(copied));
-        },
-        this.#makeLocalDir,
-      );
+      await this.#placeFromFolder(file, stats.size, async (temp) => {
+        const copied = await fs.promises.readFile(temp);
+        await fs.promises.truncate(temp, wholeLength(copied));
+      });
       result = "changed";
     } else {
       const theirs = wholeLines(await this.#folderRead(from));
@@ -3115,17 +3098,58 @@ export class RecordsCopy implements DevicesCopy {
     }
   }
 
-  /** Copies a folder file to a temporary one in the local copy. */
-  async #copyFromFolder(
+  /**
+   * Puts a folder file in the local copy where that has none, `edit` made to
+   * it first, and answers whether it did (`placeNew`). One operation on the
+   * folder, so a copy that outlives its time (a large file on a slow disk)
+   * still lands, and the look its end starts finds it here. It is copied
+   * beside the local copy, since its chat can move from `arriving/` into the
+   * local copy meanwhile, and thrown away where the chat went.
+   */
+  async #placeFromFolder(
     file: string,
-    temp: string,
     bytes: number,
-  ): Promise<void> {
+    edit?: (temp: string) => Promise<void>,
+  ): Promise<boolean> {
     const from = this.folderPath(file);
-    await this.#inFolder(from, async () => {
-      const how = await cloneOrCopyFile(from, temp);
-      this.#wroteFile(file, "copied", how === "cloned" ? 0 : bytes);
-    });
+    const [group = ""] = file.split("/");
+    let isLate = false;
+    try {
+      return await this.#inFolder(from, async () => {
+        const temp = tempBeside(this.localDir);
+        const wasHere = await exists(this.localPath(group));
+        try {
+          await makeDirs(path.dirname(temp));
+          const how = await cloneOrCopyFile(from, temp);
+          this.#wroteFile(file, "copied", how === "cloned" ? 0 : bytes);
+          await edit?.(temp);
+          await syncFile(temp);
+          if (this.#closed) {
+            return false;
+          }
+          // Deleted, or moved to the Trash or aside, as this copied: its folder
+          // would be made again in `arriving/` with only this file in it.
+          const isStillHere = await exists(
+            wasHere ? this.localPath(group) : this.folderPath(group),
+          );
+          if (!isStillHere || this.#layout.passesOver?.(group)) {
+            throw new Error(`${group} went as ${file} was taken in`);
+          }
+          const to = this.localPath(file);
+          await this.#makeLocalDir(path.dirname(to));
+          const isPlaced = await linkNew(temp, to);
+          if (isPlaced && isLate) {
+            this.#tell(new Set([file]));
+          }
+          return isPlaced;
+        } finally {
+          await fs.promises.rm(temp, { force: true });
+        }
+      });
+    } catch (error) {
+      isLate = true;
+      throw error;
+    }
   }
 
   #wroteFile(file: string, why: CopyWrite["why"], bytes: number): void {
@@ -3135,6 +3159,23 @@ export class RecordsCopy implements DevicesCopy {
   #keep(file: string, sent: Uint8Array): void {
     this.#heldBack.delete(file);
     this.#positions.set(file, { size: sent.length, tail: tailOf(sent) });
+  }
+}
+
+/**
+ * Removes what a copy of `localDir` that was killed was still copying in from
+ * the folder (`#placeFromFolder`). For before a copy of it is made.
+ */
+export function removeUnfinishedCopies(localDir: string): void {
+  const beside = path.dirname(localDir);
+  if (!fs.existsSync(beside)) {
+    return;
+  }
+  // oxlint-disable-next-line studio/no-sync-content-read -- a folder of the local copy, on this computer's disk, in the copier's own process
+  for (const name of fs.readdirSync(beside)) {
+    if (nameOfTemporary(name) === path.basename(localDir)) {
+      fs.rmSync(path.join(beside, name), { force: true });
+    }
   }
 }
 
@@ -3374,8 +3415,8 @@ export function isTemporaryName(name: string): boolean {
   return /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) || /^\.~.+\.tmp$/.test(name);
 }
 
-/** The group a folder `tempBeside` renamed aside while a merge of it was cut short, from that temporary name. */
-function groupOfInterruptedMove(name: string): string | undefined {
+/** The name a `tempBeside` one is for: the group a folder renamed aside as a merge of it was cut short is of. */
+function nameOfTemporary(name: string): string | undefined {
   return /^\.(.+)\.[0-9a-f]{8}\.tmp$/.exec(name)?.[1];
 }
 
@@ -3521,23 +3562,22 @@ async function placeNew(
   try {
     await fill(temp);
     await syncFile(temp);
-    return await fs.promises.link(temp, file).then(
-      () => true,
-      (error: unknown) => {
-        if (
-          !(
-            error instanceof Error &&
-            "code" in error &&
-            error.code === "EEXIST"
-          )
-        ) {
-          throw error;
-        }
-        return false;
-      },
-    );
+    return await linkNew(temp, file);
   } finally {
     await fs.promises.rm(temp, { force: true });
+  }
+}
+
+/** Gives a temporary file its name too, unless there is a file at it: false then. */
+async function linkNew(temp: string, file: string): Promise<boolean> {
+  try {
+    await fs.promises.link(temp, file);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      return false;
+    }
+    throw error;
   }
 }
 

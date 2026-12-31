@@ -184,6 +184,36 @@ function copierAndClient({
   };
 }
 
+/** Holds each copy of a file of this name open once its bytes are copied. Answers what ends each, in the order they began. */
+function copiesHeldOpen(name: string): (() => void)[] {
+  const ends: (() => void)[] = [];
+  const { copyFile } = fs.promises;
+  vi.spyOn(fs.promises, "copyFile").mockImplementation(
+    async (from, to, mode) => {
+      await copyFile(from, to, mode);
+      if (path.basename(String(from)) === name) {
+        await new Promise<void>((resolve) => ends.push(resolve));
+      }
+    },
+  );
+  return ends;
+}
+
+/** This computer's copy of the chats, giving an operation on the folder 200 ms. */
+function impatientCopy(): RecordsCopy {
+  const copy = new RecordsCopy({
+    device: DEVICE_A,
+    folderDir: dataDir("chats"),
+    folderMs: 200,
+    kinds: chatKinds(DEVICE_A),
+    layout: chatsLayout(local()),
+    localDir: local().chatsDir,
+    positions: rowsInMemory(),
+  });
+  closing.push(copy);
+  return copy;
+}
+
 /** Another computer's copy of the chats, as its copier makes it, over the same workspace folder. */
 function otherComputer(device = DEVICE_B) {
   const layout = localRecordsLayout(path.join(dir.path, `machine-${device}`));
@@ -517,6 +547,52 @@ describe("the copier, through main's client", () => {
       path.basename(log),
     ]);
     expect((await copier()?.status())?.arriving).toEqual([]);
+  });
+
+  it("copies in an attachment once that takes longer than an operation on the folder may, as its chat is listed meanwhile", async () => {
+    const log = `${sessionId(1)}.${DEVICE_B}.jsonl`;
+    const video = path.join("attachments", "msg_1", "tour.mov");
+    write(dataDir("chats", CHAT, log), logLine(0));
+    write(dataDir("chats", CHAT, video), "frames");
+    const ends = copiesHeldOpen("tour.mov");
+    const { chatsDir, root } = local();
+    const copy = impatientCopy();
+
+    expect(await copy.takeIn(chatKinds(DEVICE_A))).toEqual({ behind: true });
+    expect(read(path.join(chatsDir, CHAT, log))).toBe(logLine(0));
+    ends[0]?.();
+    await vi.waitFor(() => {
+      expect(read(path.join(chatsDir, CHAT, video))).toBe("frames");
+    });
+    await copy.settled();
+    expect(ends).toHaveLength(1);
+    expect(
+      fs
+        .readdirSync(root, { recursive: true })
+        .filter((name) => String(name).endsWith(".tmp")),
+    ).toEqual([]);
+  });
+
+  it("leaves a chat gone that went to the Trash while an attachment of it was still copied in", async () => {
+    const log = `${sessionId(1)}.${DEVICE_B}.jsonl`;
+    write(dataDir("chats", CHAT, log), logLine(0));
+    write(dataDir("chats", CHAT, "attachments", "m1", "tour.mov"), "frames");
+    const ends = copiesHeldOpen("tour.mov");
+    const { arrivingDir, chatsDir, root, trashedDir } = local();
+    const copy = impatientCopy();
+    expect(await copy.takeIn(chatKinds(DEVICE_A))).toEqual({ behind: true });
+    expect(fs.readdirSync(chatsDir)).toEqual([CHAT]);
+
+    write(path.join(trashedDir, CHAT), "");
+    fs.rmSync(path.join(chatsDir, CHAT), { recursive: true });
+    ends[0]?.();
+    await vi.waitFor(() => {
+      expect(
+        fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
+      ).toEqual([]);
+    });
+    expect(fs.readdirSync(chatsDir)).toEqual([]);
+    expect(fs.existsSync(path.join(arrivingDir, CHAT))).toBe(false);
   });
 
   it("sends and takes in a sent folder's hidden and system files, and no temporary file or AppleDouble beside its file", async () => {
@@ -1734,6 +1810,15 @@ describe("the copier, through main's client", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("removes a copy from the folder that an earlier copier was killed in the middle of", () => {
+    const { root } = local();
+    write(path.join(root, ".chats.0a1b2c3d.tmp"), "half a video");
+    copierAndClient();
+    expect(
+      fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
+    ).toEqual([]);
   });
 
   // Main moves an unreadable workspace.db aside and makes it again; the

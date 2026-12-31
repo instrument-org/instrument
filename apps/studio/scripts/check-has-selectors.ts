@@ -4,7 +4,9 @@
 //
 //   node apps/studio/scripts/check-has-selectors.ts [built.css]
 //
-// The shape: a compound that carries `:has()` and names no class, id or
+// Two shapes do it.
+//
+// The first: a compound that carries `:has()` and names no class, id or
 // attribute (`div:first-child:has(pre)`, `:root:has(dialog)`), with a
 // descendant or `~` combinator somewhere to its right. Matching the rule's
 // subject walks its ancestors, the bare compound is tried on each of them, and
@@ -19,6 +21,15 @@
 //
 // A `:has()` whose argument reaches siblings only (`:has(+ * + *:hover)`)
 // passes: an insert inside a sibling is not something it depends on.
+//
+// The second: a rule with `:has()` whose last compound names nothing
+// (`.panel:has(.dot) > :not(.dot)`, `.card:has(img) *`). For an insert under
+// any element a `:has()` depends on, Chromium restyles what the last compound
+// of every `:has()` rule could match, whichever rule marked the element. The
+// window's own wrappers are marked, by rules that are fine, so one such rule
+// restyles the whole window per streamed word wherever it was meant for. A
+// `data-slot` is no better than nothing there: Chromium goes by an
+// attribute's name and not its value, and most of the window has one.
 //
 // What it cannot see: a class, id or attribute that every wrapper on the path
 // to the root also has anchors nothing, and passes here. The browser test
@@ -112,6 +123,40 @@ function wideCompounds(
   });
 }
 
+/** Whether a compound names nothing few elements have: no class, id, tag or attribute beyond `div`, `span` and `data-slot`. */
+function matchesMost(nodes: selectorParser.Node[]): boolean {
+  return nodes.every((node) => {
+    if (node.type === "pseudo" && named(node, ":is", ":where")) {
+      return node.nodes.some((branch) =>
+        matchesMost(compoundsOf(branch, false).at(-1)?.nodes ?? []),
+      );
+    }
+    return (
+      node.type === "pseudo" ||
+      node.type === "universal" ||
+      node.type === "comment" ||
+      (node.type === "tag" && ["div", "span"].includes(node.value)) ||
+      (node.type === "attribute" && node.attribute === "data-slot")
+    );
+  });
+}
+
+/** Whether a `:has()` is asked of an element other than the one the selector styles. */
+function hasOutsideSubject(selector: selectorParser.Selector): boolean {
+  const compounds = compoundsOf(selector, false);
+  const isIn = (nodes: selectorParser.Node[]) =>
+    nodes.some((node) => /:has\(/i.test(String(node)));
+  return (
+    compounds.slice(0, -1).some(({ nodes }) => isIn(nodes)) ||
+    (compounds.at(-1)?.nodes ?? []).some(
+      (node) =>
+        node.type === "pseudo" &&
+        !named(node, ":has") &&
+        node.nodes.some((branch) => hasOutsideSubject(branch)),
+    )
+  );
+}
+
 /** Each rule's selectors with `:has()`, as the parser reads them. */
 function hasSelectors(css: string) {
   const selectors: selectorParser.Selector[] = [];
@@ -141,16 +186,37 @@ export function wideHasSelectors(css: string) {
   return [...lines];
 }
 
+/** One line per rule that makes an insert restyle everything under an element some `:has()` depends on. */
+export function openEndedHasSelectors(css: string) {
+  return [
+    ...new Set(
+      hasSelectors(css)
+        .filter(
+          (selector) =>
+            hasOutsideSubject(selector) &&
+            matchesMost(compoundsOf(selector, false).at(-1)?.nodes ?? []),
+        )
+        .map((selector) => String(selector).trim()),
+    ),
+  ];
+}
+
+export const OPEN_ENDED_HINT =
+  "Each rule above ends in something most of the window matches, so every element inserted anywhere, each word of a streaming reply included, restyles all of it. End the rule in a class, or a data attribute only the elements meant have. The header of apps/studio/scripts/check-has-selectors.ts has the mechanism.";
+
 export const FIX_HINT =
   "Each compound above is tried on every ancestor of the element the rule styles, and marks each as depending on what it contains, which can make every insert restyle the whole window. Drop the `:has()` where the rest of the selector already says it (`div:first-child:has(pre) pre` is `div:first-child pre`), or give the compound a class or data attribute that only the element meant has. The header of apps/studio/scripts/check-has-selectors.ts has the mechanism.";
 
 if (import.meta.main) {
   const [built] = process.argv.slice(2);
-  const lines = wideHasSelectors(
-    built ? fs.readFileSync(built, "utf8") : await compileAppCss(),
-  );
-  if (lines.length > 0) {
-    console.error(`${lines.join("\n")}\n\n${FIX_HINT}`);
-    process.exitCode = 1;
+  const css = built ? fs.readFileSync(built, "utf8") : await compileAppCss();
+  for (const [lines, hint] of [
+    [wideHasSelectors(css), FIX_HINT],
+    [openEndedHasSelectors(css), OPEN_ENDED_HINT],
+  ] as const) {
+    if (lines.length > 0) {
+      console.error(`${lines.join("\n")}\n\n${hint}\n`);
+      process.exitCode = 1;
+    }
   }
 }

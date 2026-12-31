@@ -7,6 +7,8 @@ import { expect, it } from "vitest";
 import {
   FIX_HINT,
   hasSelectorCount,
+  OPEN_ENDED_HINT,
+  openEndedHasSelectors,
   wideHasSelectors,
 } from "./check-has-selectors.ts";
 import { compileAppCss } from "./check-shadowed-css.ts";
@@ -16,8 +18,13 @@ it("finds no :has() that is tried on every ancestor of the element its rule styl
   expect(lines, `${lines.join("\n")}\n\n${FIX_HINT}\n`).toEqual([]);
 });
 
-// The check above passes on a sheet it can no longer read, so this one fails
-// when a Tailwind upgrade stops emitting `:has()` the way the check parses it.
+it("finds no :has() rule that ends in something most of the window matches", async () => {
+  const lines = openEndedHasSelectors(await compileAppCss());
+  expect(lines, `${lines.join("\n")}\n\n${OPEN_ENDED_HINT}\n`).toEqual([]);
+});
+
+// The checks above pass on a sheet they can no longer read, so this one fails
+// when a Tailwind upgrade stops emitting `:has()` the way they parse it.
 it("reads the app's :has() selectors, Tailwind's group-has among them", async () => {
   const css = await compileAppCss();
   expect(hasSelectorCount(css)).toBeGreaterThan(50);
@@ -54,6 +61,27 @@ it.each([
       (line) => line.split("  in  ")[0],
     ),
   ).toEqual(compounds);
+});
+
+it.each([
+  // The rule that restyled the window per streamed word from a side panel no
+  // reply is in.
+  [".panel:has([data-dot]) > :not([data-dot], :has([data-dot]))", true],
+  [".card:has(img) *", true],
+  [".card:not(:has(img)) > div", true],
+  // Tailwind's `group-has-*`, alone and with `[&>*]`.
+  [".a:is(:where(.group\\/x):has(pre) *)", false],
+  [":is(.a:is(:where(.group\\/x):has(pre) *) > *)", true],
+  // Chromium files an attribute by its name, and most elements have a slot.
+  ['.box:not(:has(.menu)) > [data-slot="actions"]', true],
+  [".box:not(:has(.menu)) > [data-box-actions]", false],
+  [".card:has(img) > pre", false],
+  // On the element the rule styles, an insert restyles that one alone.
+  [".card > :not(:has(img))", false],
+])("reads whether %s ends in most of the window", (selector, isOpenEnded) => {
+  expect(openEndedHasSelectors(`${selector} { margin: 0 }`)).toHaveLength(
+    isOpenEnded ? 1 : 0,
+  );
 });
 
 it("names the compound and the selector it is in", () => {

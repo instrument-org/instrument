@@ -1,6 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { grown, type Renders, rendersOf, settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
+import { restylesOf } from "@/tests/restyles";
 import {
   applyFeedEvent,
   type ChatId,
@@ -328,4 +329,44 @@ it("costs a streamed update and a keystroke the same however many turns are abov
     failures,
     `Turns already in a chat render again (${FILE}). Find the prop or context a turn reads that changes on each update and keep it steady; see the notes atop the file.`,
   ).toEqual([]);
+}, 60_000);
+
+/**
+ * The most elements one streamed update or keystroke may restyle in a single
+ * pass: what it adds, and a few around it.
+ */
+const RESTYLED = 100;
+
+// A stylesheet rule can make each word of a reply restyle the whole window
+// while React renders next to nothing, and on an older computer that is a
+// tenth of a second a word. The window is the app's own, so every wrapper a
+// `:has()` rule marks is there (`scripts/check-has-selectors.ts`).
+it("restyles a few elements, not the window, for a streamed update and a keystroke", async () => {
+  await renderAppWindow();
+  const id = ChatIdSchema.parse("restyled-chat");
+  const updates = seedChat(id, LONG);
+  await open(id);
+  const elements = document.querySelectorAll("*").length;
+  expect(elements).toBeGreaterThan(RESTYLED * 5);
+
+  const streamed: number[] = [];
+  for (const update of updates) {
+    streamed.push(...(await restylesOf(() => rendersOf(update))));
+  }
+  const box = document.querySelector<HTMLElement>(
+    "[data-app-tab-active] [contenteditable=true]",
+  );
+  box?.focus();
+  await settled();
+  const typed = await restylesOf(() => userEvent.keyboard("ab"));
+
+  expect(streamed.length).toBeGreaterThan(0);
+  expect(typed.length).toBeGreaterThan(0);
+  expect(
+    { streamed: Math.max(...streamed), typed: Math.max(...typed) },
+    `The window has ${elements.toString()} elements.`,
+  ).toEqual({
+    streamed: expect.toSatisfy((most: number) => most < RESTYLED),
+    typed: expect.toSatisfy((most: number) => most < RESTYLED),
+  });
 }, 60_000);

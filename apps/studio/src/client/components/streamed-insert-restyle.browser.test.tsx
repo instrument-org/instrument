@@ -1,7 +1,6 @@
 import { renderInBrowser } from "@/tests/render-browser";
+import { restylesOf } from "@/tests/restyles";
 import { expect, it } from "vitest";
-import { cdp } from "vitest/browser";
-import { z } from "zod";
 
 import { SessionMarkdown } from "./session-markdown";
 
@@ -24,42 +23,12 @@ const Window = ({ reply }: { reply: string }) => (
   </div>
 );
 
-const TraceEvent = z.object({
-  args: z.object({ elementCount: z.number().optional() }).optional(),
-  name: z.string(),
-  pid: z.number(),
-  tid: z.number(),
-  ts: z.number(),
-});
-
-// One pair of listeners for the file: Vitest's `once` and `off` on a CDP
-// session throw in its server.
-let events: z.output<typeof TraceEvent>[] = [];
-let traceComplete = () => {};
-let listening = false;
-function traceSession() {
-  const session = cdp();
-  if (!listening) {
-    listening = true;
-    session.on("Tracing.dataCollected", ({ value }: { value: unknown[] }) => {
-      for (const item of value) {
-        const event = TraceEvent.safeParse(item);
-        if (event.success) events.push(event.data);
-      }
-    });
-    session.on("Tracing.tracingComplete", () => traceComplete());
-  }
-  return session;
-}
-
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(resolve));
 
 /**
  * How many elements Chromium restyles for each word a reply gains once a code
- * block has streamed into it, as the median over a run of words. Read from a
- * trace's `UpdateLayoutTree` events on this page's thread: a count, which does
- * not move with how busy the machine is.
+ * block has streamed into it, as the median over a run of words.
  */
 async function restyledPerWord() {
   const screen = await renderInBrowser(<Window reply="A plan:" />);
@@ -75,38 +44,13 @@ async function restyledPerWord() {
     await show(reply);
   }
 
-  const session = traceSession();
-  events = [];
-  const complete = new Promise<void>((resolve) => {
-    traceComplete = resolve;
+  const restyles = await restylesOf(async () => {
+    for (let index = 0; index < WORDS; index++) {
+      reply += ` word${index}`;
+      await show(reply);
+    }
   });
-  await session.send("Tracing.start", {
-    traceConfig: {
-      includedCategories: ["devtools.timeline", "blink.user_timing"],
-    },
-  });
-  const mark = `restyle-run-${crypto.randomUUID()}`;
-  performance.mark(mark);
-  for (let index = 0; index < WORDS; index++) {
-    reply += ` word${index}`;
-    await show(reply);
-  }
-  await session.send("Tracing.end");
-  await complete;
-
-  const start = events.find((event) => event.name === mark);
-  if (!start) throw new Error("the trace has no mark from this page");
-  const counts = events
-    .filter(
-      (event) =>
-        event.name === "UpdateLayoutTree" &&
-        event.pid === start.pid &&
-        event.tid === start.tid &&
-        event.ts >= start.ts,
-    )
-    .map((event) => event.args?.elementCount ?? 0)
-    .filter((count) => count > 0)
-    .toSorted((a, b) => a - b);
+  const counts = restyles.toSorted((a, b) => a - b);
   return {
     elements: document.querySelectorAll("*").length,
     median: counts[Math.floor(counts.length / 2)] ?? 0,

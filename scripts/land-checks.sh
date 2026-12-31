@@ -14,8 +14,6 @@
 #   scripts/land-checks.sh tests <target>    # the node and dom tests it reaches, the
 #                                            # RELATED_TESTS_LIMIT nearest at most
 #   scripts/land-checks.sh build <target>    # Studio's startup bundle against its budget
-#   scripts/land-checks.sh moved <target> <file>...
-#                                            # the types, and the given files' lint
 #   scripts/land-checks.sh ci <target>       # with LAND_CI=1, CI on the change, before it lands
 #   scripts/land-checks.sh after-push <target> <sha>
 #                                            # once CI on a pushed landing finishes, what
@@ -45,10 +43,10 @@ set -euo pipefail
 mode=${1:-}
 target=${2:-}
 if [[ "$mode" == modes ]]; then
-  echo "preview all types moved ci after-push chosen"
+  echo "preview all types ci after-push chosen"
   exit 0
 fi
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|lint|docs|unused|compiler|tests|build|ci <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|lint|docs|unused|compiler|tests|build|ci <target> | after-push <target> <sha>" >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -335,15 +333,6 @@ related_tests() {
   done
 }
 
-# After the target moved and changed files this change changes too: the types,
-# and the lint of those files.
-moved_checks() {
-  local files
-  files=$(printf '%s\n' "$@" | sed '/^$/d' | sort -u)
-  check_types
-  lint_files "$files"
-}
-
 # With LAND_CI=1, CI on the change merged onto the target, before it lands.
 # The merge commit carries fixed dates, so the same change on the same target
 # is the same commit, and a rerun reads the run it already had.
@@ -402,7 +391,6 @@ case "$mode" in
     related_tests "$changed"
     ;;
   build) check_build ;;
-  moved) moved_checks "${@:3}" ;;
   ci) ci_checks ;;
   # exec: bash reads a script as it runs, and this one waits long enough for a
   # commit to the primary checkout to change the file under it.

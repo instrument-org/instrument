@@ -1,6 +1,6 @@
 import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -186,6 +186,32 @@ describe("ActivityPage", () => {
         requests: [],
       });
     });
+  });
+
+  it("details a renamed folder as a folder", async () => {
+    const renamed = {
+      at: minutesAgo(1),
+      from: "/Users/sam/Taxes",
+      kind: "rename",
+      to: "/Users/sam/Old taxes",
+    };
+    calls.set("actions.list", () => ({
+      actions: [
+        { ...renamed, isFolder: true },
+        { ...renamed, to: "/Users/sam/notes" },
+      ],
+      next: null,
+      until: NOW,
+    }));
+    page();
+    const foldersIn = async (title: string) => {
+      fireEvent.click(await screen.findByText(title));
+      const details = await screen.findByLabelText("Details");
+      await within(details).findByText("Can’t be found");
+      return details.querySelectorAll('img[src^="data:image/svg"]').length;
+    };
+    expect(await foldersIn("Old taxes")).toBe(1);
+    expect(await foldersIn("notes")).toBe(0);
   });
 
   it("asks before removing the rows ticked, then removes them together", async () => {

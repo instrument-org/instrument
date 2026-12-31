@@ -180,7 +180,12 @@ vi.mock(
     hostClient: () =>
       ({
         internal: {
-          activity: { recordAction: () => Promise.resolve() },
+          activity: {
+            recordAction: ({ action }: { action: unknown }) => {
+              recorded.push(action);
+              return Promise.resolve();
+            },
+          },
           chats: {
             deletedChatsStopped: listed.deletedChatsStopped,
             listProjects: () => {
@@ -197,6 +202,8 @@ vi.mock(
   }),
 );
 
+// What the routes record of what the person did, as the host is sent it.
+const recorded = vi.hoisted(() => [] as unknown[]);
 // Each folder moved away while the host kept its watches in it closed.
 const closedWatches = vi.hoisted(() => [] as string[]);
 vi.mock("@/electron-main/lib/host-watches-closed", async () => {
@@ -281,6 +288,7 @@ afterEach(async () => {
   protection.letThrough.length = 0;
   listed.projects = [];
   permissions.followed.length = 0;
+  recorded.length = 0;
   permissions.isHeld = false;
   await fs.rm(dir, { force: true, recursive: true });
 });
@@ -322,6 +330,59 @@ it("answers a rename, a move and the undo of each once the permissions have foll
   await call(files.undo, undefined, options);
   expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
 });
+
+it("says whether what was renamed, and what an undo renamed back or restored, is a folder", async () => {
+  const taxes = path.join(dir, "Taxes");
+  const renamed = path.join(dir, "Old taxes");
+  const notes = path.join(dir, "notes.txt");
+  await fs.mkdir(taxes);
+  await fs.writeFile(notes, "");
+
+  expect(
+    await call(files.rename, { name: "Old taxes", path: taxes }, options),
+  ).toEqual({ isFolder: true, path: renamed });
+  expect(
+    await call(files.rename, { name: "list.txt", path: notes }, options),
+  ).toMatchObject({ isFolder: false });
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+  // Trashed, and back at its place by an undo that finds it in the Trash.
+  const trashed = path.join(dir, "Trash", "Taxes");
+  await fs.mkdir(path.dirname(trashed));
+  const identity = await identityOf(taxes);
+  await fs.rename(taxes, trashed);
+  fileJournal.record({
+    from: taxes,
+    identity: identity!,
+    kind: "trash",
+    trashed,
+  });
+  await call(files.undo, undefined, options);
+
+  expect(recorded).toEqual([
+    {
+      from: path.join(dir, "list.txt"),
+      isFolder: false,
+      kind: "rename",
+      to: notes,
+    },
+    { from: renamed, isFolder: true, kind: "rename", to: taxes },
+    { isFolder: true, kind: "put-back", paths: [taxes] },
+  ]);
+});
+
+it.runIf(process.platform === "darwin")(
+  "says a Mac package renamed is a file, as Files lists it",
+  async () => {
+    const app = path.join(dir, "Timer.app");
+    await fs.mkdir(app);
+    expect(
+      await call(files.rename, { name: "Clock.app", path: app }, options),
+    ).toEqual({ isFolder: false, path: path.join(dir, "Clock.app") });
+    await call(files.undo, undefined, options);
+    expect(recorded).toMatchObject([{ isFolder: false, to: app }]);
+  },
+);
 
 it("leaves the Files tab a rename or move was made in to follow it itself, and moves every tab on undo", async () => {
   const taxes = path.join(dir, "Taxes");

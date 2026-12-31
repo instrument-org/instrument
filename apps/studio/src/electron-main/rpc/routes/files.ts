@@ -75,7 +75,10 @@ import {
   keptDrawingPicture,
 } from "@/electron-main/lib/drawing-pictures";
 import { folderItemCount, folderSize } from "@/electron-main/lib/folder-size";
-import { folderWalkSkips } from "@/electron-main/lib/folder-walk";
+import {
+  folderWalkSkips,
+  PACKAGE_EXTENSIONS,
+} from "@/electron-main/lib/folder-walk";
 import { matchWalked, walkForSearch } from "@/electron-main/lib/folder-search";
 import { spotlightMatches } from "@/electron-main/lib/spotlight-matches";
 import {
@@ -336,6 +339,20 @@ const newFolder = base
     return { path: made.value };
   });
 
+/** Whether a folder is at a path, or a link that leads to one. A Mac package is a file, as Files lists it. */
+async function isFolderAt(at: string) {
+  if (
+    process.platform === "darwin" &&
+    PACKAGE_EXTENSIONS.has(path.extname(at).toLowerCase())
+  ) {
+    return false;
+  }
+  return fs.stat(at).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+}
+
 const rename = base
   .errors({ ...NAME_ERRORS, ...PROTECTED_ERRORS, ...PROTECTION_ERRORS })
   .input(
@@ -346,7 +363,7 @@ const rename = base
       tab: z.string().optional(),
     }),
   )
-  .output(z.object({ path: z.string() }))
+  .output(z.object({ isFolder: z.boolean(), path: z.string() }))
   .handler(async ({ errors, input }) => {
     const kept = await keptInPlace(input.path);
     if (kept) {
@@ -358,7 +375,7 @@ const rename = base
     }
     const moved = path.join(path.dirname(input.path), name);
     if (moved === input.path) {
-      return { path: moved };
+      return { isFolder: await isFolderAt(moved), path: moved };
     }
     // A name taken by something else is refused. One that differs only in
     // letter case finds the item itself there on a disk that does not tell
@@ -388,7 +405,7 @@ const rename = base
         to: moved,
       })),
     ]);
-    return { path: moved };
+    return { isFolder: await isFolderAt(moved), path: moved };
   });
 
 const duplicate = base
@@ -1136,7 +1153,9 @@ const undo = base
         if (undone.already && input?.journalId === undefined) {
           continue;
         }
-        for (const action of undoneActions(entry, undone)) {
+        for (const action of undoneActions(entry, undone, {
+          isFolder: undone.path !== null && (await isFolderAt(undone.path)),
+        })) {
           recordPersonAction(action);
         }
         if (entry.kind === "rename") {

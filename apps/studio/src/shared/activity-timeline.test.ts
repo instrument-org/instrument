@@ -13,6 +13,7 @@ import {
   makerOfModel,
   moreFromOf,
   pathKindOfAction,
+  pathOfAction,
   type PersonAction,
   placeOf,
   timelineOf,
@@ -815,6 +816,18 @@ describe("entriesShown", () => {
       null,
       "Kitchen remodel quotes",
     ]);
+    const restored = entry(
+      {
+        at: time,
+        kind: "put-back",
+        paths: ["/Users/sam/Receipts/march.pdf"],
+      },
+      6,
+    );
+    expect(moreFromOf(restored)).toEqual({
+      label: "Receipts",
+      q: "/Users/sam/Receipts",
+    });
   });
 });
 
@@ -929,6 +942,28 @@ describe("turnText", () => {
   });
 });
 
+describe("pathOfAction", () => {
+  const restored = (paths: string[], said: { isFolder?: boolean }) =>
+    pathOfAction({
+      at: new Date(at(14, 0)).toISOString(),
+      kind: "put-back",
+      paths,
+      ...said,
+    });
+
+  it("names the one thing Undo restored, and nothing for several", () => {
+    const said = { isFolder: false };
+    expect(restored(["/Users/sam/a.pdf"], said)).toBe("/Users/sam/a.pdf");
+    expect(
+      restored(["/Users/sam/a.pdf", "/Users/sam/b.pdf"], said),
+    ).toBeUndefined();
+  });
+
+  it("names nothing for a line that doesn't say whether it was a folder", () => {
+    expect(restored(["/Users/sam/a.pdf"], {})).toBeUndefined();
+  });
+});
+
 describe("pathKindOfAction", () => {
   const time = new Date(at(14, 0)).toISOString();
   it.each<[ListedAction, "file" | "folder"]>([
@@ -946,6 +981,36 @@ describe("pathKindOfAction", () => {
     ],
     [{ at: time, kind: "file", path: "/Users/sam/a.pdf" }, "file"],
     [{ at: time, kind: "edit", path: "/Users/sam/notes.md" }, "file"],
+    [
+      {
+        at: time,
+        from: "/Users/sam/Taxes",
+        isFolder: true,
+        kind: "rename",
+        to: "/Users/sam/Old taxes",
+      },
+      "folder",
+    ],
+    [
+      {
+        at: time,
+        isFolder: true,
+        kind: "put-back",
+        paths: ["/Users/sam/Taxes"],
+      },
+      "folder",
+    ],
+    // Lines from before the log said which it was.
+    [
+      {
+        at: time,
+        from: "/Users/sam/a.pdf",
+        kind: "rename",
+        to: "/Users/sam/b.pdf",
+      },
+      "file",
+    ],
+    [{ at: time, kind: "put-back", paths: ["/Users/sam/a.pdf"] }, "file"],
   ])("reads %j as a %s", (listed, kind) => {
     expect(pathKindOfAction(listed)).toBe(kind);
   });

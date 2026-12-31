@@ -731,18 +731,20 @@ async function undoPlacing(
  * what was moved back to the folders it came from, copies and duplicates
  * moved to the Trash, a new folder removed, and what was put back from the
  * Trash. A copy the Trash refused is left out, and an entry that was already
- * back did nothing.
+ * back did nothing. `isFolder` is whether what is back at `undone.path` is a
+ * folder.
  */
 export function undoneActions(
   entry: JournalEntry,
   undone: Undone,
+  { isFolder }: { isFolder: boolean },
 ): ActionInput[] {
   if (undone.already) {
     return [];
   }
   switch (entry.kind) {
     case "rename": {
-      return [{ from: entry.to, kind: "rename", to: entry.from }];
+      return [{ from: entry.to, isFolder, kind: "rename", to: entry.from }];
     }
     case "duplicate": {
       return [{ kind: "trash", paths: [entry.made] }];
@@ -753,7 +755,7 @@ export function undoneActions(
       ];
     }
     case "trash": {
-      return [{ kind: "put-back", paths: [entry.from] }];
+      return [{ isFolder, kind: "put-back", paths: [entry.from] }];
     }
     case "copy":
     case "move": {

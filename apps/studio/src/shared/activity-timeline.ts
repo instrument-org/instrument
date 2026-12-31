@@ -801,6 +801,14 @@ export function moreFromOf(
       const folder = folderOf(action.to);
       return { label: shownName(folder), q: folder };
     }
+    case "put-back": {
+      const first = action.paths[0];
+      if (first === undefined) {
+        return undefined;
+      }
+      const folder = folderOf(first);
+      return { label: shownName(folder), q: folder };
+    }
     case "chat": {
       return { label: action.title, q: action.title };
     }
@@ -814,7 +822,6 @@ export function moreFromOf(
     case "capped":
     case "change":
     case "error":
-    case "put-back":
     case "setting":
     case "trash":
     case "update": {
@@ -940,6 +947,14 @@ export function pathOfAction(action: ListedAction): string | undefined {
     case "copy": {
       return action.to;
     }
+    case "put-back": {
+      // A line from an earlier build doesn't say whether it was a folder, which
+      // Preview would then open as a file.
+      const [only, ...rest] = action.paths;
+      return rest.length === 0 && action.isFolder !== undefined
+        ? only
+        : undefined;
+    }
     case "account":
     case "app":
     case "capped":
@@ -948,7 +963,6 @@ export function pathOfAction(action: ListedAction): string | undefined {
     case "error":
     case "page":
     case "permission":
-    case "put-back":
     case "setting":
     case "trash":
     case "update": {
@@ -957,7 +971,7 @@ export function pathOfAction(action: ListedAction): string | undefined {
   }
 }
 
-/** Whether the path `pathOfAction` names is a file or a folder, by what the row did. */
+/** Whether the path `pathOfAction` names is a file or a folder: by what the row did, or by its `isFolder` where that could be either. */
 export function pathKindOfAction(action: ListedAction): "file" | "folder" {
   switch (action.kind) {
     case "folder":
@@ -965,6 +979,10 @@ export function pathKindOfAction(action: ListedAction): "file" | "folder" {
     case "move":
     case "copy": {
       return "folder";
+    }
+    case "put-back":
+    case "rename": {
+      return action.isFolder ? "folder" : "file";
     }
     case "account":
     case "app":
@@ -978,8 +996,6 @@ export function pathKindOfAction(action: ListedAction): "file" | "folder" {
     case "open-with":
     case "page":
     case "permission":
-    case "put-back":
-    case "rename":
     case "setting":
     case "trash":
     case "update": {

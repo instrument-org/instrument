@@ -14,6 +14,7 @@ import {
 } from "@/client/components/activity/activity-requests";
 import {
   actionText,
+  pathKindOfAction,
   placeOf,
   type ListedAction,
   type TimelineEntry,
@@ -421,7 +422,7 @@ function ActionDetails({
     case "rename": {
       return (
         <>
-          <PathInfo hostPath={action.to} kind="file" />
+          <PathInfo hostPath={action.to} kind={pathKindOfAction(action)} />
           <dl className="-mt-2 px-3 pb-2">
             <InfoRow label="Was">{shownName(action.from)}</InfoRow>
             <InfoRow label="Renamed">{whenOf(at)}</InfoRow>

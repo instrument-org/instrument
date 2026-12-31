@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isoWithOffset } from "./apple-dates";
 import {
   defineTool,
   helperFlags,
@@ -108,6 +109,14 @@ const GroupSchema = z.object({
   link: z.string().nullable(),
   name: z.string(),
 });
+
+/** The day on this Mac a date with a time falls on; undefined for a day named or written alone, or what isn't a date. */
+function dayOfTime(text = ""): string | undefined {
+  const date = new Date(text);
+  return text.includes(":") && !Number.isNaN(date.getTime())
+    ? isoWithOffset(date).slice(0, "2026-10-06".length)
+    : undefined;
+}
 
 /** What a delete answers: the item's title or name, and the id it went by. */
 const DeletedSchema = z.object({ deleted: z.string(), id: z.string() });
@@ -232,7 +241,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Events between two days, earliest first, with their notes, attendees and whether they repeat: today's when no days are given, and one day's with only from. A date is ${DATE_WORDS}.`,
+      description: `Events between two days, earliest first, with their notes, attendees and whether they repeat: today's when no days are given, and with only from, that day's, or what is left of it from a time. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         calendar: z
@@ -260,7 +269,14 @@ export const CALENDAR_APP: MacAppDefinition = {
         structured: {
           events: await runHelper(
             context,
-            ["events", ...helperFlags({ ...input, limit: take })],
+            [
+              "events",
+              ...helperFlags({
+                ...input,
+                limit: take,
+                to: input.to ?? dayOfTime(input.from),
+              }),
+            ],
             z.array(EventSchema),
           ),
         },

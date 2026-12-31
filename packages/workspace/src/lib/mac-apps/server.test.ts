@@ -134,6 +134,12 @@ describe("the helper apps' arguments", () => {
     ],
     [
       "apple-calendar",
+      "list_events",
+      { from: "2026-10-29T14:30" },
+      ["events", "--from", "2026-10-29T14:30", "--to", "2026-10-29"],
+    ],
+    [
+      "apple-calendar",
       "add_event",
       { location: "Home", start: "2026-10-29T14:00", title: "Q4 review" },
       [

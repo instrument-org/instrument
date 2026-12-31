@@ -472,17 +472,14 @@ async function askOfPath(
     placeOf = placeOnDisk,
   }: PathChecks,
 ): Promise<ReadPath | undefined> {
-  const hostPath = hostPathOfUrlPath(
-    fromHome(linkPath, home, hostPaths),
-    hostPaths,
-  );
-  if (
-    hostPath === undefined ||
-    // On Windows a path from a link names its drive: one starting at a
-    // slash is on whichever drive is current.
-    (hostPaths.sep === "\\" && !/^[A-Z]:\\/i.test(hostPath)) ||
-    (await isRefused(hostPath))
-  ) {
+  const named = fromHome(linkPath, home, hostPaths);
+  // On Windows a path from a link names its drive: one starting at a slash
+  // is on whichever drive is current, which `hostPathOfUrlPath` adds.
+  if (hostPaths.sep === "\\" && !/^\/?[A-Z]:[/\\]/i.test(named)) {
+    return undefined;
+  }
+  const hostPath = hostPathOfUrlPath(named, hostPaths);
+  if (hostPath === undefined || (await isRefused(hostPath))) {
     return undefined;
   }
   const place = await placeOf(hostPath);

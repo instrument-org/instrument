@@ -22,6 +22,13 @@ import {
 
 let folder: string;
 
+// Resolves a path with no drive onto the current one, as on a Windows
+// computer; `path.win32` has no current drive to add on a Mac or Linux.
+const windowsPaths = {
+  ...path.win32,
+  resolve: (...segments: string[]) => path.win32.resolve("C:\\", ...segments),
+};
+
 beforeAll(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "outside-links-"));
   await fs.mkdir(path.join(folder, "Notes"));
@@ -96,7 +103,7 @@ describe("asksOfOutsideLink", () => {
       await asksOfOutsideLink(
         "instrument://file/C:/Users/windows-user/a.html",
         {
-          hostPaths: path.win32,
+          hostPaths: windowsPaths,
           isDownloaded: allowed,
           isRefused: allowed,
           placeOf: aFile,
@@ -137,7 +144,7 @@ describe("asksOfOutsideLink", () => {
     expect(
       await asksOfOutsideLink(
         "instrument://file/C:/Users/windows-user/report.pdf",
-        { hostPaths: path.win32, isRefused: allowed, placeOf: aFile },
+        { hostPaths: windowsPaths, isRefused: allowed, placeOf: aFile },
       ),
     ).toEqual([
       {
@@ -183,15 +190,19 @@ describe("asksOfOutsideLink", () => {
     [
       "a network share",
       "instrument://file/%5C%5Cserver%5Cshare%5Cx.txt",
-      path.win32,
+      windowsPaths,
     ],
-    ["a share by slashes", "instrument://file/C:/x//server/share", path.win32],
+    [
+      "a share by slashes",
+      "instrument://file/C:/x//server/share",
+      windowsPaths,
+    ],
     [
       "a long-path prefix",
       "instrument://file/%5C%5C%3F%5CUNC%5Cserver%5Cx",
-      path.win32,
+      windowsPaths,
     ],
-    ["a relative path", "instrument://file/C:x.txt", path.win32],
+    ["a relative path", "instrument://file/C:x.txt", windowsPaths],
     [
       "a record",
       "instrument://file/Users/mac-user/Work/.instrument/chats/a/b.jsonl",
@@ -308,7 +319,7 @@ describe("a path from home", () => {
     expect(
       await asksOfOutsideLink("instrument://file/~/Work/report.pdf", {
         home: "C:\\Users\\windows-user",
-        hostPaths: path.win32,
+        hostPaths: windowsPaths,
         isRefused: allowed,
         placeOf: aFile,
       }),
@@ -534,7 +545,7 @@ describe("asksOfOutsideLink with several files", () => {
           "C:\\Users\\windows-user\\backslashed.pdf",
         ),
         {
-          hostPaths: path.win32,
+          hostPaths: windowsPaths,
           isRefused: allowed,
           placeOf: (hostPath): Promise<"folder" | "other"> =>
             Promise.resolve(hostPath.endsWith("Work") ? "folder" : "other"),
@@ -651,7 +662,7 @@ describe("a place in a page", () => {
     expect(
       await asksOfOutsideLink(
         "instrument://file/Users/windows-user/x.html?frame=2",
-        { ...checks, hostPaths: path.win32 },
+        { ...checks, hostPaths: windowsPaths },
       ),
     ).toEqual([]);
   });

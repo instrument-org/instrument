@@ -1,3 +1,4 @@
+import { foldText } from "@instrument-org/shared/name-match";
 import { z } from "zod";
 
 import { ContactSchema } from "./helper-apps";
@@ -136,10 +137,10 @@ export function handleKeysFor(people: People, named: string): string[] {
       `"${named}" is a name, and ${people.why.charAt(0).toLowerCase()}${people.why.slice(1)} Pass their phone number or email instead, or ask the person to connect Contacts.`,
     );
   }
-  const words = named.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = foldText(named).split(/\s+/).filter(Boolean);
   const keys = people.contacts
     .filter((contact) => {
-      const text = `${contact.name} ${contact.nickname ?? ""}`.toLowerCase();
+      const text = foldText(`${contact.name} ${contact.nickname ?? ""}`);
       return words.every((word) => text.includes(word));
     })
     .flatMap((contact) => contact.handles);

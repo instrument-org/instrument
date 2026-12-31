@@ -537,6 +537,11 @@ describe("edge cases on a real history's shapes", () => {
         { at: "2026-11-03T12:00:00Z", chat: 4, from: 2, text: "deal" },
         { at: "2026-11-04T12:00:00Z", chat: 5, from: 3, text: "other deal" },
         { at: "2026-11-05T12:00:00Z", chat: 5, unsent: "summary" },
+        {
+          at: "2026-10-01T12:00:00Z",
+          chat: 4,
+          text: "I can’t make it to the café",
+        },
       ],
     });
     // Older macOS stored dates in seconds.
@@ -563,6 +568,9 @@ describe("edge cases on a real history's shapes", () => {
     [{ chat: 1, since: "2026-01-01" }, [5, 1]],
     [{ chat: 1, until: "2020-01-01" }, [4]],
     [{ has: "attachment" }, []],
+    [{ text: "can't make it" }, [9]],
+    [{ text: "CAFE" }, [9]],
+    [{ with: "Camille Roúx" }, [5, 1, 4]],
   ])("search_messages finds %o", async (args, ids) => {
     expect(await idsOf("search_messages", args)).toEqual(ids);
   });

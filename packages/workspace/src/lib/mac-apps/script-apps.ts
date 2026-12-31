@@ -1499,7 +1499,8 @@ export const MESSAGES_APP: MacAppDefinition = {
         limit: HistoryLimit,
         since: HistoryDate("From this date"),
         text: z.string().min(1).optional().meta({
-          description: "Only messages whose text has this, in any case.",
+          description:
+            "Only messages whose text has this, in any case, with or without accents.",
         }),
         until: HistoryDate("Before this date"),
         with: z.string().min(1).optional().meta({

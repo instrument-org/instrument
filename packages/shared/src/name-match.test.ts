@@ -179,6 +179,7 @@ describe("case, accents and other scripts", () => {
     ["ÅNGSTRÖM", "angstrom"],
     ["ﬁle", "file"],
     ["Plain", "plain"],
+    ["“Can’t”", `"can't"`],
     ["が", "か\u3099"],
   ])("folds %j to %j", (text, folded) => {
     expect(foldText(text)).toBe(folded);

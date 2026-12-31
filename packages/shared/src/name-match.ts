@@ -151,9 +151,16 @@ function kindOf(char: string, code: number): number {
 /**
  * One character with case and accents folded away. Decomposing first is what
  * makes "é" typed as one character equal the two a Mac's disk spells it with,
- * and a full-width or ligature letter equal the plain one.
+ * and a full-width or ligature letter equal the plain one. A curly quote is
+ * the straight one, since a phone types the first and a keyboard the second.
  */
 function foldChar(char: string, code: number): string {
+  if (code === 0x20_18 || code === 0x20_19) {
+    return "'";
+  }
+  if (code === 0x20_1c || code === 0x20_1d) {
+    return '"';
+  }
   return code < 128
     ? char.toLowerCase()
     : char.normalize("NFKD").replace(ACCENTS, "").toLowerCase();

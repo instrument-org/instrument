@@ -242,11 +242,20 @@ func calendarNamed(
   return match
 }
 
-/// Whether any of the texts holds every word of the search, case aside.
+/// Text with case and accents folded away and curly quotes made straight,
+/// as both sides of a search are compared.
+func folded(_ text: String) -> String {
+  text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    .replacingOccurrences(of: "[\u{2018}\u{2019}]", with: "'", options: .regularExpression)
+    .replacingOccurrences(of: "[\u{201C}\u{201D}]", with: "\"", options: .regularExpression)
+}
+
+/// Whether any of the texts holds every word of the search, case and
+/// accents aside.
 func matches(_ search: String?, _ texts: [String?]) -> Bool {
   guard let search, !search.isEmpty else { return true }
-  let haystack = texts.compactMap { $0 }.joined(separator: " ").lowercased()
-  return search.lowercased().split(separator: " ").allSatisfy { haystack.contains($0) }
+  let haystack = folded(texts.compactMap { $0 }.joined(separator: " "))
+  return folded(search).split(separator: " ").allSatisfy { haystack.contains($0) }
 }
 
 func limited<T>(_ items: [T]) -> [T] {

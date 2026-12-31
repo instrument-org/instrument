@@ -6,6 +6,7 @@ import {
   type SQLOutputValue,
 } from "node:sqlite";
 
+import { foldText } from "@instrument-org/shared/name-match";
 import { MESSAGES_FOLDER } from "../permissions/ask-target";
 import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
@@ -589,11 +590,11 @@ export function searchMessages(
   const statement = database.prepare(
     `${reader.select} WHERE ${where.join(" AND ")} ORDER BY m.date DESC`,
   );
-  const wanted = search.text?.toLowerCase();
+  const wanted = search.text && foldText(search.text);
   const rows: Row[] = [];
   for (const row of statement.iterate(...values)) {
     const text = textOf(row);
-    if (wanted !== undefined && !text.toLowerCase().includes(wanted)) {
+    if (wanted !== undefined && !foldText(text).includes(wanted)) {
       continue;
     }
     if (search.has === "link" && linksIn(text).length === 0) {

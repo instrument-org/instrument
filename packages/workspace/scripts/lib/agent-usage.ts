@@ -6,6 +6,7 @@ import { stateNotes } from "../../src/lib/state-notes";
 import { SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { SessionMessagePart } from "../../src/schemas/session/message-part";
 import { SessionMessageRelaxedPart } from "../../src/schemas/session/message-relaxed-part";
+import type { BashTool } from "../../src/tools/bash";
 
 /**
  * What the agent's commands and the notes attached to them did across many
@@ -70,24 +71,61 @@ const BashOutputSchema = z.looseObject({
   ran: z.array(RunSchema).optional().catch(undefined),
 });
 
-/** The fields of a bash result that are said to the agent beside its output. */
-const RESULT_NOTES = [
-  "appGuides",
-  "asks",
-  "browserFailures",
-  "browserNews",
-  "browserSkill",
-  "connectionDrops",
-  "diskSpace",
-  "handOffs",
-  "jobsEnded",
-  "pageAfter",
-  "pageDownloads",
-  "repoInstructions",
-  "screenshot",
-  "tabPlace",
-  "unshownRefusals",
-];
+/**
+ * Whether each field of a bash result is a note: something the agent is told
+ * beside the command's output (`toModelOutput` in `tools/bash.ts`). The rest
+ * are the result itself, or are stored for the app and never told. A field
+ * the result gains has to be placed here before this compiles.
+ */
+const IS_RESULT_NOTE = {
+  appBesides: true,
+  appWaits: true,
+  browserFailures: true,
+  browserNews: true,
+  browserSkill: true,
+  connectionDrops: true,
+  diskSpace: true,
+  hiddenErrors: true,
+  jobsEnded: true,
+  pageAfter: true,
+  pageDownloads: true,
+  repoInstructions: true,
+  screenshot: true,
+  tabPlace: true,
+  unshownRefusals: true,
+  windowPicture: true,
+
+  admin: false,
+  backgrounded: false,
+  durationMs: false,
+  exitCode: false,
+  logFilePath: false,
+  logOmittedBytes: false,
+  logWriteError: false,
+  movedForMessageFrom: false,
+  omittedBytes: false,
+  output: false,
+  pids: false,
+  processId: false,
+  spillFilePath: false,
+  spilled: false,
+
+  appGuides: false,
+  asks: false,
+  chatMessagesSent: false,
+  command: false,
+  commands: false,
+  handOffs: false,
+  ran: false,
+  stderr: false,
+} satisfies Record<
+  keyof Parameters<typeof BashTool.toModelOutput>[0]["output"],
+  boolean
+>;
+
+const RESULT_NOTES = Object.entries(IS_RESULT_NOTE).flatMap(([name, isNote]) =>
+  isNote ? [name] : [],
+);
 
 /** The row that shows what follows any call, to read each note's row against. */
 const EVERY_CALL = "(every call)";

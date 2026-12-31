@@ -1206,6 +1206,9 @@ async function writeWhole(filePath: string, content: Uint8Array) {
       rememberReplaced(replaced, by);
     }
     await fs.rename(staging, target);
+    if (replaced && by) {
+      fileJournal.followSave(replaced, by);
+    }
   } catch (error) {
     await fs.rm(staging, { force: true });
     throw error;

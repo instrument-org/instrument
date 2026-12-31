@@ -1153,6 +1153,50 @@ it("moves the Finder's own rows on one disk, and one undo puts them back", async
   expect(await fs.readdir(into)).toEqual([]);
 });
 
+it("undoes a move and a rename of a file saved in the app since, keeping the edit", async () => {
+  const { from, into, sources } = await placeFixture();
+  await call(files.moveInto, { folder: into, paths: sources }, options);
+  const { path: plan } = await call(
+    files.rename,
+    { name: "plan.txt", path: path.join(into, "notes.txt") },
+    options,
+  );
+  const { version } = await call(files.read, { path: plan }, options);
+  await call(
+    files.write,
+    { baseVersion: version, content: "edited", path: plan },
+    options,
+  );
+
+  expect(await call(files.undo, undefined, options)).toMatchObject({
+    kind: "rename",
+  });
+  expect(await call(files.undo, undefined, options)).toMatchObject({
+    kind: "move",
+  });
+  expect(await fs.readdir(into)).toEqual([]);
+  expect(await fs.readFile(path.join(from, "notes.txt"), "utf8")).toBe(
+    "edited",
+  );
+});
+
+it("refuses to undo a copy of a file saved in the app since", async () => {
+  const { into, sources } = await placeFixture();
+  await call(files.copyInto, { folder: into, paths: sources }, options);
+  const copy = path.join(into, "notes.txt");
+  const { version } = await call(files.read, { path: copy }, options);
+  await call(
+    files.write,
+    { baseVersion: version, content: "edited", path: copy },
+    options,
+  );
+
+  await expect(call(files.undo, undefined, options)).rejects.toThrow(
+    "has been moved or replaced since it was copied",
+  );
+  expect(await fs.readFile(copy, "utf8")).toBe("edited");
+});
+
 it("refuses to undo a move once something it moved has changed, and puts nothing back", async () => {
   const { from, into, sources } = await placeFixture();
   await call(files.moveInto, { folder: into, paths: sources }, options);

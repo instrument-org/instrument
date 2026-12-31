@@ -7,6 +7,7 @@ import {
   endPageRequestHold,
   HOLD_LIMIT_MS,
   holdForPageRequests,
+  MAX_TOLD_FAILURES,
   notePageEvent,
   pageRequestName,
   takeFailedPageRequests,
@@ -22,6 +23,7 @@ const PAGE = "page-1" as BrowserTargetId;
 const OTHER_PAGE = "page-2" as BrowserTargetId;
 
 let sessionId: StoreId.Session;
+let pageAddress: string;
 /** Resolves the draw the hold asked the page for. */
 let draws: (() => void)[];
 const sendCommand = vi.fn();
@@ -34,6 +36,7 @@ beforeEach(() => {
     { tabId: "t1", targetId: PAGE },
     { chatId: CHAT, sessionId },
   );
+  pageAddress = "https://shop.example/orders";
   draws = [];
   sendCommand.mockReset().mockImplementation(
     () =>
@@ -53,7 +56,7 @@ function event(
 ) {
   notePageEvent(sessionId, {
     event: { method, params, sessionId: session },
-    pageAddress: () => "https://shop.example/orders",
+    pageAddress: () => pageAddress,
     pageSession: "main",
     targetId: target,
   });
@@ -399,11 +402,78 @@ describe("takeFailedPageRequests", () => {
       errorText: "net::ERR_CONNECTION_RESET",
       requestId: "list",
     });
-    expect(takeFailedPageRequests(sessionId)).toEqual([
-      { name: "POST /save", status: 500, targetId: PAGE },
-      { name: "GET /list", status: undefined, targetId: PAGE },
+    expect(takeFailedPageRequests(sessionId)).toMatchObject([
+      { name: "POST /save", status: 500 },
+      { name: "GET /list", status: undefined },
     ]);
     expect(takeFailedPageRequests(sessionId)).toEqual([]);
+  });
+
+  /** What a read is told after a click whose one request is answered `status`. */
+  function toldAfter(
+    status: number,
+    request: { method?: string; url?: string } = {},
+  ) {
+    click(() => {
+      starts("poll", request);
+    });
+    answers("poll", status);
+    finishes("poll");
+    return takeFailedPageRequests(sessionId).map(
+      ({ name, status: said }) => `${name} ${said}`,
+    );
+  }
+
+  it("names a page's own polling once, and again when it fails another way", () => {
+    expect(toldAfter(404)).toEqual(["GET /poll 404"]);
+    expect(toldAfter(404)).toEqual([]);
+    expect(toldAfter(500)).toEqual(["GET /poll 500"]);
+    expect(toldAfter(404)).toEqual([]);
+  });
+
+  it("names a save to the page's site each time it fails, and one sent elsewhere once", () => {
+    const save = { method: "POST", url: "https://api.shop.example/save" };
+    expect(toldAfter(500, save)).toEqual(["POST api.shop.example/save 500"]);
+    expect(toldAfter(500, save)).toEqual(["POST api.shop.example/save 500"]);
+    const beacon = { method: "POST", url: "https://stats.example/hit" };
+    expect(toldAfter(500, beacon)).toEqual(["POST stats.example/hit 500"]);
+    expect(toldAfter(500, beacon)).toEqual([]);
+  });
+
+  it("names the same path on another site", () => {
+    expect(toldAfter(404)).toEqual(["GET /poll 404"]);
+    pageAddress = "https://bank.example/";
+    expect(toldAfter(404, { url: "https://bank.example/poll" })).toEqual([
+      "GET /poll 404",
+    ]);
+  });
+
+  it("forgets the oldest once a page has failed more than it remembers", () => {
+    const path = (index: number) => ({ url: `https://shop.example/${index}` });
+    for (let index = 0; index <= MAX_TOLD_FAILURES; index++) {
+      toldAfter(404, path(index));
+    }
+    expect(toldAfter(404, path(MAX_TOLD_FAILURES))).toEqual([]);
+    expect(toldAfter(404, path(1))).toEqual([]);
+    expect(toldAfter(404, path(0))).toEqual(["GET /0 404"]);
+  });
+
+  it("names later the failures its line only counted", () => {
+    const failFour = () => {
+      click(() => {
+        for (const id of ["a", "b", "c", "d"]) {
+          starts(id);
+        }
+      });
+      for (const id of ["a", "b", "c", "d"]) {
+        answers(id, 404);
+        finishes(id);
+      }
+      return takeFailedPageRequests(sessionId).map(({ name }) => name);
+    };
+    expect(failFour()).toEqual(["GET /a", "GET /b", "GET /c", "GET /d"]);
+    expect(failFour()).toEqual(["GET /d"]);
+    expect(failFour()).toEqual([]);
   });
 
   it("names a slow save that failed after a read had gone ahead without it", async () => {

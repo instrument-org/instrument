@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { browserTargetOf } from "../../types";
+import { notePageEvent, watchPageRequests } from "../page-requests";
+import { noteTabCommand } from "../tab-activity";
 import { BrowserFollowUp } from "./agent-browser-follow-up";
 import {
   holdReadForRequests,
@@ -39,6 +44,51 @@ describe("readsWhatPageShows", () => {
 });
 
 describe("holdReadForRequests", () => {
+  it("leaves a failure a stopped call found for the next read", async () => {
+    const sessionId = StoreId.newSessionId();
+    const targetId = browserTargetOf(StoreId.newTabId());
+    const browser = createStubBrowserConfig();
+    noteTabCommand(
+      browser,
+      { tabId: targetId, targetId },
+      { chatId: ChatIdSchema.parse("sort-the-orders"), sessionId },
+    );
+    const end = watchPageRequests(sessionId);
+    for (const [method, params] of [
+      [
+        "Network.requestWillBeSent",
+        { request: { method: "GET", url: "https://shop.example/list" } },
+      ],
+      ["Network.responseReceived", { response: { status: 500 } }],
+      ["Network.loadingFinished", {}],
+    ] as const) {
+      notePageEvent(sessionId, {
+        event: {
+          method,
+          params: { ...params, requestId: "1", type: "Fetch" },
+          sessionId: "main",
+        },
+        pageAddress: () => "https://shop.example/",
+        pageSession: "main",
+        targetId,
+      });
+    }
+    end();
+    const notes = async (signal: AbortSignal | undefined) =>
+      (
+        await holdReadForRequests({
+          browser: { sendCommand: () => Promise.resolve({}) },
+          followUp: undefined,
+          sessionId,
+          signal,
+        })
+      ).notes();
+    expect(await notes(AbortSignal.abort())).toEqual([]);
+    expect(await notes(undefined)).toEqual([
+      "Failed after your last change: GET /list (500).\n",
+    ]);
+  });
+
   it("drops what an earlier read went ahead without once a later one lacked nothing", async () => {
     const followUp = new BrowserFollowUp();
     followUp.noteStillLoading("Still loading: GET /search\n");

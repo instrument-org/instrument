@@ -1,5 +1,6 @@
 import { type StoreId } from "../schemas/store-id";
 import { type BrowserConfig, type BrowserTargetId } from "../types";
+import { onSameSite } from "./apps/same-site";
 import { pageOfTab, tabsActedInBy } from "./tab-activity";
 
 /**
@@ -28,6 +29,15 @@ export const HOLD_LIMIT_MS = 3000;
 /** The most requests kept for a session at once; a page starting more has the rest left out. */
 const MAX_REQUESTS = 200;
 
+/** How many requests a line names, the earliest first; past that it counts them. */
+export const MAX_NAMED_REQUESTS = 3;
+
+/** The most failures a session is remembered to have been told of; past it the oldest is forgotten. */
+export const MAX_TOLD_FAILURES = 200;
+
+/** The methods that only read, so one that keeps failing says nothing new. */
+const READING_METHODS = new Set(["GET", "HEAD"]);
+
 /** Longest a request's address is written. */
 const MAX_ADDRESS_CHARS = 120;
 
@@ -44,6 +54,10 @@ const COUNTED_TYPES = new Set(["Document", "Fetch", "Script", "XHR"]);
 const TOLD_TYPES = new Set(["Document", "Fetch", "XHR"]);
 
 interface PageRequest {
+  /** Its method and address, its host named whichever page it came from. */
+  address: string;
+  /** Whether it changes data on the page's own site, where each failure is news: a save tried twice failed twice. */
+  changesOwnSite: boolean;
   /** Whether the agent has moved on from it, by its next command after a read was told of it or by a wait of its own, after which only its failure is news. */
   earlier: boolean;
   /** Whether its failure is already noted, from its answer's status. */
@@ -55,11 +69,12 @@ interface PageRequest {
   type: string;
 }
 
-interface FailedRequest {
-  name: string;
+interface FailedRequest extends Pick<
+  PageRequest,
+  "address" | "changesOwnSite" | "name" | "targetId"
+> {
   /** The answer's status; undefined where none came. */
   status: number | undefined;
-  targetId: BrowserTargetId;
 }
 
 interface Watch {
@@ -79,6 +94,8 @@ interface Watch {
   pageLeft: boolean;
   /** The page the command acted in; undefined until it has. */
   targetId: BrowserTargetId | undefined;
+  /** The failures the session was told of by name, the oldest first, each by its request's address and status. */
+  toldFailures: Set<string>;
   /** Whether a request has ended that the page may not have drawn the answer of. */
   undrawn: boolean;
 }
@@ -110,6 +127,7 @@ export function watchPageRequests(
     opensPage: false,
     pageLeft: false,
     targetId: undefined,
+    toldFailures: new Set(),
     undrawn: false,
   };
   watches.set(sessionId, watch);
@@ -243,10 +261,15 @@ export function notePageEvent(
       /^https?:/i.test(request.url) &&
       watch.loading.size < MAX_REQUESTS;
     if (redirected !== undefined || counts) {
+      const page = pageAddress();
       watch.loading.set(key, {
+        address: pageRequestName(request, undefined),
+        changesOwnSite:
+          !READING_METHODS.has(request.method.toUpperCase()) &&
+          onSameSite(URL.parse(request.url)?.hostname ?? "", page ?? ""),
         earlier: redirected?.earlier ?? false,
         failed: false,
-        name: pageRequestName(request, pageAddress()),
+        name: pageRequestName(request, page),
         targetId,
         told: redirected?.told ?? false,
         type,
@@ -260,7 +283,8 @@ export function notePageEvent(
   }
   const fail = (status: number | undefined) => {
     if (!request.failed && !watch.opensPage && TOLD_TYPES.has(request.type)) {
-      watch.failed.push({ name: request.name, status, targetId });
+      const { address, changesOwnSite, name } = request;
+      watch.failed.push({ address, changesOwnSite, name, status, targetId });
     }
     request.failed = true;
   };
@@ -381,21 +405,48 @@ export async function holdForPageRequests({
   return { leftPage, loading };
 }
 
-/** The session's requests that failed since this was last asked, in the page it is in. */
+/**
+ * The session's requests that failed since this was last asked, in the page it
+ * is in. One that fails the same way again is left out, as a page's own polling
+ * does for as long as it is open, unless it changes data on the page's site.
+ */
 export function takeFailedPageRequests(
   sessionId: StoreId.Session,
 ): { name: string; status: number | undefined }[] {
-  const failed = watches.get(sessionId)?.failed.splice(0) ?? [];
+  const watch = watches.get(sessionId);
+  if (watch === undefined) {
+    return [];
+  }
+  const { toldFailures } = watch;
   const targetId = pageActedIn(sessionId);
   const seen = new Set<string>();
-  return failed.filter((request) => {
-    const key = `${request.name} ${request.status ?? ""}`;
-    if (request.targetId !== targetId || seen.has(key)) {
+  const failed = watch.failed.splice(0).filter((request) => {
+    const key = failureKey(request);
+    if (
+      request.targetId !== targetId ||
+      seen.has(key) ||
+      (toldFailures.has(key) && !request.changesOwnSite)
+    ) {
       return false;
     }
     seen.add(key);
     return true;
   });
+  // The rest are only counted in the line, so each is still to be told.
+  for (const request of failed.slice(0, MAX_NAMED_REQUESTS)) {
+    toldFailures.add(failureKey(request));
+  }
+  for (const key of toldFailures) {
+    if (toldFailures.size <= MAX_TOLD_FAILURES) {
+      break;
+    }
+    toldFailures.delete(key);
+  }
+  return failed;
+}
+
+function failureKey({ address, status }: FailedRequest): string {
+  return `${address} ${status ?? ""}`;
 }
 
 /**

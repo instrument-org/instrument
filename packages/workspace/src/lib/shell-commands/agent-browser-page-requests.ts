@@ -93,7 +93,9 @@ export async function holdReadForRequests({
     leftPage,
     // Taken once the read has run, so a request that failed under it counts.
     notes: () => {
-      const failed = takeFailedPageRequests(sessionId);
+      // Each is told once, so a stopped call, whose output nobody reads,
+      // leaves them for the next.
+      const failed = signal?.aborted ? [] : takeFailedPageRequests(sessionId);
       const stillLoading =
         loading.length === 0 ? undefined : loadingRequestsModelNote(loading);
       const notes =

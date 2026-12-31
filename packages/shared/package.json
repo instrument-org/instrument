@@ -32,7 +32,6 @@
     "./merge-generators": "./src/merge-generators.ts",
     "./name-match": "./src/name-match.ts",
     "./number-format": "./src/number-format.ts",
-    "./page-distill": "./src/page-distill.ts",
     "./page-hosts": "./src/page-hosts.ts",
     "./page-text": "./src/page-text.ts",
     "./pasted-text": "./src/pasted-text.ts",

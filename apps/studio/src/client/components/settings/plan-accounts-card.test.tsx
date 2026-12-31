@@ -285,9 +285,10 @@ describe("one Claude account", () => {
       ]),
     );
     show(<ClaudeAccountCard />, [personal]);
-    expect(
-      await screen.findByText(`${PERSONAL} · Pro · Resets at 10:10 AM`),
-    ).toBeTruthy();
+    await screen.findByText("· Pro · Resets at 10:10 AM");
+    expect(screen.getByText(PERSONAL).parentElement?.textContent).toBe(
+      `${PERSONAL} · Pro · Resets at 10:10 AM`,
+    );
     expect(await metersOf(PERSONAL)).toEqual([
       "Session usage: 100% used. Resets at 10:10 AM",
     ]);
@@ -300,7 +301,8 @@ describe("one Claude account", () => {
 
   it("puts its name before its address", async () => {
     show(<ClaudeAccountCard />, [{ ...work, ...named }]);
-    expect(await screen.findByText(`Work · ${WORK} · Max`)).toBeTruthy();
+    const who = await screen.findByText(`Work · ${WORK}`);
+    expect(who.parentElement?.textContent).toBe(`Work · ${WORK} · Max`);
   });
 });
 

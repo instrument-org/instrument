@@ -5,6 +5,7 @@ import {
   limitResets,
 } from "@/client/components/settings/claude-usage-meters";
 import {
+  AccountFacts,
   NEW_ACCOUNT,
   PlanAccountsCard,
   SignedOut,
@@ -79,14 +80,11 @@ export function ClaudeAccountCard() {
         kind: account.kind,
         label: account.label,
         line: (off: boolean) => (
-          <span className="block truncate">
-            {off
-              ? DISABLED_LINE
-              : describe(
-                  account,
-                  limitResets(usages[index]?.data?.windows, now),
-                )}
-          </span>
+          <LoneLine
+            account={account}
+            off={off}
+            resetsWhen={limitResets(usages[index]?.data?.windows, now)}
+          />
         ),
         name: account.name,
         ...(account.kind === "not-a-plan" && { note: NOT_A_PLAN_LINE }),
@@ -166,35 +164,35 @@ const NOT_A_PLAN_LINE =
   "This sign-in uses an API key rather than a Claude subscription. Sign in with your Claude account.";
 
 /** The line of the one account there is, with when it has room again once it reached a limit. */
-function describe(
-  account: Status["accounts"][number],
-  resetsWhen: string | undefined,
-) {
-  switch (account.kind) {
-    case "signed-in": {
-      // Claude's own name ("Ultra"), or Claude Code's lowercase `pro`, `max`
-      // where its text status names none.
-      return [
-        account.label,
-        account.name && account.address,
-        account.plan && capitalize(account.plan),
-        resetsWhen,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-    }
-    case "signed-out": {
-      return (
-        <>
-          {account.label}
-          {account.name && account.address && ` · ${account.address}`}
-          {" · "}
-          <SignedOut />
-        </>
-      );
-    }
-    case "not-a-plan": {
-      return NOT_A_PLAN_LINE;
-    }
+function LoneLine({
+  account,
+  off,
+  resetsWhen,
+}: {
+  account: Status["accounts"][number];
+  off: boolean;
+  resetsWhen: string | undefined;
+}) {
+  const who = [account.label, account.name && account.address]
+    .filter(Boolean)
+    .join(" · ");
+  if (off || account.kind === "not-a-plan") {
+    return (
+      <span className="block truncate">
+        {off ? DISABLED_LINE : NOT_A_PLAN_LINE}
+      </span>
+    );
   }
+  return (
+    <AccountFacts
+      facts={
+        account.kind === "signed-out"
+          ? [<SignedOut key="signed-out" />]
+          : // Claude's own name ("Ultra"), or Claude Code's lowercase `pro`,
+            // `max` where its text status names none.
+            [account.plan && capitalize(account.plan), resetsWhen]
+      }
+      who={who}
+    />
+  );
 }

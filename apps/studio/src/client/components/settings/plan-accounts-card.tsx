@@ -250,6 +250,8 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             single &&
               isOff(single) &&
               "*:not-last:opacity-50 *:not-last:grayscale",
+            // As wide as an account's words below, with the lead before them.
+            single && showsUsage(single) && "*:first:w-78.5",
           )}
           description={
             accounts.length < 2 &&
@@ -314,10 +316,8 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
                   <div
                     className={cn(
                       "min-w-0 text-caption text-muted-foreground",
-                      // Its usage goes under the words where a narrow window has no room beside them, as in `SettingsRow`.
-                      showsUsage(account)
-                        ? "w-[calc-size(max-content,min(size,11.625rem))] grow"
-                        : "flex-1",
+                      // Its usage goes under the words where they would have less than this, whatever they say, so usage arriving moves nothing.
+                      showsUsage(account) ? "w-68 grow" : "flex-1",
                       isOff(account) && "opacity-50",
                     )}
                   >
@@ -418,22 +418,40 @@ function AccountLine({
   account: PlanCardAccount;
   off: boolean;
 }) {
-  const parts = [name && address, plan, off ? "Disabled" : standing].filter(
-    Boolean,
-  );
   return (
     <>
-      {parts.length > 0 && (
-        <p className="truncate">
-          {parts.map((part, index) => (
-            <Fragment key={index}>
-              {index > 0 && " · "}
-              {part}
-            </Fragment>
-          ))}
-        </p>
-      )}
+      <AccountFacts
+        facts={[plan, off ? "Disabled" : standing]}
+        who={name && address}
+      />
       {note && <p className="text-pretty">{note}</p>}
     </>
   );
+}
+
+/**
+ * Who an account is, then what is so of it (its plan, when its limit
+ * resets), on one line. Where they don't fit, who it is gives way first.
+ */
+export function AccountFacts({
+  facts,
+  who,
+}: {
+  facts: ReactNode[];
+  who: string | undefined;
+}) {
+  const shown = facts.filter(Boolean);
+  return who || shown.length > 0 ? (
+    <span className="flex min-w-0">
+      {who && <span className="min-w-0 shrink-9999 truncate">{who}</span>}
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+        {shown.map((fact, index) => (
+          <Fragment key={index}>
+            {(who || index > 0) && " · "}
+            {fact}
+          </Fragment>
+        ))}
+      </span>
+    </span>
+  ) : null;
 }

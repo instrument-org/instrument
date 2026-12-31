@@ -1,6 +1,6 @@
 // The ChatGPT, Claude and Grok rows share one layout: one account reads like
 // any row, several each get a row under the name.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { installFocusRing } from "../../lib/focus-ring";
@@ -138,6 +138,79 @@ describe("plan account cards", () => {
       const words = screen.getByText("sam@work.example").element();
       expect(words.scrollWidth).toBe(words.clientWidth);
       delete ANSWERS["claudeAccount.usage"];
+    },
+  );
+
+  it("shortens a named account's address before when its limit resets", async () => {
+    const accounts = ANSWERS["claudeAccount.live.status"];
+    onTestFinished(() => {
+      ANSWERS["claudeAccount.live.status"] = accounts;
+      delete ANSWERS["claudeAccount.usage"];
+    });
+    const [first, second] = ["sam@example.com", "sam@work.example"].map(
+      (email, index) => ({
+        ...claudeAccount(`claude-account-${index}`, email),
+        address: `a.much.longer.address.than.most.${email}`,
+        label: `Name ${index}`,
+        name: `Name ${index}`,
+      }),
+    );
+    ANSWERS["claudeAccount.live.status"] = {
+      ...(accounts as object),
+      accounts: [first, second],
+    };
+    ANSWERS["claudeAccount.usage"] = {
+      windows: [
+        {
+          label: "5-hour",
+          resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          used: 100,
+        },
+      ],
+    };
+    const screen = await renderInBrowser(
+      <div className="w-[480px]">
+        <ClaudeAccountCard />
+      </div>,
+    );
+    const facts = screen.getByText(/Resets at/).first();
+    await expect.element(facts).toBeVisible();
+    expect(facts.element().scrollWidth).toBe(facts.element().clientWidth);
+    const address = facts.element().previousElementSibling;
+    expect(address?.scrollWidth).toBeGreaterThan(address?.clientWidth ?? 0);
+  });
+
+  it.each([480, 560, 640])(
+    "keeps when a lone account's limit resets whole, and who it is readable, at %ipx",
+    async (width) => {
+      const accounts = ANSWERS["claudeAccount.live.status"];
+      onTestFinished(() => {
+        ANSWERS["claudeAccount.live.status"] = accounts;
+        delete ANSWERS["claudeAccount.usage"];
+      });
+      ANSWERS["claudeAccount.live.status"] = {
+        ...(accounts as object),
+        accounts: [claudeAccount("claude-account", "sam@finchmail.example")],
+      };
+      ANSWERS["claudeAccount.usage"] = {
+        windows: [
+          {
+            label: "5-hour",
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            used: 100,
+          },
+        ],
+      };
+      const screen = await renderInBrowser(
+        <div style={{ width }}>
+          <ClaudeAccountCard />
+        </div>,
+      );
+      const facts = screen.getByText(/Resets /);
+      await expect.element(facts).toBeVisible();
+      expect(facts.element().scrollWidth).toBe(facts.element().clientWidth);
+      const who = screen.getByText("sam@finchmail.example").element();
+      expect(who.clientWidth).toBeGreaterThan(90);
     },
   );
 

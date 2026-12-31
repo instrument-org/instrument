@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createCsvSession } from "./csv-editor";
-import { parseCsv, recordKey } from "./csv-text";
+import { parseCsv, recordKey, refTo } from "./csv-text";
 
 const disk = vi.hoisted(() => ({ text: "", version: 0 }));
 
@@ -385,5 +385,43 @@ it("leaves a row someone else changed alone after an unsaved delete and its undo
     byPosition: 0,
     keptYours: 0,
     lost: 0,
+  });
+});
+
+it("follows a row through the person's edits, their undo and other writes", async () => {
+  open("name,amount\nAnn,10\nBo,20\nBo,20\nCy,30\n");
+  const drawn = session.doc();
+  const now = (rows: number[], columns = [1]) =>
+    session.follow(drawn, session.doc(), { columns, rows });
+  const refs = (record: number) => [refTo(session.doc(), record)];
+
+  session.apply({ kind: "deleteRows", refs: refs(1) });
+  expect(now([0, 1, 3]).rows).toEqual([null, 0, 2]);
+  session.undo();
+  // Brought back, but no longer the row that was selected.
+  expect(now([0, 1, 3]).rows).toEqual([null, 1, 3]);
+  const [ref] = refs(2);
+  if (ref) {
+    // Typing goes on in a row inserted above, not in the row it was made on.
+    session.apply({ kind: "insertRow", ref, where: "above" });
+  }
+  expect(now([1, 2, 3]).rows).toEqual([1, 3, 4]);
+  setCell(5, 1, "31");
+  expect(now([1]).isOwn).toBe(true);
+
+  // Each of the rows that say the same, in order, and one that also changed.
+  await writeFromOutside(
+    "id,name,amount\n9,Al,5\n1,Ann,10\n0,,\n2,Bo,20\n3,Bo,20\n4,Cy,31\n",
+  );
+  expect(now([1, 2, 3])).toEqual({
+    columns: [2],
+    isOwn: false,
+    rows: [2, 4, 5],
+  });
+  await writeFromOutside("id,name,amount\n9,Al,5\n2,Bo,20\n4,Cy,32\n");
+  expect(now([1, 2, 3])).toEqual({
+    columns: [2],
+    isOwn: false,
+    rows: [null, null, null],
   });
 });

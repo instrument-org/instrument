@@ -119,6 +119,19 @@ export interface GridColumn {
 export interface GridEditing {
   /** Cells someone else just changed, as `row:column`, or `h:column` for a header, to light up. */
   flashed: ReadonlySet<string>;
+  /**
+   * Where a block of an earlier table, by its `rows`, is in this one, null for
+   * a row or column that is gone, and whether the person's own edits are all
+   * that came between.
+   */
+  follow: (
+    from: CellValue[][],
+    block: GridBlock,
+  ) => {
+    columns: (null | number)[];
+    isOwn: boolean;
+    rows: (null | number)[];
+  };
   onAddColumn: () => void;
   /** Cells changed from the grid: typed, cleared or pasted. */
   onChange: (changes: { column: number; row: number; value: string }[]) => void;
@@ -132,6 +145,18 @@ export interface GridEditing {
 interface CellPosition {
   column: number;
   row: number;
+}
+
+/** What is on screen: the table, and which of its rows and columns show, in order. */
+interface GridView extends GridBlock {
+  table: CellValue[][];
+}
+
+/** Selected cells, by their places in the view they were selected in. */
+interface GridSelection {
+  anchor: CellPosition;
+  focus: CellPosition;
+  view: GridView;
 }
 
 /** A cell open for typing, by its place on screen; row -1 is the header. */
@@ -198,10 +223,7 @@ export function DataGrid({
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
-  const [selection, setSelection] = useState<null | {
-    anchor: CellPosition;
-    focus: CellPosition;
-  }>(null);
+  const [selection, setSelection] = useState<GridSelection | null>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
   // A file written from elsewhere while a cell is open can move its row, so
   // the table under an open cell waits, and what was typed goes to the row it
@@ -279,6 +301,19 @@ export function DataGrid({
 
   const visibleRows = table.getRowModel().rows;
   const visibleColumns = table.getVisibleLeafColumns();
+  const view = useMemo(
+    (): GridView => ({
+      columns: visibleColumns.map((column) => Number(column.id)),
+      rows: visibleRows.map((record) => record.index),
+      table: rows,
+    }),
+    [rows, visibleColumns, visibleRows],
+  );
+  // The selection stays on the cells it was made on as rows are added, sorted
+  // or filtered around them, so the next key never changes another row.
+  if (selection && selection.view !== view) {
+    setSelection(followSelection(selection, view, edit?.follow));
+  }
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const rowVirtualizer = useVirtualizer({
@@ -325,6 +360,7 @@ export function DataGrid({
       setSelection({
         anchor: { column: across, row: at },
         focus: { column: across, row: at },
+        view,
       });
     };
   });
@@ -387,9 +423,9 @@ export function DataGrid({
 
   const extendTo = (position: CellPosition, extend: boolean) => {
     setSelection((current) =>
-      extend && current
-        ? { anchor: current.anchor, focus: position }
-        : { anchor: position, focus: position },
+      extend && current?.view === view
+        ? { anchor: current.anchor, focus: position, view }
+        : { anchor: position, focus: position, view },
     );
   };
 
@@ -1042,7 +1078,7 @@ export function DataGrid({
             onAsk(block, { getBoundingClientRect: () => box });
             // Asked, so the button goes; the cell the selection ended on stays.
             setSelection((current) =>
-              current ? { anchor: current.focus, focus: current.focus } : null,
+              current ? { ...current, anchor: current.focus } : null,
             );
           }}
           onDismiss={() => {
@@ -1405,6 +1441,74 @@ function describeEmptyGrid({
     };
   }
   return null;
+}
+
+/**
+ * A selection in the view that took its own's place. A block whose rows or
+ * columns no longer stand together, in order, leaves the cell it ended on.
+ * Rows the person took out leave the one below them, or above at the end; any
+ * other cell that is gone or hidden leaves nothing.
+ */
+function followSelection(
+  { anchor, focus, view: from }: GridSelection,
+  view: GridView,
+  follow: GridEditing["follow"] | undefined,
+): GridSelection | null {
+  const firstRow = Math.min(anchor.row, focus.row);
+  const lastRow = Math.max(anchor.row, focus.row);
+  const firstColumn = Math.min(anchor.column, focus.column);
+  const followed = (block: GridBlock) =>
+    from.table === view.table || !follow
+      ? { ...block, isOwn: true }
+      : follow(from.table, block);
+  const now = followed({
+    columns: from.columns.slice(
+      firstColumn,
+      Math.max(anchor.column, focus.column) + 1,
+    ),
+    rows: from.rows.slice(firstRow, lastRow + 1),
+  });
+  const rows = placesOf(now.rows, view.rows);
+  const columns = placesOf(now.columns, view.columns);
+  const focused = {
+    column: columns[focus.column - firstColumn] ?? -1,
+    row: rows[focus.row - firstRow] ?? -1,
+  };
+  if (now.isOwn && now.rows[focus.row - firstRow] === null) {
+    const beside = followed({
+      columns: [],
+      rows: [lastRow + 1, firstRow - 1].flatMap((row) => from.rows[row] ?? []),
+    });
+    const row = placesOf(beside.rows, view.rows).find((place) => place !== -1);
+    const cell = { column: focused.column, row: row ?? -1 };
+    return cell.row === -1 || cell.column === -1
+      ? null
+      : { anchor: cell, focus: cell, view };
+  }
+  if (focused.row === -1 || focused.column === -1) {
+    return null;
+  }
+  const isWhole = [rows, columns].every((places) =>
+    places.every((place, index) => place === (places[0] ?? 0) + index),
+  );
+  return {
+    anchor: isWhole
+      ? {
+          column: columns[anchor.column - firstColumn] ?? focused.column,
+          row: rows[anchor.row - firstRow] ?? focused.row,
+        }
+      : focused,
+    focus: focused,
+    view,
+  };
+}
+
+/** Where each of `wanted` is in `shown`, or -1. */
+function placesOf(wanted: (null | number)[], shown: number[]) {
+  const places = new Map(shown.map((index, place) => [index, place]));
+  return wanted.map((index) =>
+    index === null ? -1 : (places.get(index) ?? -1),
+  );
 }
 
 /** What a writable grid's menu adds: editing the cell, and rows and columns. */

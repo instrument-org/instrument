@@ -116,6 +116,7 @@ it("types after a line break in a cell where the break is", async () => {
         columns={columns}
         editing={{
           flashed: new Set(),
+          follow: (_from, block) => ({ ...block, isOwn: true }),
           onAddColumn: nothing,
           onChange: nothing,
           onDeleteRows: nothing,
@@ -157,6 +158,7 @@ it("writes an open cell to the row it was opened in when the table changes under
         columns={columns}
         editing={{
           flashed: new Set(),
+          follow: (_from, block) => ({ ...block, isOwn: true }),
           onAddColumn: nothing,
           onChange: (changes) => {
             onChange(table, changes);
@@ -208,6 +210,7 @@ it("undoes the delete of the last row, then the edit before it", async () => {
           columns={columns}
           editing={{
             flashed: new Set(),
+            follow: (_from, block) => ({ ...block, isOwn: true }),
             onAddColumn: nothing,
             onChange: nothing,
             onDeleteRows: () => {

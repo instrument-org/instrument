@@ -42,12 +42,15 @@ import {
   changedCells,
   type CsvDocument,
   type CsvEdit,
+  type CsvMoves,
   detectDelimiter,
   findEditedRows,
   findRows,
   inverseOf,
   lastLineOf,
   lineOf,
+  movesOfEdit,
+  movesOfWrite,
   parseCsv,
   refTo,
   replayEdits,
@@ -81,6 +84,9 @@ export const MAX_EDITABLE_LENGTH = 16 * 1024 * 1024;
 const UNDO_DEPTH = 100;
 
 const NO_FLASH: ReadonlySet<string> = new Set();
+
+/** The table each set of drawn rows was read from. */
+const tableOfRows = new WeakMap<CellValue[][], CsvDocument>();
 
 type CsvSession = ReturnType<typeof createCsvSession>;
 
@@ -187,6 +193,12 @@ export function createCsvSession(options: {
   const undoStack: CsvEdit[] = [];
   let redoStack: CsvEdit[] = [];
   let destroyed = false;
+  // What each version of the table became, and whether by the person's own
+  // edit, for finding a row drawn from one.
+  const next = new WeakMap<
+    CsvDocument,
+    { doc: CsvDocument; isOwn: boolean; moves: () => CsvMoves }
+  >();
 
   const saves = createSaveQueue({
     label: "csv editor",
@@ -231,8 +243,14 @@ export function createCsvSession(options: {
     const replayed = replayEdits(theirs, pending);
     disk = { text: content, version };
     pending = replayed.edits;
-    local = replayed.doc;
-    options.onChange(local, changedCells(before, local));
+    const after = replayed.doc;
+    local = after;
+    next.set(before, {
+      doc: after,
+      isOwn: false,
+      moves: () => movesOfWrite(before, after),
+    });
+    options.onChange(after, changedCells(before, after));
     options.onNotes(replayed.notes);
     if (local.text !== disk.text) {
       scheduleSave();
@@ -266,6 +284,11 @@ export function createCsvSession(options: {
     }
     const before = local;
     local = parseCsv(applied.text, local.delimiter);
+    next.set(before, {
+      doc: local,
+      isOwn: true,
+      moves: () => movesOfEdit(applied.edit),
+    });
     pending.push(applied.edit);
     options.onChange(local);
     scheduleSave();
@@ -334,6 +357,45 @@ export function createCsvSession(options: {
     to.push(inverse);
   };
 
+  /**
+   * Where rows and columns of one version of the table are in a later one, by
+   * index into the rows and columns shown, null for one that is gone, and
+   * whether only the person's own edits are between them.
+   */
+  const follow = (
+    from: CsvDocument,
+    to: CsvDocument,
+    { columns, rows }: GridBlock,
+  ) => {
+    let doc = from;
+    let columnsNow: (null | number)[] = columns;
+    let records = rows.map((row) => from.rowRecords[row] ?? null);
+    let isOwn = true;
+    while (doc !== to) {
+      const later = next.get(doc);
+      if (!later) {
+        return {
+          columns: columns.map(() => null),
+          isOwn: false,
+          rows: rows.map(() => null),
+        };
+      }
+      const moves = later.moves();
+      columnsNow = columnsNow.map((at) =>
+        at === null ? null : moves.column(at),
+      );
+      records = records.map((at) => (at === null ? null : moves.record(at)));
+      isOwn &&= later.isOwn;
+      doc = later.doc;
+    }
+    const rowOf = new Map(to.rowRecords.map((record, row) => [record, row]));
+    return {
+      columns: columnsNow,
+      isOwn,
+      rows: records.map((at) => (at === null ? null : (rowOf.get(at) ?? null))),
+    };
+  };
+
   const flush = () => {
     options.commitCell();
     return saves.flush();
@@ -357,6 +419,7 @@ export function createCsvSession(options: {
     disk: () => disk,
     doc: () => local,
     flush,
+    follow,
     /** Whether nothing is waiting to be written. */
     idle: async () => (await saves.idle()) && local.text === disk.text,
     pull,
@@ -491,16 +554,7 @@ function LiveTable({
 
   const width = widthOf(doc);
   const header = doc.values[doc.headerRecord] ?? [];
-  const rows = useMemo(
-    () =>
-      doc.rowRecords.map((record): CellValue[] => {
-        const values = doc.values[record] ?? [];
-        return values.length === width
-          ? values
-          : Array.from({ length: width }, (_, index) => values[index] ?? "");
-      }),
-    [doc, width],
-  );
+  const rows = useMemo(() => rowsOf(doc, width), [doc, width]);
   // Kept the same while the names and alignments are, so an edit to a cell
   // does not hand the grid new columns to measure.
   const nextColumns = Array.from(
@@ -526,6 +580,8 @@ function LiveTable({
     session && !readOnly
       ? {
           flashed,
+          follow: (from, block) =>
+            session.follow(tableOfRows.get(from) ?? doc, doc, block),
           onAddColumn: () => {
             session.apply({ kind: "addColumn", name: `Column ${width + 1}` });
           },
@@ -669,6 +725,18 @@ function readOnlyReason(doc: CsvDocument) {
     return `read-only above ${MAX_EDITABLE_ROWS.toLocaleString(displayLocale)} rows`;
   }
   return null;
+}
+
+/** A table's rows as the grid draws them, each as wide as the widest. */
+function rowsOf(doc: CsvDocument, width: number) {
+  const rows = doc.rowRecords.map((record): CellValue[] => {
+    const values = doc.values[record] ?? [];
+    return values.length === width
+      ? values
+      : Array.from({ length: width }, (_, index) => values[index] ?? "");
+  });
+  tableOfRows.set(rows, doc);
+  return rows;
 }
 
 function reportNotes(notes: ReplayNotes, hostPath: string) {

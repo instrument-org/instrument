@@ -284,22 +284,7 @@ export function changedCells(before: CsvDocument, after: CsvDocument) {
   const changed = new Set<string>();
   const a = before.values.length;
   const b = after.values.length;
-  let top = 0;
-  while (
-    top < a &&
-    top < b &&
-    recordKey(before, top) === recordKey(after, top)
-  ) {
-    top += 1;
-  }
-  let bottom = 0;
-  while (
-    bottom < a - top &&
-    bottom < b - top &&
-    recordKey(before, a - 1 - bottom) === recordKey(after, b - 1 - bottom)
-  ) {
-    bottom += 1;
-  }
+  const { bottom, top } = sharedEnds(before, after);
   const rowOf = new Map(after.rowRecords.map((record, row) => [record, row]));
   const sameShape = a === b;
   for (let record = top; record < b - bottom; record += 1) {
@@ -495,6 +480,171 @@ export function inverseOf(
       return { kind: "deleteRows", refs };
     }
   }
+}
+
+/** Where a table's columns and records are in its next version, by index; null for one that is gone. */
+export interface CsvMoves {
+  column: (column: number) => null | number;
+  record: (record: number) => null | number;
+}
+
+/**
+ * Where one of the person's own edits, restated against the table it was made
+ * on, moves what it leaves. A row inserted above another takes that one's
+ * place, as its cells are the next to be typed in.
+ */
+export function movesOfEdit(edit: CsvEdit): CsvMoves {
+  const stay = (index: number) => index;
+  switch (edit.kind) {
+    case "addColumn":
+    case "cells": {
+      return { column: stay, record: stay };
+    }
+    case "deleteRows": {
+      const deleted = new Set(edit.refs.map(({ record }) => record));
+      const sorted = [...deleted].toSorted((a, b) => a - b);
+      return {
+        column: stay,
+        record: (record) =>
+          deleted.has(record) ? null : record - countBelow(sorted, record),
+      };
+    }
+    case "dropEmptyColumn": {
+      return {
+        column: (column) =>
+          column === edit.column
+            ? null
+            : column - (column > edit.column ? 1 : 0),
+        record: stay,
+      };
+    }
+    case "insertRow": {
+      return {
+        column: stay,
+        record: (record) => record + (record > edit.ref.record ? 1 : 0),
+      };
+    }
+    case "restoreRows": {
+      return {
+        column: stay,
+        record: (record) =>
+          edit.runs.reduce(
+            (at, { above, rows }) =>
+              above.record < record ? at + rows.length : at,
+            record,
+          ),
+      };
+    }
+  }
+}
+
+/**
+ * Where a table's columns and records are in a version someone else wrote: a
+ * record by what it says in the columns both have, in order among those that
+ * say the same, or in its place when only what it says changed. Null when
+ * neither tells it from another.
+ */
+export function movesOfWrite(
+  before: CsvDocument,
+  after: CsvDocument,
+): CsvMoves {
+  const namesBefore = before.values[before.headerRecord] ?? [];
+  const namesAfter = after.values[after.headerRecord] ?? [];
+  const isSameHeader = isEqual(namesBefore, namesAfter);
+  const isSameWidth = widthOf(before) === widthOf(after);
+  const count = before.values.length;
+  const shared = sharedRows(before, after);
+  const { bottom, top } = sharedEnds(before, after);
+  const found = new Map<number, number>();
+  for (const [said, records] of Object.entries(shared.recordsBefore)) {
+    const now = shared.recordsAfter[said];
+    if (records && now?.length === records.length) {
+      for (const [index, record] of records.entries()) {
+        found.set(record, now[index] ?? record);
+      }
+    }
+  }
+  return {
+    column: (column) => {
+      const name = namesBefore[column] ?? "";
+      const at = namesAfter.indexOf(name);
+      if (isSameHeader) {
+        return column;
+      }
+      if (
+        name !== "" &&
+        at !== -1 &&
+        at === namesAfter.lastIndexOf(name) &&
+        namesBefore.indexOf(name) === namesBefore.lastIndexOf(name)
+      ) {
+        return at;
+      }
+      const standing = namesAfter[column] ?? "";
+      return isSameWidth &&
+        (standing === name || !namesBefore.includes(standing))
+        ? column
+        : null;
+    },
+    record: (record) => {
+      if (record < top) {
+        return record;
+      }
+      if (record >= count - bottom) {
+        return record - count + after.values.length;
+      }
+      const at = found.get(record);
+      if (at !== undefined) {
+        return at;
+      }
+      const said = shared.before.get(record);
+      const standing = shared.after.get(record);
+      return count === after.values.length &&
+        said !== undefined &&
+        standing !== undefined &&
+        shared.recordsAfter[said] === undefined &&
+        shared.recordsBefore[standing] === undefined
+        ? record
+        : null;
+    },
+  };
+}
+
+/** How many of `sorted` are less than `value`. */
+function countBelow(sorted: number[], value: number) {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((sorted[middle] ?? 0) < value) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+/** How many records two versions share, by their text, at the top and at the bottom. */
+function sharedEnds(before: CsvDocument, after: CsvDocument) {
+  const a = before.values.length;
+  const b = after.values.length;
+  let top = 0;
+  while (
+    top < a &&
+    top < b &&
+    recordKey(before, top) === recordKey(after, top)
+  ) {
+    top += 1;
+  }
+  let bottom = 0;
+  while (
+    bottom < a - top &&
+    bottom < b - top &&
+    recordKey(before, a - 1 - bottom) === recordKey(after, b - 1 - bottom)
+  ) {
+    bottom += 1;
+  }
+  return { bottom, top };
 }
 
 /** How many rows say each of `sayings` in their first `width` columns. */

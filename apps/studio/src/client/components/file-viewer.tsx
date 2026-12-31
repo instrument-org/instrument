@@ -9,6 +9,7 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { SoftKey } from "@/client/components/soft-key";
+import { ArrivingFile } from "@/client/components/window/arriving-file";
 import { FileMark } from "@/client/components/window/file-mark";
 import {
   getComputerThumbnailUrl,
@@ -75,6 +76,7 @@ import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { motion } from "motion/react";
 import {
+  type ComponentProps,
   lazy,
   type ReactNode,
   Suspense,
@@ -97,7 +99,7 @@ import {
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import { ShownFileMenuItems } from "./file-actions-menu";
-import { FileLoading } from "./file-loading";
+import { FileLoading, OneFileWait } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { ImageViewer } from "./image-viewer";
@@ -914,6 +916,7 @@ export function FileViewer({
   atTime,
   actionsInto,
   actionsTrail,
+  arrival,
   autoPlay = false,
   className,
   editable = false,
@@ -941,6 +944,8 @@ export function FileViewer({
   actionsInto?: HTMLElement | null;
   /** Buttons of the caller's own, after the viewer's in the row it draws them into. */
   actionsTrail?: ReactNode;
+  /** What the file says in place of its content while a cloud service has yet to deliver it. */
+  arrival?: ComponentProps<typeof ArrivingFile>["wait"];
   /**
    * Whether a video or a sound starts playing as it opens, for a person looking
    * through files: Quick Look and a file opened from the file browser. A file
@@ -1445,48 +1450,54 @@ export function FileViewer({
         )
       )}
 
-      <ViewerRowEnds value={rowEnds}>
-        {mediaLoadError ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center">
-            <FilePreviewFallback
-              fallbackExtension={mediaErrorType}
-              file={file}
-              filename={filename}
-            />
-          </div>
-        ) : viewer.scrolls === "self" ? (
-          // Viewers that scroll internally own the whole content area, so they
-          // are not nested inside the shared scroll container. The content is
-          // the file, so it is text; a viewer's own toolbar and rail say not.
-          <div
-            className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
-            onKeyDown={(event) => {
-              scrollFrameByKey(event.nativeEvent, event.currentTarget);
-            }}
-            {...homeProps}
-          >
-            <UpdatedNoteContext value={markUpdated}>
-              {rendered}
-            </UpdatedNoteContext>
-            {note}
-          </div>
-        ) : (
-          // The note sits beside the scroller rather than in it, so it stays
-          // at the top of the view however far down the file is read.
+      <OneFileWait>
+        <ViewerRowEnds value={rowEnds}>
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <div
-              className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
-              ref={contentRef}
-              {...homeProps}
-            >
-              <UpdatedNoteContext value={markUpdated}>
-                {rendered}
-              </UpdatedNoteContext>
-            </div>
-            {note}
+            <ArrivingFile wait={arrival}>
+              {arrival ? null : mediaLoadError ? (
+                <div className="flex min-h-0 flex-1 items-center justify-center">
+                  <FilePreviewFallback
+                    fallbackExtension={mediaErrorType}
+                    file={file}
+                    filename={filename}
+                  />
+                </div>
+              ) : viewer.scrolls === "self" ? (
+                // Viewers that scroll internally own the whole content area, so they
+                // are not nested inside the shared scroll container. The content is
+                // the file, so it is text; a viewer's own toolbar and rail say not.
+                <div
+                  className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
+                  onKeyDown={(event) => {
+                    scrollFrameByKey(event.nativeEvent, event.currentTarget);
+                  }}
+                  {...homeProps}
+                >
+                  <UpdatedNoteContext value={markUpdated}>
+                    {rendered}
+                  </UpdatedNoteContext>
+                  {note}
+                </div>
+              ) : (
+                // The note sits beside the scroller rather than in it, so it stays
+                // at the top of the view however far down the file is read.
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div
+                    className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
+                    ref={contentRef}
+                    {...homeProps}
+                  >
+                    <UpdatedNoteContext value={markUpdated}>
+                      {rendered}
+                    </UpdatedNoteContext>
+                  </div>
+                  {note}
+                </div>
+              )}
+            </ArrivingFile>
           </div>
-        )}
-      </ViewerRowEnds>
+        </ViewerRowEnds>
+      </OneFileWait>
     </div>
   );
 }

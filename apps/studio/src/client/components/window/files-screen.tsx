@@ -48,7 +48,7 @@ import { toast } from "@/client/lib/toast";
 
 import { AskTray } from "./ask-tray";
 import { ComputerPage } from "./computer-page";
-import { ICloudFileWait, nearestFolderThere, NotFound } from "./not-found";
+import { nearestFolderThere, NotFound } from "./not-found";
 import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
@@ -632,8 +632,8 @@ export function FilesScreen({
     // pick that may have let the app in.
   }, [file, isFileGone, askedAgain]);
   const isRefused = activeFile && refused?.file === activeFile.hostPath;
-  // A file in iCloud Drive that isn't here yet says so in place of the
-  // viewer, or of Can't find, and the tab goes on watching for it.
+  // A file in iCloud Drive that isn't here yet says so in its viewer, in
+  // place of Can't find, and the tab goes on watching for it.
   const iCloudWait = useICloudFileWait({
     hostPath: isRefused ? undefined : activeFile?.hostPath,
     isMissing,
@@ -644,6 +644,23 @@ export function FilesScreen({
       router.history.push(folderHref(there));
     });
   };
+  const arrival =
+    activeFile && iCloudWait.stage
+      ? {
+          hostPath: activeFile.hostPath,
+          onShowFolder: () => {
+            showFolderOfFile(activeFile.hostPath);
+          },
+          onTryAgain: () => {
+            iCloudWait.tryAgain();
+            setAskedAgain((count) => count + 1);
+          },
+          percent: download?.percent,
+          service: iCloudWait.service,
+          size: download?.size,
+          stage: iCloudWait.stage,
+        }
+      : undefined;
   const refusedView =
     activeFile && refused?.file === activeFile.hostPath ? (
       <NotPermitted
@@ -661,22 +678,7 @@ export function FilesScreen({
           reason: refused.reason,
         }}
       />
-    ) : activeFile && iCloudWait.stage ? (
-      <ICloudFileWait
-        hostPath={activeFile.hostPath}
-        onShowFolder={() => {
-          showFolderOfFile(activeFile.hostPath);
-        }}
-        onTryAgain={() => {
-          iCloudWait.tryAgain();
-          setAskedAgain((count) => count + 1);
-        }}
-        percent={download?.percent}
-        service={iCloudWait.service}
-        size={download?.size}
-        stage={iCloudWait.stage}
-      />
-    ) : isMissing ? (
+    ) : isMissing && arrival === undefined ? (
       <NotFound
         hostPath={activeFile.hostPath}
         kind="file"
@@ -834,7 +836,9 @@ export function FilesScreen({
                     value={isVersionOver ? null : pictureSteps}
                   >
                     <FileViewer
-                      actionsInto={isVersionOver ? null : rowMenu}
+                      // Nothing to act on while no file is at the path.
+                      actionsInto={isVersionOver || isMissing ? null : rowMenu}
+                      arrival={arrival}
                       // A tab opened behind waits to be looked at.
                       autoPlay={isActiveTab}
                       className={FULL_BLEED}

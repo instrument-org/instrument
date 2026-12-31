@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-30T22:32:58.000Z",
-  "entriesHash": "4b2cb0ee2ea6d5c3",
+  "revision": "2026-12-31T00:22:51.000Z",
+  "entriesHash": "a39c636e70227220",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -37399,6 +37399,81 @@
       ]
     },
     {
+      "slug": "system-settings",
+      "name": "System Settings",
+      "tagline": "Dark mode, sound, the Dock and more on this Mac.",
+      "benefit": "change settings on this Mac",
+      "examples": [
+        "Turn on dark mode",
+        "Make my Dock smaller",
+        "Get my Mac ready to present"
+      ],
+      "description": "The settings of this Mac: dark mode, wallpaper, volume and mute, the Dock's size and hiding, file extensions, the default printer and staying awake until a time. macOS asks once before Instrument controls System Events, and again for Finder the first time file extensions are changed.",
+      "domain": "apple.com",
+      "authMethods": [
+        {
+          "type": "computer_settings",
+          "label": "System Settings on this Mac",
+          "note": "No sign-in: macOS asks once whether Instrument may control System Events."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "computer-settings",
+          "platform": "darwin",
+          "name": "System Settings",
+          "bundleId": "com.apple.systemevents",
+          "limits": "It changes only the settings list_settings gives; for any other setting it gives the page of System Settings to link."
+        }
+      ],
+      "offers": {
+        "title": "Settings you can ask for",
+        "kinds": [
+          {
+            "icon": "moon",
+            "name": "Appearance",
+            "line": "Dark mode and wallpaper"
+          },
+          {
+            "icon": "speaker-high",
+            "name": "Sound",
+            "line": "Volume and mute"
+          },
+          {
+            "icon": "rectangle",
+            "name": "Dock",
+            "line": "Size and hiding"
+          },
+          {
+            "icon": "folder",
+            "name": "Finder",
+            "line": "File extensions"
+          },
+          {
+            "icon": "printer",
+            "name": "Printers",
+            "line": "The default printer"
+          },
+          {
+            "icon": "battery-charging",
+            "name": "Power",
+            "line": "Staying awake"
+          }
+        ]
+      },
+      "macBundleIds": [
+        "com.apple.systempreferences"
+      ],
+      "docsUrl": "https://support.apple.com/guide/mac-help/customize-your-mac-with-system-settings-mchlp1226/mac",
+      "category": "tasks",
+      "aliases": [
+        "system preferences",
+        "mac settings"
+      ],
+      "family": "apple",
+      "tier": "listed"
+    },
+    {
       "slug": "t-j-maxx",
       "name": "T.J. Maxx",
       "tagline": "Orders, returns, and rewards.",
@@ -43534,6 +43609,77 @@
         "Which matches are live today?",
         "When does my Willow subscription renew?"
       ]
+    },
+    {
+      "slug": "windows-settings",
+      "name": "Windows Settings",
+      "tagline": "Dark mode, sound, the taskbar and more on this PC.",
+      "benefit": "change settings on this PC",
+      "examples": [
+        "Turn on dark mode",
+        "Show file extensions",
+        "Get my PC ready to present"
+      ],
+      "description": "The settings of this PC: dark mode, wallpaper, volume and mute, hiding the taskbar, file extensions, the default printer and staying awake until a time.",
+      "domain": "windows.com",
+      "authMethods": [
+        {
+          "type": "computer_settings",
+          "label": "Windows Settings on this PC",
+          "note": "No sign-in."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "computer-settings",
+          "platform": "win32",
+          "name": "Windows Settings",
+          "bundleId": "windows.immersivecontrolpanel",
+          "limits": "It changes only the settings list_settings gives; for any other setting it gives the page of Settings to link."
+        }
+      ],
+      "offers": {
+        "title": "Settings you can ask for",
+        "kinds": [
+          {
+            "icon": "moon",
+            "name": "Appearance",
+            "line": "Dark mode and wallpaper"
+          },
+          {
+            "icon": "speaker-high",
+            "name": "Sound",
+            "line": "Volume and mute"
+          },
+          {
+            "icon": "rectangle",
+            "name": "Taskbar",
+            "line": "Hiding"
+          },
+          {
+            "icon": "folder",
+            "name": "File Explorer",
+            "line": "File extensions"
+          },
+          {
+            "icon": "printer",
+            "name": "Printers",
+            "line": "The default printer"
+          },
+          {
+            "icon": "battery-charging",
+            "name": "Power",
+            "line": "Staying awake"
+          }
+        ]
+      },
+      "docsUrl": "https://support.microsoft.com/windows",
+      "category": "tasks",
+      "aliases": [
+        "pc settings",
+        "windows preferences"
+      ],
+      "tier": "listed"
     },
     {
       "slug": "wingstop",

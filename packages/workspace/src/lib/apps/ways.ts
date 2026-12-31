@@ -267,15 +267,16 @@ function tokenWay(
 ): AppWay {
   const keyName =
     reach.keyName ?? (reach.auth === "api_key" ? "API key" : "key");
+  const aKey = `${/^[aeiou]/i.test(keyName) ? "an" : "a"} ${keyName}`;
   return {
     id: "token",
-    label: `Use ${/^[aeiou]/i.test(keyName) ? "an" : "a"} ${keyName}`,
-    line: `Make a ${keyName} on ${entry.name}’s site and paste it here.`,
+    label: `Use ${aKey}`,
+    line: `Make ${aKey} on ${entry.name}’s site and paste it here.`,
     reach,
     steps: [
       {
         action: { open: keyPage },
-        text: reach.keySteps ?? `Make a ${keyName}.`,
+        text: reach.keySteps ?? `Make ${aKey}.`,
       },
       { action: { key: true }, text: `Paste the ${keyName}.` },
     ],

@@ -241,6 +241,7 @@ import {
   typedIntoFrame,
 } from "./page-edits";
 import { countGuestsWith, noteLoad, pageTabCount } from "../lib/load-note";
+import { isModifierKey } from "@/shared/page-key";
 import { pageKeyOfInput } from "./page-key";
 import {
   openPopupAgentOverlay,
@@ -350,6 +351,8 @@ export const SESSION_STORAGE_READ_MS = 10_000;
 // (`SLOT_MOVE_SETTLE_MS` in `page-keyboard.ts`), and its report of the park
 // arrives a moment before the keyboard leaves.
 const PARKED_KEYBOARD_SETTLE_MS = 1000;
+/** How often a window is told, at most, that the person types in its page. */
+const TYPED_TOLD_EVERY_MS = 100;
 // How long a spare the window took for a tab waits on that tab's open before
 // it is closed as one whose tab never came.
 const SPARE_TAKEN_WAIT_MS = 10_000;
@@ -1732,6 +1735,12 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("before-mouse-event", (_event, mouse) => {
       notePersonInput(mouse.type);
     });
+    const tellTyped = throttle(
+      { interval: TYPED_TOLD_EVERY_MS, trailing: true },
+      () => {
+        publisher.publish("browser.page-typed", { targetId });
+      },
+    );
     // A character typed while a frame below the main one has the keyboard.
     // Heard before the key is dispatched, since a frame in a process of its
     // own raises no `input-event` here.
@@ -1740,6 +1749,9 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       notePersonInput(input.type === "keyDown" ? "keyDown" : "keyUp");
+      if (input.type === "keyDown" && !isModifierKey(input.key)) {
+        tellTyped();
+      }
       const record = guests.get(guest.id);
       if (record && isTypedCharacter(input) && typedIntoFrame(guest)) {
         notePersonEdit(record, "frame");

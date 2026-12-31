@@ -32,6 +32,7 @@ import {
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { printPage } from "@/client/lib/print-page";
+import { pageTyped } from "@/client/lib/typing";
 import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { mainClient } from "@/client/rpc/main-client";
 import {
@@ -667,6 +668,29 @@ export function initBrowserPool(): () => void {
     }
   }
 
+  async function runPageTyping() {
+    while (true) {
+      if (signal.aborted) {
+        return;
+      }
+      try {
+        const subscription = await mainClient.browser.events.pageTyped.call(
+          undefined,
+          { signal },
+        );
+        for await (const _typed of subscription) {
+          pageTyped();
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        captureException(error);
+      }
+      await sleep(RECONNECT_DELAY_MS);
+    }
+  }
+
   async function runPageSteps() {
     while (true) {
       if (signal.aborted) {
@@ -743,6 +767,7 @@ export function initBrowserPool(): () => void {
   void run();
   void runFocusRestores();
   void runPagePresses();
+  void runPageTyping();
   window.addEventListener("blur", onHostBlur, { signal });
   document.addEventListener("visibilitychange", reportInView, { signal });
   reportInView();

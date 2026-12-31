@@ -14,6 +14,7 @@ import {
 } from "@/client/components/ui/context-menu";
 import { Slot } from "@radix-ui/react-slot";
 import { useEffect, useId, useState } from "react";
+import { pageTyped } from "@/client/lib/typing";
 import { settled } from "@/tests/render-count";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it, vi } from "vitest";
@@ -62,10 +63,10 @@ const CARD: SharedTooltipLook = {
 };
 
 /** A tab-like control whose card stands from its left edge. */
-function Card({ name }: { name: string }) {
+function Card({ delay = CARD.delay, name }: { delay?: number; name: string }) {
   const trigger = useSharedTooltipTrigger(useSharedTooltips(), useId(), {
     content: <div className="w-60 p-2">{name} card</div>,
-    look: CARD,
+    look: { ...CARD, delay },
   });
   return (
     <Slot {...trigger}>
@@ -155,6 +156,83 @@ describe("ToolbarTooltipProvider", () => {
     await userEvent.hover(page.getByRole("button", { name: "Back" }));
     await expect.element(tooltip).toMatchTextContent("Back");
     expect(slideOf(tooltip.element())).toBe("");
+  });
+
+  describe("while the person types", () => {
+    /** Cards due at once, so one that is coming back is up within the frames `settled` takes. */
+    async function renderCards() {
+      await renderInBrowser(
+        <ToolbarTooltipProvider>
+          <div className="flex">
+            <Card delay={0} name="One" />
+            <Card delay={0} name="Two" />
+          </div>
+        </ToolbarTooltipProvider>,
+      );
+      return {
+        one: page.getByRole("button", { name: "One" }),
+        tooltip: page.getByRole("tooltip"),
+        two: page.getByRole("button", { name: "Two" }),
+      };
+    }
+
+    it.each([
+      ["in the window", () => userEvent.keyboard("a")],
+      [
+        "in the window with no key, as dictation does",
+        () =>
+          Promise.resolve(
+            document.body.dispatchEvent(
+              new InputEvent("beforeinput", { bubbles: true, data: "a" }),
+            ),
+          ),
+      ],
+      [
+        "in a page, whose keys main reports",
+        () => {
+          pageTyped();
+          return Promise.resolve();
+        },
+      ],
+    ])(
+      "goes %s, and stays away until the pointer comes to a control again",
+      async (_where, type) => {
+        const { one, tooltip, two } = await renderCards();
+        await userEvent.hover(one, { position: { x: 4, y: 4 } });
+        await expect.element(tooltip).toMatchTextContent("One card");
+
+        await type();
+        await expect.element(tooltip).not.toBeInTheDocument();
+        // A pointer jogged where it rests.
+        await userEvent.hover(one, { position: { x: 12, y: 12 } });
+        await settled();
+        expect(tooltip.query()).toBeNull();
+
+        await userEvent.hover(two);
+        await expect.element(tooltip).toMatchTextContent("Two card");
+        await userEvent.hover(one);
+        await expect.element(tooltip).toMatchTextContent("One card");
+      },
+    );
+
+    it("stays through modifiers held alone, as for a screenshot", async () => {
+      const { one, tooltip } = await renderCards();
+      await userEvent.hover(one);
+      await expect.element(tooltip).toMatchTextContent("One card");
+      await userEvent.keyboard("{Meta>}{Shift>}");
+      await settled();
+      expect(tooltip.query()).not.toBeNull();
+      await userEvent.keyboard("{/Shift}{/Meta}");
+    });
+
+    it("leaves up one the keyboard brought up", async () => {
+      const { tooltip } = await renderCards();
+      await userEvent.tab();
+      await expect.element(tooltip).toMatchTextContent("One card");
+      await userEvent.keyboard("a");
+      await settled();
+      expect(tooltip.query()).not.toBeNull();
+    });
   });
 
   describe("beside a list's rows", () => {

@@ -52,6 +52,7 @@ vi.mock("@/client/rpc/client", async () => {
       browser: {
         events: {
           pagePressed: quiet,
+          pageTyped: quiet,
           popupChanged: {
             call: () =>
               Promise.resolve(

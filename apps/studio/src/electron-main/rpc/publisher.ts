@@ -103,6 +103,11 @@ interface PublisherEvents {
   // The person pressed the pointer in a guest, which the host document
   // never sees, so the renderer can give the side showing it the keyboard.
   "browser.page-pressed": { targetId: BrowserTargetId };
+  // The person is typing in a guest, which the host document never sees, so
+  // what the pointer left up can go. Never says which key. Its own event, not
+  // a `window.command`: a window too busy to read these would lose commands
+  // queued behind them.
+  "browser.page-typed": { targetId: BrowserTargetId };
   // Where the pointer is in a page, in the page's own pixels, while it is on
   // a link: the window keeps the bubble showing the link's address clear of it.
   "browser.link-pointer": { targetId: BrowserTargetId; x: number; y: number };

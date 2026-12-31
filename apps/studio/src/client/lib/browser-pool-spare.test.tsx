@@ -55,6 +55,7 @@ vi.mock("@/client/rpc/client", async () => {
       browser: {
         events: {
           pagePressed: stream,
+          pageTyped: stream,
           restoreHostFocus: stream,
           setGuestSurface: stream,
         },

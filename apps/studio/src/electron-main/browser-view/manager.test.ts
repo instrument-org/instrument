@@ -44,6 +44,7 @@ import {
 } from "./page-sessions";
 import { SPARE_DELAY_MS } from "./spare-guests";
 import { TAB_SESSION_STORAGE_FILE } from "./tab-session-storage";
+import { sendingAgentKeys } from "./agent-input";
 import { lastAgentWork } from "./agent-work";
 import {
   agentDownloadsFolderNamed,
@@ -1914,6 +1915,49 @@ describe("getBrowserViewManager", () => {
       expect(reachesPage("k", { isChord: true })).toBe(true);
       expect(reachesPage("k", { isChord: true })).toBe(true);
       expect(reachesPage("a")).toBe(false);
+    });
+
+    it("tells a page's window that the person types there, never what, and nothing of an agent's keys", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const host = Object.assign(hostWith(1281), { isDestroyed: () => false });
+      vi.spyOn(BrowserWindow, "fromWebContents").mockReturnValue({
+        isDestroyed: () => false,
+        isFocused: () => true,
+        webContents: host,
+      } as unknown as BrowserWindow);
+      onTestFinished(() => {
+        vi.mocked(BrowserWindow.fromWebContents).mockRestore();
+      });
+      const targetId = browserTargetOf(StoreId.newTabId());
+      const manager = getBrowserViewManager();
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1281 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12_810);
+      Object.assign(guest, { getOSProcessId: () => 1 });
+      manager.setGuestShown(targetId, true);
+      const publish = vi.mocked(publisher.publish);
+      const told = (key: string) => {
+        publish.mockClear();
+        guest.emit(
+          "before-input-event",
+          { preventDefault: vi.fn() },
+          { key, modifiers: [], type: "keyDown" },
+        );
+        vi.advanceTimersByTime(1000);
+        return publish.mock.calls.filter(
+          ([event]) => event === "browser.page-typed",
+        );
+      };
+
+      expect(told("s")).toEqual([["browser.page-typed", { targetId }]]);
+      expect(told("Meta")).toEqual([]);
+      sendingAgentKeys(guest as unknown as WebContents, () => {
+        expect(told("s")).toEqual([]);
+      });
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

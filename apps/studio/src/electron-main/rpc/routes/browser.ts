@@ -183,6 +183,15 @@ const events = {
       }
     }
   }),
+  pageTyped: base.handler(async function* ({ context, signal }) {
+    for await (const event of publisher.subscribe("browser.page-typed", {
+      signal,
+    })) {
+      if (isForHost(context.webContentsId, event.targetId)) {
+        yield event;
+      }
+    }
+  }),
   linkPointer: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.link-pointer", {
       signal,

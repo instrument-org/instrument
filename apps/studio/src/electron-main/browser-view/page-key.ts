@@ -1,9 +1,7 @@
-import { type PageKey } from "@/shared/page-key";
+import { isModifierKey, type PageKey } from "@/shared/page-key";
 import { type Input } from "electron";
 
 // AltGr arrives as Control and then AltGraph, with Ctrl and Alt both held.
-const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "Control", "Meta", "Shift"]);
-
 /** The modifiers whose hold puts numbers up (`useHeldChordHints`): ⌘ and ⌃ on a Mac, Ctrl and Alt elsewhere. */
 function holdKeys(isMac: boolean): readonly string[] {
   return isMac ? ["Meta", "Control"] : ["Control", "Alt"];
@@ -31,7 +29,7 @@ export function pageKeyOfInput(
     : input.control || input.alt;
   if (holdKeys(isMac).includes(input.key)) {
     // A hold key itself, pressed or let go.
-  } else if (MODIFIER_KEYS.has(input.key)) {
+  } else if (isModifierKey(input.key)) {
     if (!anyHoldHeld) {
       return undefined;
     }

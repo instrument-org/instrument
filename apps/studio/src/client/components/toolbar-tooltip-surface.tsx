@@ -1,6 +1,7 @@
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { showsFocusRing } from "@/client/lib/focus-ring";
+import { onTyped } from "@/client/lib/typing";
 import { cn } from "@/client/lib/utils";
 import {
   createContext,
@@ -48,6 +49,8 @@ export interface SharedTip {
 }
 
 interface Shown extends SharedTip {
+  /** What brought it up. */
+  at: "focus" | "pointer";
   /** Whether it moves from where the tooltip before it stood. */
   glides: boolean;
   id: string;
@@ -55,6 +58,8 @@ interface Shown extends SharedTip {
 }
 
 interface SharedTooltips {
+  /** The pointer comes to a control, which ends the quiet typing began. */
+  enter: () => void;
   /** The pointer moves over ground with no tooltip of its own: one just gone keeps the next quick. */
   pass: () => void;
   /** The control at `id` is pressed: its tooltip goes and stays gone until the pointer leaves. */
@@ -68,6 +73,8 @@ interface SharedTooltips {
   ) => void;
   /** The pointer or the focus leaves the control at `id`, or it goes away. */
   release: (id: string, how: "gone" | "left") => void;
+  /** The person types: a tooltip the pointer brought up goes, and none comes back until the pointer comes to a control. */
+  typed: () => void;
   /** What the control at `id` shows, again, for when it changed while its tooltip is up. */
   retell: (id: string, tip: SharedTip) => void;
 }
@@ -93,6 +100,9 @@ export function useSharedTooltips() {
  * elsewhere: the toolbar sits over the browser's page, whose guest sends the
  * document no moves, so a tooltip waiting for one would stay up over the page.
  * The timer is also what keeps it up across the gap between two controls.
+ *
+ * Typing puts it away, in the window or in a page: a pointer left resting on
+ * a row is not asking about it, and the card would stand over the work.
  */
 export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -102,6 +112,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   const closeTimer = useRef<number | undefined>(undefined);
   const hiddenAt = useRef(0);
   const pressedId = useRef<string | null>(null);
+  const isQuiet = useRef(false);
 
   const clearTimers = () => {
     window.clearTimeout(openTimer.current);
@@ -112,11 +123,17 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
     shownRef.current = next;
     setShown(next);
   };
-  const show = (id: string, trigger: HTMLElement, tip: SharedTip) => {
+  const show = (
+    id: string,
+    trigger: HTMLElement,
+    tip: SharedTip,
+    at: Shown["at"],
+  ) => {
     clearTimers();
     const before = shownRef.current;
     put({
       ...tip,
+      at,
       glides:
         before !== null &&
         before.look.kind === tip.look.kind &&
@@ -137,6 +154,9 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   };
 
   const [tooltips] = useState<SharedTooltips>(() => ({
+    enter: () => {
+      isQuiet.current = false;
+    },
     pass: () => {
       if (
         shownRef.current === null &&
@@ -152,7 +172,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
       }
     },
     reach: (id, trigger, tip, at) => {
-      if (pressedId.current === id) {
+      if (pressedId.current === id || (at === "pointer" && isQuiet.current)) {
         return;
       }
       if (shownRef.current?.id === id) {
@@ -167,7 +187,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
         shownRef.current !== null ||
         Date.now() - hiddenAt.current < WARM_MS;
       if (isWarm) {
-        show(id, trigger, tip);
+        show(id, trigger, tip, at);
         return;
       }
       if (pendingId.current === id) {
@@ -176,7 +196,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(openTimer.current);
       pendingId.current = id;
       openTimer.current = window.setTimeout(() => {
-        show(id, trigger, tip);
+        show(id, trigger, tip, at);
       }, tip.look.delay);
     },
     release: (id, how) => {
@@ -203,6 +223,15 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
         put({ ...now, ...tip });
       }
     },
+    typed: () => {
+      isQuiet.current = true;
+      if (shownRef.current?.at === "focus") {
+        return;
+      }
+      hide();
+      // The next one waits its whole delay again.
+      hiddenAt.current = 0;
+    },
   }));
 
   useEffect(() => {
@@ -223,6 +252,7 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => clearTimers, []);
+  useEffect(() => onTyped(tooltips.typed), [tooltips]);
 
   return (
     <SharedTooltipsContext value={tooltips}>
@@ -326,6 +356,7 @@ export function useSharedTooltipTrigger(
     onPointerDown: () => {
       tooltips.press(id);
     },
+    onPointerEnter: tooltips.enter,
     onPointerLeave: () => {
       tooltips.release(id, "left");
     },

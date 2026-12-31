@@ -70,6 +70,7 @@ export function useClosedGroupPicture(
       trigger.onPointerDown?.();
     },
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      tooltips?.enter();
       if (event.pointerType !== "touch" && event.buttons === 0) {
         void read(event.currentTarget, "pointer");
       }

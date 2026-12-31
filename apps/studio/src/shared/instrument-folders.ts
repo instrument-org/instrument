@@ -81,7 +81,7 @@ const KEY_FOLDER_WORDS = {
 function instrumentFolderReason(folder: InstrumentFolder): string | undefined {
   switch (folder.kind) {
     case "around": {
-      return "Your Instrument workspace is in this folder, so you can’t rename or delete it.";
+      return "Your Instrument folder is in this folder, so you can’t rename or delete it.";
     }
     case "key": {
       const words = KEY_FOLDER_WORDS[folder.name];
@@ -93,7 +93,7 @@ function instrumentFolderReason(folder: InstrumentFolder): string | undefined {
       return "Instrument saves its own data in this folder, so you can’t rename or delete it.";
     }
     case "workspace": {
-      return "This is your Instrument workspace, so you can’t rename or delete it.";
+      return "This is your Instrument folder, so you can’t rename or delete it.";
     }
   }
 }

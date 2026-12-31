@@ -497,7 +497,7 @@ describe("Settings > Account", () => {
       status: onBasic({ cancelAtPeriodEnd: true }),
     },
     {
-      expected: ["Update card", "AI is paused until it does"],
+      expected: ["Update card", "AI is paused until you update your card"],
       name: "payment failed",
       status: paymentFailed(),
     },
@@ -691,7 +691,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
-      await screen.findByText(/Update your card to keep your plan/),
+      await screen.findByRole("button", { name: "Update card" }),
     ).toBeDefined();
     // The platform changes a plan only once it's paid up.
     expect(screen.queryByRole("button", { name: "Manage plan" })).toBeNull();
@@ -1391,7 +1391,7 @@ describe("the chat's billing notice", () => {
     );
 
     expect(
-      await screen.findByText(/^ChatGPT stopped this chat at your usage limit/),
+      await screen.findByText(/^You reached your ChatGPT usage limit/),
     ).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Manage usage" })).toBeNull();

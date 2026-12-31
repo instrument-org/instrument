@@ -46,14 +46,14 @@ export function describeMessageError(
   // message is what both shapes of it keep.
   if (error.message === STREAM_ENDED_EARLY_MESSAGE) {
     return {
-      detail: "The model stopped partway through its reply. Try again.",
+      detail: "Try again.",
       summary: "Reply was cut off",
     };
   }
 
   if (error.message === EMPTY_RESPONSE_MESSAGE) {
     return {
-      detail: "The model’s reply was empty. Try again.",
+      detail: "Try again.",
       summary: "Empty reply",
     };
   }
@@ -78,8 +78,7 @@ export function describeMessageError(
     }
     case "rate-limit": {
       return {
-        detail:
-          "The model is busy right now. Trying again in a moment usually clears it.",
+        detail: "Try again in a moment.",
         summary: "Model is busy",
       };
     }
@@ -99,15 +98,13 @@ export function describeMessageError(
     }
     case "content-policy": {
       return {
-        detail:
-          "The model’s provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
+        detail: "Try rewording your message or switching to another model.",
         summary: "Blocked by the provider’s content rules",
       };
     }
     case "unsendable-content": {
       return {
-        detail:
-          "The model wouldn’t accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
+        detail: "It may be an attached file. Try starting a new chat.",
         summary: "Content the model refused",
       };
     }

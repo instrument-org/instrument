@@ -1094,7 +1094,7 @@ describe("a service reached by a server on this computer, not yet connected", ()
     render(stopwatch);
 
     expect(
-      await screen.findByText("Instrument can then work in Stopwatch for you."),
+      await screen.findByText("Use Stopwatch in your chats."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
@@ -1108,7 +1108,7 @@ describe("a service reached by a server on this computer, not yet connected", ()
 describe("a Mac app waiting on macOS", () => {
   it.each([
     [["apple-messages"], "Your Mac will ask you to confirm the folder."],
-    [[], "Instrument can then work in Messages for you."],
+    [[], "Use Messages in your chats."],
   ])(
     "says before it is set up whether its folder is to choose: %j",
     async (foldersToChoose, line) => {
@@ -1217,7 +1217,7 @@ describe("a Mac app waiting on macOS", () => {
       "needs-approval",
       false,
       "Connect Messages",
-      "Instrument can then work in Messages for you.",
+      "Use Messages in your chats.",
     ],
     ["failed", false, "Messages didn’t connect", "Try connecting it again."],
   ] as const)(

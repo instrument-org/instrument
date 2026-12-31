@@ -216,17 +216,17 @@ describe("a ChatGPT limit with no reset time", () => {
     {
       age: "stale",
       hours: 5,
-      title: "ChatGPT stopped this chat at your usage limit earlier today.",
+      title: "You reached your ChatGPT usage limit earlier today.",
     },
     {
       age: "stale",
       hours: 24,
-      title: "ChatGPT stopped this chat at your usage limit yesterday.",
+      title: "You reached your ChatGPT usage limit yesterday.",
     },
     {
       age: "stale",
       hours: 72,
-      title: "ChatGPT stopped this chat at your usage limit on October 8.",
+      title: "You reached your ChatGPT usage limit on October 8.",
     },
     { age: "expired", hours: 168, title: undefined },
   ])("is $age $hours hours on", ({ age, hours, title }) => {

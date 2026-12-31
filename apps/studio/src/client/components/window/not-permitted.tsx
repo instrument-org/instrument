@@ -69,10 +69,10 @@ export function NotPermitted({
           <FileSystemFolderGlyph className="h-10 w-auto opacity-60" />
           <div>
             <p className="text-sm font-medium">
-              {`macOS hasn’t let Instrument look inside “${name}”`}
+              {`Instrument can’t open “${name}”`}
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              It belongs to another app, so you can open it there instead.
+              You can open it in its own app.
             </p>
           </div>
           <Button
@@ -94,13 +94,13 @@ export function NotPermitted({
         <div>
           <p className="text-sm font-medium">
             {isSystem
-              ? `macOS hasn’t let Instrument read “${name}”`
+              ? `Instrument doesn’t have permission to open “${name}”`
               : `You don’t have permission to open “${name}”`}
           </p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {isSystem
               ? // oxlint-disable-next-line studio/no-os-words -- a system refusal is macOS privacy, so only a Mac shows it
-                "Open the folder in the system’s own panel to read it now, or allow it under Files and Folders in System Settings."
+                "Choose the folder to open it, or allow access under Files and Folders in System Settings."
               : "Ask its owner for access."}
           </p>
         </div>

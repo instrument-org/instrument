@@ -17,12 +17,12 @@ describe("quitPrompt", () => {
       [
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what it’s working on.",
+          "detail": "",
           "message": "Stop 1 chat and quit?",
         },
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what they’re working on.",
+          "detail": "",
           "message": "Stop 2 chats and quit?",
         },
       ]
@@ -53,9 +53,7 @@ describe("quitPrompt", () => {
         ],
       })?.detail,
     ).toMatchInlineSnapshot(`
-      "Quitting stops what it’s working on.
-
-      Quitting also stops these commands, which are still running:
+      "Quitting stops these commands, which are still running:
       Serving the comparison page
       Checking Intercom's pricing every hour"
     `);
@@ -115,9 +113,7 @@ describe("quitPrompt", () => {
         },
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what it’s working on.
-
-      1 scheduled chat won’t run until you open Instrument again.",
+          "detail": "1 scheduled chat won’t run until you open Instrument again.",
           "message": "Stop 1 chat and quit?",
         },
         {
@@ -161,9 +157,7 @@ describe("quitPrompt", () => {
         jobNames: ["Serving the comparison page"],
       })?.detail,
     ).toMatchInlineSnapshot(`
-      "Quitting stops what it’s working on.
-
-      Quitting also stops this command, which is still running:
+      "Quitting stops this command, which is still running:
       Serving the comparison page
 
       Quitting also cancels these downloads:

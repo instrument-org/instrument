@@ -1388,7 +1388,7 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
           ? "merged the agent edit around your unsaved edits"
           : "merged the agent edit";
     if (conflicts > 0) {
-      result = `the agent edited ${conflicts === 1 ? "a block" : `${conflicts} blocks`} you are also editing, so your version was kept`;
+      result = `Instrument also changed ${conflicts === 1 ? "a block" : `${conflicts} blocks`} you were editing.`;
     }
     return { conflicts, flashes, next, result };
   }

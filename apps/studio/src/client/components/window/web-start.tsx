@@ -93,12 +93,9 @@ export function WebStart({
           <BrowserImportRow />
         </div>
         {!showsNoBookmarks && frequent.length === 0 && recent.length === 0 && (
-          <div className="flex flex-col items-center gap-1 pt-10 text-center">
-            <p className="text-sm font-medium">No websites yet</p>
-            <p className="text-[13px] text-muted-foreground">
-              Websites you visit show up here.
-            </p>
-          </div>
+          <p className="pt-10 text-center text-sm font-medium">
+            No websites yet
+          </p>
         )}
         {frequent.length > 0 && (
           <PageSection title="Frequently visited">

@@ -156,6 +156,7 @@ export function ProviderConfigListItem({
         )}
       </SettingsRow>
       <ConfirmRemoveProvider
+        hasKey={config.maskedApiKey !== ""}
         id={config.id}
         label={label}
         onOpenChange={setConfirmingRemove}
@@ -168,6 +169,7 @@ export function ProviderConfigListItem({
 
 /** Asks before removing a saved key, since removing forgets it. */
 export function ConfirmRemoveProvider({
+  hasKey,
   id,
   label,
   onOpenChange,
@@ -175,6 +177,8 @@ export function ConfirmRemoveProvider({
   open,
   type,
 }: {
+  /** Whether a key is saved for it, which a local model has none of. */
+  hasKey: boolean;
   id: ClientAIProviderConfig["id"];
   label: string;
   onOpenChange: (open: boolean) => void;
@@ -192,11 +196,10 @@ export function ConfirmRemoveProvider({
         <AlertDialogHeader lead={<ProviderLead type={type} />}>
           <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
           <AlertDialogDescription>
-            The saved key will be deleted, and chats on its models will need a
-            different model.{" "}
+            {hasKey && "The saved key will be deleted. "}
+            Chats using its models will need a different model.
             {stopping.chats.length > 0 &&
-              `${stoppingChatsClause(stopping.chats.length)} until you choose one. `}
-            You’ll need the key to add {label} again.
+              ` ${stoppingChatsClause(stopping.chats.length)} until you choose one.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <StoppingChats stopping={stopping} />

@@ -418,7 +418,7 @@ describe("PermissionAsksFoot", () => {
         },
         "folder",
         "open",
-        "You answered from Alex's iPhone. Studio Mac needs to be on for it to take effect.",
+        "You answered on Alex's iPhone. Waiting for Studio Mac to come online.",
       ],
       [
         "a yes that macOS there is still asking about",
@@ -432,7 +432,7 @@ describe("PermissionAsksFoot", () => {
         },
         "folder",
         "macos-asking",
-        "You answered from Alex's iPhone, and Studio Mac needs you to finish it there.",
+        "You answered on Alex's iPhone. Finish on Studio Mac.",
       ],
     ] as const)(
       "points at that computer for %s, with only a way to let it go here",

@@ -16,7 +16,7 @@ const REFUSAL_LINES = {
   disk: "Your disk is full.",
   model: "Its model isn’t available.",
   payment: "Your payment didn’t go through.",
-  plan: `${APP_NAME} needs a plan.`,
+  plan: `You need an ${APP_NAME} plan.`,
   usage: "Usage limit reached.",
 } as const satisfies Record<
   Exclude<NonNullable<UnfinishedRun["refusal"]>, "sign-in">,

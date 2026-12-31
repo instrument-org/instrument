@@ -1134,8 +1134,8 @@ function OfferedElsewhere({
   return (
     <div className="mx-6 mb-4 flex shrink-0 flex-col gap-2.5 rounded-xl bg-muted px-4 py-3">
       <p className="text-sm">
-        You already started feedback about another chat. You can finish it
-        first, or start new feedback about this one.
+        You have unsent feedback about another chat. Starting new feedback will
+        discard it.
       </p>
       <div className="flex gap-2">
         <Button onClick={onKeep} size="sm" variant="outline">

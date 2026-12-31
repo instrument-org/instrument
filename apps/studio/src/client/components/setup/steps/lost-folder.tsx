@@ -183,13 +183,10 @@ export function LostFolderPage({
       <SetupPage
         align="center"
         hero={<PackedFolder />}
-        subtitle={`To save space, your ${computerKind} moved your Instrument folder off this computer. It’s safe ${keptIn}, and ${APP_NAME} is downloading it now.`}
-        title="Finding your Instrument folder"
+        subtitle={`Your ${computerKind} moved it ${iCloud ? "to iCloud" : "online"} to save space.`}
+        title="Downloading your Instrument folder"
       >
-        <div className="mt-10 flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner className="size-4" />
-          Downloading
-        </div>
+        <Spinner className="mt-10 size-4 text-muted-foreground" />
       </SetupPage>
     );
   }
@@ -321,7 +318,7 @@ export function LostFolderPage({
       <SetupPage
         footer={tryAgain}
         hero={<PackedFolder />}
-        subtitle={`Your ${computerKind} prevented access. Turn it back on to continue.`}
+        subtitle="Allow access to continue."
         title={
           iCloud
             ? `${APP_NAME} needs permission to access your Instrument folder in iCloud`
@@ -376,7 +373,7 @@ export function LostFolderPage({
       }
       title={
         reason === "cloud"
-          ? "Finding your Instrument folder"
+          ? "Couldn’t download your Instrument folder"
           : `Couldn’t read your ${APP_NAME} folder`
       }
     >
@@ -386,7 +383,7 @@ export function LostFolderPage({
             <FolderNote
               // copy: neil
               line={`Check that you’re online and that your ${computerKind} has free space.`}
-              title={`${APP_NAME} couldn’t download the folder`}
+              title="Before you try again"
             />
           )}
           {reason !== "cloud" && stillFailing && (

@@ -111,7 +111,7 @@ export function bundledAppLine(
   asksMacos: boolean,
 ): string | undefined {
   return name === "Windows Settings"
-    ? `Instrument can then change settings on ${osConventions().thisComputer} for you.`
+    ? `Change settings on ${osConventions().thisComputer} from your chats.`
     : asksMacos
       ? macAppAccessLine(macosNameOf(name))
       : undefined;
@@ -439,7 +439,7 @@ export function ConnectControls({
             size={size}
             {...unlit}
           >
-            Done signing in
+            Done
           </Button>
         ) : null}
         {site.isWaiting && site.isOnScreen ? null : (

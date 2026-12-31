@@ -32,7 +32,7 @@ function TaskRoute() {
   if (!sessionId.success || chat === undefined) {
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        No task at that address.
+        Couldn’t find that task
       </p>
     );
   }

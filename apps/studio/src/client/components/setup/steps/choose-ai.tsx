@@ -594,9 +594,11 @@ function WaitingPage({
         </BrandTile>
       }
       subtitle={
-        <StateArrival as="span" className="block" ring={false} state={stage}>
-          {copy.subtitle}
-        </StateArrival>
+        copy.subtitle && (
+          <StateArrival as="span" className="block" ring={false} state={stage}>
+            {copy.subtitle}
+          </StateArrival>
+        )
       }
       title={
         <StateArrival as="span" className="block" ring={false} state={stage}>

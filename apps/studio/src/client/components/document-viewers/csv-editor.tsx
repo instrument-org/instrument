@@ -849,7 +849,7 @@ function readOnlyReason(doc: CsvDocument) {
     doc.rowRecords.length > MAX_EDITABLE_ROWS ||
     doc.text.length > MAX_EDITABLE_LENGTH
   ) {
-    return `read-only above ${MAX_EDITABLE_ROWS.toLocaleString(displayLocale)} rows`;
+    return "too large to edit";
   }
   return null;
 }
@@ -873,8 +873,8 @@ function reportNotes(notes: ReplayNotes, hostPath: string) {
       ...about,
       description:
         notes.keptYours === 1
-          ? "Instrument also changed a cell you edited, and your version was kept."
-          : `Instrument also changed ${notes.keptYours} cells you edited, and your versions were kept.`,
+          ? "Instrument also changed a cell you edited."
+          : `Instrument also changed ${notes.keptYours} cells you edited.`,
     });
   }
   if (notes.byPosition > 0) {

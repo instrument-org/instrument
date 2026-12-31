@@ -289,9 +289,9 @@ export async function createEditorSession(options: EditorSessionOptions) {
     if (fmLocal === before.fm || fmLocal === next.fm) {
       fmLocal = null;
     } else if (fmLocal !== null && fmChanged) {
+      const line = "Instrument also changed properties you were editing.";
+      result = keptYours ? `${result} ${line}` : line;
       keptYours = true;
-      result +=
-        "; the agent also changed the properties you are editing, so yours were kept";
     }
     disk = next;
     if (fmChanged && fmLocal === null) {

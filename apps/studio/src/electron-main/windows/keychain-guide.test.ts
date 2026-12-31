@@ -49,7 +49,7 @@ describe("guideKeychainPrompt", () => {
       "Let Instrument use your saved sign-ins",
       "read",
       "check",
-      "Instrument will ask again next time",
+      "Your Mac will ask again next time",
       "relaunch",
     ]);
   });

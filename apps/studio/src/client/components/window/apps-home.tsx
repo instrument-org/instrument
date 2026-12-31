@@ -1342,10 +1342,6 @@ function ReadyEmpty() {
     <div className="flex flex-col items-center px-6 pt-20 pb-10 text-center">
       <CheckCircleIcon className="size-9 text-muted-foreground/70" />
       <p className="mt-3 text-[15px] font-medium">You’re all set</p>
-      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
-        Apps on your {osConventions().computerKind} and sites you visit in{" "}
-        {APP_NAME} will show up here when they’re ready to set up.
-      </p>
     </div>
   );
 }

@@ -158,7 +158,6 @@ export function ProjectDialog(
         rather than showing the last project's name. */}
       <ProjectForm
         action="Save"
-        description="Changes apply to every chat filed under this project."
         editing={{ onDelete, onInstructions, project }}
         failure="Couldn’t change the project"
         initial={{
@@ -582,7 +581,7 @@ function ProjectForm({
   title,
 }: {
   action: string;
-  description: string;
+  description?: string;
   /** The project being changed, with what its sheet offers besides its fields. */
   editing?: {
     onDelete: () => void;
@@ -685,7 +684,9 @@ function ProjectForm({
       }}
     >
       <DialogTitle>{title}</DialogTitle>
-      <DialogDescription className="sr-only">{description}</DialogDescription>
+      {description && (
+        <DialogDescription className="sr-only">{description}</DialogDescription>
+      )}
       <DialogBody className="flex flex-col gap-6 short:gap-4">
         <div className="flex items-start gap-3">
           <ProjectMarkPicker

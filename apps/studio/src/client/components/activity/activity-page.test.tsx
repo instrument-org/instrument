@@ -251,12 +251,9 @@ describe("ActivityPage", () => {
     expect(screen.queryByText(/selected$/)).toBeNull();
   });
 
-  it("says what each filter would have, where it has nothing yet", async () => {
+  it("says which filter has nothing yet", async () => {
     page({ show: "ai" });
     expect(await screen.findByText("No AI usage yet")).toBeTruthy();
-    expect(
-      screen.getByText("When a chat uses AI, the model it used shows up here."),
-    ).toBeTruthy();
   });
 
   it("keeps the details up through a double click, which opens the row", async () => {

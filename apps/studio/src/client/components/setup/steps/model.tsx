@@ -192,11 +192,12 @@ export function useMainModelChoice(
   const connections = connectionsOf(models);
   const [only] = connections;
   const subtitle =
-    current && !startsOnNew
-      ? `Pick another to switch. ${LATER}`
-      : connections.length === 1 && only && !only.isOurs
-        ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
-        : LATER;
+    !(current && !startsOnNew) &&
+    connections.length === 1 &&
+    only &&
+    !only.isOurs
+      ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
+      : LATER;
   const switchingTo =
     current && chosen !== current.uri
       ? models.find((candidate) => candidate.uri === chosen)

@@ -56,14 +56,14 @@ Edit Source, in the tab’s ⋯ menu, edits the text under the view of: CSV data
 
 An editor opens read only, with a note saying why, when:
 
-- Excel spreadsheet in .xls .xlsb .xlt .xltx: “Workbooks in this format open read only.”
-- Excel spreadsheet in .xlsm .xltm: “Workbooks with macros open read only.”
-- Excel spreadsheet over 8 MB: “Workbooks this large open read only.”
+- Excel spreadsheet in .xls .xlsb .xlt .xltx: “Workbooks in this format can’t be edited.”
+- Excel spreadsheet in .xlsm .xltm: “Workbooks with macros can’t be edited.”
+- Excel spreadsheet over 8 MB: “This workbook is too large to edit.”
 - CSV data over 100,000 rows or 16 MB of text.
-- Code, Text file or HTML over 5 MB of text: “This file is too large to edit here, so it opens read only.”
-- Code, Text file or HTML with a line over 500,000 characters: “This file has very long lines, so it opens read only.”
-- Code, Text file or HTML with bytes that aren’t text: “This file has bytes that are not text, so it opens read only.”
-- Markdown, Code, Text file, HTML or CSV data in a text encoding Instrument can only read: “Instrument can’t save files in this text format, so this one opens read only.”
+- Code, Text file or HTML over 5 MB of text: “This file is too large to edit.”
+- Code, Text file or HTML with a line over 500,000 characters: “This file’s lines are too long to edit.”
+- Code, Text file or HTML with bytes that aren’t text: “This file has data that isn’t text, so it can’t be edited.”
+- Markdown, Code, Text file, HTML or CSV data in a text encoding Instrument can only read: “Instrument can’t save files in this text format.”
 
 ## Open With
 

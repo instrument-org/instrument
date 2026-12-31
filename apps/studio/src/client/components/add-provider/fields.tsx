@@ -35,14 +35,7 @@ export function AddProviderFields({
   const asksName = isServer || page.isAddedAlready;
 
   const nameField = (
-    <Field
-      description={
-        page.isAddedAlready && !isServer
-          ? `Name this one so you can tell your ${name} accounts apart.`
-          : undefined
-      }
-      label="Name"
-    >
+    <Field label="Name">
       {(id) => (
         <Input
           // The one field to fill in first, on the page opened to fill it.

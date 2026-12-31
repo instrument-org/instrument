@@ -147,30 +147,15 @@ const LIVE_MS = 5000;
 const LIVE_LIMIT = 200;
 
 /** What each filter says with nothing in it yet. */
-const EMPTY: Record<"all" | Show, { line: string; title: string }> = {
-  ai: {
-    line: "When a chat uses AI, the model it used shows up here.",
-    title: "No AI usage yet",
-  },
-  all: {
-    line: `What you do in ${APP_NAME} shows up here.`,
-    title: "No history yet",
-  },
-  changes: {
-    line: "Files you edit or move and settings you change show up here.",
-    title: "No changes yet",
-  },
-  chats: { line: "Chats you open show up here.", title: "No chats yet" },
-  closed: {
-    line: "Tab groups you close show up here.",
-    title: "No closed tab groups",
-  },
-  computers: {
-    line: "Tab groups open on your other computers show up here.",
-    title: "No other computers",
-  },
-  files: { line: "Files you open show up here.", title: "No files yet" },
-  pages: { line: "Websites you visit show up here.", title: "No websites yet" },
+const EMPTY: Record<"all" | Show, string> = {
+  ai: "No AI usage yet",
+  all: "No history yet",
+  changes: "No changes yet",
+  chats: "No chats yet",
+  closed: "No closed tab groups",
+  computers: "No tab groups on other computers",
+  files: "No files yet",
+  pages: "No websites yet",
 };
 
 const timeFormat = new Intl.DateTimeFormat(displayLocale, {
@@ -776,7 +761,6 @@ function Empty({
   q: string;
   show: Show | undefined;
 }) {
-  const { line, title } = EMPTY[show ?? "all"];
   return (
     <div
       className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center"
@@ -785,10 +769,7 @@ function Empty({
       {q && onClear ? (
         <NoSearchResults onClear={onClear} words={q} />
       ) : (
-        <>
-          <p className="text-sm font-medium">{title}</p>
-          <p className="text-[13px] text-muted-foreground">{line}</p>
-        </>
+        <p className="text-sm font-medium">{EMPTY[show ?? "all"]}</p>
       )}
     </div>
   );

@@ -325,7 +325,7 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
             </Button>
           </div>
         }
-        line={`The steps are beside the ${appName} window.`}
+        line={`Follow the steps next to the ${appName} window.`}
         title={`Finish in ${appName}`}
       />
     );

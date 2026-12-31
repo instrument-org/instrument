@@ -194,8 +194,8 @@ const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", ema
     settingsHead("AI providers") +
     settingsCard([
       settingsRow({ title: "Default model", line: "New chats start with this model.", end: picker(model, modelMark) }),
-      settingsRow({ title: "Image model", line: "Chats make images with this model.", end: picker(image, image === "None" ? "" : modelMark) }),
-      ...(video ? [settingsRow({ title: "Video model", line: "Chats make videos with this model.", end: picker(video, modelMark) })] : []),
+      settingsRow({ title: "Image model", end: picker(image, image === "None" ? "" : modelMark) }),
+      ...(video ? [settingsRow({ title: "Video model", end: picker(video, modelMark) })] : []),
     ]) +
     settingsSection(
       "Subscriptions",
@@ -203,9 +203,9 @@ const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", ema
         signedIn
           ? settingsRow({ icon: logo(brand("instrumentline", "size-5.5")), title: `Instrument${badge(plan, { tone: "brand" })}`, line: email, end: button("Account", { size: "sm" }) })
           : settingsRow({ icon: logo(brand("instrumentline", "size-5.5")), title: "Instrument", line: "Sign in with Google for 7 days free. No card needed.", end: button("Start free trial", { tone: "brand", size: "sm" }) }),
-        plan_(brand("openai", "size-5"), "ChatGPT", "Pay for ChatGPT Plus or Pro? Use it here.", button("Manage usage", { size: "sm" })),
-        plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Pay for a Claude subscription? Use it here.", button("Usage", { size: "sm", icon: "caret-right" })),
-        plan_(brand("grok", "size-5"), "Grok", "Use your own paid Grok or X subscription here."),
+        plan_(brand("openai", "size-5"), "ChatGPT", "Use your own paid ChatGPT subscription.", button("Manage usage", { size: "sm" })),
+        plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Use your own paid Claude subscription.", button("Usage", { size: "sm", icon: "caret-right" })),
+        plan_(brand("grok", "size-5"), "Grok", "Use your own paid Grok or X subscription."),
       ]),
       { line: "Use Instrument’s AI or bring your own paid AI subscription." },
     ) +
@@ -243,7 +243,7 @@ const settingsPermissions = ({ answers = {}, reset = false } = {}) => {
         ["Downloads", "folder", trail("Downloads")],
         ["iCloud Drive", "cloud", ""],
         ["Cloud storage", "cloud", ""],
-        ["Drives you plug in", "hard-drive", "/Volumes"],
+        ["External drives", "hard-drive", "/Volumes"],
         ["Other apps’ files", "folders", "mac-user/Library"],
         ["Photos library", "images", "mac-user/Pictures/Photos Library.photoslibrary"],
         ["Music and TV libraries", "music-notes", "mac-user/Music/Music, mac-user/Music/iTunes, mac-user/Movies/TV"],

@@ -379,9 +379,8 @@ function ActiveUsersCount() {
       </SettingsRow>
       <CollapsibleContent>
         <ul className="list-disc space-y-1 pr-4 pb-3 pl-8 text-caption text-muted-foreground">
-          <li>Once a day, {APP_NAME} sends an anonymous check-in.</li>
           <li>
-            It counts once a day, once a week and once a month, however much you
+            You’re counted once per day, week and month, no matter how often you
             use {APP_NAME}.
           </li>
           <li>

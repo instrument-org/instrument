@@ -49,8 +49,8 @@ export function useMemoryCleanUp({
   return {
     body:
       offer.batch === null
-        ? "Merge memories that repeat and remove ones that are out of date."
-        : `${offer.batch} memories were added at once, and some may repeat ones you had.`,
+        ? "Merge duplicates and remove outdated memories."
+        : `${offer.batch} memories were added at once. Some may be duplicates.`,
     dismiss: () => {
       sinceMutation.mutate({ since: Date.now() });
     },

@@ -250,7 +250,7 @@ export function HistoryPopover({
           </p>
           {closed.length === 0 ? (
             <p className="shrink-0 px-2.5 pb-2 text-[13px] text-muted-foreground">
-              Tab groups you close show up here.
+              No closed tab groups
             </p>
           ) : (
             <ToolbarTooltipProvider>

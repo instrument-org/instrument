@@ -2251,7 +2251,7 @@ export function ChatConversation({
           : sendsEditsAlone
             ? "Add a note, or just send"
             : hasScheduleBar
-              ? "Ask about this or change what it does"
+              ? "Ask a question or change the schedule"
               : `Talk to ${APP_NAME}`
       }
       places={places}

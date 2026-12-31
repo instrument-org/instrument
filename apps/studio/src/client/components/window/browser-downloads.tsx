@@ -579,7 +579,7 @@ function statusLine(download: Download): string {
       : formatByteSize(receivedBytes);
   }
   if (state === "interrupted") {
-    return "Waiting for the connection to come back";
+    return "Waiting for connection";
   }
   if (state === "canceled") {
     return "Stopped";

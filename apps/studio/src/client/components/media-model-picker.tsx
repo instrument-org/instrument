@@ -65,13 +65,13 @@ const WORDS: Record<
 > = {
   image: {
     label: "Image model",
-    needsProvider: "Add a provider that makes images.",
+    needsProvider: "Add a provider to use image generation.",
     none: "No image model yet",
     search: "Search image models",
   },
   video: {
     label: "Video model",
-    needsProvider: "Add a provider that makes videos.",
+    needsProvider: "Add a provider to use video generation.",
     none: "No video model yet",
     search: "Search video models",
   },

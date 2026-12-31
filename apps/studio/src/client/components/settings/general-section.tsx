@@ -156,7 +156,7 @@ const NOTIFICATION_MODES = [
   },
   {
     menuLabel: "Only when a chat needs you or a scheduled chat has an update",
-    triggerLabel: "Needs you or has an update",
+    triggerLabel: "When a chat needs you",
     value: "needs-you",
   },
   { menuLabel: "Never", triggerLabel: "Never", value: "never" },

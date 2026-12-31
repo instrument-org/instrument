@@ -930,18 +930,18 @@ describe("a web app's row", () => {
     `);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(openPage).toHaveBeenCalledWith("https://outlook.office.com");
-    await screen.findByRole("button", { name: "Done signing in" });
+    await screen.findByRole("button", { name: "Done" });
     expect(reads()).toMatchInlineSnapshot(`
       [
         "Connect Outlook",
         "So I can read your mail.",
         "Waiting for you",
         "[Not now]",
-        "[Done signing in]",
+        "[Done]",
       ]
     `);
     // Done came up where Sign in was pressed, so a double-click lands on it.
-    fireEvent.click(screen.getByRole("button", { name: "Done signing in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     // A press that is taken reaches main a few microtasks later.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -961,7 +961,7 @@ describe("a web app's row", () => {
     expect(showTab).toHaveBeenCalledWith("tab-1");
     expect(openPage).toHaveBeenCalledTimes(1);
 
-    const done = screen.getByRole("button", { name: "Done signing in" });
+    const done = screen.getByRole("button", { name: "Done" });
     const later = createEvent.click(done);
     Object.defineProperty(later, "timeStamp", {
       value: later.timeStamp + 1000,
@@ -1296,7 +1296,7 @@ describe("a web app's row while the chat waits on it", () => {
     expect(showTab).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await screen.findByRole("button", { name: "Done signing in" });
+    await screen.findByRole("button", { name: "Done" });
     expect(showTab).toHaveBeenCalledWith("tab-agent");
     expect(openPage).not.toHaveBeenCalled();
   });

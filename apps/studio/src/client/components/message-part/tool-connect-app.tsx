@@ -323,7 +323,7 @@ function RemoteSignInCard({
           start={
             <span className="text-xs text-muted-foreground">
               {ask.answered
-                ? `You said not now from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`
+                ? `You chose Not now on ${ask.answered.by}. Waiting for ${ask.computer} to come online.`
                 : `You can ${appNames.length === 0 ? "allow it" : "sign in"} on ${ask.computer}.`}
             </span>
           }

@@ -73,8 +73,7 @@ export function ExtensionsPage() {
           <AdBlockingExtensionRow />
           {extensions.length === 0 ? (
             <p className="px-5 py-12 text-center text-[13px] text-muted-foreground">
-              Nothing is installed yet. Anything you add from the Chrome Web
-              Store shows up here.
+              No extensions yet
             </p>
           ) : (
             extensions.map((extension) => (

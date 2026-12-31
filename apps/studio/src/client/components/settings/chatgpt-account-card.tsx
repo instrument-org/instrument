@@ -50,7 +50,7 @@ export function ChatGPTAccountCard() {
                 <SignedOut />
               </>
             ) : off ? (
-              ` · Disabled, so ${APP_NAME} won’t use it`
+              " · Disabled"
             ) : (
               ""
             )}
@@ -67,7 +67,7 @@ export function ChatGPTAccountCard() {
       // The accounts signed in, so the row settles in when a sign-in
       // finished in the browser lands.
       arrival={status && accounts.map((account) => account.id).join(" ")}
-      emptyLine="Pay for ChatGPT Plus or Pro? Use it here."
+      emptyLine="Use your own paid ChatGPT subscription."
       headerActions={manageUsage}
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });

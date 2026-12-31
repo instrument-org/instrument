@@ -781,7 +781,7 @@ describe("AddProviderSheet", () => {
       expect(said).toHaveBeenCalledExactlyOnceWith(
         "Google key added",
         expect.objectContaining({
-          description: "Chats now make videos with Model a.",
+          description: "Model a is your video model.",
         }),
       );
     });

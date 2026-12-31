@@ -261,7 +261,7 @@ describe("trayView", () => {
     expect(rowsOf(view)).toMatchInlineSnapshot(`
       {
         "Scheduled": [
-          "Asked by the last run: Waiting on you: Sign in to Intercom",
+          "Asked by the last run: Sign in to Intercom",
           "Sooner: Today at 7:00 AM",
           "Asked the day before: Tomorrow at 5:00 AM",
         ],

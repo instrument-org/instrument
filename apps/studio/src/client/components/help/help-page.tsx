@@ -660,8 +660,8 @@ function UpdateCard() {
         asksForPassword
           ? "Your computer will ask for your password to install it."
           : installsUnattended
-            ? `${APP_NAME} installs it by itself the next time you step away.`
-            : "Your tabs come back after the restart."
+            ? "It will install automatically when you’re away."
+            : "Your tabs will reopen after the restart."
       }
       link={{ label: "What’s new", ...whatsNew }}
       mark={{ lead: <InstrumentLead /> }}

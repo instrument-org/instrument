@@ -14,7 +14,6 @@ import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
@@ -35,20 +34,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { useEffect } from "react";
 
-const WORDS = {
-  "access-revoked": {
-    line: `Get in touch with the ${APP_NAME} team.`,
-    title: `${APP_NAME} isn’t available on this account`,
-  },
-  "payment-failed": {
-    line: `Update your card to keep using ${APP_NAME}.`,
-    title: "Your payment didn’t go through",
-  },
-  "trial-ended": {
-    line: `Choose a plan to keep using ${APP_NAME}.`,
-    title: "Your free trial has ended",
-  },
-} satisfies Record<AccountStop["outcome"], { line: string; title: string }>;
+const TITLES = {
+  "access-revoked": `${APP_NAME} isn’t available on this account`,
+  "payment-failed": "Your payment didn’t go through",
+  "trial-ended": "Your free trial has ended",
+} satisfies Record<AccountStop["outcome"], string>;
 
 /**
  * Announces, once, that Instrument's models stopped for the account (a
@@ -76,6 +66,7 @@ export function AccountStopModal() {
     >
       {outcome && (
         <DialogContent
+          aria-describedby={undefined}
           className="flex flex-col gap-0 overflow-hidden p-0"
           maxWidth={outcome === "trial-ended" ? "560px" : "460px"}
           showCloseButton={false}
@@ -85,11 +76,8 @@ export function AccountStopModal() {
               <BrandMark className="size-8" />
             </div>
             <DialogTitle className="font-serif text-[22px] font-medium">
-              {WORDS[outcome].title}
+              {TITLES[outcome]}
             </DialogTitle>
-            <DialogDescription className="mt-2 text-sm text-muted-foreground">
-              {WORDS[outcome].line}
-            </DialogDescription>
             {outcome === "trial-ended" && <Plans onChosen={close} />}
           </div>
           <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-border px-6 [&>:only-child]:ml-auto">
@@ -126,7 +114,10 @@ export function AccountStopModal() {
                       feedbackReport({
                         surface: "access-revoked",
                         tag: "other",
-                        writeup: noticeWriteup(WORDS[outcome], outcome),
+                        writeup: noticeWriteup(
+                          { title: TITLES[outcome] },
+                          outcome,
+                        ),
                       }),
                     );
                   }}

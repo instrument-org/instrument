@@ -109,7 +109,7 @@ function scheduledSection(
     }
     const ask = askOfLastRun(chat, now);
     if (ask !== undefined) {
-      waiting.push({ ...row, line: `Waiting on you: ${ask}` });
+      waiting.push({ ...row, line: ask });
     } else if (next === undefined) {
       paused.push({ ...row, line: "Paused" });
     } else {

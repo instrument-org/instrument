@@ -758,7 +758,7 @@ describe("a connection the page offers", () => {
       "didn’t finish",
       undefined,
       [
-        "Adding it didn’t finish",
+        "Couldn’t add direct connection",
         "[Fix with Instrument]",
         "[Try again]",
         "[Other ways to sign in]",

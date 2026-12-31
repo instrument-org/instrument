@@ -167,12 +167,12 @@ describe("what the toast says a drop did", () => {
     `);
     expect(words({ placed: [replaced, copied, { ...replaced, path: "/r/c" }] }))
       .toMatchInlineSnapshot(`
-      {
-        "description": "The 2 items they replaced are in the Trash.",
-        "named": "placed",
-        "title": "Moved and copied 3 items to “Reports”",
-      }
-    `);
+        {
+          "description": "The 2 items you replaced are in the Trash.",
+          "named": "placed",
+          "title": "Moved and copied 3 items to “Reports”",
+        }
+      `);
   });
 
   it("says what stayed behind beside what went", () => {
@@ -180,7 +180,7 @@ describe("what the toast says a drop did", () => {
       words({ changed: ["/d/plan.md"], placed: [moved], there: ["/d/x.txt"] }),
     ).toMatchInlineSnapshot(`
       {
-        "description": "x.txt was already there. plan.md changed before it could be moved, so it was left where it was.",
+        "description": "x.txt was already there. plan.md wasn’t moved because it changed.",
         "named": "placed",
         "title": "Moved to “Reports”",
       }
@@ -204,7 +204,7 @@ describe("what the toast says a drop did", () => {
     `);
     expect(words({ changed: ["/d/plan.md"] })).toMatchInlineSnapshot(`
       {
-        "description": "plan.md changed before it could be moved, so it was left where it was.",
+        "description": "plan.md wasn’t moved because it changed.",
         "named": "nothing",
         "title": "Nothing was moved",
       }

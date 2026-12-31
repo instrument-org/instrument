@@ -163,7 +163,7 @@ describe("ToolChoose", () => {
 
     await waitFor(() => {
       expect(container.textContent).toContain(
-        "You answered from Sam’s iPhone. Studio Mac needs to be on for it to take effect.",
+        "You answered on Sam’s iPhone. Waiting for Studio Mac to come online.",
       );
     });
     expect(container.textContent).toContain("Vue");

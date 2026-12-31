@@ -1291,11 +1291,7 @@ function CrashedPageNotice({
       heading="This page keeps crashing"
       icon={WarningCircleIcon}
     >
-      <p>
-        {host
-          ? `${host} crashed each time it opened. Try reloading the page later.`
-          : "Try reloading it, or come back later."}
-      </p>
+      <p>Try reloading it, or come back later.</p>
     </PageErrorLayout>
   );
 }

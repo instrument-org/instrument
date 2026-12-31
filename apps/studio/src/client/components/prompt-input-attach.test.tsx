@@ -166,7 +166,7 @@ it("a file sent with no words asks for a review of it, in words its draft does n
   fireEvent.click(screen.getByRole("button", { name: /^send/i }));
   expect(onSubmit).toHaveBeenCalledWith(
     expect.objectContaining({
-      prompt: "Review the 1 added file to help with this request.",
+      prompt: "Review the attached file.",
       words: "",
     }),
   );

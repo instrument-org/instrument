@@ -519,7 +519,7 @@ function changeContext(
       switch (action.thing) {
         case "chat": {
           return action.to === undefined
-            ? `${thing} taken out of its project`
+            ? `${thing} removed from its project`
             : `${thing} moved to ${action.to}`;
         }
         case "workspace": {

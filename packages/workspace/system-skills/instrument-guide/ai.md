@@ -15,27 +15,27 @@ Every source a chat's model can come from, as the Providers page names it. A key
 | Claude | Claude models on your paid Claude plan | Sign-in to the person's subscription: [Claude account](instrument://settings/claude-account) | no | no | yes |
 | Grok | Grok models through your own paid Grok or X subscription | Sign-in to the person's subscription: [Grok account](instrument://settings/grok-account) | yes | yes | yes |
 | Anthropic | Claude models from Anthropic | Key | no | no | yes |
-| Cerebras | Ultra-fast inference with open models like gpt-oss and Qwen | Key | no | no | no |
-| DeepInfra | Cloud platform for running large AI models with flexible pricing | Key | yes | no | no |
-| DeepSeek | Advanced reasoning models with strong coding and mathematical capabilities | Key | no | no | no |
-| Fireworks AI | High-speed multimodal AI inference with advanced FireAttention technology | Key | yes | no | no |
+| Cerebras | Open models on Cerebras, like gpt-oss and Qwen | Key | no | no | no |
+| DeepInfra | Open models on DeepInfra | Key | yes | no | no |
+| DeepSeek | DeepSeek models | Key | no | no | no |
+| Fireworks AI | Open models on Fireworks | Key | yes | no | no |
 | Google | Google AI Studio with Gemini and other models | Key | yes | yes | yes |
-| Groq | Ultra-fast AI inference powered by custom LPU hardware designed for speed | Key | no | no | no |
-| Hugging Face Inference | Community-driven platform with thousands of open-source AI models | Key | no | no | no |
+| Groq | Open models on Groq | Key | no | no | no |
+| Hugging Face Inference | Open models on Hugging Face | Key | no | no | no |
 | MiniMax | MiniMax AI models | Key | no | no | no |
-| Mistral AI | European AI provider with models optimized for coding and general tasks | Key | no | no | no |
-| Novita AI | Affordable serverless GPU platform with access to 200+ AI models | Key | no | no | no |
+| Mistral AI | Mistral models | Key | no | no | no |
+| Novita AI | Open models on Novita | Key | no | no | no |
 | OpenAI | GPT and reasoning models from OpenAI | Key | yes | no | yes |
 | OpenCode Go | Open coding models like GLM, Kimi, and Qwen on a subscription | Key | no | no | no |
 | OpenCode Zen | Pay-as-you-go coding models from OpenCode, Claude and GPT included | Key | no | no | no |
-| OpenRouter | Access an extensive catalog of models across providers | Key | yes | yes | yes |
-| Together AI | Access to 200+ open-source AI models with optimized performance at scale | Key | no | no | no |
-| Vercel AI Gateway | Access hundreds of models across many providers | Key | yes | yes | yes |
+| OpenRouter | Models from many providers | Key | yes | yes | yes |
+| Together AI | Open models on Together | Key | no | no | no |
+| Vercel AI Gateway | Models from many providers | Key | yes | yes | yes |
 | xAI Grok | Grok models from xAI | Key | yes | yes | yes |
 | Z.ai GLM Coding Plan | GLM Coding Plan for AI-assisted development | Key | no | no | no |
-| Jan.ai | Open-source offline ChatGPT alternative with 70+ models and customizable inference | Local server, no key; http://localhost:1337/v1 unless changed | no | no | no |
-| LM Studio | Polished GUI for managing and running local LLMs with built-in chat interface | Local server, no key; http://localhost:1234/v1 unless changed | no | no | no |
-| LocalAI | Versatile drop-in replacement for OpenAI API supporting multiple architectures | Local server, no key; http://localhost:8080/v1 unless changed | no | no | no |
+| Jan.ai | Local models in Jan | Local server, no key; http://localhost:1337/v1 unless changed | no | no | no |
+| LM Studio | Local models in LM Studio | Local server, no key; http://localhost:1234/v1 unless changed | no | no | no |
+| LocalAI | Local models in LocalAI | Local server, no key; http://localhost:8080/v1 unless changed | no | no | no |
 | Ollama | Run local models on your own machine | Local server, no key; http://localhost:11434 unless changed | no | no | no |
 | Custom OpenAI-Compatible Provider | Add your own custom OpenAI-compatible provider | Base URL of any OpenAI-compatible server, key optional | no | no | no |
 

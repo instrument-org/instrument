@@ -440,7 +440,7 @@ const connectAppCard = ({ apps = [["Notion", SITES.notion.mark("size-4.5 text-[9
       icon: apps[0][1],
       title: `Connect ${apps[0][0]}`,
       line: `${reason}${waiting ? `<span class="mt-1.5 block">Waiting for you</span>` : ""}`,
-      buttons: notNow + (waiting ? button("Show page", { tone: "secondary", size: "compact" }) + button("Done signing in", { tone: "secondary", size: "compact" }) : signIn(true)),
+      buttons: notNow + (waiting ? button("Show page", { tone: "secondary", size: "compact" }) + button("Done", { tone: "secondary", size: "compact" }) : signIn(true)),
     });
   return cardBox({
     icon: "plugs-connected",

@@ -183,7 +183,7 @@ export function XAppAccounts({
           ) : isBusy ? (
             <SignInWaitingLine where={signIn.waitingIn ?? "app"} />
           ) : (
-            (answer ?? "Searching uses your Grok subscription.")
+            (answer ?? "Use your own paid Grok subscription to search X.")
           )
         }
         title="Search"

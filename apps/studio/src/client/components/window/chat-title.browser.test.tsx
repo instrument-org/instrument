@@ -118,9 +118,7 @@ describe("ChatTitleField", () => {
     );
     await renderTitle();
     await userEvent.click(page.getByRole("button", { name: TITLE }));
-    await userEvent.click(
-      page.getByRole("button", { name: "Name it from the conversation" }),
-    );
+    await userEvent.click(page.getByRole("button", { name: "Generate name" }));
 
     await expect.element(page.getByRole("status")).toBeVisible();
     await expect.element(page.getByRole("textbox")).toHaveFocus();

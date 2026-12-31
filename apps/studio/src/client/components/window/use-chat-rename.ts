@@ -68,9 +68,9 @@ export function useChatRename(chat: Chat | undefined) {
     }
     const { listed, title } = named;
     if (title === undefined) {
-      toast.info("Nothing to name it from yet");
+      toast.info("Couldn’t generate a name");
     } else if (title === chat.title) {
-      toast.info("The name still fits");
+      toast.info("Name unchanged");
     } else {
       paintChatRow(queryClient, chat.id, { title }).landed(listed);
     }

@@ -2042,9 +2042,6 @@ export function FileSystem({
               <p className="text-sm font-medium text-foreground">
                 {emptyState.title}
               </p>
-              <p className="max-w-72 text-sm text-muted-foreground">
-                {emptyState.description}
-              </p>
             </div>
           ) : currentEntries.length === 0 &&
             isSearching &&

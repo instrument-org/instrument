@@ -1807,10 +1807,10 @@ function AppSetUp({
         withoutWww(URL.parse(app?.home ?? "")?.hostname ?? ""))
       : undefined;
   const gets = isAi
-    ? `Instrument can then look through your chats and use ${name} for you.`
+    ? "Search your past chats and saved memories."
     : signsInOn
-      ? `Sign in on ${signsInOn} and Instrument can work there for you.`
-      : `Instrument can then work in ${name} for you.`;
+      ? `Sign in on ${signsInOn} to use ${name} in your chats.`
+      : `Use ${name} in your chats.`;
 
   const title = !app
     ? isAi
@@ -1871,9 +1871,7 @@ function AppSetUp({
       "Try again, or let Instrument look for another way."
     ) : isFailed ? (
       "Try connecting it again."
-    ) : app?.status === "stale" ? (
-      "Try again to connect it as it is now."
-    ) : elsewhere !== undefined ? (
+    ) : app?.status === "stale" ? undefined : elsewhere !== undefined ? (
       // "Connected on Sam's MacBook Air as sam@example.com."
       `${elsewhere.charAt(0).toUpperCase()}${elsewhere.slice(1)}.`
     ) : app !== undefined && isUsableOnSite(app) ? (
@@ -1964,7 +1962,7 @@ function AppSetUp({
                 : "Allow"}
             </Button>
           }
-          line="Instrument can then work with the files in it, with no sign-in."
+          line={`Use your ${name} files in your chats without signing in.`}
           title={`Use the ${
             cloudFolders.length === 1
               ? `${cloudFolders[0]?.name ?? name} folder`
@@ -2134,7 +2132,7 @@ function OtherWays({
 }: {
   disabled: boolean;
   onChoose: (way: string) => void;
-  ways: { id: string; label: string; line: string }[];
+  ways: { id: string; label: string; line?: string }[];
 }) {
   return (
     <section className="mt-6">
@@ -2154,9 +2152,11 @@ function OtherWays({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-sm">{way.label}</span>
-              <span className="block text-[13px] leading-5 text-muted-foreground">
-                {way.line}
-              </span>
+              {way.line === undefined ? null : (
+                <span className="block text-[13px] leading-5 text-muted-foreground">
+                  {way.line}
+                </span>
+              )}
             </span>
             <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
           </button>

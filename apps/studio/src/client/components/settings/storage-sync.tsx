@@ -214,20 +214,17 @@ function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
           <DetailRow
             label={name ? `Files in ${name}` : "Files in the cloud"}
             value={
-              sync.downloads > 0 ? `${sync.downloads} downloading` : "All here"
+              sync.downloads > 0
+                ? `${sync.downloads} downloading`
+                : "All downloaded"
             }
           />
         )}
         <DetailRow
           label="Changes from this computer"
-          value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All sent"}
+          value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All uploaded"}
         />
       </dl>
-      {name && (
-        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
-          Synced with {name}
-        </p>
-      )}
     </div>
   );
 }

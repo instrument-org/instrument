@@ -802,7 +802,7 @@ const COMMAND_MENU_HINT = "command-menu-hint";
 function showCommandMenuHint(isShown: boolean) {
   if (isShown) {
     toast(
-      `${formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)} again for Instrument`,
+      `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)} again to open the command menu`,
       { duration: PRESS_AGAIN_MS, id: COMMAND_MENU_HINT },
     );
   } else {

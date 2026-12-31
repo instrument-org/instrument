@@ -1200,7 +1200,7 @@ const RUN_REFUSED_BODIES: Record<RunRefusal, string> = {
   content: "Scheduled run stopped: blocked by the provider’s content rules",
   disk: "Scheduled run stopped: your disk is full",
   payment: "Scheduled run stopped: your payment didn’t go through",
-  plan: `Scheduled run stopped: ${APP_NAME} needs a plan`,
+  plan: `Scheduled run stopped: you need an ${APP_NAME} plan`,
   "sign-in":
     "Scheduled run stopped: the model’s sign-in or API key didn’t work",
   usage: "Scheduled run stopped: usage limit reached",

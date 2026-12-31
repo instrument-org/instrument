@@ -494,8 +494,8 @@ function describePlatformRefusal(
   switch (platformError.code) {
     case "meter-unavailable": {
       return {
-        detail: `${APP_NAME} couldn’t check your usage just now. Try again in a moment.`,
-        summary: "Usage check unavailable",
+        detail: "Try again in a moment.",
+        summary: "Couldn’t check your usage",
       };
     }
     default: {

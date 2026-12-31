@@ -23,9 +23,7 @@ export function ToolWriteFile({ part }: { part: WriteFilePart }) {
     part.state === "output-available" ? part.output.modifiedAt : undefined;
 
   if (!filePath) {
-    return (
-      <ToolCardEmpty message="The file being written has not arrived yet." />
-    );
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   if (isHandoffNotesPath(filePath)) {

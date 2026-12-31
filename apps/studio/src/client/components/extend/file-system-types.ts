@@ -116,7 +116,7 @@ export type FileSystemProps = {
    * which a plain "This folder is empty" would misdescribe. Left out, an
    * empty folder says that.
    */
-  emptyState?: { description: string; title: string };
+  emptyState?: { title: string };
   /**
    * That the folder on screen has more than `items` lists: how many it has,
    * and where the rest are seen. Said in the status bar, which counts the

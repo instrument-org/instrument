@@ -69,13 +69,12 @@ export function AiAppAccounts({
       {isPlanQuiet ? (
         plan.isImpossible ? null : (
           <p className="mt-3 px-1 text-[13px] text-muted-foreground">
-            Pay for a {name} subscription?{" "}
             <button
               className="underline underline-offset-2 hover:text-foreground"
               onClick={plan.start}
               type="button"
             >
-              Use it for your chats here
+              Use your own paid {name} subscription
             </button>
           </p>
         )
@@ -144,7 +143,7 @@ function SiteCard({
       line={
         site.isWaiting
           ? `Sign in on the ${name} page that opened, then press Done.`
-          : `${APP_NAME} can then look through your chats and use ${name} for you.`
+          : "Search your past chats and saved memories."
       }
       title={`Sign in to ${name}`}
     />
@@ -359,7 +358,7 @@ function usePlan({
               : isWaitingOn()
                 ? waitingWords
                 : (answer ??
-                  "If you pay for one, use its models in your chats here.")
+                  `Use your own paid ${name} subscription in your chats.`)
           }
           title={`${name} subscription`}
         />
@@ -434,8 +433,7 @@ function WaitingWords({ provider }: { provider: PlanProvider }) {
   if (provider === "claude" && claude?.install?.state === "downloading") {
     return signIn.waitingIn === "app" ? (
       <WaitingLine>
-        {APP_NAME} is setting up Claude Code first. The page opens as soon as
-        it’s ready.
+        Downloading Claude Code. A sign-in page will open next.
       </WaitingLine>
     ) : (
       <WaitingLine>{claudeWaitingLine(claude)}</WaitingLine>

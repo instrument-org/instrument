@@ -274,7 +274,7 @@ export function planAccountNoteText(
   }
   if (stop.kind === "usage-limit" && untimedStopAge(stop, now) === "stale") {
     return {
-      title: `${name} stopped this chat at your usage limit ${describeStoppedAt(stop.stoppedAt, now)}.`,
+      title: `You reached your ${name} usage limit ${describeStoppedAt(stop.stoppedAt, now)}.`,
     };
   }
   if (stop.kind === "usage-limit") {

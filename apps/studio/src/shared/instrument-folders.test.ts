@@ -106,7 +106,7 @@ describe("keptInPlaceReason", () => {
     ).toMatchInlineSnapshot(`
       [
         "Your computer needs this folder, so you can’t rename or delete it.",
-        "This is your Instrument workspace, so you can’t rename or delete it.",
+        "This is your Instrument folder, so you can’t rename or delete it.",
         undefined,
         undefined,
         "Instrument saves your memories in this folder, so you can’t rename or delete it.",

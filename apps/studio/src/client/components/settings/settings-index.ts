@@ -279,13 +279,13 @@ export const SETTINGS_INDEX = [
     title: "Default model",
   },
   {
-    detail: "Chats make images with this model.",
+    detail: "The model used for image generation.",
     id: "image-model",
     tab: "Providers",
     title: "Image model",
   },
   {
-    detail: "Chats make videos with this model.",
+    detail: "The model used for video generation.",
     id: "video-model",
     tab: "Providers",
     title: "Video model",

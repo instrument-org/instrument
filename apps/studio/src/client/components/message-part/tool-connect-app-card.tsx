@@ -592,7 +592,7 @@ function rowLine(
         : "Removed";
     }
     case "stale": {
-      return "It changed since it connected, so Instrument will test it again.";
+      return `The setup for ${row.name} has changed.`;
     }
     case "open": {
       if (connection?.ended === "expired") {

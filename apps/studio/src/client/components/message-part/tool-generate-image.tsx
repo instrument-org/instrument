@@ -77,7 +77,7 @@ export function ToolGenerateImage({
   const showChatFile = useShowChatFile();
 
   if (!part.input) {
-    return <ToolCardEmpty message="The prompt has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const successOutput =

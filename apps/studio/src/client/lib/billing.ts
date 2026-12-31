@@ -398,10 +398,10 @@ function actionFor(
   }
 }
 
-/** The words after "to" for what was held back: "make images". */
+/** The words after "to" for what was held back: "use image generation". */
 const PURPOSE = {
   dictation: "use dictation",
-  images: "make images",
+  images: "use image generation",
   models: `use ${APP_NAME}’s AI models`,
   search: `use ${APP_NAME}’s web search`,
 } satisfies Record<BlockedThing, string>;
@@ -666,7 +666,7 @@ export function stopLineText(refusal: BillingRefusal) {
       return refusal.next?.action === "start-trial" ||
         refusal.reason === "trial-available"
         ? "Stopped: start your free trial to keep going."
-        : `Stopped: ${APP_NAME} needs a plan.`;
+        : `Stopped: you need an ${APP_NAME} plan.`;
     }
     case "trial-ended": {
       return "Stopped: your free trial has ended.";
@@ -677,7 +677,7 @@ export function stopLineText(refusal: BillingRefusal) {
     default: {
       return refusal.code === "usage-limit-exceeded"
         ? "Stopped: usage limit reached."
-        : `Stopped: ${APP_NAME} needs a plan.`;
+        : `Stopped: you need an ${APP_NAME} plan.`;
     }
   }
 }

@@ -55,7 +55,7 @@ const THEMES = [
 const NOTIFICATIONS = [
   { label: "Always", value: "always" },
   { label: "Using another app", value: "unfocused" },
-  { label: "Needs you or has an update", value: "needs-you" },
+  { label: "When a chat needs you", value: "needs-you" },
   { label: "Never", value: "never" },
 ];
 

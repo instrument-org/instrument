@@ -667,7 +667,7 @@ describe("actionText", () => {
         "Roof quotes | Chat renamed from New chat",
         "Roof quotes | Chat renamed",
         "Roof quotes | Chat moved to House",
-        "Roof quotes | Chat taken out of its project",
+        "Roof quotes | Chat removed from its project",
         "Roof quotes | Chat model changed to GPT-6 via ChatGPT",
         "Roof quotes | Chat deleted",
         "Roof quotes | Chat changes undone",

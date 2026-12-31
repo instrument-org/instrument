@@ -144,7 +144,7 @@ function NoSkills({ onNewSkill }: { onNewSkill: (() => void) | undefined }) {
   };
   return (
     <SettingsEmpty
-      description="Skills you make, or add to your Skills folder, show here."
+      description="Create a skill, or add one to your Skills folder."
       title="No skills yet"
     >
       {onNewSkill ? (

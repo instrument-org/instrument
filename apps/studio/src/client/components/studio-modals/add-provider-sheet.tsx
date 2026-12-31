@@ -217,7 +217,7 @@ export function AddProviderSheet({
       return;
     }
     const model = media?.models.find(({ uri }) => uri === first)?.name;
-    const description = model && `Chats now make ${kind}s with ${model}.`;
+    const description = model && `${model} is your ${kind} model.`;
     try {
       if (first) {
         await saveMediaModel(kind, first);
@@ -873,7 +873,6 @@ function ReturningView({
         <h2 className="font-serif text-[22px] font-medium text-foreground">
           {copy.title}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">{copy.subtitle}</p>
         <div className="mt-6 flex items-center gap-3 text-sm text-muted-foreground">
           <Spinner className="size-4 shrink-0" delay={0} />
           <span data-waiting-line>{line}</span>

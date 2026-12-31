@@ -69,7 +69,7 @@ export function historyDetail({
   const [first] = hosts;
   if (count === 0 || first === undefined) {
     return closedCount > 0
-      ? "Tabs you closed will no longer reopen."
+      ? "You won’t be able to reopen closed tabs."
       : "There’s no history from this time.";
   }
   const visited =
@@ -77,7 +77,7 @@ export function historyDetail({
       ? `You visited ${first}`
       : `You visited ${first} and ${moreSites(hosts.length - 1)}`;
   return closedCount > 0
-    ? `${visited}. Tabs you closed will no longer reopen.`
+    ? `${visited}. You won’t be able to reopen closed tabs.`
     : `${visited}.`;
 }
 
@@ -119,11 +119,11 @@ export function allTimeNote({
   }
   const what =
     cache && siteData
-      ? "Cookies, site data and cached files are"
+      ? "All cookies, site data and cached files"
       : siteData
-        ? "Cookies and site data are"
-        : "Cached files are";
-  return `${what} cleared from all time, whatever range you pick.`;
+        ? "All cookies and site data"
+        : "All cached files";
+  return `${what} will be cleared, regardless of the time range.`;
 }
 
 /** What the toast after clearing lists under its title: each thing that went. */

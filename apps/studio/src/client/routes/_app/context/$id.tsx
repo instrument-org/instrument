@@ -38,7 +38,7 @@ function ContextRoute() {
   if (!id.success || !sessionId.success) {
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        No chat at that address.
+        Couldn’t find that chat
       </p>
     );
   }

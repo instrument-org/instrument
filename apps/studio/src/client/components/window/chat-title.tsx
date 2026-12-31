@@ -83,9 +83,9 @@ export function ChatTitleField({
       />
       {suggest && (
         <div className="absolute right-1 flex">
-          <ToolbarTooltip label="Name it from the conversation">
+          <ToolbarTooltip label="Generate name">
             <Button
-              aria-label="Name it from the conversation"
+              aria-label="Generate name"
               className="size-6"
               disabled={rename.isSuggesting}
               onClick={suggest}

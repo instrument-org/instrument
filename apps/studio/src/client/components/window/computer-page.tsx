@@ -1015,8 +1015,6 @@ export function ComputerPage({
                       emptyState={
                         isRecents
                           ? {
-                              description:
-                                "Files you open in Instrument show up here, so you can get back to them quickly.",
                               title: "No recent files yet",
                             }
                           : undefined

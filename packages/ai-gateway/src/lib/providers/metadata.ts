@@ -33,7 +33,7 @@ const PROVIDER_METADATA = {
       keyFormat: "csk-",
       keyURL: "https://cloud.cerebras.ai",
     },
-    description: "Ultra-fast inference with open models like gpt-oss and Qwen",
+    description: "Open models on Cerebras, like gpt-oss and Qwen",
     name: "Cerebras",
     type: "cerebras",
     url: "https://www.cerebras.ai",
@@ -72,8 +72,7 @@ const PROVIDER_METADATA = {
       defaultBaseURL: "https://api.deepinfra.com/v1",
       keyURL: "https://deepinfra.com/dash/api_keys",
     },
-    description:
-      "Cloud platform for running large AI models with flexible pricing",
+    description: "Open models on DeepInfra",
     name: "DeepInfra",
     tags: ["imageGeneration"],
     type: "deepinfra",
@@ -85,8 +84,7 @@ const PROVIDER_METADATA = {
       keyFormat: "sk-",
       keyURL: "https://platform.deepseek.com/api_keys",
     },
-    description:
-      "Advanced reasoning models with strong coding and mathematical capabilities",
+    description: "DeepSeek models",
     name: "DeepSeek",
     type: "deepseek",
     url: "https://deepseek.com",
@@ -97,8 +95,7 @@ const PROVIDER_METADATA = {
       keyFormat: "fw_",
       keyURL: "https://app.fireworks.ai/settings/users/api-keys",
     },
-    description:
-      "High-speed multimodal AI inference with advanced FireAttention technology",
+    description: "Open models on Fireworks",
     name: "Fireworks AI",
     tags: ["imageGeneration"],
     type: "fireworks",
@@ -138,8 +135,7 @@ const PROVIDER_METADATA = {
       keyFormat: "gsk_",
       keyURL: "https://console.groq.com/keys",
     },
-    description:
-      "Ultra-fast AI inference powered by custom LPU hardware designed for speed",
+    description: "Open models on Groq",
     name: "Groq",
     type: "groq",
     url: "https://groq.com",
@@ -149,8 +145,7 @@ const PROVIDER_METADATA = {
       defaultBaseURL: "https://router.huggingface.co/v1",
       keyURL: "https://huggingface.co/settings/tokens",
     },
-    description:
-      "Community-driven platform with thousands of open-source AI models",
+    description: "Open models on Hugging Face",
     name: "Hugging Face Inference",
     type: "huggingface",
     url: "https://huggingface.co",
@@ -159,8 +154,7 @@ const PROVIDER_METADATA = {
     api: {
       defaultBaseURL: "http://localhost:1337/v1",
     },
-    description:
-      "Open-source offline ChatGPT alternative with 70+ models and customizable inference",
+    description: "Local models in Jan",
     name: "Jan.ai",
     requiresAPIKey: false,
     type: "jan",
@@ -170,8 +164,7 @@ const PROVIDER_METADATA = {
     api: {
       defaultBaseURL: "http://localhost:1234/v1",
     },
-    description:
-      "Polished GUI for managing and running local LLMs with built-in chat interface",
+    description: "Local models in LM Studio",
     name: "LM Studio",
     requiresAPIKey: false,
     type: "lmstudio",
@@ -181,8 +174,7 @@ const PROVIDER_METADATA = {
     api: {
       defaultBaseURL: "http://localhost:8080/v1",
     },
-    description:
-      "Versatile drop-in replacement for OpenAI API supporting multiple architectures",
+    description: "Local models in LocalAI",
     name: "LocalAI",
     requiresAPIKey: false,
     type: "localai",
@@ -204,8 +196,7 @@ const PROVIDER_METADATA = {
       defaultBaseURL: "https://api.mistral.ai/v1",
       keyURL: "https://console.mistral.ai/home?profile_dialog=api-keys",
     },
-    description:
-      "European AI provider with models optimized for coding and general tasks",
+    description: "Mistral models",
     name: "Mistral AI",
     type: "mistral",
     url: "https://mistral.ai",
@@ -215,8 +206,7 @@ const PROVIDER_METADATA = {
       defaultBaseURL: "https://api.novita.ai/openai/v1",
       keyURL: "https://novita.ai/settings/key-management",
     },
-    description:
-      "Affordable serverless GPU platform with access to 200+ AI models",
+    description: "Open models on Novita",
     name: "Novita AI",
     type: "novita",
     url: "https://novita.ai",
@@ -281,7 +271,7 @@ const PROVIDER_METADATA = {
       keyFormat: "sk-or-",
       keyURL: "https://openrouter.ai/settings/keys",
     },
-    description: "Access an extensive catalog of models across providers",
+    description: "Models from many providers",
     name: "OpenRouter",
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
@@ -306,8 +296,7 @@ const PROVIDER_METADATA = {
       defaultBaseURL: "https://api.together.xyz/v1",
       keyURL: "https://api.together.ai/settings/projects/~current/api-keys",
     },
-    description:
-      "Access to 200+ open-source AI models with optimized performance at scale",
+    description: "Open models on Together",
     name: "Together AI",
     // Together took its last image models off serverless on 2026-12-18.
     tags: [],
@@ -320,7 +309,7 @@ const PROVIDER_METADATA = {
       keyFormat: "vck_",
       keyURL: `https://vercel.com/d?to=${encodeURIComponent(`/[team]/~/ai-gateway/api-keys`)}&title=${encodeURIComponent("Get an API Key")}`,
     },
-    description: "Access hundreds of models across many providers",
+    description: "Models from many providers",
     name: "Vercel AI Gateway",
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "vercel",

@@ -50,8 +50,7 @@ const TITLE_BAR_HEIGHT = process.platform === "darwin" ? 36 : CAPTION_HEIGHT;
 const DEV_RELAUNCH_EXIT_CODE = 75;
 
 const LINES = {
-  "stopped-again":
-    "It stopped again while starting. Downloading a fresh copy may help.",
+  "stopped-again": `Try downloading and installing ${APP_NAME} again.`,
   "stopped-once": undefined,
   "stopped-twice": undefined,
 } satisfies Record<RecoveryReason, string | undefined>;
@@ -285,7 +284,7 @@ export async function openRecoveryWindow({
             { action: "back", label: "Back" },
             { ...DOWNLOAD, primary: true },
           ],
-          line: `${APP_NAME} ${app.getVersion()} is the newest version. Downloading a fresh copy may help.`,
+          line: `${APP_NAME} ${app.getVersion()} is the newest version. Try downloading and installing it again.`,
           title: "No update available",
         });
         return;
@@ -303,7 +302,6 @@ export async function openRecoveryWindow({
     isUpdating = true;
     await show({
       buttons: [{ action: "back", label: "Cancel" }],
-      line: "This takes a moment.",
       title: "Checking for updates",
     });
     if (!updater) {

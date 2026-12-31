@@ -310,7 +310,7 @@ export function PermissionsSection() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
           <AlertDialogDescription>
-            {`All permissions go back to how they were when you installed ${APP_NAME}, and chats will ask again before using anything you allowed.`}
+            {`This restores the original permissions. ${APP_NAME} will ask again before using folders and apps you allowed.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -438,7 +438,7 @@ export function PermissionsSection() {
                   {`${APP_NAME} uses folders without asking`}
                 </p>
                 <p className="text-muted-foreground">
-                  It reads and changes any folder that isn’t marked{" "}
+                  It can read and change files in any folder that isn’t marked{" "}
                   {LEVEL_LABELS.never}. It still asks before using your
                   passwords and keys.
                 </p>
@@ -587,7 +587,7 @@ export function PermissionsSection() {
           <AlertDialogHeader>
             <AlertDialogTitle>Use folders without asking?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${APP_NAME} will read and change any folder that isn’t marked ${LEVEL_LABELS.never}, without checking with you first. It still asks before using your passwords and keys.`}
+              {`${APP_NAME} will be able to read and change files in any folder that isn’t marked ${LEVEL_LABELS.never}. It still asks before using your passwords and keys.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1010,7 +1010,7 @@ function PlaceRow({
           : {
               line: paths || null,
               mark: tile(<HardDriveIcon />),
-              name: "Drives you plug in",
+              name: "External drives",
             };
       }
       case "appFiles": {
@@ -1163,7 +1163,7 @@ function SandboxOffWarning({
           <div className="mt-1 space-y-1 text-muted-foreground">
             <p>{SANDBOX_OFF_REASONS[off]}</p>
             <p>
-              {`${copy.settings} Once you’ve changed something, quit and reopen ${APP_NAME} so it checks again.`}
+              {`${copy.settings} After making changes, quit and reopen ${APP_NAME}.`}
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">

@@ -363,11 +363,11 @@ describe("ActivityRowView", () => {
       </TranscriptRecordsContext>,
     );
     fireEvent.click(screen.getByText("Counting the receipts"));
-    expect(screen.queryByText("Opening the call…")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
     act(() => {
       vi.advanceTimersByTime(LOADER_DELAY_MS);
     });
-    expect(screen.getByText("Opening the call…")).toBeTruthy();
+    expect(screen.getByText("Loading…")).toBeTruthy();
     vi.useRealTimers();
   });
 

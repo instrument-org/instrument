@@ -230,13 +230,13 @@ function certificateProblemOf(error: string): string {
     return "Its security certificate has expired or isn’t valid yet.";
   }
   if (error.includes("AUTHORITY_INVALID")) {
-    return "Your computer doesn’t trust whoever issued its security certificate.";
+    return "Its security certificate isn’t trusted by your computer.";
   }
   if (error.includes("COMMON_NAME_INVALID")) {
     return "Its security certificate is for a different site.";
   }
   if (error.includes("REVOKED")) {
-    return "Its security certificate was canceled by whoever issued it.";
+    return "Its security certificate has been revoked.";
   }
   return "Something is wrong with its security certificate.";
 }

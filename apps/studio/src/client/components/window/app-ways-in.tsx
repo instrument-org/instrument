@@ -321,7 +321,7 @@ function Website({
   }`;
   const signedOut =
     site?.state === "signed-out"
-      ? `Signed out when a chat opened it ${when}`
+      ? `Signed out on ${thisComputer} · checked ${when}`
       : "Signed out";
   if (app.type === "web") {
     const isConnected = app.status === "connected";

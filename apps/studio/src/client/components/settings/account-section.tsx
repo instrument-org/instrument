@@ -129,7 +129,6 @@ function PlanAndLimits() {
 }
 
 const ACCESS_REVOKED = {
-  line: `Get in touch with the ${APP_NAME} team.`,
   title: `${APP_NAME} isn’t available on this account`,
 };
 
@@ -157,7 +156,6 @@ function PlanGroup({ status }: { status: Status }) {
             <SettingsRow
               {...settingAnchor("plan")}
               data-billing-row="access-revoked"
-              description={ACCESS_REVOKED.line}
               title={ACCESS_REVOKED.title}
             >
               <Button
@@ -206,8 +204,8 @@ function PlanGroup({ status }: { status: Status }) {
                 data-billing-row="payment-failed"
                 description={
                   paymentFailed
-                    ? `${APP_NAME}’s AI is paused until it does.`
-                    : "Update your card to keep your plan."
+                    ? `${APP_NAME}’s AI is paused until you update your card.`
+                    : undefined
                 }
                 lead={
                   <SettingsRowIcon className="bg-warning-500/10 text-warning-700 dark:text-warning-300">

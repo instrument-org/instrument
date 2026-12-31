@@ -314,7 +314,7 @@ describe("MessageError", () => {
 
     expect(container.textContent).not.toContain("openrouter");
     expect(container.textContent).not.toContain("gpt-5.6-luna");
-    expect(screen.getByText(/the model is busy right now/i)).not.toBeNull();
+    expect(screen.getByText("Try again in a moment.")).not.toBeNull();
   });
 
   it("shows the provider's text on the user's own key", () => {
@@ -345,7 +345,7 @@ describe("MessageError", () => {
     expect(container.textContent).toContain("Limit: 30000");
     expect(container.textContent).toContain("organization org-abc");
     // Ours still comes first, because it is the sentence that says what to do.
-    expect(container.textContent).toContain("The model is busy right now");
+    expect(container.textContent).toContain("Try again in a moment.");
   });
 
   it("treats a turn with no recorded provider as ours", () => {
@@ -944,7 +944,7 @@ describe("MessageError", () => {
       });
 
       expect(
-        screen.getByText("Stopped: Instrument needs a plan."),
+        screen.getByText("Stopped: you need an Instrument plan."),
       ).not.toBeNull();
     });
 

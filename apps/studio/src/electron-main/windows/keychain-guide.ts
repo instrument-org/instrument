@@ -25,7 +25,7 @@ const BEFORE_LINE =
 const DENIED_LINE =
   "You’ll stay signed out until you allow it. Click Ask again, then Always Allow.";
 const ALLOWED_ONCE_LINE =
-  "Allow covers only this launch. Click Ask again, type your password, then click Always Allow.";
+  "To stop it asking, click Ask again, type your password, then click Always Allow.";
 
 /** Shows an alert and resolves with the index of the button pressed. */
 export type Ask = (options: MessageBoxOptions) => Promise<number>;
@@ -63,7 +63,8 @@ const ALLOWED_ONCE_ALERT = {
   cancelId: 1,
   defaultId: 0,
   detail: ALLOWED_ONCE_LINE,
-  message: `${APP_NAME} will ask again next time`,
+  // oxlint-disable-next-line studio/no-os-words -- shown on a Mac only
+  message: "Your Mac will ask again next time",
   noLink: true,
 } satisfies MessageBoxOptions;
 

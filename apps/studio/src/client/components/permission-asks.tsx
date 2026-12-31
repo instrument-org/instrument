@@ -160,14 +160,13 @@ const SIGN_IN_LINES: Record<string, string> = {
   ".config/gcloud": "This folder has your sign-in to Google Cloud.",
   ".config/gh": "This folder has your sign-in to GitHub.",
   ".config/op": "This folder has your sign-in to 1Password.",
-  ".docker/config.json":
-    "This file has your sign-ins to the places Docker gets images from.",
+  ".docker/config.json": "This file has your Docker sign-ins.",
   ".git-credentials": "This file has the passwords git signs in with.",
   ".gnupg": "This folder has the keys you sign and encrypt things with.",
   ".kube": "This folder has the keys to your Kubernetes clusters.",
   ".netrc": "This file has passwords for websites and servers.",
   ".password-store": "This folder has your saved passwords.",
-  ".ssh": "This folder has the keys you sign in to other computers with.",
+  ".ssh": "This folder has your SSH keys.",
 };
 
 /** What a folder of sign-ins holds, said plainly; undefined for any other folder. */
@@ -482,8 +481,8 @@ function PermissionAskCard({
               ? // oxlint-disable-next-line studio/no-os-words -- macOS alone asks this way
                 "Choose Allow in the window your Mac opened."
               : blocked
-                ? "Ransomware protection only lets programs it trusts change this folder."
-                : "Only the app it belongs to can open it, so Instrument can’t read it."}
+                ? "Windows ransomware protection is on for this folder."
+                : "Instrument can’t open this folder."}
           </ChatBoxLine>
         ) : reason || refused ? (
           <ChatBoxLine>
@@ -1389,10 +1388,10 @@ function cardTitle(ask: Ask, name: string): string {
  */
 function elsewhereLine(ask: Ask): string {
   if (ask.answered && !ask.answered.taken) {
-    return `You answered from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`;
+    return `You answered on ${ask.answered.by}. Waiting for ${ask.computer} to come online.`;
   }
   if (ask.answered) {
-    return `You answered from ${ask.answered.by}, and ${ask.computer} needs you to finish it there.`;
+    return `You answered on ${ask.answered.by}. Finish on ${ask.computer}.`;
   }
   return `You can answer this on ${ask.computer}.`;
 }

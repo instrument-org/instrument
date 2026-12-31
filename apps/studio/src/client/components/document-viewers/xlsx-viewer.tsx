@@ -83,11 +83,11 @@ export function workbookReadOnlyNote(
   byteLength: number,
 ) {
   return extension === "xlsm" || extension === "xltm"
-    ? "Workbooks with macros open read only."
+    ? "Workbooks with macros can’t be edited."
     : extension !== "xlsx"
-      ? "Workbooks in this format open read only."
+      ? "Workbooks in this format can’t be edited."
       : byteLength > MAX_EDITABLE_BYTES
-        ? "Workbooks this large open read only."
+        ? "This workbook is too large to edit."
         : undefined;
 }
 

@@ -70,7 +70,7 @@ describe("OS_CONVENTIONS", () => {
           "thisComputer": "this computer",
           "trash": "Trash",
           "trayPlace": "the system tray",
-          "trayQuit": "Quit from its icon in the system tray.",
+          "trayQuit": "To quit, click the Instrument icon in the system tray, then Quit Instrument.",
         },
         "mac": {
           "adminPasteLine": "Command copied. Paste it in Terminal, then choose Done.",
@@ -142,7 +142,7 @@ describe("OS_CONVENTIONS", () => {
           "thisComputer": "this Mac",
           "trash": "Trash",
           "trayPlace": "the menu bar",
-          "trayQuit": "Quit from its icon in the menu bar.",
+          "trayQuit": "To quit, click the Instrument icon in the menu bar, then Quit Instrument.",
         },
         "windows": {
           "adminPasteLine": "Command copied. Paste it in PowerShell as administrator, then choose Done.",
@@ -207,7 +207,7 @@ describe("OS_CONVENTIONS", () => {
           "thisComputer": "this PC",
           "trash": "Recycle Bin",
           "trayPlace": "the system tray",
-          "trayQuit": "Its icon is under ^ on the taskbar. Right-click the icon to quit.",
+          "trayQuit": "To quit, right-click the Instrument icon under ^ on the taskbar, then click Quit Instrument.",
         },
       }
     `);

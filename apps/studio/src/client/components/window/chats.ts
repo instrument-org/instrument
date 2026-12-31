@@ -248,7 +248,7 @@ const LIMITED = "Stopped at a usage limit";
  * Said once Instrument refused the chat's last turn for want of a plan or a
  * trial: not a limit reached, and the reply box's note says what unlocks it.
  */
-const PLAN_NEEDED = "Stopped: needs a plan";
+const PLAN_NEEDED = `Stopped: you need an ${APP_NAME} plan`;
 
 /** Said once Instrument refused the turn because the plan's last payment failed. */
 const PAYMENT_FAILED = "Stopped: payment didn’t go through";
@@ -466,16 +466,16 @@ export function emptyLineFor(filters: ChatFilters, total: number): string {
     return noResultsFor(search);
   }
   if (filters.place === "drafts") {
-    return "You don’t have any drafts right now";
+    return "No drafts";
   }
   if (filters.tags.includes("unread")) {
     return "You’re all caught up";
   }
   if (filters.tags.includes("bookmarked")) {
-    return "Chats you bookmark will show up here";
+    return "No bookmarked chats";
   }
   if (filters.place === "archived") {
-    return "Chats you archive will show up here";
+    return "No archived chats";
   }
-  return total === 0 ? "Press New to start a chat" : "There’s nothing here yet";
+  return total === 0 ? "No chats yet" : "No chats";
 }

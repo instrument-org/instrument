@@ -531,8 +531,8 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                     }
                     line={
                       openedChats > 0
-                        ? `Continue to pick up your ${openedChats === 1 ? "chat" : `${String(openedChats)} chats`} from before, or press Change to start fresh somewhere else.`
-                        : "Continue to pick up where you left off, or press Change to start fresh somewhere else."
+                        ? `It has ${openedChats === 1 ? "1 chat" : `${String(openedChats)} chats`}. To start over, choose a different folder.`
+                        : "To start over, choose a different folder."
                     }
                     title="You already have an Instrument folder here"
                   />
@@ -547,7 +547,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                         }
                       },
                     }}
-                    line="Most users place their Instrument folder in Documents. If you don’t allow access, it goes in your home folder instead."
+                    line="Allow access, or your Instrument folder will go in your home folder instead."
                     // copy: neil
                     title={`${APP_NAME} was denied access to your Documents folder.`}
                   />
@@ -555,7 +555,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                 {note === "noDocuments" && (
                   <FolderNote
                     icon={<HouseIcon />}
-                    line={`${APP_NAME} will put its folder in your home folder instead. Press Continue to use it, or Change to pick another place.`}
+                    line={`Your ${APP_NAME} folder will go in your home folder instead.`}
                     title="You don’t have a Documents folder"
                   />
                 )}
@@ -805,7 +805,7 @@ function MovingPage({
         how === "open"
           ? `Opening your ${APP_NAME} folder`
           : hasChats
-            ? `Setting up the new ${APP_NAME}`
+            ? `Moving your ${APP_NAME} folder`
             : `Setting up your ${APP_NAME} folder`
       }
     />

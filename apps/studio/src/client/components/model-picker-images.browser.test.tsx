@@ -144,10 +144,6 @@ describe("the composer's model picker, with Images", () => {
     await expect
       .element(page.getByRole("option", { name: "Auto Recommended (chosen)" }))
       .toBeVisible();
-    // The Settings row's description stays in Settings.
-    await expect
-      .element(page.getByText("Chats make images with this model."))
-      .not.toBeInTheDocument();
 
     await userEvent.click(page.getByRole("option", { name: "ChatGPT images" }));
 

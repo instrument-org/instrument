@@ -227,8 +227,7 @@ export function protectionBlocked({
           });
       },
     },
-    description:
-      "Ransomware protection only lets programs it trusts change this folder.",
+    description: "Windows ransomware protection is on for this folder.",
     line,
   });
 }
@@ -285,8 +284,8 @@ export function placedWords({
     onlyChanged === undefined
       ? undefined
       : changed.length === 1
-        ? `${shownName(onlyChanged)} changed before it could be ${done}, so it was left where it was.`
-        : `${count(changed)} changed before they could be ${done}, so they were left where they were.`,
+        ? `${shownName(onlyChanged)} wasn’t ${done} because it changed.`
+        : `${count(changed)} weren’t ${done} because they changed.`,
   ];
   const [only] = placed;
   if (!only) {
@@ -331,8 +330,8 @@ export function placedWords({
       replaced.length === 0
         ? undefined
         : replaced.length === 1
-          ? `The one they replaced is in the ${trash}.`
-          : `The ${count(replaced)} they replaced are in the ${trash}.`,
+          ? `The item you replaced is in the ${trash}.`
+          : `The ${count(replaced)} you replaced are in the ${trash}.`,
       ...leftBehind,
     ]),
     named: "placed",
@@ -395,7 +394,7 @@ export function refusalLine(reason: ComputerRefusal["reason"]) {
     case "app":
       return "This folder is protected";
     case "system":
-      return "macOS hasn’t let Instrument read this folder";
+      return "Instrument doesn’t have permission to open this folder";
   }
 }
 

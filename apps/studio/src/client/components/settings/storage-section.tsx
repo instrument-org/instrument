@@ -271,7 +271,7 @@ function UnrecognizedFolders() {
     <div {...settingAnchor("broken-folders")}>
       <SettingsSection
         count={folders.length}
-        description={`Something in their folders is missing or damaged. You can find them on your computer or move them to the ${osConventions().trash}.`}
+        description="Their files are missing or damaged."
         title="Chats that can’t be opened"
       >
         <FolderGroup
@@ -539,8 +539,8 @@ function InstrumentFolder() {
             {isOtherWorkspace ? (
               <p className="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
                 <ProhibitIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-                You can’t move one Instrument folder into another. Choose a
-                different place for yours.
+                This is already an Instrument folder. Choose a different
+                location.
               </p>
             ) : null}
           </AlertDialogBody>
@@ -574,8 +574,8 @@ function InstrumentFolder() {
               Open “{opening ? shownName(opening) : ""}”?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              It has its own chats and memories. {APP_NAME} will restart and
-              open it, and the folder you’re using now stays where it is.
+              This folder has its own chats and memories. {APP_NAME} will
+              restart to open it. Your current folder won’t be changed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {opening === null ? null : (

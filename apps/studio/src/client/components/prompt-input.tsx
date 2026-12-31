@@ -1318,7 +1318,7 @@ export const PromptInput = ({
       attachedFiles.length > 0 || attachedFolders.length > 0;
     const isFilesAlone = !trimmedPrompt && hasAttachments;
     const prompt = isFilesAlone
-      ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
+      ? reviewAttachedWords(attachedFiles.length, attachedFolders.length)
       : hasNothing && wordsWhenEmpty
         ? wordsWhenEmpty
         : trimmedPrompt;
@@ -2039,3 +2039,13 @@ export const PromptInput = ({
     </div>
   );
 };
+
+/** What a message of attachments alone asks for: "Review the 2 attached files and attached folder." */
+function reviewAttachedWords(files: number, folders: number): string {
+  const attached = (count: number, noun: string) =>
+    count === 1 ? `attached ${noun}` : `${count} attached ${noun}s`;
+  return `Review the ${[
+    ...(files > 0 ? [attached(files, "file")] : []),
+    ...(folders > 0 ? [attached(folders, "folder")] : []),
+  ].join(" and ")}.`;
+}

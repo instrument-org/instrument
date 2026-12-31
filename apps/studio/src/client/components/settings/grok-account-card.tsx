@@ -47,7 +47,7 @@ export function GrokAccountCard() {
                   <SignedOut />
                 </>
               ) : (
-                off && ` · Disabled, so ${APP_NAME} won’t use it`
+                off && " · Disabled"
               )}
             </span>
             {account.state === "no-subscription" && (

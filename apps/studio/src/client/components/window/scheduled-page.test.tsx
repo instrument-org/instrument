@@ -251,7 +251,6 @@ it("speaks of one chat alone as one", async () => {
   sixUnfinished();
   state.runs = [run("Flour prices")];
   await show();
-  expect(screen.queryByText("They start a minute apart.")).toBeNull();
   await press(screen.getByRole("button", { name: "Skip" }));
   expect(asked()).toEqual([
     ["workspace.chats.skipUnfinished", { ids: ["Flour prices"] }],

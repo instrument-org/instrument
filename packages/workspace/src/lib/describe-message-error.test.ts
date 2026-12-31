@@ -101,11 +101,11 @@ describe("describeMessageError", () => {
           "summary": "Model got stuck thinking",
         },
         "a reply the provider's content rules blocked": {
-          "detail": "The model’s provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
+          "detail": "Try rewording your message or switching to another model.",
           "summary": "Blocked by the provider’s content rules",
         },
         "a throttle reported inside a 200 stream": {
-          "detail": "The model is busy right now. Trying again in a moment usually clears it.",
+          "detail": "Try again in a moment.",
           "summary": "Model is busy",
         },
         "a turn the user stopped": {
@@ -117,7 +117,7 @@ describe("describeMessageError", () => {
           "summary": "Model got stuck repeating itself",
         },
         "content the provider refused": {
-          "detail": "The model wouldn’t accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
+          "detail": "It may be an attached file. Try starting a new chat.",
           "summary": "Content the model refused",
         },
       }
@@ -202,7 +202,7 @@ describe("describeMessageError", () => {
     expect(afterOutput).toEqual(beforeOutput);
     expect(beforeOutput).toMatchInlineSnapshot(`
       {
-        "detail": "The model stopped partway through its reply. Try again.",
+        "detail": "Try again.",
         "summary": "Reply was cut off",
       }
     `);
@@ -217,7 +217,7 @@ describe("describeMessageError", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "detail": "The model’s reply was empty. Try again.",
+        "detail": "Try again.",
         "summary": "Empty reply",
       }
     `);

@@ -1266,7 +1266,7 @@ function newTabAskOf(ask: OpenAsk): { atEnd?: true; from?: string } {
 
 /** Says a chat's address named none of the chats here. */
 function sayNoChat() {
-  toast("No chat at that address", {
-    description: "It may have been deleted, or the link is not for this chat.",
+  toast("Couldn’t find that chat", {
+    description: "It may have been deleted.",
   });
 }

@@ -117,7 +117,7 @@ it("a draft claimed again keeps its own words, which its message can say more th
   await store.set(claimDraftAgainAtom, {
     chatId: CHAT,
     id: "a",
-    words: "Review the 1 added file to help with this request.",
+    words: "Review the attached file.",
   });
 
   expect(store.get(draftsAtom)).toMatchObject([

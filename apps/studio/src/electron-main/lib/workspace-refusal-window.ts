@@ -120,9 +120,9 @@ export async function showWorkspaceRefusal({
       });
     }
     await show({
-      body: ["This takes a moment."],
+      body: [],
       buttons: [{ action: "quit", label: "Quit" }],
-      title: `Looking for a newer version of ${APP_NAME}`,
+      title: "Checking for updates",
     });
     await updater.checkForUpdates({ notify: true });
   };
@@ -152,13 +152,9 @@ export async function showWorkspaceRefusal({
       case "canceled":
       case "error": {
         await show({
-          body: [
-            status.type === "error"
-              ? `${escapeHtml(status.message)}. Check your internet connection and try again.`
-              : "The download stopped. Check your internet connection and try again.",
-          ],
+          body: ["Check your internet connection and try again."],
           buttons: tryAgain,
-          title: `${APP_NAME} couldn’t check for updates`,
+          title: `Couldn’t update ${APP_NAME}`,
         });
         return;
       }

@@ -21,7 +21,7 @@ import { describeWhen } from "./billing";
 
 /** Grok connection copy shared by provider settings and the unmade video card. */
 export const GROK_CONNECT_COPY = {
-  caption: "Use your own paid Grok or X subscription here.",
+  caption: "Use your own paid Grok or X subscription.",
 };
 
 /** What each provider is called. */
@@ -67,29 +67,28 @@ export interface ConnectPageCopy {
  */
 export type WaitingStage = "back" | "browser" | "preparing";
 
-/** The waiting page's title and the line under it, for each stage. */
+/** The waiting page's title and any line under it, for each stage. */
 export function waitingPageCopy(
   provider: Exclude<ConnectProvider, "instrument">,
   stage: WaitingStage,
-): ConnectPageCopy {
+): { subtitle?: string; title: string } {
   const name = CONNECT_NAMES[provider];
   switch (stage) {
     case "back": {
       return {
-        subtitle: `${APP_NAME} is getting your ${name} account ready.`,
         title: `You’re signed in to ${name}`,
       };
     }
     case "browser": {
       return {
-        subtitle: `${name} is open in your browser.`,
-        title: `Finish signing in to ${name}`,
+        subtitle: `Sign in to ${name}, then return here.`,
+        title: "Finish in your browser",
       };
     }
     case "preparing": {
       return {
-        subtitle: `${APP_NAME} is setting up Claude Code first. Your browser opens as soon as it’s ready.`,
-        title: `Getting ready to sign in to ${name}`,
+        subtitle: "Your browser will open next so you can sign in.",
+        title: "Downloading Claude Code",
       };
     }
   }

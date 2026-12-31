@@ -21,7 +21,7 @@ type WebFetchPart = Extract<
 export function ToolWebFetch({ part }: { part: WebFetchPart }) {
   const { isStreaming } = useToolCallSession();
   if (!part.input) {
-    return <ToolCardEmpty message="The address has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const url = typeof part.input.url === "string" ? part.input.url : "";

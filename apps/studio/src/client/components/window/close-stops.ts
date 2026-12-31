@@ -138,14 +138,14 @@ export function stopQuestionCopy({
     return {
       description: isUsingPage
         ? what === "tab" && closes === 1
-          ? `${using} is using this page. Closing this tab stops what it’s working on.`
-          : `${using} is using a page in ${closing}. Closing it stops the chat’s work.`
-        : `Closing ${closing} stops what ${named} is working on.`,
+          ? `${using} is using this page. Closing this tab will stop the chat.`
+          : `${using} is using a page in ${closing}. Closing it will stop the chat.`
+        : `Closing ${closing} will stop ${named}.`,
       title: "Stop this chat?",
     };
   }
   return {
-    description: `Closing ${closing} stops what these chats are working on.`,
+    description: `Closing ${closing} will stop these chats.`,
     title: `Stop ${chats.length.toString()} chats?`,
   };
 }

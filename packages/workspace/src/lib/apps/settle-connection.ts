@@ -85,7 +85,7 @@ function eventOf(
 }
 
 /**
- * "Done signing in" on an app's site: the user's word is all there is, since
+ * "Done" on an app's site: the user's word is all there is, since
  * nothing here can see a session in the browser. For a web app it is the
  * whole of the connection, pinned to the manifest as it stands, so a site the
  * agent moves the app to later asks again; the chat is woken the way a

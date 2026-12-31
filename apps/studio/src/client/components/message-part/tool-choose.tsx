@@ -1316,7 +1316,7 @@ export function ToolChoose({
     );
   }
   if (questions.length === 0) {
-    return <ToolCardEmpty message="The question has not arrived yet." />;
+    return <ToolCardEmpty message="Loading…" />;
   }
 
   const output =
@@ -1358,7 +1358,7 @@ export function ToolChoose({
     ask === undefined || output !== undefined
       ? undefined
       : given && !ask.here
-        ? `You answered from ${given.by}. ${ask.computer} needs to be on for it to take effect.`
+        ? `You answered on ${given.by}. Waiting for ${ask.computer} to come online.`
         : !given && ask.away
           ? `${ask.here ? "This computer" : ask.computer} wasn’t available when you answered on ${ask.away.by}. Please answer again.`
           : undefined;

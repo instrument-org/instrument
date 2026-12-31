@@ -162,7 +162,7 @@ export function NotificationRow({
       return (
         <SetupRow
           icon={<BellSimpleSlashIcon />}
-          line="This happened without asking you. You can skip this step for now."
+          line="You can skip this step for now."
           muted
           // oxlint-disable-next-line studio/no-os-words -- the notifications step shows only on macOS
           title={`Your Mac turned off notifications for ${APP_NAME}`}

@@ -65,13 +65,6 @@ export function quitPrompt({
     return undefined;
   }
   const parts: string[] = [];
-  if (chatCount > 0) {
-    parts.push(
-      chatCount === 1
-        ? "Quitting stops what it’s working on."
-        : "Quitting stops what they’re working on.",
-    );
-  }
   if (updating) {
     const finishes = `If you quit, the update finishes the next time you open ${APP_NAME}.`;
     parts.push(

@@ -188,8 +188,7 @@ export function MemorySection() {
   useEffect(() => {
     if (isNamedMissing) {
       toast(`No memory named “${named}”`, {
-        description:
-          "It may have been deleted, or there was never a memory with that name.",
+        description: "It may have been deleted.",
         id: `memory-missing:${named}`,
       });
     }
@@ -570,7 +569,7 @@ function ImportPage({ onBack }: { onBack: () => void }) {
           start(pastePrompt(answer));
         }}
       />
-      <SettingsSection title={`Or let ${APP_NAME} ask for you`}>
+      <SettingsSection title={`Or have ${APP_NAME} import them`}>
         <SettingsCard>
           {WEB_SOURCES.map((source) => (
             <SourceRow

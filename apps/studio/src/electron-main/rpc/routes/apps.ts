@@ -471,7 +471,7 @@ const stopWebSignIn = base
   });
 
 /**
- * "Done signing in" on an app's site (`signedInOnSite`), told to the
+ * "Done" on an app's site (`signedInOnSite`), told to the
  * workspace with the other sites a web app's sign-in left cookies on, which
  * only the browser here says.
  */

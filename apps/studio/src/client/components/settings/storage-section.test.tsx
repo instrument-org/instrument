@@ -138,7 +138,7 @@ describe("InstrumentFolder", () => {
     await pickNotes();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Don’t make one" }),
+      await screen.findByRole("button", { name: "Use this folder" }),
     );
 
     expect(await screen.findByLabelText("sam › Notes")).toBeDefined();
@@ -155,7 +155,7 @@ describe("InstrumentFolder", () => {
     }));
     await pickNotes();
 
-    const madeBy = `It has files ${APP_NAME} made for you before, and ${APP_NAME}’s new files will go in beside them.`;
+    const madeBy = `It has files ${APP_NAME} made for you before. ${APP_NAME} will add new files to this folder.`;
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain(
       `“Notes” already has a folder named “${HOME_FOLDERS.instrument}”${madeBy}`,
@@ -179,7 +179,7 @@ describe("InstrumentFolder", () => {
 
     expect(
       await screen.findByText(
-        "You can’t move one Instrument folder into another. Choose a different place for yours.",
+        "This is already an Instrument folder. Choose a different location.",
       ),
     ).toBeDefined();
     expect(
@@ -236,9 +236,9 @@ describe("FolderSync", () => {
       renderWithProviders(<StorageSection />);
 
       fireEvent.click(await screen.findByRole("button", { name: "Details" }));
-      expect(await screen.findByText("All sent")).toBeDefined();
+      expect(await screen.findByText("All uploaded")).toBeDefined();
       expect(
-        ["Up to date", "All synced", "All here"].map(
+        ["Up to date", "All synced", "All downloaded"].map(
           (claim) => screen.queryByText(claim) !== null,
         ),
       ).toEqual([claims, claims, claims]);

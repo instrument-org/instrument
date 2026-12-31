@@ -23,6 +23,8 @@ const PROGRESS_INTERVAL_MS = 250;
 let downloads: BrowserDownload[] | null = null;
 // The transfers still running, for a cancel to reach.
 const running = new Map<string, DownloadItem>();
+// When each of those last had new data, or began.
+const receivedAt = new Map<string, number>();
 
 /**
  * The page a download started from and, when a press there started it, where
@@ -162,7 +164,14 @@ export function trackDownload(
   };
   listOncePlaced();
   running.set(id, item);
+  receivedAt.set(id, Date.now());
+  let received = item.getReceivedBytes();
   item.on("updated", (_event, state) => {
+    // Chromium says this for a retry that got nothing too.
+    if (item.getReceivedBytes() > received) {
+      receivedAt.set(id, Date.now());
+    }
+    received = item.getReceivedBytes();
     if (!listOncePlaced()) {
       return;
     }
@@ -176,6 +185,7 @@ export function trackDownload(
   });
   item.once("done", (_event, state) => {
     running.delete(id);
+    receivedAt.delete(id);
     if (!listOncePlaced()) {
       if (replaces !== undefined) {
         retrying.delete(replaces);
@@ -290,6 +300,14 @@ export function runningDownloadNames(): string[] {
   return list()
     .filter((download) => running.has(download.id))
     .map((download) => download.filename);
+}
+
+/** The downloads still running, paused and dropped ones too, each with when it last had new data. */
+export function runningDownloads(): { id: string; receivedAt: number }[] {
+  return list().flatMap(({ id }) => {
+    const at = receivedAt.get(id);
+    return at === undefined ? [] : [{ id, receivedAt: at }];
+  });
 }
 
 /** Stops a running download; its `done` takes it off the running list. */

@@ -81,6 +81,13 @@ const stretchArb: fc.Arbitrary<Stretch> = fc.record({
   work: fc.constantFrom("busy" as const, "idle" as const, "unknown" as const),
 });
 
+const FRESH: IdleRestartState = {
+  downloads: new Map(),
+  noWindowSince: undefined,
+  quietSince: undefined,
+  readAt: undefined,
+};
+
 class Computer {
   attempts: RestartAttempts | undefined;
   lastAt: number | undefined;
@@ -93,10 +100,7 @@ class Computer {
   /** Since when the reading has been one the person stepped away in with nothing in the way. */
   owedSince: number | undefined;
   now = T0;
-  policy: IdleRestartState = {
-    noWindowSince: undefined,
-    quietSince: undefined,
-  };
+  policy = FRESH;
   restarts: { at: number; from: string; reason: string; to: string }[] = [];
   running = 1;
   staged: { since: number; version: number } | undefined;
@@ -116,7 +120,7 @@ class Computer {
     }
     if (stretch.window === "focused" && this.window !== "focused") {
       // `browser-window-focus` starts both clocks over.
-      this.policy = { noWindowSince: undefined, quietSince: undefined };
+      this.policy = FRESH;
     }
     this.window = stretch.window;
     const shown = stretch.window !== "hidden";
@@ -164,6 +168,7 @@ class Computer {
             to: String(this.staged.version),
           })
         : 0,
+      downloads: [],
       lastAutomaticRestartAt: this.lastAt,
       pageAskedAt: undefined,
       pageEditedAt: undefined,
@@ -237,7 +242,7 @@ class Computer {
       to,
     });
     // A new process: the policy's clocks start over.
-    this.policy = { noWindowSince: undefined, quietSince: undefined };
+    this.policy = FRESH;
     this.owedSince = undefined;
     if (stretch.installs) {
       this.running = this.staged.version;

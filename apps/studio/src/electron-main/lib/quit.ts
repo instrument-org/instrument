@@ -14,11 +14,10 @@ let byPerson = false;
 /** Whether an unattended quit was reported before the quit was started (`requestUnattendedQuit`). */
 let unattendedBeforeStart = false;
 
-/** What quitting now would stop or lose. */
+/** What quitting now would stop or lose, the downloads aside (`runningDownloads`). */
 export type RunningWork = {
   agents: number;
   dictating: boolean;
-  downloads: number;
   jobs: number;
   /** Whether a scheduled run is under way, or its time has come and it waits to start. */
   scheduledRun: boolean;
@@ -133,7 +132,7 @@ export function approveQuitQuietly(): boolean {
 }
 
 /**
- * Whether quitting now would stop or lose anything: `idle` before the workspace
+ * Whether quitting now would stop or lose anything but a download: `idle` before the workspace
  * starts, which nothing runs without, and `unknown` when the count fails,
  * which a caller that must not interrupt anything reads as busy.
  */
@@ -145,7 +144,6 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
     const work = await countRunningWork();
     return work.agents > 0 ||
       work.jobs > 0 ||
-      work.downloads > 0 ||
       work.dictating ||
       work.scheduledRun ||
       work.unsavedDrafts

@@ -106,6 +106,22 @@ describe("download list", () => {
     ]);
   });
 
+  it("tells when each running download last had new data, whatever a retry that got none says", async () => {
+    vi.useFakeTimers({ now: 1000, toFake: ["Date"] });
+    const list = await launch();
+    const download = makeItem();
+    const id = list.trackDownload(download.item, "/nowhere/report.pdf");
+    vi.setSystemTime(2000);
+    download.progress(512);
+    vi.setSystemTime(3000);
+    download.progress(512);
+    download.interrupt();
+    expect(list.runningDownloads()).toEqual([{ id, receivedAt: 2000 }]);
+
+    download.finish();
+    expect(list.runningDownloads()).toEqual([]);
+  });
+
   it("follows a download's progress to the end", async () => {
     const list = await launch();
     const download = makeItem();

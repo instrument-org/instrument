@@ -21,8 +21,10 @@ const T0 = 1_000_000_000_000;
 const IN_VIEW = { focused: false, fullScreen: false, shown: true };
 const NO_WINDOW = { focused: false, fullScreen: false, shown: false };
 const FRESH: IdleRestartState = {
+  downloads: new Map(),
   noWindowSince: undefined,
   quietSince: undefined,
+  readAt: undefined,
 };
 
 // Nothing in the way, a window in view behind another app, the person at
@@ -30,6 +32,7 @@ const FRESH: IdleRestartState = {
 function facts(overrides: Partial<IdleRestartFacts> = {}): IdleRestartFacts {
   return {
     attempts: 0,
+    downloads: [],
     lastAutomaticRestartAt: undefined,
     now: T0,
     pageAskedAt: undefined,
@@ -90,7 +93,7 @@ describe("what holds a restart back", () => {
     (_, overrides, blocker) => {
       const step = stepIdleRestart({
         facts: facts({ person: locked, ...overrides }),
-        state: { noWindowSince: undefined, quietSince: T0 - DAY },
+        state: { ...FRESH, quietSince: T0 - DAY },
       });
       expect(step.verdict).toEqual({ blocker, type: "wait" });
       expect(step.state.quietSince).toBeUndefined();
@@ -104,6 +107,58 @@ describe("what holds a restart back", () => {
         state: FRESH,
       }).verdict,
     ).toEqual({ reason: "locked", type: "restart" });
+  });
+
+  describe("a download", () => {
+    // A reading every five minutes from `from` to `to` hours in, each with
+    // the downloads as they are then.
+    const readings = (
+      from: number,
+      to: number,
+      downloads: (now: number) => IdleRestartFacts["downloads"],
+    ) =>
+      Array.from({ length: (to - from) * 12 + 1 }, (_, index) => {
+        const now = T0 + from * HOUR + index * 5 * MINUTE;
+        return facts({ downloads: downloads(now), now, person: locked });
+      });
+    const PAUSED = { id: "paused", receivedAt: T0 };
+
+    it("gives way once every one has had no new data for sixteen hours", () => {
+      const one = kinds(run(readings(0, 16, () => [PAUSED])));
+      expect(one.at(-2)).toBe("downloading");
+      expect(one.at(-1)).toBe("locked");
+      // Another that came and went meanwhile leaves the first one's hours.
+      const two = kinds(
+        run([
+          ...readings(0, 15, () => [PAUSED]),
+          ...readings(15, 16, (now) => [
+            PAUSED,
+            { id: "running", receivedAt: now },
+          ]),
+          ...readings(16, 16, () => [PAUSED]),
+        ]),
+      );
+      expect(two.at(-2)).toBe("downloading");
+      expect(two.at(-1)).toBe("locked");
+    });
+
+    it("holds for as long as data comes", () => {
+      expect(
+        kinds(
+          run(readings(0, 40, (now) => [{ id: "running", receivedAt: now }])),
+        ).at(-1),
+      ).toBe("downloading");
+    });
+
+    it("holds through a night asleep, which it could get no data in", () => {
+      const verdicts = kinds(
+        run([
+          ...readings(0, 1, () => [PAUSED]),
+          ...readings(20, 20, () => [PAUSED]),
+        ]),
+      );
+      expect(verdicts.at(-1)).toBe("downloading");
+    });
   });
 
   it("gives way over a page nobody has put anything into for sixteen hours", () => {
@@ -242,7 +297,7 @@ describe("the person stepping away", () => {
           person: { awayMs: HOUR, lockedSince: T0 - HOUR },
           windows: NO_WINDOW,
         }),
-        state: { noWindowSince: T0 - HOUR, quietSince: undefined },
+        state: { ...FRESH, noWindowSince: T0 - HOUR },
       }).verdict,
     ).toEqual({ reason: "locked", type: "restart" });
   });
@@ -312,6 +367,7 @@ describe("the backstop", () => {
 describe("the last look before the quit", () => {
   // The last look is one more reading, with the state the countdown left.
   const ready: IdleRestartState = {
+    ...FRESH,
     noWindowSince: T0 - 10 * MINUTE,
     quietSince: T0 - 10 * MINUTE,
   };
@@ -436,14 +492,15 @@ describe("timings", () => {
   it("turns minutes into seconds, three days into 30 s and the hour into a minute for a test run", () => {
     expect(idleRestartTimings({ fast: true })).toMatchInlineSnapshot(`
       {
+        "awakeGapMs": 300000,
         "backstopAfterMs": 30000,
         "backstopQuietMs": 10000,
         "checkTimeoutMs": 10000,
+        "leftAloneMs": 30000,
         "lockedMs": 1000,
         "maxAttempts": 2,
         "noWindowMs": 5000,
         "pageAsksAgainMs": 10000,
-        "pageEditedMs": 30000,
         "personAwayMs": 15000,
         "recheckMs": 1000,
         "relaunchFreshMs": 300000,

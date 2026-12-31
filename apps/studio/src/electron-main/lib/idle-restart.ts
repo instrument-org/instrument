@@ -1,5 +1,6 @@
 import { app, BrowserWindow, powerMonitor } from "electron";
 
+import { runningDownloads } from "../browser-view/download-list";
 import { getBrowserViewManager } from "../browser-view/manager";
 import { anyPageCapturing } from "../browser-view/page-capture";
 import {
@@ -47,8 +48,10 @@ export function startIdleRestart({
   updater: AppUpdaterHandle;
 }) {
   let state: IdleRestartState = {
+    downloads: new Map(),
     noWindowSince: undefined,
     quietSince: undefined,
+    readAt: undefined,
   };
   // Bumped by every focus, so a reading taken before one cannot restart the
   // countdown it reset.
@@ -67,7 +70,7 @@ export function startIdleRestart({
   // would otherwise see a window minimized again with the clock from before.
   app.on("browser-window-focus", () => {
     focuses += 1;
-    state = { noWindowSince: undefined, quietSince: undefined };
+    state = { ...state, noWindowSince: undefined, quietSince: undefined };
   });
   powerMonitor.on("lock-screen", () => {
     lockedAt = Date.now();
@@ -120,6 +123,7 @@ export function startIdleRestart({
     const now = Date.now();
     return {
       attempts: recorded.attempts,
+      downloads: runningDownloads(),
       lastAutomaticRestartAt: recorded.lastAt,
       now,
       pageAskedAt,

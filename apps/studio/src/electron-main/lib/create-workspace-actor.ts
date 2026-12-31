@@ -450,7 +450,6 @@ function handleWorkspaceQuit(
       runningWork: async () => ({
         ...(await readWorkspaceWork(hostClientNow)),
         dictating: isDictationInProgress(),
-        downloads: runningDownloadNames().length,
         unsavedDrafts: hasUnsavedDrafts(),
       }),
     },

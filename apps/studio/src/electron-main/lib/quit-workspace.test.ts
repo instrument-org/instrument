@@ -130,7 +130,6 @@ function readWork(host: Awaited<ReturnType<typeof freshQuit>>) {
     runningWork: async () => ({
       ...(await host.readWorkspaceWork(host.hostClientNow)),
       dictating: false,
-      downloads: 0,
       unsavedDrafts: false,
     }),
   });

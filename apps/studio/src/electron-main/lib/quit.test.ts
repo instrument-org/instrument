@@ -10,7 +10,6 @@ const runningWork = () =>
   Promise.resolve({
     agents: 0,
     dictating: false,
-    downloads: 0,
     jobs: 0,
     scheduledRun: false,
     unsavedDrafts: false,
@@ -303,7 +302,6 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 0,
         scheduledRun: false,
         unsavedDrafts: false,
@@ -315,7 +313,6 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 1,
         dictating: false,
-        downloads: 0,
         jobs: 0,
         scheduledRun: false,
         unsavedDrafts: false,
@@ -327,7 +324,6 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 2,
         scheduledRun: false,
         unsavedDrafts: false,
@@ -339,19 +335,6 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: true,
-        downloads: 0,
-        jobs: 0,
-        scheduledRun: false,
-        unsavedDrafts: false,
-      },
-      "busy",
-    ],
-    [
-      "a download",
-      {
-        agents: 0,
-        dictating: false,
-        downloads: 1,
         jobs: 0,
         scheduledRun: false,
         unsavedDrafts: false,
@@ -363,7 +346,6 @@ describe("a quit the app decides on alone", () => {
       {
         agents: 0,
         dictating: false,
-        downloads: 0,
         jobs: 0,
         scheduledRun: false,
         unsavedDrafts: true,

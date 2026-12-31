@@ -11,7 +11,7 @@ import {
   projectFoldersFileIn,
   rewriteProjectFolderPathsSync,
 } from "./chat/project-folders-file";
-import { hostPathWithin, realHostPath } from "./host-path";
+import { foldPath, hostPathWithin, realHostPath } from "./host-path";
 import {
   type JsonRecord,
   readJsonRecordSync,
@@ -124,10 +124,8 @@ export function rewriteStoredPaths({
 }): string[] {
   const done: string[] = [];
   const ahead = readMovesAhead(machineDir, done);
-  const all = [
-    ...moves,
-    ...ahead.filter((move) => !moves.some((each) => sameMove(each, move))),
-  ];
+  const isGiven = isOneOf(moves);
+  const all = [...moves, ...ahead.filter((move) => !isGiven(move))];
   if (all.length === 0) {
     return done;
   }
@@ -155,15 +153,14 @@ export function noteMovesAhead(
     return [];
   }
   const file = movesAheadFile(machineDir);
+  const isNotedAgain = isOneOf(moves);
   try {
     setAsideDamagedRecordSync(file);
     updateJsonRecordSync(file, (held) => {
       const noted = movesIn(held);
       return {
         moves: [
-          ...noted.filter(
-            (each) => !moves.some((move) => sameMove(each, move)),
-          ),
+          ...noted.filter((each) => !isNotedAgain(each)),
           ...moves.map(({ from, to }) => ({ from, to })),
         ],
       };
@@ -211,11 +208,10 @@ export function markPermissionsFollowed(
   machineDir: string,
   moves: readonly PathMove[],
 ): void {
+  const isFollowed = isOneOf(moves);
   updateJsonRecordSync(movesAheadFile(machineDir), (held) => ({
     moves: movesIn(held).map((noted) =>
-      moves.some((move) => sameMove(move, noted))
-        ? { ...noted, permissionsFollowed: true }
-        : noted,
+      isFollowed(noted) ? { ...noted, permissionsFollowed: true } : noted,
     ),
   }));
 }
@@ -227,11 +223,10 @@ function takeOffMovesAhead(
   done: string[],
 ) {
   const file = movesAheadFile(machineDir);
+  const isWritten = isOneOf(written);
   try {
     const left = updateJsonRecordSync(file, (held) => {
-      const still = movesIn(held).filter(
-        (move) => !written.some((each) => sameMove(each, move)),
-      );
+      const still = movesIn(held).filter((move) => !isWritten(move));
       return { moves: still.length > 0 ? still : undefined };
     });
     if (Object.keys(left).length === 0) {
@@ -264,8 +259,11 @@ function movesIn(held: Record<string, unknown>): NotedMove[] {
   );
 }
 
-function sameMove(a: PathMove, b: PathMove): boolean {
-  return a.from === b.from && a.to === b.to;
+/** Asks whether a move is one of `moves`. */
+function isOneOf(moves: readonly PathMove[]): (move: PathMove) => boolean {
+  const keyOf = ({ from, to }: PathMove) => `${from}\0${to}`;
+  const keys = new Set(moves.map(keyOf));
+  return (move) => keys.has(keyOf(move));
 }
 
 /** Every store's paths where `moves` took them, `ahead` the ones of those said ahead. */
@@ -283,16 +281,14 @@ function rewriteAll({
   rootDir: string;
 }) {
   const where = (hostPath: string) => movedTo(hostPath, moves);
-  const followed = ahead.filter((move) => move.permissionsFollowed);
+  const isFollowed = isOneOf(ahead.filter((move) => move.permissionsFollowed));
   rewritePermissions({
     done,
     machineDir,
-    where: (hostPath) =>
-      permissionPathAfter(
-        hostPath,
-        ahead.filter((move) => !move.permissionsFollowed),
-        moves.filter((move) => !followed.some((each) => sameMove(each, move))),
-      ),
+    where: permissionPathAfter(
+      ahead.filter((move) => !move.permissionsFollowed),
+      moves.filter((move) => !isFollowed(move)),
+    ),
   });
   rewriteProjectFolders({ done, machineDir, where });
   rewriteMovedOutputs({ done, machineDir, where });
@@ -583,42 +579,87 @@ function rewriteDraftContext({
 }
 
 /**
- * Where a path is after `moves` that were all made, one after another: each
- * that holds it is followed, whatever is at its old place now.
+ * Where paths are after `moves` that were all made, one after another: each
+ * move that holds a path is followed, whatever is at its old place now. The
+ * moves are found by the folders above the path, so asking costs the same
+ * however many there are.
  */
 export function pathAfterMoves(
-  hostPath: string,
   moves: readonly PathMove[],
-): string {
-  let at = hostPath;
-  for (const { from, to } of moves) {
-    // By where both really are too: a rule named through a link
-    // (`/tmp/a` for `/private/tmp/a`) holds the same folder.
-    const within =
-      hostPathWithin(from, at) ??
-      hostPathWithin(realHostPath(from), realHostPath(at));
-    if (within !== null) {
-      // The folder itself with no slash after it, as a rule or grant is
-      // looked up by its exact path.
-      at = path.join(to, within === "/" ? "." : `.${within}`);
+): (hostPath: string) => string {
+  // By where both really are too: a rule named through a link
+  // (`/tmp/a` for `/private/tmp/a`) holds the same folder.
+  const given = movesByFolder(moves.map(({ from }) => from));
+  const real = movesByFolder(moves.map(({ from }) => realHostPath(from)));
+  return (hostPath) => {
+    let at = hostPath;
+    let next = 0;
+    for (;;) {
+      const index = Math.min(given(at, next), real(realHostPath(at), next));
+      const move = moves[index];
+      if (!move) {
+        return at;
+      }
+      const within =
+        hostPathWithin(move.from, at) ??
+        hostPathWithin(realHostPath(move.from), realHostPath(at));
+      if (within !== null) {
+        // The folder itself with no slash after it, as a rule or grant is
+        // looked up by its exact path.
+        at = path.join(move.to, within === "/" ? "." : `.${within}`);
+      }
+      next = index + 1;
     }
-  }
-  return at;
+  };
 }
 
 /**
- * Where a path in the permissions is after the moves said `ahead`, so a rule
+ * Answers the first of `froms`, from `next` on, that a path is or is inside,
+ * by its place in the list, or Infinity for none.
+ */
+function movesByFolder(
+  froms: readonly string[],
+): (hostPath: string, next: number) => number {
+  const places = new Map<string, number[]>();
+  for (const [index, from] of froms.entries()) {
+    const folder = foldPath(path.resolve(from));
+    const held = places.get(folder);
+    if (held) {
+      held.push(index);
+    } else {
+      places.set(folder, [index]);
+    }
+  }
+  return (hostPath, next) => {
+    let first = Infinity;
+    let folder = foldPath(path.resolve(hostPath));
+    for (;;) {
+      const index = places.get(folder)?.find((place) => place >= next);
+      first = Math.min(first, index ?? Infinity);
+      const parent = path.dirname(folder);
+      if (parent === folder) {
+        return first;
+      }
+      folder = parent;
+    }
+  };
+}
+
+/**
+ * Where paths in the permissions are after the moves said `ahead`, so a rule
  * stays on the folder the person set it on whatever has its old name since.
  * A move said ahead may not have been made: one that leads nowhere is
  * followed as `movedTo` follows `moves`, by what is there.
  */
 export function permissionPathAfter(
-  hostPath: string,
   ahead: readonly PathMove[],
   moves: readonly PathMove[] = ahead,
-): string {
-  const at = pathAfterMoves(hostPath, ahead);
-  return at !== hostPath && fs.existsSync(at) ? at : movedTo(hostPath, moves);
+): (hostPath: string) => string {
+  const where = pathAfterMoves(ahead);
+  return (hostPath) => {
+    const at = where(hostPath);
+    return at !== hostPath && fs.existsSync(at) ? at : movedTo(hostPath, moves);
+  };
 }
 
 /**

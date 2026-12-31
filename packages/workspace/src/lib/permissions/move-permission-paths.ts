@@ -19,8 +19,9 @@ import { permissionsFile } from "./permissions-file";
 export async function movePermissionPaths(
   moves: readonly PathMove[],
 ): Promise<void> {
-  const chats = await writePermissionPaths(permissionsFile(), (hostPath) =>
-    pathAfterMoves(hostPath, moves),
+  const chats = await writePermissionPaths(
+    permissionsFile(),
+    pathAfterMoves(moves),
   );
   for (const id of chats) {
     const chat = ChatIdSchema.safeParse(id);

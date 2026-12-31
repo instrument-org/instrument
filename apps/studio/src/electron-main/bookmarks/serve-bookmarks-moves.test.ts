@@ -141,7 +141,7 @@ it("writes a bookmark in a renamed folder where every computer finds the file", 
   ]);
   fs.renameSync(from, to);
 
-  await moveBookmarks({ from, to });
+  await moveBookmarks([{ from, to }]);
 
   const { bookmarks, close } = await storeOf(THERE);
   const stored = new Map(
@@ -208,7 +208,7 @@ it("follows a rename once the computer that kept the bookmark says where its fol
     );
   });
   fs.renameSync(from, to);
-  await moveBookmarks({ from, to });
+  await moveBookmarks([{ from, to }]);
 
   say(late, lateFolder);
 
@@ -230,9 +230,9 @@ it("leaves a bookmark on its own file when the old name goes to another before i
   const madeSince = Date.now() + 1000;
 
   fs.renameSync(at("plan.md"), at("plan-old.md"));
-  const first = moveBookmarks({ from: at("plan.md"), to: at("plan-old.md") });
+  const first = moveBookmarks([{ from: at("plan.md"), to: at("plan-old.md") }]);
   fs.renameSync(at("new.md"), at("plan.md"));
-  const second = moveBookmarks({ from: at("new.md"), to: at("plan.md") });
+  const second = moveBookmarks([{ from: at("new.md"), to: at("plan.md") }]);
   // One kept by the old name meanwhile, on what has it now.
   vi.spyOn(Date, "now").mockReturnValue(madeSince);
   await applyBookmarkOpsFromMain([add("since", fileAddressOf(at("plan.md")))]);
@@ -268,7 +268,7 @@ it("leaves an address the person gave a bookmark while an earlier change was bei
   ];
   const looks = disk.looks;
   fs.renameSync(from, to);
-  const moving = moveBookmarks({ from, to });
+  const moving = moveBookmarks([{ from, to }]);
   await vi.waitFor(() => {
     expect(disk.looks).toBe(looks + 1);
   });
@@ -291,7 +291,7 @@ it("gives a bookmark the new spelling of a name that changed only in case", asyn
   ]);
   fs.renameSync(from, to);
 
-  await moveBookmarks({ from, to });
+  await moveBookmarks([{ from, to }]);
 
   expect(bookmarkedUrls()).toContain(fileAddressOf(to, { isFolder: true }));
 });

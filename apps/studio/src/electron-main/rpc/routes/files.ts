@@ -463,11 +463,17 @@ const ClashSchema = ClashFactsSchema.extend({
   }),
 });
 
+/**
+ * Everything picked for one drop, paste, copy or cut, in one call so that one
+ * undo takes all of it back: thousands, for a folder of photos.
+ */
+const PickedPathsSchema = z.array(HostPathSchema).min(1).max(10_000);
+
 const PlaceInputSchema = z.object({
   folder: HostPathSchema,
   /** A copy into its own folder takes a number, as an Option-drag's does. */
   numbersInPlace: z.boolean().optional(),
-  paths: z.array(HostPathSchema).min(1).max(1000),
+  paths: PickedPathsSchema,
   /** The person's answer for each clash, by the source's path. */
   resolutions: z
     .record(z.string(), z.enum(["keepBoth", "replace", "skip"]))
@@ -612,7 +618,7 @@ const clashes = base
     z.object({
       folder: HostPathSchema,
       op: z.enum(["copy", "move"]),
-      paths: z.array(HostPathSchema).min(1).max(1000),
+      paths: PickedPathsSchema,
     }),
   )
   .output(z.object({ clashes: z.array(ClashSchema) }))
@@ -639,7 +645,7 @@ const copyToClipboard = base
         .string()
         .refine((name) => isUsableName(name.replace(/^\./, "")))
         .optional(),
-      paths: z.array(HostPathSchema).min(1).max(1000),
+      paths: PickedPathsSchema,
     }),
   )
   .handler(async ({ errors, input }) => {
@@ -1018,9 +1024,7 @@ const trashProjectFolder = base
  */
 async function followMoves(moves: readonly PathMove[]) {
   const permissions = followInPermissions(moves);
-  for (const { from, to } of moves) {
-    followMove(from, to);
-  }
+  followMove(moves);
   await permissions;
 }
 

@@ -416,8 +416,8 @@ describe("opened files", () => {
     history.addFileOpen({ at: 1, path: "/a/doc.txt", via: "tab" });
     history.addFileOpen({ at: 2, path: "/a/sub/deep.txt", via: "tab" });
     history.addFileOpen({ at: 3, path: "/ab/other.txt", via: "tab" });
-    history.moveFiles("/a/doc.txt", "/a/renamed.txt");
-    history.moveFiles("/a", "/b");
+    history.moveFiles([{ from: "/a/doc.txt", to: "/a/renamed.txt" }]);
+    history.moveFiles([{ from: "/a", to: "/b" }]);
     expect(history.openedFiles(10).map((file) => file.path)).toEqual([
       "/ab/other.txt",
       "/b/sub/deep.txt",
@@ -429,7 +429,7 @@ describe("opened files", () => {
     const history = store();
     history.addFileOpen({ at: 1, path: "/a/old.txt", via: "tab" });
     history.addFileOpen({ at: 2, path: "/a/new.txt", via: "tab" });
-    history.moveFiles("/a/old.txt", "/a/new.txt");
+    history.moveFiles([{ from: "/a/old.txt", to: "/a/new.txt" }]);
     expect(history.openedFiles(10)).toEqual([
       { at: 1, openCount: 1, path: "/a/new.txt" },
     ]);
@@ -726,7 +726,7 @@ describe("what a write tells live readers", () => {
     history.setFetchedTitle("https://c.test/", "C", 3);
     history.remove("https://b.test/");
     history.addFileOpen({ at: 4, path: "/a/doc.txt", via: "tab" });
-    history.moveFiles("/a", "/b");
+    history.moveFiles([{ from: "/a", to: "/b" }]);
     history.clear();
     expect(told).toMatchInlineSnapshot(`
       [

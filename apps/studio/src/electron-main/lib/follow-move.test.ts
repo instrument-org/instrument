@@ -9,6 +9,7 @@ import { fileAddressOf } from "@/shared/bookmark-address";
 import { fileHref } from "@/shared/computer-href";
 import { addFavorite, NO_FAVORITE_CHANGES } from "@/shared/favorite-places";
 
+import { notedBookmarkMoves } from "../bookmarks/bookmark-moves";
 import {
   applyBookmarkOpsFromMain,
   bookmarkedUrls,
@@ -20,7 +21,7 @@ import { getHistoryStore } from "../browser-view/history-store";
 import { getMachinePreferences } from "../stores/machine/preferences";
 import { getDownloadsStore } from "../stores/workspace/downloads";
 import { getKeptState, setKeptState } from "../stores/workspace/kept-state";
-import { projectFolderReader } from "./follow-move";
+import { followMove, projectFolderReader } from "./follow-move";
 
 const main = vi.hoisted(() => ({ folder: "", machineDir: "" }));
 
@@ -148,4 +149,35 @@ Is there room for peas?
     // Written for the move alone, so the draft keeps its place in the list.
     expect(text).toContain("updated: 2026-10-16T00:00:00Z");
   });
+});
+
+// Noted one by one, moving thousands holds every window up while each note is
+// read back and written over.
+it("follows the files one action moved, noting them for the bookmarks once", async () => {
+  const names = ["peas.pdf", "beans.pdf"];
+  const [from, to] = ["Seeds", "Shed"].map((name) =>
+    path.join(main.folder, name),
+  );
+  if (from === undefined || to === undefined) {
+    throw new Error("Two names make two");
+  }
+  fs.mkdirSync(from);
+  fs.mkdirSync(to);
+  const moves = names.map((name) => ({
+    from: path.join(from, name),
+    to: path.join(to, name),
+  }));
+  for (const [index, move] of moves.entries()) {
+    fs.writeFileSync(move.from, "seeds");
+    getHistoryStore().addFileOpen({ at: index, path: move.from, via: "tab" });
+    fs.renameSync(move.from, move.to);
+  }
+
+  followMove(moves);
+
+  expect(notedBookmarkMoves(main.machineDir)).toMatchObject([{ moves }]);
+  const opened = getHistoryStore()
+    .openedFiles(10)
+    .map((file) => file.path);
+  expect(opened).toEqual(expect.arrayContaining(moves.map((move) => move.to)));
 });

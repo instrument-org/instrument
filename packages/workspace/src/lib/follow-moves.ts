@@ -24,9 +24,7 @@ import {
  */
 export async function followMoves(moves: readonly PathMove[]): Promise<void> {
   await movePermissionPaths(moves);
-  await moveProjectFolders((hostPath) => pathAfterMoves(hostPath, moves)).catch(
-    report,
-  );
+  await moveProjectFolders(pathAfterMoves(moves)).catch(report);
 }
 
 /**
@@ -43,12 +41,13 @@ export async function followMovesAhead(machineDir: string): Promise<void> {
   const problems: string[] = [];
   const moves = readMovesAhead(machineDir, problems);
   if (moves.length > 0) {
-    const where = (hostPath: string) => permissionPathAfter(hostPath, moves);
+    const where = permissionPathAfter(moves);
     const forRules = moves.filter((move) => !move.permissionsFollowed);
     try {
       if (forRules.length > 0) {
-        await writePermissionPaths(permissionsFileIn(machineDir), (hostPath) =>
-          permissionPathAfter(hostPath, forRules),
+        await writePermissionPaths(
+          permissionsFileIn(machineDir),
+          permissionPathAfter(forRules),
         );
         markPermissionsFollowed(machineDir, forRules);
       }

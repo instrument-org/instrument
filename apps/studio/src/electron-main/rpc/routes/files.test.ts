@@ -912,6 +912,17 @@ it("copies files to the clipboard with their names as text beside them", async (
   );
 });
 
+it("takes a selection of thousands of files to copy, cut or move at once", async () => {
+  const { from, into } = await placeFixture();
+  const paths = Array.from({ length: 1500 }, () => path.join(from, "pics"));
+
+  await call(files.copyToClipboard, { paths }, options);
+  await call(files.clashes, { folder: into, op: "move", paths }, options);
+  await expect(
+    call(files.moveInto, { folder: path.join(from, "pics"), paths }, options),
+  ).rejects.toMatchObject({ code: "CANNOT_PLACE" });
+});
+
 it("copies a file kept under another name by its own, leaving the last one copied", async () => {
   clipboardState.written.length = 0;
   const temp = path.join(dir, "temp");

@@ -63,6 +63,31 @@ export function pathAfterMove(
 }
 
 /**
+ * Where paths are after one action moved many things: each by the deepest of
+ * `moves` that holds it, found by the folders above the path, so asking costs
+ * the same however many moved.
+ */
+export function pathAfterMoves(
+  moves: readonly { from: string; to: string }[],
+): (hostPath: string) => string {
+  const byFrom = new Map(
+    moves.map((move) => [move.from.replace(/[/\\]$/, ""), move]),
+  );
+  return (hostPath) => {
+    const separator = separatorOf(hostPath);
+    let folder = hostPath;
+    while (folder !== "") {
+      const move = byFrom.get(folder);
+      if (move) {
+        return pathAfterMove(hostPath, move);
+      }
+      folder = folder.slice(0, Math.max(folder.lastIndexOf(separator), 0));
+    }
+    return hostPath;
+  };
+}
+
+/**
  * A path on the computer, extended by names below it.
  *
  * The names are spelled the way the path is: a shell path is always written

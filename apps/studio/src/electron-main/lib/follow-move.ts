@@ -6,27 +6,31 @@ import { getBrowserViewManager } from "../browser-view/manager";
 import { getMachinePreferences } from "../stores/machine/preferences";
 import { moveKeptPaths } from "../stores/workspace/kept-state";
 import { moveFavorites } from "@/shared/favorite-places";
-import { pathAfterMove } from "@/shared/window/host-path";
+import { pathAfterMoves } from "@/shared/window/host-path";
 import { type PathMove } from "@instrument-org/workspace/launch";
 
 import { logger } from "./electron-logger";
 import { type AgentReader } from "./follow-agent";
 
 /**
- * What the app keeps by path, carried along with a file or folder it renamed
- * or moved while it runs, in the stores as they are open: the recents,
- * downloads, Favorites, drafts and bookmarks. A move made at launch, before they
+ * What the app keeps by path, carried along with the files and folders one
+ * action renamed or moved while the app runs, in the stores as they are open:
+ * the recents, downloads, Favorites, drafts and bookmarks, each written once
+ * however many moved. A move made at launch, before they
  * open, is written into their files instead (`registerAppStoredPaths`). The
  * tabs are left alone, since the Files tab a rename is made in follows it
- * itself (`files-step.ts`). The file has moved by now, so a store that fails
+ * itself (`files-step.ts`). The files have moved by now, so a store that fails
  * is logged and the rest still follow.
  *
  * The permissions are the host's, which writes them itself for a project's
  * folder and as `followInPermissions` asks for a move made in Files.
  */
-export function followMove(from: string, to: string) {
-  const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });
-  follow("recents", () => getHistoryStore().moveFiles(from, to));
+export function followMove(moves: readonly PathMove[]) {
+  if (moves.length === 0) {
+    return;
+  }
+  const where = pathAfterMoves(moves);
+  follow("recents", () => getHistoryStore().moveFiles(moves));
   follow("downloads", () => {
     moveDownloads(where);
   });
@@ -41,7 +45,7 @@ export function followMove(from: string, to: string) {
     couldNotFollow("drafts", error);
   });
   follow("bookmarks", () => {
-    void moveBookmarks({ from, to });
+    void moveBookmarks(moves);
   });
 }
 
@@ -49,9 +53,9 @@ export function followMove(from: string, to: string) {
  * {@link followMove} for a project's folder, renamed with the project and so
  * from no tab of its own: every tab standing in it follows it too.
  */
-function followProjectFolder({ from, to }: PathMove) {
-  const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });
-  followMove(from, to);
+function followProjectFolder(move: PathMove) {
+  const where = pathAfterMoves([move]);
+  followMove([move]);
   follow("tabs", () => {
     // Ahead of the tabs: a window reads a file tab's address back from the
     // page it draws, and sends a page standing elsewhere to the tab's file.

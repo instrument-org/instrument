@@ -9,6 +9,7 @@ import path from "node:path";
 import { ulid } from "ulid";
 import { z } from "zod";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { appExecPath } from "../app-exec-path";
 import {
@@ -403,11 +404,65 @@ function readWorkspaceIdentityToChange(
 }
 
 /**
+ * Has the copier send every chat on this computer whole to a workspace
+ * folder about to get its first `workspace.json`: a new folder in place of a
+ * lost one, or one whose `.instrument/` was taken out. It has none of them,
+ * which the copier would otherwise read as another computer having deleted
+ * them, or as a fault of the folder that ends. The notes are the ones of a
+ * chat waiting to be put back (`trashedFromFolderDir`), each gone once the
+ * folder has every file of its chat. A chat still arriving from the folder
+ * before has nothing more to come, so what is here of it joins the rest,
+ * unless it is being deleted. Called before the record is written, so a
+ * launch cut short between the two does both again.
+ */
+export function sendEveryChatWhole(machineDir: string): void {
+  const {
+    arrivingDir,
+    chatsDir,
+    removingDir,
+    trashedDir,
+    trashedFromFolderDir,
+  } = localRecordsLayout(machineDir);
+  const noteWaiting = (chat: string) => {
+    fs.mkdirSync(path.join(trashedFromFolderDir, chat), { recursive: true });
+  };
+  const here = new Set(chatNamesIn(chatsDir));
+  for (const chat of here) {
+    noteWaiting(chat);
+  }
+  for (const chat of chatNamesIn(arrivingDir)) {
+    const isLeaving = [trashedDir, removingDir].some((dir) =>
+      fs.existsSync(path.join(dir, chat)),
+    );
+    if (!here.has(chat) && !isLeaving) {
+      noteWaiting(chat);
+      fs.mkdirSync(chatsDir, { recursive: true });
+      fs.renameSync(path.join(arrivingDir, chat), path.join(chatsDir, chat));
+    }
+  }
+}
+
+/** The chats with a folder in `dir`; none where there is no such folder. */
+function chatNamesIn(dir: string): string[] {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((name) => ChatIdSchema.safeParse(name).success);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
  * Makes a folder that says nothing of its shape a workspace in this one: a
- * folder no build made a workspace of, or one whose `workspace.json` is
- * damaged. One with an id and no format is a build's whose upgrade never
- * finished, and stays as it says. Answers whether it did, and throws where
- * the folder cannot be read well enough to tell.
+ * folder no build made a workspace of, which is sent the chats this computer
+ * has (`sendEveryChatWhole`), or one whose `workspace.json` is damaged. One
+ * with an id and no format is a build's whose upgrade never finished, and
+ * stays as it says. Answers whether it did, and throws where the folder
+ * cannot be read well enough to tell.
  */
 export function markNewWorkspace({
   userDataDir,
@@ -420,6 +475,9 @@ export function markNewWorkspace({
   const identity = readWorkspaceIdentityToChange(workspace.path);
   if (identity.formatVersion > 0 || identity.id !== undefined) {
     return false;
+  }
+  if (!hadIdentity) {
+    sendEveryChatWhole(workspaceMachineDirOf(userDataDir, workspace.id));
   }
   writeWorkspaceIdentity(workspace.path, {
     ...identity,
@@ -725,6 +783,11 @@ export function settleWorkspace({
       workspaceId = newId();
     }
     if (identity.id !== workspaceId) {
+      if (!hasWorkspaceIdentity(workspace.path)) {
+        // `markNewWorkspace` could not finish, and any record written here
+        // is one it takes for a folder that has the chats.
+        sendEveryChatWhole(workspaceMachineDirOf(userDataDir, workspace.id));
+      }
       writeWorkspaceIdentity(workspace.path, { ...identity, id: workspaceId });
     }
 

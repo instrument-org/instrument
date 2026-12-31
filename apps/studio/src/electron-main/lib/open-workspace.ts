@@ -134,7 +134,7 @@ export function resolveLaunchWorkspace({
   }
   if (inspected?.kind === "no-records") {
     log.warn(
-      `Opening ${workspace.path} with no .instrument folder in it: it starts as a new workspace`,
+      `Opening ${workspace.path} with no .instrument folder in it: this computer's chats are sent to it`,
     );
     noteOpenedWithoutRecords(workspace.path);
   }

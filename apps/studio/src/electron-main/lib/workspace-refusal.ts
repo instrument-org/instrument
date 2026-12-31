@@ -54,8 +54,8 @@ const RETRY_WAIT_MS = 200;
  *   twice is never opened, since opening writes the record again from what
  *   was read;
  * - `no-records`: the folder is there with no `.instrument/` in it, so what
- *   the app kept there was taken out. It opens as a new workspace there, and
- *   Help says so. In a folder a cloud service syncs, a folder or record not
+ *   the app kept there was taken out. It opens, is sent this computer's
+ *   chats (`sendEveryChatWhole`), and Help says so. In a folder a cloud service syncs, a folder or record not
  *   there may not have arrived yet, which is `lost` for `syncing`: setup
  *   waits for it rather than writing a new record over the one on its way.
  *

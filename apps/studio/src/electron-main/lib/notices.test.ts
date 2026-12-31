@@ -851,17 +851,17 @@ describe("notices", () => {
   });
 
   describe("a folder opened with its .instrument taken out", () => {
-    it("says the chats weren't there and how to put them back", async () => {
+    it("says the chats were restored and where the drafts may be", async () => {
       const notices = await load();
       notices.noteStartedOver("/Users/mac-user/Documents/Instrument");
 
       expect(await notices.listNotices()).toMatchObject([
         {
           body: expect.stringMatching(
-            /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, restore the folder from the .+, and open Instrument again\.$/,
+            /^The \.instrument folder in “Instrument” was missing\. Any drafts you had were in it too\. If you deleted it by mistake, look for them in the .+\.$/,
           ),
           severity: "important",
-          title: "Your chats weren’t in your Instrument folder",
+          title: "Your chats were restored from this computer",
         },
       ]);
     });

@@ -639,8 +639,9 @@ function browserSandboxOffNotice(): Omit<BellNotice, "seen"> {
 
 /**
  * The notice for a workspace folder a launch found with no `.instrument/` in
- * it, which started as a new workspace there. Its id carries when, so a
- * later one is new rather than already dismissed.
+ * it, which is sent every chat this computer has. The drafts were only in
+ * the lost one. Its id carries when, so a later one is new rather than
+ * already dismissed.
  */
 function startedOverNotice({
   at,
@@ -648,12 +649,12 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn’t find your chats in “${shownName(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, restore the folder from the ${trash}, and open ${APP_NAME} again.`,
+    body: `The .instrument folder in “${shownName(dir)}” was missing. Any drafts you had were in it too. If you deleted it by mistake, look for them in the ${trash}.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: `Your chats weren’t in your ${APP_NAME} folder`,
+    title: "Your chats were restored from this computer",
   };
 }
 

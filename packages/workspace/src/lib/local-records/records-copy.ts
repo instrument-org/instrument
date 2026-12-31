@@ -1010,7 +1010,8 @@ export class RecordsCopy implements DevicesCopy {
    * short (the copier ended, the folder held up) carries on at the next
    * call. Does nothing until the group's local copy is back, while it is
    * going to the Trash again, or while the workspace folder is missing;
-   * answers whether it is done.
+   * answers whether it is done. A group in the local copy with an empty
+   * folder there is one the workspace folder never had, and is sent the same.
    */
   putBackGroup(group: string): Promise<boolean> {
     return this.#enqueue(async () => {
@@ -1129,9 +1130,7 @@ export class RecordsCopy implements DevicesCopy {
       // The folder has none of the group: every file of it is sent anew.
       this.#forgetFiles(group);
     }
-    await this.#sendOthers(group);
-    await this.#listOwn([group]);
-    await this.#sendWaiting();
+    await this.#sendLacking(group);
     if (!(await this.#inFolderWhole(group))) {
       return false;
     }
@@ -3072,7 +3071,8 @@ export class RecordsCopy implements DevicesCopy {
   /**
    * A file of this device's rewritten whole: the folder's copy is replaced
    * through a temporary file and a rename once the local copy is not what
-   * was last sent, which never downloads the one it replaces.
+   * was last sent, or the folder has none, which never downloads the one it
+   * replaces.
    */
   async #sendWhole(file: string): Promise<void> {
     const mine = await readUnlinked(this.localPath(file));
@@ -3081,7 +3081,11 @@ export class RecordsCopy implements DevicesCopy {
     }
     const sent = { size: mine.length, tail: wholeHash(mine) };
     const position = this.#positions.get(file);
-    if (position?.size === sent.size && position.tail === sent.tail) {
+    if (
+      position?.size === sent.size &&
+      position.tail === sent.tail &&
+      (await this.#folderStat(this.folderPath(file)))
+    ) {
       return;
     }
     if (position !== undefined) {

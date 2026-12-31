@@ -44,7 +44,7 @@ export function launchUpgrades(
 
 /**
  * Says in Help where this launch opened a folder with no `.instrument/` in
- * it, which started as a new workspace there.
+ * it.
  */
 export function noteLaunchStartedOver(): void {
   const dir = getOpenedWithoutRecords();

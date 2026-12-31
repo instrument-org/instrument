@@ -42,8 +42,10 @@ Before opening, the launch checks the folder ([`lib/workspace-refusal.ts`](../..
 - **A `workspace.json` a cloud service keeps by name only** ([`lib/dataless.ts`](../../apps/studio/src/electron-main/lib/dataless.ts), told by the file's flag, not its path): downloaded there off the main thread ([`lib/reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts)), and the workspace opens by itself.
 - **A folder or record not there, in a folder a cloud service syncs:** it may not have arrived yet, so setup waits for it (`lost-folder.tsx`, `reachLost`) and opens it by itself once it is here. Once the wait is late (`SYNC_WAIT_MS`, or offline), **Open anyway** asks first, then makes a new workspace in it, for someone who took `.instrument/` out. Where the real `.instrument/` arrives after that, the service keeps it beside the new one under another name (iCloud for Windows: `(1).instrument`), and the app reads only `.instrument/`.
 - **A record that is there but won't read:** never opened, since opening writes it again.
-- **No `.instrument/`, in a folder nothing syncs:** opens as a new workspace with a notice in Help.
+- **No `.instrument/`, in a folder nothing syncs:** opens with a new `workspace.json` under the same id and machine folder, and a notice in Help.
 - **Made by a newer build:** refused in a window of its own that offers to update ([`lib/workspace-refusal-window.ts`](../../apps/studio/src/electron-main/lib/workspace-refusal-window.ts)), and no store opens.
+
+A folder given its first `workspace.json` for a workspace this computer has chats of, by either of these or by setup making a new folder in place of a lost one, is sent every one of them whole, other devices' files included: `sendEveryChatWhole` notes each in the machine folder before the record is written ([system-overview.md](system-overview.md#on-disk-layout)). What only the lost folder had (drafts, skills, memories, the person's files) is not in the new one.
 
 ## Which folders are allowed
 

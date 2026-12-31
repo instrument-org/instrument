@@ -70,7 +70,7 @@ const NoticesStoreSchema = z.object({
   etag: z.string().optional(),
   /**
    * The last workspace folder a launch opened with no `.instrument/` in it,
-   * so it started as a new workspace there. One slot: a later one replaces it.
+   * which it gave a new `workspace.json`. One slot: a later one replaces it.
    */
   startedOver: z
     .object({ at: z.number(), path: z.string() })

@@ -28,7 +28,10 @@ export function removingBeside(chatsDir: string): string {
  *   file it did not send), and what was taken in of the chat after its
  *   local copy went: once the chat is back from the Trash, by the
  *   app or by a person, they are put back into it and the chat is sent
- *   whole, and the folder goes; it is dropped a month after it was made;
+ *   whole, and the folder goes; it is dropped a month after it was made. An
+ *   empty one is also made for every chat here when the workspace folder
+ *   gets its first `workspace.json`, since it has none of them, those
+ *   still in `arriving/` moved into `chats/` first;
  * - `asides/devices/` and `asides/chats/`, laid out as the local copy, the
  *   folder's copy of one of this device's whole files that another build
  *   changed in the workspace folder while this one changed it too;

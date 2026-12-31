@@ -206,19 +206,18 @@ export function addsAccountOnWeb(
 }
 
 /**
- * Whether the service offers to connect another account beside one already
- * here: each sign-in or key is an account of its own, and one set up on the
- * web is only where `addsAccountOnWeb` says. An app on this computer, and a
- * server that takes no sign-in, has no accounts to tell apart, so a second
- * would be a copy of the first.
+ * Whether the service has accounts: it is worked on its site, or a sign-in
+ * or a key opens it. An app on this computer, and a server that takes no
+ * sign-in, has none.
  */
-export function offersAnotherAccount(entry: AppCatalogEntry): boolean {
+export function hasAccounts(entry: AppCatalogEntry): boolean {
   if (isDesktopAppOnly(entry)) {
     return false;
   }
   const way = catalogWayIn(entry);
   switch (way.kind) {
-    case "api": {
+    case "api":
+    case "web": {
       return true;
     }
     case "local": {
@@ -227,13 +226,23 @@ export function offersAnotherAccount(entry: AppCatalogEntry): boolean {
     case "mcp": {
       return way.auth !== "none";
     }
-    case "web": {
-      return addsAccountOnWeb(entry);
-    }
     default: {
       return false;
     }
   }
+}
+
+/**
+ * Whether the service offers to connect another account beside one already
+ * here: each sign-in or key is an account of its own, and one set up on the
+ * web is only where `addsAccountOnWeb` says. A second app of a service with
+ * no accounts would be a copy of the first.
+ */
+export function offersAnotherAccount(entry: AppCatalogEntry): boolean {
+  return (
+    hasAccounts(entry) &&
+    (catalogWayIn(entry).kind !== "web" || addsAccountOnWeb(entry))
+  );
 }
 
 /** The server an app ships inside itself as a way in, with the variable its key goes in. */

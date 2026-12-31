@@ -210,6 +210,23 @@ function hasAccount({ authKind, type }: SetUpAs): boolean {
   );
 }
 
+/**
+ * Whether an app has an account to name and mark: one worked on its site,
+ * or one of a service with accounts. One the directory does not list goes by
+ * its own setup, which takes a sign-in or a key or has none.
+ */
+export function canEditAccount(
+  app: SetUpAs,
+  entry: undefined | { hasAccounts: boolean },
+): boolean {
+  if (app.type === "web") {
+    return true;
+  }
+  return entry === undefined
+    ? app.type !== "cli" && app.authKind !== "none"
+    : entry.hasAccounts;
+}
+
 /** An app's title where a line says what happened to it, with no word of an account nobody has named. */
 export function saidTitle(app: AppOfSlug): string {
   return app.isUnnamed ? app.name : (app.title ?? app.name);

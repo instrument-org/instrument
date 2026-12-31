@@ -89,6 +89,7 @@ import { AppKeys } from "@/client/components/window/app-keys";
 import {
   accountWords,
   ADD_NAME_LABEL,
+  canEditAccount,
   firstSignInDestination,
   useAppsBySlug,
 } from "@/client/components/window/apps-by-slug";
@@ -742,6 +743,7 @@ export function AppFront({
                 <AppAccountRow
                   adding={adding}
                   app={each}
+                  canEdit={canEditAccount(each, entry)}
                   key={each.slug}
                   name={name}
                   connectedAt={
@@ -1060,6 +1062,7 @@ function AccountLead({ app, isUnnamed }: { app: App; isUnnamed: boolean }) {
 function AppAccountRow({
   adding,
   app,
+  canEdit,
   connectedAt,
   isUnnamed,
   name,
@@ -1068,6 +1071,8 @@ function AppAccountRow({
 }: {
   adding: AddingConnections;
   app: App;
+  /** Whether the account has a name and mark to edit (`canEditAccount`). */
+  canEdit: boolean;
   /** When it connected, for a row that nothing else tells from another's. */
   connectedAt: number | undefined;
   /** Whether nobody has named it while the service has another account. */
@@ -1232,15 +1237,19 @@ function AppAccountRow({
         isWarning={isWarning && !isSigningIn}
         // Pressing the mark or the name edits the account.
         lead={
-          <button
-            aria-label="Edit account"
-            className="cursor-default rounded-full hover:opacity-80"
-            onClick={edit}
-            tabIndex={-1}
-            type="button"
-          >
-            {mark}
-          </button>
+          canEdit ? (
+            <button
+              aria-label="Edit account"
+              className="cursor-default rounded-full hover:opacity-80"
+              onClick={edit}
+              tabIndex={-1}
+              type="button"
+            >
+              {mark}
+            </button>
+          ) : (
+            mark
+          )
         }
         line={
           waitingIn !== undefined ? (
@@ -1251,7 +1260,7 @@ function AppAccountRow({
             <>
               {account === undefined ? "" : `${account} · `}
               {connectedOn ?? line}
-              {isUnnamed ? (
+              {isUnnamed && canEdit ? (
                 <>
                   {" · "}
                   <Button
@@ -1279,13 +1288,17 @@ function AppAccountRow({
           )
         }
         title={
-          <button
-            className="max-w-full cursor-default truncate"
-            onClick={edit}
-            type="button"
-          >
-            {title}
-          </button>
+          canEdit ? (
+            <button
+              className="max-w-full cursor-default truncate"
+              onClick={edit}
+              type="button"
+            >
+              {title}
+            </button>
+          ) : (
+            title
+          )
         }
       />
       {mends !== undefined && need === "go-ahead" ? (

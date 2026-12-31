@@ -41,6 +41,7 @@ export { connectedAccountsIn } from "../lib/apps/stored-connections";
 export {
   catalogSignInKind,
   catalogWayIn,
+  hasAccounts,
   offersAnotherAccount,
 } from "../lib/apps/way-in";
 export { type ChatAppUse } from "../lib/chat/app-use";

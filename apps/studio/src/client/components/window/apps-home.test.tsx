@@ -138,6 +138,7 @@ const figma: CatalogEntry = {
   interfaces: [],
   name: "Figma",
   offeredHere: true,
+  hasAccounts: true,
   offersAnotherAccount: true,
   otherWays: [],
   signInKind: "sign-in",

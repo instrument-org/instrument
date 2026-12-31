@@ -252,6 +252,39 @@ describe("a service with several accounts", () => {
     },
   );
 
+  it.each([true, false])(
+    "edits an account from its row where the service has accounts: %s",
+    async (hasAccounts) => {
+      const trails = {
+        authKind: "none",
+        connection: { status: "connected", updatedAt: 1 },
+        endpoint: "https://mcp.example.com/mcp",
+        hasCredential: false,
+        home: "https://example.com",
+        name: "Example Trails",
+        service: "gmail",
+        slug: "gmail",
+        status: "connected",
+        type: "mcp",
+      };
+      const { onToApps, wrap } = setUp([trails]);
+      Object.assign(served.catalog[0] as object, { hasAccounts });
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      await screen.findAllByRole("button", { name: "More for Example Trails" });
+      expect(
+        screen.queryByRole("button", { name: "Edit account" }) !== null,
+      ).toBe(hasAccounts);
+      expect(
+        screen.queryByRole("button", { name: "Example Trails" }) !== null,
+      ).toBe(hasAccounts);
+    },
+  );
+
   it("asks for a name on an account that has none, with the day it was connected where two have none", async () => {
     const day = (date: string) => new Date(`${date}T12:00:00`).getTime();
     const unnamed = (slug: string, connectedAt: number) => ({

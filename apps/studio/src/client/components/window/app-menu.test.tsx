@@ -23,8 +23,20 @@ vi.mock("@/client/rpc/client", async () => ({
       query: (route) =>
         route === "apps.live.catalogMarks"
           ? [
-              { name: "Gmail", offersAnotherAccount: true, slug: "gmail" },
               {
+                hasAccounts: true,
+                name: "Gmail",
+                offersAnotherAccount: true,
+                slug: "gmail",
+              },
+              {
+                hasAccounts: false,
+                name: "Example Trails",
+                offersAnotherAccount: false,
+                slug: "example-trails",
+              },
+              {
+                hasAccounts: true,
                 name: "Example Notes",
                 offersAnotherAccount: false,
                 slug: "example-notes",
@@ -176,6 +188,50 @@ describe("Connect Another Account", () => {
       expect(items.includes("Connect Another Account")).toBe(offered);
     },
   );
+});
+
+describe("Edit Account…", () => {
+  const server = listedApp({
+    authKind: "none",
+    hasCredential: false,
+    name: "Example Trails",
+    service: "example-trails",
+    slug: "example-trails",
+    status: "connected",
+    type: "mcp",
+  });
+  const unlisted = { ...server, service: undefined, slug: "own-server" };
+  it.each([
+    { app: server, offered: false, what: "a service with no accounts" },
+    {
+      app: { ...server, authKind: undefined, type: "web" },
+      offered: true,
+      what: "one worked on its site all the same",
+    },
+    {
+      app: { ...server, service: "example-notes", slug: "example-notes" },
+      offered: true,
+      what: "a service with accounts",
+    },
+    {
+      app: unlisted,
+      offered: false,
+      what: "an unlisted server that takes no sign-in",
+    },
+    {
+      app: { ...unlisted, authKind: "env", type: "mcp-local" },
+      offered: true,
+      what: "an unlisted server that takes a key",
+    },
+    {
+      app: { ...unlisted, authKind: undefined, type: "cli" },
+      offered: false,
+      what: "an unlisted command",
+    },
+  ])("is offered on $what: $offered", async ({ app, offered }) => {
+    const items = await openMenu(app as unknown as App, { scope: "account" });
+    expect(items.includes("Edit Account…")).toBe(offered);
+  });
 });
 
 describe("Remove…", () => {

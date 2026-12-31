@@ -270,7 +270,13 @@ const SITE_APP = listedApp({
 }) as unknown as ComponentProps<typeof AppMenuButton>["app"];
 
 rpc.answers["apps.live.catalog"] = [
-  { name: "<app>", offeredHere: true, offersAnotherAccount: true, slug: "app" },
+  {
+    name: "<app>",
+    offeredHere: true,
+    hasAccounts: true,
+    offersAnotherAccount: true,
+    slug: "app",
+  },
   {
     category: "notes",
     domain: "example.org",
@@ -280,7 +286,7 @@ rpc.answers["apps.live.catalog"] = [
   },
 ];
 rpc.answers["apps.live.catalogMarks"] = [
-  { name: "<app>", offersAnotherAccount: true, slug: "app" },
+  { name: "<app>", hasAccounts: true, offersAnotherAccount: true, slug: "app" },
   { domain: "example.org", name: "<service>", slug: "service" },
 ];
 rpc.answers["workspace.apps.live.list"] = {

@@ -44,7 +44,7 @@ import { type ReactNode, useContext, useRef, useState } from "react";
 type ChosenMark = NonNullable<RPCInput["workspace"]["apps"]["setLook"]["mark"]>;
 
 /** How long an account's name may run, as the workspace takes it. */
-const ACCOUNT_NAME_MAX = 60;
+export const ACCOUNT_NAME_MAX = 60;
 
 /** The side of a chosen image as it is kept, drawn at 44px at the most. */
 const PICTURE_SIDE = 128;

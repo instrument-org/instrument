@@ -1,5 +1,5 @@
 // The ChatGPT, Claude and Grok rows share one layout: one account reads like
-// any row, several each get a line under the name.
+// any row, several each get a row under the name.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -17,9 +17,6 @@ const claudeAccount = (id: string, email: string, plan = "Max") => ({
   label: email,
   plan,
 });
-
-/** The accounts turned off, by id. */
-const disabled: string[] = [];
 
 /** What each query answers, by its path under `rpcClient`. */
 const ANSWERS: Record<string, unknown> = {
@@ -56,7 +53,7 @@ const ANSWERS: Record<string, unknown> = {
       },
     ],
   },
-  "workspace.providerConfig.live.disabled": disabled,
+  "workspace.providerConfig.live.disabled": [],
   "providerConfig.metadata.list": [],
 };
 
@@ -78,54 +75,53 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 afterEach(() => {
-  disabled.length = 0;
   calls.length = 0;
   installWindowStubs();
 });
 
 describe("plan account cards", () => {
-  it("gives each of several Claude accounts its own line and actions", async () => {
+  it("gives each of several Claude accounts its own row and actions", async () => {
     const screen = await renderInBrowser(
       <div className="w-[640px]">
         <ClaudeAccountCard />
       </div>,
     );
-    await expect
-      .element(screen.getByText("sam@example.com · Max"))
-      .toBeVisible();
-    await expect
-      .element(screen.getByText("sam@work.example · Team"))
-      .toBeVisible();
-    await expect
-      .element(screen.getByText("sam@old.example · Signed out"))
-      .toBeVisible();
+    await expect.element(screen.getByText("sam@example.com")).toBeVisible();
+    await expect.element(screen.getByText("Max")).toBeVisible();
+    await expect.element(screen.getByText("sam@work.example")).toBeVisible();
+    await expect.element(screen.getByText("Team")).toBeVisible();
+    await expect.element(screen.getByText("sam@old.example")).toBeVisible();
+    await expect.element(screen.getByText("Signed out")).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Usage" }))
       .toHaveLength(2);
     await expect
       .element(screen.getByRole("button", { name: "Sign in again" }))
       .toBeVisible();
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Claude account" }),
-    );
     await expect
-      .element(page.getByRole("menuitem", { name: "Add Another Account" }))
+      .element(screen.getByRole("button", { name: "Add another account" }))
       .toBeVisible();
   });
 
-  it("keeps a disabled account's address and plan beside another account", async () => {
-    disabled.push("claude-account");
+  it("keeps a row's height when its usage arrives, in a narrow window too", async () => {
+    let answerUsage: ((usage: object) => void) | undefined;
+    ANSWERS["claudeAccount.usage"] = new Promise((resolve) => {
+      answerUsage = resolve;
+    });
     const screen = await renderInBrowser(
-      <div className="w-[640px]">
+      <div className="w-[320px]">
         <ClaudeAccountCard />
       </div>,
     );
+    const button = screen.getByRole("button", { name: "Add another account" });
+    await expect.element(button).toBeVisible();
+    const before = button.element().getBoundingClientRect().top;
+    answerUsage?.({ windows: [{ label: "5-hour", used: 100 }] });
     await expect
-      .element(screen.getByText("sam@example.com · Max · Disabled"))
+      .element(screen.getByText("Team · Limit reached"))
       .toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "Enable" }))
-      .toBeVisible();
+    expect(button.element().getBoundingClientRect().top).toBe(before);
+    delete ANSWERS["claudeAccount.usage"];
   });
 
   it("signs an account in again from a copied link", async () => {
@@ -171,16 +167,15 @@ describe("plan account cards", () => {
     await expect.poll(() => isOpen(screen)).toEqual(["true", "false"]);
   });
 
-  it("keeps ChatGPT's several accounts and Grok's single one as they were", async () => {
+  it("gives ChatGPT's several accounts a row each and leaves Grok's single one its line", async () => {
     const screen = await renderInBrowser(
       <div className="flex w-[640px] flex-col gap-4">
         <ChatGPTAccountCard />
         <GrokAccountCard />
       </div>,
     );
-    await expect
-      .element(screen.getByText("sam@work.example · Signed out"))
-      .toBeVisible();
+    await expect.element(screen.getByText("sam@work.example")).toBeVisible();
+    await expect.element(screen.getByText("Signed out")).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Manage usage" }))
       .toBeVisible();

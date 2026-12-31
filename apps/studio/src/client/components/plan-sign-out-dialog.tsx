@@ -16,15 +16,22 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
+import { labelWithAddress } from "@/client/lib/label-with-address";
 import { useScheduledChatsHere } from "@/client/hooks/use-scheduled-chats-here";
+
+/** An account to sign out of, and its address where the person's name for it is its label. */
+interface SignedInAccount {
+  address?: string;
+  id: string;
+  label: string;
+  name?: string;
+}
 
 /**
  * Asks before signing out of a ChatGPT, Claude or Grok account, wherever it
  * is signed out of, naming the scheduled chats that would stop.
  */
-export function PlanSignOutDialog<
-  Account extends { id: string; label: string },
->({
+export function PlanSignOutDialog<Account extends SignedInAccount>({
   account,
   onClose,
   onSignOut,
@@ -70,7 +77,7 @@ function SignOutQuestion({
   onSignOut,
   provider,
 }: {
-  account: { id: string; label: string };
+  account: SignedInAccount;
   isOpen: boolean;
   onSignOut: () => void;
   provider: PlanProvider;
@@ -79,7 +86,9 @@ function SignOutQuestion({
   return (
     <>
       <AlertDialogHeader lead={<ProviderLead type={`${provider}-account`} />}>
-        <AlertDialogTitle>Sign out of {account.label}?</AlertDialogTitle>
+        <AlertDialogTitle>
+          Sign out of {labelWithAddress(account)}?
+        </AlertDialogTitle>
         <AlertDialogDescription>
           {stopping.chats.length === 0
             ? "Chats on this account’s models will need another model until you sign in again."

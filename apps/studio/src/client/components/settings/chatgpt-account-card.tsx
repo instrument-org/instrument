@@ -9,6 +9,8 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+const PLAN_DISABLED_LINE = `${APP_NAME} isn’t allowed to use this subscription yet`;
+
 /**
  * The ChatGPT accounts, each signed in through OpenAI, with Manage usage
  * opening the plan's usage page.
@@ -20,6 +22,9 @@ export function ChatGPTAccountCard() {
   const openUsage = useOpenUsagePage("chatgpt");
   const signOut = useMutation(
     rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
+  );
+  const setName = useMutation(
+    rpcClient.workspace.chatgptAccount.setName.mutationOptions(),
   );
   const accounts = status?.accounts ?? [];
   const manageUsage = (
@@ -37,13 +42,15 @@ export function ChatGPTAccountCard() {
     <PlanAccountsCard
       anchor={settingAnchor("chatgpt-account")}
       accounts={accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         label: account.label,
         line: (off: boolean) => (
           <span className="block truncate">
             {account.label}
+            {account.name && account.address && ` · ${account.address}`}
             {account.state === "plan-disabled" ? (
-              ` · ${APP_NAME} isn’t allowed to use this subscription yet`
+              ` · ${PLAN_DISABLED_LINE}`
             ) : account.state === "signed-out" ? (
               <>
                 {" · "}
@@ -56,7 +63,11 @@ export function ChatGPTAccountCard() {
             )}
           </span>
         ),
+        name: account.name,
+        ...(account.state === "plan-disabled" && { note: PLAN_DISABLED_LINE }),
+        plan: account.plan,
         signedIn: account.state === "signed-in",
+        ...(account.state === "signed-out" && { standing: <SignedOut /> }),
         ...(account.state !== "signed-in" && {
           signInAgain:
             account.state === "plan-disabled"
@@ -69,6 +80,9 @@ export function ChatGPTAccountCard() {
       arrival={status && accounts.map((account) => account.id).join(" ")}
       emptyLine="Use your own paid ChatGPT subscription."
       headerActions={manageUsage}
+      onSetName={(account, name) =>
+        setName.mutateAsync({ accountId: account.id, name })
+      }
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}

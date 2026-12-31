@@ -3,6 +3,7 @@ import { useProviderSwitch } from "@/client/components/settings/provider-switch"
 import { Button } from "@/client/components/ui/button";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { connectLine } from "@/client/lib/connect-copy";
+import { labelWithAddress } from "@/client/lib/label-with-address";
 import { rpcClient } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -177,7 +178,7 @@ export function XAppAccounts({
         }
         line={
           account !== undefined ? (
-            `Grok subscription, signed in as ${account.label}`
+            `Grok subscription, signed in as ${labelWithAddress(account)}`
           ) : disabled !== undefined ? (
             GROK_ACCOUNT_DISABLED
           ) : isBusy ? (

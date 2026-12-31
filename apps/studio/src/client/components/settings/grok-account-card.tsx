@@ -11,6 +11,8 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+const NO_SUBSCRIPTION_LINE = `This account doesn’t have a paid Grok plan. ${APP_NAME} only works with paid Grok plans.`;
+
 /**
  * The Grok accounts, each signed in through xAI's device code: signing in
  * shows the code xAI's page asks for while it waits, and an account with no
@@ -24,6 +26,9 @@ export function GrokAccountCard() {
   const signOut = useMutation(
     rpcClient.workspace.grokAccount.signOut.mutationOptions(),
   );
+  const setName = useMutation(
+    rpcClient.workspace.grokAccount.setName.mutationOptions(),
+  );
   const checkSubscription = useMutation(
     rpcClient.workspace.grokAccount.checkSubscription.mutationOptions(),
   );
@@ -34,12 +39,14 @@ export function GrokAccountCard() {
     <PlanAccountsCard
       anchor={settingAnchor("grok-account")}
       accounts={accounts.map((account) => ({
+        address: account.address,
         id: account.id,
         label: account.label,
         line: (off: boolean) => (
           <span className="flex min-w-0 flex-col">
             <span className="truncate">
               {account.label}
+              {account.name && account.address && ` · ${account.address}`}
               {account.plan && ` · ${account.plan}`}
               {account.state === "signed-out" ? (
                 <>
@@ -51,16 +58,19 @@ export function GrokAccountCard() {
               )}
             </span>
             {account.state === "no-subscription" && (
-              <span>
-                This account doesn’t have a paid Grok plan. {APP_NAME} only
-                works with paid Grok plans.
-              </span>
+              <span>{NO_SUBSCRIPTION_LINE}</span>
             )}
           </span>
         ),
+        name: account.name,
+        ...(account.state === "no-subscription" && {
+          note: NO_SUBSCRIPTION_LINE,
+        }),
+        plan: account.plan,
         signedIn: account.state === "signed-in",
         ...(account.state === "signed-out" && {
           signInAgain: "Sign in again",
+          standing: <SignedOut />,
         }),
         ...(account.state === "no-subscription" && {
           action: (
@@ -81,6 +91,9 @@ export function GrokAccountCard() {
         accounts.map((account) => `${account.id}:${account.state}`).join(" ")
       }
       emptyLine={GROK_CONNECT_COPY.caption}
+      onSetName={(account, name) =>
+        setName.mutateAsync({ accountId: account.id, name })
+      }
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}

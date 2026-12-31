@@ -2,7 +2,11 @@ import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { PlanSignOutDialog } from "@/client/components/plan-sign-out-dialog";
 import { Button } from "@/client/components/ui/button";
 import { StateArrival } from "@/client/components/state-arrival";
-import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/client/components/ui/dropdown-menu";
+import { PlanAccountDialog } from "@/client/components/settings/plan-account-dialog";
 import {
   SettingsRow,
   SettingsRowLogo,
@@ -23,7 +27,8 @@ import {
 import { usePlanConnect } from "@/client/components/window/use-plan-connect";
 import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
-import { type ReactNode, useState } from "react";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { type settingAnchor } from "./settings-index";
 
@@ -32,12 +37,22 @@ export const NEW_ACCOUNT = "new";
 
 /** One account of a plan, as its row shows it. */
 export interface PlanCardAccount {
+  /** Its own address, whatever the person calls it. */
+  address?: string;
   id: string;
   label: string;
+  /** Its line while it is the plan's one account, given whether it is disabled. */
+  line: (off: boolean) => ReactNode;
+  /** What the person calls it, where they named it. */
+  name?: string;
+  /** Why it can't be used, in a sentence under its line. */
+  note?: string;
+  /** Its plan's name, such as "Max". */
+  plan?: string;
   /** Signed in and usable, so it can be disabled and enabled. */
   signedIn: boolean;
-  /** Its line, given whether it is disabled. */
-  line: (off: boolean) => ReactNode;
+  /** How it stands beside its plan, such as its usage or that it is signed out. */
+  standing?: ReactNode;
   /** The label of the button that signs it in again, when it needs one. */
   signInAgain?: string;
   /** What else it needs, in place of a sign-in, such as checking its plan again. */
@@ -61,8 +76,9 @@ export function SignedOut() {
  * A plan's accounts as a row of the subscriptions' card, laid out like
  * `ProviderConfigListItem` so it reads as one of the providers: the mark, a
  * name and a line, and at the right the more menu, then the row's button.
- * One account reads like any other row; several each get a line of their own
- * under the name, and adding another is in the more menu. Sign out forgets
+ * One account reads like any other row, with adding another in its more menu;
+ * several each get a row of their own under the name, with a button that adds
+ * another under them. Sign out forgets
  * an account, and its button sits where a pass through Settings can catch
  * it, so it asks first.
  */
@@ -74,6 +90,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   emptyLine,
   headerActions,
   onCancel,
+  onSetName,
   onSignOut,
   provider,
   readyAction,
@@ -89,10 +106,12 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   detail?: (account: Account | undefined) => ReactNode;
   /** The line while no account is signed in. */
   emptyLine: ReactNode;
-  /** After the more menu while there are several accounts. */
+  /** Beside the plan's name while there are several accounts. */
   headerActions?: ReactNode;
   /** Gives up a sign-in this row did not start; the row's own cancels as it started. */
   onCancel?: () => void;
+  /** Saves what the person calls an account, empty for no name. */
+  onSetName: (account: Account, name: string) => Promise<unknown>;
   onSignOut: (account: Account) => void;
   provider: PlanProvider;
   /**
@@ -118,6 +137,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   const [confirmingSignOut, setConfirmingSignOut] = useState<Account | null>(
     null,
   );
+  const [editing, setEditing] = useState<Account | null>(null);
 
   const signIn = (
     where: SignInDestinationOrLink,
@@ -147,18 +167,16 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   const single = accounts.length === 1 ? accounts[0] : undefined;
   const isOff = (account: Account) =>
     account.signedIn && providerSwitch.isOff(account.id);
-  const addAnother = (
-    <DropdownMenuItem
-      onSelect={() => {
-        signIn("external", { another: true });
-      }}
-    >
-      Add Another Account
-    </DropdownMenuItem>
-  );
   const actions = (account: Account, alone: boolean) => (
     <>
       <ProviderMoreMenu label={account.label}>
+        <DropdownMenuItem
+          onSelect={() => {
+            setEditing(account);
+          }}
+        >
+          Edit Account…
+        </DropdownMenuItem>
         {account.signedIn && !isOff(account) && (
           <DisableItem
             onSelect={() => {
@@ -169,7 +187,16 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             }}
           />
         )}
-        {alone && addAnother}
+        {alone && (
+          <DropdownMenuItem
+            onSelect={() => {
+              signIn("external", { another: true });
+            }}
+          >
+            Add Another Account
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {
             setConfirmingSignOut(account);
@@ -227,7 +254,8 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             "*:not-last:opacity-50 *:not-last:grayscale",
         )}
         description={
-          waiting === NEW_ACCOUNT || (single && waiting === single.id)
+          accounts.length < 2 &&
+          (waiting === NEW_ACCOUNT || (single && waiting === single.id))
             ? line
             : single
               ? single.line(isOff(single))
@@ -243,7 +271,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         title={name}
         {...anchor}
       >
-        {accounts.length === 0 || waiting === NEW_ACCOUNT ? (
+        {accounts.length > 1 ? (
+          headerActions
+        ) : accounts.length === 0 || waiting === NEW_ACCOUNT ? (
           <SignInButton
             canSignInHere={connect.canSignInHere}
             label={accounts.length === 0 ? "Sign in" : "Add another account"}
@@ -257,15 +287,8 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             variant="default"
             waiting={waiting !== null}
           />
-        ) : single ? (
-          actions(single, true)
         ) : (
-          <>
-            <ProviderMoreMenu label={`${name} account`}>
-              {addAnother}
-            </ProviderMoreMenu>
-            {headerActions}
-          </>
+          single && actions(single, true)
         )}
       </SettingsRow>
       {accounts.length < 2 &&
@@ -276,17 +299,23 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
           {accounts.map((account) => (
             <div key={account.id}>
               <SettingsRowUnder>
-                <div className="flex min-h-10 items-center gap-3.5">
-                  <p
+                {/* As tall with a second line as without, so usage arriving moves nothing. */}
+                <div className="flex min-h-14 items-center gap-3.5">
+                  <div
                     className={cn(
                       "min-w-0 flex-1 text-caption text-muted-foreground",
                       isOff(account) && "opacity-50",
                     )}
                   >
-                    {waiting === account.id
-                      ? line
-                      : account.line(isOff(account))}
-                  </p>
+                    <p className="truncate text-sm leading-5 font-medium text-foreground">
+                      {account.label}
+                    </p>
+                    {waiting === account.id ? (
+                      line
+                    ) : (
+                      <AccountLine account={account} off={isOff(account)} />
+                    )}
+                  </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {actions(account, false)}
                   </div>
@@ -295,9 +324,39 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
               {!isOff(account) && under(detail?.(account))}
             </div>
           ))}
+          <SettingsRowUnder className="pb-2">
+            {waiting === NEW_ACCOUNT ? (
+              <div className="flex min-h-8 items-center gap-3.5">
+                <p className="min-w-0 flex-1 text-caption text-muted-foreground">
+                  {line}
+                </p>
+                <Button onClick={cancelSignIn} size="sm" variant="outline">
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Button
+                onClick={() => {
+                  signIn("external", { another: true });
+                }}
+                size="sm"
+              >
+                <PlusIcon />
+                Add another account
+              </Button>
+            )}
+          </SettingsRowUnder>
           {waiting === NEW_ACCOUNT && under(detail?.(undefined))}
         </div>
       )}
+      <PlanAccountDialog
+        account={editing}
+        onClose={() => {
+          setEditing(null);
+        }}
+        onSetName={onSetName}
+        service={name}
+      />
       <PlanSignOutDialog
         account={confirmingSignOut}
         onClose={() => {
@@ -307,5 +366,33 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         provider={provider}
       />
     </StateArrival>
+  );
+}
+
+/** What is under an account's label where the plan has several: its address where the label is a name, its plan, and how it stands. */
+function AccountLine({
+  account: { address, name, note, plan, standing },
+  off,
+}: {
+  account: PlanCardAccount;
+  off: boolean;
+}) {
+  const parts = [name && address, plan, off ? "Disabled" : standing].filter(
+    Boolean,
+  );
+  return (
+    <>
+      {parts.length > 0 && (
+        <p className="truncate">
+          {parts.map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 && " · "}
+              {part}
+            </Fragment>
+          ))}
+        </p>
+      )}
+      {note && <p className="text-pretty">{note}</p>}
+    </>
   );
 }

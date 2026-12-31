@@ -382,7 +382,7 @@ export function Omnibar({
     setLooking(undefined);
     switch (located.kind) {
       case "file": {
-        visit(fileHref(located.path));
+        visit(fileHref(located.path, { place: path.place }));
         leave();
         return;
       }
@@ -393,7 +393,9 @@ export function Omnibar({
       }
       case "missing": {
         if (!path.alsoSearch) {
-          visit(missingPathHref(located.path, path.written));
+          visit(
+            missingPathHref(located.path, path.written, { place: path.place }),
+          );
           leave();
           return;
         }
@@ -965,9 +967,10 @@ function useOmnibarRows({
       listed?.kind === "listing" ? listed.entries : [],
     );
     // The first name the start typed begins, letter for letter, so what the
-    // field writes in is a real name's rest.
+    // field writes in is a real name's rest. An address with a place after
+    // the name (`#page=4`) has the whole name before it.
     const finished =
-      canComplete && path.prefix !== ""
+      canComplete && path.prefix !== "" && typedHere.place === undefined
         ? entries.find((entry) => entry.name.startsWith(path.prefix))
         : undefined;
     // The name typed whole is the path itself, which is the row above it.

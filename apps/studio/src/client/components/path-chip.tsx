@@ -142,9 +142,9 @@ export function PathChip({ path }: { path: TypedPath }) {
       // A path with nothing at it opens a tab at it that says it can't find it.
       appWindow.openScreen(
         located.kind === "missing"
-          ? missingPathHref(located.path, path.written)
+          ? missingPathHref(located.path, path.written, { place: path.place })
           : located.kind === "file"
-            ? fileHref(located.path)
+            ? fileHref(located.path, { place: path.place })
             : folderHref(located.path),
         options,
       );

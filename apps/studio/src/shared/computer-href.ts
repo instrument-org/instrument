@@ -9,12 +9,24 @@ import {
 const PAGE_FILE = /\.html?$/i;
 
 /**
+ * The page of a PDF a link's fragment names (`#page=4`), or nothing for one
+ * naming none and for any other file.
+ */
+export function pdfPageOf(hostPath: string, place: string): number | undefined {
+  const page = /\.pdf$/i.test(hostPath)
+    ? /#(?:.*&)?page=0*([1-9]\d*)(?:&|$)/.exec(place)?.[1]
+    : undefined;
+  return page === undefined ? undefined : Number(page);
+}
+
+/**
  * The address of a file's tab: the folder view with the file open in it, by
  * where the file is on the computer. A page's file is shown as the page, and
  * `source` asks for its text instead. `version` is a copy a chat kept of the file, shown over it. `page` is the
  * page a PDF opens at, and `time` the moment in seconds a video starts at. `place` is the place in a page's file a link named,
- * its query and fragment (`?frame=2#notes`), which the page loads at; any
- * other file has no place, and drops it. `fromLink` is a file a link from
+ * its query and fragment (`?frame=2#notes`), which the page loads at; a
+ * PDF's names the page it opens at (`#page=4`), and any other file has no
+ * place, and drops it. `fromLink` is a file a link from
  * outside named while nothing was at it, whose page is drawn only once it is
  * found unmarked.
  */
@@ -22,15 +34,15 @@ export function fileHref(
   hostPath: string,
   {
     fromLink = false,
-    page,
     place,
+    page = place === undefined ? undefined : pdfPageOf(hostPath, place),
     source = false,
     time,
     version,
   }: {
     fromLink?: boolean;
-    page?: number;
-    place?: string;
+    page?: number | undefined;
+    place?: string | undefined;
     source?: boolean;
     time?: number;
     version?: string;
@@ -43,28 +55,32 @@ export function fileHref(
   return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${time === undefined ? "" : `&time=${time}`}${inPage}`;
 }
 
+/** What a file's address says of where in it the tab stands, of which a file has one. */
+const PLACE_KEYS = ["place", "page", "time"] as const;
+
 /**
  * Where a tab standing at `shown` goes for an address asking a place in its
- * page it does not stand at (`place` in `fileHref`): its own address at that
- * place, so the rest of its step stays as the person left it, and
- * nothing for an address asking no new place. What a link to a place walks
+ * file it does not stand at (`place`, `page` or `time` in `fileHref`): its own
+ * address at that place, so the rest of its step stays as the person left it,
+ * and nothing for an address asking no new place. What a link to a place walks
  * the tab already showing the file to.
  */
 export function walkedToPlace(
   asked: string,
   shown: string,
 ): string | undefined {
-  const placeOf = (href: string) =>
-    new URL(href, "http://tabs").searchParams.get("place");
-  const place = placeOf(asked);
-  if (place === null || place === placeOf(shown)) {
+  const want = new URL(asked, "http://tabs").searchParams;
+  const have = new URL(shown, "http://tabs").searchParams;
+  const key = PLACE_KEYS.find((each) => want.has(each));
+  const place = key && want.get(key);
+  if (!key || !place || place === have.get(key)) {
     return undefined;
   }
   const at = shown.indexOf("?");
   const kept = (at === -1 ? "" : shown.slice(at + 1))
     .split("&")
-    .filter((pair) => pair !== "" && !pair.startsWith("place="));
-  return `${at === -1 ? shown : shown.slice(0, at)}?${[...kept, `place=${encodeURIComponent(place)}`].join("&")}`;
+    .filter((pair) => pair !== "" && !pair.startsWith(`${key}=`));
+  return `${at === -1 ? shown : shown.slice(0, at)}?${[...kept, `${key}=${encodeURIComponent(place)}`].join("&")}`;
 }
 
 /**
@@ -229,12 +245,12 @@ function namesFolder(written: string): boolean {
 export function missingPathHref(
   hostPath: string,
   written: string,
-  { fromLink = false, place }: { fromLink?: boolean; place?: string } = {},
+  {
+    fromLink = false,
+    place,
+  }: { fromLink?: boolean; place?: string | undefined } = {},
 ): string {
   return namesFolder(written)
     ? folderHref(hostPath)
-    : fileHref(hostPath, {
-        fromLink,
-        ...(place === undefined ? {} : { place }),
-      });
+    : fileHref(hostPath, { fromLink, place });
 }

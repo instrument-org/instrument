@@ -25,6 +25,16 @@ describe("fileHref", () => {
     },
   );
 
+  it.each([
+    ["#page=4", "&page=4"],
+    ["#view=fit&page=12", "&page=12"],
+    ["#page=0", ""],
+    ["#notes", ""],
+  ])("opens a PDF at the page %s names", (place, at) => {
+    const pdf = "/Users/mac-user/Lease.PDF";
+    expect(fileHref(pdf, { place })).toBe(`${fileHref(pdf)}${at}`);
+  });
+
   it("names the moment a video starts at", () => {
     expect(fileHref("/Users/mac-user/clip.mp4", { time: 12.5 })).toBe(
       `${fileHref("/Users/mac-user/clip.mp4")}&time=12.5`,
@@ -56,6 +66,12 @@ describe("walkedToPlace", () => {
       undefined,
     ],
     ["asks nothing with no place", fileHref(PAGE), settled, undefined],
+    [
+      "goes to another page of a PDF",
+      fileHref("/Users/mac-user/a.pdf", { page: 5 }),
+      `${settled}&page=2`,
+      `${settled}&page=5`,
+    ],
   ])("%s", (_case, asked, shown, walked) => {
     expect(walkedToPlace(asked, shown)).toBe(walked);
   });

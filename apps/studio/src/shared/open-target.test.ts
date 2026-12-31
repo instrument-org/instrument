@@ -26,6 +26,10 @@ it.each([
     "instrument://files?path=%2FUsers%2Fsam%2FSpecs%2F&group=Specs",
     { kind: "path", path: "/Users/sam/Specs/" },
   ],
+  [
+    "lease.pdf#page=4",
+    { kind: "path", path: "/notes/lease.pdf", place: "#page=4" },
+  ],
   ["plan.md", { kind: "path", path: "/notes/plan.md" }],
   ["../up.md", { kind: "path", path: "/up.md" }],
   [

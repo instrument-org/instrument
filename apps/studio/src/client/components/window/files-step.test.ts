@@ -487,10 +487,13 @@ describe("a drag that opened folders under itself", () => {
   });
 });
 
-it("takes a tab showing a video to the moment a later open names", () => {
-  const video: SettledStep = { ...FILE, file: "/Users/sam/Movies/walk.mp4" };
-  const shown = routedStep(shownStepOf(video), { ...video, time: 19.8 });
+it.each([
+  ["a video to the moment", { file: "/Users/sam/Movies/walk.mp4", time: 19.8 }],
+  ["a PDF to the page", { file: "/Users/sam/lease.pdf", page: 5 }],
+])("takes a tab showing %s a later open names", (_what, { file, ...at }) => {
+  const step: SettledStep = { ...FILE, file };
+  const shown = routedStep(shownStepOf(step), { ...step, ...at });
 
-  expect(shown.step.time).toBe(19.8);
+  expect(shown.step).toMatchObject(at);
   expect(shown.arrivals).toBe(1);
 });

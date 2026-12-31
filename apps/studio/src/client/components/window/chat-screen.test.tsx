@@ -3,11 +3,13 @@ import { toastList } from "@/client/lib/toast-list";
 import { renderWithDefaultStore } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { sleep } from "radashi";
+import { useContext } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { FileOpenContext } from "../file-open-context";
 import { ChatScreen } from "./chat-screen";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { noteRestoredTabs } from "./restored-tabs";
@@ -55,7 +57,19 @@ vi.mock("./chat-list-query", async (importOriginal) => ({
     }),
 }));
 vi.mock("@/client/components/task/chat", () => ({
-  ChatConversation: () => <p>Reply box</p>,
+  ChatConversation: () => {
+    const openFile = useContext(FileOpenContext);
+    return (
+      <>
+        <p>Reply box</p>
+        <button
+          onClick={() => openFile?.("/Users/mac-user/Lease.pdf", { page: 5 })}
+        >
+          Lease, page 5
+        </button>
+      </>
+    );
+  },
 }));
 vi.mock("./context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./context")>()),
@@ -158,4 +172,25 @@ it("says the app needs to restart in a chat the list does not have, once no run 
   open("tab-open");
   await screen.findByText("Instrument needs to restart");
   expect(onGone).not.toHaveBeenCalled();
+});
+
+it("opens a file its conversation names at the page named", async () => {
+  list.chats = [LISTED];
+  const openFile = vi.fn();
+  renderWithDefaultStore(
+    <FileOpenContext value={openFile}>
+      <ChatScreen
+        chatId={CHAT}
+        isUp
+        onGone={onGone}
+        sendContext={() => Promise.resolve(undefined)}
+      />
+    </FileOpenContext>,
+  );
+  fireEvent.click(await screen.findByText("Lease, page 5"));
+
+  expect(openFile).toHaveBeenCalledWith(
+    "/Users/mac-user/Lease.pdf",
+    expect.objectContaining({ page: 5 }),
+  );
 });

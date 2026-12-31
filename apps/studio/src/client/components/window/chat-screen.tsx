@@ -338,6 +338,7 @@ function ChatScreenOfRecord({
             value={(path, options) => {
               openFile?.(path, {
                 ...intoOr(options),
+                ...(options?.page === undefined ? {} : { page: options.page }),
                 ...(options?.place === undefined
                   ? {}
                   : { place: options.place }),

@@ -8,6 +8,7 @@ import { useEffect } from "react";
 
 import { Omnibar } from "./omnibar";
 import { focusHomeIn } from "@/client/lib/keyboard-home";
+import { fileHref } from "@/shared/computer-href";
 import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
 import { ShellContext, type WindowShell } from "./shell-context";
@@ -57,11 +58,15 @@ vi.mock("@/client/rpc/client", async () => {
   };
 });
 
-// Nothing is at any path the field looks for.
+// Nothing is at any path the field looks for but this book.
 vi.mock("@/client/lib/locate-typed-path", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/client/lib/locate-typed-path")>()),
-  locateTypedPath: (path: { shown: string }) =>
-    Promise.resolve({ kind: "missing", path: path.shown }),
+  locateTypedPath: (path: { shown: string; written: string }) =>
+    Promise.resolve(
+      path.written === "/Users/casey/book.pdf"
+        ? { kind: "file", path: path.written }
+        : { kind: "missing", path: path.shown },
+    ),
 }));
 
 vi.mock("@/client/bookmarks/store", async (importOriginal) => {
@@ -293,6 +298,31 @@ describe("a folder's names a whole path reaches", () => {
       .element(page.getByRole("option", { selected: true }))
       .toMatchTextContent(row);
   });
+});
+
+it("opens a file at the page its typed address names", async () => {
+  listings.set("/Users/casey", {
+    entries: [
+      { kind: "file", name: "book.pdf", path: "/Users/casey/book.pdf" },
+    ],
+    kind: "listing",
+    path: "/Users/casey",
+    total: 1,
+    truncated: false,
+  });
+  const visited = vi.fn();
+  await renderInBrowser(
+    <Omnibar location={{ kind: "newTab" }} onVisit={visited} />,
+  );
+  await userEvent.fill(
+    page.getByRole("combobox"),
+    "file:///Users/casey/book.pdf#page=3",
+  );
+  await expect.element(page.getByRole("option").first()).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => visited.mock.calls)
+    .toEqual([[fileHref("/Users/casey/book.pdf", { place: "#page=3" })]]);
 });
 
 // Pressed, the field holds what a browser would show for the page as it

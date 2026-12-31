@@ -161,6 +161,7 @@ function useOpenFileNamedByTask(chatId: ChatId) {
         isFolder
           ? folderHref(hostPath)
           : fileHref(hostPath, {
+              ...(options?.page === undefined ? {} : { page: options.page }),
               ...(options?.place === undefined ? {} : { place: options.place }),
               ...(options?.time === undefined ? {} : { time: options.time }),
             }),

@@ -819,9 +819,9 @@ export function NewChatView({
     windowTabs.visitHref(
       tabId,
       located.kind === "missing"
-        ? missingPathHref(located.path, path.written)
+        ? missingPathHref(located.path, path.written, { place: path.place })
         : located.kind === "file"
-          ? fileHref(located.path)
+          ? fileHref(located.path, { place: path.place })
           : folderHref(located.path),
     );
   };

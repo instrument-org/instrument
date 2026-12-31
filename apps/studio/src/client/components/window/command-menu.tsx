@@ -1113,9 +1113,11 @@ export function useCommandMenuRows({
     done(() => {
       openScreen(
         located.kind === "missing"
-          ? missingPathHref(located.path, typedPath.written)
+          ? missingPathHref(located.path, typedPath.written, {
+              place: typedPath.place,
+            })
           : located.kind === "file"
-            ? fileHref(located.path)
+            ? fileHref(located.path, { place: typedPath.place })
             : folderHref(located.path),
         place,
       );

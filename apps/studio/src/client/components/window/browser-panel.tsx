@@ -671,9 +671,12 @@ export function BrowserPanel({
   const openTypedPath = async (typedPath: TypedPath) => {
     const located = await locateTypedPath(typedPath);
     if (located.kind === "file" && windowContext) {
-      windowContext.openScreen(fileHref(located.path), {
-        from: { kind: "app" },
-      });
+      windowContext.openScreen(
+        fileHref(located.path, { place: typedPath.place }),
+        {
+          from: { kind: "app" },
+        },
+      );
     } else if (located.kind !== "failed" && located.kind !== "missing") {
       openInFiles(located.path, {
         kind: located.kind === "file" ? "file" : "folder",

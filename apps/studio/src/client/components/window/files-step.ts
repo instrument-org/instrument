@@ -149,6 +149,7 @@ export type FilesWrite = "none" | "push" | "replace";
 const STEP_KEYS = [
   "file",
   "fromLink",
+  "page",
   "path",
   "place",
   "query",

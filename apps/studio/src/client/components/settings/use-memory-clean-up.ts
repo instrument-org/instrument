@@ -47,19 +47,30 @@ export function useMemoryCleanUp({
     return null;
   }
   return {
-    body:
-      offer.batch === null
-        ? "Merge duplicates and remove outdated memories."
-        : `${offer.batch} memories were added at once. Some may be duplicates.`,
+    ...(offer.isPastFull
+      ? {
+          // copy: jeremy
+          body: "Chats read your newest memories first. Combine similar ones and remove any that are out of date.",
+          // copy: jeremy
+          title: "Make older memories easier to find",
+        }
+      : {
+          body:
+            offer.batch === null
+              ? "Merge duplicates and remove outdated memories."
+              : `${offer.batch} memories were added at once. Some may be duplicates.`,
+          title: "Clean up memories",
+        }),
     dismiss: () => {
       sinceMutation.mutate({ since: Date.now() });
     },
+    /** There are more than a new chat is told in full. */
+    isPastFull: offer.isPastFull,
     label: "Clean up",
     /** Counts the clean-up as begun, for the press that writes the request. */
     noteStarted: () => {
       sinceMutation.mutate({ since: Date.now() + CLEAN_UP_OWN_MS });
     },
     prompt: CLEAN_UP_PROMPT,
-    title: "Clean up memories",
   };
 }

@@ -217,6 +217,7 @@ export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
+export { countToldInFull } from "./lib/memory/told-in-full";
 export {
   type DecideLine,
   decideLineDetail,

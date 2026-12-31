@@ -57,8 +57,9 @@ const MEMORIES = "memories";
 
 /**
  * The one notice to show over a new tab's box, if any: a disk running out of
- * room (`newTabDiskNotice`), and otherwise memories to clean up, while the
- * weekly Update memories chat, which merges them itself, is off.
+ * room (`newTabDiskNotice`), and otherwise memories to clean up. Those wait
+ * for the weekly Update memories chat, which merges a few itself, to be off,
+ * unless there are more than a new chat is told in full.
  */
 export function useNewTabNotice({
   enabled,
@@ -127,7 +128,11 @@ export function useNewTabNotice({
       title: disk.title,
     };
   }
-  if (cleanUp && isUpdatedWeekly === false && !isResting(MEMORIES)) {
+  if (
+    cleanUp &&
+    (cleanUp.isPastFull || isUpdatedWeekly === false) &&
+    !isResting(MEMORIES)
+  ) {
     return {
       body: cleanUp.body,
       close: () => {

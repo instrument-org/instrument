@@ -12,18 +12,20 @@ import { learnedIn } from "./memory/learned-in";
 import {
   listMemoriesAtHand,
   type Memory,
-  MEMORY_TEXT_MAX,
   memoryDigests,
   memoryDir,
   MemoryNameSchema,
 } from "./memory/store";
+import {
+  countFitting,
+  countToldInFull,
+  MEMORY_TEXT_MAX,
+} from "./memory/told-in-full";
 import { type SetupChange } from "./setup-changes";
 import { report } from "./reporter";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 
-/** How many characters of memories a whole note tells in full, newest first. */
-const IN_FULL_MAX = 32_000;
-/** How many characters of the memories after those it tells the start of; it names the rest. */
+/** How many characters of the memories past those told in full a whole note tells the start of; it names the rest. */
 const STARTS_MAX = 8000;
 /** How much of a memory its start is: enough for the rule or fact most open with. */
 const START_LENGTH = 120;
@@ -126,10 +128,7 @@ export async function createMemoryPart({
     // A chat told nothing yet hears the whole; so does one whose memory is
     // gone, since "empty now" says more than a list of every name forgotten.
     if (Object.keys(state).length === 0 || Object.keys(digests).length === 0) {
-      const inFull = memories.slice(
-        0,
-        countFitting(memories, MEMORY_TEXT_MAX, IN_FULL_MAX),
-      );
+      const inFull = memories.slice(0, countToldInFull(memories));
       const others = memories.slice(inFull.length);
       const started = others.slice(
         0,
@@ -209,16 +208,6 @@ export async function memoryToldByTurn(
       unread.includes(name) ? [] : [[name, digests[name] ?? null]],
     ),
   );
-}
-
-/** How many of the memories, from the first, fit in `room` characters at up to `each` of their text. */
-function countFitting(memories: Memory[], each: number, room: number): number {
-  let size = 0;
-  const cutAt = memories.findIndex(({ name, text }) => {
-    size += name.length + Math.min(text.length, each);
-    return size > room;
-  });
-  return cutAt === -1 ? memories.length : cutAt;
 }
 
 /** A memory's first line or so, ending in the mark the note explains where there is more. */

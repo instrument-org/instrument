@@ -10,6 +10,7 @@ const served = vi.hoisted(() => ({
   calls: [] as [string, unknown][],
   disk: null as null | Record<string, unknown>,
   memories: 0,
+  text: "",
   weekly: null as null | { archived?: boolean; paused: boolean },
 }));
 const IMPORT = ChatIdSchema.parse("import");
@@ -58,7 +59,7 @@ vi.mock("@/client/rpc/client", async () => ({
                   chat: IMPORT,
                   name: `m${at}`,
                   path: `/m/${at}.md`,
-                  text: "",
+                  text: served.text,
                 })),
               }
             : null,
@@ -96,6 +97,7 @@ beforeEach(() => {
   served.calls = [];
   served.disk = FILLING;
   served.memories = 30;
+  served.text = "";
   served.weekly = null;
 });
 
@@ -163,4 +165,14 @@ it("leaves memories to the weekly Update memories chat while it is on", async ()
     expect(queryClient.getQueryData(["chat-list"])).toHaveLength(1);
   });
   expect(shown()).toBeUndefined();
+});
+
+it("offers to clean up more memories than a chat is told in full, though they update weekly", async () => {
+  served.disk = null;
+  served.weekly = { paused: false };
+  served.text = "a".repeat(1500);
+  openNewTab();
+  await waitFor(() => {
+    expect(shown()).toBe("Make older memories easier to find");
+  });
 });

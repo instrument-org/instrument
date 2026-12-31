@@ -137,8 +137,9 @@ func fileName(_ resource: PHAssetResource) -> String? {
 }
 
 /// The photos and videos the options name, newest first unless --oldest,
-/// at most --limit of them. `export` takes --to as its folder, so it reads
-/// no dates.
+/// at most --limit of them. With --ids and --album both, those of the ids
+/// that are in the album. `export` takes --to as its folder, so it reads no
+/// dates.
 func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
   let options = PHFetchOptions()
   let words = given["words"]
@@ -182,8 +183,16 @@ func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
     NSSortDescriptor(key: "creationDate", ascending: given["oldest"] != nil)
   ]
   let result: PHFetchResult<PHAsset>
+  var inAlbum: Set<String>?
   if let ids = idList(given["ids"]) {
     result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+    if let album = given["album"] {
+      var members = Set<String>()
+      PHAsset.fetchAssets(in: albumNamed(album), options: nil).enumerateObjects { asset, _, _ in
+        members.insert(asset.localIdentifier)
+      }
+      inAlbum = members
+    }
   } else if let album = given["album"] {
     result = PHAsset.fetchAssets(in: albumNamed(album), options: options)
   } else {
@@ -191,6 +200,7 @@ func fetchedAssets(byDate: Bool = true) -> [PHAsset] {
   }
   var found: [PHAsset] = []
   result.enumerateObjects { asset, _, stop in
+    if let inAlbum, !inAlbum.contains(asset.localIdentifier) { return }
     if let words {
       guard let text = searchableText(asset),
         matches(words, [text.caption, text.file] + text.keywords)

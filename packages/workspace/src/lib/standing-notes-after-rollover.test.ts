@@ -203,6 +203,7 @@ function agentFor(): AnyAgent {
     getTools: () => Promise.resolve([]),
     name: "instrument",
     onFinish: () => Promise.resolve(),
+    onJoin: () => Promise.resolve(),
     onStart: () => Promise.resolve(),
     shouldContinue: () => Promise.resolve(true),
     systemPrompt: () => "You are a helpful agent.",

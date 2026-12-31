@@ -59,6 +59,7 @@ import {
   skillsToldByTurn,
 } from "../lib/setup-news";
 import { type SessionMessage } from "../schemas/session/message";
+import { type ChatId } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { TOOLS } from "../tools/all";
 import {
@@ -298,17 +299,26 @@ export const instrumentAgent = setupAgent({
       report(result.error);
     }
   },
+  // A message that comes as the reply before it is being finished joins the
+  // turn with no `shouldContinue` between them, so what that reply handed over
+  // is kept here, and what the message leads to starts from the files as the
+  // reply left them.
+  onJoin: async (options, { browser, tabHost }) => {
+    if (
+      options.messages.at(-1)?.role !== "assistant" ||
+      (await shouldContinueAfterHandingOff(options))
+    ) {
+      return;
+    }
+    await keepReply({ ...options, browser, tabHost });
+    await beginKeepingFiles(options);
+  },
   onStart: async ({ sessionId, chatId }) => {
     beginSetupChangeTracking({ id: chatId, sessionId });
     beginChatChangeTracking({ id: chatId, sessionId });
     beginBookmarkChangeTracking({ id: chatId, sessionId });
     beginSettingChangeTracking({ id: chatId, sessionId });
-    beginTurnFileVersions(sessionId, keptReader(chatId));
-    await holdFilesChangedBeforeTurn({ chatId, sessionId }).catch(
-      (error: unknown) => {
-        report(error, { area: "file-versions" });
-      },
-    );
+    await beginKeepingFiles({ chatId, sessionId });
   },
   // A reply whose links open nothing gets one step more to correct them. A
   // turn that ends keeps a version of each file its reply handed over, the page of each tab
@@ -318,16 +328,7 @@ export const instrumentAgent = setupAgent({
       (await shouldContinueAfterHandingOff(options)) ||
       (await endOfTurnNote(options)) !== undefined;
     if (!goesOn) {
-      await keepTurnFileVersions(options).catch((error: unknown) => {
-        report(error, {
-          area: "file-versions",
-        });
-      });
-      await keepTurnLinkedTabs({ ...options, browser, tabHost }).catch(
-        (error: unknown) => {
-          report(error, { area: "linked-tabs" });
-        },
-      );
+      await keepReply({ ...options, browser, tabHost });
       await keepTurnEndLayout({ ...options, tabHost }).catch(
         (error: unknown) => {
           report(error, {
@@ -340,6 +341,34 @@ export const instrumentAgent = setupAgent({
   },
   systemPrompt,
 }));
+
+/** Starts keeping what files hold before the work ahead changes them. */
+async function beginKeepingFiles({
+  chatId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}): Promise<void> {
+  beginTurnFileVersions(sessionId, keptReader(chatId));
+  await holdFilesChangedBeforeTurn({ chatId, sessionId }).catch(
+    (error: unknown) => {
+      report(error, { area: "file-versions" });
+    },
+  );
+}
+
+/** Keeps a version of each file a finished reply handed over, and the page of each tab it linked. */
+async function keepReply(
+  options: Parameters<typeof keepTurnLinkedTabs>[0],
+): Promise<void> {
+  await keepTurnFileVersions(options).catch((error: unknown) => {
+    report(error, { area: "file-versions" });
+  });
+  await keepTurnLinkedTabs(options).catch((error: unknown) => {
+    report(error, { area: "linked-tabs" });
+  });
+}
 
 /**
  * The turn ends once a task has been created or steered and the user has

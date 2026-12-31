@@ -356,6 +356,7 @@ describe("prepareModelMessages", () => {
       getTools: () => Promise.resolve([]),
       name: "instrument",
       onFinish: () => Promise.resolve(),
+      onJoin: () => Promise.resolve(),
       onStart: () => Promise.resolve(),
       shouldContinue: () => Promise.resolve(true),
       // The prompt of whatever baseline this build would write now.

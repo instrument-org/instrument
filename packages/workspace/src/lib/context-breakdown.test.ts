@@ -187,6 +187,7 @@ describe("contextBreakdown", () => {
       getTools: () => instrumentAgent.getTools(),
       name: "instrument",
       onFinish: () => Promise.resolve(),
+      onJoin: () => Promise.resolve(),
       onStart: () => Promise.resolve(),
       shouldContinue: () => Promise.resolve(true),
       systemPrompt: () => SYSTEM_PROMPT,

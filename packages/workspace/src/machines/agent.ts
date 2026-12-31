@@ -380,16 +380,39 @@ export const agentMachine = setup({
     /**
      * Writes the messages that arrived mid-turn into the transcript, in the
      * order they came, and answers with their ids. The request that follows
-     * reads the whole transcript, so nothing else has to carry them.
+     * reads the whole transcript, so nothing else has to carry them. The
+     * agent first hears what the session held before them (`onJoin`).
      */
     saveSteeringMessages: fromPromise<
       StoreId.Message[],
       {
+        agent: AnyAgent;
         messages: SessionMessage.UserWithParts[];
         savedIds: StoreId.Message[];
+        services: WorkspaceServices;
+        sessionId: StoreId.Session;
         chatId: ChatId;
       }
     >(async ({ input }) => {
+      const { chatId, sessionId } = input;
+      const history = await ChatReads.history({ chatId, sessionId });
+      if (history.isErr()) {
+        throw new Error(history.error.message);
+      }
+      const joining = history.value.messages.findIndex((message) =>
+        input.messages.some(({ id }) => id === message.id),
+      );
+      await input.agent.onJoin(
+        {
+          chatId,
+          messages: history.value.messages.slice(
+            0,
+            joining === -1 ? undefined : joining,
+          ),
+          sessionId,
+        },
+        input.services,
+      );
       const ids: StoreId.Message[] = [];
       for (const message of input.messages) {
         if (input.savedIds.includes(message.id)) {
@@ -1172,8 +1195,11 @@ export const agentMachine = setup({
     SavingSteeringMessages: {
       invoke: {
         input: ({ context }) => ({
+          agent: context.agent,
           messages: context.steeringMessages,
           savedIds: context.savedSteerIds,
+          services: context.services,
+          sessionId: context.sessionId,
           chatId: context.chatId,
         }),
         // Only what was written leaves: a message that arrived meanwhile is

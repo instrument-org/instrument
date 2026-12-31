@@ -727,6 +727,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
             getTools: () => Promise.resolve(Object.values(TOOLS)),
             name: "instrument",
             onFinish: () => Promise.resolve(),
+            onJoin: () => Promise.resolve(),
             onStart: () => Promise.resolve(),
             shouldContinue: () => Promise.resolve(true),
             systemPrompt: () => "You are a careful agent.",

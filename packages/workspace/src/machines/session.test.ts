@@ -743,6 +743,7 @@ describe("sessionMachine", () => {
     }).create(() => ({
       getMessages: instrumentAgent.getMessages,
       onFinish,
+      onJoin: instrumentAgent.onJoin,
       onStart: instrumentAgent.onStart,
       shouldContinue: instrumentAgent.shouldContinue,
       systemPrompt: instrumentAgent.systemPrompt,
@@ -951,6 +952,7 @@ describe("sessionMachine", () => {
       }).create(() => ({
         getMessages: instrumentAgent.getMessages,
         onFinish: instrumentAgent.onFinish,
+        onJoin: instrumentAgent.onJoin,
         onStart: instrumentAgent.onStart,
         shouldContinue: instrumentAgent.shouldContinue,
         systemPrompt: instrumentAgent.systemPrompt,

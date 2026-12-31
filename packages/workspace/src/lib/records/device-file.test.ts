@@ -108,6 +108,32 @@ describe("writeDeviceFile", () => {
   });
 });
 
+describe("writeDeviceFile's hardware", () => {
+  it("adds it to a file written before it within the week, and keeps it through a launch with none", async () => {
+    const studio = { name: "Studio", platform: "darwin" };
+    await writeDeviceFile({ device, devicesDir, file: studio, now: launch });
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      file: { ...studio, hardware: "hw-1" },
+      now: later(1),
+    });
+    expect(read()).toMatchObject({ hardware: "hw-1" });
+
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      // As the launch passes what the machine's state has: nothing.
+      file: { ...studio, hardware: undefined },
+      now: later(9),
+    });
+    expect(read()).toMatchObject({
+      hardware: "hw-1",
+      seenAt: later(9).toISOString(),
+    });
+  });
+});
+
 describe("writeDeviceFile's form", () => {
   it("writes the form, and keeps it through a launch that could not read one", async () => {
     await writeDeviceFile({

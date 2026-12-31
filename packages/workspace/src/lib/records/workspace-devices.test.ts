@@ -185,6 +185,52 @@ describe("listWorkspaceDevices", () => {
     expect(listed.map(({ device }) => device)).toEqual([here]);
   });
 
+  it.each([
+    {
+      devices: [
+        { hardware: "hw-1", name: "MacBook" },
+        { hardware: "hw-1", name: "Kitchen Mac" },
+      ],
+      listed: 1,
+      what: "one computer reinstalled and then renamed",
+    },
+    {
+      devices: [
+        { hardware: "hw-1", name: "MacBook" },
+        { hardware: "hw-2", name: "MacBook" },
+      ],
+      listed: 2,
+      what: "two computers of the same name",
+    },
+    {
+      // One that says no hardware could be either's earlier install. Awake,
+      // it would be the first of each computer it is taken for.
+      devices: [
+        { name: "MacBook" },
+        { hardware: "hw-1", name: "MacBook" },
+        { hardware: "hw-2", name: "MacBook" },
+      ],
+      listed: 2,
+      what: "two computers of the same name beside an install that says no hardware",
+    },
+  ])("lists $what as $listed", async ({ devices, listed }) => {
+    for (const [index, file] of devices.entries()) {
+      describes(`dev_0THER11${index}`, {
+        home: "/Users/mac-user",
+        platform: "darwin",
+        seenAt: now.toISOString(),
+        ...file,
+      });
+    }
+    expect(
+      await listWorkspaceDevices({
+        device: here,
+        devicesDir,
+        now: now.getTime(),
+      }),
+    ).toHaveLength(listed);
+  });
+
   it("leaves out a form a later build wrote that this one does not know", async () => {
     describes(here, {
       form: "tablet",

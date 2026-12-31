@@ -44,6 +44,12 @@ const DeviceFileSchema = z.object({
    * does not make the whole file unreadable.
    */
   form: z.string().optional(),
+  /**
+   * The computer's own hardware, as `hardwareIdOf` hashes it, which a new
+   * name or a reinstall of the app leaves the same; none from a build before
+   * this field, from the phone, or where the system names none.
+   */
+  hardware: z.string().optional(),
   /** The computer's home folder, as a host path; none from a build before this field. */
   home: z.string().optional(),
   /** The computer's own name, as its system shows it. */
@@ -74,7 +80,7 @@ export const DEVICE_IN_USE_MS = 30 * 24 * 60 * 60 * 1000;
  * Writes this device's file when what it says has changed or its `seenAt`
  * is a week old, so a launch that changes nothing leaves the synced folder
  * alone. Fields this build does not write stay as the file had them, and so
- * does a `form` this launch could not read.
+ * does a `form` this launch could not read, or a `hardware` it has none for.
  */
 export async function writeDeviceFile({
   device,
@@ -98,11 +104,13 @@ export async function writeDeviceFile({
         current.home === file.home &&
         current.workspace === file.workspace &&
         (file.form === undefined || current.form === file.form) &&
+        (file.hardware === undefined || current.hardware === file.hardware) &&
         now.getTime() - seenAt < SEEN_REFRESH_MS
         ? undefined
         : {
             ...file,
             form: file.form ?? current.form,
+            hardware: file.hardware ?? current.hardware,
             seenAt: now.toISOString(),
           };
     },
@@ -141,17 +149,31 @@ export async function readDeviceName(place: {
   return (await readDeviceFile(place))?.name;
 }
 
+/** What of a device's file says which computer it is on. */
+export type ComputerIdentity = Pick<
+  DeviceFile,
+  "hardware" | "home" | "name" | "platform"
+>;
+
 /**
- * What two devices on one computer share: a preview build or a reinstall is
- * a device of its own, with the same name, platform and home folder. None for
- * a file from a build before `home`, which matches no other.
+ * Whether two devices are on one computer: a preview build or a reinstall is
+ * a device of its own, with the same platform and home folder on the same
+ * hardware, whatever the computer is called. Where either file names no
+ * hardware, the computer's name stands in for it, which two computers can
+ * share. A file from a build before `home` matches no other.
  */
-export function computerKey(
-  file: Pick<DeviceFile, "home" | "name" | "platform">,
-): string | undefined {
-  return file.home === undefined
-    ? undefined
-    : JSON.stringify([file.platform, file.name, file.home]);
+export function isSameComputer(
+  a: ComputerIdentity,
+  b: ComputerIdentity,
+): boolean {
+  return (
+    a.home !== undefined &&
+    a.home === b.home &&
+    a.platform === b.platform &&
+    (a.hardware === undefined || b.hardware === undefined
+      ? a.name === b.name
+      : a.hardware === b.hardware)
+  );
 }
 
 /** The platform the iPhone app writes into its `device.json`. */

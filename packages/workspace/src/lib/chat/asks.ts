@@ -42,7 +42,7 @@ import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
 import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import {
-  computerKey,
+  isSameComputer,
   readDeviceFile,
   readDeviceName,
 } from "../records/device-file";
@@ -691,7 +691,7 @@ const ownDevices = new Map<DeviceId, boolean>();
 /**
  * The device to call the computer `device` is on by: this one, for another
  * this same computer was before a reinstall or is in a preview build
- * (`computerKey`), so its work never reads as another computer's.
+ * (`isSameComputer`), so its work never reads as another computer's.
  */
 export async function computerOf(device: DeviceId): Promise<DeviceId> {
   const here = thisDevice();
@@ -711,8 +711,7 @@ export async function computerOf(device: DeviceId): Promise<DeviceId> {
   if (!own || !other) {
     return device;
   }
-  const key = computerKey(own);
-  const isOwn = key !== undefined && key === computerKey(other);
+  const isOwn = isSameComputer(own, other);
   ownDevices.set(device, isOwn);
   return isOwn ? here : device;
 }

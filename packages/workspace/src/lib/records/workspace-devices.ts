@@ -1,7 +1,8 @@
 import {
   type ComputerForm,
-  computerKey,
+  type ComputerIdentity,
   devicesInUse,
+  isSameComputer,
   PHONE_PLATFORM,
 } from "./device-file";
 import { type DeviceId } from "./device-id";
@@ -29,9 +30,9 @@ export type WorkspaceDevice = {
  * Every computer using the workspace (`devicesInUse`), with what its status
  * file says: `device` first, then the rest by name. Phones are left out: a
  * phone takes no tasks, and each install of the phone app is a device of its
- * own. Devices that say the same name, platform and home folder are one
- * computer under several app data folders (a preview build, a reinstall), so
- * only one of them is listed (`sameComputerFirst`).
+ * own. Devices on one computer (`isSameComputer`) are its several app data
+ * folders (a preview build, a reinstall), so only one of them is listed
+ * (`sameComputerFirst`).
  */
 export async function listWorkspaceDevices({
   device,
@@ -50,7 +51,7 @@ export async function listWorkspaceDevices({
       async ({
         device: each,
         file,
-      }): Promise<WorkspaceDevice & { home?: string }> => {
+      }): Promise<{ file: ComputerIdentity; listed: WorkspaceDevice }> => {
         const form =
           file.form === "desktop" || file.form === "laptop"
             ? file.form
@@ -61,31 +62,49 @@ export async function listWorkspaceDevices({
           readDeviceModels({ device: each, devicesDir }),
         ]);
         return {
-          device: each,
-          ...(form === undefined ? {} : { form }),
-          ...(file.home === undefined ? {} : { home: file.home }),
-          ...(models === undefined ? {} : { models }),
-          name: file.name,
-          platform: file.platform,
-          ...(Number.isNaN(seenAt) ? {} : { seenAt: new Date(seenAt) }),
-          ...(state === undefined ? {} : { state }),
-          thisDevice: each === device,
+          file,
+          listed: {
+            device: each,
+            ...(form === undefined ? {} : { form }),
+            ...(models === undefined ? {} : { models }),
+            name: file.name,
+            platform: file.platform,
+            ...(Number.isNaN(seenAt) ? {} : { seenAt: new Date(seenAt) }),
+            ...(state === undefined ? {} : { state }),
+            thisDevice: each === device,
+          },
         };
       },
     ),
   );
-  const kept = new Map<string, WorkspaceDevice>();
-  for (const { home, ...each } of devices.toSorted(sameComputerFirst)) {
-    const key = computerKey({ ...each, home }) ?? each.device;
-    if (!kept.has(key)) {
-      kept.set(key, each);
+  // Those that name their hardware first, so one that names none joins a
+  // computer rather than bringing two of the same name together.
+  const computers: (typeof devices)[] = [];
+  for (const each of devices.toSorted(
+    (a, b) =>
+      Number(b.file.hardware !== undefined) -
+      Number(a.file.hardware !== undefined),
+  )) {
+    const same = computers.find((installs) =>
+      installs.some(({ file }) => isSameComputer(file, each.file)),
+    );
+    if (same) {
+      same.push(each);
+    } else {
+      computers.push([each]);
     }
   }
-  return [...kept.values()].toSorted(
-    (a, b) =>
-      Number(b.thisDevice) - Number(a.thisDevice) ||
-      a.name.localeCompare(b.name),
-  );
+  return computers
+    .flatMap(
+      (installs) =>
+        installs.map(({ listed }) => listed).toSorted(sameComputerFirst)[0] ??
+        [],
+    )
+    .toSorted(
+      (a, b) =>
+        Number(b.thisDevice) - Number(a.thisDevice) ||
+        a.name.localeCompare(b.name),
+    );
 }
 
 /**

@@ -388,11 +388,16 @@ it("takes a device this same computer was before a reinstall for this one", asyn
   );
   const before = DeviceIdSchema.parse("dev_BEF0RE00");
   const other = DeviceIdSchema.parse("dev_0THERMAC");
-  const mac = { home: "/Users/mac-user", name: "MacBook", platform: "darwin" };
+  const mac = {
+    hardware: "hw-1",
+    home: "/Users/mac-user",
+    name: "MacBook",
+    platform: "darwin",
+  };
   for (const [device, file] of [
     [thisDevice(), mac],
-    [before, mac],
-    [other, { ...mac, name: "Studio Mac" }],
+    [before, { ...mac, name: "Old name" }],
+    [other, { ...mac, hardware: "hw-2" }],
   ] as const) {
     await writeDeviceFile({ device, devicesDir, file });
   }

@@ -82,6 +82,8 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
           getWorkspaceFeatures().other_computers === true
             ? await readComputerForm()
             : undefined,
+        // What the launch chose this device's id for.
+        hardware: getMachineState().get("hardwareId"),
         home: os.homedir(),
         name: await readComputerName(),
         platform: process.platform,

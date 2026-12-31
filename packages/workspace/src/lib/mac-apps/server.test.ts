@@ -1176,7 +1176,7 @@ describe("the scripted apps' values", () => {
       [
         "send",
         "",
-        "Attached.\n",
+        "Attached.",
         "",
         "",
         "1",

@@ -356,9 +356,7 @@ async function compose(
     [
       mode,
       subject,
-      // Mail puts each file after the message's last paragraph, which an
-      // empty message lacks.
-      files.length > 0 ? `${text}\n` : text,
+      text,
       input.from ?? "",
       addressIn(input.from ?? ""),
       ...listArgs(to),

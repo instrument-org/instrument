@@ -111,6 +111,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
 - [Mail freezes on the text of a message with an empty attachment](mail-freezes-on-an-empty-attachment.md): fixed for `read_message`, checked 2026-12-29 on macOS 27.3 against a test IMAP server.
+- [Mail quotes the text a script sets](mail-quotes-the-text-a-script-sets.md): worked around in `MAIL_BODY` (`packages/workspace/src/lib/mac-apps/scripts.ts`), checked 2026-12-31 on macOS 27.0.1 with Mail 16.0 by reading the source of...
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.

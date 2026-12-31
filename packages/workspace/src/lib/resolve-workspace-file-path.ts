@@ -12,13 +12,16 @@ import { type EnvironmentChange } from "../schemas/environment";
 import {
   type AbsolutePath,
   AbsolutePathSchema,
+  IN_WORKSPACE_PREFIX,
   RelativePathSchema,
   type WorkspaceFilePath,
   WorkspaceFilePathSchema,
 } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { filedProjectFolder } from "./chat/folder-reach";
+import { isFolderUnanswered } from "./chat/moved-project-folders";
 import { filesFolderPath } from "./chat/output-folder";
+import { projectPrimaryFolders } from "./chat/projects";
 import { toldEnvironments } from "./environment";
 import { movedOutputOf } from "./moved-outputs";
 import { normalizePath } from "./normalize-path";
@@ -138,7 +141,11 @@ export async function resolvePlaces<Given extends string>({
     return new Map();
   }
   const layout = await sessionLayout({ chatId });
-  const history = await chatHistoryPaths(chatId, filePaths);
+  const history = await withProjectMoves(
+    await chatHistoryPaths(chatId, filePaths),
+    chatId,
+    filePaths,
+  );
   const finished = await finishedWorkFolders(filePaths, chatId);
   return new Map(
     filePaths.map((given) => {
@@ -162,8 +169,17 @@ interface ChatHistoryPaths {
   /** This computer's workspace, in the shell's spelling. */
   here: string;
   moved: FolderMoves | undefined;
+  projects: ProjectMove[];
   /** The computers the chat's sessions were told they ran on, this one aside. */
   writers: Writer[];
+}
+
+/** A folder a project of the chat's was in when the chat was told of it, and the one it has now. */
+interface ProjectMove {
+  from: string;
+  /** `from` is under another computer's home, so it says nothing that it is not here. */
+  isElsewhere: boolean;
+  to: string;
 }
 
 /** A computer a session of the chat ran on, as it was told. */
@@ -218,20 +234,16 @@ async function chatHistoryPaths(
     );
   });
   if (!asks) {
-    return { home, here, moved: undefined, writers: [] };
+    return { home, here, moved: undefined, projects: [], writers: [] };
   }
   const { copied, told } = await toldEnvironments(chatId);
-  const writers = unique(
-    [...(copied?.told ?? []), ...told].map(writerOf),
-    ({ computer, home: theirs, root }) => [computer, theirs, root].join("\0"),
-  ).filter(
-    (writer) =>
-      (writer.root !== undefined && writer.root !== here) ||
-      (writer.home !== undefined && writer.home !== home),
-  );
+  const writers = otherComputers([...(copied?.told ?? []), ...told], {
+    here,
+    home,
+  });
   const records = await readChatFolderMoves(runningPlace());
   if (records.size === 0) {
-    return { home, here, moved: undefined, writers };
+    return { home, here, moved: undefined, projects: [], writers };
   }
   const files = shellPath(filesFolderPath());
   const namesTold = (environments: EnvironmentChange[]) =>
@@ -257,7 +269,87 @@ async function chatHistoryPaths(
       to: `${files}/${record.to}`,
     });
   }
-  return { home, here, moved, writers };
+  return { home, here, moved, projects: [], writers };
+}
+
+/**
+ * The history with where the folders of the chat's projects went, by the
+ * folders its sessions were told: a rename of a project, or a move in Files
+ * or Finder, takes the folder along and leaves the messages naming the old
+ * one. Read only when nothing is at a path, since only then can it change
+ * an answer. A folder on a disk that is not answering is left out: a look
+ * at anything in it would wait too.
+ */
+async function withProjectMoves(
+  history: ChatHistoryPaths,
+  chatId: ChatId,
+  filePaths: readonly string[],
+): Promise<ChatHistoryPaths> {
+  const { here, home } = history;
+  const asks = filePaths.some((given) => {
+    const trimmed = given.trim();
+    const spelled = isInWorkspacePath(trimmed)
+      ? `${here}/${trimmed.slice(IN_WORKSPACE_PREFIX.length)}`
+      : absoluteSpelling(given);
+    return spelled !== undefined && !isThere(spelled);
+  });
+  if (!asks) {
+    return history;
+  }
+  const { copied, projects, told } = await toldEnvironments(chatId);
+  if (projects.length === 0) {
+    return history;
+  }
+  // The folders can be another computer's where none of the paths is.
+  const writers = otherComputers([...(copied?.told ?? []), ...told], {
+    here,
+    home,
+  });
+  const folders = await projectPrimaryFolders();
+  return {
+    ...history,
+    projects: projects.flatMap(({ folder, id }) => {
+      const now = folders.get(id);
+      const from = inThisWorkspace(
+        normalizePath(shellPath(folder)),
+        here,
+        writers,
+      );
+      return now === undefined ||
+        isFolderUnanswered(now) ||
+        shellPath(now) === from
+        ? []
+        : [
+            {
+              from,
+              isElsewhere:
+                relativeWithin(here, from) === null &&
+                writerWithHomeOf(from, writers, home) !== undefined,
+              to: shellPath(now),
+            },
+          ];
+    }),
+  };
+}
+
+/** Whether something is at a path in the shell's spelling, under any spelling macOS gives its name. */
+function isThere(spelled: string): boolean {
+  const hostPath = hostPathOf(spelled);
+  return [hostPath, ...nameVariants(hostPath)].some((each) => existsSync(each));
+}
+
+/** The computers these environments were told of that keep their home or the workspace elsewhere than this one. */
+function otherComputers(
+  told: readonly EnvironmentChange[],
+  { here, home }: Pick<ChatHistoryPaths, "here" | "home">,
+): Writer[] {
+  return unique(told.map(writerOf), ({ computer, home: theirs, root }) =>
+    [computer, theirs, root].join("\0"),
+  ).filter(
+    (writer) =>
+      (writer.root !== undefined && writer.root !== here) ||
+      (writer.home !== undefined && writer.home !== home),
+  );
 }
 
 function writerOf(told: EnvironmentChange): Writer {
@@ -317,16 +409,61 @@ function computerHolding(
   ) {
     return undefined;
   }
+  return writerWithHomeOf(spelled, writers, home)?.computer;
+}
+
+/** The computer whose home a path is under, where that is not this one's home. */
+function writerWithHomeOf(
+  spelled: string,
+  writers: readonly Writer[],
+  home: string,
+): undefined | Writer {
   return writers.find(
     (writer) =>
       writer.home !== undefined &&
       writer.home !== home &&
       relativeWithin(writer.home, spelled) !== null,
-  )?.computer;
+  );
+}
+
+/** A path in a folder that has moved since, spelled where the folder went. */
+function underCurrentName(
+  spelled: string,
+  { moved, projects }: ChatHistoryPaths,
+): string {
+  return inMovedProject(inMovedChatFolder(spelled, moved), projects);
+}
+
+/**
+ * A path in a folder a project has left, spelled in the folder it has now: a
+ * file that is there, or any where the old folder is gone. A file still at
+ * its path is that file, whatever the project's folder has, and one in
+ * another computer's folder that this one's does not have is on that
+ * computer (`computerHolding`).
+ */
+function inMovedProject(
+  spelled: string,
+  projects: ChatHistoryPaths["projects"],
+): string {
+  const normalized = normalizePath(spelled);
+  if (projects.length === 0 || isThere(normalized)) {
+    return spelled;
+  }
+  for (const { from, isElsewhere, to } of projects) {
+    const rest = relativeWithin(from, normalized);
+    if (rest === null) {
+      continue;
+    }
+    const now = rest === "/" ? to : `${to}${rest}`;
+    if (isThere(now) || (!isElsewhere && !isThere(from))) {
+      return now;
+    }
+  }
+  return spelled;
 }
 
 /** A path in a folder moved out of `Chats/`, spelled where the folder went. */
-function underCurrentName(
+function inMovedChatFolder(
   spelled: string,
   moved: FolderMoves | undefined,
 ): string {
@@ -428,7 +565,9 @@ function onDiskOrNull(
  * handed over in its `output/` is in the Files folder, where the builds that
  * converted it moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
  * in the workspace, is read in the folder of `Files/` it went to, and one
- * under the chat's own `attachments/` there in its records. A relative path
+ * under the chat's own `attachments/` there in its records. One in a folder
+ * the chat's project has left is read in the folder the project has now
+ * (`inMovedProject`). A relative path
  * nothing else answers is read in the one folder of finished work that has
  * it (`inFinishedWorkFolder`). A name macOS spells another way than the one
  * kept is found too.
@@ -453,7 +592,7 @@ function storedPathOnDisk(
       ? found
       : (sentInRecords(layout, shellPath(inWorkspace), history.moved, chatId) ??
           spelledOnDisk(
-            hostPathOf(underCurrentName(shellPath(inWorkspace), history.moved)),
+            hostPathOf(underCurrentName(shellPath(inWorkspace), history)),
           ));
   }
   const spelled = shellPath(trimmed);
@@ -463,7 +602,7 @@ function storedPathOnDisk(
   }
   const found =
     sentInRecords(layout, spelled, history.moved, chatId) ??
-    absoluteOnDisk(layout, underCurrentName(spelled, history.moved)) ??
+    absoluteOnDisk(layout, underCurrentName(spelled, history)) ??
     grantedFileOnDisk(layout, spelled) ??
     inThisWorkspaceOnDisk(layout, spelled, history, chatId);
   return found === null ? null : spelledOnDisk(found);
@@ -488,15 +627,16 @@ function grantedFileOnDisk(
 function inThisWorkspaceOnDisk(
   layout: WorkspaceFsLayout,
   spelled: string,
-  { here, moved, writers }: ChatHistoryPaths,
+  history: ChatHistoryPaths,
   chatId: ChatId,
 ): null | string {
+  const { here, moved, writers } = history;
   const normalized = normalizePath(spelled);
   const translated = inThisWorkspace(normalized, here, writers);
   return translated === normalized
     ? null
     : (sentInRecords(layout, translated, moved, chatId) ??
-        hostPathOf(underCurrentName(translated, moved)));
+        hostPathOf(underCurrentName(translated, history)));
 }
 
 /**

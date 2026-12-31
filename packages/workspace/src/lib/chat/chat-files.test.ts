@@ -16,6 +16,7 @@ import { workspacePlaces } from "../workspace-places";
 import { filesHandedOver, filesOfChat } from "./chat-files";
 import { ensureChat } from "./chat-records";
 import { listChats } from "./chats";
+import { createProject, updateProject } from "./projects";
 
 const OTHER_ROOT = "/Users/other-mac-user/Instrument";
 
@@ -166,6 +167,29 @@ it("says which computer has a file, or that it is gone, and leaves both out of s
       .filter((file) => file.chatId === chatId)
       .map((file) => path.basename(file.hostPath)),
   ).toEqual(["beds.csv"]);
+});
+
+it("finds a file handed over in a project's folder again each time the folder moves", async () => {
+  const { rootDir } = workspacePlaces();
+  const project = await createProject({ name: "Cooking" });
+  const folder = path.join(rootDir, "Projects", "Cooking");
+  await save("user", [
+    {
+      data: { project: { folder, id: project.id, name: "Cooking" } },
+      type: "data-project",
+    },
+  ]);
+  await fs.writeFile(path.join(folder, "plan.md"), "plan");
+  await handsOver(path.join(folder, "plan.md"));
+  const found = async () =>
+    (await filesHandedOver(workspace))
+      .filter((file) => file.chatId === chatId)
+      .map((file) => path.relative(rootDir, file.hostPath));
+  expect(await found()).toEqual([path.join("Projects", "Cooking", "plan.md")]);
+
+  await updateProject(project.id, { name: "Kitchen" });
+
+  expect(await found()).toEqual([path.join("Projects", "Kitchen", "plan.md")]);
 });
 
 // Read again on every message written, and building the layout reads the

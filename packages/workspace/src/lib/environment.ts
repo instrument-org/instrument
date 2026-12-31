@@ -4,7 +4,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { type SessionHistory } from "./records/fold";
 import os from "node:os";
-import { pick } from "radashi";
+import { pick, unique } from "radashi";
 
 import {
   type Environment,
@@ -159,7 +159,7 @@ async function videoOptions(
  * A branch's copied conversation was told the folders of the chat it came
  * from, which are that chat's and not the branch's: what was told before a
  * branch's note is `copied`, with that chat's id, apart from what the branch
- * itself was told.
+ * itself was told. A project's folder is the project's in either.
  */
 export async function toldEnvironments(
   chatId: ChatId,
@@ -178,6 +178,8 @@ type ToldPlaces = Pick<
 
 interface ToldEnvironments {
   copied?: { chat: string; told: ToldPlaces[] };
+  /** Each folder a project was told in, by the project's id, whichever chat was told it. */
+  projects: { folder: string; id: string }[];
   told: ToldPlaces[];
 }
 
@@ -191,6 +193,7 @@ async function readToldEnvironments(
   chatId: ChatId,
 ): Promise<Derived<ToldEnvironments>> {
   const told: ToldPlaces[] = [];
+  const projects: ToldEnvironments["projects"] = [];
   let copied: ToldEnvironments["copied"];
   let isWhole = true;
   const sessions = await ChatReads.sessions({
@@ -198,7 +201,7 @@ async function readToldEnvironments(
     includeChildSessions: true,
   });
   if (sessions.isErr()) {
-    return unkept({ told });
+    return unkept({ projects, told });
   }
   for (const session of sessions.value) {
     const history = await ChatReads.history({
@@ -228,11 +231,21 @@ async function readToldEnvironments(
           current = { ...current, ...part.data };
           mine.push(placesOf(current));
         }
+        if (part.type === "data-project") {
+          const { folder, id } = part.data.project ?? {};
+          if (folder !== undefined && id !== undefined) {
+            projects.push({ folder, id });
+          }
+        }
       }
     }
     told.push(...mine);
   }
-  const read = { ...(copied && { copied }), told };
+  const read = {
+    ...(copied && { copied }),
+    projects: unique(projects, ({ folder, id }) => `${id}\0${folder}`),
+    told,
+  };
   return isWhole ? kept(read) : unkept(read);
 }
 

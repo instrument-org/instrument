@@ -162,6 +162,7 @@ interface EditingCell extends CellPosition {
  */
 export function DataGrid({
   columns: latestColumns,
+  commitCellRef,
   editing: latestEdit,
   marks,
   note,
@@ -171,6 +172,8 @@ export function DataGrid({
   title,
 }: {
   columns: GridColumn[];
+  /** Filled, once a cell is opened, with a way to close it and write what was typed. */
+  commitCellRef?: RefObject<(() => void) | null>;
   /** Makes cells editable, for a file this surface can write. */
   editing?: GridEditing;
   /** Numbered markers on cells, by `row:column` index into `rows` and `columns`: where staged asks start. */
@@ -924,6 +927,7 @@ export function DataGrid({
 
                 {editing && (
                   <CellEditor
+                    commitRef={commitCellRef}
                     draft={editing.draft}
                     height={ROW_HEIGHT}
                     left={editingLeft}
@@ -1128,6 +1132,7 @@ function BodyCell({
  * leaving it any other way writes it back where it stands.
  */
 function CellEditor({
+  commitRef,
   draft,
   height,
   left,
@@ -1137,6 +1142,7 @@ function CellEditor({
   top,
   width,
 }: {
+  commitRef?: RefObject<(() => void) | null>;
   draft: string;
   height: number;
   left: number;
@@ -1159,6 +1165,17 @@ function CellEditor({
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
   }, []);
+
+  useEffect(() => {
+    if (commitRef) {
+      commitRef.current = () => {
+        if (!closed.current) {
+          closed.current = true;
+          onCommit();
+        }
+      };
+    }
+  });
 
   const lines = Math.min(draft.split("\n").length, 8);
 

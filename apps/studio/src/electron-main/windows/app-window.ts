@@ -31,6 +31,7 @@ import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { forgetWindowAndPictures } from "./closed-pictures";
+import { finishBeforeLeaving } from "./finish-before-leaving";
 import {
   changeClosedList,
   chatGroupNoWindowLists,
@@ -1710,6 +1711,10 @@ function createAppWindow(
   // Its pages close as its tabs' would, running their unload, before the
   // window takes them with it.
   const closePagesThenWindow = async () => {
+    // What its last typing takes to reach the disk can outlast its unload.
+    if (!window.isDestroyed()) {
+      await finishBeforeLeaving([window.webContents]);
+    }
     try {
       await getBrowserViewManager().closePagesOfWindow(webContentsId);
     } catch (error) {

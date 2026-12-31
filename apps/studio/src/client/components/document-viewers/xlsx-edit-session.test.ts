@@ -87,6 +87,7 @@ async function open(original: Uint8Array) {
   const onReopen = vi.fn();
   let idle = Promise.resolve();
   const session = createXlsxEditSession({
+    commitCell: () => undefined,
     hostPath: "/budget.xlsx",
     onRefused,
     onReopen,

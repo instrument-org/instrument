@@ -4,11 +4,11 @@
  * written into its draft.
  *
  * Each job runs once, whichever comes first: its own time, or the window
- * going. A reload or a closed window runs them all on `beforeunload`, where
- * what each sends to main is on its way before the page is torn down. A quit
- * never unloads the page (it ends in `app.exit`), so main asks every window
- * first and waits until each has answered that its jobs have settled
- * (`electron-main/windows/finish-before-leaving.ts`).
+ * going. A reload runs them all on `beforeunload`, where what each sends to
+ * main is on its way before the page is torn down. Main asks a window that is
+ * closing, and every window at a quit, which never unloads the page (it ends
+ * in `app.exit`), and waits until each has answered that its jobs have
+ * settled (`electron-main/windows/finish-before-leaving.ts`).
  */
 
 type Job = () => unknown;
@@ -34,7 +34,7 @@ export async function finishAllBeforeLeaving(): Promise<void> {
   await Promise.allSettled(running.map(async (job) => job()));
 }
 
-/** Runs the jobs when the window unloads, and when main asks before a quit. Once per window. */
+/** Runs the jobs when the window unloads, and when main asks before the window closes or the app quits. Once per window. */
 export function initBeforeLeaving() {
   window.addEventListener("beforeunload", () => {
     void finishAllBeforeLeaving();

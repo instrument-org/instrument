@@ -10,13 +10,22 @@ import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import {
   useXlsxViewerController,
+  type XlsxCellEditorSession,
   type XlsxViewerController,
   XlsxViewerProvider,
   XlsxViewer as XlsxWorkbookViewer,
 } from "@extend-ai/react-xlsx";
 import { useQuery } from "@tanstack/react-query";
 import { list, sleep } from "radashi";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
 import { markdownCell, useAskSelection } from "./ask-selection-context";
@@ -202,7 +211,8 @@ function XlsxWorkbook({
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
-  const saving = useXlsxSaves(controller, editing, grid);
+  const openCellRef = useRef<null | XlsxCellEditorSession>(null);
+  const saving = useXlsxSaves({ controller, editing, grid, openCellRef });
 
   // The grid is a canvas and the selected range lives in the controller, so the
   // browser has nothing to copy and Chromium's menu offers nothing. The library
@@ -354,6 +364,9 @@ function XlsxWorkbook({
             allowResizeInReadOnly
             className="absolute inset-0"
             controller={controller}
+            renderCellEditorOverlay={(cell) => (
+              <OpenCell cell={cell} openCellRef={openCellRef} />
+            )}
             rounded={false}
             showDefaultToolbar={false}
           />
@@ -399,8 +412,13 @@ function XlsxWorkbook({
  * Saves the workbook as it is edited, where it is edited in place: each new
  * revision of the controller's workbook is an edit, saved once editing rests.
  */
-function useXlsxSaves(
-  controller: XlsxViewerController,
+function useXlsxSaves({
+  controller,
+  editing,
+  grid,
+  openCellRef,
+}: {
+  controller: XlsxViewerController;
   editing:
     | undefined
     | {
@@ -409,9 +427,10 @@ function useXlsxSaves(
         original: Uint8Array;
         readDisk: () => Promise<Uint8Array>;
         version: string;
-      },
-  grid: HTMLDivElement | null,
-) {
+      };
+  grid: HTMLDivElement | null;
+  openCellRef: RefObject<null | XlsxCellEditorSession>;
+}) {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [session, setSession] = useState<null | XlsxEditSession>(null);
   const markUpdated = useMarkUpdated();
@@ -439,6 +458,10 @@ function useXlsxSaves(
       return;
     }
     const next = createXlsxEditSession({
+      commitCell: () => {
+        // Drawn at once, as the effect below reports the edit once it is.
+        flushSync(() => openCellRef.current?.commit());
+      },
       hostPath: editing.hostPath,
       onRefused: (refusals) => {
         toast.warning(
@@ -479,7 +502,6 @@ function useXlsxSaves(
   });
   // The session is the file's for the component's life; the caller keys the
   // component on the version it opened.
-  // oxlint-disable-next-line react/set-state-in-effect -- starts the file's save session, an object outside React that the effect's cleanup destroys
   useEffect(() => start(), []);
 
   usePullOnDiskChange(editing?.hostPath ?? "", session, {
@@ -493,12 +515,41 @@ function useXlsxSaves(
     }
   }, [revision, session]);
 
+  // A cell still open as the workbook closes. Its editor is gone, with what
+  // was typed in it, by the time the session ends, and nothing is drawn again
+  // to report the edit.
+  const commitOnClose = useEffectEvent(() => {
+    if (openCellRef.current?.commit()) {
+      session?.edited();
+    }
+  });
+  useLayoutEffect(
+    () => () => {
+      commitOnClose();
+    },
+    [],
+  );
+
   return {
     retry: () => {
       session?.retrySave();
     },
     status,
   };
+}
+
+/** Keeps the cell open for typing within reach, for closing it when the workbook goes. */
+function OpenCell({
+  cell,
+  openCellRef,
+}: {
+  cell: XlsxCellEditorSession;
+  openCellRef: RefObject<null | XlsxCellEditorSession>;
+}) {
+  useEffect(() => {
+    openCellRef.current = cell;
+  });
+  return null;
 }
 
 /** Why a change was taken back out of the workbook, for the person who made it. */

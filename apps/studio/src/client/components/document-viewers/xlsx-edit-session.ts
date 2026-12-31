@@ -62,6 +62,7 @@ const WRITE_ATTEMPTS = 3;
  * saved carried onto it first.
  */
 export function createXlsxEditSession({
+  commitCell,
   hostPath,
   onRefused,
   onReopen,
@@ -73,6 +74,8 @@ export function createXlsxEditSession({
   version,
   whenIdle,
 }: {
+  /** Closes a cell open for typing, reporting what was typed in it as an edit. */
+  commitCell: () => void;
   hostPath: string;
   /** Changes were left out of the file and are going from the view. */
   onRefused: (refusals: XlsxRefusal[]) => void;
@@ -266,7 +269,11 @@ export function createXlsxEditSession({
     });
   };
 
-  const stopFlushOnLeave = flushOnLeave(saves.flush);
+  const flush = () => {
+    commitCell();
+    return saves.flush();
+  };
+  const stopFlushOnLeave = flushOnLeave(flush);
 
   return {
     /** Saves what is unsaved, then stops. */
@@ -294,7 +301,7 @@ export function createXlsxEditSession({
       undoing = false;
       saves.schedule();
     },
-    flush: saves.flush,
+    flush,
     pull,
     /** Saves again now, after a save that failed. */
     retrySave: () => {

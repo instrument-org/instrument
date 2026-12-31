@@ -160,6 +160,8 @@ function blockLabel(block: GridBlock, columns: GridColumn[], width: number) {
  * so a merge never interleaves with a save in flight.
  */
 export function createCsvSession(options: {
+  /** Closes a cell open for typing, writing what was typed in it. */
+  commitCell: () => void;
   doc: CsvDocument;
   hostPath: string;
   initial: { content: string; version: string };
@@ -332,7 +334,11 @@ export function createCsvSession(options: {
     to.push(inverse);
   };
 
-  const stopFlushOnLeave = flushOnLeave(saves.flush);
+  const flush = () => {
+    options.commitCell();
+    return saves.flush();
+  };
+  const stopFlushOnLeave = flushOnLeave(flush);
 
   return {
     apply: (edit: CsvEdit) => {
@@ -344,13 +350,13 @@ export function createCsvSession(options: {
         return;
       }
       stopFlushOnLeave();
-      await saves.flush();
+      await flush();
       destroyed = true;
       saves.cancel();
     },
     disk: () => disk,
     doc: () => local,
-    flush: saves.flush,
+    flush,
     /** Whether nothing is waiting to be written. */
     idle: async () => (await saves.idle()) && local.text === disk.text,
     pull,
@@ -401,6 +407,7 @@ function LiveTable({
   const revealRef = useRef<
     ((cell: { column: number; row: number }) => void) | null
   >(null);
+  const commitCellRef = useRef<(() => void) | null>(null);
   useAskRevealer(hostPath, (id) => {
     const cell = cellOfAsk.get(id);
     if (cell) {
@@ -425,6 +432,7 @@ function LiveTable({
     }
     let flashTimer: ReturnType<typeof setTimeout> | undefined;
     const next = createCsvSession({
+      commitCell: () => commitCellRef.current?.(),
       doc,
       hostPath,
       initial,
@@ -479,7 +487,6 @@ function LiveTable({
   });
   // The session is the file's for the component's life; the caller keys the
   // component on the path.
-  // oxlint-disable-next-line react/set-state-in-effect -- starts the file's save session, an object outside React that the effect's cleanup destroys
   useEffect(() => startSession(), []);
 
   const width = widthOf(doc);
@@ -592,6 +599,7 @@ function LiveTable({
       {unsaveable && <ReadOnlyNote>{UNSAVEABLE_TEXT_NOTE}</ReadOnlyNote>}
       <DataGrid
         columns={columns}
+        commitCellRef={commitCellRef}
         editing={editing}
         marks={marks}
         note={tooLarge ?? undefined}

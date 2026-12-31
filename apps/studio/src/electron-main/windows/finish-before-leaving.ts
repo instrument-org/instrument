@@ -4,10 +4,10 @@ import { ipcMain, type WebContents } from "electron";
 import { logger } from "../lib/electron-logger";
 
 /**
- * How long a quit waits on the windows to finish what they put off. What
- * they send is a few small writes to main, so a window that has not answered
- * by then is one that cannot (loading its page again) and the quit goes on
- * without it. A window whose page is gone, or has not started, so nobody
+ * How long a quit, or a window closing, waits on the windows to finish what
+ * they put off. What they send is mostly a few small writes to main, so a
+ * window that has not answered by then is likely one that cannot (loading its
+ * page again), and the quit or the close goes on without it. A window whose page is gone, or has not started, so nobody
  * could have done anything in it yet, is not waited on at all. One whose page
  * has started is asked even while it is still loading: it shows, and takes
  * what a person does, before its last image is in.
@@ -29,9 +29,10 @@ export function serveLeaving(): void {
 /**
  * Asks each window to finish what it has put off (`client/lib/before-leaving.ts`)
  * and settles once every one has answered, or at `deadlineMs`. A quit ends in
- * `app.exit`, which unloads no page, so this is the only way a deletion still
- * offering Undo, or typing not yet written into its draft, reaches main
- * before the process goes.
+ * `app.exit`, which unloads no page, so there this is the only way a deletion
+ * still offering Undo, or typing not yet written into its draft, reaches main
+ * before the process goes. A closing window is asked too, since what it has to
+ * save can take longer than its unload.
  */
 export async function finishBeforeLeaving(
   windows: readonly WebContents[],
@@ -97,12 +98,12 @@ export async function finishBeforeLeaving(
   }
   if (gone > 0) {
     logger.info(
-      `Quit went on past ${gone.toString()} window(s) whose page went before finishing`,
+      `Went on past ${gone.toString()} window(s) whose page went before finishing`,
     );
   }
   if (waiting.size > 0) {
     logger.warn(
-      `Quit went on without ${waiting.size.toString()} window(s) finishing what they put off`,
+      `Went on without ${waiting.size.toString()} window(s) finishing what they put off`,
     );
   }
 }

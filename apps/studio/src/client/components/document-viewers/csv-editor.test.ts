@@ -35,6 +35,7 @@ function open(text: string) {
   disk.text = text;
   disk.version = 0;
   session = createCsvSession({
+    commitCell: () => {},
     doc: parseCsv(text, ","),
     hostPath: "/payments.csv",
     initial: { content: text, version: "0" },

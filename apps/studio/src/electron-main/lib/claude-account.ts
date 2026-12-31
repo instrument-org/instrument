@@ -36,6 +36,7 @@ import {
 import { execFile } from "node:child_process";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { createActor, fromPromise, waitFor } from "xstate";
 import { z } from "zod";
@@ -610,8 +611,27 @@ function announce() {
   }
 }
 
-/** How much of an account's subscription is used, or nothing while it is not signed in. */
+/** How long a read of usage may keep the next one waiting. */
+const USAGE_TURN_MS = 20_000;
+
+/** Ends once the last read of usage asked for has. */
+let lastUsageRead: Promise<unknown> = Promise.resolve();
+
+/**
+ * How much of an account's subscription is used, or nothing while it is not
+ * signed in. Accounts are read one at a time, whoever asks, since each read
+ * is a Claude Code process.
+ */
 export async function claudeAccountUsage(id: string) {
+  const read = lastUsageRead.then(() => readUsage(id));
+  lastUsageRead = Promise.race([
+    read.catch(() => undefined),
+    setTimeout(USAGE_TURN_MS, undefined, { ref: false }),
+  ]);
+  return read;
+}
+
+async function readUsage(id: string) {
   if (!executablePath || readings.get(id)?.kind !== "signed-in") {
     return null;
   }

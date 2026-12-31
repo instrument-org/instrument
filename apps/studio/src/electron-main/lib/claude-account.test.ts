@@ -37,6 +37,10 @@ const state = vi.hoisted(() => ({
   signedOut: [] as { id: string; label?: string }[],
 }));
 
+const usageRead = vi.hoisted(() =>
+  vi.fn<(input: { configDir: string }) => Promise<unknown>>(),
+);
+
 vi.mock("node:child_process", () => ({
   execFile: (
     _file: string,
@@ -140,7 +144,7 @@ vi.mock("@instrument-org/ai-gateway/electron", () => ({
   claudeCodeEnvironment: (configDir: string) => ({
     CLAUDE_CONFIG_DIR: configDir,
   }),
-  fetchClaudeAccountUsage: vi.fn(),
+  fetchClaudeAccountUsage: usageRead,
   // Claude Code stores the sign-in in the folder it was started in.
   startClaudeCodeSignIn: async ({ configDir }: { configDir: string }) => {
     const folder = path.basename(configDir);
@@ -169,6 +173,7 @@ const {
   claudeAccountProviderConfigs,
   claudeAccountsRead,
   claudeAccountStatus,
+  claudeAccountUsage,
   refreshClaudeAccountStatus,
   signInToClaude,
   setClaudeAccountName,
@@ -406,6 +411,31 @@ describe("Claude accounts", () => {
       kind: "signed-in",
       label: "sam@harborline.example",
     });
+  });
+
+  it("reads one account's usage at a time, and the next after one that fails", async () => {
+    await addFolders(first, second);
+    signIn(first, "sam@finchmail.example");
+    signIn(second, "sam@harborline.example");
+    await read();
+    const out: { fail: (error: Error) => void; folder: string }[] = [];
+    usageRead.mockImplementation(
+      ({ configDir }) =>
+        new Promise((_resolve, fail) => {
+          out.push({ fail, folder: path.basename(configDir) });
+        }),
+    );
+    const reads = [claudeAccountUsage(first), claudeAccountUsage(second)];
+    await vi.waitFor(() => {
+      expect(out.map(({ folder }) => folder)).toEqual([first]);
+    });
+    out[0]?.fail(new Error("no answer"));
+    await expect(reads[0]).rejects.toThrow("no answer");
+    await vi.waitFor(() => {
+      expect(out.map(({ folder }) => folder)).toEqual([first, second]);
+    });
+    out[1]?.fail(new Error("no answer"));
+    await expect(reads[1]).rejects.toThrow("no answer");
   });
 });
 

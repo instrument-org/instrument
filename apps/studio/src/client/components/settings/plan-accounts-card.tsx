@@ -51,10 +51,12 @@ export interface PlanCardAccount {
   plan?: string;
   /** Signed in and usable, so it can be disabled and enabled. */
   signedIn: boolean;
-  /** How it stands beside its plan, such as its usage or that it is signed out. */
+  /** How it stands beside its plan, such as when it has room again or that it is signed out. */
   standing?: ReactNode;
   /** The label of the button that signs it in again, when it needs one. */
   signInAgain?: string;
+  /** How much of its plan is used, before its more menu while it is signed in and enabled. */
+  usage?: ReactNode;
   /** What else it needs, in place of a sign-in, such as checking its plan again. */
   action?: ReactNode;
 }
@@ -102,7 +104,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   anchor: ReturnType<typeof settingAnchor>;
   /** What settles the row in when it changes, such as a sign-in landing. */
   arrival: string | undefined;
-  /** What goes under an account's line, such as its usage. */
+  /** What goes under an account's line, such as a code to sign in with. */
   detail?: (account: Account | undefined) => ReactNode;
   /** The line while no account is signed in. */
   emptyLine: ReactNode;
@@ -167,8 +169,11 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   const single = accounts.length === 1 ? accounts[0] : undefined;
   const isOff = (account: Account) =>
     account.signedIn && providerSwitch.isOff(account.id);
+  const showsUsage = (account: Account) =>
+    account.usage !== undefined && account.signedIn && !isOff(account);
   const actions = (account: Account, alone: boolean) => (
     <>
+      {showsUsage(account) && <div className="mr-1.5">{account.usage}</div>}
       <ProviderMoreMenu label={account.label}>
         <DropdownMenuItem
           onSelect={() => {
@@ -300,10 +305,19 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
             <div key={account.id}>
               <SettingsRowUnder>
                 {/* As tall with a second line as without, so usage arriving moves nothing. */}
-                <div className="flex min-h-14 items-center gap-3.5">
+                <div
+                  className={cn(
+                    "flex min-h-14 items-center gap-x-3.5",
+                    showsUsage(account) && "flex-wrap gap-y-1.5 py-1.5",
+                  )}
+                >
                   <div
                     className={cn(
-                      "min-w-0 flex-1 text-caption text-muted-foreground",
+                      "min-w-0 text-caption text-muted-foreground",
+                      // Its usage goes under the words where a narrow window has no room beside them, as in `SettingsRow`.
+                      showsUsage(account)
+                        ? "w-[calc-size(max-content,min(size,11.625rem))] grow"
+                        : "flex-1",
                       isOff(account) && "opacity-50",
                     )}
                   >

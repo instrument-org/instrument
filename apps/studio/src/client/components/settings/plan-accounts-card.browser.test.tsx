@@ -3,12 +3,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { installFocusRing } from "../../lib/focus-ring";
 import { renderInBrowser } from "../../../tests/render-browser";
 import { installWindowStubs } from "../../../tests/window-stubs";
 import { ChatGPTAccountCard } from "./chatgpt-account-card";
 import { ClaudeAccountCard } from "./claude-account-card";
 import { GrokAccountCard } from "./grok-account-card";
-import { SettingsAskContext } from "./settings-ask";
 
 const claudeAccount = (id: string, email: string, plan = "Max") => ({
   email,
@@ -93,9 +93,6 @@ describe("plan account cards", () => {
     await expect.element(screen.getByText("sam@old.example")).toBeVisible();
     await expect.element(screen.getByText("Signed out")).toBeVisible();
     await expect
-      .element(screen.getByRole("button", { name: "Usage" }))
-      .toHaveLength(2);
-    await expect
       .element(screen.getByRole("button", { name: "Sign in again" }))
       .toBeVisible();
     await expect
@@ -103,24 +100,73 @@ describe("plan account cards", () => {
       .toBeVisible();
   });
 
-  it("keeps a row's height when its usage arrives, in a narrow window too", async () => {
-    let answerUsage: ((usage: object) => void) | undefined;
-    ANSWERS["claudeAccount.usage"] = new Promise((resolve) => {
-      answerUsage = resolve;
-    });
+  it.each([320, 640])(
+    "keeps every row in place when usage arrives, with room for it, at %ipx",
+    async (width) => {
+      let answerUsage: ((usage: object) => void) | undefined;
+      ANSWERS["claudeAccount.usage"] = new Promise((resolve) => {
+        answerUsage = resolve;
+      });
+      const screen = await renderInBrowser(
+        <div data-testid="card" style={{ width }}>
+          <ClaudeAccountCard />
+        </div>,
+      );
+      const button = screen.getByRole("button", {
+        name: "Add another account",
+      });
+      await expect.element(button).toBeVisible();
+      const before = button.element().getBoundingClientRect().top;
+      answerUsage?.({
+        windows: [
+          {
+            label: "5-hour",
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            used: 100,
+          },
+          { label: "Weekly", used: 62 },
+        ],
+      });
+      const meters = screen.getByRole("meter");
+      await expect.element(meters).toHaveLength(4);
+      expect(button.element().getBoundingClientRect().top).toBe(before);
+      const card = screen.getByTestId("card").element();
+      const { right } = card.getBoundingClientRect();
+      for (const meter of meters.elements()) {
+        expect(meter.getBoundingClientRect().right).toBeLessThan(right);
+      }
+      const words = screen.getByText("sam@work.example").element();
+      expect(words.scrollWidth).toBe(words.clientWidth);
+      delete ANSWERS["claudeAccount.usage"];
+    },
+  );
+
+  it("says when a limit resets to a person on the keyboard", async () => {
+    const uninstall = installFocusRing();
+    ANSWERS["claudeAccount.usage"] = {
+      windows: [
+        {
+          label: "5-hour",
+          resetsAt: new Date(Date.now() + 60_000).toISOString(),
+          used: 18,
+        },
+      ],
+    };
     const screen = await renderInBrowser(
-      <div className="w-[320px]">
+      <div className="w-[640px]">
         <ClaudeAccountCard />
       </div>,
     );
-    const button = screen.getByRole("button", { name: "Add another account" });
-    await expect.element(button).toBeVisible();
-    const before = button.element().getBoundingClientRect().top;
-    answerUsage?.({ windows: [{ label: "5-hour", used: 100 }] });
+    await expect.element(screen.getByRole("meter").first()).toBeVisible();
+    // The first Tab only brings the keyboard into the test's frame.
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    await expect.element(screen.getByRole("meter").first()).toHaveFocus();
     await expect
-      .element(screen.getByText("Team · Limit reached"))
-      .toBeVisible();
-    expect(button.element().getBoundingClientRect().top).toBe(before);
+      .element(page.getByRole("tooltip"))
+      .toMatchTextContent(/^Resets /);
+    uninstall();
     delete ANSWERS["claudeAccount.usage"];
   });
 
@@ -148,23 +194,6 @@ describe("plan account cards", () => {
       another: undefined,
       opensIn: "link",
     });
-  });
-
-  it("opens the usage of the account it was asked for, over another's", async () => {
-    const card = (usage: string, n: number) => (
-      <SettingsAskContext.Provider value={{ n, usage }}>
-        <ClaudeAccountCard />
-      </SettingsAskContext.Provider>
-    );
-    const isOpen = (screen: Awaited<ReturnType<typeof renderInBrowser>>) =>
-      screen
-        .getByRole("button", { name: "Usage" })
-        .elements()
-        .map((button) => button.getAttribute("aria-expanded"));
-    const screen = await renderInBrowser(card("claude-account-a", 1));
-    await expect.poll(() => isOpen(screen)).toEqual(["false", "true"]);
-    await screen.rerender(card("claude-account", 2));
-    await expect.poll(() => isOpen(screen)).toEqual(["true", "false"]);
   });
 
   it("gives ChatGPT's several accounts a row each and leaves Grok's single one its line", async () => {

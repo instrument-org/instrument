@@ -88,6 +88,19 @@ const usage = (
   windows: { label: string; resetsAt?: string; used: number }[],
 ) => ({ windows });
 
+/** Each limit an account's row has a meter for, as a screen reader says it. */
+async function metersOf(label: string) {
+  const more = await screen.findByRole("button", { name: `More for ${label}` });
+  return within(more.parentElement ?? more)
+    .queryAllByRole("meter")
+    .map((meter) =>
+      [
+        meter.getAttribute("aria-label"),
+        meter.getAttribute("aria-valuetext"),
+      ].join(": "),
+    );
+}
+
 /** A menu opened with the keyboard, which jsdom can do, and its items. */
 async function menuOf(label: string) {
   fireEvent.keyDown(
@@ -126,14 +139,19 @@ describe("several Claude accounts", () => {
           ]),
     );
     show(<ClaudeAccountCard />, [personal, work]);
-    await screen.findByText(/18% used/);
+    await screen.findByText("18%");
     expect(await rowOf(PERSONAL)).toEqual({
-      buttons: ["Usage"],
-      words: [PERSONAL, "Pro · Limit reached, resets at 10:10 AM"],
+      buttons: [],
+      words: [PERSONAL, "Pro · Resets at 10:10 AM"],
     });
-    expect((await rowOf(WORK)).words).toEqual([
-      WORK,
-      "Max · 18% used this session",
+    expect(await metersOf(PERSONAL)).toEqual([
+      "Session usage: 100% used. Resets at 10:10 AM",
+      "Week usage: 62% used",
+    ]);
+    expect((await rowOf(WORK)).words).toEqual([WORK, "Max"]);
+    expect(await metersOf(WORK)).toEqual([
+      "Session usage: 18% used",
+      "Week usage: 31% used",
     ]);
     expect(
       screen.queryByRole("button", { name: "More for Claude account" }),
@@ -151,25 +169,61 @@ describe("several Claude accounts", () => {
     ).toBeTruthy();
   });
 
-  it("shows the plan alone until usage is read, and says nothing of a window that has reset", async () => {
-    answers.set("claudeAccount.usage", (input) =>
-      (input as { accountId: string }).accountId === work.id
-        ? usage([
+  it("has no meter for a limit that isn't read, isn't reported or has reset", async () => {
+    answers.set("claudeAccount.usage", (input) => {
+      switch ((input as { accountId: string }).accountId) {
+        case work.id: {
+          return usage([
             {
               label: "5-hour",
               resetsAt: new Date(2026, 11, 30, 8, 0).toISOString(),
               used: 100,
             },
             { label: "Weekly", used: 31 },
-          ])
-        : undefined,
+          ]);
+        }
+        case "claude-account-b": {
+          throw new Error("no answer");
+        }
+        default: {
+          return undefined;
+        }
+      }
+    });
+    show(<ClaudeAccountCard />, [
+      personal,
+      work,
+      claude("claude-account-b", "sam@third.example", "pro"),
+    ]);
+    await screen.findByText("31%");
+    expect((await rowOf(WORK)).words).toEqual([WORK, "Max"]);
+    expect(await metersOf(WORK)).toEqual(["Week usage: 31% used"]);
+    expect(await metersOf(PERSONAL)).toEqual([]);
+    expect((await rowOf("sam@third.example")).words).toEqual([
+      "sam@third.example",
+      "Pro",
+    ]);
+    expect(await metersOf("sam@third.example")).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says a limit on one model's week with the week's, and its reset where that differs", async () => {
+    const resetsAt = new Date(2027, 0, 3, 11, 50).toISOString();
+    answers.set("claudeAccount.usage", () =>
+      usage([
+        { label: "Weekly", resetsAt, used: 62 },
+        { label: "Fable weekly", resetsAt, used: 44 },
+        {
+          label: "Opus weekly",
+          resetsAt: new Date(2027, 0, 4, 9, 0).toISOString(),
+          used: 100,
+        },
+      ]),
     );
-    show(<ClaudeAccountCard />, [personal, work]);
-    await screen.findByText(/31% used/);
-    expect((await rowOf(PERSONAL)).words).toEqual([PERSONAL, "Pro"]);
-    expect((await rowOf(WORK)).words).toEqual([
-      WORK,
-      "Max · 31% used this week",
+    show(<ClaudeAccountCard />, [personal]);
+    await screen.findByText("62%");
+    expect(await metersOf(PERSONAL)).toEqual([
+      "Week usage: 62% used. Resets Sunday at 11:50 AM. Fable weekly: 44% used. Opus weekly: 100% used, resets Monday at 9:00 AM",
     ]);
   });
 
@@ -184,6 +238,7 @@ describe("several Claude accounts", () => {
       buttons: ["Enable"],
       words: ["Work", `${WORK} · Max · Disabled`],
     });
+    expect(await metersOf("Work")).toEqual([]);
     await waitFor(() => {
       expect(read.mock.calls).toEqual([[{ accountId: personal.id }]]);
     });
@@ -218,11 +273,23 @@ describe("several Claude accounts", () => {
 });
 
 describe("one Claude account", () => {
-  it("keeps the row it had, reads no usage, and offers a name", async () => {
-    const read = vi.fn();
-    answers.set("claudeAccount.usage", read);
+  it("has its meters in its row, and offers a name", async () => {
+    answers.set("claudeAccount.usage", () =>
+      usage([
+        {
+          label: "5-hour",
+          resetsAt: new Date(2026, 11, 30, 10, 10).toISOString(),
+          used: 100,
+        },
+      ]),
+    );
     show(<ClaudeAccountCard />, [personal]);
-    expect(await screen.findByText(`${PERSONAL} · Pro`)).toBeTruthy();
+    expect(
+      await screen.findByText(`${PERSONAL} · Pro · Resets at 10:10 AM`),
+    ).toBeTruthy();
+    expect(await metersOf(PERSONAL)).toEqual([
+      "Session usage: 100% used. Resets at 10:10 AM",
+    ]);
     expect(
       screen.queryByRole("button", { name: "Add another account" }),
     ).toBeNull();
@@ -232,7 +299,6 @@ describe("one Claude account", () => {
       "Add Another Account",
       "Sign Out…",
     ]);
-    expect(read).not.toHaveBeenCalled();
   });
 
   it("puts its name before its address", async () => {

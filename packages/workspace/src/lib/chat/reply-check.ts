@@ -143,6 +143,12 @@ export async function replyQuestion({
   }
   const question = checkReply({ chatId, input, models, sessionId }).catch(
     (error: unknown) => {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        console.info(
+          `[reply-check] ${chatId} was not checked for a question: the model took too long`,
+        );
+        return undefined;
+      }
       report(error, { area: "reply-check" });
       return undefined;
     },

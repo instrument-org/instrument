@@ -16,6 +16,7 @@ import { NO_MODELS } from "../../test/helpers/no-models";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { ChatWrites } from "../chat-writes";
+import { installReporter } from "../reporter";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { chatById as readChat, markChatRead, markChatUnread } from "./chats";
 import { liveChatList, refreshChatRow } from "./live-chat-list";
@@ -214,6 +215,26 @@ describe("replyQuestion", () => {
     const chat = await chatAsking({ scheduled: true });
     expect(await replyQuestion(chat)).toBeUndefined();
     expect(generateText).not.toHaveBeenCalled();
+  });
+
+  it("reports a check that fails, and not one that runs out of time", async () => {
+    const reported = vi.fn();
+    const restore = installReporter(reported);
+    try {
+      const slow = await chatAsking();
+      vi.mocked(generateText).mockRejectedValue(
+        new DOMException("Timed out", "TimeoutError"),
+      );
+      expect(await replyQuestion(slow)).toBeUndefined();
+      expect(reported).not.toHaveBeenCalled();
+
+      const broken = await chatAsking();
+      vi.mocked(generateText).mockRejectedValue(new Error("refused"));
+      expect(await replyQuestion(broken)).toBeUndefined();
+      expect(reported).toHaveBeenCalledOnce();
+    } finally {
+      restore();
+    }
   });
 
   it("says nothing waits when the check fails", async () => {

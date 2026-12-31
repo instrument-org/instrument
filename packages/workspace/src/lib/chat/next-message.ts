@@ -273,6 +273,10 @@ export function startNextMessageSuggestions(services: WorkspaceServices): void {
       }
       // Not awaited: one chat's call never holds another's.
       void suggestOnSettle(settle, token, services).catch((error: unknown) => {
+        if (error instanceof Error && error.name === "TimeoutError") {
+          noteNoSuggestions(settle.id, "the model took too long");
+          return;
+        }
         report(error, { area: "next-message" });
       });
     }

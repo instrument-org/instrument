@@ -111,20 +111,26 @@ function githubFolder(
 /** A GitHub address: a repository's top, a folder in it, or a file in it. */
 type GithubAddress = GithubFolder & { file?: string };
 
+/** A part of an address decoded, or as it is written where its percent signs decode to nothing. */
+function decoded(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 function githubAddressOf(url: URL): GithubAddress | undefined {
-  const segments = url.pathname
-    .split("/")
-    .filter(Boolean)
-    .map((segment) => decodeURIComponent(segment));
   const host = url.hostname.replace(/^www\./, "");
+  if (host !== "github.com" && host !== "raw.githubusercontent.com") {
+    return undefined;
+  }
+  const segments = url.pathname.split("/").filter(Boolean).map(decoded);
   if (host === "raw.githubusercontent.com") {
     const [owner, repo, ref, ...rest] = segments;
     const path = rest.join("/");
     const folder = githubFolder(owner, repo, ref, folderOf(path));
     return folder && { ...folder, file: path };
-  }
-  if (host !== "github.com") {
-    return undefined;
   }
   const [owner, repo, view, ref, ...rest] = segments;
   if (owner === undefined || GITHUB_PAGES.has(owner)) {

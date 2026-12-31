@@ -178,11 +178,25 @@ function report(value) {
   console.log(JSON.stringify(value, undefined, 2));
 }
 
+/**
+ * Ends a remote script before its first command when it is running on this
+ * computer, as it is for a host name that leads back here or a test's stand-in
+ * `ssh`: the scripts stop, start and replace the Instrument a person has open.
+ */
+function refuseThisComputer() {
+  const boot = spawnSync("/usr/sbin/sysctl", ["-n", "kern.bootsessionuuid"], {
+    encoding: "utf8",
+  }).stdout?.trim();
+  return boot
+    ? `if [ "$(/usr/sbin/sysctl -n kern.bootsessionuuid 2>/dev/null)" = "${boot}" ]; then echo "This host is the computer you are on, not a test host: nothing was run." >&2; exit 1; fi\n`
+    : "";
+}
+
 /** A bash script sent on stdin, so nothing in it has to survive quoting. */
 function runRemote(host, script) {
   const result = spawnSync("ssh", ["-o", "BatchMode=yes", host, "bash", "-s"], {
     encoding: "utf8",
-    input: script,
+    input: refuseThisComputer() + script,
     maxBuffer: 16 * 1024 * 1024,
   });
   if (result.error) throw result.error;

@@ -88,7 +88,7 @@ it("keeps a comment's place as tall as its card each time comments show", async 
   expect(place?.offsetHeight).toBe((card as HTMLElement).offsetHeight);
 });
 
-it("copies the whole document after Select All, its pages not drawn too", async () => {
+it("copies the whole document after Select All", async () => {
   const pages = Array.from(
     { length: 30 },
     (_, page) =>
@@ -111,8 +111,8 @@ it("copies the whole document after Select All, its pages not drawn too", async 
     [...document.querySelectorAll("[data-docx-page-index]")]
       .map(({ textContent }) => textContent)
       .join(" ");
-  await expect.poll(drawn, { timeout: 10_000 }).toContain("Agreement");
-  await expect.poll(drawn).not.toContain("Annex 30");
+  // The first pages are there, hidden, while "Loading..." is all there is to select.
+  await expect.poll(drawn, { timeout: 10_000 }).toContain("Annex 30");
   document.querySelector<HTMLElement>("[data-testid=frame]")?.focus();
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
 

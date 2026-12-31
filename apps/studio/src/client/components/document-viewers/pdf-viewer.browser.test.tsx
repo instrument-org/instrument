@@ -178,3 +178,39 @@ it("shows what a form's fields have in them", async () => {
     { timeout: 10_000 },
   );
 });
+
+it("turns a page its PDF turns on its side", async () => {
+  const url = pdfUrl([
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate 90 >>",
+  ]);
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 700, width: 700 }}>
+      <PdfViewer filename="scan.pdf" url={url} />
+    </div>,
+  );
+  const picture = await vi.waitFor(
+    () => {
+      const found = document.querySelector("[data-file-scroller] img");
+      if (!found) {
+        throw new Error("the page has no picture yet");
+      }
+      return found;
+    },
+    { timeout: 10_000 },
+  );
+  const sheet = picture.closest(".bg-white")?.getBoundingClientRect();
+  const shown = picture.getBoundingClientRect();
+  expect(shown.width / shown.height).toBeCloseTo(800 / 600, 2);
+  expect([shown.left, shown.top, shown.width]).toEqual([
+    expect.closeTo(sheet?.left ?? 0, 0),
+    expect.closeTo(sheet?.top ?? 0, 0),
+    expect.closeTo(sheet?.width ?? 0, 0),
+  ]);
+  // Turned clockwise: the picture's own rightward axis points down.
+  const turn = new DOMMatrix(
+    getComputedStyle(picture.parentElement ?? picture).transform,
+  );
+  expect([Math.round(turn.a), Math.round(turn.b)]).toEqual([0, 1]);
+});

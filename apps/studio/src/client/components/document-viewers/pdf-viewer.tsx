@@ -7,6 +7,7 @@ import {
   type PdfEngine,
   type PdfEngineError,
   PdfErrorCode,
+  Rotation,
 } from "@embedpdf/models";
 import {
   DocumentManagerPluginPackage,
@@ -737,17 +738,27 @@ function PdfPage({
   documentId: string;
   page: PageLayout;
 }) {
-  const documentScale = useDocumentState(documentId)?.scale ?? 1;
+  const documentState = useDocumentState(documentId);
+  const documentScale = documentState?.scale ?? 1;
+  const rotation =
+    documentState?.document?.pages[page.pageIndex]?.rotation ??
+    Rotation.Degree0;
   return (
     <div
-      className="bg-white shadow-sm"
-      style={{ height: page.height, width: page.width }}
+      className="relative bg-white shadow-sm"
+      style={{ height: page.rotatedHeight, width: page.rotatedWidth }}
     >
       <PagePointerProvider
         documentId={documentId}
         pageIndex={page.pageIndex}
         scale={documentScale}
-        style={{ height: page.height, position: "relative", width: page.width }}
+        style={{
+          height: page.height,
+          position: "absolute",
+          transform: pageTurn(rotation, page),
+          transformOrigin: "0 0",
+          width: page.width,
+        }}
       >
         {/* A full-page bitmap paints first, then tiles refine the visible
             region; both are needed or high zoom shows blank until tiles land.
@@ -773,6 +784,30 @@ function PdfPage({
       </PagePointerProvider>
     </div>
   );
+}
+
+/**
+ * Turns a page the way its PDF says it is read, as a scan or a wide table
+ * often is. Its layers are all laid out unturned, inside this.
+ */
+function pageTurn(
+  rotation: Rotation,
+  { height, width }: { height: number; width: number },
+) {
+  switch (rotation) {
+    case Rotation.Degree90: {
+      return `translate(${height}px, 0) rotate(90deg)`;
+    }
+    case Rotation.Degree180: {
+      return `translate(${width}px, ${height}px) rotate(180deg)`;
+    }
+    case Rotation.Degree270: {
+      return `translate(0, ${width}px) rotate(270deg)`;
+    }
+    default: {
+      return undefined;
+    }
+  }
 }
 
 function PdfThumbnailRail({ documentId }: { documentId: string }) {

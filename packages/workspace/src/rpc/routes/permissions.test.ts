@@ -59,6 +59,7 @@ import {
 } from "../../lib/permissions/run-as-admin";
 import {
   readPermissionSettings,
+  updatePermissionSettings,
   updateChatPermissions,
 } from "../../lib/permissions/rules";
 import { chatDir, sessionOfChat } from "../../lib/record-folders";
@@ -252,6 +253,25 @@ it("resets every rule, and what every chat was allowed, to a new install's", asy
     folders: [],
     places: {},
   });
+});
+
+it("keeps the bundle id of an app whose level changes", async () => {
+  const context = { context: createContext() };
+  await updatePermissionSettings((settings) => ({
+    ...settings,
+    apps: [
+      {
+        addedAt: new Date(),
+        bundleId: "com.example.planner",
+        level: "allow",
+        name: "Planner",
+      },
+    ],
+  }));
+  await call(permissions.setApp, { level: "never", name: "Planner" }, context);
+  expect((await readPermissionSettings()).apps).toMatchObject([
+    { bundleId: "com.example.planner", level: "never", name: "Planner" },
+  ]);
 });
 
 it("keeps in History each rule changed, and what a chat was refused before a reset took it", async () => {

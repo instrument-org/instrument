@@ -343,6 +343,7 @@ const setApp = base
           ...others,
           {
             addedAt: known?.addedAt ?? getCurrentDate(),
+            bundleId: known?.bundleId,
             level: input.level,
             name: known?.name ?? input.name,
           },

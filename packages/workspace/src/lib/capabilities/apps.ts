@@ -23,7 +23,7 @@ import { cutText } from "../cut-note";
 import { computerSettingChanges } from "../computer-settings/host";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { recordSettingChange } from "../setting-changes";
-import { appClosedInSettings } from "../permissions/apps";
+import { appClosedInSettings, type MacApp } from "../permissions/apps";
 import { macosAppCard } from "../permissions/macos";
 import {
   keyAddress,
@@ -233,7 +233,10 @@ async function xAppFor(
       };
 }
 
-/** The connection a call goes by, connected, or the refusal that says what to do instead. */
+/**
+ * The connection a call goes by, connected and not a Mac app the person
+ * marked Not allowed, or the refusal that says what to do instead.
+ */
 async function connectedApp(
   apps: WorkspaceAppsConfig,
   slug: string,
@@ -249,7 +252,23 @@ async function connectedApp(
     role,
     url,
   });
-  return "refused" in app ? { kind: "refused", message: app.refused } : app;
+  if ("refused" in app) {
+    return { kind: "refused", message: app.refused };
+  }
+  const macApp = macAppOf(app);
+  const closed = macApp && (await appClosedInSettings(macApp));
+  return closed === undefined ? app : { kind: "refused", message: closed };
+}
+
+/** The Mac app a connection works in, whoever wrote its server. */
+function macAppOf({ manifest, name }: AppInfo): MacApp | undefined {
+  const bundled = bundledMacApp(manifest);
+  if (bundled) {
+    return bundled;
+  }
+  return "macApp" in manifest && manifest.macApp !== undefined
+    ? { bundleId: manifest.macApp, name }
+    : undefined;
 }
 
 async function connectedAppGate(
@@ -605,10 +624,6 @@ async function callGate(
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
-  const closed = macApp && (await appClosedInSettings(macApp));
-  if (closed !== undefined) {
-    return { kind: "refused", message: closed };
-  }
   // The card that shows a change and undoes it is the chat's.
   if (
     ctx.role !== "chat" &&

@@ -57,9 +57,10 @@ import {
   macosRefusalCard,
 } from "./mac-app";
 import { bundledMacApp } from "./bundled-mac-app";
-import { AppManifestSchema } from "./manifest";
+import { AppManifestSchema, AppSlugSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
-import { loadApp, readAppGuide, writeAppGuide } from "./store";
+import { recordConnection } from "./connection";
+import { loadApp, readAppGuide, writeApp, writeAppGuide } from "./store";
 import { SETTINGS_ARE_THE_CHATS } from "../../model-text/commands/settings-command";
 import {
   beginSettingChangeTracking,
@@ -196,6 +197,35 @@ describe("a call to a Mac app", () => {
     `);
     expect(asks).toEqual([]);
     expect(standIn.calls()).toEqual([]);
+  });
+
+  it("is refused for an app whose own developer wrote the server", async () => {
+    const chat = await chatWith("mac-app-never-developers", "apple-reminders");
+    const slug = AppSlugSchema.parse("planner");
+    const manifest = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      macApp: "com.example.planner",
+      package: "Contents/MacOS/PlannerMCP",
+      runtime: "app",
+      type: "mcp-local",
+    });
+    await writeApp({ guide: "Planner", manifest, name: "Planner", slug });
+    const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
+    await recordConnection(apps, slug, {
+      approvedManifestHash: manifestHash,
+      manifestHash,
+      status: "connected",
+    });
+    await updatePermissionSettings((rules) => ({
+      ...rules,
+      apps: [{ addedAt: new Date(), level: "never", name: "Planner" }],
+    }));
+    const { result } = await chat.exec(
+      `instrument app call planner add_task '{"title": "Call the roofer"}'`,
+    );
+    expect(result.stderr).toContain(
+      "Planner is marked Not allowed in Settings",
+    );
   });
 
   it("has a settings change on the turn's card, which Undo takes back", async () => {

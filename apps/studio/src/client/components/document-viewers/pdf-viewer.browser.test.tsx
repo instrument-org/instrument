@@ -222,7 +222,8 @@ it("stays at the page, the scroll position and the zoom it was at when the file 
   await screen.rerender(at(pdfOf(9)));
   const second = await opened(before);
   expect(place()).toBeCloseTo(top, 2);
-  expect(second.getBoundingClientRect().left).toBeCloseTo(left, 0);
+  // Within a pixel: a scroll position can come back rounded.
+  expect(Math.abs(second.getBoundingClientRect().left - left)).toBeLessThan(1);
   expect(zoom.element().textContent).toBe(level);
 
   // Written with fewer pages, at a place it still has.

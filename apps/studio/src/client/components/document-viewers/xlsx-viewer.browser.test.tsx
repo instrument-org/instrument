@@ -1,6 +1,14 @@
 import { finishAllBeforeLeaving } from "@/client/lib/before-leaving";
+import { takeInFileWrites } from "@/client/lib/live-file";
 import { renderInBrowser } from "@/tests/render-browser";
-import { TextWriter, Uint8ArrayReader, ZipReader } from "@zip.js/zip.js";
+import {
+  TextReader,
+  TextWriter,
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
+  ZipReader,
+  ZipWriter,
+} from "@zip.js/zip.js";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -42,6 +50,28 @@ async function cellOnDisk(name: string) {
     .querySelector(`c[r="${name}"] v`)?.textContent;
 }
 
+/** The workbook with its first sheet's XML rewritten. */
+async function withFirstSheet(
+  bytes: Uint8Array,
+  rewrite: (xml: string) => string,
+) {
+  const writer = new ZipWriter(new Uint8ArrayWriter());
+  for (const entry of await new ZipReader(
+    new Uint8ArrayReader(bytes),
+  ).getEntries()) {
+    if (!entry.directory) {
+      const xml = await entry.getData(new TextWriter());
+      await writer.add(
+        entry.filename,
+        new TextReader(
+          entry.filename === "xl/worksheets/sheet1.xml" ? rewrite(xml) : xml,
+        ),
+      );
+    }
+  }
+  return writer.close();
+}
+
 it("saves what is typed in an open cell when the app quits and when the workbook closes", async () => {
   const screen = await renderInBrowser(
     <div className="flex h-96 w-[48rem] flex-col">
@@ -65,4 +95,71 @@ it("saves what is typed in an open cell when the app quits and when the workbook
   await userEvent.keyboard("{ArrowDown}92");
   await screen.unmount();
   await expect.poll(() => cellOnDisk("B4")).toBe("92");
+});
+
+it("goes on typing in the cell it was in after something else wrote the file, unless its row or column changed", async () => {
+  const load = window.fetch.bind(window);
+  const original = new Uint8Array(await (await load(budgetUrl)).arrayBuffer());
+  const url = "/shop/budget.xlsx";
+  vi.spyOn(window, "fetch").mockImplementation((input, init) =>
+    input === url
+      ? Promise.resolve(new Response(disk.bytes.slice()))
+      : load(input, init),
+  );
+  const writeFromOutside = async (bytes: Uint8Array) => {
+    const was = grid.element();
+    disk.bytes = bytes;
+    await takeInFileWrites(url);
+    await expect.poll(() => was.isConnected).toBe(false);
+    await expect.element(grid).toBeVisible();
+  };
+  disk.bytes = original;
+  const screen = await renderInBrowser(
+    <div className="flex h-96 w-[48rem] flex-col">
+      <XlsxViewer editable filename="budget.xlsx" hostPath={url} url={url} />
+    </div>,
+  );
+  const grid = screen.getByRole("grid");
+  await expect.element(grid).toBeVisible();
+  await userEvent.click(grid, { position: { x: 230, y: 75 } });
+  await userEvent.keyboard("{ArrowDown}92{Enter}{ArrowUp}");
+  await finishAllBeforeLeaving();
+  const withB4 = disk.bytes;
+  expect(await cellOnDisk("B4")).toBe("92");
+
+  // In B3, while B4 is written.
+  await writeFromOutside(original);
+  await expect.element(grid).toHaveFocus();
+  await userEvent.keyboard("91{Enter}");
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("B3")).toBe("91");
+
+  // Still in B3, which is written itself.
+  await writeFromOutside(withB4);
+  await userEvent.keyboard("93{Enter}");
+  await finishAllBeforeLeaving();
+  expect(disk.bytes).toBe(withB4);
+
+  // In B4 of a row that says only its first cell, while B and C trade places.
+  const withBareRow = await withFirstSheet(original, (xml) =>
+    xml.replace(/<c r="B4".*?(?=<\/row>)/, ""),
+  );
+  await writeFromOutside(withBareRow);
+  await userEvent.click(grid, { position: { x: 230, y: 95 } });
+  const swapped = await withFirstSheet(withBareRow, (xml) =>
+    xml.replace(/>Q([12])</g, (_, quarter) => `>Q${3 - Number(quarter)}<`),
+  );
+  await writeFromOutside(swapped);
+  await userEvent.keyboard("94{Enter}");
+  await finishAllBeforeLeaving();
+  expect(disk.bytes).toBe(swapped);
+
+  // In F4, a column that says nothing before or after.
+  await userEvent.click(grid, { position: { x: 230, y: 95 } });
+  await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+  await writeFromOutside(withBareRow);
+  await expect.element(grid).toHaveFocus();
+  await userEvent.keyboard("95{Enter}");
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("F4")).toBe("95");
 });

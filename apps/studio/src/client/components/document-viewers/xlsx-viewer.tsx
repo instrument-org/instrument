@@ -4,19 +4,21 @@ import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useMarkUpdated } from "@/client/components/updated-note";
 import { displayLocale } from "@/client/lib/display-locale";
 import { registerFileFlush } from "@/client/lib/file-flush";
+import { isKeyboardNowhere } from "@/client/lib/keyboard-home";
 import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
 import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import {
   useXlsxViewerController,
+  type XlsxCellAddress,
   type XlsxCellEditorSession,
   type XlsxViewerController,
   XlsxViewerProvider,
   XlsxViewer as XlsxWorkbookViewer,
 } from "@extend-ai/react-xlsx";
 import { useQuery } from "@tanstack/react-query";
-import { list, sleep } from "radashi";
+import { isEqual, list, sleep } from "radashi";
 import {
   type RefObject,
   useEffect,
@@ -48,6 +50,20 @@ import { withRelativeTargets } from "./xlsx-package";
 
 /** Past this a workbook opens read only: each save compares every cell it uses twice over. */
 export const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
+
+/** How many rows from the top a column's header is looked for in. */
+const HEADER_ROWS = 100;
+
+/** The cell a workbook stands in as it closes to be opened again, and what its row and column say. */
+interface CellPlace {
+  cell: XlsxCellAddress;
+  column: ReturnType<typeof columnHeader>;
+  /** Whether the grid had the keyboard. */
+  hasKeyboard: boolean;
+  row: string[];
+  scroll: { left: number; top: number };
+  sheet: string;
+}
 
 /** Why a workbook opens read only where it could be edited, or undefined when it opens to edit. */
 export function workbookReadOnlyNote(
@@ -84,6 +100,8 @@ export function XlsxViewer({
   // An edited workbook is read again only when something else writes it,
   // never on its own saves, which also move the URL's version.
   const [reads, setReads] = useState(0);
+  /** Where the workbook stood when it was last opened again. */
+  const [place, setPlace] = useState<CellPlace | null>(null);
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
@@ -144,7 +162,8 @@ export function XlsxViewer({
         edits && readOnly === undefined
           ? {
               hostPath,
-              onReopen: () => {
+              onReopen: (left) => {
+                setPlace(left);
                 setReads((count) => count + 1);
               },
               original: data.original,
@@ -157,6 +176,7 @@ export function XlsxViewer({
       filename={filename}
       key={data.version || url}
       readOnly={readOnly}
+      returnTo={place}
     />
   );
 }
@@ -181,11 +201,12 @@ function XlsxWorkbook({
   file,
   filename,
   readOnly,
+  returnTo,
 }: {
   /** Where the workbook is edited in place: the file it saves to, as it was opened. */
   editing?: {
     hostPath: string;
-    onReopen: () => void;
+    onReopen: (place: CellPlace | null) => void;
     original: Uint8Array;
     readDisk: () => Promise<Uint8Array>;
     version: string;
@@ -194,6 +215,8 @@ function XlsxWorkbook({
   filename: string;
   /** Why a workbook in the file's own place opens read only. */
   readOnly?: string;
+  /** The cell to go on from, in a workbook opened again. */
+  returnTo: CellPlace | null;
 }) {
   // Both of these belong on the controller, not the viewer component: the
   // component reads its editing state from whichever controller it is handed,
@@ -213,6 +236,7 @@ function XlsxWorkbook({
 
   const openCellRef = useRef<null | XlsxCellEditorSession>(null);
   const saving = useXlsxSaves({ controller, editing, grid, openCellRef });
+  useReturnToPlace({ controller, grid, place: returnTo });
 
   // The grid is a canvas and the selected range lives in the controller, so the
   // browser has nothing to copy and Chromium's menu offers nothing. The library
@@ -423,7 +447,7 @@ function useXlsxSaves({
     | undefined
     | {
         hostPath: string;
-        onReopen: () => void;
+        onReopen: (place: CellPlace | null) => void;
         original: Uint8Array;
         readDisk: () => Promise<Uint8Array>;
         version: string;
@@ -453,6 +477,20 @@ function useXlsxSaves({
       await sleep(0);
     } while (!isReported());
   });
+  const placeNow = useEffectEvent((): CellPlace | null => {
+    const { activeCell: cell, activeSheet } = controller;
+    const scroller = gridElementIn(grid);
+    return cell && activeSheet && scroller
+      ? {
+          cell,
+          column: columnHeader(controller, cell.col),
+          hasKeyboard: scroller.contains(document.activeElement),
+          row: rowText(controller, cell.row),
+          scroll: { left: scroller.scrollLeft, top: scroller.scrollTop },
+          sheet: activeSheet.name,
+        }
+      : null;
+  });
   const start = useEffectEvent(() => {
     if (!editing) {
       return;
@@ -476,7 +514,7 @@ function useXlsxSaves({
         if (changedOnDisk) {
           markUpdated();
         }
-        editing.onReopen();
+        editing.onReopen(placeNow());
       },
       onState: (saveState) => {
         setStatus(saveState.status);
@@ -538,6 +576,60 @@ function useXlsxSaves({
   };
 }
 
+/**
+ * Goes on in the cell a workbook stood in when it was opened again, on its
+ * sheet, where the cell's row and column still say the same, so the next key
+ * is typed in it.
+ */
+function useReturnToPlace({
+  controller,
+  grid,
+  place,
+}: {
+  controller: XlsxViewerController;
+  grid: HTMLDivElement | null;
+  place: CellPlace | null;
+}) {
+  const left = useRef(place);
+  const sheet = controller.isLoading ? undefined : controller.activeSheet?.name;
+  const goOn = useEffectEvent(() => {
+    const at = left.current;
+    if (!at) {
+      return;
+    }
+    const index = controller.sheets.findIndex(({ name }) => name === at.sheet);
+    if (index !== -1 && sheet !== at.sheet) {
+      // Its cells can be read once it is the sheet on show.
+      controller.setActiveSheetIndex(index);
+      return;
+    }
+    left.current = null;
+    if (
+      index === -1 ||
+      controller.activeCell ||
+      !isEqual(rowText(controller, at.cell.row), at.row) ||
+      !isEqual(columnHeader(controller, at.cell.col), at.column)
+    ) {
+      return;
+    }
+    controller.selectCell(at.cell);
+    const scroller = gridElementIn(grid);
+    scroller?.scrollTo(at.scroll);
+    // The keyboard went to the viewer around the grid as the grid closed.
+    if (
+      at.hasKeyboard &&
+      (isKeyboardNowhere() || document.activeElement?.contains(grid))
+    ) {
+      scroller?.focus({ preventScroll: true });
+    }
+  });
+  useEffect(() => {
+    if (sheet !== undefined) {
+      goOn();
+    }
+  }, [sheet]);
+}
+
 /** Keeps the cell open for typing within reach, for closing it when the workbook goes. */
 function OpenCell({
   cell,
@@ -590,6 +682,38 @@ function whenNoCellIsEdited(grid: HTMLDivElement | null) {
     });
     observer.observe(grid, { childList: true, subtree: true });
   });
+}
+
+/** The library's own grid, which scrolls and takes the keys. */
+function gridElementIn(grid: HTMLDivElement | null) {
+  return grid?.querySelector<HTMLElement>('[role="grid"]');
+}
+
+/** What a row of the sheet on show says, less the blanks at its end, in a workbook open to edit. */
+function rowText(controller: XlsxViewerController, row: number) {
+  const values = list(
+    0,
+    Math.max(controller.activeSheet?.maxUsedCol ?? 0, 0),
+  ).map((col) => controller.getCellDisplayValue({ col, row }));
+  return values.slice(0, values.findLastIndex((value) => value !== "") + 1);
+}
+
+/**
+ * What tells a column of the sheet on show from another: the first row that
+ * says something in it, up to and including it. Null for one that says nothing
+ * near the top.
+ */
+function columnHeader(controller: XlsxViewerController, col: number) {
+  const read = (row: number, at: number) =>
+    controller.getCellDisplayValue({ col: at, row });
+  const lastRow = Math.min(
+    Math.max(controller.activeSheet?.maxUsedRow ?? 0, 0),
+    HEADER_ROWS - 1,
+  );
+  const row = list(0, lastRow).find((each) => read(each, col) !== "");
+  return row === undefined
+    ? null
+    : { row, values: list(0, col).map((at) => read(row, at)) };
 }
 
 async function fetchBytes(url: string) {

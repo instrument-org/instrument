@@ -128,7 +128,14 @@ async function withAccount(
             ?.accounts ?? []);
   const account = accounts.find(({ id }) => id === accountId);
   return account && accounts.length > 1
-    ? { ...outcome, account: { id: account.id, label: account.label } }
+    ? {
+        ...outcome,
+        account: {
+          id: account.id,
+          label: account.label,
+          ...(account.name && { name: account.name }),
+        },
+      }
     : outcome;
 }
 

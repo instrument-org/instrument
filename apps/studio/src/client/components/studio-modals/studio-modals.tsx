@@ -6,6 +6,7 @@ import { DefaultModelModal } from "@/client/components/studio-modals/default-mod
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { DeleteProjectModal } from "@/client/components/studio-modals/delete-project-modal";
 import { EditAccountModal } from "@/client/components/studio-modals/edit-account-modal";
+import { EditPlanAccountModal } from "@/client/components/studio-modals/edit-plan-account-modal";
 import { ExtensionInstallModal } from "@/client/components/studio-modals/extension-install-modal";
 import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import { ManageProviderModal } from "@/client/components/studio-modals/manage-provider-modal";
@@ -36,6 +37,7 @@ export function StudioModals() {
       <DeleteChatModal />
       <DeleteProjectModal />
       <EditAccountModal />
+      <EditPlanAccountModal />
       <ExtensionInstallModal />
       <LoginModal />
       <ManageProviderModal />

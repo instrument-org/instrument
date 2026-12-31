@@ -53,11 +53,12 @@ export type ConnectOutcome =
   | { kind: "out-of-usage"; resetsAt?: string }
   /**
    * Ready to run on. `account`: which account it is and what it is called,
-   * when the person has several of the subscription. `invite`: the
+   * when the person has several of the subscription; its `name` is the
+   * person's own for it, where they gave one. `invite`: the
    * Instrument sign-in claimed one, which setup greets the person with.
    */
   | {
-      account?: { id: string; label: string };
+      account?: { id: string; label: string; name?: string };
       invite?: ClaimedInvite;
       kind: "ready";
       plan?: string;

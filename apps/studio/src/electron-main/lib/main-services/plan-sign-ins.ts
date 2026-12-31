@@ -62,6 +62,7 @@ export const claudeAccount: NonNullable<ModelsService["claudeAccount"]> = {
         id: account.id,
         kind: account.kind,
         label: account.label,
+        ...(account.name && { name: account.name }),
         ...(account.kind === "signed-in" &&
           account.plan !== undefined && { plan: account.plan }),
       })),

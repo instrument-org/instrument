@@ -35,9 +35,6 @@ export function ClaudeAccountCard() {
   const signOut = useMutation(
     rpcClient.claudeAccount.signOut.mutationOptions(),
   );
-  const setName = useMutation(
-    rpcClient.claudeAccount.setName.mutationOptions(),
-  );
   const providerSwitch = useProviderSwitch();
   const accounts = status?.accounts ?? [];
   const usages = useQueries({
@@ -123,9 +120,6 @@ export function ClaudeAccountCard() {
       onCancel={() => {
         void rpcClient.claudeAccount.cancelSignIn.call({});
       }}
-      onSetName={(account, name) =>
-        setName.mutateAsync({ accountId: account.id, name })
-      }
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}

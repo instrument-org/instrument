@@ -26,9 +26,6 @@ export function GrokAccountCard() {
   const signOut = useMutation(
     rpcClient.workspace.grokAccount.signOut.mutationOptions(),
   );
-  const setName = useMutation(
-    rpcClient.workspace.grokAccount.setName.mutationOptions(),
-  );
   const checkSubscription = useMutation(
     rpcClient.workspace.grokAccount.checkSubscription.mutationOptions(),
   );
@@ -91,9 +88,6 @@ export function GrokAccountCard() {
         accounts.map((account) => `${account.id}:${account.state}`).join(" ")
       }
       emptyLine={GROK_CONNECT_COPY.caption}
-      onSetName={(account, name) =>
-        setName.mutateAsync({ accountId: account.id, name })
-      }
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}

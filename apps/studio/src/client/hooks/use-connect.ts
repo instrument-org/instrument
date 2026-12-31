@@ -72,6 +72,10 @@ function toWindow<Input extends InstrumentInput | PlanInput | void>(
         input !== undefined &&
         "asksDefaultModel" in input &&
         input.asksDefaultModel === true,
+      isNewAccount:
+        input === undefined ||
+        !("accountId" in input) ||
+        input.accountId === undefined,
       provider,
       result,
       retry: () => {

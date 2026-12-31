@@ -15,8 +15,15 @@ export function useSignInAccounts(): readonly SignInAccount[] {
   );
   const of = (
     type: SignInAccount["type"],
-    accounts: readonly { id: string; label: string }[] = [],
-  ) => accounts.map(({ id, label }) => ({ id, label, type }));
+    accounts: readonly Omit<SignInAccount, "type">[] = [],
+  ) =>
+    accounts.map(({ address, id, label, name }) => ({
+      address,
+      id,
+      label,
+      name,
+      type,
+    }));
   return [
     ...of("chatgpt-account", chatgpt?.accounts),
     ...of("claude-account", claude?.accounts),

@@ -182,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-76 procedures only main may call, and the 257 of the window port below.
+76 procedures only main may call, and the 259 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -289,7 +289,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-257 procedures, served to each window on a port of its own and to main on the host port.
+259 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |

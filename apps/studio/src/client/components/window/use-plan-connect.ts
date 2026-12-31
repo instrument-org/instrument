@@ -67,13 +67,17 @@ export function usePlanConnect() {
     });
     void started.then((result) => {
       if (result) {
-        showConnectToast(result, provider, () => {
-          start(provider, {
-            ...(accountId && { accountId }),
-            ...(another === true && { another }),
-            where,
-          });
-        });
+        showConnectToast(
+          { ...result, isNewAccount: accountId === undefined },
+          provider,
+          () => {
+            start(provider, {
+              ...(accountId && { accountId }),
+              ...(another === true && { another }),
+              where,
+            });
+          },
+        );
       }
     });
   };

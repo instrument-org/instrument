@@ -218,7 +218,13 @@ function usePlanSignIn(
   };
   const askDefaultModel = () => {
     if (attempt?.asksDefaultModel) {
-      openDefaultModelModal({ kind: "sign-in", provider });
+      openDefaultModelModal({
+        // One beside others, whose models are its own.
+        ...(outcome?.kind === "ready" &&
+          outcome.account && { accountId: outcome.account.id }),
+        kind: "sign-in",
+        provider,
+      });
     }
   };
   const finish = () => {
@@ -274,6 +280,7 @@ function usePlanSignIn(
     if (!isShown(provider)) {
       showConnectToast(
         {
+          isNewAccount: attempt.accountId === undefined,
           outcome: settled,
           ...(flow.modelName === undefined
             ? {}

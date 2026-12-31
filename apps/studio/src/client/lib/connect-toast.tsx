@@ -1,4 +1,6 @@
+import { openEditPlanAccount } from "@/client/atoms/edit-plan-account-modal";
 import { ProviderLead } from "@/client/components/toast-brand-leads";
+import { ADD_NAME_LABEL } from "@/client/components/window/apps-by-slug";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { type ConnectProvider } from "@instrument-org/shared";
 import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
@@ -21,15 +23,22 @@ const PROVIDER_TYPES: Record<ConnectProvider, AIProviderType> = {
 /**
  * Says how a connect ended in a toast, for a surface with no room of its own
  * to say it (Settings, a Sign in again started from a chat). A failure's
- * cause shows in developer mode only.
+ * cause shows in developer mode only. An account added beside others of its
+ * subscription can be named from it.
  */
 export function showConnectToast(
   {
     hasPlan,
     included,
+    isNewAccount = false,
     modelName,
     outcome,
-  }: ConnectResult & { hasPlan?: boolean; included?: string },
+  }: ConnectResult & {
+    hasPlan?: boolean;
+    included?: string;
+    /** Whether the sign-in was to add an account, rather than to one already here. */
+    isNewAccount?: boolean;
+  },
   provider: ConnectProvider,
   /** Goes through the sign-in again, offered where that may help. */
   onRetry?: () => void,
@@ -50,7 +59,21 @@ export function showConnectToast(
     });
     return;
   }
+  const unnamed =
+    isNewAccount &&
+    provider !== "instrument" &&
+    outcome.kind === "ready" &&
+    outcome.account?.name === undefined
+      ? outcome.account
+      : undefined;
   toast.success(copy.title, {
+    action: unnamed &&
+      provider !== "instrument" && {
+        label: ADD_NAME_LABEL,
+        onClick: () => {
+          openEditPlanAccount({ id: unnamed.id, provider });
+        },
+      },
     description: copy.description,
     lead: <ProviderLead type={PROVIDER_TYPES[provider]} />,
   });

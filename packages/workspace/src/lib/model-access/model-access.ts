@@ -17,7 +17,13 @@ import type { KeyFileName, KeyFileRead } from "../../types";
 
 /** Claude Code's sign-ins as main read them, as far as the workspace reads them. */
 interface ClaudeAccountsRead {
-  accounts: { id: string; kind: string; label: string; plan?: string }[];
+  accounts: {
+    id: string;
+    kind: string;
+    label: string;
+    name?: string;
+    plan?: string;
+  }[];
   /** `not-installed` while there is no Claude Code here. */
   kind: string;
 }

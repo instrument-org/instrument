@@ -304,7 +304,10 @@ export function AddProviderSheet({
       return;
     }
     if (outcome.kind === "ready") {
-      showConnectToast(result, provider);
+      showConnectToast(
+        { ...result, isNewAccount: to.accountId === undefined },
+        provider,
+      );
       setView({
         kind: "model",
         connection: { accountId, kind: "sign-in", provider },

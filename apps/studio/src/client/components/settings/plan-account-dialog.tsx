@@ -11,7 +11,10 @@ import {
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
 import { ACCOUNT_NAME_MAX } from "@/client/components/window/account-dialog";
+import { type PlanProvider } from "@/client/hooks/use-connected-plans";
+import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { spokenMessage } from "@/client/lib/toast";
+import { rpcClient } from "@/client/rpc/client";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -19,27 +22,39 @@ import { useRef, useState } from "react";
 interface NamedAccount {
   /** Its own address, which names it while the person hasn't. */
   address?: string;
+  id: string;
   name?: string;
 }
+
+/** Saves what the person calls an account, empty for no name. */
+const setNameOf = (provider: PlanProvider) => {
+  switch (provider) {
+    case "chatgpt": {
+      return rpcClient.workspace.chatgptAccount.setName.mutationOptions();
+    }
+    case "claude": {
+      return rpcClient.claudeAccount.setName.mutationOptions();
+    }
+    case "grok": {
+      return rpcClient.workspace.grokAccount.setName.mutationOptions();
+    }
+  }
+};
 
 /**
  * Edit account for a ChatGPT, Claude or Grok account: what the person calls
  * it, with the subscription and address it is under the field. The dialog a
  * connected app's account has (`AccountDialog`), without the mark.
  */
-export function PlanAccountDialog<Account extends NamedAccount>({
+export function PlanAccountDialog({
   account,
   onClose,
-  onSetName,
-  service,
+  provider,
 }: {
   /** The account being edited; null while none is. */
-  account: Account | null;
+  account: NamedAccount | null;
   onClose: () => void;
-  /** Saves its name, empty for none. */
-  onSetName: (account: Account, name: string) => Promise<unknown>;
-  /** Whose subscription it is, such as "Claude". */
-  service: string;
+  provider: PlanProvider;
 }) {
   return (
     <Dialog
@@ -55,8 +70,7 @@ export function PlanAccountDialog<Account extends NamedAccount>({
         <PlanAccountForm
           account={account}
           onClose={onClose}
-          onSetName={(name) => onSetName(account, name)}
-          service={service}
+          provider={provider}
         />
       ) : null}
     </Dialog>
@@ -64,20 +78,19 @@ export function PlanAccountDialog<Account extends NamedAccount>({
 }
 
 function PlanAccountForm({
-  account: { address, name },
+  account: { address, id, name },
   onClose,
-  onSetName,
-  service,
+  provider,
 }: {
   account: NamedAccount;
   onClose: () => void;
-  onSetName: (name: string) => Promise<unknown>;
-  service: string;
+  provider: PlanProvider;
 }) {
+  const service = CONNECT_NAMES[provider];
   const initial = name ?? address ?? "";
   const [value, setValue] = useState(initial);
   const nameField = useRef<HTMLInputElement>(null);
-  const save = useMutation({ mutationFn: onSetName });
+  const save = useMutation(setNameOf(provider));
   const trimmed = value.trim();
   const isEdited = trimmed !== initial;
   const submit = () => {
@@ -89,7 +102,10 @@ function PlanAccountForm({
       return;
     }
     // Its own address typed back is no name of the person's.
-    save.mutate(trimmed === address ? "" : trimmed, { onSuccess: onClose });
+    save.mutate(
+      { accountId: id, name: trimmed === address ? "" : trimmed },
+      { onSuccess: onClose },
+    );
   };
 
   return (

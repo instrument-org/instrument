@@ -23,9 +23,6 @@ export function ChatGPTAccountCard() {
   const signOut = useMutation(
     rpcClient.workspace.chatgptAccount.signOut.mutationOptions(),
   );
-  const setName = useMutation(
-    rpcClient.workspace.chatgptAccount.setName.mutationOptions(),
-  );
   const accounts = status?.accounts ?? [];
   const manageUsage = (
     <Button
@@ -80,9 +77,6 @@ export function ChatGPTAccountCard() {
       arrival={status && accounts.map((account) => account.id).join(" ")}
       emptyLine="Use your own paid ChatGPT subscription."
       headerActions={manageUsage}
-      onSetName={(account, name) =>
-        setName.mutateAsync({ accountId: account.id, name })
-      }
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}

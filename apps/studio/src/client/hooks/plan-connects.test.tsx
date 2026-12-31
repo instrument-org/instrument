@@ -174,7 +174,12 @@ describe.each(PROVIDERS)("$provider's connect", (entry) => {
       expect(toast).toHaveBeenCalledOnce();
     });
     expect(toast.mock.calls[0]?.slice(0, 2)).toEqual([
-      { accountId: "acct", modelName: "Model", outcome: { kind: "ready" } },
+      {
+        accountId: "acct",
+        isNewAccount: true,
+        modelName: "Model",
+        outcome: { kind: "ready" },
+      },
       entry.provider,
     ]);
   });
@@ -290,6 +295,7 @@ describe("a declined sign-in", () => {
       expect(toast).toHaveBeenCalledOnce();
     });
     expect(toast.mock.calls[0]?.[0]).toEqual({
+      isNewAccount: true,
       outcome: { kind: "declined" },
     });
   });

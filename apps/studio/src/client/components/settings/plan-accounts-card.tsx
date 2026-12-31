@@ -92,7 +92,6 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   emptyLine,
   headerActions,
   onCancel,
-  onSetName,
   onSignOut,
   provider,
   readyAction,
@@ -112,8 +111,6 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   headerActions?: ReactNode;
   /** Gives up a sign-in this row did not start; the row's own cancels as it started. */
   onCancel?: () => void;
-  /** Saves what the person calls an account, empty for no name. */
-  onSetName: (account: Account, name: string) => Promise<unknown>;
   onSignOut: (account: Account) => void;
   provider: PlanProvider;
   /**
@@ -374,8 +371,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         onClose={() => {
           setEditing(null);
         }}
-        onSetName={onSetName}
-        service={name}
+        provider={provider}
       />
       <PlanSignOutDialog
         account={confirmingSignOut}

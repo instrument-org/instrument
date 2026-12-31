@@ -76,6 +76,7 @@ const {
 } = vi.hoisted(() => {
   const answers: {
     apps: unknown[];
+    connections: unknown[];
     defaultModel: unknown;
     models: unknown[];
     offer: unknown;
@@ -83,6 +84,7 @@ const {
     status: unknown;
   } = {
     apps: [],
+    connections: [],
     defaultModel: undefined,
     models: [],
     offer: null,
@@ -177,6 +179,7 @@ vi.mock("@/client/rpc/client", async () => ({
           },
           list: {
             experimental_liveOptions: query("models", () => ({
+              connections: platform.connections,
               models: platform.models,
             })),
           },
@@ -441,6 +444,7 @@ beforeEach(() => {
   openWebsite.mockClear();
   toastError.mockClear();
   platform.apps = [];
+  platform.connections = [];
   platform.models = [];
   platform.offer = OFFER;
   platform.signedIn = true;
@@ -1128,7 +1132,7 @@ describe("the chat's billing notice", () => {
     metadata: {
       aiGatewayModel: {
         name: "Claude",
-        params: { provider: "claude-account" },
+        params: { provider: "claude-account", providerConfigId: "claude" },
       },
       createdAt: new Date(),
       ...(extraUsage && { extraUsage }),
@@ -1183,6 +1187,34 @@ describe("the chat's billing notice", () => {
         claudeReply("msg_within_again"),
         claudeReply("msg_next_run", { planResetsAt: resetsAt + 86_400 }),
       ]),
+    );
+    expect(
+      await screen.findByText("You’re using Claude extra usage."),
+    ).toBeDefined();
+  });
+
+  // A chat from another computer names the connection it has there, and its
+  // turns here run on this computer's own.
+  it("says so where the chat's model is reached through another connection here", async () => {
+    platform.connections = [{ id: "claude", type: "claude-account" }];
+    platform.models = [
+      {
+        canonicalId: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        params: { provider: "claude-account", providerConfigId: "claude" },
+        uri: CLAUDE,
+      },
+    ];
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={
+          [claudeReply("msg_over", {})] as unknown as SessionMessage.WithParts[]
+        }
+        modelURI={
+          "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=elsewhere" as AIGatewayModelURI.Type
+        }
+      />,
     );
     expect(
       await screen.findByText("You’re using Claude extra usage."),

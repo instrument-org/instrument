@@ -6,24 +6,35 @@ import {
 import { resetsWhen } from "./connect-copy";
 
 /**
- * The run of replies the chat's Claude plan has been serving from extra
- * usage, up to its last reply on that plan: `about` names the run, by when
- * the plan resets where Claude Code said (the same in every chat, so one
- * dismissal covers the run everywhere) or else by the run's first reply.
- * Undefined when the plan's last reply was within its own limit, or the
- * reset it named has passed.
+ * The run of replies the Claude account the chat's model runs on has been
+ * serving from extra usage, up to its last reply in the chat: `about` names
+ * the run, by when the plan resets where Claude Code said (the same in every
+ * chat, so one dismissal covers the run everywhere) or else by the run's first
+ * reply. Undefined when the account's last reply was within its own limit, or
+ * the reset it named has passed.
  */
-export function extraUsageRun(
-  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
-  now: Date,
-): undefined | { about: string; planResetsAt?: Date } {
+export function extraUsageRun({
+  messages,
+  now,
+  providerConfigId,
+}: {
+  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[];
+  now: Date;
+  /** The connection the chat's model names, where it names one. */
+  providerConfigId: null | string;
+}): undefined | { about: string; planResetsAt?: Date } {
   let first: string | undefined;
   let planResetsAt: number | undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
+    if (message?.role !== "assistant") {
+      continue;
+    }
+    const params = message.metadata.aiGatewayModel?.params;
     if (
-      message?.role !== "assistant" ||
-      message.metadata.aiGatewayModel?.params.provider !== "claude-account"
+      params?.provider !== "claude-account" ||
+      (providerConfigId !== null &&
+        params.providerConfigId !== providerConfigId)
     ) {
       continue;
     }

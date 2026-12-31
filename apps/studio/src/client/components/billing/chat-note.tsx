@@ -25,6 +25,7 @@ import {
   openWebsitePage,
 } from "@/client/lib/billing-website";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { reachModel } from "@/client/lib/model-status";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { contactReport } from "@/client/lib/problem-reports";
@@ -152,7 +153,27 @@ export function useChatNote({
   /** Sends the stopped turn again, on `modelURI` when one was just picked. */
   onContinue?: (modelURI?: AIGatewayModelURI.Type) => void;
 }): ChatNote | undefined {
-  const provider = providerOf(modelURI);
+  const { data: modelsData } = useModelList();
+  const { data: disabledProviders = [] } = useQuery(
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
+  );
+  const { data: signedOutAccounts = [] } = useQuery(
+    rpcClient.notices.live.signedOut.experimental_liveOptions(),
+  );
+  // The connection the chat's turns run on here, which a chat from another
+  // computer doesn't name.
+  const reachedURI = reachModel(
+    {
+      ...modelsData,
+      unavailable: new Set([
+        ...disabledProviders,
+        ...signedOutAccounts.map(({ id }) => id),
+      ]),
+    },
+    modelURI,
+  ).uri;
+  const provider = providerOf(reachedURI);
+  const providerConfigId = providerConfigIdOf(reachedURI);
   const isOurs = provider === OUR_MODELS.providerType;
   const {
     data: status,
@@ -161,7 +182,6 @@ export function useChatNote({
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
-  const { data: modelsData } = useModelList();
   const hasOtherModel =
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,
@@ -237,7 +257,7 @@ export function useChatNote({
     : undefined;
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
-    planStop && isOnStoppedAccount(modelURI, planStop) ? planStop : undefined;
+    planStop && isOnStoppedAccount(reachedURI, planStop) ? planStop : undefined;
   // A later answer on the same connection, in any chat, shows the usage
   // came back, whether or not the provider said when it would.
   const { data: usageBack = false } = useQuery({
@@ -254,13 +274,15 @@ export function useChatNote({
   // Claude's extra usage, and a Claude plan close to its limit, are said until
   // the plan resets, when the redraw takes them away.
   const extraUsage =
-    provider === "claude-account" ? extraUsageRun(messages, now) : undefined;
+    provider === "claude-account"
+      ? extraUsageRun({ messages, now, providerConfigId })
+      : undefined;
   const planUsage =
     provider === "claude-account"
       ? planUsageWarning({
           messages,
           now,
-          providerConfigId: providerConfigIdOf(modelURI),
+          providerConfigId,
         })
       : undefined;
   const ending = isOurs
@@ -491,13 +513,13 @@ export function useChatNote({
   const stoppedOn =
     refused && refusal && !isOurs && stopLineText(refusal) !== undefined
       ? refused.id
-      : planStop && !isOnStoppedAccount(modelURI, planStop)
+      : planStop && !isOnStoppedAccount(reachedURI, planStop)
         ? planStop.messageId
         : undefined;
   if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {
     const key = `${stoppedOn}:switched`;
     const name = modelsData?.models
-      .find((model) => model.uri === modelURI)
+      .find((model) => model.uri === reachedURI)
       ?.name.trim();
     return {
       holdsSend: false,
@@ -530,10 +552,11 @@ export function useChatNote({
 
   // A Claude plan past its own limit, which goes on from extra usage the
   // person pays for.
+  const extraUsageKey = dismissalKey.extraUsage(providerConfigId ?? "");
   if (
     extraUsage &&
     dismissals !== undefined &&
-    extraUsage.about !== dismissals[dismissalKey.extraUsage]?.about
+    extraUsage.about !== dismissals[extraUsageKey]?.about
   ) {
     const { line, title } = extraUsageNoteText(extraUsage, now);
     return {
@@ -554,7 +577,7 @@ export function useChatNote({
           icon={GaugeIcon}
           line={line}
           onDismiss={() => {
-            dismiss(dismissalKey.extraUsage, extraUsage.about);
+            dismiss(extraUsageKey, extraUsage.about);
           }}
           tone="neutral"
         >

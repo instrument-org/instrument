@@ -17,8 +17,8 @@ export const dismissalKey = {
   draftSaved: "draft-saved",
   /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
   imageOffer: imageOfferKey,
-  /** The note that a Claude plan runs on extra usage, with the run (`extraUsageRun`) as `about`: hidden until the next run. */
-  extraUsage: "extra-usage",
+  /** The note that a Claude account runs on extra usage, by its connection, with the run (`extraUsageRun`) as `about`: hidden until the account's next run. */
+  extraUsage: (connection: string) => `extra-usage/${connection}`,
   /** A newer-model offer set aside, by `offerKeyOf`. */
   modelOffer: (offer: string) => `model-offer/${offer}`,
   /** Not now, or a no to macOS's prompt, on the offer over the reply box to turn on notifications: never made again. */

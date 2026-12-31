@@ -566,7 +566,14 @@ function streamStep({
             await removeResumeRecord(configDir, persistent),
           );
         }
-        controller.enqueue({ error, type: "error" });
+        // An abort closes the process, which reads as Claude Code exiting by
+        // itself. The signal's own reason says it was stopped or timed out,
+        // as a fetch aborted by it would.
+        const { abortSignal } = options;
+        controller.enqueue({
+          error: abortSignal?.aborted ? abortSignal.reason : error,
+          type: "error",
+        });
         controller.close();
       } finally {
         // The process the transcript was written for has read it into one of

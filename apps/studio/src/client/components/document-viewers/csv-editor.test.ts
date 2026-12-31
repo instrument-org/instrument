@@ -652,3 +652,15 @@ it("adds a blank line pasted past the end of a one-column table as a row", () =>
     'email\ncy@example.com\n""\nbo@example.com\n',
   );
 });
+
+// More lines than a function call takes arguments.
+it("pastes 200,000 lines past the end", () => {
+  open("name\nAnn\n");
+  const values = Array.from({ length: 200_000 }, (_, i) => [`p${i}`]);
+  session.paste(session.doc(), {
+    columns: [0],
+    records: values.map((_, i) => (i === 0 ? 1 : null)),
+    values,
+  });
+  expect(session.doc().rowRecords).toHaveLength(200_000);
+});

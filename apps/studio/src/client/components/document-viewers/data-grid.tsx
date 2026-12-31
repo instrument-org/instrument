@@ -563,7 +563,10 @@ export function DataGrid({
     const values = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
       delimiter: "\t",
     }).data;
-    const width = Math.max(0, ...values.map((row) => row.length));
+    const width = values.reduce(
+      (widest, row) => Math.max(widest, row.length),
+      0,
+    );
     edit.onPaste({
       columns: Array.from({ length: width }, (_, offset) => {
         const id = visibleColumns[firstColumn + offset]?.id;

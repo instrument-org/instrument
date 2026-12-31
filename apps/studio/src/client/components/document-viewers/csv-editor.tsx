@@ -355,8 +355,9 @@ export function createCsvSession(options: {
     { columns, records, values }: PastedBlock,
   ) => {
     const lastRow = values.findLastIndex((row) => row.some(Boolean));
-    const lastColumn = Math.max(
-      ...values.map((row) => row.findLastIndex(Boolean)),
+    const lastColumn = values.reduce(
+      (last, row) => Math.max(last, row.findLastIndex(Boolean)),
+      -1,
     );
     const width = widthOf(source);
     const added: string[] = [];

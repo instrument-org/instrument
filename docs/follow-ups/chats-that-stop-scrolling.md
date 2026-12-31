@@ -6,7 +6,9 @@
 
 Why a chat on screen sometimes stops scrolling with the trackpad or mouse wheel. `feedback:s6s3bqlu4y53` (3.1.20, macOS) had it in a long chat full of pictures, on the left of a split with an HTML file and pictures on the right, on a computer low on memory while an agent browsed in another chat. Going to another chat and back brought it back, and clicks worked throughout. The log had no line about it, as nothing watched a chat's own scrolling.
 
-It is not the loss described in [pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md), where a page loading behind takes scrolls from the page on screen. In a dev build from before that fix, in a split scrolled every 7 ms by CDP wheels while an agent opened 10 pages and moved them to other sites 18 times, the page lost scrolls at 10 of 10 opens and the chat at none. No picture-heavy chat, trackpad or low memory was tried.
+It is not the loss described in [pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md), where a page loading behind takes scrolls from the page on screen. In a dev build from before that fix, in a split scrolled every 7 ms by CDP wheels while an agent opened 10 pages and moved them to other sites 18 times, the page lost scrolls at 10 of 10 opens and the chat at none.
+
+Nor did it come back in 3.1.20 itself, run from source on an Apple silicon Mac, in a chat of 160 turns showing 400 pictures of 3000 by 2000, in a split with a page and opened pictures. Ten rounds of 40 to 65 seconds sent 964 trackpad swipes with their phases and momentum, while the test pressed Scroll to latest, opened pictures and went to another chat and back. In seven of them macOS was at its memory warning level and an agent browsed in the other chat. All 25,646 wheels reached the chat. Three swipes stopped moving it partway, each as a chat was switched under the pointer: Chromium keeps a swipe on the chat it began in, and the next swipe worked. Not tried: a session of hours, critical memory pressure from macOS, a packaged build.
 
 ## The signal
 

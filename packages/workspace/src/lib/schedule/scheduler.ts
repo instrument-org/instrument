@@ -1096,9 +1096,10 @@ export function createScheduler(deps: SchedulerDeps) {
               unfinished && {
                 ...unfinished,
                 chatId,
-                ...(queue.some((start) => start.chatId === chatId) && {
-                  progress: "starting",
-                }),
+                // The schedule's own start is its next run, not this one.
+                ...(queue.some(
+                  (start) => start.asked && start.chatId === chatId,
+                ) && { progress: "starting" }),
               }
             );
           },

@@ -1097,6 +1097,25 @@ describe("the scheduler", () => {
       ]);
     });
 
+    it("still asks of a missed run while the schedule's own next one waits to start", async () => {
+      vi.setSystemTime(at("07:59:00"));
+      const { runs, scheduler, state } = harness({
+        lastRunDue: at("06:00:00"),
+        launchedAt: at("07:59:00"),
+      });
+      state.memory = "critical";
+      await scheduler.start();
+      await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+      const [row] = await scheduler.unfinishedRuns();
+      expect(row).toMatchObject({ chatId: NEWS, reason: "appClosed" });
+      expect(row).not.toHaveProperty("progress");
+      // What it says of the run queued is so: skipping the missed one leaves it.
+      await scheduler.skipUnfinished([NEWS]);
+      state.memory = "normal";
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(runs()).toHaveLength(1);
+    });
+
     it("goes ahead of the runs no one asked for", async () => {
       vi.setSystemTime(at("08:59:00"));
       const { runs, scheduler, state } = harness({

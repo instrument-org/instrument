@@ -31,6 +31,7 @@ scripts/studio-drive stop $F                                   # once
 | Boot as an account, into setup (`--scenario`), with its own privacy grants, on a real chat's records, or a packaged build | [booting.md](references/booting.md) |
 | Time or count anything: renders, launch, main thread, tabs, input, a page against Chrome, a production build | [measuring.md](references/measuring.md) |
 | Sweep screens for errors, unreachable buttons, misalignment, flicker or jumps | [screen-checks.md](references/screen-checks.md) |
+| Find what snaps or blinks, or show a motion change as a before and after movie | [finding-jumps.md](references/finding-jumps.md) |
 | Dictation, offline, just-updated and quit states; focus and ordering bugs, real input | [states-and-input.md](references/states-and-input.md) |
 | A performance trace, heap snapshot or Lighthouse | [devtools-cli.md](references/devtools-cli.md) |
 | Debug pages, reading inside a web page, measuring on screen | [repro-recipes.md](references/repro-recipes.md) |

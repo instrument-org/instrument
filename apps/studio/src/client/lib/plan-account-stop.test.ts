@@ -62,6 +62,38 @@ describe("planAccountStop", () => {
       }),
     },
     {
+      line: "Stopped: Claude usage limit reached.",
+      name: "Claude at one model's weekly limit",
+      note: {
+        line: "It resets at 3:40 PM.",
+        title: "You’ve reached your Claude usage limit for Opus this week.",
+      },
+      turn: stoppedTurn({
+        body: {
+          limit: "seven_day_opus",
+          resets_at: RESET,
+          type: "claude_account_usage_limit_exceeded",
+        },
+        provider: "claude-account",
+      }),
+    },
+    {
+      line: "Stopped: Claude usage limit reached.",
+      name: "Claude at the account's weekly limit",
+      note: {
+        line: "It resets at 3:40 PM.",
+        title: "You’ve reached your Claude usage limit.",
+      },
+      turn: stoppedTurn({
+        body: {
+          limit: "seven_day",
+          resets_at: RESET,
+          type: "claude_account_usage_limit_exceeded",
+        },
+        provider: "claude-account",
+      }),
+    },
+    {
       line: "Stopped: out of Claude usage credits.",
       name: "Claude out of usage credits with its plan spent",
       note: {

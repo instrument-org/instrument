@@ -6,8 +6,8 @@ import {
 import { USAGE_WARNING_PERCENT } from "./billing";
 import { resetsWhen } from "./connect-copy";
 
-/** Claude Code's limits, as the words after "your Claude plan for". */
-const PERIODS: Record<string, string | undefined> = {
+/** Claude Code's limits, as the words after "your Claude plan for" or "your Claude usage limit for". */
+export const PLAN_PERIODS: Record<string, string | undefined> = {
   five_hour: "this session",
   seven_day: "this week",
   seven_day_opus: "Opus this week",
@@ -50,7 +50,7 @@ export function planUsageWarning({
       continue;
     }
     const { planUsage } = message.metadata;
-    const period = planUsage && PERIODS[planUsage.limit];
+    const period = planUsage && PLAN_PERIODS[planUsage.limit];
     if (
       !period ||
       planUsage.percentUsed < USAGE_WARNING_PERCENT ||

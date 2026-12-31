@@ -42,6 +42,7 @@ describe("a spent Claude plan", () => {
         JSON.parse((failure as { responseBody: string }).responseBody),
       ).toMatchObject({
         error: {
+          limit: "seven_day",
           resets_at: RESETS_AT,
           type: "claude_account_usage_limit_exceeded",
         },
@@ -62,9 +63,13 @@ const creditFixtures = JSON.parse(
 
 describe("a Claude account out of usage credits", () => {
   it.each([
-    { name: "plan-and-credits-spent", resetsAt: RESETS_AT },
-    { name: "model-needs-credits", resetsAt: undefined },
-  ])("stops for credits: $name", async ({ name, resetsAt }) => {
+    {
+      limit: "seven_day",
+      name: "plan-and-credits-spent",
+      resetsAt: RESETS_AT,
+    },
+    { limit: undefined, name: "model-needs-credits", resetsAt: undefined },
+  ])("stops for credits: $name", async ({ limit, name, resetsAt }) => {
     const step = creditFixtures[name];
     if (!step) {
       throw new Error(`no fixture ${name}`);
@@ -75,6 +80,7 @@ describe("a Claude account out of usage credits", () => {
       JSON.parse((failure as { responseBody: string }).responseBody),
     ).toEqual({
       error: {
+        ...(limit !== undefined && { limit }),
         message: expect.any(String),
         ...(resetsAt !== undefined && { resets_at: resetsAt }),
         type: "claude_account_credits_required",

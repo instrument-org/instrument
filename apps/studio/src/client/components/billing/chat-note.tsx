@@ -49,6 +49,8 @@ import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { OUR_MODELS } from "@instrument-org/shared";
 import {
   type ChatId,
+  coversModel,
+  limitedFamily,
   type SessionMessage,
   type TranscriptMessage,
 } from "@instrument-org/workspace/client";
@@ -131,11 +133,31 @@ function isOnStoppedAccount(
 }
 
 /**
+ * Whether a model would meet the same plan stop: it runs on the account that
+ * stopped, and the limit is not known to be another model's alone.
+ */
+function meetsStop(
+  modelURI: AIGatewayModelURI.Type | undefined,
+  stopped: { providerConfigId: string | undefined; stop: PlanAccountStop },
+) {
+  if (!isOnStoppedAccount(modelURI, stopped)) {
+    return false;
+  }
+  const family =
+    stopped.stop.kind === "usage-limit"
+      ? limitedFamily(stopped.stop.limit)
+      : undefined;
+  // The address without its connection, which a person can name.
+  const model = modelURI?.split("?")[0];
+  return !family || model === undefined || coversModel(family, model);
+}
+
+/**
  * The chat's one note about its account, for the reply box to draw above
  * itself. Only a chat whose model runs on that account gets one: a plan
  * Instrument refused, or one the status says the next turn would hit, shows
  * only while the chat is on Instrument's models, and a ChatGPT, Claude or Grok
- * plan's stop only while the chat is on that plan. Changing the model is
+ * plan's stop only while the chat is on a model that would meet it. Changing the model is
  * always a way out.
  */
 export function useChatNote({
@@ -257,9 +279,9 @@ export function useChatNote({
     : undefined;
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
-    planStop && isOnStoppedAccount(reachedURI, planStop) ? planStop : undefined;
-  // A later answer on the same connection, in any chat, shows the usage
-  // came back, whether or not the provider said when it would.
+    planStop && meetsStop(reachedURI, planStop) ? planStop : undefined;
+  // A later answer on the same connection, in any chat and from a model the
+  // limit covers, shows the usage came back, whether or not the provider said when it would.
   const { data: usageBack = false } = useQuery({
     ...chatListOptions(),
     enabled: plan !== undefined && chatId !== undefined,
@@ -486,8 +508,7 @@ export function useChatNote({
             isStale={age === "stale"}
             now={now}
             onContinue={(picked) => {
-              // A model on the same account meets the same stop.
-              if (picked && isOnStoppedAccount(picked, plan)) {
+              if (picked && meetsStop(picked, plan)) {
                 return;
               }
               setDismissed(key);
@@ -514,7 +535,7 @@ export function useChatNote({
   const stoppedOn =
     refused && refusal && !isOurs && stopLineText(refusal) !== undefined
       ? refused.id
-      : planStop && !isOnStoppedAccount(reachedURI, planStop)
+      : planStop && !meetsStop(reachedURI, planStop)
         ? planStop.messageId
         : undefined;
   if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {

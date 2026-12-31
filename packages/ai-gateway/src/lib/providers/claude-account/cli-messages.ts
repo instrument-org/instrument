@@ -10,7 +10,11 @@ import {
   type SDKResultMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import { isUsageLimitText, usageLimitTextResetsAt } from "./usage-limit-text";
+import {
+  isUsageLimitText,
+  usageLimitOf,
+  usageLimitTextResetsAt,
+} from "./usage-limit-text";
 
 /** What reading Claude Code's output takes from the process it comes from. */
 export interface MessageSource {
@@ -217,11 +221,15 @@ export function planError(
     (rateLimit?.errorCode === "credits_required" ||
       (isRejected && rateLimit.overageDisabledReason === "out_of_credits") ||
       NEEDS_CREDITS_TEXT.test(message));
-  // The failure's own words name the window that ran out; a report can be
-  // one turn old.
+  // The failure's own words name the window that ran out and when it resets;
+  // a report can be one turn old.
   const resetsAt =
     usageLimitTextResetsAt(message, new Date()) ??
     (isRejected ? rateLimit.resetsAt : undefined);
+  const limit = usageLimitOf(
+    message,
+    isRejected ? rateLimit.rateLimitType : undefined,
+  );
   const [statusCode, type, isRetryable] = ((): [number, string, boolean] => {
     if (needsCredits) {
       return [402, "claude_account_credits_required", false];
@@ -268,14 +276,17 @@ export function planError(
     requestBodyValues: {},
     // A spent plan carries when it comes back (seconds since the epoch), so
     // the caller can say until when. A refusal for credits carries it too
-    // when the plan is also spent.
+    // when the plan is also spent. `limit` is which of the plan's limits it
+    // was, since one can be a single model's.
     responseBody: JSON.stringify({
       error: {
         message,
         type,
         ...((type === "claude_account_usage_limit_exceeded" ||
-          type === "claude_account_credits_required") &&
-          typeof resetsAt === "number" && { resets_at: resetsAt }),
+          type === "claude_account_credits_required") && {
+          ...(limit !== undefined && { limit }),
+          ...(typeof resetsAt === "number" && { resets_at: resetsAt }),
+        }),
       },
     }),
     statusCode,

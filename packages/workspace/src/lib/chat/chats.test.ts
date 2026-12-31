@@ -274,6 +274,7 @@ async function agentSays(
     handOffs,
     inChat,
     minute = 0,
+    model,
     providerConfigId,
   }: {
     /** The apps a shell call of the step reached, as its facts record them. */
@@ -295,6 +296,8 @@ async function agentSays(
     /** The chat's own session, for a reply of one of its tasks. */
     inChat?: StoreId.Session;
     minute?: number;
+    /** The model the step ran on, where a test tells two apart. */
+    model?: Parameters<typeof createMockAIGatewayModel>[0];
     /** The connection the step ran on. */
     providerConfigId?: string;
   } = {},
@@ -309,6 +312,7 @@ async function agentSays(
         aiGatewayModel: createMockAIGatewayModel({
           provider: "chatgpt-account",
           providerConfigId,
+          ...model,
         }),
       }),
       ...(error && { error }),
@@ -987,12 +991,14 @@ describe("listChats", () => {
     const stoppedChat = async (
       providerConfigId: string,
       responseBody?: object,
+      model?: Parameters<typeof createMockAIGatewayModel>[0],
     ) => {
       const sessionId = await session(chatId, "hru");
       await userSays(chatId, sessionId, "hru", 1);
       await agentSays(chatId, sessionId, "", {
         error: spent(responseBody),
         minute: 2,
+        model,
         providerConfigId,
       });
       return sessionId;
@@ -1048,6 +1054,48 @@ describe("listChats", () => {
       });
       expect((await statusOf(other))?.status).toBe("limited");
     });
+
+    // `limit` is what the refusal of a turn on Opus 5.5 named.
+    it.each([
+      { answers: "claude-sonnet-5.5", limit: "seven_day_opus", lifts: false },
+      { answers: "claude-opus-5.6", limit: "seven_day_opus", lifts: true },
+      { answers: "claude-sonnet-5.5", limit: "seven_day", lifts: true },
+      { answers: "claude-sonnet-5.5", limit: undefined, lifts: false },
+      { answers: "claude-opus-5.5", limit: undefined, lifts: true },
+      {
+        answers: "gpt-5.6-mini",
+        limit: undefined,
+        lifts: true,
+        provider: "chatgpt-account" as const,
+      },
+    ])(
+      "at $limit, has its usage back once $answers answers: $lifts",
+      async ({
+        answers,
+        lifts,
+        limit,
+        provider = "claude-account" as const,
+      }) => {
+        const providerConfigId = `config-${limit}-${answers}`;
+        const stopped = await stoppedChat(
+          providerConfigId,
+          { error: { limit, type: "claude_account_usage_limit_exceeded" } },
+          { canonicalId: "claude-opus-5.5", provider },
+        );
+        const sessionId = await session(chatId, "later");
+        await userSays(chatId, sessionId, "later", 3);
+        await agentSays(chatId, sessionId, "Done.", {
+          minute: 4,
+          model: { canonicalId: answers, provider },
+          providerConfigId,
+        });
+        vi.setSystemTime(at(5));
+        const chat = await statusOf(stopped);
+        expect([chat?.status, chat?.usageBack]).toEqual(
+          lifts ? ["idle", true] : ["limited", undefined],
+        );
+      },
+    );
 
     it("stays limited when the answer on that connection began before the refusal", async () => {
       const stopped = await stoppedChat("config-in-flight");

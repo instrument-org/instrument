@@ -1,6 +1,8 @@
 import {
   PLAN_NOT_ELIGIBLE_CODES,
+  limitedFamily,
   UNTIMED_LIMIT_MS,
+  usageLimitReached,
   usageLimitResetsAt,
   type SessionMessage,
   type TranscriptMessage,
@@ -14,6 +16,7 @@ import {
   outOfUsageTitle,
   resetsWhen,
 } from "./connect-copy";
+import { PLAN_PERIODS } from "./plan-usage";
 
 /** A plan the person brings from ChatGPT, Claude or Grok, signed in to its account. */
 export type PlanAccountProvider =
@@ -46,6 +49,8 @@ export type PlanAccountStop =
   | { kind: "not-eligible"; provider: PlanAccountProvider }
   | {
       kind: "usage-limit";
+      /** Which of a Claude plan's limits, as Claude Code names it, where it said. */
+      limit?: string;
       provider: PlanAccountProvider;
       resetsAt?: Date;
       stoppedAt: Date;
@@ -131,8 +136,13 @@ export function planAccountStop(
   if (classification !== "usage-limit") {
     return undefined;
   }
+  const limit =
+    error.kind === "api-call"
+      ? usageLimitReached(error.responseBody)
+      : undefined;
   return {
     kind: "usage-limit",
+    ...(limit !== undefined && { limit }),
     provider,
     ...(resetsAt && { resetsAt }),
     stoppedAt,
@@ -246,6 +256,11 @@ export function planAccountNoteText(
   usageBack = false,
 ): { line?: string; title: string } {
   const name = planAccountName(stop.provider);
+  // Said only of one model's limit, since other models may have room.
+  const period =
+    stop.kind === "usage-limit" && limitedFamily(stop.limit)
+      ? PLAN_PERIODS[stop.limit ?? ""]
+      : undefined;
   if (usageBack || hasUsageReturned(stop, now)) {
     return { title: `Your ${name} usage limit has reset.` };
   }
@@ -262,21 +277,19 @@ export function planAccountNoteText(
       title: `${name} stopped this chat at your usage limit ${describeStoppedAt(stop.stoppedAt, now)}.`,
     };
   }
-  if (stop.kind === "usage-limit" && stop.resetsAt) {
+  if (stop.kind === "usage-limit") {
     return {
-      line: `It resets ${resetsWhen(stop.resetsAt, now)}.`,
-      title: `${outOfUsageTitle(CONNECT_PROVIDER[stop.provider])}.`,
+      ...(stop.resetsAt && {
+        line: `It resets ${resetsWhen(stop.resetsAt, now)}.`,
+      }),
+      title: `${outOfUsageTitle(CONNECT_PROVIDER[stop.provider])}${period ? ` for ${period}` : ""}.`,
     };
   }
   return {
     title:
-      connectNote(
-        stop.kind === "not-eligible"
-          ? { kind: "no-plan" }
-          : { kind: "out-of-usage" },
-        CONNECT_PROVIDER[stop.provider],
-        { now },
-      ) ?? "",
+      connectNote({ kind: "no-plan" }, CONNECT_PROVIDER[stop.provider], {
+        now,
+      }) ?? "",
   };
 }
 

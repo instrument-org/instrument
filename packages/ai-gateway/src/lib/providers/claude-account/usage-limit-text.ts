@@ -9,6 +9,30 @@ const USAGE_LIMIT_TEXT =
   // oxlint-disable-next-line studio/no-word-matching -- Claude Code's own failure text; its `api_error` code is read first, and this is all a failure carries when that and the rejected report are missing
   /You[’']ve hit your (?:[\w-]+ )*limit · resets ([^\n]+)/;
 
+/** Claude Code's `rateLimitType` for each limit its failure text names. */
+const LIMIT_NAMED: Record<string, string | undefined> = {
+  opus: "seven_day_opus",
+  session: "five_hour",
+  sonnet: "seven_day_sonnet",
+  weekly: "seven_day",
+};
+
+/**
+ * Which limit a spent plan's failure is about, as Claude Code's
+ * `rateLimitType` names it: the one its text names, or `reported` where the
+ * text says only "limit" or "usage limit". Undefined where the text names one
+ * this does not know, which a report about another limit must not stand in for.
+ */
+export function usageLimitOf(text: string, reported: string | undefined) {
+  // oxlint-disable-next-line studio/no-word-matching -- Claude Code's own failure text, which names the limit when its report is missing or about another one
+  const named = /You[’']ve hit your ([\w-]+) limit/i
+    .exec(text)?.[1]
+    ?.toLowerCase();
+  return named === undefined || named === "usage"
+    ? reported
+    : LIMIT_NAMED[named];
+}
+
 /** Whether Claude Code's failure text says the plan is spent. */
 export function isUsageLimitText(text: string) {
   return USAGE_LIMIT_TEXT.test(text);

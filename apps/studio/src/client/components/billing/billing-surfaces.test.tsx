@@ -21,6 +21,11 @@ const CHATGPT =
 const CLAUDE =
   "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude" as AIGatewayModelURI.Type;
 
+/** A Claude model's address on one of the person's accounts. */
+function claudeModel(modelId: string, providerConfigId = "claude") {
+  return `anthropic/${modelId}?provider=claude-account&providerConfigId=${providerConfigId}` as AIGatewayModelURI.Type;
+}
+
 /** The chat's note as the reply box draws it. */
 function ChatNoteHarness({
   isAgentRunning,
@@ -1758,51 +1763,69 @@ describe("the chat's billing notice", () => {
     },
   );
 
+  /** A turn on the first Claude account that a plan limit stopped, and which limit the refusal named. */
+  const stoppedAtLimit = (limit: string | undefined) =>
+    [
+      {
+        id: "msg_refused",
+        metadata: {
+          aiGatewayModel: {
+            name: "Claude",
+            params: {
+              provider: "claude-account",
+              providerConfigId: "claude",
+            },
+          },
+          createdAt: new Date(),
+          error: {
+            classification: "usage-limit",
+            kind: "api-call",
+            message: "Refused",
+            name: "AI_APICallError",
+            responseBody: JSON.stringify({ error: { limit } }),
+            statusCode: 429,
+            url: "https://api.anthropic.com",
+          },
+          sessionId: "s",
+        },
+        parts: [],
+        role: "assistant",
+      },
+    ] as unknown as SessionMessage.WithParts[];
+
   it.each([
-    { picks: CLAUDE, runs: false },
+    { limit: undefined, picks: claudeModel("claude-sonnet-5-5"), runs: false },
     {
-      picks:
-        "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-2" as AIGatewayModelURI.Type,
+      limit: "seven_day",
+      picks: claudeModel("claude-sonnet-5-5"),
+      runs: false,
+    },
+    {
+      limit: "seven_day",
+      picks: claudeModel("claude-sonnet-5-5", "claude-2"),
       runs: true,
     },
+    {
+      limit: "seven_day_opus",
+      picks: claudeModel("claude-sonnet-5-5"),
+      runs: true,
+    },
+    {
+      limit: "seven_day_opus",
+      picks: claudeModel("claude-opus-5-6"),
+      runs: false,
+    },
   ])(
-    "continues a Claude plan's stopped turn on a model picked from Change model only on another account ($runs)",
-    async ({ picks, runs }) => {
+    "at a Claude plan's $limit limit, continues the stopped turn on $picks picked from Change model: $runs",
+    async ({ limit, picks, runs }) => {
       platform.models = [{ params: { provider: "claude-account" } }];
       saveDefaultModel.mockClear();
       const onContinue = vi.fn();
       renderWithProviders(
         <ChatNoteHarness
           isAgentRunning={false}
-          messages={
-            [
-              {
-                id: "msg_refused",
-                metadata: {
-                  aiGatewayModel: {
-                    name: "Claude",
-                    params: {
-                      provider: "claude-account",
-                      providerConfigId: "claude",
-                    },
-                  },
-                  createdAt: new Date(),
-                  error: {
-                    classification: "usage-limit",
-                    kind: "api-call",
-                    message: "Refused",
-                    name: "AI_APICallError",
-                    statusCode: 429,
-                    url: "https://api.anthropic.com",
-                  },
-                  sessionId: "s",
-                },
-                parts: [],
-                role: "assistant",
-              },
-            ] as unknown as SessionMessage.WithParts[]
-          }
-          modelURI={CLAUDE}
+          messages={stoppedAtLimit(limit)}
+          modelURI={claudeModel("claude-opus-5-5")}
           onContinue={onContinue}
           picks={picks}
         />,
@@ -1819,6 +1842,24 @@ describe("the chat's billing notice", () => {
       expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
         runs ? [{ modelURI: picks }] : [],
       );
+    },
+  );
+
+  it.each([
+    { limit: "seven_day_opus", says: "Ready to continue" },
+    { limit: "seven_day", says: "You’ve reached your Claude usage limit." },
+  ])(
+    "says “$says” once a chat stopped at a $limit limit is on Sonnet",
+    async ({ limit, says }) => {
+      platform.models = [{ params: { provider: "claude-account" } }];
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={stoppedAtLimit(limit)}
+          modelURI={claudeModel("claude-sonnet-5-5")}
+        />,
+      );
+      expect(await screen.findByText(says)).toBeDefined();
     },
   );
 

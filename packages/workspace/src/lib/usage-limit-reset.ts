@@ -1,3 +1,23 @@
+/** The `error` a refusal's response body carries, or undefined when it has none. */
+export function refusalError(responseBody: unknown): object | undefined {
+  if (typeof responseBody !== "string" || !responseBody) {
+    return undefined;
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(responseBody);
+  } catch {
+    return undefined;
+  }
+  return typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof body.error === "object" &&
+    body.error !== null
+    ? body.error
+    : undefined;
+}
+
 /**
  * When a usage refusal says the limit resets, read from its response body:
  * Claude's `resets_at` (seconds since the epoch, or an ISO time),
@@ -10,20 +30,8 @@ export function usageLimitResetsAt(
   responseBody: unknown,
   refusedAt: Date,
 ): Date | undefined {
-  if (typeof responseBody !== "string" || !responseBody) {
-    return undefined;
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(responseBody);
-  } catch {
-    return undefined;
-  }
-  const inner =
-    typeof body === "object" && body !== null && "error" in body
-      ? body.error
-      : undefined;
-  if (typeof inner !== "object" || inner === null) {
+  const inner = refusalError(responseBody);
+  if (!inner) {
     return undefined;
   }
   const at =

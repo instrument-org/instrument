@@ -47,6 +47,24 @@ export function isNearlyOutOfSpace(disk: DiskSpace): boolean {
 }
 
 /**
+ * Whether a disk is on its way to being full: under 50 GB free, or 10% of a
+ * disk smaller than 500 GB, having lost at least as much in the last month as
+ * it has left (`monthAgo` is what it had free then). One already counted so
+ * (`wasFilling`) stays so until it is clear of both by half again, so space
+ * the system takes and gives back doesn't turn it on and off.
+ */
+export function isFillingUp(
+  disk: DiskSpace,
+  { monthAgo, wasFilling }: { monthAgo: number; wasFilling: boolean },
+): boolean {
+  const slack = wasFilling ? 1.5 : 1;
+  const line = Math.min(50 * GB, disk.total * 0.1);
+  return (
+    disk.free < line * slack && (monthAgo - disk.free) * slack >= disk.free
+  );
+}
+
+/**
  * The drive a disk is on Windows, as people write it (`C:`), read from its
  * folder's shell spelling (`/c/Users/sam`). Undefined on other systems, and
  * for a network folder.

@@ -45,6 +45,24 @@ const NoticesStoreSchema = z.object({
     .optional()
     .catch(undefined),
   /**
+   * What each disk the app writes to had free, by the first of the app's
+   * folders on it: a reading a day for the last month or so, the oldest
+   * first, and, while the disk is filling up (`isFillingUp`), what it has now
+   * and had a month ago.
+   */
+  freeSpace: z
+    .record(
+      z.string(),
+      z.object({
+        filling: z
+          .object({ free: z.number(), monthAgo: z.number(), total: z.number() })
+          .optional(),
+        readings: z.array(z.object({ at: z.number(), free: z.number() })),
+      }),
+    )
+    .default({})
+    .catch({}),
+  /**
    * The UTC day (`YYYY-MM-DD`) of the last check that said it was the day's
    * first, so the next one knows whether it starts a new day, week or month.
    */

@@ -202,10 +202,17 @@ export const makeNewChatDraftAtom = atom(
     get,
     set,
     {
+      isPrefilled = false,
       projectId,
       tabId,
       words = "",
-    }: { projectId?: string; tabId: string; words?: string },
+    }: {
+      /** The words are the app's own, not the person's (`isUntouched`). */
+      isPrefilled?: boolean;
+      projectId?: string;
+      tabId: string;
+      words?: string;
+    },
   ): string => {
     const page = projectPageOfTab(tabId);
     const filed = page ?? get(newChatBoxesAtom)[tabId]?.projectId ?? projectId;
@@ -213,6 +220,7 @@ export const makeNewChatDraftAtom = atom(
     const draft: Draft = {
       createdAt: now,
       id: ulid(),
+      ...(isPrefilled ? { prefilled: words } : {}),
       ...(filed === undefined ? {} : { projectId: filed }),
       updatedAt: now,
       words,

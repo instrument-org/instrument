@@ -78,20 +78,30 @@ export function ChatBoxHead({
 
 /**
  * A box of one line, its buttons (`size="compact"`) beside its title. Where
- * they don't fit beside the whole title, they go under it at the right.
+ * they don't fit beside the whole title, they go under it at the right. One
+ * with more under its title wraps those words first, down to 288px.
  */
 export function ChatBoxLineWithActions({
   actions,
+  children,
   icon,
   title,
 }: {
   actions: ReactNode;
+  /** What the title says more of: `ChatBoxLine`s. */
+  children?: ReactNode;
   icon: ReactNode;
   title: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-      <ChatBoxHead className="flex-auto" icon={icon} title={title} />
+      <ChatBoxHead
+        className={children === undefined ? "flex-auto" : "flex-[1_1_18rem]"}
+        icon={icon}
+        title={title}
+      >
+        {children}
+      </ChatBoxHead>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {actions}
       </div>

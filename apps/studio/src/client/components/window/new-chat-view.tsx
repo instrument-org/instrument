@@ -109,6 +109,7 @@ import {
   holdsChip,
   siteToComplete,
 } from "./new-tab-box";
+import { NewTabNoticeRow, useNewTabNotice } from "./new-tab-notice";
 import { NewTabPageList } from "./new-tab-page-list";
 import { SetUpAppsLine } from "./set-up-apps-line";
 import { WindowContext } from "./context";
@@ -880,6 +881,47 @@ export function NewChatView({
       openBeside(BROWSER_HREF);
     },
   };
+  // What the box is stopped or warned by, docked on it.
+  const boxNote =
+    onlyHere !== undefined
+      ? onlyHereNote({
+          fileName: onlyHere,
+          name:
+            computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
+            "the other computer",
+          onRunHere: () => {
+            if (computerChoice.here !== undefined) {
+              computerChoice.pick(computerChoice.here);
+            }
+          },
+        })
+      : chatNote?.rank === "stop" || chatNote?.showsInNewChat
+        ? chatNote
+        : undefined;
+  const isBoxEmpty =
+    words === "" && (draft === undefined || !holdsSomething(draft));
+  // Something that has built up, over an empty box with no note of its own.
+  // Words put it out of sight and leave its room, so nothing moves as
+  // someone starts to type, until they wrap and the box needs the room.
+  const offeredNotice = useNewTabNotice({
+    enabled: isCentered && projectPage === undefined,
+  });
+  const notice = boxNote === undefined ? offeredNotice : undefined;
+  const [isNoticeUp, setNoticeUp] = useState(false);
+  const showsNotice = notice !== undefined && draftsLoaded && isBoxEmpty;
+  if (isNoticeUp !== (notice !== undefined && (isNoticeUp || showsNotice))) {
+    setNoticeUp(!isNoticeUp);
+  }
+  const hasNoticeRoom =
+    isNoticeUp &&
+    (isBoxEmpty || (isOneLine && (draft === undefined || isWordsOnly(draft))));
+  /** Writes a notice's request in the empty box, as a draft the person hasn't made theirs. */
+  const writeRequest = (prompt: string) => {
+    dropNewChatWords({ projectId: pickedId, tabId });
+    makeDraft({ isPrefilled: true, tabId, words: prompt });
+    inputRef.current?.swapIn({ items: [], prompt });
+    inputRef.current?.focusEnd();
+  };
   const [isProjectListOpen, setProjectListOpen] = useState(false);
   // `/project` opens the Project button's list, under the box, to type into.
   // A project's page has neither.
@@ -938,7 +980,10 @@ export function NewChatView({
                 // The mark and its line keep their height as a long draft
                 // grows the box: the room under the box gives first.
                 isCentered
-                  ? "min-h-fit justify-end pb-12 short:pb-8"
+                  ? cn(
+                      "min-h-fit justify-end",
+                      hasNoticeRoom ? "pb-2" : "pb-12 short:pb-8",
+                    )
                   : "min-h-0 justify-center",
               ),
         )}
@@ -960,7 +1005,25 @@ export function NewChatView({
             )}
           </div>
         ) : (
-          isCentered && <NewChatIntro />
+          isCentered && (
+            <>
+              <NewChatIntro />
+              {hasNoticeRoom &&
+                notice && (
+                  // As wide as the box under it.
+                  <div
+                    className={cn(
+                      "-mx-6 mt-12 self-stretch short:mt-8",
+                      !isBoxEmpty && "invisible",
+                    )}
+                  >
+                    <div className="mx-auto w-full max-w-2xl px-3">
+                      <NewTabNoticeRow notice={notice} onAsk={writeRequest} />
+                    </div>
+                  </div>
+                )}
+            </>
+          )
         )}
       </div>
       {/* The composer, where files let go on a new tab nobody has written
@@ -1197,23 +1260,7 @@ export function NewChatView({
               : modelPickerThere.pickerProps
           }
           modelURI={shell.defaultModelURI}
-          note={
-            onlyHere !== undefined
-              ? onlyHereNote({
-                  fileName: onlyHere,
-                  name:
-                    computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
-                    "the other computer",
-                  onRunHere: () => {
-                    if (computerChoice.here !== undefined) {
-                      computerChoice.pick(computerChoice.here);
-                    }
-                  },
-                })
-              : chatNote?.rank === "stop" || chatNote?.showsInNewChat
-                ? chatNote
-                : undefined
-          }
+          note={boxNote}
           // Send does what the lit row does, and with no list what Return
           // does from the box.
           goSearches={litRow?.kind === "search"}
@@ -1346,7 +1393,7 @@ export function NewChatView({
         )}
         {/* With nothing typed, a quiet line about the apps left to set up,
             where the list comes. */}
-        {isCentered && !pageOf && !isListed && words === "" && (
+        {isCentered && !pageOf && !isListed && !isNoticeUp && words === "" && (
           <SetUpAppsLine
             className="absolute inset-x-3 top-full mt-2"
             onOpen={() => {

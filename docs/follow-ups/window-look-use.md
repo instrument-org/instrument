@@ -22,7 +22,7 @@ If the logs show no looks and no turns that called for one, the question is stil
 
 ## Where to look
 
-The `.instrument/chats/` records of workspaces on the team's own computers that ran a build with the look for at least a few weeks, and the problem reports from that period. The `chat-database-query` and `transcript-digest` skills read a chat's records.
+The `.instrument/chats/` records of workspaces on the team's own computers that ran a build with the look for at least a few weeks, and the problem reports from that period. The `chat-records` and `transcript-digest` skills read a chat's records.
 
 ## What each answer means
 

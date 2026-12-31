@@ -77,7 +77,7 @@ The publish job keeps what each release replaces in the bucket's `feeds/before-<
 ```sh
 gh workflow run withdraw-release.yml -f version=<version>                # lists what would go back
 gh workflow run withdraw-release.yml -f version=<version> -f apply=true  # puts it back
-gh run watch "$(gh run list --workflow=withdraw-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+node scripts/ci-state.ts --wait --run "$(gh run list --workflow=withdraw-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
 It leaves a feed alone when a later release has written it since, and changes nothing at all when a file a kept feed names is no longer in the bucket, which pruning old builds since the release can cause. The step that keeps the feeds holds up only a stable release that rolls out (above), so a beta, or a release sent to every copy, whose step failed has nothing to go back to. In either case the fix is the only way out. The feeds are served uncached: a running app sees the change at its next check, at most an hour away, and the download page within about a minute. The `monitored-release` skill's feed check then shows each channel back at its earlier version.

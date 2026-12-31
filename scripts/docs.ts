@@ -32,7 +32,8 @@ const markdown = tracked.filter(
     file.endsWith(".md") &&
     (file.startsWith("docs/") ||
       file.startsWith(".agents/") ||
-      file === "AGENTS.md"),
+      path.basename(file) === "AGENTS.md" ||
+      file === "REVIEW.md"),
 );
 const code = tracked.filter(
   (file) =>
@@ -73,7 +74,9 @@ function checkLinks(): void {
     (f) =>
       f.startsWith("docs/architecture/") ||
       f.startsWith("docs/principles/") ||
-      f.endsWith("README.md"),
+      f.endsWith("README.md") ||
+      f.endsWith("AGENTS.md") ||
+      f === "REVIEW.md",
   )) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(
@@ -81,10 +84,15 @@ function checkLinks(): void {
     )) {
       const [, path_ = ""] = match;
       const cited = path_.replace(/[.,:;)]+$/, "").replace(/:\d+(-\d+)?$/, "");
-      if (!existsSync(cited))
+      // A package's AGENTS.md names its own scripts/ by the path from there.
+      if (
+        !existsSync(cited) &&
+        !existsSync(path.join(path.dirname(file), cited))
+      )
         problems.push(`${file}: names ${cited}, which does not exist`);
     }
   }
+  checkNames();
   for (const file of code) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(
@@ -92,6 +100,47 @@ function checkLinks(): void {
     )) {
       if (!existsSync(match[0]))
         problems.push(`${file}: cites ${match[0]}, which does not exist`);
+    }
+  }
+}
+
+// Docs whose code spans name files of the libraries they are about.
+const UPSTREAM_DOCS = [
+  "docs/architecture/electron-upstream.md",
+  "docs/architecture/just-bash-upstream.md",
+];
+
+// The docs that say how the code is also name a source file by its name or the
+// end of its path, and the variables the app sets. A plan's or a decision's may
+// be gone, so READMEs, whose indexes quote those, are left out.
+function checkNames(): void {
+  const paths = `/${tracked.join("\n/")}\n`;
+  const source = code
+    .filter((file) => !/\.test\.|\/evals\//.test(file))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+  const variables = new Set(source.match(/\bINSTRUMENT_[A-Z_]+\b/g));
+  for (const file of markdown.filter(
+    (f) =>
+      (f.startsWith("docs/architecture/") ||
+        f.startsWith("docs/principles/") ||
+        f.endsWith("AGENTS.md") ||
+        f === "REVIEW.md") &&
+      !f.endsWith("README.md") &&
+      !UPSTREAM_DOCS.includes(f),
+  )) {
+    const text = readFileSync(file, "utf8");
+    for (const [span] of text.matchAll(/`[^`\n]+`/g)) {
+      for (const [name] of span.matchAll(
+        /(?<=[`\s])[\w@][\w@./-]*\.(?:tsx?|mjs)(?=[`\s])/g,
+      )) {
+        if (!paths.includes(`/${name}\n`))
+          problems.push(`${file}: names ${name}, which no file here is called`);
+      }
+    }
+    for (const [name] of text.matchAll(/\bINSTRUMENT_[A-Z_]+\b/g)) {
+      if (!variables.has(name))
+        problems.push(`${file}: names ${name}, which no code here does`);
     }
   }
 }
@@ -127,7 +176,7 @@ function summary(status: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
   const sentence = plain.match(/^.+?[.;](?=\s|$)/)?.[0] ?? plain;
   return sentence.length > 160
-    ? `${sentence.slice(0, 157).trimEnd()}...`
+    ? `${sentence.slice(0, 158).replace(/\s+\S*$/, "")}...`
     : sentence;
 }
 

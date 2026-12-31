@@ -53,6 +53,8 @@ export type RunRefusal =
 export interface RunEnd {
   /** Whether a run that is done has something the person asked to hear of; absent for any other. */
   hasNews?: boolean;
+  /** Whether a run that stalled did as its turn could not start, so no model answered it. */
+  notStarted?: true;
   /** What a run waiting on the person asks them, in a few words, where its reply asks it. */
   question?: string;
   reason: string;
@@ -294,9 +296,18 @@ export async function scheduledRunEnd(
     };
   }
   const said = lastRunReply(messages.value);
-  const reply = messages.value.findLast(({ role }) => role === "assistant")?.id;
+  const last = messages.value.findLast(({ role }) => role === "assistant");
+  const reply = last?.id;
   if (said === undefined || reply === undefined) {
-    return { reason: "It ended without a reply.", verdict: "stalled" };
+    const { metadata } = last ?? {};
+    return {
+      ...(metadata &&
+        "synthetic" in metadata &&
+        metadata.synthetic &&
+        metadata.error?.kind === "unknown" && { notStarted: true }),
+      reason: "It ended without a reply.",
+      verdict: "stalled",
+    };
   }
   const checked = checks.get(chatId);
   if (checked?.reply === reply) {

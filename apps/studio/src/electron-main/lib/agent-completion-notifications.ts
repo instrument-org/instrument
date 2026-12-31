@@ -595,7 +595,8 @@ export function startAgentCompletionNotifications({
    * the chat settling is when the reply is news, even with a card waiting on
    * the user beside it. A card it waits on is told by its line, whether or
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
-   * A scheduled run is told of once its check has said whether it has news.
+   * A scheduled run is told of once its check has said whether it has news,
+   * and one that stopped short only as it ends (`notifyRunStopped`).
    */
   async function showNotification({
     askedByPhone,
@@ -623,11 +624,15 @@ export function startAgentCompletionNotifications({
     const asks = cardsAtRest(settle.asks);
     const wasInFront = isChatInFront(id);
     const stoppedBefore = runsStopped.get(id);
-    const { hasNews, question } = scheduled
+    const {
+      hasNews,
+      question,
+      stoppedShort,
+    }: Awaited<ReturnType<typeof runNewsOf>> = scheduled
       ? await runNewsOf(id)
-      : { hasNews: undefined, question: await questionOf(id) };
-    // The check ended the run, which they were told of as it did.
-    if (runsStopped.get(id) !== stoppedBefore) {
+      : { question: await questionOf(id) };
+    // The check nudges the run on, or ended it, which they are told of as it does.
+    if (stoppedShort || runsStopped.get(id) !== stoppedBefore) {
       return;
     }
     const forAway = hasOtherDevice
@@ -831,10 +836,10 @@ export function startAgentCompletionNotifications({
     }
   }
 
-  /** Whether the chat's scheduled run has news and what its reply asks; news where that can't be told. */
+  /** Whether the chat's scheduled run has news, what its reply asks, and whether it stopped short; news where that can't be told. */
   async function runNewsOf(
     chatId: ChatId,
-  ): Promise<{ hasNews?: boolean; question?: string }> {
+  ): Promise<{ hasNews?: boolean; question?: string; stoppedShort?: true }> {
     try {
       return await hostClient().internal.schedules.runNews({ chatId });
     } catch (error) {

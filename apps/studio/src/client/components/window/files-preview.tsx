@@ -4,6 +4,11 @@ import {
   type FileTab,
   filesListWidthAtom,
 } from "@/client/atoms/window";
+import {
+  SCREEN_SCROLL_ATTRIBUTE,
+  SCREEN_SCROLL_EVENT,
+  SCREEN_SCROLL_SHARE,
+} from "@/client/lib/screen-scroll";
 import { atom } from "jotai";
 import { fileUrlOf } from "@/shared/file-url";
 import { type DrawnIn } from "@/shared/kept-state";
@@ -300,26 +305,29 @@ export function useWidthOf(element: HTMLElement | null) {
 
 /**
  * Scrolls what a preview shows by most of a screen, as Space pages a
- * document: the viewer's own scroller (`data-file-scroller`), else the first
- * box in it that scrolls. Reports whether anything could.
+ * document: the pages of a viewer that moves them itself, else the first box
+ * in it that scrolls. Reports whether anything could.
  */
 export function scrollPreviewByScreen(body: Element | null, by: -1 | 1) {
   if (!body) {
     return false;
   }
-  const scroller =
-    body.querySelector<HTMLElement>("[data-file-scroller]") ??
-    [...body.querySelectorAll<HTMLElement>("*")].find(
-      (element) =>
-        element.scrollHeight > element.clientHeight + 1 &&
-        /^(?:auto|scroll|overlay)$/.test(getComputedStyle(element).overflowY),
-    );
+  const pages = body.querySelector(`[${SCREEN_SCROLL_ATTRIBUTE}]`);
+  if (pages) {
+    pages.dispatchEvent(new CustomEvent(SCREEN_SCROLL_EVENT, { detail: by }));
+    return true;
+  }
+  const scroller = [...body.querySelectorAll<HTMLElement>("*")].find(
+    (element) =>
+      element.scrollHeight > element.clientHeight + 1 &&
+      /^(?:auto|scroll|overlay)$/.test(getComputedStyle(element).overflowY),
+  );
   if (!scroller) {
     return false;
   }
   scroller.scrollBy({
     behavior: "instant",
-    top: by * scroller.clientHeight * 0.875,
+    top: by * scroller.clientHeight * SCREEN_SCROLL_SHARE,
   });
   return true;
 }

@@ -13,7 +13,8 @@ import {
 } from "@zip.js/zip.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { bytesVersion, createXlsxEditSession } from "./xlsx-edit-session";
+import { bytesVersion } from "./bytes-version";
+import { createXlsxEditSession } from "./xlsx-edit-session";
 import { withRelativeTargets } from "./xlsx-package";
 import { type SheetsEngine } from "./xlsx-save";
 

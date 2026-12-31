@@ -21,8 +21,8 @@ const pickedZooms = keptByTab<KeptPlaces<null | number>>();
  * zooming the app -- are both continuous. A level computed once is wrong by the
  * end of the first drag, which reads as the control not working.
  *
- * The PDF viewer does not use this: pdfium's zoom plugin has its own
- * `ZoomMode.FitWidth` that already re-fits, and re-fitting it from here would
+ * The PDF viewer does not use this: its engine's view has a
+ * fit-to-width of its own that already re-fits, and re-fitting it from here would
  * be two mechanisms fighting. This is for the formats whose engine takes only a
  * scale factor, so the fit has to come from a measured width.
  *

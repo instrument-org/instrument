@@ -38,6 +38,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
+import { bytesVersion } from "./bytes-version";
 import { markdownCell, useAskSelection } from "./ask-selection-context";
 import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
 import { TableCopyMenu } from "./table-copy-menu";
@@ -49,7 +50,6 @@ import {
   ViewerZoomControl,
 } from "./viewer-toolbar";
 import {
-  bytesVersion,
   createXlsxEditSession,
   type XlsxEditSession,
   type XlsxRefusal,

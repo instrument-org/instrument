@@ -1,4 +1,4 @@
-import pdfiumWasmUrl from "@embedpdf/pdfium/pdfium.wasm?url";
+import engineWasmUrl from "@embedpdf/engine-runtime-wasm32/embedpdf.wasm?url";
 import { ScreenVisitContext } from "@/client/components/window/screen-visit";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -11,21 +11,20 @@ import { ViewerSurface } from "./viewer-surface";
 // The app serves the engine from its own protocol, which only the main
 // process answers; here it comes from the package.
 vi.mock("@/client/lib/document-viewers", () => ({
-  PDFIUM_WASM_URL: pdfiumWasmUrl,
-}));
-// The worker engine never answers under the test runner, so pdfium runs on the
-// page instead; what is under test is the viewer around it.
-vi.mock("@embedpdf/engines/pdfium-worker-engine", async () => ({
-  createPdfiumEngine: (await import("@embedpdf/engines/pdfium-direct-engine"))
-    .createPdfiumEngine,
+  PDF_ENGINE_WASM_URL: engineWasmUrl,
 }));
 
-/** A PDF of `pages` letter-sized pages, each with one line of text. */
+let made = 0;
+/**
+ * A PDF of `pages` letter-sized pages, each with one line of text. No two are
+ * the same bytes, which a file opened again would be left alone for.
+ */
 function pdfOf(pages: number): string {
+  made += 1;
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, index) => `${4 + index * 2} 0 R`).join(" ")}] /Count ${pages} >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Made ${made} >>`,
   ];
   for (let index = 0; index < pages; index++) {
     const content = `BT /F1 24 Tf 72 700 Td (Page ${index + 1}) Tj ET`;
@@ -96,113 +95,117 @@ function pdfUrl(objects: string[]): string {
   return URL.createObjectURL(new Blob([body], { type: "application/pdf" }));
 }
 
-/** The end of the next scroll of `element`. */
-const scrollEnd = (element: HTMLElement) =>
-  new Promise((resolve) => {
-    element.addEventListener("scrollend", resolve, { once: true });
-  });
+const GAP = 16;
 
-// A click on a page put the focus on a wrapper around the scrolling viewport,
-// and the browser scrolls the focused element and its ancestors, never what
-// is inside it: Space did nothing.
-it("scrolls a page down on Space once a page is clicked", async () => {
+const pagesIn = (root: ParentNode = document) => [
+  ...root.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+];
+
+/**
+ * Where the top of the view is, in pages from the start of a document whose
+ * pages are all one size: 2.5 is halfway down the third.
+ */
+function place() {
+  const area = document.querySelector("[data-screen-scroll]");
+  const sheet = pagesIn(area ?? undefined)[0];
+  if (!area || !sheet) {
+    return Number.NaN;
+  }
+  const box = sheet.getBoundingClientRect();
+  const scale = box.width / 612;
+  return (
+    Number(sheet.dataset.pdfPage) -
+    1 +
+    (area.getBoundingClientRect().top - box.top) / (box.height + GAP * scale)
+  );
+}
+
+/** Waits for a document to be laid out, one other than `not` when given. */
+async function opened(not?: HTMLElement) {
+  return await vi.waitFor(
+    () => {
+      const sheet = pagesIn()[0];
+      if (!sheet || sheet === not) {
+        throw new Error("the document has not laid out yet");
+      }
+      return sheet;
+    },
+    { timeout: 10_000 },
+  );
+}
+
+/** Waits for the pages to come to rest. */
+async function atRest() {
+  let last = Number.NaN;
+  await vi.waitFor(async () => {
+    const before = place();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    last = place();
+    expect(last).toBe(before);
+  });
+  return last;
+}
+
+// The pages are moved by the viewer, so the browser scrolls nothing for a key.
+it("scrolls most of a screen on Space once a page is clicked", async () => {
   await renderInBrowser(
     <div className="relative flex flex-col" style={{ height: 400, width: 500 }}>
       <PdfViewer filename="long.pdf" url={pdfOf(4)} />
     </div>,
   );
-  const viewport = await vi.waitFor(
-    () => {
-      const found = document.querySelector<HTMLElement>("[data-file-scroller]");
-      if (!found || found.scrollHeight <= found.clientHeight) {
-        throw new Error("the document has not laid out yet");
-      }
-      return found;
-    },
-    { timeout: 10_000 },
-  );
+  await userEvent.click(await opened());
+  const start = await atRest();
 
-  await userEvent.click(viewport);
-  // Most of a screen at a time, the way Space scrolls a page.
-  const screen = viewport.clientHeight / 2;
-  // Each press scrolls smoothly, and a press while the last one is still
-  // moving can be lost to it, so each waits for the last to come to rest.
-  let settled = scrollEnd(viewport);
   await userEvent.keyboard(" ");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeGreaterThan(screen);
-  });
-  await settled;
-
-  settled = scrollEnd(viewport);
+  await expect.poll(place).toBeGreaterThan(start + 0.3);
+  await atRest();
   await userEvent.keyboard("{Shift>} {/Shift}");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeLessThan(screen);
-  });
-  await settled;
+  await expect.poll(place).toBeCloseTo(start, 2);
+  await userEvent.keyboard("{End}");
+  await expect.poll(place).toBeGreaterThan(3);
 });
 
-// The search plugin marks which match is current but never scrolls to it, so
-// a match on a page out of view was found and highlighted where no one saw it.
 it("scrolls to the current search match", async () => {
   await renderInBrowser(
     <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
       <PdfViewer filename="long.pdf" url={pdfOf(6)} />
     </div>,
   );
-  const viewport = await vi.waitFor(
-    () => {
-      const found = document.querySelector<HTMLElement>("[data-file-scroller]");
-      if (!found || found.scrollHeight <= found.clientHeight) {
-        throw new Error("the document has not laid out yet");
-      }
-      return found;
-    },
-    { timeout: 10_000 },
-  );
+  await opened();
   const field = page.getByRole("textbox", { name: "Search" });
-  const pageHeight = viewport.scrollHeight / 6;
 
   await field.fill("Page 6");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeGreaterThan(pageHeight * 4);
-  });
+  await expect.poll(place).toBeGreaterThan(4);
+
+  await field.fill("Page 1");
+  await expect.poll(place).toBeLessThan(1);
 
   await field.fill("Page");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeLessThan(pageHeight);
-  });
-
+  await expect.element(page.getByText("1 of 6")).toBeVisible();
   await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeGreaterThan(pageHeight / 2);
-  });
+  await expect.poll(place).toBeGreaterThan(0.5);
 });
 
 const slowDown = async (rate: number) => {
   await cdp().send("Emulation.setCPUThrottlingRate", { rate });
 };
-const scroller = () =>
-  document.querySelector<HTMLElement>("[data-file-scroller]");
-/** The scroller of the document that opens after `not`, once its pages are laid out. */
-const opened = async (not?: HTMLElement) => {
-  await expect
-    .poll(
-      () => {
-        const found = scroller();
-        return found !== not && found
-          ? found.scrollHeight > found.clientHeight
-          : false;
-      },
-      { timeout: 10_000 },
-    )
-    .toBe(true);
-  const found = scroller();
-  if (!found) {
-    throw new Error("no document");
-  }
-  return found;
-};
+
+/** Moves the view as a wheel over it does. */
+function wheel(deltaX: number, deltaY: number) {
+  const area = document.querySelector("[data-screen-scroll] > *");
+  const box = area?.getBoundingClientRect() ?? new DOMRect();
+  area?.dispatchEvent(
+    new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      clientX: box.left + 100,
+      clientY: box.top + 100,
+      deltaX,
+      deltaY,
+    }),
+  );
+}
 
 // Each address of a file opens the document again: one the file is written,
 // renamed or moved to.
@@ -217,39 +220,36 @@ it("stays at the page, the scroll position and the zoom it was at when the file 
   );
   const screen = await renderInBrowser(at(pdfOf(9)));
   const first = await opened();
-  await expect.poll(() => first.scrollTop).toBeGreaterThan(0);
+  await expect.poll(place).toBeCloseTo(1, 1);
   const zoomIn = screen.getByRole("button", { name: "Zoom In" });
   await userEvent.click(zoomIn);
   await userEvent.click(zoomIn);
+  await atRest();
   const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
   const level = zoom.element().textContent;
-  const height = first.scrollHeight;
-  first.scrollTo({ behavior: "instant", left: 40, top: height * 0.6 + 123 });
-  await expect.poll(() => first.scrollTop).toBeGreaterThan(height * 0.6);
-  const { scrollLeft, scrollTop } = first;
-  await expect
-    .element(screen.getByRole("textbox", { name: "Current page" }))
-    .toHaveValue("6");
+  wheel(40, first.getBoundingClientRect().height * 4.6);
+  await expect.poll(place).toBeGreaterThan(5);
+  const top = await atRest();
+  const left = pagesIn()[0]?.getBoundingClientRect().left ?? 0;
 
   // Moved, and moved on before the document at the first address is up.
+  const before = pagesIn()[0];
   await screen.rerender(at(pdfOf(9)));
   await screen.rerender(at(pdfOf(9)));
-  const second = await opened(first);
-  await expect.poll(() => second.scrollTop).toBeCloseTo(scrollTop, 0);
-  expect(second.scrollLeft).toBeCloseTo(scrollLeft, 0);
+  const second = await opened(before);
+  expect(place()).toBeCloseTo(top, 2);
+  expect(second.getBoundingClientRect().left).toBeCloseTo(left, 0);
   expect(zoom.element().textContent).toBe(level);
 
   // Written with fewer pages, at a place it still has.
   await screen.rerender(at(pdfOf(7)));
   const third = await opened(second);
-  await expect.poll(() => third.scrollTop).toBeCloseTo(scrollTop, 0);
+  expect(place()).toBeCloseTo(top, 2);
 
   // And with fewer than that, at the last one.
   await screen.rerender(at(pdfOf(3)));
-  const fourth = await opened(third);
-  await expect
-    .poll(() => fourth.scrollTop)
-    .toBeGreaterThan((fourth.scrollHeight / 3) * 1.9);
+  await opened(third);
+  expect(place()).toBeGreaterThan(1.9);
 });
 
 it("stays at the place and the zoom it was at when its tab is drawn afresh", async () => {
@@ -269,16 +269,15 @@ it("stays at the place and the zoom it was at when its tab is drawn afresh", asy
   await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
   const zoom = { exact: true, name: "Zoom" };
   const level = screen.getByRole("button", zoom).element().textContent;
-  first.scrollTo({ behavior: "instant", top: first.scrollHeight * 0.6 });
-  await expect
-    .element(screen.getByRole("textbox", { name: "Current page" }))
-    .toHaveValue("6");
-  const { scrollTop } = first;
+  await atRest();
+  wheel(0, first.getBoundingClientRect().height * 4.6);
+  const left = await atRest();
+  expect(left).toBeGreaterThan(3);
   await screen.unmount();
 
   const again = await renderInBrowser(drawn);
-  const second = await opened(first);
-  await expect.poll(() => second.scrollTop).toBeCloseTo(scrollTop, 0);
+  await opened(first);
+  await expect.poll(place).toBeCloseTo(left, 1);
   await expect
     .element(again.getByRole("button", zoom))
     .toHaveTextContent(level);
@@ -291,20 +290,24 @@ it("goes to a page asked for while the file is opening again, at the zoom it was
     </div>
   );
   const screen = await renderInBrowser(at(2, pdfOf(9)));
-  const first = await opened();
-  await expect.poll(() => first.scrollTop).toBeGreaterThan(0);
+  await opened();
+  await expect.poll(place).toBeCloseTo(1, 1);
   await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+  await atRest();
   const zoom = screen.getByRole("button", { exact: true, name: "Zoom" });
   const level = zoom.element().textContent;
 
+  const before = pagesIn()[0];
   const written = pdfOf(9);
   await screen.rerender(at(2, written));
   await screen.rerender(at(7, written));
-  const second = await opened(first);
+  await expect
+    .poll(() => pagesIn().includes(before as HTMLElement))
+    .toBe(false);
   await expect
     .element(screen.getByRole("textbox", { name: "Current page" }))
     .toHaveValue("7");
-  expect(second.scrollTop).toBeGreaterThan((second.scrollHeight / 9) * 5.5);
+  await expect.poll(place).toBeCloseTo(6, 1);
   expect(zoom.element().textContent).toBe(level);
 });
 
@@ -320,7 +323,7 @@ it.each([
   await vi.waitFor(
     async () => {
       const picture = document.querySelector<HTMLImageElement>(
-        "[data-file-scroller] img",
+        "[data-pdf-page] img",
       );
       if (!picture) {
         throw new Error("the page has no picture yet");
@@ -344,27 +347,13 @@ it.each([
   );
 });
 
-/** The scroller of a document that has laid out. */
-const laidOutScroller = () =>
-  vi.waitFor(
-    () => {
-      const found = document.querySelector<HTMLElement>("[data-file-scroller]");
-      if (!found || found.scrollHeight <= found.clientHeight) {
-        throw new Error("the document has not laid out yet");
-      }
-      return found;
-    },
-    { timeout: 10_000 },
-  );
-
 it("follows a link to a place in the document and names one to a site", async () => {
   await renderInBrowser(
     <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
       <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
     </div>,
   );
-  const viewport = await laidOutScroller();
-  const pageHeight = viewport.scrollHeight / 6;
+  await opened();
 
   await expect
     .element(page.getByRole("link", { name: "https://example.com/garden" }))
@@ -372,17 +361,12 @@ it("follows a link to a place in the document and names one to a site", async ()
 
   await page.getByRole("button", { name: "Go to page 5" }).click();
   // Halfway down the fifth page.
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop / pageHeight).toBeCloseTo(4.5, 1);
-  });
+  await expect.poll(place).toBeCloseTo(4.5, 1);
 
   // The keyboard stays with the page, so Space scrolls on rather than
   // pressing the link again.
-  const linked = viewport.scrollTop;
   await userEvent.keyboard("{Shift>} {/Shift}");
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeLessThan(linked - 100);
-  });
+  await expect.poll(place).toBeLessThan(4.3);
 });
 
 it("does not follow a link that text is dragged from", async () => {
@@ -391,11 +375,12 @@ it("does not follow a link that text is dragged from", async () => {
       <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
     </div>,
   );
-  const viewport = await laidOutScroller();
+  await opened();
   const link = page.getByRole("button", { name: "Go to page 5" });
   await expect.element(link).toBeInTheDocument();
   const element = link.element();
   const box = element.getBoundingClientRect();
+  const start = place();
   const at = (x: number) => ({
     bubbles: true,
     clientX: box.left + x,
@@ -407,13 +392,11 @@ it("does not follow a link that text is dragged from", async () => {
   // A followed link has scrolled by the second frame.
   await new Promise(requestAnimationFrame);
   await new Promise(requestAnimationFrame);
-  expect(viewport.scrollTop).toBe(0);
+  expect(place()).toBe(start);
 
   element.dispatchEvent(new PointerEvent("pointerdown", at(5)));
   element.dispatchEvent(new MouseEvent("click", at(6)));
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop).toBeGreaterThan(0);
-  });
+  await expect.poll(place).toBeGreaterThan(3);
 });
 
 it("goes to a chapter from the document's contents", async () => {
@@ -422,16 +405,14 @@ it("goes to a chapter from the document's contents", async () => {
       <PdfViewer filename="guide.pdf" url={pdfWithLinksAndContents()} />
     </div>,
   );
-  const viewport = await laidOutScroller();
+  await opened();
   await page.getByRole("button", { name: "Show thumbnails" }).click();
   await page.getByRole("tab", { name: "Contents" }).click();
   expect(page.getByRole("button", { name: "Seeds 3" }).query()).toBeNull();
 
   await page.getByRole("button", { name: "Show what’s in Start" }).click();
   await page.getByRole("button", { name: "Seeds 3" }).click();
-  await vi.waitFor(() => {
-    expect(viewport.scrollTop / (viewport.scrollHeight / 6)).toBeCloseTo(2, 1);
-  });
+  await expect.poll(place).toBeCloseTo(2, 1);
   await expect
     .element(page.getByRole("button", { name: "Seeds 3" }))
     .toHaveAttribute("aria-current", "location");
@@ -443,7 +424,7 @@ it("leaves the rail to the thumbnails in a document with no contents", async () 
       <PdfViewer filename="long.pdf" url={pdfOf(4)} />
     </div>,
   );
-  await laidOutScroller();
+  await opened();
   await page.getByRole("button", { name: "Show thumbnails" }).click();
   await expect
     .element(page.getByRole("button", { exact: true, name: "4" }))
@@ -473,17 +454,19 @@ it("asks for a locked PDF's password once, also when the file is written again",
   await field.fill("garden");
   await page.getByRole("button", { name: "Unlock" }).click();
   await vi.waitFor(() => {
-    expect(document.querySelector("[data-file-scroller] img")).not.toBeNull();
+    expect(document.querySelector("[data-pdf-page] img")).not.toBeNull();
   });
   expect(field.query()).toBeNull();
 
   // A file written again comes at a new address.
-  const drawn = document.querySelector("[data-file-scroller] img");
+  const drawn = document.querySelector("[data-pdf-page] img");
   const written = await (await fetch(LOCKED_PDF)).blob();
-  await first.rerender(viewerAt(URL.createObjectURL(written)));
+  await first.rerender(
+    viewerAt(URL.createObjectURL(new Blob([written, "\n"]))),
+  );
   await vi.waitFor(
     () => {
-      const img = document.querySelector("[data-file-scroller] img");
+      const img = document.querySelector("[data-pdf-page] img");
       expect(img).not.toBeNull();
       expect(img).not.toBe(drawn);
     },
@@ -495,7 +478,7 @@ it("asks for a locked PDF's password once, also when the file is written again",
   await renderInBrowser(viewerAt(LOCKED_PDF));
   await vi.waitFor(
     () => {
-      expect(document.querySelector("[data-file-scroller] img")).not.toBeNull();
+      expect(document.querySelector("[data-pdf-page] img")).not.toBeNull();
     },
     { timeout: 10_000 },
   );
@@ -526,10 +509,10 @@ it.each([
         <PdfViewer filename="scan.pdf" url={url} />
       </div>,
     );
-    await laidOutScroller();
+    await opened();
     const link = page.getByRole("link", { name: "https://example.com/" });
     await expect.element(link).toBeInTheDocument();
-    const paper = link.element().closest(".bg-white");
+    const paper = link.element().closest("[data-pdf-page]");
     const sheet = paper?.getBoundingClientRect() ?? new DOMRect();
     const box = link.element().getBoundingClientRect();
     expect(sheet.width / sheet.height).toBeCloseTo(
@@ -547,27 +530,42 @@ it.each([
   },
 );
 
-// The scroll that holds the view's middle is made on the next frame, so pages
-// resized any later than the press show another part of the document first.
-it("resizes the pages in the press that zooms them", async () => {
+// Pages resized in another frame than they are moved in show another part of
+// the document first.
+it("holds the middle of the view in every frame of a zoom", async () => {
   await renderInBrowser(
     <div className="relative flex flex-col" style={{ height: 400, width: 700 }}>
-      <PdfViewer filename="long.pdf" url={pdfOf(4)} />
+      <PdfViewer atPage={2} filename="long.pdf" url={pdfOf(4)} />
     </div>,
   );
-  const zoomIn = page.getByRole("button", { name: "Zoom In" });
-  await expect.element(zoomIn, { timeout: 10_000 }).toBeEnabled();
-  const sheet = await vi.waitFor(
-    () => {
-      const found = document.querySelector("[data-file-scroller] .bg-white");
-      if (!found) {
-        throw new Error("the document has not laid out yet");
-      }
-      return found;
-    },
-    { timeout: 10_000 },
-  );
-  const before = sheet.getBoundingClientRect().width;
-  zoomIn.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(sheet.getBoundingClientRect().width).toBeGreaterThan(before);
+  await opened();
+  await expect.poll(place).toBeCloseTo(1, 1);
+  wheel(0, 200);
+  await atRest();
+  const area = document.querySelector("[data-screen-scroll]");
+  const middle = () => {
+    const box = area?.getBoundingClientRect() ?? new DOMRect();
+    const paper = document.querySelector('[data-pdf-page="2"]');
+    const sheet = paper?.getBoundingClientRect() ?? new DOMRect();
+    return {
+      share: (box.top + box.height / 2 - sheet.top) / sheet.height,
+      width: sheet.width,
+    };
+  };
+  const before = middle();
+  const zoomIn = page.getByRole("button", { name: "Zoom In" }).element();
+  zoomIn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await new Promise(requestAnimationFrame);
+  // Steps on from where the first press is going.
+  zoomIn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  const widths = [];
+  for (let frame = 0; frame < 20; frame++) {
+    await new Promise(requestAnimationFrame);
+    const { share, width } = middle();
+    expect(share).toBeCloseTo(before.share, 1);
+    widths.push(width);
+  }
+  expect(widths).toEqual(widths.toSorted((a, b) => a - b));
+  // 109% fits the width, so two steps are 110% and 125%.
+  await expect.poll(() => middle().width).toBeCloseTo(612 * 1.25, 0);
 });

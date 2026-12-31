@@ -16,7 +16,7 @@ export const SPINNER_DELAY_MS = 500;
  * a frame or two, and anything drawn in that window is a flicker between two
  * documents rather than a sign of progress. What is left after the delay are
  * the waits long enough to look broken without it -- the first PDF of a
- * session, which compiles pdfium, or a large workbook.
+ * session, which compiles the PDF engine, or a large workbook.
  *
  * The delay restarts with each mount, so it is per file rather than per panel:
  * flipping quickly through several files shows nothing throughout.

@@ -175,6 +175,7 @@ describe("writeThirdPartyLicenses", () => {
           "ripgrep: MIT OR Unlicense",
           "pnpm: MIT",
           "agent-browser: Apache-2.0 AND MPL-2.0",
+          "embedpdf: Apache-2.0",
           "pdfium: MIT AND BSD-3-Clause",
           "react-docx: MIT",
           "react-pptx: MIT",

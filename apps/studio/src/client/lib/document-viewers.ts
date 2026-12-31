@@ -6,7 +6,7 @@ import { lazy } from "react";
 const vendorUrl = (assetPath: string) =>
   `${APP_PROTOCOL}://vendor/${assetPath}`;
 
-export const PDFIUM_WASM_URL = vendorUrl("pdfium.wasm");
+export const PDF_ENGINE_WASM_URL = vendorUrl("embedpdf.wasm");
 export const SQLITE_WASM_URL = vendorUrl("sqlite3.wasm");
 
 // Every host that mounts a viewer goes through these handles, so a viewer can
@@ -26,7 +26,7 @@ export const LazyDocxViewer = lazy(async () => {
 });
 
 // The PDF engine takes its wasm URL as an argument rather than through global
-// configuration, so the viewer passes `PDFIUM_WASM_URL` when it builds it.
+// configuration, so the viewer passes `PDF_ENGINE_WASM_URL` when it builds it.
 export const LazyPdfViewer = lazy(async () => {
   const module =
     await import("@/client/components/document-viewers/pdf-viewer");

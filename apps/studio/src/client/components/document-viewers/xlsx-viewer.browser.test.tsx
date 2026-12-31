@@ -16,7 +16,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../styles/globals.css";
 import budgetUrl from "../../../tests/fixtures/xlsx/openpyxl-budget.xlsx?url";
-import { bytesVersion } from "./xlsx-edit-session";
+import { bytesVersion } from "./bytes-version";
 import { MAX_EDITABLE_BYTES, XlsxViewer } from "./xlsx-viewer";
 
 const disk = vi.hoisted(() => ({

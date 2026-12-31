@@ -1,4 +1,3 @@
-import { PdfErrorCode } from "@embedpdf/models";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,30 +7,28 @@ import {
   viewerErrorReport,
 } from "./viewer-error";
 
-const pdfError = (
-  code: PdfErrorCode | undefined,
-  reason: PdfOpenError["reason"],
-) => new PdfOpenError({ code, details: "from pdfium", reason });
+const pdfError = (code: string | undefined, reason: PdfOpenError["reason"]) =>
+  new PdfOpenError({ code, details: "from the engine", reason });
 
 describe("viewer errors", () => {
   it.each([
     {
       description: "This PDF is password protected",
-      error: pdfError(PdfErrorCode.Password, "password"),
+      error: pdfError("locked", "password"),
       name: "password",
       report: null,
     },
     {
       description: undefined,
-      error: pdfError(PdfErrorCode.WrongFormat, "format"),
+      error: pdfError("invalid-input", "format"),
       name: "not a PDF",
       report: null,
     },
     {
       description: undefined,
-      error: pdfError(PdfErrorCode.Security, "other"),
-      name: "any other PDFium failure",
-      report: { pdfErrorCode: PdfErrorCode.Security },
+      error: pdfError("operation-failed", "other"),
+      name: "any other failure of the engine",
+      report: { pdfErrorCode: "operation-failed" },
     },
     {
       description: undefined,
@@ -51,15 +48,15 @@ describe("viewer errors", () => {
   });
 
   it("carries the code and details on the thrown error", () => {
-    const error = pdfError(PdfErrorCode.Password, "password");
+    const error = pdfError("locked", "password");
     expect({
       code: error.code,
       details: error.details,
       message: error.message,
     }).toMatchInlineSnapshot(`
       {
-        "code": 4,
-        "details": "from pdfium",
+        "code": "locked",
+        "details": "from the engine",
         "message": "This PDF could not be opened.",
       }
     `);

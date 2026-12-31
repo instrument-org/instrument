@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 /**
  * Cmd/Ctrl+C for a viewer whose selection the browser cannot see.
  *
- * A canvas grid and a pdfium page both keep their selection inside the engine,
+ * A canvas grid keeps its selection inside the engine,
  * so `document.getSelection()` is empty, the browser never raises a `copy`
  * event, and the keystroke has to be intercepted for anything to reach the
  * clipboard at all.

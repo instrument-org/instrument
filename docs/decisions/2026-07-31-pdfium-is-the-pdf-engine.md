@@ -30,6 +30,10 @@ What remains genuinely impossible on pdfium is right-click Copy and Look Up. Chr
 - Editing, if it ever comes, is cheaper on pdfium: annotation, form filling, redaction, signature and export are further plugins over the same engine.
 - The viewer is recoverable rather than gone. Its commits stay on the pull request that introduced it, viewable after a squash-merge and restorable from the branch ref, so revisiting means reading real code rather than rebuilding from this description.
 
+## The library's third version
+
+The viewer runs EmbedPDF 3, whose engine is a build of PDFium of the library's own (`@embedpdf/engine-runtime-wasm32`), while the workspace package draws and reads pages for the agent with `@embedpdf/pdfium` 2. Both files ship in `resources/vendor/`, about 3 MB compressed for the newer one. Version 2 has a form plugin too; version 3 was taken for editing because fixes go to it, it runs a form's own scripts in a sandbox (sums, formats and checks), and it saves the changes to a file as a small layer apart from the file.
+
 ## The option not taken
 
 Reverting to the `<iframe>` this branch replaced was reconsidered at the end and rejected. It is not a fidelity question: Chrome's built-in PDF viewer *is* pdfium, the same engine, so rendering would be identical — and it would hand back native selection, right-click Copy, Look Up, find and print for nothing, in about ten lines, with no dependency at all.

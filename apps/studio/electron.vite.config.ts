@@ -301,6 +301,11 @@ function viewerWasm() {
   const vendorDir = path.join(resourcesDir, "vendor");
   return [
     {
+      from: require.resolve("@embedpdf/engine-runtime-wasm32/embedpdf.wasm"),
+      to: path.join(vendorDir, "embedpdf.wasm"),
+    },
+    // The workspace's, not a viewer's: see `pdfiumWasmPath` below.
+    {
       from: require.resolve("@embedpdf/pdfium/pdfium.wasm"),
       to: path.join(vendorDir, "pdfium.wasm"),
     },

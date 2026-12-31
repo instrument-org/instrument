@@ -337,6 +337,15 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
+    files: ["LICENSE", "NOTICE.md"],
+    id: "embedpdf",
+    license: () => "Apache-2.0",
+    name: "EmbedPDF engine (@embedpdf/engine-runtime-wasm32)",
+    origin: { from: "studio", package: "@embedpdf/engine-runtime-wasm32" },
+    ships: ["resources/vendor/embedpdf.wasm"],
+    version: packageVersion,
+  },
+  {
     files: ["LICENSE", "LICENSE.pdfium"],
     id: "pdfium",
     license: () => "MIT AND BSD-3-Clause",

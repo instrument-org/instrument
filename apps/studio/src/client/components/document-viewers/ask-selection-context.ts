@@ -30,7 +30,7 @@ export function markdownCell(value: string) {
 
 /**
  * How a viewer whose selection is not the browser's (a PDF's belongs to
- * pdfium, a spreadsheet's to its canvas) offers it to Instrument. Null where
+ * its engine, a spreadsheet's to its canvas) offers it to Instrument. Null where
  * there is nobody to ask: outside a surface that can take a question, such
  * as Quick Look over the file.
  */

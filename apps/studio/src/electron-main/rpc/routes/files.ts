@@ -1356,7 +1356,7 @@ const movedTo = base
 /**
  * A short fingerprint of a file's bytes, for an editor of a binary file to say
  * which version it read. The window takes the same digest of the bytes it
- * fetched (`bytesVersion` in `xlsx-edit-session.ts`).
+ * fetched (`bytesVersion` in `bytes-version.ts`).
  */
 function bytesVersionOf(bytes: Uint8Array) {
   return createHash("sha1").update(bytes).digest("hex").slice(0, 16);

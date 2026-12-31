@@ -1,89 +1,63 @@
-import { PDFIUM_WASM_URL } from "@/client/lib/document-viewers";
 import { keptByTab } from "@/client/lib/kept-by-tab";
-import { cn } from "@/client/lib/utils";
+import {
+  SCREEN_SCROLL_EVENT,
+  SCREEN_SCROLL_SHARE,
+} from "@/client/lib/screen-scroll";
+import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
-import { createPluginRegistration } from "@embedpdf/core";
-import { EmbedPDF, useDocumentState } from "@embedpdf/core/react";
+import { interactionPlugin } from "@embedpdf/react/interaction";
+import { linkPlugin } from "@embedpdf/react/link";
+import { outlinePlugin } from "@embedpdf/react/outline";
+import { RenderLayer, renderPlugin } from "@embedpdf/react/render";
 import {
-  type PdfDestinationObject,
-  type PdfDocumentObject,
-  type PdfEngine,
-  type PdfEngineError,
-  PdfErrorCode,
-  Rotation,
-} from "@embedpdf/models";
-import {
-  DocumentManagerPluginPackage,
-  useActiveDocument,
-  useDocumentManagerCapability,
-} from "@embedpdf/plugin-document-manager/react";
-import {
-  GlobalPointerProvider,
-  InteractionManagerPluginPackage,
-  PagePointerProvider,
-} from "@embedpdf/plugin-interaction-manager/react";
-import {
-  RenderLayer,
-  RenderPluginPackage,
-} from "@embedpdf/plugin-render/react";
-import {
-  type PageLayout,
-  Scroller,
-  ScrollPluginPackage,
-  useScroll,
-  useScrollCapability,
-} from "@embedpdf/plugin-scroll/react";
+  createCapabilityToken,
+  DocumentScope,
+  PluginError,
+  useDocuments,
+  useKernel,
+  Viewer,
+} from "@embedpdf/react/runtime";
 import {
   SearchLayer,
-  SearchPluginPackage,
+  searchPlugin,
   useSearch,
-} from "@embedpdf/plugin-search/react";
+  useSearchState,
+} from "@embedpdf/react/search";
 import {
-  CopyToClipboard,
+  SelectionClipboard,
   SelectionLayer,
-  SelectionPluginPackage,
-  useSelectionCapability,
-} from "@embedpdf/plugin-selection/react";
+  selectionPlugin,
+  useSelection,
+  useSelectionEvent,
+} from "@embedpdf/react/selection";
 import {
-  ThumbImg,
-  type ThumbMeta,
-  ThumbnailPluginPackage,
-  ThumbnailsPane,
-} from "@embedpdf/plugin-thumbnail/react";
+  Scrollbar,
+  Stage,
+  type StageCapability,
+  stagePlugin,
+  StageToken,
+  useStage as usePdfStage,
+  useStageState,
+} from "@embedpdf/react/stage";
 import {
-  TilingLayer,
-  TilingPluginPackage,
-} from "@embedpdf/plugin-tiling/react";
-import {
-  useViewportCapability,
-  Viewport,
-  ViewportPluginPackage,
-} from "@embedpdf/plugin-viewport/react";
-import {
-  useZoom,
-  useZoomCapability,
-  type ZoomLevel,
-  ZoomMode,
-  ZoomPluginPackage,
-} from "@embedpdf/plugin-zoom/react";
-import {
-  type RefObject,
+  type KeyboardEvent,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 
 import { FileLoading } from "../file-loading";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useAskSelection } from "./ask-selection-context";
+import { bytesVersion } from "./bytes-version";
 import { type KeptPlaces, useKeptPlace } from "./kept-place";
-import { PdfContents, usePdfContents } from "./pdf-contents";
-import { placeOnPage } from "./pdf-destination";
+import { PdfContents, usePdfHasContents } from "./pdf-contents";
+import { pdfEngine } from "./pdf-engine";
 import { PdfLinkLayer } from "./pdf-links";
-import { useCopyShortcut } from "./use-copy-shortcut";
+import { useHeldView } from "./use-held-view";
+import { useZoomGlide } from "./use-zoom-glide";
 import { PdfOpenError, ViewerPasswordContext } from "./viewer-error";
 import { ViewerBody, ViewerFallbackCard } from "./viewer-surface";
 import {
@@ -95,33 +69,17 @@ import {
   ViewerZoomControl,
 } from "./viewer-toolbar";
 
-const ignore = () => {
-  // Nothing to do; see the call sites.
-};
-
-// Applied to the two bitmap layers so neither takes a pointer nor offers itself
-// to the browser's drag machinery. `WebkitUserDrag` is the part Chromium
-// actually honors for an `<img>`; `pointerEvents` keeps hit-testing on the
-// wrapper that owns selection.
-const NON_INTERACTIVE_LAYER = {
-  pointerEvents: "none",
-  WebkitUserDrag: "none",
-} as const;
-
 const PAGE_GAP = 16;
 const THUMBNAIL_WIDTH = 104;
-const THUMBNAIL_GAP = 10;
-const THUMBNAIL_PADDING = 6;
-const THUMBNAIL_LABEL_HEIGHT = 18;
-// Debounced because `searchAllPages` walks the whole document, which is
-// noticeable on a large PDF and would otherwise run on every keystroke.
+const THUMBNAIL_GAP = 6;
+const THUMBNAIL_FRAME = { bottom: 20, left: 6, right: 6, top: 6 };
+// Debounced because a search walks the whole document, which is noticeable on
+// a large PDF and would otherwise restart on every keystroke.
 const SEARCH_DEBOUNCE_MS = 250;
 
-/**
- * The engine compiles pdfium and spawns its worker, so it is created once for
- * the renderer rather than per mounted viewer. Opening a second PDF reuses it.
- */
-let enginePromise: null | Promise<PdfEngine> = null;
+/** The thumbnails' own view of the document, beside the pages'. */
+const ThumbnailStageToken =
+  createCapabilityToken<StageCapability>("stage-thumbnails");
 
 /**
  * The passwords that opened a locked PDF, by its address, so going back to
@@ -129,163 +87,39 @@ let enginePromise: null | Promise<PdfEngine> = null;
  */
 const openedPasswords = new Map<string, string>();
 
-// Created once at module scope: the registrations are configuration, not state,
-// and rebuilding them per mount would reset the plugin tree on every render.
+// Created once at module scope: a viewer reads its plugins as it mounts.
 const PLUGINS = [
-  createPluginRegistration(DocumentManagerPluginPackage),
-  createPluginRegistration(ViewportPluginPackage, { viewportGap: PAGE_GAP }),
-  createPluginRegistration(ScrollPluginPackage, {
-    defaultBufferSize: 2,
-    defaultPageGap: PAGE_GAP,
-  }),
-  // Both off by default, which shows a filled form with its fields blank, and
-  // a page without the highlights, notes and signatures put on it.
-  createPluginRegistration(RenderPluginPackage, {
-    withAnnotations: true,
-    withForms: true,
-  }),
-  // Tiles keep memory bounded at high zoom: only the visible region of a page
-  // is rasterized, instead of one bitmap the size of the whole scaled page.
-  createPluginRegistration(TilingPluginPackage, {
-    extraRings: 0,
-    overlapPx: 2.5,
-    tileSize: 768,
-  }),
-  createPluginRegistration(InteractionManagerPluginPackage),
-  createPluginRegistration(SelectionPluginPackage, {
-    marquee: { enabled: false },
-  }),
-  createPluginRegistration(SearchPluginPackage, { showAllResults: true }),
-  createPluginRegistration(ThumbnailPluginPackage, {
-    autoScroll: true,
-    buffer: 3,
-    gap: THUMBNAIL_GAP,
-    imagePadding: THUMBNAIL_PADDING,
-    labelHeight: THUMBNAIL_LABEL_HEIGHT,
-    paddingY: 12,
-    scrollBehavior: "auto",
-    width: THUMBNAIL_WIDTH,
-  }),
-  createPluginRegistration(ZoomPluginPackage, {
-    defaultZoomLevel: ZoomMode.FitWidth,
+  stagePlugin({
+    gap: PAGE_GAP,
     maxZoom: ZOOM_LEVELS.at(-1),
     minZoom: ZOOM_LEVELS[0],
+    padding: PAGE_GAP,
+    responsive: [],
+    viewUnitsPerPoint: 1,
+    zoom: { mode: "fit-width" },
   }),
+  stagePlugin({
+    gap: { px: THUMBNAIL_GAP },
+    id: "stage-thumbnails",
+    interaction: false,
+    padding: 6,
+    pageFrame: THUMBNAIL_FRAME,
+    responsive: [],
+    token: ThumbnailStageToken,
+    zoom: { pageWidth: THUMBNAIL_WIDTH },
+    zoomGestures: false,
+  }),
+  renderPlugin(),
+  interactionPlugin(),
+  selectionPlugin(),
+  searchPlugin({ reveal: { align: { x: 0.5, y: 0.5 }, behavior: "instant" } }),
+  linkPlugin(),
+  outlinePlugin(),
 ];
 
-/**
- * The views PDF viewers left as they went, for the next viewer in the same
- * place to keep on screen until its own first page is drawn: a step from one
- * PDF to the next mounts the next viewer in the commit that takes the last
- * one down, which otherwise shows an empty pane and then white pages before
- * the next document is there. A view's page bitmaps are loaded images, which
- * keep their pixels taken out of the page and put back. Matched to the next
- * viewer by where it was on screen, since a step can also replace a small
- * preview of the same file elsewhere, and gone once the task that left it is
- * over without a viewer taking it.
- */
-const leftViews = new Set<{
-  /** Where its viewer was on screen. */
-  place: DOMRect;
-  root: HTMLElement;
-  /** Where each of its scrollers was, which a node taken out of the page forgets. */
-  scrolls: number[];
-}>();
-
-/** Marks the element the viewer scrolls its document in. */
-const FILE_SCROLLER_ATTRIBUTE = "data-file-scroller";
-
-/** How long a viewer keeps the last one's view if its own first page never draws. */
-const HOLD_LIMIT_MS = 1000;
-
-function scrollersIn(root: HTMLElement) {
-  return [
-    ...root.querySelectorAll<HTMLElement>(`[${FILE_SCROLLER_ATTRIBUTE}]`),
-  ];
-}
-
-function isSamePlace(a: DOMRect, b: DOMRect) {
-  return (
-    Math.abs(a.x - b.x) <= 1 &&
-    Math.abs(a.y - b.y) <= 1 &&
-    Math.abs(a.width - b.width) <= 1 &&
-    Math.abs(a.height - b.height) <= 1
-  );
-}
-
-/**
- * Keeps the view the last PDF viewer in this place left over this one's until
- * this one has a page to show, and leaves this one's (or the one it is still
- * keeping) for the next. `rootRef` is this viewer's own box, `holdRef` a layer
- * over it. Returns what lets the view go early, for a viewer with something
- * other than a page to show.
- */
-function useHeldView(
-  rootRef: RefObject<HTMLDivElement | null>,
-  holdRef: RefObject<HTMLDivElement | null>,
-) {
-  const releaseRef = useRef<() => void>(undefined);
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const hold = holdRef.current;
-    if (!root || !hold) {
-      return;
-    }
-    const place = root.getBoundingClientRect();
-    const taken = [...leftViews].find((left) => isSamePlace(left.place, place));
-    if (taken) {
-      leftViews.delete(taken);
-    }
-    let holding = false;
-    let limit: ReturnType<typeof setTimeout> | undefined;
-    const release = () => {
-      holding = false;
-      clearTimeout(limit);
-      hold.replaceChildren();
-      root.removeEventListener("load", onLoad, true);
-    };
-    // A page of this viewer's own, not one of the kept view's finishing.
-    const onLoad = (event: Event) => {
-      if (
-        event.target instanceof HTMLImageElement &&
-        !hold.contains(event.target)
-      ) {
-        event.target.decode().then(release, release);
-      }
-    };
-    if (taken) {
-      holding = true;
-      releaseRef.current = release;
-      hold.append(taken.root);
-      scrollersIn(taken.root).forEach((scroller, index) => {
-        scroller.scrollTop = taken.scrolls[index] ?? 0;
-      });
-      root.addEventListener("load", onLoad, true);
-      limit = setTimeout(release, HOLD_LIMIT_MS);
-    }
-    return () => {
-      // What is on screen goes on to the next viewer: the view still kept,
-      // when this one never drew its own.
-      const shown = holding ? taken?.root : root;
-      releaseRef.current = undefined;
-      root.removeEventListener("load", onLoad, true);
-      clearTimeout(limit);
-      if (!shown) {
-        return;
-      }
-      const left = {
-        place: root.getBoundingClientRect(),
-        root: shown,
-        scrolls: scrollersIn(shown).map((scroller) => scroller.scrollTop),
-      };
-      leftViews.add(left);
-      setTimeout(() => {
-        leftViews.delete(left);
-      });
-    };
-  }, [holdRef, rootRef]);
-  return () => releaseRef.current?.();
-}
+const PAGE_LOOK = {
+  shadow: "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+};
 
 export function PdfViewer({
   atPage,
@@ -303,11 +137,19 @@ export function PdfViewer({
     // The same box as the viewer's own content area, so a view left here
     // lays out the same in the next viewer's layer.
     <div className="relative flex min-h-0 flex-1 flex-col" ref={rootRef}>
-      <PdfEngineView
-        onLocked={releaseHeldView}
-        url={url}
-        {...(atPage === undefined ? {} : { atPage })}
-      />
+      <Viewer
+        engine={pdfEngine}
+        fallback={<FileLoading />}
+        page={PAGE_LOOK}
+        plugins={PLUGINS}
+        renderError={(error) => <Rethrow error={error} />}
+      >
+        <PdfDocument
+          onLocked={releaseHeldView}
+          url={url}
+          {...(atPage === undefined ? {} : { atPage })}
+        />
+      </Viewer>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 z-10 flex flex-col empty:hidden"
@@ -317,7 +159,22 @@ export function PdfViewer({
   );
 }
 
-function PdfEngineView({
+// Thrown rather than drawn so it reaches the surface's `CatchBoundary`, which
+// owns the "preview unavailable" card for every viewer.
+function Rethrow({ error }: { error: unknown }): never {
+  throw error;
+}
+
+/** Where each tab's visits left a PDF. */
+const pdfPlaces =
+  keptByTab<KeptPlaces<ReturnType<StageCapability["getViewpoint"]>>>();
+
+/**
+ * Opens the file at `url`, and again at each new address it comes at, having
+ * been written, renamed or moved. The document on screen stays until the next
+ * is ready, which goes on at its place and zoom.
+ */
+function PdfDocument({
   atPage,
   onLocked,
   url,
@@ -327,553 +184,280 @@ function PdfEngineView({
   onLocked: () => void;
   url: string;
 }) {
-  const [engine, setEngine] = useState<null | PdfEngine>(null);
-  const [engineError, setEngineError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadEngine().then(
-      (loaded) => {
-        if (!cancelled) {
-          setEngine(loaded);
-        }
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          setEngineError(
-            error instanceof Error ? error : new Error(String(error)),
-          );
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Thrown rather than rendered so it reaches the surface's `CatchBoundary`,
-  // which owns the "preview unavailable" card for every viewer.
-  if (engineError) {
-    throw engineError;
-  }
-
-  if (!engine) {
-    return <FileLoading />;
-  }
-
-  return (
-    <EmbedPDF engine={engine} plugins={PLUGINS}>
-      <PdfDocument
-        engine={engine}
-        onLocked={onLocked}
-        url={url}
-        {...(atPage === undefined ? {} : { atPage })}
-      />
-    </EmbedPDF>
-  );
-}
-
-function loadEngine() {
-  enginePromise ??= import("@embedpdf/engines/pdfium-worker-engine").then(
-    ({ createPdfiumEngine }) => createPdfiumEngine(PDFIUM_WASM_URL, {}),
-  );
-  // A failed start is not kept: caching the rejection would leave every later
-  // PDF showing the error card for the rest of the session, which defeats the
-  // surface's recovery-on-next-file behavior.
-  const pending = enginePromise;
-  pending.catch(() => {
-    if (enginePromise === pending) {
-      enginePromise = null;
-    }
-  });
-  return pending;
-}
-
-function PdfDocument({
-  atPage,
-  engine,
-  onLocked,
-  url,
-}: {
-  atPage?: number;
-  engine: PdfEngine;
-  onLocked: () => void;
-  url: string;
-}) {
-  const { provides: documentManager } = useDocumentManagerCapability();
-  const { activeDocument, activeDocumentId } = useActiveDocument();
-  const placeInFile = usePlaceInFile(activeDocumentId, url, atPage);
-  const leavePlace = useEffectEvent((documentId: string) => {
-    placeInFile.leave(documentId);
-  });
-  // Keyed by URL so opening a different file clears the previous failure
-  // without a synchronous reset inside the effect.
+  const documents = useDocuments();
+  const kernel = useKernel();
+  const [shownId, setShownId] = useState<null | string>(null);
   const [failure, setFailure] = useState<null | {
-    attempt: number;
-    error: PdfEngineError;
+    error: unknown;
     url: string;
   }>(null);
-  const loadFailure = failure?.url === url ? failure : null;
-  const isLocked = loadFailure?.error.reason.code === PdfErrorCode.Password;
-  // Counted, so the same password typed again is tried again.
-  const [typed, setTyped] = useState<null | {
-    attempt: number;
-    password: string;
+  const [locked, setLocked] = useState<null | {
+    id: string;
+    isChecking: boolean;
+    isWrong: boolean;
     url: string;
   }>(null);
-  const attempt = typed?.url === url ? typed.attempt : 0;
-  const password =
-    typed?.url === url ? typed.password : openedPasswords.get(url);
+  const { keep, kept } = useKeptPlace(pdfPlaces, url);
+  /** The page last gone to because it was asked for. */
+  const askedPage = useRef<number>(undefined);
+  const shownVersion = useRef<string>(undefined);
   // A file written, renamed or moved comes back at a new address, with the
   // password it had.
   const lastPassword = useRef<string>(undefined);
 
+  const show = (id: string) => {
+    const stage = kernel.capability(StageToken, id);
+    const lastStage =
+      shownId === null ? null : kernel.tryCapability(StageToken, shownId);
+    const left = lastStage?.getViewpoint() ?? kept;
+    // Both of these wait until the pages are laid out.
+    if (left) {
+      const { anchor, zoom } = left;
+      if (!lastStage) {
+        askedPage.current = atPage;
+      }
+      stage.goToPage(anchor.pageIndex, {
+        viewpoint: {
+          anchor: {
+            ...anchor,
+            pageIndex: Math.min(anchor.pageIndex, stage.getPageCount() - 1),
+          },
+          zoom,
+        },
+      });
+    } else if (atPage !== undefined) {
+      askedPage.current = atPage;
+      stage.goToPage(atPage - 1, { behavior: "instant" });
+    }
+    documents.setActive(id);
+    setLocked(null);
+    setShownId(id);
+    if (shownId !== null) {
+      void documents.close(shownId);
+    }
+  };
+  const onOpened = useEffectEvent(show);
+
   useEffect(() => {
-    if (!documentManager) {
+    const leaving = new AbortController();
+    const isLeft = () => leaving.signal.aborted;
+    let lockedId: string | undefined;
+    void (async () => {
+      try {
+        const response = await fetch(url, { signal: leaving.signal });
+        if (!response.ok) {
+          throw new Error(`The file could not be read (${response.status})`);
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const version = await bytesVersion(bytes);
+        if (isLeft() || version === shownVersion.current) {
+          return;
+        }
+        const password = openedPasswords.get(url) ?? lastPassword.current;
+        const { document } = await documents.open(
+          { bytes, kind: "bytes" },
+          {
+            activate: false,
+            signal: leaving.signal,
+            ...(password === undefined ? {} : { password }),
+          },
+        );
+        if (isLeft()) {
+          void documents.close(document.id);
+          return;
+        }
+        shownVersion.current = version;
+        if (document.status === "locked") {
+          lockedId = document.id;
+          setLocked({
+            id: document.id,
+            isChecking: false,
+            isWrong: false,
+            url,
+          });
+          return;
+        }
+        if (password !== undefined) {
+          openedPasswords.set(url, password);
+        }
+        onOpened(document.id);
+      } catch (error) {
+        if (!isLeft()) {
+          setFailure({ error, url });
+        }
+      }
+    })();
+    return () => {
+      leaving.abort();
+      if (
+        lockedId !== undefined &&
+        documents.get(lockedId)?.status === "locked"
+      ) {
+        void documents.close(lockedId);
+      }
+    };
+  }, [documents, url]);
+
+  // For this tab drawn afresh, once it has been behind others for a while.
+  const leave = useEffectEvent((id: string) => {
+    const stage = kernel.tryCapability(StageToken, id);
+    if (stage) {
+      keep(stage.getViewpoint());
+    }
+  });
+  useLayoutEffect(() => {
+    if (shownId === null) {
       return;
     }
-
-    const previousIds = documentManager
-      .getOpenDocuments()
-      .map((document) => document.id);
-    const handleError = (error: PdfEngineError) => {
-      if (!unmounted) {
-        setFailure({ attempt, error, url });
-      }
-    };
-    const tried = password ?? lastPassword.current;
-    let openedId: string | undefined;
-    let unmounted = false;
-
-    documentManager
-      .openDocumentUrl({
-        // "auto" streams the document with range requests, which the file
-        // channel answers. Blob URLs cannot be ranged.
-        mode: url.startsWith("blob:") ? "full-fetch" : "auto",
-        url,
-        ...(tried === undefined ? {} : { password: tried }),
-      })
-      .wait((response) => {
-        response.task.wait((opened) => {
-          openedId = opened.id;
-          if (tried !== undefined) {
-            openedPasswords.set(url, tried);
-            lastPassword.current = tried;
-          }
-          for (const id of previousIds) {
-            // Best effort: a document that fails to close is already
-            // unreachable, and surfacing it would replace a rendered PDF with
-            // an error card.
-            documentManager.closeDocument(id).wait(ignore, ignore);
-          }
-          if (unmounted) {
-            documentManager.closeDocument(opened.id).wait(ignore, ignore);
-          }
-        }, handleError);
-      }, handleError);
-
-    // The engine is shared across the renderer's lifetime, so a document left
-    // open after the panel closes holds its pdfium memory indefinitely.
     return () => {
-      unmounted = true;
-      if (openedId !== undefined) {
-        const closing = openedId;
-        leavePlace(closing);
-        // Once this commit's effects have run: a page drawn in it asks the
-        // document for its picture, which throws for one that is closed.
-        queueMicrotask(() => {
-          documentManager.closeDocument(closing).wait(ignore, ignore);
-        });
-      }
+      leave(shownId);
     };
-  }, [attempt, documentManager, password, url]);
+  }, [shownId]);
 
+  // Another page asked for while the document is open.
+  useEffect(() => {
+    if (
+      shownId === null ||
+      atPage === undefined ||
+      atPage === askedPage.current
+    ) {
+      return;
+    }
+    askedPage.current = atPage;
+    kernel
+      .capability(StageToken, shownId)
+      .goToPage(atPage - 1, { behavior: "instant" });
+  }, [atPage, kernel, shownId]);
+
+  const isLocked = locked?.url === url;
   useLayoutEffect(() => {
     if (isLocked) {
       onLocked();
     }
   }, [isLocked, onLocked]);
 
-  if (isLocked && activeDocument?.status !== "loaded") {
-    const { code, message } = loadFailure.error.reason;
+  if (failure?.url === url) {
+    throw openError(failure.error);
+  }
+  if (isLocked) {
     return (
       <ViewerPasswordContext
         value={{
-          isChecking: loadFailure.attempt !== attempt,
-          isWrong: loadFailure.attempt === attempt && attempt > 0,
-          onSubmit: (submitted) => {
-            setTyped({ attempt: attempt + 1, password: submitted, url });
+          isChecking: locked.isChecking,
+          isWrong: locked.isWrong,
+          onSubmit: (password) => {
+            setLocked({ ...locked, isChecking: true, isWrong: false });
+            documents.unlock(locked.id, { password }).then(
+              () => {
+                openedPasswords.set(url, password);
+                lastPassword.current = password;
+                show(locked.id);
+              },
+              () => {
+                setLocked({ ...locked, isChecking: false, isWrong: true });
+              },
+            );
           },
         }}
       >
-        <ViewerFallbackCard error={pdfOpenError(code, message)} />
+        <ViewerFallbackCard
+          error={
+            new PdfOpenError({
+              code: "locked",
+              details: undefined,
+              reason: "password",
+            })
+          }
+        />
       </ViewerPasswordContext>
     );
   }
-  if (loadFailure && !isLocked) {
-    const { code, message } = loadFailure.error.reason;
-    throw pdfOpenError(code, message);
-  }
-  // The document's own state can say it is locked a moment before the task
-  // that opened it does.
-  if (
-    activeDocument?.status === "error" &&
-    activeDocument.errorCode !== PdfErrorCode.Password
-  ) {
-    throw pdfOpenError(
-      activeDocument.errorCode,
-      activeDocument.errorDetails ?? activeDocument.error,
-    );
-  }
-
-  if (
-    !activeDocumentId ||
-    activeDocument?.status !== "loaded" ||
-    !activeDocument.document
-  ) {
+  if (shownId === null) {
     return <FileLoading />;
   }
-
   return (
-    <PdfDocumentView
-      document={activeDocument.document}
-      documentId={activeDocumentId}
-      engine={engine}
-    />
+    <DocumentScope id={shownId}>
+      <PdfDocumentView />
+    </DocumentScope>
   );
 }
 
-/**
- * Where a document stood as it closed: its zoom, and how far the top left of
- * the view was from the top left of `page`, in the page's own units. `atPage`
- * is the page last asked for by then.
- */
-interface PdfPlace {
-  atPage: number | undefined;
-  page: number;
-  x: number;
-  y: number;
-  zoomLevel: ZoomLevel;
+function openError(error: unknown) {
+  if (!(error instanceof PluginError)) {
+    return error;
+  }
+  return new PdfOpenError({
+    code: error.code,
+    details: error.details,
+    // The engine answers a file that is not a PDF as input it cannot take.
+    reason: error.code === "invalid-input" ? "format" : "other",
+  });
 }
 
-const pdfPlaces = keptByTab<KeptPlaces<PdfPlace>>();
-
-const PAGE_CORNER = { origin: { x: 0, y: 0 }, size: { height: 0, width: 0 } };
-
-/**
- * Scrolls to the page asked for once the document is laid out, and again
- * when another page is asked for while it is open. A document opened again,
- * its file written, renamed or moved or its tab drawn afresh, goes on at the
- * zoom and the place the last one was left at instead, unless another page
- * was asked for meanwhile.
- */
-function usePlaceInFile(
-  activeDocumentId: null | string,
-  url: string,
-  atPage: number | undefined,
-) {
-  const { provides: scroll } = useScrollCapability();
-  const { provides: viewport } = useViewportCapability();
-  const { provides: zoom } = useZoomCapability();
-  const [laidOutId, setLaidOutId] = useState<null | string>(null);
-  const { keep, kept } = useKeptPlace(pdfPlaces, url);
-  /** Where the last document stood, until this one is there. */
-  const left = useRef(kept);
-  /** The document that is where it was asked to be. */
-  const placedId = useRef<null | string>(null);
-  /** The document on its way to `place`, or to the page asked for: its viewport still reads as where it was. */
-  const going = useRef<null | { documentId: string; place: null | PdfPlace }>(
-    null,
-  );
-
-  useEffect(
-    () =>
-      scroll?.onLayoutReady(({ documentId }) => {
-        if (left.current && placedId.current !== documentId) {
-          zoom?.forDocument(documentId).requestZoom(left.current.zoomLevel);
-        }
-        setLaidOutId(documentId);
-      }),
-    [scroll, zoom],
-  );
-  // Once the pages are drawn at the zoom asked for above.
-  useEffect(() => {
-    if (!scroll || !viewport || !zoom || !laidOutId) {
-      return;
-    }
-    // The last document to be laid out has closed, and the next is on its way.
-    if (laidOutId !== activeDocumentId) {
-      return;
-    }
-    const pages = scroll.forDocument(laidOutId);
-    const place = left.current;
-    left.current = null;
-    placedId.current = laidOutId;
-    if (place && (atPage === undefined || atPage === place.atPage)) {
-      const scale = zoom.forDocument(laidOutId).getState().currentZoomLevel;
-      const corner = pages.getRectPositionForPage(
-        Math.min(place.page, pages.getTotalPages()) - 1,
-        PAGE_CORNER,
-        scale,
-        0,
-      );
-      if (corner) {
-        viewport.forDocument(laidOutId).scrollTo({
-          behavior: "instant",
-          x: corner.origin.x + place.x * scale,
-          y: corner.origin.y + place.y * scale,
-        });
-      }
-    } else if (atPage !== undefined) {
-      pages.scrollToPage({
-        behavior: "instant",
-        pageNumber: Math.min(atPage, pages.getTotalPages()),
-      });
-    } else {
-      going.current = null;
-      return;
-    }
-    going.current = { documentId: laidOutId, place };
-    // The library scrolls on the next frame, and hears of it on the one after.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        going.current = null;
-      });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [scroll, viewport, zoom, laidOutId, activeDocumentId, atPage]);
-
-  return {
-    /** Notes where a document stands as it is about to close. */
-    leave: (documentId: string) => {
-      if (!scroll || !viewport || !zoom || placedId.current !== documentId) {
-        return;
-      }
-      if (going.current?.documentId === documentId) {
-        left.current = going.current.place;
-        return;
-      }
-      const pages = scroll.forDocument(documentId);
-      const { currentZoomLevel: scale, zoomLevel } = zoom
-        .forDocument(documentId)
-        .getState();
-      const { scrollLeft, scrollTop } = viewport
-        .forDocument(documentId)
-        .getMetrics();
-      const page = pages.getMetrics().visiblePages[0] ?? 1;
-      const corner = pages.getRectPositionForPage(
-        page - 1,
-        PAGE_CORNER,
-        scale,
-        0,
-      );
-      left.current = corner && {
-        atPage,
-        page,
-        x: (scrollLeft - corner.origin.x) / scale,
-        y: (scrollTop - corner.origin.y) / scale,
-        zoomLevel,
-      };
-      if (left.current) {
-        keep(left.current);
-      }
-    },
-  };
-}
-
-function PdfDocumentView({
-  document,
-  documentId,
-  engine,
-}: {
-  document: PdfDocumentObject;
-  documentId: string;
-  engine: PdfEngine;
-}) {
+function PdfDocumentView() {
   const [railOpen, setRailOpen] = useState(false);
   const [railShows, setRailShows] = useState<"contents" | "thumbnails">(
     "thumbnails",
   );
-  const [railWasOpened, setRailWasOpened] = useState(false);
-  const contents = usePdfContents({
-    document,
-    engine,
-    isWanted: railWasOpened,
-  });
-  const [pageArea, setPageArea] = useState<HTMLDivElement | null>(null);
-  const { provides: scroll, state: scrollState } = useScroll(documentId);
-  const { provides: zoom, state: zoomState } = useZoom(documentId);
-  const { provides: search, state: searchState } = useSearch(documentId);
-  const { provides: selection } = useSelectionCapability();
   const [query, setQuery] = useState("");
-  const askSelection = useAskSelection();
+  const [pageArea, setPageArea] = useState<HTMLDivElement | null>(null);
+  const pageAreaRef = useRef<HTMLDivElement | null>(null);
+  const pageAreaRefs = (element: HTMLDivElement | null) => {
+    pageAreaRef.current = element;
+    setPageArea(element);
+  };
+  const hasContents = usePdfHasContents();
+  const stage = usePdfStage();
+  const { currentPageIndex, pageCount, zoomLevel, zoomMode } = useStageState();
+  const zoom = useZoomGlide(stage, zoomLevel);
+  const { activeHitIndex, hitCount } = useSearchState();
+  const search = useSearch();
+  useAskAboutSelection(pageArea);
 
-  // A finished selection offers itself to Instrument. The highlight is
-  // pdfium's, drawn over a bitmap, so the button stands where the drag was let
-  // go, held to the page under it so it scrolls with the page, and the page
-  // number comes from the selection.
+  // An emptied query clears the highlights. The first match of a new one
+  // comes into view; one searched again because the file was written leaves
+  // the reader where they are.
+  const revealedQuery = useRef("");
   useEffect(() => {
-    if (!selection || !askSelection || !pageArea) {
-      return;
-    }
-    const scope = selection.forDocument(documentId);
-    let point: { element: HTMLElement; x: number; y: number } = {
-      element: pageArea,
-      x: 0,
-      y: 0,
-    };
-    const onUp = (event: PointerEvent) => {
-      const element =
-        event.target instanceof HTMLElement ? event.target : pageArea;
-      const box = element.getBoundingClientRect();
-      point = {
-        element,
-        x: event.clientX - box.left,
-        y: event.clientY - box.top,
-      };
-    };
-    pageArea.addEventListener("pointerup", onUp, true);
-    const offBegin = scope.onBeginSelection(() => {
-      askSelection.present(null);
-    });
-    const offChange = scope.onSelectionChange((range) => {
-      if (!range) {
-        askSelection.present(null);
-      }
-    });
-    const offEnd = scope.onEndSelection(() => {
-      const pages = scope.getBoundingRects().map(({ page }) => page + 1);
-      if (pages.length === 0) {
-        return;
-      }
-      const first = Math.min(...pages);
-      const last = Math.max(...pages);
-      const at = point;
-      askSelection.present({
-        location: first === last ? `page ${first}` : `pages ${first}-${last}`,
-        quote: scope
-          .getSelectedText()
-          .toPromise()
-          .then((parts) => parts.join("\n")),
-        reference: {
-          contextElement: at.element,
-          getBoundingClientRect: () => {
-            const box = at.element.getBoundingClientRect();
-            return new DOMRect(box.left + at.x, box.top + at.y - 4, 0, 0);
-          },
-        },
-      });
-    });
-    return () => {
-      pageArea.removeEventListener("pointerup", onUp, true);
-      offBegin();
-      offChange();
-      offEnd();
-      askSelection.present(null);
-    };
-  }, [askSelection, documentId, pageArea, selection]);
-
-  // This is the only way a selection leaves the page. Right-click cannot help:
-  // the highlight belongs to pdfium, so `document.getSelection` is empty and
-  // Chromium's menu offers no Copy however much of the page is selected. The
-  // viewer keeps that native menu anyway, because replacing it with our own
-  // would swap Look Up and the rest for file actions that read as though they
-  // applied to the highlighted text.
-  useCopyShortcut({
-    container: pageArea,
-    onCopy: () => {
-      if (!selection) {
-        return false;
-      }
-      const scope = selection.forDocument(documentId);
-      // An empty selection copies an empty string, which would wipe the
-      // clipboard rather than leave it alone.
-      if (scope.getBoundingRects().length === 0) {
-        return false;
-      }
-      scope.copyToClipboard();
-      return true;
-    },
-  });
-
-  // The search session has to be open before results can be requested, and it
-  // is torn down with the document so a reopened file starts clean.
-  useEffect(() => {
-    search?.startSearch();
-    return () => {
-      search?.stopSearch();
-    };
-  }, [search]);
-
-  // Debounced because `searchAllPages` walks every page, which is noticeable
-  // on a large document and would otherwise run on each keystroke. Restarting
-  // the session on an emptied query is what clears the existing highlights.
-  useEffect(() => {
-    if (!search) {
-      return;
-    }
     if (query === "") {
-      search.stopSearch();
-      search.startSearch();
+      revealedQuery.current = "";
+      search.clear();
       return;
     }
     const timer = setTimeout(() => {
-      search.searchAllPages(query);
+      void search
+        .search({ text: query })
+        .then(({ hitCount: found, status }) => {
+          if (status !== "complete" || revealedQuery.current === query) {
+            return;
+          }
+          revealedQuery.current = query;
+          if (found > 0) {
+            search.revealActiveHit();
+          }
+        });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
     };
   }, [query, search]);
 
-  // The search plugin only marks which match is current; nothing in embedpdf
-  // scrolls to it. Centering on the match's first rect brings its page into
-  // view on the first hit of a search and on each next or previous match.
   useEffect(() => {
-    if (!search || !scroll) {
+    if (!pageArea) {
       return;
     }
-    return search.onActiveResultChange((index) => {
-      const result = search.getState().results[index];
-      const rect = result?.rects[0];
-      if (!result || !rect) {
-        return;
+    const onScreenScroll = (event: Event) => {
+      if (event instanceof CustomEvent) {
+        stage.scrollBy({
+          top: event.detail * pageArea.clientHeight * SCREEN_SCROLL_SHARE,
+        });
       }
-      scroll.scrollToPage({
-        alignX: 50,
-        alignY: 50,
-        behavior: "instant",
-        pageCoordinates: {
-          x: rect.origin.x + rect.size.width / 2,
-          y: rect.origin.y + rect.size.height / 2,
-        },
-        pageNumber: result.pageIndex + 1,
-      });
-    });
-  }, [scroll, search]);
-
-  // The plugin scrolls to hold the middle of the view on the next frame,
-  // whether or not React has resized the pages by then, and a frame with only
-  // one of the two shows another part of the document.
-  const zoomTo = (level: number | ZoomMode) => {
-    flushSync(() => {
-      zoom?.requestZoom(level);
-    });
-  };
-
-  const goTo = (destination: PdfDestinationObject) => {
-    const page = document.pages[destination.pageIndex];
-    if (!page) {
-      return;
-    }
-    const place = placeOnPage(destination, page);
-    scroll?.scrollToPage({
-      behavior: "instant",
-      pageNumber: destination.pageIndex + 1,
-      ...(place ? { pageCoordinates: place } : {}),
-    });
-  };
+    };
+    pageArea.addEventListener(SCREEN_SCROLL_EVENT, onScreenScroll);
+    return () => {
+      pageArea.removeEventListener(SCREEN_SCROLL_EVENT, onScreenScroll);
+    };
+  }, [pageArea, stage]);
 
   return (
     <>
@@ -881,40 +465,32 @@ function PdfDocumentView({
         <ViewerRailToggle
           onToggle={() => {
             setRailOpen((open) => !open);
-            setRailWasOpened(true);
           }}
           open={railOpen}
           shows={railShows}
         />
         <ViewerPageControl
-          count={scrollState.totalPages}
+          count={pageCount}
           onPageChange={(page) => {
-            scroll?.scrollToPage({ pageNumber: page });
+            stage.goToPage(page - 1);
           }}
-          page={scrollState.currentPage}
+          page={currentPageIndex + 1}
         />
         <ViewerToolbarSpacer />
         <ViewerZoomControl
-          // `zoomLevel` is the level that was asked for and `currentZoomLevel`
-          // the factor it resolved to, so fit-width is only visible in the
-          // former. Without it the menu ticks whichever fixed percentage the
-          // fitted factor happens to coincide with, and never fit-width, even
-          // though fit is the mode PDFs open in.
-          isFit={zoomState.zoomLevel === ZoomMode.FitWidth}
-          onFit={() => {
-            zoomTo(ZoomMode.FitWidth);
-          }}
-          onZoomChange={zoomTo}
-          zoom={zoomState.currentZoomLevel}
+          isFit={zoomMode === "fit-width"}
+          onFit={zoom.fit}
+          onZoomChange={zoom.to}
+          zoom={zoom.level}
         />
         <ViewerFindControl
-          activeMatch={searchState.activeResultIndex}
-          matchCount={searchState.total}
+          activeMatch={activeHitIndex}
+          matchCount={hitCount}
           onNextMatch={() => {
-            search?.nextResult();
+            search.nextHit();
           }}
           onPreviousMatch={() => {
-            search?.previousResult();
+            search.previousHit();
           }}
           onQueryChange={setQuery}
           query={query}
@@ -922,9 +498,9 @@ function PdfDocumentView({
       </ViewerToolbar>
 
       <ViewerBody
-        isRailWide={contents.length > 0}
+        isRailWide={hasContents}
         rail={
-          contents.length > 0 ? (
+          hasContents ? (
             <Tabs
               className="h-full gap-0"
               onValueChange={(value) => {
@@ -944,218 +520,253 @@ function PdfDocumentView({
               </div>
               <div className="min-h-0 flex-1">
                 {railShows === "contents" ? (
-                  <PdfContents
-                    currentPage={scrollState.currentPage}
-                    entries={contents}
-                    onGoTo={goTo}
-                  />
+                  <PdfContents />
                 ) : (
-                  <PdfThumbnailRail documentId={documentId} />
+                  <PdfThumbnailRail />
                 )}
               </div>
             </Tabs>
           ) : (
-            <PdfThumbnailRail documentId={documentId} />
+            <PdfThumbnailRail />
           )
         }
         railOpen={railOpen}
       >
-        {/* Performs the clipboard write the selection plugin asks for. */}
-        <CopyToClipboard />
-        {/* Focusable so the copy shortcut can tell which mounted viewer the
-            keystroke belongs to, and focused explicitly rather than by the
-            browser's own click-to-focus, which the page's pointer handlers
-            suppress.
-
-            The right button is stopped before it descends: the selection
-            plugin clears on any pointer press whatever the button, so
-            right-clicking a highlight to reach for Copy was wiping the very
-            thing being copied.
-
-            Nothing here is selectable text -- a page is a bitmap and its
-            selection belongs to pdfium -- so a drag would otherwise start a
-            second, native selection over the layer elements underneath. It
-            captures no text, but the browser still paints a selection box over
-            whichever page bitmap it spans, which reads as a grey rectangle
-            sitting over part of the page, and grey rather than blue whenever
-            the window is not front-most. */}
+        {/* Copies the selected text while the focus is in this viewer. The
+            highlight is the engine's, over a picture of the page, so the
+            browser has nothing selected of its own. */}
+        <SelectionClipboard target={pageAreaRef} />
+        {/* Takes the focus so the keys that scroll and copy are this viewer's.
+            The right button is stopped before it descends: any press clears
+            the selection, so right-clicking a highlight to reach for Copy
+            would wipe the very thing being copied. Nothing here is text the
+            browser can select, so a drag would otherwise paint its own
+            selection over the pages' layers. */}
         <div
           className="absolute inset-0 outline-none select-none"
+          data-screen-scroll
+          onKeyDown={(event) => {
+            const scroll = keyScroll(event, event.currentTarget.clientHeight);
+            if (scroll) {
+              event.preventDefault();
+              stage.scrollBy(scroll);
+            }
+          }}
           onPointerDownCapture={(event) => {
-            // The viewport is what scrolls, so it takes the focus: Space,
-            // Shift+Space, the page keys and the arrows scroll the focused
-            // element and its ancestors, never what sits inside it.
-            (
-              event.currentTarget.querySelector<HTMLElement>(
-                `[${FILE_SCROLLER_ATTRIBUTE}]`,
-              ) ?? event.currentTarget
-            ).focus({ preventScroll: true });
+            event.currentTarget.focus({ preventScroll: true });
             if (event.button === 2) {
               event.stopPropagation();
             }
           }}
-          ref={setPageArea}
+          ref={pageAreaRefs}
           tabIndex={-1}
         >
-          <GlobalPointerProvider documentId={documentId}>
-            <Viewport
-              className="absolute inset-0 bg-muted/40 outline-none"
-              data-file-scroller
-              documentId={documentId}
-              tabIndex={-1}
-            >
-              <Scroller
-                documentId={documentId}
-                renderPage={(page) => (
-                  <PdfPage
-                    document={document}
-                    documentId={documentId}
-                    engine={engine}
-                    onGoTo={goTo}
-                    page={page}
-                  />
-                )}
-              />
-            </Viewport>
-          </GlobalPointerProvider>
+          <Stage
+            className="size-full bg-muted/40 outline-none"
+            overlay={
+              <>
+                <PdfScrollbar axis="y" />
+                <PdfScrollbar axis="x" />
+              </>
+            }
+          >
+            {(page) => (
+              <div
+                className="absolute inset-0"
+                data-pdf-page={page.pageIndex + 1}
+              >
+                <RenderLayer />
+                <SearchLayer />
+                <SelectionLayer />
+                <PdfLinkLayer />
+              </div>
+            )}
+          </Stage>
         </div>
       </ViewerBody>
     </>
   );
 }
 
-function pdfOpenError(code: PdfErrorCode | undefined, details: unknown) {
-  return new PdfOpenError({
-    code,
-    details,
-    reason:
-      code === PdfErrorCode.Password
-        ? "password"
-        : code === PdfErrorCode.WrongFormat
-          ? "format"
-          : "other",
-  });
-}
-
-function PdfPage({
-  document,
-  documentId,
-  engine,
-  onGoTo,
-  page,
-}: {
-  document: PdfDocumentObject;
-  documentId: string;
-  engine: PdfEngine;
-  onGoTo: (destination: PdfDestinationObject) => void;
-  page: PageLayout;
-}) {
-  const documentScale = useDocumentState(documentId)?.scale ?? 1;
-  const rotation = document.pages[page.pageIndex]?.rotation ?? Rotation.Degree0;
+function PdfScrollbar({ axis }: { axis: "x" | "y" }) {
   return (
-    <div
-      className="relative bg-white shadow-sm"
-      style={{ height: page.rotatedHeight, width: page.rotatedWidth }}
-    >
-      <PagePointerProvider
-        documentId={documentId}
-        pageIndex={page.pageIndex}
-        scale={documentScale}
-        style={{
-          height: page.height,
-          position: "absolute",
-          transform: pageTurn(rotation, page),
-          transformOrigin: "0 0",
-          width: page.width,
-        }}
-      >
-        {/* A full-page bitmap paints first, then tiles refine the visible
-            region; both are needed or high zoom shows blank until tiles land.
-
-            Both render an `<img>`, which the browser makes draggable. Left
-            alone, a drag starting anywhere but exactly on a glyph tears the
-            page bitmap out as a drag image rather than selecting text, so
-            selection looks broken to anyone who misses on the first attempt.
-            Neither layer needs to see a pointer: selection is driven by the
-            pointer provider wrapping them. */}
-        <RenderLayer
-          documentId={documentId}
-          pageIndex={page.pageIndex}
-          style={NON_INTERACTIVE_LAYER}
-        />
-        <TilingLayer
-          documentId={documentId}
-          pageIndex={page.pageIndex}
-          style={NON_INTERACTIVE_LAYER}
-        />
-        <SearchLayer documentId={documentId} pageIndex={page.pageIndex} />
-        <SelectionLayer documentId={documentId} pageIndex={page.pageIndex} />
-        <PdfLinkLayer
-          document={document}
-          engine={engine}
-          onGoTo={onGoTo}
-          pageIndex={page.pageIndex}
-          scale={documentScale}
-        />
-      </PagePointerProvider>
-    </div>
+    <Scrollbar
+      axis={axis}
+      thumbStyle={{
+        background: "color-mix(in oklab, var(--foreground) 35%, transparent)",
+      }}
+    />
   );
 }
 
 /**
- * Turns a page the way its PDF says it is read, as a scan or a wide table
- * often is. Its layers are all laid out unturned, inside this.
+ * Offers a finished selection to Instrument. The highlight is the engine's,
+ * drawn over a picture, so the button stands where the drag was let go, held
+ * to the page under it so it scrolls with the page.
  */
-function pageTurn(
-  rotation: Rotation,
-  { height, width }: { height: number; width: number },
-) {
-  switch (rotation) {
-    case Rotation.Degree90: {
-      return `translate(${height}px, 0) rotate(90deg)`;
+function useAskAboutSelection(pageArea: HTMLDivElement | null) {
+  const askSelection = useAskSelection();
+  const documents = useDocuments();
+  const selection = useSelection();
+  const released = useRef<null | {
+    element: HTMLElement;
+    x: number;
+    y: number;
+  }>(null);
+
+  useEffect(() => {
+    if (!askSelection || !pageArea) {
+      return;
     }
-    case Rotation.Degree180: {
-      return `translate(${width}px, ${height}px) rotate(180deg)`;
+    const onUp = (event: PointerEvent) => {
+      const element =
+        event.target instanceof HTMLElement ? event.target : pageArea;
+      const box = element.getBoundingClientRect();
+      released.current = {
+        element,
+        x: event.clientX - box.left,
+        y: event.clientY - box.top,
+      };
+    };
+    pageArea.addEventListener("pointerup", onUp, true);
+    return () => {
+      pageArea.removeEventListener("pointerup", onUp, true);
+      askSelection.present(null);
+    };
+  }, [askSelection, pageArea]);
+
+  useSelectionEvent(
+    (events) => events.onChanged,
+    () => {
+      askSelection?.present(null);
+    },
+  );
+  useSelectionEvent(
+    (events) => events.onCommitted,
+    () => {
+      const at = released.current;
+      const pages = selection
+        .listSelectedPages()
+        .map((page) => documents.getPageIndex(page) + 1);
+      if (!askSelection || !at || pages.length === 0) {
+        return;
+      }
+      const first = Math.min(...pages);
+      const last = Math.max(...pages);
+      askSelection.present({
+        location: first === last ? `page ${first}` : `pages ${first}-${last}`,
+        quote: selection.readText(),
+        reference: {
+          contextElement: at.element,
+          getBoundingClientRect: () => {
+            const box = at.element.getBoundingClientRect();
+            return new DOMRect(box.left + at.x, box.top + at.y - 4, 0, 0);
+          },
+        },
+      });
+    },
+  );
+}
+
+const LINE_SCROLL = 40;
+/** Further than any document goes, which stops at its end. */
+const TO_THE_END = 1e9;
+
+/**
+ * How far a key scrolls the pages, as it would a scroller of the browser's.
+ * A key pressed in a field stays with the field.
+ */
+function keyScroll(
+  event: KeyboardEvent<HTMLElement>,
+  height: number,
+): null | { behavior?: "smooth"; left?: number; top?: number } {
+  const { target } = event;
+  if (
+    event.altKey ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select")))
+  ) {
+    return null;
+  }
+  if (commandKeyHeld(event)) {
+    return event.key === "ArrowUp"
+      ? { top: -TO_THE_END }
+      : event.key === "ArrowDown"
+        ? { top: TO_THE_END }
+        : null;
+  }
+  const screen = height * SCREEN_SCROLL_SHARE;
+  switch (event.key) {
+    case " ": {
+      return { behavior: "smooth", top: event.shiftKey ? -screen : screen };
     }
-    case Rotation.Degree270: {
-      return `translate(0, ${width}px) rotate(270deg)`;
+    case "ArrowDown": {
+      return { top: LINE_SCROLL };
+    }
+    case "ArrowLeft": {
+      return { left: -LINE_SCROLL };
+    }
+    case "ArrowRight": {
+      return { left: LINE_SCROLL };
+    }
+    case "ArrowUp": {
+      return { top: -LINE_SCROLL };
+    }
+    case "End": {
+      return { top: TO_THE_END };
+    }
+    case "Home": {
+      return { top: -TO_THE_END };
+    }
+    case "PageDown": {
+      return { behavior: "smooth", top: screen };
+    }
+    case "PageUp": {
+      return { behavior: "smooth", top: -screen };
     }
     default: {
-      return undefined;
+      return null;
     }
   }
 }
 
-function PdfThumbnailRail({ documentId }: { documentId: string }) {
-  const { provides: scroll, state } = useScroll(documentId);
+function PdfThumbnailRail() {
+  const pages = usePdfStage();
+  const thumbnails = usePdfStage(ThumbnailStageToken);
+  const currentPageIndex = useStageState((state) => state.currentPageIndex);
+
+  // Only as far as it takes to show the page the reader is on.
+  useEffect(() => {
+    thumbnails.reveal(currentPageIndex, { behavior: "instant" });
+  }, [currentPageIndex, thumbnails]);
 
   return (
-    <ThumbnailsPane className="h-full" documentId={documentId}>
-      {(meta: ThumbMeta) => (
+    <Stage
+      // Each thumbnail stacks by itself, so its ground goes behind its page
+      // and not behind the rail.
+      className="h-full *:isolate"
+      pageChrome={({ pageIndex }) => (
         <button
-          className={cn(
-            "absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-md p-1",
-            state.currentPage === meta.pageIndex + 1
-              ? "bg-accent"
-              : "hover:bg-muted",
-          )}
-          key={meta.pageIndex}
+          className="group absolute inset-0 text-[10px] text-muted-foreground tabular-nums"
           onClick={() => {
-            scroll?.scrollToPage({ pageNumber: meta.pageIndex + 1 });
+            pages.goToPage(pageIndex);
           }}
-          style={{ height: meta.wrapperHeight, top: meta.top }}
           type="button"
         >
-          <ThumbImg
-            className="rounded-xs bg-white shadow-sm"
-            documentId={documentId}
-            meta={meta}
+          <span
+            className={cn(
+              "absolute inset-0 -z-10 rounded-md",
+              pageIndex === currentPageIndex
+                ? "bg-accent"
+                : "group-hover:bg-muted",
+            )}
           />
-          <span className="text-[10px] text-muted-foreground tabular-nums">
-            {meta.pageIndex + 1}
-          </span>
+          <span className="absolute inset-x-0 bottom-0.5">{pageIndex + 1}</span>
         </button>
       )}
-    </ThumbnailsPane>
+      token={ThumbnailStageToken}
+    >
+      {() => <RenderLayer thumbnail />}
+    </Stage>
   );
 }

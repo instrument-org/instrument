@@ -76,6 +76,8 @@ export interface DraftSend {
     device: string;
     model?: { id: string; name: string; provider: string };
   };
+  /** What the draft keeps as its words, where `prompt` was filled in for files sent with none. */
+  words?: string;
 }
 
 /**
@@ -447,7 +449,8 @@ export function useDrafts({
       // finish the send later. The words go with the claim, and the composer
       // sending them dropped what it had waiting to be written.
       const claimedAt = Date.now();
-      await claimDraft({ at: claimedAt, chatId, id, words: send.prompt }).catch(
+      const words = send.words ?? send.prompt;
+      await claimDraft({ at: claimedAt, chatId, id, words }).catch(
         () => undefined,
       );
       // Claimed elsewhere first (another computer, a phone's ask sent here):
@@ -525,7 +528,7 @@ export function useDrafts({
           }),
         };
         await sendAcrossRuns({
-          claimAgain: () => claimDraftAgain({ chatId, id, words: send.prompt }),
+          claimAgain: () => claimDraftAgain({ chatId, id, words }),
           isStored: () => hasMessage(chatId, sessionId),
           send: () => createMessage.mutateAsync(opening),
         });

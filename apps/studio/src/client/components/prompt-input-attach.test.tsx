@@ -2,7 +2,7 @@ import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -28,7 +28,7 @@ const LENT = "/Users/sam/Library/Messages/Attachments/ab/photo.png";
 const OWN = "/Users/sam/Downloads/photo.png";
 
 /** A chat's box, with what it has. */
-function openBox() {
+function openBox(onSubmit: (value: object) => void = () => undefined) {
   const ref = createRef<PromptInputRef>();
   let items: AttachedItem[] = [];
   const { container } = renderWithProviders(
@@ -46,7 +46,7 @@ function openBox() {
         items = current;
       }}
       onModelChange={() => undefined}
-      onSubmit={() => undefined}
+      onSubmit={onSubmit}
       ref={ref}
     />,
   );
@@ -90,6 +90,33 @@ it("a picture of the person's own stays where it lies", async () => {
   const item = await given(file, OWN);
   expect(item).toMatchObject({ path: OWN });
   expect(item).not.toHaveProperty("source");
+});
+
+it("a file sent with no words asks for a review of it, in words its draft does not keep", () => {
+  const onSubmit = vi.fn();
+  const { box } = openBox(onSubmit);
+  act(() => {
+    box.current?.swapIn({
+      items: [
+        {
+          id: "i1",
+          mimeType: "image/png",
+          name: "photo.png",
+          path: OWN,
+          size: 2,
+          type: "file",
+        },
+      ],
+      prompt: "",
+    });
+  });
+  fireEvent.click(screen.getByRole("button", { name: /^send/i }));
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      prompt: "Review the 1 added file to help with this request.",
+      words: "",
+    }),
+  );
 });
 
 it("a file being copied shows once in a box put back with it, which its draft says is being copied too", () => {

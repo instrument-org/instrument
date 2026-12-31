@@ -2161,6 +2161,7 @@ export function ChatConversation({
           modelURI,
           prompt,
           whenDone: sendsWhenDone,
+          words,
         } = sending;
         const copied = staging.filesOf(files);
         // The composer empties on submit rather than on the reply, so a send the
@@ -2173,7 +2174,7 @@ export function ChatConversation({
         // while it is in flight starts a reply of its own.
         const outgoing =
           draftKey.scope === "chat"
-            ? beginReplySend({ chatId: draftKey.chatId, words: prompt })
+            ? beginReplySend({ chatId: draftKey.chatId, words })
             : undefined;
         const failed = () => {
           if (outgoing && draftKey.scope === "chat") {

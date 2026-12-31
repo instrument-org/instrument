@@ -175,19 +175,29 @@ export const claimDraftAtom = atom(
 /**
  * The claim of a send that goes on after the workspace's host ended under
  * it: main gives back what was claimed before then once the next run is up
- * (`draftsReader`), so the claim is made anew, stamped now.
+ * (`draftsReader`), so the claim is made anew, stamped now, with the words the
+ * draft has: `words` is what the message says, which files sent with no words
+ * have and their draft does not.
  */
 export const claimDraftAgainAtom = atom(
   null,
   (
-    _get,
+    get,
     set,
     { chatId, id, words }: { chatId: ChatId; id: string; words: string },
-  ): Promise<void> =>
-    set(applyDraftOpsAtom, [
+  ): Promise<void> => {
+    const draft = get(draftsAtom).find((each) => each.id === id);
+    return set(applyDraftOpsAtom, [
       { id, type: "release" },
-      { at: Date.now(), chatId, id, type: "claim", words },
-    ]),
+      {
+        at: Date.now(),
+        chatId,
+        id,
+        type: "claim",
+        words: draft?.words ?? words,
+      },
+    ]);
+  },
 );
 
 /**

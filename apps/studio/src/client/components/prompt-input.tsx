@@ -386,6 +386,8 @@ interface PromptInputProps {
     modelChoice: ModelChoice | undefined;
     modelURI: AIGatewayModelURI.Type;
     prompt: string;
+    /** The box's own words, which its draft keeps: empty where `prompt` was filled in for files sent with none. */
+    words: string;
   }) => void;
   /** Return can open an address or a path the box holds, as a new tab's box does. */
   opensAddresses?: boolean;
@@ -1289,12 +1291,12 @@ export const PromptInput = ({
     const trimmedPrompt = value.trim();
     const hasAttachments =
       attachedFiles.length > 0 || attachedFolders.length > 0;
-    const prompt =
-      !trimmedPrompt && hasAttachments
-        ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
-        : hasNothing && wordsWhenEmpty
-          ? wordsWhenEmpty
-          : trimmedPrompt;
+    const isFilesAlone = !trimmedPrompt && hasAttachments;
+    const prompt = isFilesAlone
+      ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
+      : hasNothing && wordsWhenEmpty
+        ? wordsWhenEmpty
+        : trimmedPrompt;
 
     onSubmit({
       files:
@@ -1319,6 +1321,7 @@ export const PromptInput = ({
       modelChoice: readModelChoice.kept,
       modelURI,
       prompt,
+      words: isFilesAlone ? "" : prompt,
     });
     // What the model cannot do has been said, and goes with the send.
     if (readModelChoice.notice) {

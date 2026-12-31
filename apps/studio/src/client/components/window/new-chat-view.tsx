@@ -1336,7 +1336,7 @@ export function NewChatView({
             const send = { ...sending, files: staging.filesOf(sending.files) };
             cancelWords(newChatWordsKey(tabId));
             noteNewTabLeft(send.prompt, columnRef.current);
-            const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
+            const id = draft?.id ?? makeDraft({ tabId, words: send.words });
             sentHere.current = id;
             // The screen stays as it was sent, the words and the project
             // with it, until the tab moves to the chat, which has them in

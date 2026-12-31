@@ -674,6 +674,33 @@ describe("a box following its draft's folder", () => {
     });
   });
 
+  it("shows a file elsewhere that another box on the draft was given, until that box lets it go", () => {
+    const { hook, mergeItems } = follow();
+    const quote = { ...file("quote.pdf"), path: "/Users/sam/quote.pdf" };
+    const draft = {
+      ...withFolder(["a.png"]),
+      attached: [file("a.png")],
+      folder: "/ws/Drafts/d",
+    };
+    hook.rerender({ draft: { ...draft, attached: [file("a.png"), quote] } });
+    expect(mergeItems.mock.lastCall?.[0]).toMatchObject({
+      added: [{ path: quote.path }],
+      gone: [],
+    });
+
+    hook.rerender({ draft });
+    expect(mergeItems.mock.lastCall?.[0]).toMatchObject({
+      added: [],
+      gone: [quote.path],
+    });
+
+    // A reply another side of the split made as the file was dropped on it.
+    hook.rerender({ draft: { ...draft, attached: [quote], id: "d2" } });
+    expect(mergeItems.mock.lastCall?.[0].added).toMatchObject([
+      { path: quote.path },
+    ]);
+  });
+
   it("empties as its draft goes, sent from another window, and has it all again should the draft come back", () => {
     const quote = { ...file("quote.png"), path: "/Users/sam/quote.png" };
     const held = [fromDisk("f", quote.path), pasted("i1", "a.png")];

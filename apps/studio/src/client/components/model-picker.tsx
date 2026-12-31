@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import {
+  accountNameOf,
   chosenModelOn,
   isFoldedAway,
   isOurOwnModel,
@@ -158,7 +159,6 @@ const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
 type ModelList = RPCOutput["workspace"]["models"]["list"];
 
 export function ModelPicker({
-  accountLabel,
   align = "start",
   choice,
   className = "",
@@ -187,8 +187,6 @@ export function ModelPicker({
   signedOut,
   usageThere,
 }: {
-  /** What the chosen model's account is called, said after its name in the button. */
-  accountLabel?: string;
   /** Which edge of the trigger the panel lines up with: the end for a trigger at the right of its row. */
   align?: "end" | "start";
   /** What was chosen for the model: how hard it thinks, and Fast. */
@@ -308,6 +306,13 @@ export function ModelPicker({
   const rail = railEntries({ connections, errors, models, notice, signedOut });
   const isEmpty =
     !isOtherComputer && !isLoading && !isError && rail.length === 0;
+  const account = useChosenAccount(
+    isOtherComputer
+      ? undefined
+      : rail.find(
+          (entry) => entry.id === connectionOf(selectedModel, modelURI),
+        ),
+  );
   const isListing =
     isLoading || (!models?.length && rail.some((entry) => entry.isLoading));
   const placeholderText = isListing
@@ -320,47 +325,75 @@ export function ModelPicker({
 
   // The words of the button, in the composer's small type or a select's.
   const text = look === "select" ? undefined : "text-xs leading-4 font-medium";
+  const withTooltip = (named: React.ReactElement) => (
+    <Tooltip>
+      <TooltipTrigger asChild>{named}</TooltipTrigger>
+      <TooltipContent>
+        <p className="flex items-center gap-2">
+          {isProblem ? (
+            notice.text
+          ) : account ? (
+            <AccountAndAddress account={account} />
+          ) : (
+            selectedModel?.providerName
+          )}
+          {hasShortcut && (
+            <ShortcutKeys
+              accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
+              aria-hidden
+            />
+          )}
+        </p>
+        {isProblem && account && (
+          <p>
+            <AccountAndAddress account={account} />
+          </p>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+  const mark = (
+    <span className="flex shrink-0">
+      {selectedModel && !isProblem ? (
+        <AIProviderIcon
+          className="size-4"
+          type={selectedModel.params.provider}
+        />
+      ) : (
+        <WarningIcon className="size-4" />
+      )}
+    </span>
+  );
+  const named = selectedName && (
+    <span className={cn("flex min-w-0 items-center gap-2", text)}>
+      {account ? mark : withTooltip(mark)}
+      {/* `data-fold` marks what a narrow composer drops (`ComposerActions`). */}
+      <span className="min-w-0 flex-1 truncate" data-fold="model-name">
+        {maker && (
+          // The space kept, so it is as wide dropped as shown.
+          <span className="whitespace-pre" data-fold="model-maker">
+            {maker}
+          </span>
+        )}
+        {selectedName.slice(maker.length)}
+        {account && (
+          <span
+            className="whitespace-pre opacity-75"
+            data-fold="model-account"
+          >{` · ${account.label}`}</span>
+        )}
+      </span>
+    </span>
+  );
   const trigger = (
     <>
-      {selectedName ? (
-        <span className={cn("flex min-w-0 items-center gap-2", text)}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="flex shrink-0">
-                {selectedModel && !isProblem ? (
-                  <AIProviderIcon
-                    className="size-4"
-                    type={selectedModel.params.provider}
-                  />
-                ) : (
-                  <WarningIcon className="size-4" />
-                )}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p className="flex items-center gap-2">
-                {isProblem ? notice.text : selectedModel?.providerName}
-                {hasShortcut && (
-                  <ShortcutKeys
-                    accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
-                    aria-hidden
-                  />
-                )}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-          {/* `data-fold` marks what a narrow composer drops (`ComposerActions`). */}
-          <span className="min-w-0 flex-1 truncate" data-fold="model-name">
-            {maker && (
-              // The space kept, so it is as wide dropped as shown.
-              <span className="whitespace-pre" data-fold="model-maker">
-                {maker}
-              </span>
-            )}
-            {selectedName.slice(maker.length)}
-            {accountLabel && ` · ${accountLabel}`}
-          </span>
-        </span>
+      {named ? (
+        // The whole of it with an account, which a narrow composer drops.
+        account ? (
+          withTooltip(named)
+        ) : (
+          named
+        )
       ) : isEmpty ? (
         <span className={cn("flex items-center gap-1.5", text)}>
           <InfoIcon className="size-4 shrink-0" />
@@ -703,9 +736,7 @@ function PickerPanel({
   rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
 }) {
-  const chosenConnection =
-    selectedModel?.params.providerConfigId ??
-    (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined);
+  const chosenConnection = connectionOf(selectedModel, modelURI);
   const chosenName =
     selectedModel?.name.trim() ??
     (modelURI ? modelNameFromURI(modelURI) : undefined);
@@ -1211,7 +1242,48 @@ export function hasAccountMenu(
   return members.length > 1 || (canManage && isSignInAccountType(provider));
 }
 
-/** Each account of `provider` by id: its label, and its plan where the provider names one. */
+/** The connection the chosen model is on, by id. */
+function connectionOf(
+  selectedModel: AIGatewayModel.Type | undefined,
+  modelURI: AIGatewayModelURI.Type | undefined,
+) {
+  return (
+    selectedModel?.params.providerConfigId ??
+    (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined)
+  );
+}
+
+type ChosenAccount = { id: string; label: string; provider: AIProviderType };
+
+/**
+ * The account the chosen model's connection is, where its plan has several.
+ * The model list names it, so it shows with the model; one turned off is in no
+ * list, and is named once its provider's status is read.
+ */
+function useChosenAccount(
+  entry: RailEntry | undefined,
+): ChosenAccount | undefined {
+  const details = useAccountDetails(
+    entry?.missing ? entry.provider : undefined,
+  );
+  const label =
+    entry &&
+    (accountNameOf(entry) ??
+      (details.size > 1 ? details.get(entry.id)?.label : undefined));
+  return label ? { id: entry.id, label, provider: entry.provider } : undefined;
+}
+
+/** An account's label, with its address after it where the label is a name. */
+function AccountAndAddress({
+  account: { id, label, provider },
+}: {
+  account: ChosenAccount;
+}) {
+  const email = useAccountDetails(provider).get(id)?.email;
+  return email && !label.includes(email) ? `${label} · ${email}` : label;
+}
+
+/** Each account of `provider` by id: its label and address, and its plan where the provider names one. */
 function useAccountDetails(provider: AIProviderType | undefined) {
   const { data: chatgpt } = useQuery(
     rpcClient.workspace.chatgptAccount.live.status.experimental_liveOptions({
@@ -1235,9 +1307,9 @@ function useAccountDetails(provider: AIProviderType | undefined) {
         provider === GROK_ACCOUNT_PROVIDER_CONFIG.type ? undefined : skipToken,
     }),
   );
-  return new Map<string, { label: string; plan?: string }>([
+  return new Map<string, { email?: string; label: string; plan?: string }>([
     ...(chatgpt?.accounts ?? []).map(
-      ({ id, label }) => [id, { label }] as const,
+      ({ email, id, label }) => [id, { email, label }] as const,
     ),
     ...(claude?.accounts ?? []).map(
       (account) =>
@@ -1246,13 +1318,16 @@ function useAccountDetails(provider: AIProviderType | undefined) {
           {
             label: account.label,
             // Claude Code writes some of its plans in lowercase.
-            ...(account.kind === "signed-in" &&
-              account.plan && { plan: capitalize(account.plan) }),
+            ...(account.kind === "signed-in" && {
+              email: account.email,
+              ...(account.plan && { plan: capitalize(account.plan) }),
+            }),
           },
         ] as const,
     ),
     ...(grok?.accounts ?? []).map(
-      ({ id, label, plan }) => [id, { label, ...(plan && { plan }) }] as const,
+      ({ email, id, label, plan }) =>
+        [id, { email, label, ...(plan && { plan }) }] as const,
     ),
   ]);
 }

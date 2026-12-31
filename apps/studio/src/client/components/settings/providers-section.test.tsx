@@ -61,7 +61,6 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
     typeof import("@/client/components/model-picker")
   >()),
   ModelPicker: ({
-    accountLabel,
     models,
     modelURI,
     onChoiceChange,
@@ -69,7 +68,7 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
     onValueChange,
     open,
   }: ComponentProps<typeof ModelPicker>) => (
-    <div aria-label="Picker" data-account={accountLabel} role="group">
+    <div aria-label="Picker" role="group">
       <button
         aria-expanded={open}
         onClick={() => {
@@ -369,9 +368,6 @@ it("names each account where only the account changes, and beside the scheduled 
     { Flour: SONNET, Rye: LUNA },
     { shows: "Claude Sonnet 5.6" },
   );
-  expect(
-    screen.getByRole("group", { name: "Picker" }).getAttribute("data-account"),
-  ).toBe("Personal");
   pick("Sonnet, second account");
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain("NowClaude Sonnet 5.6Personal");

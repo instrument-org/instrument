@@ -35,6 +35,7 @@ const claudeUsage = vi.hoisted(() => ({
 /** The Claude accounts' status, and a sign-in that waits until it is canceled. */
 const claudeSignIn = vi.hoisted(() => ({
   accounts: [] as {
+    email?: string;
     id: string;
     kind: "signed-in";
     label: string;
@@ -573,6 +574,46 @@ describe("ModelPicker in a browser", () => {
         .not.toBeInTheDocument();
       expect(onValueChange).not.toHaveBeenCalled();
     });
+  });
+
+  it("names the chosen model's account in the reply box and Settings, with its address on hover", async () => {
+    const opus = { canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" };
+    const home = connection("claude-home", "claude-account", "Personal")(opus);
+    const work = connection("claude-work", "claude-account", "Work")(opus);
+    claudeSignIn.accounts = [
+      {
+        email: "sam@finchmail.example",
+        id: "claude-home",
+        kind: "signed-in",
+        label: "Personal",
+        plan: "pro",
+      },
+    ];
+    const picker = (look?: "select") => (
+      <ModelPicker
+        look={look}
+        models={[home, work]}
+        modelURI={home.uri}
+        onValueChange={vi.fn()}
+        selectedModel={home}
+      />
+    );
+    await renderInBrowser(
+      <>
+        <div data-testid="box">{picker()}</div>
+        <div data-testid="settings">{picker("select")}</div>
+      </>,
+    );
+    await expect
+      .element(page.getByTestId("box"))
+      .toHaveTextContent("Claude Opus 5.5 · Personal");
+    await expect
+      .element(page.getByTestId("settings"))
+      .toHaveTextContent("Claude Opus 5.5 · Personal");
+    await userEvent.hover(page.getByTestId("box").getByText(/^Claude Opus/));
+    await expect
+      .element(page.getByRole("tooltip"))
+      .toHaveTextContent("Personal · sam@finchmail.example");
   });
 
   describe("with one Claude account", () => {

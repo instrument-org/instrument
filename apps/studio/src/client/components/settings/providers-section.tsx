@@ -261,7 +261,6 @@ function DefaultModelRow() {
         </Button>
       )}
       <ModelPicker
-        accountLabel={accountLabel}
         align="end"
         choice={choice}
         className={accountLabel ? "max-w-104" : "max-w-72"}

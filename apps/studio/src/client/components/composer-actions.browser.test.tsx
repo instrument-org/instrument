@@ -13,12 +13,15 @@ import { type ComputerChoice, ComputerPicker } from "./computer-picker";
 import { ModelPicker } from "./model-picker";
 import { NewChatProjectButton } from "./window/new-chat-project-button";
 
-const params = {
-  provider: "anthropic" as const,
-  providerConfigId: AIProviderConfigIdSchema.parse("anthropic-key"),
-};
-const modelNamed = (name: string) =>
-  AIGatewayModel.Schema.parse({
+const modelNamed = (
+  name: string,
+  provider: "anthropic" | "claude-account" = "anthropic",
+) => {
+  const params = {
+    provider,
+    providerConfigId: AIProviderConfigIdSchema.parse("connection"),
+  };
+  return AIGatewayModel.Schema.parse({
     author: "anthropic",
     canonicalId: "claude-sonnet-5.6",
     features: ["inputText", "outputText", "tools"],
@@ -33,6 +36,7 @@ const modelNamed = (name: string) =>
       params,
     }),
   });
+};
 
 // Only what the chip reads: the rest is for its menu, which stays closed.
 const here = {
@@ -49,11 +53,15 @@ const office = {
 };
 
 async function renderRow({
+  account,
   away = false,
   model = "Claude Sonnet 5.6",
-}: { away?: boolean; model?: string } = {}) {
+}: { account?: string; away?: boolean; model?: string } = {}) {
   const picked = away ? office : here;
-  const selected = modelNamed(model);
+  const selected = modelNamed(
+    model,
+    account === undefined ? "anthropic" : "claude-account",
+  );
   await renderInBrowser(
     <div data-testid="host" style={{ paddingTop: 80, width: 640 }}>
       <ComposerFrame
@@ -63,6 +71,13 @@ async function renderRow({
               <>
                 <ModelPicker
                   className="min-w-0 shrink"
+                  connections={[
+                    {
+                      id: selected.params.providerConfigId,
+                      name: account ?? "Anthropic",
+                      type: selected.params.provider,
+                    },
+                  ]}
                   models={[selected]}
                   modelURI={selected.uri}
                   onValueChange={vi.fn()}
@@ -140,6 +155,20 @@ async function renderRow({
 
 it.each([
   {
+    account: "sam@finchmail.example (Harborline Print)",
+    away: false,
+    order: [
+      "project computer model-name model-maker model-account model-caret",
+      "project computer model-name model-maker model-caret",
+      "project model-name model-maker model-caret",
+      "model-name model-maker model-caret",
+      "model-name model-caret",
+      "model-name",
+      "",
+    ],
+  },
+  {
+    account: undefined,
     away: false,
     order: [
       "project computer model-name model-maker model-caret",
@@ -151,6 +180,7 @@ it.each([
     ],
   },
   {
+    account: undefined,
     away: true,
     order: [
       "project other-computer model-name model-maker model-caret",
@@ -162,10 +192,10 @@ it.each([
     ],
   },
 ])(
-  "shows each name whole or not at all at every width, the same narrowing as widening (away: $away)",
-  async ({ away, order }) => {
-    const at = await renderRow({ away });
-    const widths = Array.from({ length: 45 }, (_, step) => 640 - step * 10);
+  "shows each name whole or not at all at every width, the same narrowing as widening (away: $away, account: $account)",
+  async ({ account, away, order }) => {
+    const at = await renderRow({ account, away });
+    const widths = Array.from({ length: 57 }, (_, step) => 760 - step * 10);
     const narrowing = new Map<number, string>();
     const steps: string[] = [];
     for (const width of widths) {

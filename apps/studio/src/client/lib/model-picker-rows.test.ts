@@ -6,6 +6,7 @@ import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import {
+  accountNameOf,
   chosenModelOn,
   connectionsOf,
   type PickerRow,
@@ -597,6 +598,20 @@ describe("chosenModelOn", () => {
     expect(on(accountId, chosen, models)).toBeUndefined();
   });
 });
+
+it.each([
+  ["claude-account", "Claude account", undefined],
+  // What a notice calls one turned off or signed out, where it is the only one.
+  ["claude-account", "Claude", undefined],
+  ["claude-account", "sam@finchmail.example", "sam@finchmail.example"],
+  // A key is a connection of its own, whatever it is called.
+  ["anthropic", "Work", undefined],
+] as const)(
+  "names the account of a %s connection called %s only where its plan has several",
+  (provider, name, account) => {
+    expect(accountNameOf({ name, provider })).toBe(account);
+  },
+);
 
 describe("railGroups", () => {
   it("puts a plan's accounts in one entry named for the plan, and leaves the rest alone", () => {

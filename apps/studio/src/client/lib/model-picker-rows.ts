@@ -12,6 +12,7 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
+import { isSignInAccountType, SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
 
 import { joinFuzzyFields } from "./join-fuzzy-fields";
 
@@ -62,6 +63,21 @@ const ACCOUNT_PLANS: Partial<Record<AIProviderType, string>> = {
     CLAUDE_ACCOUNT_PROVIDER_CONFIG.displayName,
   [GROK_ACCOUNT_PROVIDER_CONFIG.type]: GROK_ACCOUNT_PROVIDER_CONFIG.displayName,
 };
+
+/**
+ * Which account of its plan a connection is, where the plan has several: only
+ * then is a connection named by its account, and otherwise by the plan.
+ */
+export function accountNameOf({
+  name,
+  provider,
+}: Pick<Connection, "name" | "provider">): string | undefined {
+  return isSignInAccountType(provider) &&
+    name !== ACCOUNT_PLANS[provider] &&
+    name !== SIGN_IN_ACCOUNT_NAMES[provider]
+    ? name
+    : undefined;
+}
 
 /** One entry of the picker's rail: a connection, or a plan's accounts together. */
 export interface RailGroup<Entry> {

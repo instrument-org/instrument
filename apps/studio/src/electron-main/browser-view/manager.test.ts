@@ -305,7 +305,8 @@ describe("getBrowserViewManager", () => {
       } = {},
     ) => {
       const close = vi.fn();
-      const getAllEntries = vi.fn(() => entries);
+      // Copies, as Electron's are: what a page writes later is not in them.
+      const getAllEntries = vi.fn(() => entries.map((entry) => ({ ...entry })));
       const restore = vi.fn((_history?: { entries: { url: string }[] }) =>
         Promise.resolve(),
       );
@@ -392,6 +393,7 @@ describe("getBrowserViewManager", () => {
         debugger: debuggerOfGuest,
         getAllEntries,
         guest,
+        mainFrame,
         params,
         restore,
         sendCommand,
@@ -483,7 +485,7 @@ describe("getBrowserViewManager", () => {
       expect(idsIn(702)).toContain(targetId);
     });
 
-    it("hands a closing window's pages on before it has gone, so none goes with it", () => {
+    it("hands a closing window's pages on before it has gone, so none goes with it", async () => {
       const leaving = hostWith(901);
       hostWith(902);
       const manager = getBrowserViewManager();
@@ -494,11 +496,11 @@ describe("getBrowserViewManager", () => {
       attachGuest(leaving, targetId, 9001);
       const generation = manager.getTargets(901)[0]?.generation;
 
-      manager.handOffGuestsOf(901, 902, [targetId]);
+      await manager.handOffGuestsOf(901, 902, [targetId]);
       expect(idsIn(901)).toContain(targetId);
       expect(idsIn(902)).not.toContain(targetId);
 
-      manager.handOffGuestsOf(901, 902, []);
+      await manager.handOffGuestsOf(901, 902, []);
       expect(idsIn(902)).toContain(targetId);
       expect(idsIn(901)).not.toContain(targetId);
       expect(manager.getTargets(902)[0]?.generation).not.toBe(generation);
@@ -659,6 +661,226 @@ describe("getBrowserViewManager", () => {
       expect(loadPage).not.toHaveBeenCalled();
     });
 
+    const launch = async (hostId: number) => {
+      vi.resetModules();
+      const { getBrowserViewManager: managerOf } = await import("./manager");
+      const host = Object.assign(new EventEmitter(), { id: hostId });
+      managerOf().bindHost(host as unknown as WebContents);
+      return { host, manager: managerOf() };
+    };
+
+    describe("what a page keeps for the guest that takes its place", () => {
+      const TOKENS: [string, string][] = [["token", "secret"]];
+      const page = (index: number) => ({
+        entries: visited.entries.map((entry) => ({ ...entry })),
+        index,
+      });
+      /**
+       * A page open in a window, which writes where it is scrolled as it
+       * freezes: a while after the freeze is answered, and before its frame
+       * answers anything asked since.
+       */
+      const openPage = (
+        hostId: number,
+        { host, manager } = {
+          host: hostWith(hostId),
+          manager: getBrowserViewManager(),
+        },
+      ) => {
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        const pages = page(1);
+        const attached = attachGuest(host, targetId, hostId * 10, {
+          ...pages,
+          live: true,
+          sessionStorage: TOKENS,
+        });
+        let writing = Promise.resolve();
+        const write = async () => {
+          for (let turn = 0; turn < 20; turn++) {
+            await Promise.resolve();
+          }
+          Object.assign(pages.entries[1] ?? {}, { pageState: "scrolled" });
+        };
+        attached.sendCommand.mockImplementation((_method, params) => {
+          if (params && "state" in params && params.state === "frozen") {
+            writing = write();
+          }
+          return Promise.resolve({});
+        });
+        const { executeJavaScript } = attached.mainFrame;
+        attached.mainFrame.executeJavaScript = async () => {
+          await writing;
+          return executeJavaScript();
+        };
+        attached.close.mockImplementation(() =>
+          attached.guest.emit("destroyed"),
+        );
+        return { ...attached, host, manager, targetId };
+      };
+      /** Another window, already gone as far as the extensions asking for it go. */
+      const otherWindow = (id: number) =>
+        Object.assign(hostWith(id), { isDestroyed: () => true });
+      /** What the guest that takes a page's place is given of it. */
+      const givenTo = async (
+        host: EventEmitter,
+        targetId: BrowserTargetId,
+        guestId: number,
+      ) => {
+        const { restore, sendCommand } = attachGuest(host, targetId, guestId);
+        await vi.advanceTimersByTimeAsync(0);
+        const script = sendCommand.mock.calls.find(
+          ([method]) => method === "Page.addScriptToEvaluateOnNewDocument",
+        )?.[1];
+        return {
+          hasStorage: JSON.stringify(script ?? null).includes("secret"),
+          pages: restore.mock.calls[0]?.[0]?.entries,
+        };
+      };
+      const written = page(1).entries.map((entry, at) =>
+        at === 1 ? { ...entry, pageState: "scrolled" } : entry,
+      );
+      type Opened = ReturnType<typeof openPage>;
+      const comeBack = (
+        { manager }: Opened,
+        targetId: BrowserTargetId,
+        webContentsId: number,
+      ) =>
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId }, A_AND_B[1])
+          .catch(() => undefined);
+
+      it.each<
+        [
+          string,
+          number,
+          (
+            opened: Opened,
+            hostId: number,
+          ) => Promise<{ host: EventEmitter; targetId: BrowserTargetId }>,
+        ]
+      >([
+        [
+          "discarded",
+          1311,
+          async (opened, hostId) => {
+            await opened.manager.browser.discardTarget(opened.targetId);
+            comeBack(opened, opened.targetId, hostId);
+            return opened;
+          },
+        ],
+        [
+          "closed and reopened under another id",
+          1312,
+          async (opened, hostId) => {
+            const targetId = browserTargetOf(StoreId.newTabId());
+            await opened.manager.closeForReopen(opened.targetId);
+            opened.manager.reopenPage(opened.targetId, targetId);
+            comeBack(opened, targetId, hostId);
+            return { host: opened.host, targetId };
+          },
+        ],
+        [
+          "gone with its window",
+          1313,
+          async (opened, hostId) => {
+            await opened.manager.closePagesOfWindow(hostId);
+            const host = otherWindow(hostId + 100);
+            comeBack(opened, opened.targetId, hostId + 100);
+            return { host, targetId: opened.targetId };
+          },
+        ],
+        [
+          "asked for by another window",
+          1314,
+          async (opened, hostId) => {
+            const host = otherWindow(hostId + 100);
+            void opened.manager.browser
+              .createTarget(opened.targetId, partition, {
+                take: "always",
+                webContentsId: hostId + 100,
+              })
+              .catch(() => undefined);
+            await vi.advanceTimersByTimeAsync(0);
+            return { host, targetId: opened.targetId };
+          },
+        ],
+        [
+          "handed on as its window merges into another",
+          1315,
+          async (opened, hostId) => {
+            const host = otherWindow(hostId + 100);
+            await opened.manager.handOffGuestsOf(hostId, hostId + 100, []);
+            return { host, targetId: opened.targetId };
+          },
+        ],
+      ])(
+        "is its history, scroll and sessionStorage once it is %s",
+        async (_path, hostId, replace) => {
+          const { host, targetId } = await replace(openPage(hostId), hostId);
+          expect(await givenTo(host, targetId, hostId * 10 + 1)).toEqual({
+            hasStorage: true,
+            pages: written,
+          });
+        },
+      );
+
+      it("is its history, and what it last had in sessionStorage, after a crash", async () => {
+        const opened = openPage(1321, await launch(1321));
+        await vi.advanceTimersByTimeAsync(SESSION_STORAGE_READ_MS);
+        opened.guest.emit("render-process-gone");
+        comeBack(opened, opened.targetId, 1321);
+
+        const given = await givenTo(opened.host, opened.targetId, 13_211);
+        expect(given.hasStorage).toBe(true);
+        expect(given.pages?.map(({ url }) => url)).toEqual(
+          visited.entries.map(({ url }) => url),
+        );
+      });
+
+      it("survives a second move before the page has come up from the first", async () => {
+        const { manager, targetId } = openPage(1331);
+        const second = otherWindow(1332);
+        const third = otherWindow(1333);
+        void manager.handOffGuest(targetId, 1332);
+        await vi.advanceTimersByTimeAsync(0);
+        const { guest } = attachGuest(second, targetId, 13_321);
+        // The page its element comes with, which is not the one it comes back on.
+        guest.emit("did-navigate", {}, "about:blank");
+        expect(manager.isComingBack(targetId)).toBe(true);
+        // Its frames have nothing yet, which must not be taken as its word.
+        void manager.handOffGuest(targetId, 1333);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(await givenTo(third, targetId, 13_331)).toEqual({
+          hasStorage: true,
+          pages: written,
+        });
+      });
+
+      it("is the person's mute and the agent's ad blocking for a tab reopened under another id", async () => {
+        const opened = openPage(1341);
+        const { guest, host, manager, targetId } = opened;
+        const back = browserTargetOf(StoreId.newTabId());
+        Object.assign(guest, { isAudioMuted: () => false });
+        manager.setSoundMutedByPerson([targetId], true);
+        guests.setAdBlocking([targetId], false);
+
+        await manager.closeForReopen(targetId);
+        manager.reopenPage(targetId, back);
+        comeBack(opened, back, 1341);
+        const { guest: next } = attachGuest(host, back, 13_411);
+        Object.assign(next, { isAudioMuted: () => true });
+
+        expect(await manager.browser.tabSound(back)).toEqual({
+          state: "mutedByPerson",
+        });
+        expect(guests.setAdBlocking([back], undefined)).toBe(false);
+      });
+    });
+
     describe("a tab's sessionStorage", () => {
       const TOKENS: [string, string][] = [["msal.token", "secret"]];
       // What the script the new guest's debugger was given puts in a page at `origin` with nothing in its storage yet.
@@ -714,14 +936,6 @@ describe("getBrowserViewManager", () => {
         expect(putBackIn(sendCommand, "https://b.example")).toEqual(TOKENS);
         expect(putBackIn(sendCommand, "https://c.example")).toEqual([]);
       });
-
-      const launch = async (hostId: number) => {
-        vi.resetModules();
-        const { getBrowserViewManager: managerOf } = await import("./manager");
-        const host = Object.assign(new EventEmitter(), { id: hostId });
-        managerOf().bindHost(host as unknown as WebContents);
-        return { host, manager: managerOf() };
-      };
 
       it("is kept while the page is up without reading its whole history", async () => {
         const { host, manager } = await launch(341);
@@ -924,7 +1138,7 @@ describe("getBrowserViewManager", () => {
       expect(moved?.generation).not.toBe(generation);
     });
 
-    it("leaves a guest where a window is showing it until asked outright, and claims it as it moves", () => {
+    it("leaves a guest where a window is showing it until asked outright, and claims it as it moves", async () => {
       hostWith(401);
       hostWith(402);
       const manager = getBrowserViewManager();
@@ -948,6 +1162,7 @@ describe("getBrowserViewManager", () => {
           webContentsId: 402,
         })
         .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(0);
       expect(idsIn(402)).toContain(targetId);
 
       // The window it left, still showing the tab, must not take it straight
@@ -1222,7 +1437,7 @@ describe("getBrowserViewManager", () => {
       const popupId = idsIn(openedIn).find((id) => id !== openerId);
       expect(popupId).toBeDefined();
 
-      manager.handOffGuestsOf(openedIn, takenBy, []);
+      void manager.handOffGuestsOf(openedIn, takenBy, []);
       expect(idsIn(takenBy)).toContain(popupId);
       return {
         close,
@@ -1256,8 +1471,9 @@ describe("getBrowserViewManager", () => {
       expect(close).toHaveBeenLastCalledWith();
     });
 
-    it("knows a page's popup from the page that opened it", () => {
+    it("knows a page's popup from the page that opened it", async () => {
       const { manager, popupId } = popupInAnotherWindow(1265, 1266);
+      await vi.advanceTimersByTimeAsync(0);
       const popups = idsIn(1266).filter((id) =>
         manager.browser.isGuestPopup(id),
       );
@@ -2035,6 +2251,7 @@ describe("getBrowserViewManager", () => {
           webContentsId: 602,
         })
         .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(0);
       expect(idsIn(602)).toContain(targetId);
     });
 
@@ -2921,7 +3138,7 @@ describe("getBrowserViewManager", () => {
 
         vi.mocked(closingPageMayAskToLeave).mockClear();
         await manager.askBeforeClosingPages({ hostId: 1221 });
-        manager.handOffGuestsOf(1221, 1222, []);
+        await manager.handOffGuestsOf(1221, 1222, []);
         // Handing the window's pages on left the spare where it was.
         expect(idsIn(1221)).toContain(id);
         expect(await seen()).toMatchInlineSnapshot(`
@@ -3022,13 +3239,6 @@ describe("getBrowserViewManager", () => {
     });
 
     it("brings a tab back on the next launch with the pages behind and ahead, and their state", async () => {
-      const launch = async (hostId: number) => {
-        vi.resetModules();
-        const { getBrowserViewManager: managerOf } = await import("./manager");
-        const host = Object.assign(new EventEmitter(), { id: hostId });
-        managerOf().bindHost(host as unknown as WebContents);
-        return { host, manager: managerOf() };
-      };
       const before = await launch(701);
       const targetId = browserTargetOf(StoreId.newTabId());
       const withState = {

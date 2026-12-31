@@ -976,12 +976,17 @@ async function land(
 /** Closes a window whose tabs went to another, and whose pages go after them, with their histories. */
 function closeInto(closing: BrowserWindow, kept: BrowserWindow) {
   const closingId = appWindowIdOfWindow(closing);
-  getBrowserViewManager().handOffGuestsOf(
-    closing.webContents.id,
-    kept.webContents.id,
-    closingId === undefined ? [] : hostedPagesOf(closingId),
-  );
-  closeEmptiedWindow(closing);
+  void getBrowserViewManager()
+    .handOffGuestsOf(
+      closing.webContents.id,
+      kept.webContents.id,
+      closingId === undefined ? [] : hostedPagesOf(closingId),
+    )
+    .then(() => {
+      if (!closing.isDestroyed()) {
+        closeEmptiedWindow(closing);
+      }
+    });
 }
 
 function stopShowingEverywhere({ window }: SpareWindow) {

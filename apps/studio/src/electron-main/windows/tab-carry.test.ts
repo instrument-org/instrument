@@ -96,7 +96,7 @@ const picture = vi.hoisted(() => ({
 }));
 const openTabPicture = vi.hoisted(() => vi.fn(() => picture));
 const handOffGuest = vi.hoisted(() => vi.fn());
-const handOffGuestsOf = vi.hoisted(() => vi.fn());
+const handOffGuestsOf = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const adoptSpareWindow = vi.hoisted(() => vi.fn());
 const returnSpareWindow = vi.hoisted(() => vi.fn());
 const closeEmptiedWindow = vi.hoisted(() => vi.fn());
@@ -644,6 +644,7 @@ describe("a tab over another window", () => {
     expect(state.sent).toEqual([
       { key: "a", landing: { kind: "new" }, to: "other" },
     ]);
+    await vi.advanceTimersByTimeAsync(0);
     expect(closeEmptiedWindow).toHaveBeenCalledWith(from);
   });
 });

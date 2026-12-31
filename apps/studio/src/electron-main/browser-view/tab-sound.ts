@@ -213,6 +213,18 @@ function rememberMuted(targetId: BrowserTargetId, muted: boolean) {
   );
 }
 
+/** A tab the person muted is muted under another target too. */
+export function copyMuted(from: BrowserTargetId, to: BrowserTargetId) {
+  if (getMutedTabsStore().get("targets").includes(from)) {
+    rememberMuted(to, true);
+  }
+}
+
+/** A tab that is not coming back. */
+export function forgetMuted(targetId: BrowserTargetId) {
+  rememberMuted(targetId, false);
+}
+
 /**
  * `agent-browser mute` or `unmute`. A page the person muted stays theirs:
  * muting it changes nothing, and unmuting it is refused.

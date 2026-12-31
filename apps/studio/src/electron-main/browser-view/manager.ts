@@ -274,12 +274,15 @@ import {
   noteGuestMoved,
   publishGuestState,
 } from "./guest-state";
+import { pageKeepsOf, writePageState } from "./page-keeps";
 import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
   allowSoundForPerson,
   allowSoundOnceShown,
   carrySound,
+  copyMuted,
+  forgetMuted,
   hasSoundNews,
   setMutedByAgent,
   setMutedByPerson,
@@ -319,8 +322,6 @@ const ZOOM_OUT_POLL_MS = 100;
 // the timeout only fires if no renderer is available to host the guest.
 const ATTACH_TIMEOUT_MS = 15_000;
 
-// How long a page leaving for another window gets to say where it is scrolled.
-const PAGE_SCROLL_WAIT_MS = 80;
 // How long a window waits on a page handed to it before showing what there is.
 const PAGE_LOAD_WAIT_MS = 2000;
 // How long before a navigation starts an agent's command still claims it.
@@ -507,21 +508,20 @@ export interface BrowserViewManager {
       | "all",
   ) => Promise<boolean>;
   // The guest goes to this window now, as its tab does, with nothing left for
-  // the windows to settle between them. Resolves with its page loaded there
-  // and scrolled back to where it stood, or once that is no longer worth
-  // waiting for.
+  // the windows to settle between them. Resolves with its page loaded
+  // there, or once that is no longer worth waiting for.
   handOffGuest: (
     targetId: BrowserTargetId,
     webContentsId: number,
   ) => Promise<void>;
   // Every page one window's renderer mounts, to another, for a window on its way
-  // out with an agent or a person still having use for them. Done as this returns,
-  // since the window closing takes its pages with it, as it does those `staying`.
+  // out with an agent or a person still having use for them. The window closing
+  // takes its pages with it, as it does those `staying`, so it waits for this.
   handOffGuestsOf: (
     fromWebContentsId: number,
     toWebContentsId: number,
     staying: readonly BrowserTargetId[],
-  ) => void;
+  ) => Promise<void>;
   // Apply (or, with `device: null`, clear) device emulation on a guest via
   // CDP -- the panel's "View As" menu. See device-emulation.ts for why
   // this is safe here (the caller always computes scale from live bounds and
@@ -586,6 +586,9 @@ export interface BrowserViewManager {
   // Close a closed tab's page as `closeTarget` does, keeping its history and
   // `sessionStorage` for a reopen of the tab (`reopenPage`).
   closeForReopen: (targetId: BrowserTargetId) => Promise<void>;
+  // Whether a guest has yet to come up on the history it was given back, so
+  // it reads as blank and is not to be sent anywhere.
+  isComingBack: (targetId: BrowserTargetId) => boolean;
   // Hand what a closed tab's page kept to the page the reopened tab shows,
   // which goes by an id of its own.
   reopenPage: (from: BrowserTargetId, to: BrowserTargetId) => void;
@@ -913,6 +916,54 @@ function createBrowserViewManager(): BrowserViewManager {
   const keptSessionStorage = createKeptSessionStorage(() =>
     path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
   );
+  // What a page keeps for the guest that next stands in for it. Zoom is its
+  // site's and device emulation the window's, which each new guest is given.
+  const pageKeeps = pageKeepsOf({
+    // An agent's `adblock off`.
+    adBlocking: {
+      copy: (from, to) => {
+        guests.setAdBlocking([to], guests.setAdBlocking([from], undefined));
+      },
+      forget: (targetId) => {
+        guests.setAdBlocking([targetId], true);
+      },
+      read: () => Promise.resolve(),
+    },
+    history: {
+      copy: (from, to) => {
+        keptHistories.copy(from, to);
+      },
+      forget: (targetId) => {
+        keptHistories.forget(targetId);
+      },
+      read: async (targetId) => {
+        const entry = entries.get(targetId);
+        const guest = liveGuestOf(targetId);
+        // One asleep said where it stands before it slept.
+        if (entry && guest && hasLivePage(guest) && !entry.asleep) {
+          ensureDebuggerAttached(entry);
+          await writePageState(guest);
+        }
+        if (entries.get(targetId) === entry) {
+          keepHistory(targetId);
+        }
+      },
+    },
+    mute: {
+      copy: copyMuted,
+      forget: forgetMuted,
+      read: () => Promise.resolve(),
+    },
+    sessionStorage: {
+      copy: (from, to) => {
+        keptSessionStorage.copy(from, to);
+      },
+      forget: (targetId) => {
+        keptSessionStorage.forget(targetId);
+      },
+      read: (targetId) => readSessionStorageOf(targetId),
+    },
+  });
   let isSavedRead = false;
   const readSavedHistories = () => {
     if (!isSavedRead) {
@@ -990,13 +1041,21 @@ function createBrowserViewManager(): BrowserViewManager {
       savedHistories.writeLater(historiesToSave);
     }
   };
+  const writeHistoriesNow = () => {
+    try {
+      savedHistories.writeNow(historiesToSave());
+    } catch (error) {
+      log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
+    }
+  };
   // The tabs whose `sessionStorage` is kept for the next launch: those whose
   // histories are.
   const sessionStorageToSave = () => tabsToSave()?.keys();
   /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
   const readSessionStorageOf = async (targetId: BrowserTargetId) => {
     const guest = liveGuestOf(targetId);
-    if (!guest) {
+    // A page on its way back does not have what is kept for it yet.
+    if (!guest || entries.get(targetId)?.returnTo) {
       return;
     }
     const storage = await readSessionStorage(guest);
@@ -2038,6 +2097,8 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entries.get(targetId) !== entry) {
         return;
       }
+      // Its tab comes back to the page as Chromium last heard it stood.
+      keepHistory(targetId);
       focusGuard.forgetTarget(targetId);
       keysForWindow.gone(targetId);
       destroyEntry(entries, targetId);
@@ -2112,7 +2173,14 @@ function createBrowserViewManager(): BrowserViewManager {
     if (adopted) {
       settleLate();
     } else if (returnTo) {
-      entry.returnTo = null;
+      // The element loads about:blank of its own first, which is not the page.
+      const arrive = (_event: unknown, url: string) => {
+        if (url !== "about:blank") {
+          entry.returnTo = null;
+          guest.off("did-navigate", arrive);
+        }
+      };
+      guest.on("did-navigate", arrive);
       const { entries: pages, index } = returnTo;
       const restore = () =>
         guest.navigationHistory.restore({ entries: pages, index });
@@ -2528,27 +2596,8 @@ function createBrowserViewManager(): BrowserViewManager {
     );
   }
 
-  /** Where a page stands, asked briefly: a page too busy to say comes back at its top. */
-  async function pageScrollOf(guest: BrowserEntry["webContents"]) {
-    if (!guest || guest.isDestroyed()) {
-      return null;
-    }
-    const asked: unknown = await Promise.race([
-      guest.executeJavaScript("[scrollX, scrollY]").catch(() => null),
-      new Promise((resolve) => {
-        setTimeout(resolve, PAGE_SCROLL_WAIT_MS, null);
-      }),
-    ]);
-    return Array.isArray(asked) && asked.every(Number.isFinite)
-      ? { x: Number(asked[0]), y: Number(asked[1]) }
-      : null;
-  }
-
-  /** Resolves when a guest come up in a new window has loaded, and has its place on the page back. */
-  async function settlePage(
-    guest: NonNullable<BrowserEntry["webContents"]>,
-    scroll: { x: number; y: number } | null,
-  ) {
+  /** Resolves when a guest come up in a new window has loaded. */
+  async function settlePage(guest: NonNullable<BrowserEntry["webContents"]>) {
     if (
       guest.isLoading() ||
       guest.getURL() === "" ||
@@ -2563,11 +2612,6 @@ function createBrowserViewManager(): BrowserViewManager {
         const limit = setTimeout(done, PAGE_LOAD_WAIT_MS);
         guest.once("did-stop-loading", done);
       });
-    }
-    if (scroll && (scroll.x !== 0 || scroll.y !== 0) && !guest.isDestroyed()) {
-      await guest
-        .executeJavaScript(`scrollTo(${scroll.x}, ${scroll.y})`)
-        .catch(() => undefined);
     }
   }
 
@@ -2591,6 +2635,23 @@ function createBrowserViewManager(): BrowserViewManager {
           guest.navigationHistory.getActiveIndex(),
         )
       : null;
+  }
+
+  /** A target's whole history: its live guest's, or the one a guest on its way back has yet to come up on. */
+  function historyOf(targetId: BrowserTargetId) {
+    const returnTo = entries.get(targetId)?.returnTo;
+    return (
+      historyOfGuest(targetId) ??
+      (returnTo ? wholeHistory(returnTo.entries, returnTo.index) : null)
+    );
+  }
+
+  /** Keeps a target's history for the guest that comes back for it. */
+  function keepHistory(targetId: BrowserTargetId) {
+    const history = historyOf(targetId);
+    if (history) {
+      keptHistories.keep(targetId, history);
+    }
   }
 
   /** Loads the page at `url` from where its file moved to, if it did. */
@@ -2679,6 +2740,8 @@ function createBrowserViewManager(): BrowserViewManager {
       await new Promise((resolve) => {
         setTimeout(resolve, LEFT_PAGE_STATE_MS);
       });
+    } else {
+      await pageKeeps.read(targetId);
     }
     if (!guest || guest.isDestroyed()) {
       return;
@@ -2688,6 +2751,7 @@ function createBrowserViewManager(): BrowserViewManager {
       guest.navigationHistory.getActiveIndex(),
       url,
     );
+    pageKeeps.copy(targetId, as);
     keptHistories.keep(as, history && { ...history, url });
     saveHistoriesLater();
     if (leaving) {
@@ -2783,7 +2847,8 @@ function createBrowserViewManager(): BrowserViewManager {
     partitionDir: AbsolutePath,
     hostId: number,
   ) {
-    const returnTo = historyOfGuest(existing.targetId);
+    const returnTo = historyOf(existing.targetId);
+    keptHistories.forget(existing.targetId);
     if (existing.webContents && !existing.webContents.isDestroyed()) {
       carrySound(existing.webContents, existing.targetId);
     }
@@ -2812,32 +2877,45 @@ function createBrowserViewManager(): BrowserViewManager {
     return waitForAttach(entry);
   }
 
+  /**
+   * Moves a page to another window with all it keeps, once it has said what
+   * that is. Settles as the guest there is asked for, which `attached` waits
+   * on; undefined where nothing had to move.
+   */
+  async function bringOver(
+    targetId: BrowserTargetId,
+    webContentsId: number,
+  ): Promise<undefined | { attached: Promise<void> }> {
+    const existing = entries.get(targetId);
+    if (!existing || hostIdOf(existing) === webContentsId) {
+      return undefined;
+    }
+    if (existing.popupView) {
+      movePopup(existing, webContentsId);
+      return undefined;
+    }
+    await pageKeeps.read(targetId);
+    // Handed on again, or closed, while the page answered.
+    if (entries.get(targetId) !== existing) {
+      return undefined;
+    }
+    const attached = moveTarget(existing, existing.partitionDir, webContentsId);
+    attached.catch(noop);
+    return { attached };
+  }
+
   async function handOffGuest(
     targetId: BrowserTargetId,
     webContentsId: number,
   ) {
-    const existing = entries.get(targetId);
-    if (!existing || hostIdOf(existing) === webContentsId) {
+    const moved = await bringOver(targetId, webContentsId);
+    if (!moved) {
       return;
     }
-    if (existing.popupView) {
-      movePopup(existing, webContentsId);
-      return;
-    }
-    const [scroll] = await Promise.all([
-      pageScrollOf(existing.webContents),
-      readSessionStorageOf(targetId),
-    ]);
-    // Handed on again, or closed, while the page answered.
-    if (entries.get(targetId) !== existing) {
-      return;
-    }
-    await moveTarget(existing, existing.partitionDir, webContentsId).catch(
-      () => undefined,
-    );
+    await moved.attached.catch(noop);
     const guest = entries.get(targetId)?.webContents;
     if (guest && !guest.isDestroyed()) {
-      await settlePage(guest, scroll);
+      await settlePage(guest);
     }
   }
 
@@ -2925,7 +3003,13 @@ function createBrowserViewManager(): BrowserViewManager {
           movePopup(existing, host.webContentsId);
           return Promise.resolve();
         }
-        return moveTarget(existing, partitionDir, host.webContentsId);
+        // One taken while parked has had nobody use it, so it has said all
+        // there is to keep.
+        return host.take === "parked"
+          ? moveTarget(existing, partitionDir, host.webContentsId)
+          : bringOver(targetId, host.webContentsId).then(
+              (moved) => moved?.attached,
+            );
       }
       // Idempotent: a tab owns at most one guest. Already bound -> reuse it;
       // mount still in flight -> wait on it.
@@ -3335,7 +3419,7 @@ function createBrowserViewManager(): BrowserViewManager {
     capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
-      keptSessionStorage.forget(targetId);
+      pageKeeps.forget(targetId);
       const entry = entries.get(targetId);
       if (entry) {
         entry.closeAsked = true;
@@ -3356,18 +3440,14 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       const entry = entries.get(targetId);
-      await readSessionStorageOf(targetId);
+      await pageKeeps.read(targetId);
       // Closed, discarded already, or shown while the page answered.
       if (entries.get(targetId) !== entry || isShown()) {
         return;
       }
-      const history = historyOfGuest(targetId);
       // A discard runs none of the page's leave handlers, as Chromium's does
       // not: the page is put away to load again, not left.
-      const closed = endTarget(targetId, { unload: false });
-      keptHistories.keep(targetId, history);
-      saveHistoriesLater();
-      await closed;
+      await endTarget(targetId, { keeps: true, unload: false });
     },
     getTargetMeta: (targetId) => {
       const entry = entries.get(targetId);
@@ -3758,28 +3838,21 @@ function createBrowserViewManager(): BrowserViewManager {
     closeForReopen: async (targetId) => {
       const entry = entries.get(targetId);
       // Kept before the page is asked anything, for a reopen that comes at once.
-      const returnTo = entry && !hasGuest(entry) ? entry.returnTo : null;
-      const history =
-        historyOfGuest(targetId) ??
-        (returnTo && wholeHistory(returnTo.entries, returnTo.index));
-      if (history) {
-        keptHistories.keep(targetId, history);
-      }
+      keepHistory(targetId);
       if (entry) {
         entry.closeAsked = true;
       }
-      await readSessionStorageOf(targetId);
+      await pageKeeps.read(targetId);
       if (entries.get(targetId) === entry) {
         await endTarget(targetId, { keeps: true, unload: true });
       }
     },
+    isComingBack: (targetId) => Boolean(entries.get(targetId)?.returnTo),
     reopenPage: (from, to) => {
       readSavedHistories();
-      if (!keptHistories.move(from, to)) {
-        // Reopened before its page was closed.
-        keptHistories.keep(to, historyOfGuest(from));
-      }
-      keptSessionStorage.move(from, to);
+      // For one reopened before its page was closed.
+      keepHistory(from);
+      pageKeeps.move(from, to);
       saveHistoriesLater();
     },
     forgetKeptPage: (targetId) => {
@@ -3787,8 +3860,7 @@ function createBrowserViewManager(): BrowserViewManager {
       saveHistoriesLater();
       const timer = setTimeout(() => {
         leavingPages.delete(targetId);
-        keptHistories.forget(targetId);
-        keptSessionStorage.forget(targetId);
+        pageKeeps.forget(targetId);
       }, REOPEN_ASK_MS);
       timer.unref();
       return () => {
@@ -4014,25 +4086,18 @@ function createBrowserViewManager(): BrowserViewManager {
       entry.disposers.add(close);
       return close;
     },
-    handOffGuestsOf: (fromWebContentsId, toWebContentsId, staying) => {
-      // A moved page comes round again at the end of the map, in its new window.
-      for (const [targetId, entry] of entries) {
-        if (
+    handOffGuestsOf: async (fromWebContentsId, toWebContentsId, staying) => {
+      await Promise.all(
+        Array.from(entries).flatMap(([targetId, entry]) =>
           hostIdOf(entry) === fromWebContentsId &&
           hasGuest(entry) &&
           // A spare is its window's alone, and goes with it.
           !entry.spare &&
           !staying.includes(targetId)
-        ) {
-          if (entry.popupView) {
-            movePopup(entry, toWebContentsId);
-            continue;
-          }
-          moveTarget(entry, entry.partitionDir, toWebContentsId).catch(
-            () => undefined,
-          );
-        }
-      }
+            ? [bringOver(targetId, toWebContentsId)]
+            : [],
+        ),
+      );
     },
     setEmulatedDevice,
     setGuestFocus,
@@ -4212,12 +4277,8 @@ function createBrowserViewManager(): BrowserViewManager {
       if (!isSavedRead || isQuitting) {
         return;
       }
-      try {
-        savedHistories.writeNow(historiesToSave());
-        void keptSessionStorage.writeNow(sessionStorageToSave());
-      } catch (error) {
-        log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
-      }
+      writeHistoriesNow();
+      void keptSessionStorage.writeNow(sessionStorageToSave());
       isQuitting = true;
     },
     setHostFocus,
@@ -4254,11 +4315,12 @@ function createBrowserViewManager(): BrowserViewManager {
           ? []
           : [{ guest, targetId: entry.targetId }];
       });
-      // What each page has in `sessionStorage` now, over the last periodic
-      // read, for its tab after the relaunch: read before its unload runs.
-      await Promise.all(
-        live.map(({ targetId }) => readSessionStorageOf(targetId)),
-      );
+      // What each page has now, over what it last said, for its tab after the
+      // relaunch: read before its unload runs.
+      await Promise.all(live.map(({ targetId }) => pageKeeps.read(targetId)));
+      if (isSavedRead) {
+        writeHistoriesNow();
+      }
       await keptSessionStorage.writeNow(sessionStorageToSave());
       await Promise.all([
         ...live.map(({ guest }) => closePageAfterAsking(guest)),
@@ -4276,9 +4338,7 @@ function createBrowserViewManager(): BrowserViewManager {
           ? []
           : [{ guest, targetId: entry.targetId }];
       });
-      await Promise.all(
-        live.map(({ targetId }) => readSessionStorageOf(targetId)),
-      );
+      await Promise.all(live.map(({ targetId }) => pageKeeps.read(targetId)));
       const closing = live.flatMap(({ guest, targetId }) => {
         // Closed, or moved to another window, while it was read.
         if (
@@ -4287,7 +4347,6 @@ function createBrowserViewManager(): BrowserViewManager {
         ) {
           return [];
         }
-        keptHistories.keep(targetId, historyOfGuest(targetId));
         return [closePageAfterAsking(guest)];
       });
       saveHistoriesLater();

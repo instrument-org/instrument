@@ -57,7 +57,7 @@ One shape over the whole tree: a decision about a closed set of kinds spread ove
 
 ### H. What a page keeps when its guest is replaced is chosen on each path
 
-- Status: open
+- Status: fixed
 - Where: [manager.ts](/apps/studio/src/electron-main/browser-view/manager.ts) (`moveTarget`, `handOffGuest`, `reopenPage`), `browser-view/tab-sound.ts`
 - What: history, sessionStorage, mute and scroll are each carried by some of discard, move, reopen and quit. `reopenPage` carries history and sessionStorage and not the mute, which is kept by the closed page's id. Earlier: `71c8659f02`, `a5c23327d4`, `a3267cc930`.
 

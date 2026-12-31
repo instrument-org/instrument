@@ -1497,15 +1497,18 @@ export function mergeAllWindows() {
   const manager = getBrowserViewManager();
   const added: TabsModel["recentlyClosed"] = [];
   const groups: string[] = [];
+  const handedOff: Promise<void>[] = [];
   for (const other of others) {
     const from = appWindowIdOfWindow(other);
     if (from !== undefined) {
       added.push(...keptTabsOf(from).recentlyClosed);
       groups.push(...keptTabGroupsOfWindow(from));
-      manager.handOffGuestsOf(
-        other.webContents.id,
-        front.webContents.id,
-        hostedPagesOf(from),
+      handedOff.push(
+        manager.handOffGuestsOf(
+          other.webContents.id,
+          front.webContents.id,
+          hostedPagesOf(from),
+        ),
       );
     }
   }
@@ -1515,9 +1518,14 @@ export function mergeAllWindows() {
     front.webContents,
     tabGroupListCommand("listGroupsLast", { groups }),
   );
-  for (const other of others) {
-    closeEmptiedWindow(other);
-  }
+  // A window takes its pages with it, so it goes once each has moved.
+  void Promise.all(handedOff).then(() => {
+    for (const other of others) {
+      if (!other.isDestroyed()) {
+        closeEmptiedWindow(other);
+      }
+    }
+  });
   if (!isHeldOffScreen(front)) {
     if (front.isMinimized()) {
       front.restore();

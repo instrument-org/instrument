@@ -18,6 +18,9 @@ vi.mock("@/client/components/theme-toggle", () => ({
 vi.mock("@/client/components/settings/dictation-settings", () => ({
   DictationSettings: () => null,
 }));
+vi.mock("@/client/components/settings/listen-settings", () => ({
+  ListenSettings: () => null,
+}));
 vi.mock("@/client/lib/toast", () => ({ toast }));
 vi.mock("@/client/rpc/client", async () => ({
   isWorkspaceUp: () => workspace.isUp,

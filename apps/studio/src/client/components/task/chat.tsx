@@ -235,6 +235,7 @@ import {
 } from "../transcript/kept-transcripts";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { setArchived } from "../window/chat-actions";
+import { ReplyPlayer, usePlayerRoom } from "../listen/reply-player";
 import { CARD_ROOM, CARD_TABLE_ROOM, ChatCard } from "../window/chat-card";
 import { discardChat } from "../window/delete-chat";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
@@ -2390,6 +2391,11 @@ export function ChatConversation({
         }
       : undefined;
   const loadedIds = new Set(shownMessages.map((message) => message.id));
+  const isReading = usePlayerRoom({
+    chatId: id,
+    contentRef,
+    isBelowFind: isFindOpen,
+  });
 
   // The composer is a plain flex sibling below the scroller: normal flow
   // reserves its height (no measuring), and the scroll viewport holds only the
@@ -2461,6 +2467,12 @@ export function ChatConversation({
                     // Room for the find card over the top of the transcript,
                     // so the chat's first lines can be read below it.
                     isFindOpen && "pt-15",
+                    // And for the player of the reply being read aloud, which
+                    // stands below the find card.
+                    isReading &&
+                      (isFindOpen
+                        ? "pt-28"
+                        : "pt-15 @max-3xl/chat-pane:[[data-chat-card]~*_&]:pt-25"),
                   )}
                   ref={contentRef}
                   style={{
@@ -2657,6 +2669,11 @@ export function ChatConversation({
               </MessageScrollerViewport>
 
               <TranscriptTopFade />
+              <ReplyPlayer
+                chatId={id}
+                isBelowFind={isFindOpen}
+                style={isCardBeside ? CARD_ROOM : undefined}
+              />
 
               {!isArchived && (
                 <QuoteSelection

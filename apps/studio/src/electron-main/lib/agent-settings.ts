@@ -20,9 +20,11 @@ import {
   microphoneNames,
   resolveMicrophone,
 } from "@/shared/dictation-microphone";
+import { SpeechSpeedSchema, SpeechVoiceIdSchema } from "@/shared/listen";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_ZOOM_KEY, clampZoom, ZOOM_MAX, ZOOM_MIN } from "@/shared/zoom";
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { SPEECH_SPEEDS, SPEECH_VOICES } from "@instrument-org/shared/speech";
 import {
   type AppSetting,
   type AppSettings,
@@ -62,6 +64,16 @@ const NOTIFICATIONS = [
 const ENGINES = SearchEngineIdSchema.options.map((id) => ({
   label: SEARCH_ENGINES[id].name,
   value: id,
+}));
+
+const VOICES = SPEECH_VOICES.map(({ about, id, name }) => ({
+  label: `${name} (${about})`,
+  value: id,
+}));
+
+const SPEEDS = SPEECH_SPEEDS.map((speed) => ({
+  label: `${speed}×`,
+  value: String(speed),
 }));
 
 const ON_OFF = [
@@ -209,6 +221,27 @@ const ACCESS: Record<AgentSettingId, Access> = {
       getMachinePreferences().set("dictationSounds", on);
     },
   ),
+  "listen-speed": {
+    choices: () => SPEEDS,
+    read: () =>
+      choiceOf(SPEEDS, String(getMachinePreferences().get("listenSpeed"))),
+    write: (value) => {
+      getMachinePreferences().set(
+        "listenSpeed",
+        SpeechSpeedSchema.parse(Number(value)),
+      );
+    },
+  },
+  "listen-voice": {
+    choices: () => VOICES,
+    read: () => choiceOf(VOICES, getMachinePreferences().get("listenVoice")),
+    write: (value) => {
+      getMachinePreferences().set(
+        "listenVoice",
+        SpeechVoiceIdSchema.parse(value),
+      );
+    },
+  },
   "keep-history": onOff(() => getWorkspacePreferences().get("keepHistory")),
   "keep-running": onOff(() => getMachinePreferences().get("keepRunning")),
   notifications: {

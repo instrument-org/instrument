@@ -13,6 +13,7 @@ import { useTabDeveloperMode } from "../hooks/use-developer-mode";
 import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 import { formatDuration } from "../lib/format-time";
+import { formatAbsoluteTime } from "../lib/relative-time";
 import { logger } from "../lib/logger";
 import { groupBySite } from "../lib/group-by-site";
 import { modelsAnswering } from "../lib/models-answered";
@@ -20,12 +21,13 @@ import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../lib/styles";
 import { cn } from "../lib/utils";
 import { rpcClient } from "../rpc/client";
 import { BranchFromReply } from "./branch-from-reply";
+import { ListenButton, useReadingOf } from "./listen/listen-button";
 import { RateReply } from "./rate-reply";
 import { ReplyErrors } from "./reply-errors";
 import { UndoReplyFiles } from "./undo-reply-files";
 import { CopyButton } from "./copy-button";
 import { SiteMark } from "./site-mark";
-import { ModelUsageChip, TooltipRow } from "./model-usage-chip";
+import { modelInfoRows, TooltipRow } from "./model-usage-chip";
 import { RelativeTime } from "./relative-time";
 import { replyHtml } from "./reply-html";
 import { SourceLink } from "./source-link";
@@ -94,6 +96,7 @@ export function AssistantMessagesFooter({
   );
   // A rating is kept under the reply's last message.
   const ratedId = messages.at(-1)?.id;
+  const isListenedTo = useReadingOf(ratedId) !== undefined;
   const rating = ratedId === undefined ? undefined : ratedReplies?.[ratedId];
 
   const { elapsedDuration, latestCreatedAt, messageText, modelsUsed, sources } =
@@ -201,7 +204,7 @@ export function AssistantMessagesFooter({
   // On each part of the row rather than the row, since the errors' count stays
   // up while the rest waits for the pointer.
   const onHover =
-    alwaysVisible || sources.length > 0 || rating !== undefined
+    alwaysVisible || sources.length > 0 || rating !== undefined || isListenedTo
       ? "opacity-100"
       : "opacity-0 group-hover/assistant-turn:opacity-100";
 
@@ -248,6 +251,13 @@ export function AssistantMessagesFooter({
               </TooltipTrigger>
               <TooltipContent>Copy message</TooltipContent>
             </Tooltip>
+            {chatId !== undefined && ratedId !== undefined && messageText && (
+              <ListenButton
+                chatId={chatId}
+                replyId={ratedId}
+                text={messageText}
+              />
+            )}
             {onBranch && (
               <BranchFromReply
                 at={latestCreatedAt}
@@ -268,40 +278,6 @@ export function AssistantMessagesFooter({
               ref={detailsRef}
             >
               {[
-                generationDuration > 0 && {
-                  detail: "duration",
-                  key: "duration",
-                  node: (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* The time the reply took on the clock. Generation time adds
-                        up every model call, and calls that ran side by side make
-                        it longer than the wait it stands for. */}
-                        <span className="cursor-default">
-                          {formatDuration(
-                            elapsedDuration ?? generationDuration,
-                          )}
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent className="p-3 text-xs">
-                        <div className="space-y-2">
-                          {elapsedDuration != null && (
-                            <TooltipRow
-                              label="Total time:"
-                              tabular
-                              value={formatDuration(elapsedDuration)}
-                            />
-                          )}
-                          <TooltipRow
-                            label="Generation time:"
-                            tabular
-                            value={formatDuration(generationDuration)}
-                          />
-                        </div>
-                      </TooltipContent>
-                    </Tooltip>
-                  ),
-                },
                 sources.length > 0 && {
                   key: "sources",
                   node: (
@@ -329,19 +305,52 @@ export function AssistantMessagesFooter({
                     </CollapsibleTrigger>
                   ),
                 },
-                ...modelsUsed.map((usage) => ({
-                  detail: "model",
-                  key: usage.requested?.uri ?? usage.modelId,
-                  node: <ModelUsageChip usage={usage} />,
-                })),
                 latestCreatedAt && {
                   detail: "time",
                   key: "time",
                   node: (
-                    <RelativeTime
-                      className="cursor-default whitespace-nowrap"
-                      date={latestCreatedAt}
-                    />
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="cursor-default whitespace-nowrap">
+                          <RelativeTime
+                            date={latestCreatedAt}
+                            tooltip={false}
+                          />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="p-3 text-xs">
+                        <div className="space-y-2">
+                          {modelsUsed.flatMap((usage, index) =>
+                            modelInfoRows(usage).map((row, at) => (
+                              <TooltipRow key={`${index}-${at}`} {...row} />
+                            )),
+                          )}
+                          {/* The time the reply took on the clock. Generation
+                          time adds up every model call, and calls that ran
+                          side by side make it longer than the wait. */}
+                          {generationDuration > 0 &&
+                            elapsedDuration != null && (
+                              <TooltipRow
+                                label="Total time:"
+                                tabular
+                                value={formatDuration(elapsedDuration)}
+                              />
+                            )}
+                          {generationDuration > 0 && (
+                            <TooltipRow
+                              label="Generation time:"
+                              tabular
+                              value={formatDuration(generationDuration)}
+                            />
+                          )}
+                          <TooltipRow
+                            label="Sent:"
+                            tabular
+                            value={formatAbsoluteTime(latestCreatedAt)}
+                          />
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
                   ),
                 },
               ]
@@ -424,16 +433,10 @@ export function AssistantMessagesFooter({
 }
 
 /**
- * What the row lets go of as it narrows, first to last: the time the reply
- * took, the model's name (its icon stays, and the card on hover still names
- * it), when it was sent, and Undo's label.
+ * What the row lets go of as it narrows, first to last: when the reply was
+ * sent, whose card says the rest about it, and Undo's label.
  */
-const DROP_ORDER = [
-  "[data-footer-detail='duration']",
-  "[data-footer-detail='model'] [data-model-name]:not(:only-child)",
-  "[data-footer-detail='time']",
-  "[data-undo-label]",
-];
+const DROP_ORDER = ["[data-footer-detail='time']", "[data-undo-label]"];
 
 /** The most source icons the Sources button shows; the list it opens has every one. */
 const SOURCE_ICONS_SHOWN = 3;

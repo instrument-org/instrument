@@ -78,6 +78,16 @@ const reply = {
   },
   parts: [
     {
+      metadata: {
+        createdAt: new Date(0),
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      text: "The report is ready.",
+      type: "text",
+    },
+    {
       data: {
         device: DeviceIdSchema.parse("dev_ABCDEFGH"),
         // The footer asks only whether the reply recorded any.
@@ -98,12 +108,11 @@ const reply = {
 describe("AssistantMessagesFooter at narrow widths", () => {
   // One row per step the row drops by, each the widest that takes it.
   it.each([
-    [428, true, ["12s", "Claude", "ago", "Undo changes"]],
-    [388, true, ["Claude", "ago", "Undo changes"]],
-    // Without Undo, when it was sent outlasts a column this narrow.
-    [160, false, ["ago"]],
-    [268, true, ["Undo changes"]],
+    [320, true, ["ago", "Undo changes"]],
+    [220, true, ["Undo changes"]],
     [148, true, []],
+    // Without Undo, when it was sent outlasts a column this narrow.
+    [130, false, ["ago"]],
   ] as const)(
     "keeps the row one line at %ipx (Undo %s), showing %j",
     async (width, withUndo, shown) => {
@@ -149,7 +158,7 @@ describe("AssistantMessagesFooter at narrow widths", () => {
         );
       }
       const text = (row as HTMLElement | null)?.innerText ?? "";
-      for (const each of ["12s", "Claude", "ago", "Undo changes"]) {
+      for (const each of ["ago", "Undo changes"]) {
         expect({ [each]: text.includes(each) }).toEqual({
           [each]: (shown as readonly string[]).includes(each),
         });
@@ -172,7 +181,7 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       document.fonts.delete(face);
     });
     const screen = await renderInBrowser(
-      <div style={{ fontFamily: `"${family}", monospace`, width: 428 }}>
+      <div style={{ fontFamily: `"${family}", monospace`, width: 272 }}>
         <AssistantMessagesFooter
           alwaysVisible
           chatId={"chat" as never}
@@ -187,12 +196,12 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       .getByRole("button", { name: "Copy" })
       .element()
       .closest<HTMLElement>("div.relative.flex");
-    // Set in the wide fallback, the time taken doesn't fit.
-    expect(row?.innerText).not.toContain("12s");
+    // Set in the wide fallback, when it was sent doesn't fit.
+    expect(row?.innerText).not.toContain("ago");
 
     document.fonts.add(face);
     await face.load();
-    await expect.poll(() => row?.innerText).toContain("12s");
+    await expect.poll(() => row?.innerText).toContain("ago");
   });
 });
 

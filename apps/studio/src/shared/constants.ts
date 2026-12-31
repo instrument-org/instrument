@@ -23,6 +23,10 @@ export const CODE_EDITOR_FOCUS_CHANNEL = "code-editor-focus";
 // electron-main/lib/context-menu.
 export const MENU_LINK_CHANNEL = "menu-link";
 
+// One-way word that a right click is over the words of a reply, sent the same
+// way, which gives the window's native menu Listen from Here.
+export const MENU_LISTEN_CHANNEL = "menu-listen";
+
 // The renderer's captured exceptions, serialized, for the main process to
 // build and keep as events. Its own channel rather than oRPC, so a capture
 // still arrives when RPC is what broke. See electron-main/lib/renderer-exceptions.

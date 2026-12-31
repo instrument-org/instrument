@@ -164,6 +164,17 @@ const events = {
       }
     }
   }),
+  /** Listen from Here was picked in the window's native menu. */
+  listenFromHere: base.handler(async function* ({ context, signal }) {
+    for await (const { webContentsId } of publisher.subscribe(
+      "window.listen-from-here",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield null;
+      }
+    }
+  }),
   /** Each press macOS gave this window, for it to say which it never heard. */
   systemPress: base.handler(async function* ({ context, signal }) {
     for await (const { press, webContentsId } of publisher.subscribe(

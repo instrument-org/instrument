@@ -5,6 +5,7 @@ import {
   CODE_EDITOR_FOCUS_CHANNEL,
   LAUNCH_PAGE_PATH,
   MENU_LINK_CHANNEL,
+  MENU_LISTEN_CHANNEL,
   RESOLVE_THEME_CHANNEL,
   SETUP_STATE_CHANNEL,
   START_FILE_DRAG_CHANNEL,
@@ -392,6 +393,9 @@ const api: Window["api"] = {
   // arrives, and this goes out ahead of it on the same frame.
   menuLinkRows: (rows) => {
     ipcRenderer.send(MENU_LINK_CHANNEL, rows);
+  },
+  menuListen: () => {
+    ipcRenderer.send(MENU_LISTEN_CHANNEL);
   },
   drafts: {
     apply: async (batch: DraftOpBatch) => {

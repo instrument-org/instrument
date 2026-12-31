@@ -38,7 +38,7 @@ export function ModelUsageChip({
       provider={usage.provider}
       providerConfigId={usage.requested?.params.providerConfigId}
       providerName={usage.requested?.providerName}
-      rows={getModelInfoRows(usage)}
+      rows={modelInfoRows(usage)}
     />
   );
 }
@@ -138,14 +138,15 @@ export function TooltipRow({
 }
 
 /**
- * The card behind a model chip.
+ * What a card says of the model behind a reply: a chip's, and the one over
+ * when a reply was sent.
  *
  * A routed turn has no `Model` row. The router is already named in the label of
  * the row below it -- and in the chip this card opens from -- so a `Model` row
  * would name it twice while disagreeing with the `Model ID` row underneath,
  * which carries the id of the model that actually answered.
  */
-function getModelInfoRows(usage: ModelUsage): {
+export function modelInfoRows(usage: ModelUsage): {
   label: string;
   value: string;
 }[] {

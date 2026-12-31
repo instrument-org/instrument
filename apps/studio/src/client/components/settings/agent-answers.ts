@@ -51,6 +51,8 @@ export const SETTING_ANSWERS = {
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",
+  "listen-speed": "listen-speed",
+  "listen-voice": "listen-voice",
   "count-active-users": READ_ONLY,
   "diagnostic-log": NO_SWITCH,
   "grok-account": SIGN_IN,

@@ -151,6 +151,18 @@ export const SETTINGS_INDEX = [
     title: "Dictation sounds",
   },
   {
+    detail: "Pick the voice replies are read aloud in.",
+    id: "listen-voice",
+    tab: "General",
+    title: "Listen voice",
+  },
+  {
+    detail: "Pick how fast replies are read aloud.",
+    id: "listen-speed",
+    tab: "General",
+    title: "Listen speed",
+  },
+  {
     detail: `Whether your computer lets ${APP_NAME} use the microphone.`,
     id: "microphone-access",
     tab: "General",
@@ -517,7 +529,7 @@ export const SETTINGS_PAGES: Record<
   }
 > = {
   General: {
-    detail: `How ${APP_NAME} looks, notifications, suggested messages and dictation: its microphone, language and sounds.`,
+    detail: `How ${APP_NAME} looks, notifications, suggested messages, the microphone, language and sounds of dictation, and the voice replies are read aloud in.`,
   },
   Account: {
     detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,

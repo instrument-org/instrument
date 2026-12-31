@@ -1,4 +1,5 @@
 import { DictationSettings } from "@/client/components/settings/dictation-settings";
+import { ListenSettings } from "@/client/components/settings/listen-settings";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
@@ -69,6 +70,9 @@ export function GeneralSection() {
       </SettingsSection>
       <SettingsSection title="Dictation">
         <DictationSettings />
+      </SettingsSection>
+      <SettingsSection title="Listen">
+        <ListenSettings />
       </SettingsSection>
     </SettingsPageBody>
   );

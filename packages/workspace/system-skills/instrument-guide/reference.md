@@ -8,7 +8,7 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 
 ### General (`general`)
 
-How Instrument looks, notifications, suggested messages and dictation: its microphone, language and sounds.
+How Instrument looks, notifications, suggested messages, the microphone, language and sounds of dictation, and the voice replies are read aloud in.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
 - **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
@@ -22,6 +22,8 @@ How Instrument looks, notifications, suggested messages and dictation: its micro
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
+- **Listen voice** (`listen-voice`): Pick the voice replies are read aloud in. You can change it.
+- **Listen speed** (`listen-speed`): Pick how fast replies are read aloud. You can change it.
 - **Microphone access** (`microphone-access`): Whether your computer lets Instrument use the microphone.
 - **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.

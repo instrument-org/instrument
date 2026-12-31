@@ -117,7 +117,7 @@ test("copies the Markdown alone where the formatted copy is refused", async () =
 
 // A call the app's quit cut off is stamped when the app closed, after the
 // step's own finish, and the clock time runs to it.
-test("times a turn to the last part that ended, past its message's finish", () => {
+test("times a turn to the last part that ended, past its message's finish", async () => {
   const message = assistantMessage();
   renderWithProviders(
     <AssistantMessagesFooter
@@ -148,7 +148,10 @@ test("times a turn to the last part that ended, past its message's finish", () =
     />,
   );
 
-  expect(screen.getByText("20s")).toBeTruthy();
+  fireEvent.pointerMove(screen.getByText(/1969|1970/));
+  const card = await screen.findByRole("tooltip");
+  expect(card.textContent).toContain("Total time:20s");
+  expect(card.textContent).toContain("Generation time:5s");
 });
 
 test("offers Branch only where the transcript can branch", () => {

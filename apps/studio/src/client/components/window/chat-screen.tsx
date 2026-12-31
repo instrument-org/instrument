@@ -1,6 +1,7 @@
 import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutChat } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useCountChatUp } from "@/client/components/listen/chats-up";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChatConversation } from "@/client/components/task/chat";
@@ -249,6 +250,8 @@ function ChatScreenOfRecord({
   useReadOnView({ chat, chatId, isUp });
   // Being looked at in the focused window is what takes its notifications away.
   useChatOnScreen({ chatId, isUp });
+  // A reply of it being read aloud shows in the sidebar while it is away.
+  useCountChatUp({ chatId, isUp });
 
   if (info.error instanceof WorkspaceStoppedError) {
     return <ChatsStopped />;

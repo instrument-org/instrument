@@ -78,6 +78,9 @@ declare global {
       // as a right click goes down, which the menu main
       // builds for it next takes. Absent outside Electron.
       menuLinkRows?: (rows: MenuLinkRow[]) => void;
+      // Says a right click is over the words of a reply, sent the same way,
+      // so the menu has Listen from Here. Absent outside Electron.
+      menuListen?: () => void;
       getFilePath: (file: File) => string;
       // The drafts main owns (`shared/drafts.ts`, `client/drafts/store.ts`):
       // every draft as the window loaded, ops sent back, and every change

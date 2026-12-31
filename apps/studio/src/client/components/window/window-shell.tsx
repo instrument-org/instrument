@@ -145,6 +145,7 @@ import { useSendContexts } from "./use-send-contexts";
 import { useScreenWays } from "./use-screen-ways";
 import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
+import { ListenHost } from "@/client/components/listen/listen-host";
 import { MissedRunsToast } from "./missed-runs-toast";
 import { UpdateCheckToast } from "./update-check-toast";
 
@@ -772,6 +773,7 @@ export function WindowShell({
                 }
               />
               <MissedRunsToast />
+              <ListenHost />
               <SidebarHiddenHint />
               <TrackpadSwipeArrow />
               <UpdateCheckToast />

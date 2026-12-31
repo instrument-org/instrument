@@ -1976,6 +1976,9 @@ function createAppWindow(
     onLinkRow: (row) => {
       publisher.publish("window.open-menu-link", { id: row, webContentsId });
     },
+    onListen: () => {
+      publisher.publish("window.listen-from-here", { webContentsId });
+    },
   });
 
   return window;

@@ -65,7 +65,7 @@ git push origin --delete land/release-<version>
 
 Run a failure once more with `gh run rerun <id> --failed`. One that fails again holds the tag until it is fixed, or until the person says to ship with it.
 
-Nothing above runs Studio's own tests on Windows. When this computer's notes on other machines (the global agent instructions say where they are) name a `run-on-windows` helper, run them there from the verify worktree's `apps/studio` while the rest runs: `run-on-windows pnpm exec vitest run --maxWorkers=60% --project node --project dom`. Its results go in the release report and don't hold the tag, since many of those tests assume a Mac's paths and fail on any Windows PC. Read each failure to tell those from something a person on Windows would hit, and name the second kind. When the PC is off or in use, go on without it and say so in the report.
+Nothing above runs Studio's own tests on Windows. When this computer's notes on other machines (the global agent instructions say where they are) name a `run-on-windows` helper, run them there from the verify worktree's `apps/studio` while the rest runs: `run-on-windows pnpm exec vitest run --maxWorkers=60% --project node --project dom`. Its results go in the release report and don't hold the tag. These tests hold on Windows, so read each failure as something a person on Windows would hit until the code says it is only the test, and name in the report the ones they would. When the PC is off or in use, go on without it and say so in the report.
 
 **4. Read the whole result.** `--output-logs errors-only` prints nothing for a passing task, so read the final `Tasks: N successful, M total` line rather than reading a quiet log as a full run.
 

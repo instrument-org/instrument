@@ -48,7 +48,13 @@ import {
   takeUpBoxAtom,
 } from "@/client/drafts/chat-box";
 import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
-import { type Draft, holdsSomething, repliesOf } from "@/shared/drafts";
+import {
+  type Draft,
+  holdsSomething,
+  isOnItsWay,
+  repliesOf,
+} from "@/shared/drafts";
+import { useAnsweredMutation } from "@/client/hooks/use-answered-mutation";
 import {
   applyDraftOpsAtom,
   claimDraftAgainAtom,
@@ -620,19 +626,19 @@ export function ChatConversation({
     id,
     sessionId: selectedSessionId,
   });
-  const { mutate: stopChat } = useMutation(
+  const stopChat = useAnsweredMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
   );
-  const { mutate: undoSendMessage } = useMutation(
+  const undoSendMessage = useAnsweredMutation(
     rpcClient.workspace.session.undoSend.mutationOptions(),
   );
   const { mutate: sendQueuedNow } = useMutation(
     rpcClient.workspace.session.sendQueuedNow.mutationOptions(),
   );
-  const { mutate: editWhenDone } = useMutation(
+  const editWhenDone = useAnsweredMutation(
     rpcClient.workspace.session.editWhenDone.mutationOptions(),
   );
-  const { mutate: removeWhenDone } = useMutation(
+  const removeWhenDone = useAnsweredMutation(
     rpcClient.workspace.session.removeWhenDone.mutationOptions(),
   );
   const { mutate: sendWhenDoneNow } = useMutation(
@@ -1297,10 +1303,11 @@ export function ChatConversation({
    * the box, one message per line, so a run of queued messages comes back as
    * one. A chat's opening draft, coming back alone with nothing typed since
    * and no reply waiting, turns the tab back into the new chat it was sent
-   * from, and the chat, left with nothing, is removed.
+   * from, and the chat, left with nothing, is removed. Two presses of Stop
+   * can both be answered with one draft, which the first gives back.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
-    const stored = store.get(draftsAtom);
+    const stored = store.get(draftsAtom).filter(isOnItsWay);
     const [draft, ...more] = draftIds.flatMap(
       (draftId) => stored.find((each) => each.id === draftId) ?? [],
     );
@@ -1782,16 +1789,11 @@ export function ChatConversation({
     // another send is on its way, which says the person moved on.
     const takeBack =
       draftKey.scope === "chat" && !isWaitingToSettle && !isSending;
-    stopChat(
-      { id, ...(takeBack && { takeBack }) },
-      {
-        onSuccess: ({ takenBack }) => {
-          if (takenBack) {
-            giveBack(takenBack);
-          }
-        },
-      },
-    );
+    stopChat({ id, ...(takeBack && { takeBack }) }, ({ takenBack }) => {
+      if (takenBack) {
+        giveBack(takenBack);
+      }
+    });
   };
 
   /**
@@ -1800,18 +1802,13 @@ export function ChatConversation({
    * sent.
    */
   const undoSend = (messageId: StoreId.Message) => {
-    undoSendMessage(
-      { id, messageId },
-      {
-        onSuccess: ({ sent, takenBack }) => {
-          if (takenBack) {
-            giveBack(takenBack);
-          } else if (sent) {
-            toast.info("That message was already sent");
-          }
-        },
-      },
-    );
+    undoSendMessage({ id, messageId }, ({ sent, takenBack }) => {
+      if (takenBack) {
+        giveBack(takenBack);
+      } else if (sent) {
+        toast.info("That message was already sent");
+      }
+    });
   };
 
   /** Stop and send on a queued message, which the agent may have read as the press landed. */
@@ -1837,36 +1834,29 @@ export function ChatConversation({
     onEdit: (whenDoneId, prompt) => {
       editWhenDone(
         { id, prompt, whenDone: whenDoneId },
-        {
-          onSuccess: ({ draftId, sent }) => {
-            // Its draft takes the new words, which a Stop gives back.
-            if (draftId !== undefined) {
-              void applyDraftOps([
-                { id: draftId, set: { words: prompt }, type: "update" },
-              ]);
-            } else if (sent) {
-              toast.info("That message was already sent");
-            }
-          },
+        ({ draftId, sent }) => {
+          // Its draft takes the new words, which a Stop gives back.
+          if (draftId !== undefined) {
+            void applyDraftOps([
+              { id: draftId, set: { words: prompt }, type: "update" },
+            ]);
+          } else if (sent) {
+            toast.info("That message was already sent");
+          }
         },
       );
     },
     onRemove: (whenDoneId) => {
-      removeWhenDone(
-        { id, whenDone: whenDoneId },
-        {
-          onSuccess: ({ draftId, sent }) => {
-            if (draftId !== undefined) {
-              void applyDraftOps([
-                { id: draftId, type: "release" },
-                { id: draftId, type: "remove" },
-              ]);
-            } else if (sent) {
-              toast.info("That message was already sent");
-            }
-          },
-        },
-      );
+      removeWhenDone({ id, whenDone: whenDoneId }, ({ draftId, sent }) => {
+        if (draftId !== undefined) {
+          void applyDraftOps([
+            { id: draftId, type: "release" },
+            { id: draftId, type: "remove" },
+          ]);
+        } else if (sent) {
+          toast.info("That message was already sent");
+        }
+      });
     },
     onSendNow: (whenDoneId) => {
       sendWhenDoneNow({ id, whenDone: whenDoneId });

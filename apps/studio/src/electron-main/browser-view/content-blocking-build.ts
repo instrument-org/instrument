@@ -1,6 +1,16 @@
+import { createHash } from "node:crypto";
 import { type Worker, type WorkerOptions } from "node:worker_threads";
 
 import type { EngineSources } from "./content-blocking-worker";
+
+/** `bytes` as text, or an error where they are not the ones `sha256` names. */
+export function textOf(bytes: Uint8Array, sha256: string): string {
+  const actual = createHash("sha256").update(bytes).digest("hex");
+  if (actual !== sha256) {
+    throw new Error(`Expected SHA-256 ${sha256}, got ${actual}`);
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 /**
  * The blocking engine built from the lists' text, serialized, by the worker

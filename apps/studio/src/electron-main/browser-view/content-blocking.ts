@@ -22,7 +22,7 @@ import { noop } from "radashi";
 import { parse } from "tldts";
 import { withoutWww } from "@instrument-org/shared";
 
-import { buildEngine } from "./content-blocking-build";
+import { buildEngine, textOf } from "./content-blocking-build";
 import createEngineWorker from "./content-blocking-worker?nodeWorker";
 
 /**
@@ -50,36 +50,61 @@ const REFRESH_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * The built engine under userData. The number goes up when the way the lists
- * are read changes, so an engine built the old way is not served for the rest
- * of its week. `content-blocking-engine.bin`, with no number, is what builds
- * up to 3.1.13 wrote, some with rules in it that blocked most sites' scripts
- * (`MISREAD_RULE` in the worker).
+ * are read changes or `SCRIPTS` does, so an engine built the old way is not
+ * served for the rest of its week.
  */
-const ENGINE_FILE = "content-blocking-engine-2.bin";
-const OLD_ENGINE_FILE = "content-blocking-engine.bin";
+const ENGINE_FILE = "content-blocking-engine-3.bin";
+/**
+ * Engines earlier builds wrote: up to 3.1.13, some with rules in them that
+ * blocked most sites' scripts (`MISREAD_RULE` in the worker), then with
+ * whatever scripts Ghostery's repository had that week.
+ */
+const OLD_ENGINE_FILES = [
+  "content-blocking-engine.bin",
+  "content-blocking-engine-2.bin",
+];
 
 const UBLOCK_ORIGIN =
   "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/";
 
 /**
- * Ghostery's ads-and-tracking set, fetched from where each list is published
- * rather than from the engine's mirror of them, which updates only when that
- * repository's bot lands a commit and drops uBlock Origin's newer yearly
- * lists. uBlock Origin's main list pulls those in with `!#include`, which
- * `fetchList` follows.
+ * With `UBLOCK_LISTS`, Ghostery's ads-and-tracking set, fetched from where
+ * each list is published rather than from the engine's mirror of them, which
+ * updates only when that repository's bot lands a commit and drops uBlock
+ * Origin's newer yearly lists.
  */
 const FILTER_LISTS = [
   "https://easylist.to/easylist/easylist.txt",
   "https://easylist.to/easylist/easyprivacy.txt",
   "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext",
-  ...[
-    "filters.txt",
-    "badware.txt",
-    "privacy.txt",
-    "quick-fixes.txt",
-    "unbreak.txt",
-  ].map((name) => `${UBLOCK_ORIGIN}${name}`),
 ];
+
+/**
+ * uBlock Origin's lists, the only ones whose rules may run its trusted
+ * scripts. The main one pulls in the yearly ones with `!#include`, which
+ * `fetchList` follows.
+ */
+const UBLOCK_LISTS = [
+  "filters.txt",
+  "badware.txt",
+  "privacy.txt",
+  "quick-fixes.txt",
+  "unbreak.txt",
+].map((name) => `${UBLOCK_ORIGIN}${name}`);
+
+/**
+ * uBlock Origin's scripts, which a list's rules run in a page by name, and its
+ * stand-ins for files a rule blocks, as Ghostery builds them into one file.
+ * The lists are text the engine reads, but this is code that runs as the site
+ * a person is signed in to, so it comes from one commit and is used only while
+ * its bytes are the ones that were read before it was chosen. A rule naming a
+ * script it does not have does nothing. Move the commit and the hash together,
+ * and `ENGINE_FILE` with them, when `@ghostery/adblocker` is updated.
+ */
+const SCRIPTS = {
+  sha256: "5ce0ce483f0e5514308ccb0240960a9dd7bfeab417debeef96960dce2c95f690",
+  url: "https://raw.githubusercontent.com/ghostery/adblocker/7f5784d0a1dc177171ee3d6d39a7e4ac7a7eecec/packages/adblocker/assets/ublock-origin/resources.json",
+};
 
 const INJECT_CHANNEL = "@ghostery/adblocker/inject-cosmetic-filters";
 const MUTATION_OBSERVER_CHANNEL =
@@ -451,7 +476,9 @@ export function adBlockingReport(): {
 async function loadEngine() {
   const userData = app.getPath("userData");
   const cachePath = path.join(userData, ENGINE_FILE);
-  void fs.rm(path.join(userData, OLD_ENGINE_FILE), { force: true }).catch(noop);
+  for (const old of OLD_ENGINE_FILES) {
+    void fs.rm(path.join(userData, old), { force: true }).catch(noop);
+  }
   // The library and the engine on disk are read at once.
   const [library, cached] = await Promise.all([
     import("@ghostery/adblocker").catch((error: unknown) => {
@@ -464,7 +491,7 @@ async function loadEngine() {
     return;
   }
   adblocker = library;
-  const { fetchResources, FiltersEngine } = library;
+  const { FiltersEngine } = library;
   let age = Number.POSITIVE_INFINITY;
   try {
     if (cached) {
@@ -480,15 +507,17 @@ async function loadEngine() {
     return;
   }
   try {
-    const [lists, resources] = await Promise.all([
-      Promise.all(FILTER_LISTS.map((url) => fetchList(url, new Set()))),
-      fetchResources(fetchOverChromium),
+    const [lists, trustedLists, resources] = await Promise.all([
+      fetchLists(FILTER_LISTS),
+      fetchLists(UBLOCK_LISTS),
+      fetchScripts(),
     ]);
     // Built in a worker: parsing the lists is seconds of CPU on a slow
     // computer, and on main it holds up the windows loading at launch.
     const bytes = await buildEngine(createEngineWorker, {
-      lists: lists.join("\n"),
+      lists,
       resources,
+      trustedLists,
     });
     engine = FiltersEngine.deserialize(bytes);
     listsUpdatedAt = Date.now();
@@ -509,6 +538,20 @@ async function loadEngine() {
  */
 function fetchOverChromium(url: string) {
   return net.fetch(url);
+}
+
+/** The scripts' file, or an error where it is not the one `SCRIPTS` names. */
+async function fetchScripts(): Promise<string> {
+  const response = await fetchOverChromium(SCRIPTS.url);
+  if (!response.ok) {
+    throw new Error(`${response.status} fetching ${SCRIPTS.url}`);
+  }
+  return textOf(new Uint8Array(await response.arrayBuffer()), SCRIPTS.sha256);
+}
+
+async function fetchLists(urls: string[]): Promise<string> {
+  const lists = await Promise.all(urls.map((url) => fetchList(url, new Set())));
+  return lists.join("\n");
 }
 
 /**

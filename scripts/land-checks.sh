@@ -1,54 +1,54 @@
 #!/usr/bin/env bash
-# The checks scripts/land.sh runs on what a landing changes, from the top of
-# the worktree being landed:
+# The checks a session can run on its change before landing it, from the top of
+# its worktree. It picks the ones the change needs: scripts/land.sh runs none
+# and lands whatever they said.
 #
-#   scripts/land-checks.sh preview <target>  # printed before queuing, never enforced
-#   scripts/land-checks.sh all <target>      # what CI would fail on for the change
-#   scripts/land-checks.sh types <target>    # the types alone, after an unrelated move
+#   scripts/land-checks.sh preview <target>  # what has run on the change, what the target is
+#                                            # failing, and the contracts and docs it touches
+#   scripts/land-checks.sh types <target>    # every package it touches or that depends on one
+#   scripts/land-checks.sh lint <target>     # the files it changes
+#   scripts/land-checks.sh docs <target>     # links, cited paths and indexes in docs/
+#   scripts/land-checks.sh unused <target>   # unused code across the repo
+#   scripts/land-checks.sh compiler <target> # what the React Compiler skips in the files it changes
+#   scripts/land-checks.sh all <target>      # all of the above
+#   scripts/land-checks.sh tests <target>    # the node and dom tests it reaches, the
+#                                            # RELATED_TESTS_LIMIT nearest at most
+#   scripts/land-checks.sh build <target>    # Studio's startup bundle against its budget
 #   scripts/land-checks.sh moved <target> <file>...
-#                                            # after the target moved and changed these
-#                                            # files the change changes too
-#   scripts/land-checks.sh ci <target>      # with LAND_CI=1, CI on the change, before it queues
+#                                            # the types, and the given files' lint
+#   scripts/land-checks.sh ci <target>       # with LAND_CI=1, CI on the change, before it lands
 #   scripts/land-checks.sh after-push <target> <sha>
 #                                            # once CI on a pushed landing finishes, what
 #                                            # it turned red (scripts/ci-state.ts --after)
-#   scripts/land-checks.sh modes             # the modes above, for land.sh to ask
+#   scripts/land-checks.sh modes             # the modes land.sh asks about, `chosen` among
+#                                            # them: the session chooses its checks
 #
-# What is checked is `git diff <target>...HEAD`, so a batch of branches is
-# checked as one change; `moved` checks the types and the given files' lint.
-# Exits nonzero on the first failing check.
+# What is checked is `git diff <target>...HEAD`. A failing test in a file the
+# change does not touch runs once more, and then on the target, before it
+# counts, and is logged as flaky either way. Exits nonzero on a failing check.
 #
-# A landing runs no tests and does not build Studio: CI does both after the
-# push, on Linux and Windows. A test only a Mac runs is not in CI, so run it
-# before landing a change it covers. `LAND_TESTS=1 scripts/land.sh` runs them first, for a change likely to
-# break something, and `moved` then runs the given files' related tests too.
-# Of the tests a change reaches, at most the RELATED_TESTS_LIMIT nearest it
-# run. A failing test in a file the change does not touch runs once more, and
-# then on the target, before it fails the landing, and is logged as flaky
-# either way.
-#
-# What a test or the build shows comes from CI after the push, which `after-push` reports for the landing's session to fix.
+# CI runs every check, the tests and the build after the push, on Linux and
+# Windows, which `after-push` reports for the landing's session to fix. A test
+# only a Mac runs is not in CI.
 # `LAND_CI=1 scripts/land.sh` runs CI first, for a change most likely to break
 # on another platform: `ci` pushes the change merged onto the target as a
 # commit of its own to `land/<branch>`, which ci.yml runs on, and waits for
 # that run (scripts/ci-state.ts --candidate). It lands unless the run fails
 # what the target's last few runs did not. A change to docs/ alone and a
-# target other than main skip it. A branch that waits in the queue and goes
-# into another's batch is not checked by CI together with it.
+# target other than main skip it.
 #
 # instrument-org/internal and instrument-org/skills land through the same
-# agent-hooks land.sh with a land-checks.sh of their own. A change here to
-# what a landing checks or how it treats a failure goes into theirs too, where
-# they run that check.
+# agent-hooks land.sh with a land-checks.sh of their own, which it runs before
+# each landing there.
 set -euo pipefail
 
 mode=${1:-}
 target=${2:-}
 if [[ "$mode" == modes ]]; then
-  echo "preview all types moved ci after-push"
+  echo "preview all types moved ci after-push chosen"
   exit 0
 fi
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|ci <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|lint|docs|unused|compiler|tests|build|ci <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -57,8 +57,34 @@ fail() {
 
 changed=$(git diff --name-only "$target"...HEAD)
 
+# The checks run in this worktree, one `<sha> <check> passed|failed` a line.
+ran=$(git rev-parse --path-format=absolute --git-dir)/land-checks-ran
+record() {
+  local outcome=passed
+  (($1 == 0)) || outcome=failed
+  echo "$(git rev-parse HEAD) $mode $outcome" >> "$ran"
+}
+
 preview() {
-  # What is failing on the target, printed before the slow checks.
+  # The last outcome of each check here, and whether the branch has changed
+  # since. A rebase counts as a change.
+  local check last sha outcome none=
+  for check in types lint docs unused compiler tests build; do
+    last=$(grep -E "^[0-9a-f]+ ($check$([[ "$check" =~ ^(tests|build)$ ]] || echo '|all')) " "$ran" 2> /dev/null | tail -1 || true)
+    if [[ -z "$last" ]]; then
+      none+=" $check"
+      continue
+    fi
+    read -r sha _ outcome <<< "$last"
+    if [[ "$sha" == "$(git rev-parse HEAD)" ]]; then
+      echo "land: $check $outcome"
+    else
+      echo "land: $check $outcome before the branch last changed"
+    fi
+  done
+  [[ -z "$none" ]] || echo "land: not run on this branch:$none"
+
+  # What is failing on the target.
   node scripts/ci-state.ts "$target" || true
 
   # The Commits-to contracts of the commits that wrote the lines this branch
@@ -86,49 +112,43 @@ lint_files() {
     pnpm exec oxlint --type-aware --quiet --no-error-on-unmatched-pattern $lintable
   fi
 }
-run_checks() {
-  # Types across every package the branch touched and every package that
-  # depends on one, since a changed signature breaks callers in files it never
-  # opened.
-  check_types
-  lint_files "$changed"
-  # Links and cited paths in docs/ and the docs indexes: a rename in code is
-  # what breaks a doc, so a branch that renames fixes the docs it broke.
+# Links and cited paths in docs/ and the docs indexes: a rename in code is what
+# breaks a doc, so a branch that renames fixes the docs it broke.
+check_docs() {
   node scripts/docs.ts || fail "docs/ has broken links or a stale index; fix what is printed (\`pnpm fix\` rewrites the indexes)"
-  # Unused code anywhere, as CI checks it: deleting a caller leaves an export
-  # unused in a file the branch never opened. Each finding is a line to fix.
-  pnpm exec knip || fail "knip finds unused code; fix it before landing, wherever it is"
-
-  # What Studio loads before its first window, against its budget, as CI
-  # checks it. Its build is the slowest check here, so only a branch that
-  # changes what a build bundles runs it: source outside tests, a manifest,
-  # the lockfile, or the build's own config.
-  if [[ -n "${LAND_TESTS:-}" ]] && grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
-    grep -qvE '\.test\.tsx?$|\.test-d\.ts$|/__tests__/|/test-utils?/'; then
-    pnpm --filter @instrument-org/studio run --if-present check:startup ||
-      fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
-  fi
-
-  # What the React Compiler skips in the client files the branch changes
-  # (apps/studio/scripts/react-compiler-skips.ts). A changed lockfile can move
-  # the compiler itself, and a change to the script what it records, so both
-  # get the whole client.
+}
+# Unused code anywhere, as CI checks it: deleting a caller leaves an export
+# unused in a file the branch never opened.
+check_unused() {
+  pnpm exec knip || fail "knip finds unused code, printed above"
+}
+# What Studio loads before its first window, against its budget, as CI checks
+# it.
+check_build() {
+  pnpm --filter @instrument-org/studio run --if-present check:startup ||
+    fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
+}
+# What the React Compiler skips in the client files the branch changes
+# (apps/studio/scripts/react-compiler-skips.ts). A changed lockfile can move
+# the compiler itself, and a change to the script what it records, so both get
+# the whole client.
+check_compiler() {
+  local client
   client=$(grep -E '^apps/studio/src/client/' <<< "$changed" | sed 's#^apps/studio/src/client/##' || true)
   if grep -qxE 'pnpm-lock.yaml|apps/studio/scripts/react-compiler-skips.ts' <<< "$changed"; then
-    node apps/studio/scripts/react-compiler-skips.ts --all ||
-      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
-  elif [[ -n "$client" ]]; then
-    # shellcheck disable=SC2086
-    node apps/studio/scripts/react-compiler-skips.ts $client ||
-      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
+    client=--all
   fi
-
-  check_claude_code
-  if [[ -n "${LAND_TESTS:-}" ]]; then
-    related_tests "$changed"
-  else
-    echo "land: CI runs the tests and Studio's build after the push; LAND_TESTS=1 runs them before landing"
-  fi
+  [[ -n "$client" ]] || return 0
+  # shellcheck disable=SC2086
+  node apps/studio/scripts/react-compiler-skips.ts $client ||
+    fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
+}
+check_all() {
+  check_types
+  lint_files "$changed"
+  check_docs
+  check_unused
+  check_compiler
 }
 
 # Whether the Claude Code a new Agent SDK brings still reads the transcripts
@@ -245,14 +265,14 @@ fails_on_target() {
   if ! git submodule update -q registry; then
     git checkout -q "$head"
     git submodule update -q registry || true
-    trap - EXIT
+    trap 'record $?' EXIT
     return 2
   fi
   echo "land: running them on $target, to see whether they fail there as well"
   (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% "$@") || status=$?
   git checkout -q "$head"
   git submodule update -q registry
-  trap - EXIT
+  trap 'record $?' EXIT
   ((status != 0))
 }
 
@@ -307,19 +327,16 @@ related_tests() {
   done
 }
 
-# After the target moved and changed files this change changes too: the
-# types, and the lint and related tests of those files. The rest was checked
-# on the change before the move and on the target's commits when they landed,
-# and CI checks the whole once it is pushed.
+# After the target moved and changed files this change changes too: the types,
+# and the lint of those files.
 moved_checks() {
   local files
   files=$(printf '%s\n' "$@" | sed '/^$/d' | sort -u)
   check_types
   lint_files "$files"
-  [[ -z "${LAND_TESTS:-}" ]] || related_tests "$files"
 }
 
-# With LAND_CI=1, CI on the change merged onto the target, before it queues.
+# With LAND_CI=1, CI on the change merged onto the target, before it lands.
 # The merge commit carries fixed dates, so the same change on the same target
 # is the same commit, and a rerun reads the run it already had.
 ci_checks() {
@@ -362,13 +379,25 @@ ci_checks() {
 }
 
 case "$mode" in
+  all | types | lint | docs | unused | compiler | tests | build) trap 'record $?' EXIT ;;
+esac
+case "$mode" in
   preview) preview ;;
-  all) run_checks ;;
+  all) check_all ;;
   types) check_types ;;
+  lint) lint_files "$changed" ;;
+  docs) check_docs ;;
+  unused) check_unused ;;
+  compiler) check_compiler ;;
+  tests)
+    check_claude_code
+    related_tests "$changed"
+    ;;
+  build) check_build ;;
   moved) moved_checks "${@:3}" ;;
   ci) ci_checks ;;
   # exec: bash reads a script as it runs, and this one waits long enough for a
   # commit to the primary checkout to change the file under it.
   after-push) exec node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
-  *) fail "unknown check $mode; preview, all, types, moved, ci or after-push" ;;
+  *) fail "unknown check $mode; see the top of scripts/land-checks.sh" ;;
 esac

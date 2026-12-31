@@ -1,5 +1,5 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: packages/workspace/src/**/*.ts with process\.env|child_process|execa
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

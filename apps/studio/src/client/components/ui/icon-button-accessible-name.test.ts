@@ -1,5 +1,5 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end: apps/studio/src/client/**/*.tsx with Tooltip
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";

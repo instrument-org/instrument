@@ -1,6 +1,6 @@
 // land: every landing. It reads user-agent.ts as text and checks the engine
 // itself, so neither an edit there nor an Electron upgrade is a change
-// `vitest related` traces to it; scripts/land.sh always runs it.
+// `vitest related` traces to it; `land-checks.sh tests` always runs it.
 // turn end: apps/studio/src/electron-main/lib/user-agent.ts, apps/studio/src/electron-main/browser-view/guest-session.ts with applyStandardUserAgent
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

@@ -1,5 +1,5 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
-// trace to the change that breaks it, so scripts/land.sh always runs it.
+// trace to the change that breaks it, so `land-checks.sh tests` always runs it.
 // turn end, regenerating: apps/studio/src/client/components/settings/*, apps/studio/src/electron-main/menus/*, apps/studio/src/shared/*, packages/workspace/system-skills/instrument-guide/reference.md
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,8 +1,8 @@
 // What the React Compiler skips in the files named, over the skips recorded
 // here, and the scopes it lets go of in the components named in PRUNED. The
 // whole client takes the compiler 20 seconds, so a turn's end asks about the
-// files it edited (scripts/turn-end.ts), a landing about the files it changes
-// (scripts/land-checks.sh), and CI about all (check:react-compiler).
+// files it edited (scripts/turn-end.ts), a session about the files its branch
+// changes (scripts/land-checks.sh), and CI about all (check:react-compiler).
 //
 //   node scripts/react-compiler-skips.ts <file>...
 //   node scripts/react-compiler-skips.ts --all

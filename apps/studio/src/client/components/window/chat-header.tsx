@@ -107,8 +107,15 @@ export function ChatHeader({
         )}
         ref={head}
       >
-        {top?.lead}
-        <div className="flex h-8 min-w-0 flex-1 items-center gap-x-1">
+        {top?.lead && (
+          <div className="shrink-0" {...{ [FOLLOWS_SLIDE]: "start" }}>
+            {top.lead}
+          </div>
+        )}
+        <div
+          className="flex h-8 min-w-0 flex-1 items-center gap-x-1"
+          {...{ [FOLLOWS_SLIDE]: "start" }}
+        >
           {chat ? (
             <ChatHeading
               chat={chat}
@@ -129,8 +136,10 @@ export function ChatHeader({
             </h2>
           )}
         </div>
+        {/* On the head's own ground, over a title that runs under it while a
+          slide has the head wider than its frame. */}
         <div
-          className="flex shrink-0 items-center gap-x-2"
+          className="flex shrink-0 items-center gap-x-2 bg-background"
           {...{ [FOLLOWS_SLIDE]: "end" }}
         >
           <div className="window-controls flex h-8 shrink-0 items-center gap-x-1">

@@ -5,7 +5,7 @@
  * against the edge of its frame away from the rail: a rail closing uncovers
  * the page already laid out, and a rail opening covers it. The frame around
  * the page follows the slide on every frame, as a window's resize does,
- * which holds nothing, and what is centered in the page or stands at its far
+ * which holds nothing, and what is centered in the page or stands at either
  * edge moves with the frame (`FOLLOWS_SLIDE`).
  *
  * Driven on the elements themselves, since a slide is a few hundred
@@ -56,8 +56,9 @@ export function holdThroughSlides(part: SlidePart) {
 /**
  * Marks a part of a held page that keeps its place in the frame through a
  * slide, moved and never laid out: a column centered in the page, by the
- * most px it is wide, or `end` for what stands at its right edge. Without it the part goes
- * where the slide leaves it on the first frame, ahead of the frame's edge.
+ * most px it is wide, `start` for what stands at its left edge, or `end` for
+ * what stands at its right. Without it the part goes where the slide leaves
+ * it on the first frame, ahead of the frame's edge.
  */
 export const FOLLOWS_SLIDE = "data-follows-slide";
 
@@ -90,8 +91,8 @@ function moveMarked(
   const pageAt = railSide === "right" ? 0 : slack;
   for (const part of marked) {
     const follows = part.getAttribute(FOLLOWS_SLIDE);
-    let to = slack;
-    if (follows !== "end") {
+    let to = follows === "start" ? 0 : slack;
+    if (follows !== "start" && follows !== "end") {
       // Centered, but never past the frame's left edge: a column laid out for
       // the room to come is wider than the frame at first, and its lines read
       // from their start.

@@ -121,6 +121,11 @@ function BesidePage({ side = "left" }: { side?: "left" | "right" }) {
             {...{ [FOLLOWS_SLIDE]: 500 }}
           />
           <div
+            className="w-10"
+            data-testid="title"
+            {...{ [FOLLOWS_SLIDE]: "start" }}
+          />
+          <div
             className="ml-auto w-10"
             data-testid="corner"
             {...{ [FOLLOWS_SLIDE]: "end" }}
@@ -152,6 +157,7 @@ async function besidePage(side?: "left" | "right") {
     corner: screen.getByTestId("corner").element(),
     frame,
     page,
+    title: screen.getByTestId("title").element(),
     wide: screen.getByTestId("wide").element(),
     toggle: screen.getByRole("button", { name: "Toggle" }),
   };
@@ -508,9 +514,9 @@ it("moves a page held inside another to where both slides leave it", async () =>
 });
 
 it.each(["left", "right"] as const)(
-  "keeps a centered column and a far corner in their places in the frame through a slide of a rail at the %s",
+  "keeps a centered column and what stands at both edges in their places in the frame through a slide of a rail at the %s",
   async (side) => {
-    const { column, corner, frame, page, toggle, wide } =
+    const { column, corner, frame, page, title, toggle, wide } =
       await besidePage(side);
     await nextFrame();
     await nextFrame();
@@ -523,6 +529,7 @@ it.each(["left", "right"] as const)(
       strays.push(
         Math.abs((columnBox.left + columnBox.right - box.left - box.right) / 2),
         Math.abs(corner.getBoundingClientRect().right - box.right),
+        Math.abs(title.getBoundingClientRect().left - box.left),
         // Wider than the frame at its narrowest, it starts at its edge.
         box.left - wide.getBoundingClientRect().left,
       );

@@ -370,6 +370,7 @@ export function FilesScreen({
   // goes whenever another tab comes up there; its page stays live for it.
   const keepsHostedPage = useKeepsHostedPage(tabId);
   const {
+    followFile: moveHosted,
     release: releaseHosted,
     setSlot,
     tabId: hostedTabId,
@@ -552,7 +553,8 @@ export function FilesScreen({
   });
   // The one thing outside the app that moves a tab: the very file it shows,
   // moved or renamed, which it goes on showing at its new path.
-  const fileMoved = useEffectEvent((moved: string) => {
+  const fileMoved = useEffectEvent((from: string, moved: string) => {
+    moveHosted({ from, to: moved });
     go({ file: moved, select: selectOf(moved), type: "fileMoved" });
   });
   // A version shown over the file whose copy has gone since, as a chat keeps
@@ -616,7 +618,7 @@ export function FilesScreen({
             if (moved === null) {
               fileGone(file);
             } else {
-              fileMoved(moved);
+              fileMoved(file, moved);
             }
           });
       } else {

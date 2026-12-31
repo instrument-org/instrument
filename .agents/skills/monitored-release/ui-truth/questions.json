@@ -146,7 +146,7 @@
   {
     "id": 9,
     "question": "How do I open the page I'm looking at in Safari instead?",
-    "answer": "The default browser's icon button at the end of the address field, beside the star, or ⋮ (More actions) › Open in Safari. Either is correct (it opens the computer's default browser).",
+    "answer": "⋮ (More actions) at the right end of the page's toolbar › Open in Safari (it names and opens the computer's default browser). For a page alone in its tab group, right-clicking the group's row in the sidebar › Open With Safari does the same. The address field has no button for it.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/open-in-app.tsx",
@@ -662,11 +662,11 @@
   {
     "id": 41,
     "question": "A site I use has its own Cmd+K shortcut. How do I use it in Instrument, and how do I get Instrument's menu there?",
-    "answer": "Just press ⌘K on the page: the site gets it first. While its own menu is up, a line says ⌘K again for Instrument, and pressing ⌘K again within three seconds opens Instrument's menu. On a page with no use for ⌘K, the first press opens Instrument's.",
+    "answer": "Just press ⌘K on the page: the site gets it first. While its own menu is up, a line says Press ⌘K again to open the command menu, and pressing ⌘K again within three seconds opens Instrument's menu. On a page with no use for ⌘K, the first press opens Instrument's.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/use-window-commands.ts",
-        "text": "again for Instrument"
+        "text": "again to open the command menu"
       }
     ]
   },
@@ -719,7 +719,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/apps-home.tsx",
-        "text": "connectOnPage(entry, asked);"
+        "text": "connectOnPage(entry);"
       },
       {
         "file": "apps/studio/src/shared/window/apps-parts.ts",
@@ -837,7 +837,7 @@
   {
     "id": 50,
     "question": "Can I use two Claude accounts in Instrument, like a work one and a personal one?",
-    "answer": "Yes: Settings › Providers, the ⋯ on the Claude account › Add another account, which signs in to the next one. Each account then has its own line, named by its email, with its own ⋯ (Disable, Sign out…); a chat runs on the account whose model it uses.",
+    "answer": "Yes: Settings › AI providers, Add another account at the end of the Claude subscription's line (a button under the accounts once there are several), which signs in to the next one. The account menu at the top of Claude's models in the model picker has Add Another Account… too. Each account then has its own row, named by its email or the name given it with Edit Account…, with its own ⋯ (Edit Account…, Disable, Sign Out…); a chat runs on the account whose model it uses.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/plan-accounts-card.tsx",
@@ -997,7 +997,7 @@
       },
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",
-        "text": "Choose Quit from that icon to stop everything."
+        "text": "Let scheduled chats run after you quit ${APP_NAME}. To quit completely, use the icon in ${trayPlace}."
       }
     ]
   },
@@ -1008,7 +1008,7 @@
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",
-        "text": "When you close the last window with a chat scheduled"
+        "text": "Let scheduled chats run after you close the last window."
       },
       {
         "file": "apps/studio/src/electron-main/tray/keeps-running.ts",

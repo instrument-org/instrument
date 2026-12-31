@@ -7,6 +7,7 @@ import { workspacePlaces } from "../workspace-places";
 import {
   COMPUTER_SETTINGS_APPS,
   ListSettingsAnswerSchema,
+  SETTING_CHANGED_META,
   SetSettingsAnswerSchema,
 } from "./apps";
 
@@ -35,6 +36,19 @@ export function computerSettingChanges(answer: unknown): SettingChange[] {
         title,
         ...(!undoable && { undoable }),
       }))
+    : [];
+}
+
+/** The card's row for a setting a `set_settings` call says, by its progress, that it changed. */
+export function settingChangedIn(progress: unknown): SettingChange[] {
+  const parsed = z
+    .object({ _meta: z.object({ [SETTING_CHANGED_META]: z.unknown() }) })
+    .safeParse(progress);
+  return parsed.success
+    ? computerSettingChanges({
+        changed: [parsed.data._meta[SETTING_CHANGED_META]],
+        notChanged: [],
+      })
     : [];
 }
 

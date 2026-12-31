@@ -2,6 +2,7 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
+import { AsyncResource } from "node:async_hooks";
 import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
@@ -20,9 +21,12 @@ import {
   withWritableFolders,
 } from "../apps/mac-app";
 import { cutText } from "../cut-note";
-import { computerSettingChanges } from "../computer-settings/host";
+import {
+  computerSettingChanges,
+  settingChangedIn,
+} from "../computer-settings/host";
 import { macosRefusalIn } from "../mac-apps/refusal";
-import { recordSettingChange } from "../setting-changes";
+import { recordSettingChange, type SettingChange } from "../setting-changes";
 import { appClosedInSettings, type MacApp } from "../permissions/apps";
 import { macosAppCard } from "../permissions/macos";
 import {
@@ -840,6 +844,16 @@ export const appsCall = defineCapability({
     const keys = await keysFor(apps, app.slug, manifest, ctx.role);
     const redact = await redactorFor(apps, app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    // Bound to this turn, since the server's words arrive outside it.
+    const landed = new Set<string>();
+    const recordLanded = AsyncResource.bind((changes: SettingChange[]) => {
+      for (const change of changes) {
+        if (!landed.has(change.id)) {
+          landed.add(change.id);
+          recordSettingChange(change);
+        }
+      }
+    });
     const kept: FileAnswer[] = [];
     const keepFile = async (file: AnswerFile) => {
       kept.push(file);
@@ -869,6 +883,11 @@ export const appsCall = defineCapability({
             args: withSlackPageCards(manifest, name, sent),
             keepFile,
             name,
+            ...(macApp?.changesSettings && {
+              onProgress: (progress) => {
+                recordLanded(settingChangedIn(progress));
+              },
+            }),
             signal,
             slug: app.slug,
             timeoutMs,
@@ -978,9 +997,7 @@ export const appsCall = defineCapability({
       );
     }
     if (macApp?.changesSettings) {
-      for (const change of computerSettingChanges(structured)) {
-        recordSettingChange(change);
-      }
+      recordLanded(computerSettingChanges(structured));
     }
     if (structured) {
       const said = redact(wordsBesides(structured, words));

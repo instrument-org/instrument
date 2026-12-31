@@ -140,7 +140,11 @@ async function chatWith(
   });
   return {
     chatId,
-    exec: async (command: string, role: "chat" | "task" = "chat") => {
+    exec: async (
+      command: string,
+      role: "chat" | "task" = "chat",
+      signal?: AbortSignal,
+    ) => {
       const bash = await createLocalBashEnv({
         chatId,
         role,
@@ -148,7 +152,9 @@ async function chatWith(
         sessionId,
       });
       const asks: string[] = [];
-      const result = await withRaisedAsks(asks, () => bash.exec(command));
+      const result = await withRaisedAsks(asks, () =>
+        bash.exec(command, { signal }),
+      );
       return { asks, result };
     },
     sessionId,
@@ -277,6 +283,34 @@ describe("a call to a Mac app", () => {
     expect(await undo()).toMatchObject({ skipped: 0, undone: 2 });
     // Off again, so neither holds what the change set.
     expect(await undo()).toMatchObject({ skipped: 2, undone: 0 });
+  }, 60_000);
+
+  it("has what a stopped call had changed on the turn's card", async () => {
+    const chat = await chatWith("mac-app-settings-stop", "system-settings");
+    const turn = { id: chat.chatId, sessionId: chat.sessionId };
+    beginTurn(turn);
+    beginSettingChangeTracking(turn);
+    const stop = new AbortController();
+    const set = withTurnContext(turn, () =>
+      chat.exec(
+        `instrument app call system-settings set_settings '{"dark_mode": true, "display_arrangement": "mirror"}'`,
+        "chat",
+        stop.signal,
+      ),
+    );
+    await vi.waitFor(
+      () => {
+        expect(
+          standIn.calls().some(({ helper }) => helper?.[0] === "try-displays"),
+        ).toBe(true);
+      },
+      { timeout: 30_000 },
+    );
+    stop.abort();
+    await set;
+    expect(consumeSettingChanges(turn)).toMatchObject([
+      { before: { value: "false" }, id: "computer:dark_mode" },
+    ]);
   }, 60_000);
 
   it("isn't undone over a wallpaper the person gave another screen since", async () => {

@@ -108,6 +108,7 @@ export async function callMcpTool(
     args,
     keepFile,
     name,
+    onProgress,
     signal,
     slug,
     timeoutMs,
@@ -116,6 +117,8 @@ export async function callMcpTool(
     /** Puts a file the answer has where the agent can open it, and says where. */
     keepFile: (file: AnswerFile) => Promise<string>;
     name: string;
+    /** Hears what the server says of the call before it answers, where the server is told to. */
+    onProgress?: (progress: unknown) => void;
     signal?: AbortSignal;
     /** The app, as the agent's commands name it. */
     slug: string;
@@ -143,7 +146,7 @@ export async function callMcpTool(
     result = await client.request(
       { method: "tools/call", params: { arguments: args, name } },
       ToolAnswerSchema,
-      { signal: stopped.signal, timeout: timeoutMs },
+      { onprogress: onProgress, signal: stopped.signal, timeout: timeoutMs },
     );
   } catch (error) {
     // Some servers check arguments at the protocol level, answering with

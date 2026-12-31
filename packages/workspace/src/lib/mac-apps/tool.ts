@@ -51,6 +51,8 @@ interface ToolAnswer {
 export interface ToolContext {
   app: { bundleId: string; name: string };
   backend: MacAppBackend;
+  /** Hands the app a setting the tool changed (`ComputerSettingChangeSchema`) before the call answers. */
+  settingChanged?: (change: object) => Promise<void>;
   signal?: AbortSignal;
   /** The app itself is undoing a card's changes, so the last made goes back first. */
   undoing?: true;

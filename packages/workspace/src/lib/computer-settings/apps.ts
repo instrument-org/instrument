@@ -38,6 +38,13 @@ export const SetSettingsAnswerSchema = z.object({
   notes: z.array(z.string()).optional(),
 });
 
+/**
+ * The `_meta` key of the progress `set_settings` sends as each setting
+ * changes, with the change: a call stopped while the person is asked about
+ * the displays never answers, and what it changed before that stays changed.
+ */
+export const SETTING_CHANGED_META = "tryinstrument.com/setting-changed";
+
 /** What `list_settings` answers. */
 export const ListSettingsAnswerSchema = z.object({
   settings: z.array(
@@ -182,7 +189,9 @@ function settingsTools(
               continue;
             }
             const { after, before, note, undoable } = outcome;
-            changed.push({ after, before, id, title, undoable });
+            const landed = { after, before, id, title, undoable };
+            changed.push(landed);
+            await context.settingChanged?.(landed);
             if (note !== undefined) {
               notes.push(note);
             }

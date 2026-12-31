@@ -778,8 +778,8 @@ function helperAnswer(args: string[]): string {
     case "displays": {
       const mode = { height: 900, hz: 60, pixelWidth: 2880, width: 1440 };
       return JSON.stringify({
-        arrangement: "one",
-        connected: 1,
+        arrangement: "extend",
+        connected: 2,
         mode,
         modes: [mode],
       });
@@ -1265,8 +1265,16 @@ const backend: MacAppBackend = {
   messagesHistory,
   voiceMemos,
   voiceMemosRecordings: path.join(path.dirname(stateFile), "Recordings"),
-  helper: (args) => {
+  helper: (args, signal) => {
     logged({ helper: args });
+    if (args[0] === "try-displays") {
+      // The person's question, which nobody answers here.
+      return new Promise((resolve) => {
+        signal?.addEventListener("abort", () => {
+          resolve({ exitCode: 1, stderr: "Stopped.", stdout: "" });
+        });
+      });
+    }
     return Promise.resolve(
       refused
         ? {

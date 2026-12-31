@@ -81,13 +81,15 @@ export const chatgptAccount = {
   },
   /**
    * Signs in to the account `accountId` names, or, without one, to whichever
-   * account the browser signs in to, adding it when it is new. Answers how it
-   * ended, with what went wrong when it failed.
+   * account the browser signs in to, adding it when it is new. `another` adds
+   * one, so one signed in already is not it. Answers how it ended, with what
+   * went wrong when it failed.
    */
   signIn: base
     .input(
       z.object({
         accountId: z.string().optional(),
+        another: z.boolean().optional(),
         opensIn: PlanSignInOpensInSchema,
       }),
     )
@@ -106,6 +108,7 @@ export const chatgptAccount = {
           }
           const result = await signInWithChatGPT({
             accountId: input.accountId,
+            another: input.another,
             models,
             opensIn: input.opensIn,
             redirectURI,
@@ -151,7 +154,7 @@ export const grokAccount = {
   },
   /**
    * Signs in with a Grok account in the browser, through xAI's device code,
-   * adding it when it is new; `accountId` is as ChatGPT's.
+   * adding it when it is new; `accountId` and `another` are as ChatGPT's.
    * Answers how it ended, with what went wrong when
    * it failed. A plan signed in is what X's search runs on, so X hears of it
    * (`grokPlanSignedInHere`); one turned down on xAI's page turns down the
@@ -163,6 +166,7 @@ export const grokAccount = {
     .input(
       z.object({
         accountId: z.string().optional(),
+        another: z.boolean().optional(),
         /** The chat whose card the row is on. */
         chatId: ChatIdSchema.optional(),
         /** The app whose sign-in card row asked for the plan. */
@@ -177,7 +181,7 @@ export const grokAccount = {
     .handler(
       async ({
         context,
-        input: { accountId, chatId, forApp, forVideo, opensIn },
+        input: { accountId, another, chatId, forApp, forVideo, opensIn },
       }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
         const { apps, models } = context.services;
         try {
@@ -188,6 +192,7 @@ export const grokAccount = {
           }
           const result = await signInWithGrok({
             accountId,
+            another,
             models,
             opensIn,
           });

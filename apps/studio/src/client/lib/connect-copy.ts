@@ -97,10 +97,20 @@ export function waitingPageCopy(
 
 /** What a sign-in the browser finished as the wrong account says, wherever it shows. */
 function wrongAccountCopy(outcome: WrongAccount, provider: ConnectProvider) {
-  return {
-    line: `You signed in to ${outcome.signedIn}. Sign in to ${outcome.asked} to keep using it here.`,
-    title: `That’s a different ${CONNECT_NAMES[provider]} account`,
-  };
+  switch (outcome.kind) {
+    case "already-added": {
+      return {
+        line: `You signed in to ${outcome.account}. To add another one, switch accounts in your browser first.`,
+        title: "You’ve already added this account",
+      };
+    }
+    case "different-account": {
+      return {
+        line: `You signed in to ${outcome.signedIn}. Sign in to ${outcome.asked} to keep using it here.`,
+        title: `That’s a different ${CONNECT_NAMES[provider]} account`,
+      };
+    }
+  }
 }
 
 /** A page's title and the line under it. */
@@ -111,6 +121,7 @@ export function connectPageCopy(
 ): ConnectPageCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
     case "different-account": {
       const { line, title } = wrongAccountCopy(outcome, provider);
       return { subtitle: line, title };
@@ -192,6 +203,7 @@ export function connectLine(
 ): string | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
     case "different-account": {
       return wrongAccountCopy(outcome, provider).line;
     }
@@ -244,6 +256,7 @@ export function connectToast(
 ): ConnectToastCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
+    case "already-added":
     case "different-account": {
       const { line, title } = wrongAccountCopy(outcome, provider);
       return {

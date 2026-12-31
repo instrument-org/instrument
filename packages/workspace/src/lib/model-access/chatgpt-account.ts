@@ -515,17 +515,20 @@ export function receiveChatGPTCallback(
 /**
  * Start a sign-in in the user's browser: to the account `accountId` names,
  * which reuses its registration, or else to whichever account the browser
- * signs in to, which registers it unless this host already has. Asking again
+ * signs in to, which registers it unless this host already has. With
+ * `another`, one signed in here already is the wrong account. Asking again
  * while one is waiting replaces it, so a tab that was closed or never opened
  * is got past by continuing again rather than by canceling first.
  */
 export function signInWithChatGPT({
   accountId,
+  another = false,
   models,
   opensIn = "external",
   redirectURI,
 }: {
   accountId?: string;
+  another?: boolean;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn?: PlanSignInOpensIn;
   /** Where the browser comes back to, on main's sign-in callback server. */
@@ -538,6 +541,7 @@ export function signInWithChatGPT({
     grant?.send({ type: "signInStarted" });
     return runSignIn({
       accountId,
+      another,
       models,
       opensIn,
       received,
@@ -606,6 +610,7 @@ async function postToken(tokenUrl: string, form: Record<string, string>) {
 
 async function runSignIn({
   accountId,
+  another,
   models,
   opensIn,
   received,
@@ -613,6 +618,7 @@ async function runSignIn({
   state,
 }: {
   accountId: string | undefined;
+  another: boolean;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn: PlanSignInOpensIn;
   received: Promise<null | URLSearchParams>;
@@ -732,6 +738,10 @@ async function runSignIn({
   const existing =
     target ??
     registrations().find((candidate) => candidate.clientId === issuedClientId);
+  const isAlreadyAdded =
+    another &&
+    existing !== undefined &&
+    accountStatus(existing, registrations()).state === "signed-in";
   const registration = registrationFromTokens(
     tokens,
     {
@@ -752,6 +762,16 @@ async function runSignIn({
   if (account.state === "signed-out") {
     // Tokens with no refresh token: a session that ends within the hour.
     throw new Error("ChatGPT sign-in left the account without a session");
+  }
+  // The tokens are saved all the same: OpenAI may end the ones they follow.
+  if (isAlreadyAdded) {
+    return {
+      outcome: "wrong-account",
+      wrongAccount: {
+        account: account.email ?? account.label,
+        kind: "already-added",
+      },
+    };
   }
   return {
     account,

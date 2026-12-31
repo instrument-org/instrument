@@ -34,7 +34,7 @@ import {
   type WrongAccount,
 } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createActor, fromPromise, waitFor } from "xstate";
@@ -55,7 +55,8 @@ const REPLACE_WAIT_MS = 30_000;
  * The first account's id, which is also its folder's name and the provider
  * config id its models' URIs carry. Every account after it is
  * `claude-account-<suffix>`, in a folder of that name under
- * `WORKSPACE_MACHINE_ENTRIES.claudeAccounts`.
+ * `WORKSPACE_MACHINE_ENTRIES.claudeAccounts`. An account brought back by a
+ * sign-in to add one keeps its id over that sign-in's folder (`accountDir`).
  */
 const FIRST_ACCOUNT_ID = CLAUDE_ACCOUNT_PROVIDER_CONFIG.id;
 
@@ -178,7 +179,7 @@ interface SignInAttempt {
   id: string;
   /**
    * For whichever account the browser signs in to. Its folder is left out of
-   * the accounts until the sign-in ends.
+   * the accounts until it is known whose it is.
    */
   isNew: boolean;
   isSettled: boolean;
@@ -283,34 +284,47 @@ function moreAccountsDir() {
  *
  * A folder is never moved or renamed: on macOS Claude Code keeps the sign-in
  * in the keychain under a hash of the folder's path, so a moved one is signed
- * out.
+ * out. An account whose sign-in is in another folder names it in its record.
  */
 function accountDir(id: string) {
-  return id === FIRST_ACCOUNT_ID
+  return folderDir(claudeAccountRecords()[id]?.folder ?? id);
+}
+
+function folderDir(name: string) {
+  return name === FIRST_ACCOUNT_ID
     ? path.join(workspaceMachineDir(), WORKSPACE_MACHINE_ENTRIES.claudeAccount)
-    : path.join(moreAccountsDir(), id);
+    : path.join(moreAccountsDir(), name);
 }
 
 /** The accounts with a folder on disk, the first account first, then by when each was added. */
 async function accountFolderIds(): Promise<string[]> {
   const [first, more] = await Promise.all([
-    stat(accountDir(FIRST_ACCOUNT_ID)).then(
+    stat(folderDir(FIRST_ACCOUNT_ID)).then(
       (found) => found.isDirectory(),
       () => false,
     ),
     readdir(moreAccountsDir(), { withFileTypes: true }).catch(() => []),
   ]);
-  return [
+  const accountOf = new Map(
+    Object.entries(claudeAccountRecords()).map(([id, { folder }]) => [
+      folder ?? id,
+      id,
+    ]),
+  );
+  const folders = [
     ...(first ? [FIRST_ACCOUNT_ID] : []),
     ...more
       .filter(
         (entry) =>
           entry.isDirectory() && entry.name.startsWith(`${FIRST_ACCOUNT_ID}-`),
       )
-      .map((entry) => entry.name)
-      // The suffix is the time it was added, so the names sort by it.
-      .toSorted(),
+      .map((entry) => entry.name),
   ];
+  // The suffix is the time it was added, so the ids sort by it, after the
+  // first account's, which has none.
+  return [
+    ...new Set(folders.map((folder) => accountOf.get(folder) ?? folder)),
+  ].toSorted();
 }
 
 /**
@@ -372,7 +386,7 @@ function labelFor(
   return position > 0 ? `${base} (${String(position + 1)})` : base;
 }
 
-/** Whether an id's folder is one a sign-in still under way is adding an account in. */
+/** Whether an id's folder is one a sign-in is adding an account in, not yet known to be a new one's. */
 function isJoining(id: string) {
   return attempt.isNew && !attempt.isSettled && attempt.id === id;
 }
@@ -829,8 +843,11 @@ async function openClaudeSignIn(
 }
 
 /**
- * Reads back a sign-in that ended. One to an account by name that came back
- * as somebody else is signed out again.
+ * Reads back a sign-in that ended and gives it its place. One to an account
+ * by name that came back as somebody else is signed out again. One for
+ * whichever account came back is a new account's, or brings back the account
+ * here that it turns out to be; where that one is signed in, the new sign-in
+ * goes.
  */
 async function settleSignIn(ended: SignInAttempt): Promise<SettledSignIn> {
   await refreshClaudeAccountStatus({ force: true });
@@ -839,7 +856,9 @@ async function settleSignIn(ended: SignInAttempt): Promise<SettledSignIn> {
     return {};
   }
   try {
-    const result = ended.isNew ? undefined : await turnAwayOther(ended.id);
+    const result = ended.isNew
+      ? await placeNewSignIn(ended.id)
+      : await turnAwayOther(ended.id);
     if (result) {
       await refreshClaudeAccountStatus({ force: true });
     }
@@ -915,6 +934,56 @@ function differentAccountLabels(id: string, other: SignedInReading) {
   };
 }
 
+/** Finds the account here a sign-in in the new folder `id` is, or answers nothing where it is none. */
+async function placeNewSignIn(id: string): Promise<SettledSignIn | undefined> {
+  const reading = readings.get(id);
+  if (reading?.kind !== "signed-in") {
+    return undefined;
+  }
+  const records = claudeAccountRecords();
+  const same = accounts().filter(
+    (account) => isSameAccount(records[account.id] ?? {}, reading) === true,
+  );
+  if (same.some((account) => account.kind === "signed-in")) {
+    await removeFolder(folderDir(id));
+    return {
+      wrongAccount: { account: reading.email ?? "", kind: "already-added" },
+    };
+  }
+  const [signedOut] = same;
+  if (!signedOut) {
+    return undefined;
+  }
+  const spent = accountDir(signedOut.id);
+  const isCarried = await carryLastingEntries(spent, folderDir(id));
+  updateClaudeAccountRecord(signedOut.id, { folder: id });
+  // A folder left behind is read as this account's, so it lists nothing.
+  await (isCarried ? removeFolder(spent) : logOut(spent));
+  return { accountId: signedOut.id };
+}
+
+/**
+ * Moves an account's transcripts and settings to the folder its new sign-in
+ * is in. Answers whether they all went.
+ */
+async function carryLastingEntries(from: string, to: string) {
+  try {
+    const entries = await readdir(from);
+    await Promise.all(
+      entries
+        .filter((name) => LASTING_ENTRIES.includes(name))
+        .map(async (name) => {
+          await removeDir(path.join(to, name));
+          await rename(path.join(from, name), path.join(to, name));
+        }),
+    );
+    return true;
+  } catch (error) {
+    log.warn("Couldn't carry over a Claude account's transcripts", error);
+    return false;
+  }
+}
+
 /**
  * Sign in to Claude and wait for it to end: once the browser sign-in
  * finishes, is canceled or runs out, with the account read back from Claude
@@ -947,11 +1016,15 @@ export async function signInToClaude({
   if (ready) {
     return { account: ready, error: undefined, status: before };
   }
-  // Without an account named, one that needs signing in again is the one
-  // meant, rather than a new one beside it.
+  // Without an account named, whoever comes back is told apart from the ones
+  // here once signed in. One that can't be, since nothing says whose it was,
+  // is taken for the one meant, rather than a new one beside it.
+  const [first] = before.accounts;
+  const isWhoseKnown =
+    first !== undefined && claudeAccountRecords()[first.id] !== undefined;
   const { error } = await openClaudeSignIn(
     opensIn,
-    accountId ?? (another ? undefined : before.accounts[0]?.id),
+    accountId ?? (another || isWhoseKnown ? undefined : first?.id),
   );
   const status = claudeAccountStatus();
   if (error !== undefined || status.kind === "not-installed") {
@@ -1068,6 +1141,12 @@ async function removeDir(dir: string) {
   await rm(dir, { force: true, recursive: true }).catch((error: unknown) => {
     log.warn("Couldn't remove a Claude account's files", error);
   });
+}
+
+/** Signs out of a folder no account is in, and removes it either way. */
+async function removeFolder(dir: string) {
+  await logOut(dir);
+  await removeDir(dir);
 }
 
 /** Give up on a sign-in still waiting on the browser. */

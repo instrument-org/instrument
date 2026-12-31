@@ -144,7 +144,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function signIn(how: { accountId?: string } = {}) {
+async function signIn(
+  how: Pick<
+    Parameters<typeof GrokAccountModule.signInWithGrok>[0],
+    "accountId" | "another"
+  > = {},
+) {
   const signingIn = grok.signInWithGrok({ models, ...how });
   await vi.advanceTimersByTimeAsync(10_000);
   return signingIn;
@@ -406,6 +411,26 @@ describe("a Grok sign-in that comes back as some account", () => {
       }),
     ];
     expect(await signIn({ accountId: "personal" })).toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+    expect(states()).toHaveLength(2);
+  });
+
+  it("says one added is here already, and brings back one signed out", async () => {
+    seed("personal");
+    tokenAnswers = [tokensFor("user-work", work)];
+    expect(await signIn({ another: true })).toEqual({
+      outcome: "wrong-account",
+      wrongAccount: { account: work, kind: "already-added" },
+    });
+    expect(states()).toEqual([
+      ["personal", personal, "signed-out"],
+      ["work", work, "signed-in"],
+    ]);
+
+    tokenAnswers = [tokensFor("user-personal", personal)];
+    expect(await signIn({ another: true })).toMatchObject({
       account: { id: "personal", state: "signed-in" },
       outcome: "signed-in",
     });

@@ -349,7 +349,10 @@ export function createAuthCallbackApp() {
         return c.html(
           renderAuthPage(
             {
-              headline: "That’s a different ChatGPT account",
+              headline:
+                result.wrongAccount.kind === "already-added"
+                  ? "You’ve already added this account"
+                  : "That’s a different ChatGPT account",
               kind: "declined",
               service: chatGPT,
             },

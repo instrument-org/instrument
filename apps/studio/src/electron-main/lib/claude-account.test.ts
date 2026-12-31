@@ -500,6 +500,52 @@ describe("signing in to Claude", () => {
     });
   });
 
+  it("does not list an account twice, and removes the folder it was added in", async () => {
+    await addFolders(first, second);
+    signIn(first, personal);
+    signIn(second, work, "Harborline");
+    browserIsOn(work, "Harborline");
+    const { account, wrongAccount } = await signInToClaude({ another: true });
+    expect(account).toBeUndefined();
+    expect(wrongAccount).toEqual({ account: work, kind: "already-added" });
+    expect(list()).toEqual(bothSignedIn);
+    await expect(
+      readdir(path.join(state.machineDir, "claude-accounts")),
+    ).resolves.toEqual([second]);
+  });
+
+  it.each([
+    ["adding an account", { another: true }],
+    ["signing in with none named", {}],
+  ])(
+    "brings back an account signed out here on %s, under the id its chats name",
+    async (_how, how) => {
+      await addFolders(first);
+      signIn(first, personal);
+      await read();
+      state.expired.add(first);
+      await read();
+      await useFolder(folderOf(first));
+      browserIsOn(personal);
+      const { account, wrongAccount } = await signInToClaude(how);
+      expect(wrongAccount).toBeUndefined();
+      expect(account).toMatchObject({ id: first, kind: "signed-in" });
+      const [config, ...others] = claudeAccountProviderConfigs();
+      expect(others).toEqual([]);
+      expect(config?.id).toBe(first);
+      // Its sign-in stays in the folder it was made in.
+      expect(state.signIns.has(path.basename(config?.configDir ?? ""))).toBe(
+        true,
+      );
+      await expect(stat(folderOf(first))).rejects.toThrow();
+      expect(await filesIn(config?.configDir ?? "")).toMatchObject(kept);
+
+      await signOutOfClaude(first);
+      expect(list()).toEqual([]);
+      expect(state.signIns.size).toBe(0);
+    },
+  );
+
   it("adds an account that is new beside the others", async () => {
     await withPersonalSignedOut();
     browserIsOn("sam@third.example", "Third");

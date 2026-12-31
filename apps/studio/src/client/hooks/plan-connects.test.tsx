@@ -136,7 +136,7 @@ const checkSignal = () =>
   )[1].signal;
 
 describe.each(PROVIDERS)("$provider's connect", (entry) => {
-  it("asks for the account named, and answers whose the sign-in was", async () => {
+  it("asks for the account named or another one, and answers whose the sign-in was", async () => {
     const wrongAccount = {
       asked: "sam@finchmail.example",
       kind: "different-account",
@@ -144,9 +144,12 @@ describe.each(PROVIDERS)("$provider's connect", (entry) => {
     };
     entry.signIn.mockResolvedValue({ outcome: "wrong-account", wrongAccount });
     const surface = renderSurface(entry.useSurface);
-    await act(() => surface.result.current.start({ accountId: "acct" }));
+    await act(() =>
+      surface.result.current.start({ accountId: "acct", another: true }),
+    );
     expect(entry.signIn.mock.calls[0]?.[0]).toMatchObject({
       accountId: "acct",
+      another: true,
     });
     expect(surface.result.current.outcome).toEqual(wrongAccount);
     expect(rpc.accountCheck.connect.call).not.toHaveBeenCalled();

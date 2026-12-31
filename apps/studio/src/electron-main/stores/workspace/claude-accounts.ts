@@ -4,6 +4,12 @@ import { z } from "zod";
 
 const ClaudeAccountRecordSchema = z.object({
   email: z.string().optional().catch(undefined),
+  /**
+   * The folder its sign-in is in, when that is not the one named for the
+   * account: signing in to add an account brought this one back, and Claude
+   * Code's sign-ins can't be moved from the folder they were made in.
+   */
+  folder: z.string().optional().catch(undefined),
   orgId: z.string().optional().catch(undefined),
   orgName: z.string().optional().catch(undefined),
 });
@@ -37,7 +43,7 @@ export function updateClaudeAccountRecord(
   const next = { ...accounts[id], ...change };
   const isSame =
     accounts[id] !== undefined &&
-    (["email", "orgId", "orgName"] as const).every(
+    (["email", "folder", "orgId", "orgName"] as const).every(
       (key) => accounts[id]?.[key] === next[key],
     );
   if (!isSame) {

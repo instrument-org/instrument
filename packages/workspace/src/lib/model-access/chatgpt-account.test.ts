@@ -577,7 +577,7 @@ describe("a ChatGPT sign-in that comes back as some account", () => {
     modulusLength: 2048,
   });
 
-  function seed() {
+  function seed(workAccount: Record<string, unknown> = {}) {
     const fresh = { expiresAt: Date.now() + 3_600_000 };
     stored = {
       registrations: {
@@ -597,16 +597,17 @@ describe("a ChatGPT sign-in that comes back as some account", () => {
           email: work,
           id: "work",
           subject: "user-work",
+          ...workAccount,
         }),
       },
     };
   }
 
-  /** Signs in, with the browser on the account of that name. */
+  /** Signs in, with the browser on the account of that name, whose registration OpenAI answers with. */
   async function signInAs(
     name: string,
     email: string,
-    how: { accountId: string },
+    how: { accountId?: string; another?: boolean },
   ) {
     openExternal.mockClear();
     const ended = plan.signInWithChatGPT({
@@ -621,7 +622,9 @@ describe("a ChatGPT sign-in that comes back as some account", () => {
       { interval: 1 },
     );
     const asked = new URL(String(openExternal.mock.calls[0]?.[0])).searchParams;
-    const clientId = asked.get("client_id") ?? "";
+    const clientId = how.accountId
+      ? (asked.get("client_id") ?? "")
+      : `client-${name}`;
     const part = (value: unknown) =>
       Buffer.from(JSON.stringify(value)).toString("base64url");
     const unsigned = `${part({ alg: "RS256", kid: "key" })}.${part({
@@ -668,6 +671,11 @@ describe("a ChatGPT sign-in that comes back as some account", () => {
     return ended;
   }
 
+  const states = () =>
+    plan
+      .chatGPTAccountsStatus()
+      .accounts.map(({ id, label, state }) => [id, label, state]);
+
   it.each([
     ["one here already", "work", work],
     ["one not here", "third", "sam@third.example"],
@@ -696,6 +704,35 @@ describe("a ChatGPT sign-in that comes back as some account", () => {
       signInAs("personal", personal, { accountId: "personal" }),
     ).resolves.toMatchObject({
       account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+  });
+
+  it("says one added is here already, and brings back one signed out", async () => {
+    seed();
+    await expect(signInAs("work", work, { another: true })).resolves.toEqual({
+      outcome: "wrong-account",
+      wrongAccount: { account: work, kind: "already-added" },
+    });
+    expect(states()).toEqual([
+      ["personal", personal, "signed-out"],
+      ["work", work, "signed-in"],
+    ]);
+    await expect(
+      signInAs("personal", personal, { another: true }),
+    ).resolves.toMatchObject({
+      account: { id: "personal", state: "signed-in" },
+      outcome: "signed-in",
+    });
+    expect(states()).toHaveLength(2);
+  });
+
+  it("lets adding one here without its plan allow the plan", async () => {
+    seed({ scopes: ["openid"] });
+    await expect(
+      signInAs("work", work, { another: true }),
+    ).resolves.toMatchObject({
+      account: { id: "work", state: "signed-in" },
       outcome: "signed-in",
     });
   });

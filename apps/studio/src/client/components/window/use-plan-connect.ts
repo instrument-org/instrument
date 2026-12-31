@@ -57,14 +57,11 @@ export function usePlanConnect() {
     // Outside the app window a page can only open in the person's browser.
     const opensIn = where === "link" ? where : "external";
     setStartedIn((current) => ({ ...current, [provider]: opensIn }));
-    const started =
-      provider === "claude"
-        ? flows.claude.start({
-            ...(accountId && { accountId }),
-            ...(another === true && { another }),
-            opensIn,
-          })
-        : flows[provider].start({ ...(accountId && { accountId }), opensIn });
+    const started = flows[provider].start({
+      ...(accountId && { accountId }),
+      ...(another === true && { another }),
+      opensIn,
+    });
     void started.then((result) => {
       if (result) {
         showConnectToast(result, provider, () => {

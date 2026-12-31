@@ -619,16 +619,19 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 /**
  * Start a sign-in: ask xAI for a device code, open its page in the browser
  * with the code filled in, and wait for the person to approve it there. An
- * account already signed in to is updated rather than listed twice. `accountId` signs in to that account again,
+ * account already signed in to is updated rather than listed twice, and with
+ * `another` is the wrong account. `accountId` signs in to that account again,
  * and changes nothing here when somebody else comes back. Asking again while
  * one waits replaces it.
  */
 export async function signInWithGrok({
   accountId,
+  another = false,
   models,
   opensIn = "external",
 }: {
   accountId?: string | undefined;
+  another?: boolean | undefined;
   models: Pick<ModelAccess, "planSignIns">;
   opensIn?: PlanSignInOpensIn;
 }): Promise<GrokSignInResult> {
@@ -750,6 +753,7 @@ export async function signInWithGrok({
         };
       }
       const existing = here ?? target;
+      const isAlreadyAdded = another && existing?.refreshToken !== undefined;
       // No claim names the account: every sign-in is an account of its own.
       const subject =
         named ?? existing?.subject ?? `${UNNAMED_SUBJECT}${ulid()}`;
@@ -771,10 +775,17 @@ export async function signInWithGrok({
       await checkGrokSubscriptions({ accountId: registration.id });
       focusApp();
       const saved = registrationById(registration.id) ?? registration;
-      return {
-        account: accountStatus(saved, registrations()),
-        outcome: "signed-in",
-      };
+      const account = accountStatus(saved, registrations());
+      // The tokens are saved all the same: xAI may end the ones they follow.
+      return isAlreadyAdded
+        ? {
+            outcome: "wrong-account",
+            wrongAccount: {
+              account: account.email ?? account.label,
+              kind: "already-added",
+            },
+          }
+        : { account, outcome: "signed-in" };
     }
     return { outcome: "canceled" };
   } catch (error) {

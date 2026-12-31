@@ -183,7 +183,9 @@ export function useInstrumentConnect(
   return useConnectFlow(instrumentConnect, options);
 }
 
-type ChatGPTInput = (PlanInput & { accountId?: string }) | void;
+type ChatGPTInput =
+  | (PlanInput & { accountId?: string; another?: boolean })
+  | void;
 
 /**
  * The account whose plan access was left unchecked on OpenAI's page, which
@@ -191,7 +193,7 @@ type ChatGPTInput = (PlanInput & { accountId?: string }) | void;
  */
 let chatgptDeclinedAccount: string | undefined;
 
-/** Signing in with ChatGPT. `accountId` signs in to that account again. */
+/** Signing in with ChatGPT. `accountId` signs in to that account again and `another` adds one. */
 const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
   onCancel: (phase) => {
     void (phase === "checking"
@@ -202,7 +204,10 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
   run: async (input, { onPhase, signal }) => {
     const accountId = input?.accountId ?? chatgptDeclinedAccount;
     const result = await rpcClient.workspace.chatgptAccount.signIn
-      .call({ accountId, opensIn: input?.opensIn }, { signal })
+      .call(
+        { accountId, another: input?.another, opensIn: input?.opensIn },
+        { signal },
+      )
       .catch((error: unknown) => ({
         error: error instanceof Error ? error.message : String(error),
         outcome: "failed" as const,
@@ -311,6 +316,7 @@ export function useClaudeConnect(options?: FlowOptions) {
 type GrokInput =
   | (PlanInput & {
       accountId?: string;
+      another?: boolean;
       chatId?: ChatId;
       forApp?: string;
       forVideo?: MediaSession;
@@ -320,7 +326,7 @@ type GrokInput =
 /**
  * Signing in with Grok through xAI's device code. xAI names the plan at
  * sign-in, so an account without a paid plan answers at once. `accountId`
- * signs in to that account again.
+ * signs in to that account again and `another` adds one.
  * `forApp` is the app whose card row asked for the plan, which a sign-in
  * turned down on xAI's page turns down too, and `chatId` the chat whose card
  * it is on. `forVideo` is the session that goes on with its video once signed in.
@@ -337,6 +343,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
       .call(
         {
           accountId: input?.accountId,
+          another: input?.another,
           chatId: input?.chatId,
           forApp: input?.forApp,
           forVideo: input?.forVideo,

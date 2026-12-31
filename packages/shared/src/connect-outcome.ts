@@ -21,8 +21,10 @@ export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
  * here changed.
  */
 export type WrongAccount =
+  /** Adding an account came back as one signed in here, at address `account`. */
+  | { account: string; kind: "already-added" }
   /** Signing in to `asked` again came back as `signedIn`. */
-  { asked: string; kind: "different-account"; signedIn: string };
+  | { asked: string; kind: "different-account"; signedIn: string };
 
 /**
  * How connecting a provider ended, sign-in and account check together, in

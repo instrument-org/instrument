@@ -1112,9 +1112,11 @@ describe("a model's choices", () => {
   };
   function Harness({
     models: listed,
+    onClosed,
     onPick,
   }: {
     models: AIGatewayModel.Type[];
+    onClosed?: () => void;
     onPick: (...args: unknown[]) => void;
   }) {
     const [uri, setUri] = useState(listed[0]?.uri);
@@ -1126,6 +1128,7 @@ describe("a model's choices", () => {
           models={listed}
           modelURI={uri}
           onChoiceChange={setChoice}
+          onChoiceClosed={onClosed}
           onValueChange={(next, picked) => {
             onPick(next, picked);
             setUri(next);
@@ -1167,7 +1170,10 @@ describe("a model's choices", () => {
   it.each(["Default (Medium)", "Medium"])(
     "are changed from the words in the button, which go on %s",
     async (level) => {
-      await renderInBrowser(<Harness models={[thinks]} onPick={vi.fn()} />);
+      const onClosed = vi.fn();
+      await renderInBrowser(
+        <Harness models={[thinks]} onClosed={onClosed} onPick={vi.fn()} />,
+      );
       await userEvent.click(trigger());
       await userEvent.click(levels("Claude Sonnet 5.5"));
       await userEvent.click(
@@ -1178,6 +1184,14 @@ describe("a model's choices", () => {
       await userEvent.click(
         page.getByRole("menuitemcheckbox", { name: level, exact: true }),
       );
+      // The menu stays up for Fast, and the words it hangs from with it.
+      await expect
+        .element(
+          page.getByRole("menuitemcheckbox", { name: level, exact: true }),
+        )
+        .toBeChecked();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
       // A menu still up hides the button from a query by role.
       await expect
         .element(
@@ -1187,6 +1201,7 @@ describe("a model's choices", () => {
           }),
         )
         .not.toBeInTheDocument();
+      expect(onClosed).toHaveBeenCalledOnce();
     },
   );
 

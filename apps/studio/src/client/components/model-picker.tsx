@@ -222,6 +222,8 @@ export function ModelPicker({
 }) {
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
+  // Whether the choices are open from the words in the button.
+  const [choicesOpen, setChoicesOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   // The tab shown, and the search Images opens on when a Chat search sent it.
   const [tab, setTab] = useState<{ query?: string; shows: PickerTab }>(
@@ -246,7 +248,10 @@ export function ModelPicker({
   // The level the model runs at on Default goes unsaid, picked by name or not.
   const pickedLabel = chosen.effort?.label;
   const defaultLabel = selectedModel?.choices?.defaultLabel;
-  const effortLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
+  const chosenLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
+  // The open menu hangs from the words, so they stay until it closes.
+  const staysForMenu = choicesOpen && !chosenLabel && !chosen.fast;
+  const effortLabel = staysForMenu ? (pickedLabel ?? "Default") : chosenLabel;
   // What was chosen, after the model's name, while it differs from Default.
   const words = (effortLabel || chosen.fast) && (
     <>
@@ -413,6 +418,7 @@ export function ModelPicker({
             model={selectedModel}
             onChange={onChoiceChange}
             onClosed={onChoiceClosed}
+            onOpenChange={setChoicesOpen}
             side="top"
             tooltip="Change effort and speed"
           >

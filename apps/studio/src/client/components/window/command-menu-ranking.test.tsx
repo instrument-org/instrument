@@ -236,6 +236,32 @@ describe("what the command menu lists first", () => {
   });
 });
 
+describe("a file's full name with an ending no site has", () => {
+  it.each([
+    // The file, over the site the same words may be.
+    ["Beets.csv", ["beets.csv", "Go to beets.csv", "beets.csv.bak"]],
+    // Part of its name leaves the site first.
+    ["beets.cs", ["Go to beets.cs", "beets.csv", "beets.csv.bak"]],
+  ])("lists first for %s", async (words, first) => {
+    const paths = [
+      "/Users/mac-user/beets.csv",
+      "/Users/mac-user/beets.csv.bak",
+    ];
+    answers.set(
+      "history.live.files",
+      paths.map((path) => ({ at: NOW, openCount: 1, path })),
+    );
+    answers.set(
+      "workspace.computer.describe",
+      paths.map((path) => ({ name: path.split("/").at(-1), path })),
+    );
+    renderWithProviders(<MenuRows words={words} />);
+
+    await screen.findByRole("button", { name: "beets.csv" });
+    expect(listed().slice(0, 3)).toEqual(first);
+  });
+});
+
 describe("one of the app's own pages", () => {
   it.each([
     ["chats", "Chats"],

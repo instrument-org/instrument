@@ -178,6 +178,7 @@ import {
   type AccountFace,
   AccountIcon,
 } from "@/client/components/window/account-mark";
+import { fork } from "radashi";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
@@ -1562,10 +1563,19 @@ export function useCommandMenuRows({
     listed.length === 0 && archivedCount > 0 ? [archivedItem] : listed;
   // Words that are no address, or a name whose ending no site has, which may
   // as well be a search.
+  const isDoubtedHost = address?.kind === "page" && address.doubt === "host";
   const isWebSearch =
-    (address === undefined ||
-      (address.kind === "page" && address.doubt === "host")) &&
-    isSearchWords(words);
+    (address === undefined || isDoubtedHost) && isSearchWords(words);
+  // A file whose whole name is what was typed goes over the site the words
+  // may be, so Return opens it.
+  const typedName = words.trim().toLowerCase();
+  const [namedFiles, otherItems] = fork(
+    bestItems,
+    (item) =>
+      isDoubtedHost &&
+      item.isFileName === true &&
+      item.label.toLowerCase() === typedName,
+  );
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1645,6 +1655,7 @@ export function useCommandMenuRows({
         ]
       : [
           ...pathSection,
+          { items: namedFiles, label: "" },
           ...(address
             ? [
                 {
@@ -1693,9 +1704,9 @@ export function useCommandMenuRows({
                 },
               ]
             : []),
-          { divided: typedPath !== undefined, items: bestItems, label: "" },
+          { divided: typedPath !== undefined, items: otherItems, label: "" },
           {
-            divided: bestItems.length > 0,
+            divided: otherItems.length > 0,
             items: isWebSearch
               ? [
                   webSearchItem,

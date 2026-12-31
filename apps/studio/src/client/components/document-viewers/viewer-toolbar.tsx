@@ -175,6 +175,35 @@ export function ViewerRailToggle({
   );
 }
 
+/** An action or a switch of the row's own, `isOn` for one that shows or hides something. */
+export function ViewerToolbarButton({
+  children,
+  isOn,
+  label,
+  onClick,
+}: {
+  children: ReactNode;
+  isOn?: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <ToolbarTooltip label={label}>
+      <button
+        aria-pressed={isOn}
+        className={cn(
+          TOOLBAR_ICON_BUTTON_CLASSNAME,
+          "aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
+        )}
+        onClick={onClick}
+        type="button"
+      >
+        {children}
+      </button>
+    </ToolbarTooltip>
+  );
+}
+
 /**
  * Page or slide navigation. The number is an input rather than a label so a
  * jump to page 200 does not mean 200 clicks; it stays a controlled string

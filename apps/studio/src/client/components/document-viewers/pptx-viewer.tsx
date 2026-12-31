@@ -1,14 +1,20 @@
+import { speakerNotesShownAtom } from "@/client/atoms/speaker-notes";
 import { cn } from "@/client/lib/utils";
 import { MAX_ZOOM } from "@/client/lib/zoom-levels";
 import {
   type PptxViewerController,
+  type PresentationSlide,
   type PresentationSearchResult,
   ReactPptxViewer,
   usePptxPresentation,
 } from "@extend-ai/react-pptx";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { NoteIcon } from "@phosphor-icons/react/Note";
+import { PlayIcon } from "@phosphor-icons/react/Play";
+import { useAtom } from "jotai";
+import { type CSSProperties, use, useEffect, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
+import { PptxSlideshow } from "./pptx-slideshow";
 import { useFitWidth } from "./use-fit-width";
 import { useVisiblePage } from "./use-visible-page";
 import { useZoomInPlace } from "./use-zoom-in-place";
@@ -17,7 +23,9 @@ import {
   ViewerFindControl,
   ViewerPageControl,
   ViewerRailToggle,
+  ViewerRowEnds,
   ViewerToolbar,
+  ViewerToolbarButton,
   ViewerToolbarSpacer,
   ViewerZoomControl,
 } from "./viewer-toolbar";
@@ -117,13 +125,13 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
   // Every slide keeps a positioned wrapper in the list whether or not its
   // content is currently mounted, so the one to scroll to can be taken by
   // index without measuring a stride or waiting for a render.
-  const goToSlide = (index: number) => {
+  const goToSlide = (index: number, behavior: ScrollBehavior = "smooth") => {
     const items = viewport?.querySelectorAll("[data-rpv-list-item]");
     if (!items?.length) {
       return;
     }
     items[Math.max(0, Math.min(index, items.length - 1))]?.scrollIntoView({
-      behavior: "smooth",
+      behavior,
       block: "start",
     });
   };
@@ -177,6 +185,14 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
     });
   };
 
+  // A glance at the file (`ViewerRowEnds`) leaves its room to the slides.
+  const isGlance = use(ViewerRowEnds) !== null;
+  const [wantsNotes, setWantsNotes] = useAtom(speakerNotesShownAtom);
+  const hasNotes =
+    !isGlance &&
+    presentation?.document.slides.some((slide) => notesOf(slide) !== "");
+  const [slideshowFrom, setSlideshowFrom] = useState<null | number>(null);
+
   // Thrown rather than rendered so it reaches the surface's `CatchBoundary`,
   // which owns the "preview unavailable" card for every viewer.
   if (error) {
@@ -217,6 +233,27 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
             zoom={zoom}
           />
         )}
+        {hasNotes && (
+          <ViewerToolbarButton
+            isOn={wantsNotes}
+            label={wantsNotes ? "Hide speaker notes" : "Show speaker notes"}
+            onClick={() => {
+              setWantsNotes(!wantsNotes);
+            }}
+          >
+            <NoteIcon className="size-4" />
+          </ViewerToolbarButton>
+        )}
+        {deck && controller && !isGlance && (
+          <ViewerToolbarButton
+            label="Play slideshow"
+            onClick={() => {
+              setSlideshowFrom(slideIndex);
+            }}
+          >
+            <PlayIcon className="size-4" />
+          </ViewerToolbarButton>
+        )}
         <ViewerFindControl
           activeMatch={activeMatch}
           matchCount={matches.length}
@@ -249,67 +286,112 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
             defaults to a `min(76vh, 780px)` clamp that leaves the bottom of the
             panel empty however tall the panel is. A percentage resolves against
             this element, which `inset-0` has already sized. */}
-        <div className="absolute inset-0">
-          {presentation ? (
-            <ReactPptxViewer
-              // The surface, and everything else the library's own stylesheet
-              // insists on, is themed from `pptx-viewer.css` against this class:
-              // that stylesheet sits outside any cascade layer, so a utility here
-              // would never take.
-              className="pptx-viewer size-full"
-              // Studio owns the fit, so the library must not apply its own. Its
-              // default `contain` resolves to `min(1, viewport / slideWidth)` and
-              // is *multiplied* by the zoom handed in, so a fitted slide in a
-              // panel narrower than the slide's natural width was scaled down
-              // twice. The clamp at 1 is why it looked correct in a wide panel:
-              // the second factor only bites once there is less room than the
-              // slide wants.
-              fitMode="none"
-              height="100%"
-              onLoad={(loaded) => {
-                setDeck({
-                  slideAspectRatio:
-                    loaded.document.size.widthEmu /
-                    loaded.document.size.heightEmu,
-                  slideCount: Math.max(loaded.document.slides.length, 1),
-                  // The deck carries its slide size in EMUs, the OOXML unit.
-                  slideWidth: loaded.document.size.widthEmu / EMU_PER_PIXEL,
-                });
-              }}
-              onReady={(ready) => {
-                setController(ready);
-                // A query typed while the deck was still parsing had no controller
-                // to run against, so it is searched once one exists, and again in
-                // each deck saved over it.
-                if (query !== "") {
-                  const found = ready.search(query);
-                  setMatches(found);
-                  setActiveMatch((index) =>
-                    Math.max(0, Math.min(index, found.length - 1)),
-                  );
-                }
-              }}
-              onViewportReady={setViewport}
-              // The library's own status overlay names what it is doing, which is
-              // a beat of furniture between two decks rather than a sign of
-              // progress: a parse is usually over inside a couple of frames, and
-              // both the waits it covers -- opening a second deck, and a save
-              // reloading the one on screen -- are things the reader just did.
-              // This is the wait every other format shows: nothing at all, then a
-              // spinner once it has gone on long enough to look broken without it.
-              renderLoading={() => <FileLoading />}
-              showThumbnails={false}
-              showToolbar={false}
-              source={presentation}
-              viewportStyle={VIEWPORT_STYLE}
-              zoom={zoom * 100}
+        <div className="absolute inset-0 flex flex-col">
+          <div className="relative min-h-0 flex-1">
+            {presentation ? (
+              <ReactPptxViewer
+                // The surface, and everything else the library's own stylesheet
+                // insists on, is themed from `pptx-viewer.css` against this class:
+                // that stylesheet sits outside any cascade layer, so a utility here
+                // would never take.
+                className="pptx-viewer size-full"
+                // Studio owns the fit, so the library must not apply its own. Its
+                // default `contain` resolves to `min(1, viewport / slideWidth)` and
+                // is *multiplied* by the zoom handed in, so a fitted slide in a
+                // panel narrower than the slide's natural width was scaled down
+                // twice. The clamp at 1 is why it looked correct in a wide panel:
+                // the second factor only bites once there is less room than the
+                // slide wants.
+                fitMode="none"
+                height="100%"
+                onLoad={(loaded) => {
+                  setDeck({
+                    slideAspectRatio:
+                      loaded.document.size.widthEmu /
+                      loaded.document.size.heightEmu,
+                    slideCount: Math.max(loaded.document.slides.length, 1),
+                    // The deck carries its slide size in EMUs, the OOXML unit.
+                    slideWidth: loaded.document.size.widthEmu / EMU_PER_PIXEL,
+                  });
+                }}
+                onReady={(ready) => {
+                  setController(ready);
+                  // A query typed while the deck was still parsing had no controller
+                  // to run against, so it is searched once one exists, and again in
+                  // each deck saved over it.
+                  if (query !== "") {
+                    const found = ready.search(query);
+                    setMatches(found);
+                    setActiveMatch((index) =>
+                      Math.max(0, Math.min(index, found.length - 1)),
+                    );
+                  }
+                }}
+                onViewportReady={setViewport}
+                // The library's own status overlay names what it is doing, which is
+                // a beat of furniture between two decks rather than a sign of
+                // progress: a parse is usually over inside a couple of frames, and
+                // both the waits it covers -- opening a second deck, and a save
+                // reloading the one on screen -- are things the reader just did.
+                // This is the wait every other format shows: nothing at all, then a
+                // spinner once it has gone on long enough to look broken without it.
+                renderLoading={() => <FileLoading />}
+                showThumbnails={false}
+                showToolbar={false}
+                source={presentation}
+                viewportStyle={VIEWPORT_STYLE}
+                zoom={zoom * 100}
+              />
+            ) : (
+              <FileLoading />
+            )}
+          </div>
+          {hasNotes && wantsNotes && (
+            <SpeakerNotes
+              notes={notesOf(presentation?.document.slides[slideIndex])}
+              slideIndex={slideIndex}
             />
-          ) : (
-            <FileLoading />
           )}
         </div>
       </ViewerBody>
+      {slideshowFrom !== null && controller && deck && (
+        <PptxSlideshow
+          controller={controller}
+          deck={deck}
+          onClose={(index) => {
+            setSlideshowFrom(null);
+            goToSlide(index, "instant");
+          }}
+          startIndex={slideshowFrom}
+        />
+      )}
     </>
+  );
+}
+
+function notesOf(slide: PresentationSlide | undefined) {
+  return (slide?.notes ?? [])
+    .map(({ text }) => text)
+    .join("\n")
+    .trim();
+}
+
+/** The notes of the slide on screen. As tall for a slide without any, so the slides don't move as they scroll by. */
+function SpeakerNotes({
+  notes,
+  slideIndex,
+}: {
+  notes: string;
+  slideIndex: number;
+}) {
+  return (
+    <section
+      aria-label="Speaker notes"
+      className="h-28 shrink-0 overflow-y-auto border-t border-border/60 bg-card scroll-fade-y px-4 py-3 text-[13px] leading-normal whitespace-pre-wrap"
+      key={slideIndex}
+    >
+      {notes || <span className="text-muted-foreground">No notes</span>}
+    </section>
   );
 }
 

@@ -94,6 +94,8 @@ Six read-only viewers. All of them have text selection and copy; the paged forma
 
 **Find in XLSX reads the whole workbook.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content. `xlsx-find.ts` reads the shown text of every visible sheet through the engine's `getRowsBatch`, a thousand rows at a time, and leaves out hidden sheets, rows and columns, so a match is always a cell that can be shown. Matches are marked through the grid's `highlightRanges`, and stepping selects the cell, changing sheets when it has to. The search outlives a save, which replaces the workbook. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
 
+**A deck plays and shows its notes.** `pptx-slideshow.tsx` plays the slides in full screen from the one on screen, skipping hidden slides and playing no animations or transitions. Speaker notes sit in a strip of fixed height under the slides, only in a deck that has some, so the slides stay where they are from one slide to the next.
+
 PDF selection needed far less than expected: `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, so the ~150 lines of scaffolding budgeted for it were not required. That was the item flagged as the known-hard part, and it was not.
 
 It did need three things the plugin does not do, and without any one of them the page reads as a picture of a document rather than a document:
@@ -220,6 +222,7 @@ apps/studio/src/client/components/document-viewers/
   pdf-viewer.tsx
   pptx-viewer.tsx
   xlsx-viewer.tsx
+  pptx-slideshow.tsx      a deck in full screen
   xlsx-find.ts            find through every sheet of a workbook
   notebook-format.ts      .ipynb parsing and normalization, pure
   notebook-html.tsx       allow-listed HTML output, rebuilt as React elements

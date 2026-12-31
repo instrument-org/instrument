@@ -1,3 +1,4 @@
+import { editedZip } from "@/tests/edited-zip";
 import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -97,4 +98,45 @@ it("lands a search on its slide, drawn, after a resize partway down", async () =
     .toBeLessThan(widthBefore);
   await userEvent.fill(search, "Slide 28");
   await expect.poll(() => drawnAtTop(28), { timeout: 5000 }).toBe(true);
+});
+
+const deckOnScreen = async (url: string) => {
+  const screen = await renderInBrowser(
+    <div style={{ height: 500, overflow: "hidden", width: 700 }}>
+      <PptxViewer filename="slides.pptx" url={url} />
+    </div>,
+  );
+  await expect
+    .poll(() => document.querySelectorAll("[data-rpv-list-item]").length, {
+      timeout: 10_000,
+    })
+    .toBe(30);
+  return screen;
+};
+
+it("plays a deck from the slide on screen, past a hidden one, and goes back to the slide it ended on", async () => {
+  const screen = await deckOnScreen(
+    await editedZip(deckUrl, "ppt/slides/slide2.xml", (xml) =>
+      xml.replace("<p:sld ", '<p:sld show="0" '),
+    ),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Play slideshow" }));
+  const show = screen.getByRole("dialog", { name: "Slideshow" });
+  const shown = () =>
+    [...show.element().querySelectorAll("[data-slideshow-slide]")]
+      .filter((slide) => getComputedStyle(slide).visibility === "visible")
+      .map((slide) => slide.textContent);
+  await expect.poll(() => document.fullscreenElement).toBe(show.element());
+  await expect.poll(shown).toEqual([expect.stringContaining("Slide 1")]);
+
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(shown).toEqual([expect.stringContaining("Slide 3")]);
+  await userEvent.keyboard("{PageDown}");
+  await expect.poll(shown).toEqual([expect.stringContaining("Slide 4")]);
+
+  await document.exitFullscreen();
+  await expect.element(show).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("textbox", { name: "Current slide" }))
+    .toHaveValue("4");
 });

@@ -150,7 +150,12 @@ export function handleLocationRequest(
     void grant(contents, origin, answer);
     return;
   }
-  if (decision === "ask") {
+  // A page that gave up waiting and asks again while its ask is up joins it,
+  // whatever the time since the person clicked.
+  if (
+    decision === "ask" ||
+    (decision === "refuse" && pages.get(contents.id)?.state === "asking")
+  ) {
     const page = pageOf(contents);
     page.answers.push(answer);
     page.state = "asking";

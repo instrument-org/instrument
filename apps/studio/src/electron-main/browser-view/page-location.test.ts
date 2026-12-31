@@ -120,6 +120,17 @@ it("asks after a click, once for requests made together, and lets both have it",
   expect(mocks.sites).toEqual({});
 });
 
+it("keeps its ask up when the page gives up waiting and asks again", async () => {
+  const page = guest();
+  const first = page.request();
+  vi.useFakeTimers({ now: Date.now() + 10_000 });
+  const again = page.request();
+  vi.useRealTimers();
+  expect(page.state()).toBe("asking");
+  answerLocationAsk(page.targetId, "once");
+  expect(await Promise.all([first, again])).toEqual([true, true]);
+});
+
 it("keeps an always for the site beside its microphone answer", async () => {
   mocks.sites = { [PAGE]: { audio: "allow" } };
   const page = guest();

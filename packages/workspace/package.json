@@ -82,7 +82,6 @@
     "script:clt-shim-audit": "cross-env NODE_ENV=development node --import tsx scripts/clt-shim-audit.ts",
     "script:dump-session-transcript": "tsx scripts/dump-session-transcript.ts",
     "script:dump-sessions": "tsx scripts/dump-sessions.ts",
-    "script:flicker-inventory": "tsx scripts/flicker-inventory.ts",
     "script:measure-snapshot-fold": "tsx scripts/measure-snapshot-fold.ts",
     "script:probe-app-directory": "tsx scripts/probe-app-directory.ts",
     "script:probe-app-programs": "tsx scripts/probe-app-programs.ts",

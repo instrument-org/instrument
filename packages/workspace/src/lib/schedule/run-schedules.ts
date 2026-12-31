@@ -11,6 +11,7 @@ import { openAsks } from "../chat/open-asks";
 import { chatModelURI, chatSchedule } from "../chat-settings";
 import { chatRecords } from "../records/chat-records";
 import { readDarkWake } from "../records/device-status-file";
+import { runningDevicesFolder } from "../local-records/held-copies";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp, tellAppOnceListening } from "../agent-news";
@@ -25,6 +26,7 @@ import { whileReplyChecked } from "../chat/reply-under-check";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay, runsChanged } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+import { otherInstall, takeOverSchedule } from "./other-install";
 import { keepSkippedRuns, skippedRuns } from "./skipped-runs";
 import { type UnfinishedRun } from "./unfinished-run";
 
@@ -182,6 +184,13 @@ function followedScheduler({
         type: "scheduledRunEnded",
       });
     },
+    otherInstall: (device, settledMs) =>
+      otherInstall({
+        device,
+        deviceId,
+        devicesDir: runningDevicesFolder().devicesDir,
+        settledMs,
+      }),
     readSchedule,
     runAtClose: scheduledRunAtClose,
     showChat: (chatId) => {
@@ -212,6 +221,13 @@ function followedScheduler({
       return isCutOff && end?.verdict === "working"
         ? { verdict: "stalled" }
         : end;
+    },
+    takeOver: async (chatId, from) => {
+      if (await takeOverSchedule({ chatId, deviceId, from })) {
+        log(
+          `${chatId} runs here (${deviceId}): ${from} is another install on this computer and isn't running`,
+        );
+      }
     },
     unfinishedRunsChanged: () => {
       publisher.publish("schedule.unfinishedRuns", null);

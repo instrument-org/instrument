@@ -127,6 +127,17 @@ export interface SchedulerDeps {
    */
   isWorkingElsewhere: (chatId: ChatId) => Promise<boolean>;
   /**
+   * How another install of the app on this same computer stands, given how
+   * long this one has been up past the wait after a launch or a sleep
+   * (`otherInstall`): none for another computer's device.
+   */
+  otherInstall: (
+    device: DeviceId,
+    settledMs: number,
+  ) => Promise<"left" | "running" | undefined>;
+  /** Has this device run the chat's schedule in place of `from`, an install on this computer that is `left`. */
+  takeOver: (chatId: ChatId, from: DeviceId) => Promise<void>;
+  /**
    * The time the chat's records say its run times are run through: the
    * latest one a run was for, or when the person last started one for none,
    * on any computer. Rejects when the records can't be read, which is not
@@ -417,9 +428,12 @@ export function createScheduler(deps: SchedulerDeps) {
       through,
     );
     if (runsOn !== deps.deviceId) {
-      const missed = maySyncBeBehind()
-        ? undefined
-        : missedElsewhere({ after, archivedSpans, now: Date.now(), rule });
+      // Another install's here are soon this one's, from their next time on.
+      const missed =
+        maySyncBeBehind() ||
+        (await deps.otherInstall(runsOn, settledMs())) !== undefined
+          ? undefined
+          : missedElsewhere({ after, archivedSpans, now: Date.now(), rule });
       return missed && { ...missed, reason: "otherComputer" };
     }
     const missed = missedRuns({
@@ -471,7 +485,23 @@ export function createScheduler(deps: SchedulerDeps) {
 
   /** Whether the workspace's folder may still be catching up with other computers ({@link SYNC_WAIT_MS}). */
   function maySyncBeBehind() {
-    return performance.now() < startsAfter;
+    return settledMs() < 0;
+  }
+
+  /** How long the app has been up with the computer awake, past the wait after a launch or a sleep; negative within it. */
+  function settledMs() {
+    return performance.now() - startsAfter;
+  }
+
+  /** Takes over a schedule left on another install of the app on this computer, which nothing else would ever run. */
+  async function takeOverLeft({ chatId, schedule: { runsOn } }: Timed) {
+    try {
+      if ((await deps.otherInstall(runsOn, settledMs())) === "left") {
+        await deps.takeOver(chatId, runsOn);
+      }
+    } catch (error) {
+      deps.log(`Could not take over ${chatId}'s schedule: ${String(error)}`);
+    }
   }
 
   /** Whether another computer works in the chat, as one that can't be read may. */
@@ -627,11 +657,12 @@ export function createScheduler(deps: SchedulerDeps) {
         forgetLastRun(chatId);
       }
       if (schedule.runsOn !== deps.deviceId) {
+        await takeOverLeft(chat);
         hasElsewhere ||= !schedule.paused;
         // A time its computer may yet tell of counts as missed only later.
         looksAgain ||=
           !schedule.paused &&
-          (performance.now() < startsAfter ||
+          (maySyncBeBehind() ||
             lastRunTimeBetween(
               schedule.rule,
               now - LATE_AFTER_MS - MAX_TIMER_MS,

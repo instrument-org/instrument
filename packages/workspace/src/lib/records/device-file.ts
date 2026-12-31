@@ -176,6 +176,16 @@ export function isSameComputer(
   );
 }
 
+/** Whether two devices are on one computer for certain: `isSameComputer`, with both files naming the hardware. */
+export function isSameHardware(
+  a: ComputerIdentity,
+  b: ComputerIdentity,
+): boolean {
+  return a.hardware !== undefined && b.hardware !== undefined
+    ? isSameComputer(a, b)
+    : false;
+}
+
 /** The platform the iPhone app writes into its `device.json`. */
 export const PHONE_PLATFORM = "ios";
 

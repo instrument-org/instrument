@@ -76,6 +76,7 @@ function harness({
     lastRunOver: new Map<ChatId, number>(),
     lastRunPart: undefined as ScheduledRunPart | undefined,
     memory: "normal" as MemoryLevel,
+    otherInstall: undefined as "left" | "running" | undefined,
     refusal: undefined as RunEnd["refusal"],
     runAtClose: "cutOff" as RunAtClose | undefined,
     trashing: new Set<ChatId>(),
@@ -124,6 +125,7 @@ function harness({
     notifyCutOffByClosing: vi.fn(),
     notifyNotStarted: vi.fn(),
     notifyStalled: vi.fn(),
+    otherInstall: () => Promise.resolve(state.otherInstall),
     runAtClose: () => Promise.resolve(state.runAtClose),
     showChat: vi.fn(),
     readSchedule: (chatId) =>
@@ -136,6 +138,7 @@ function harness({
     },
     skipped: () => Promise.resolve(new Map(state.skipped)),
     syncWaitMs,
+    takeOver: vi.fn(),
     unfinishedRunsChanged: vi.fn(),
     waitingRunsChanged: vi.fn(),
     runEnd: (_chatId, cutOff) => {
@@ -902,6 +905,22 @@ describe("the scheduler", () => {
     await scheduler.scheduleChanged(NEWS);
     await vi.advanceTimersByTimeAsync(ms("45 minutes"));
     expect(runs().map(({ due }) => due)).toEqual(["2026-12-07T16:00:00.000Z"]);
+  });
+
+  it("takes over a schedule on another install of this computer once that one is left, and tells of none it missed", async () => {
+    vi.setSystemTime(at("10:20:00"));
+    const { deps, scheduler, state } = harness({ chats: [ELSEWHERE] });
+    state.otherInstall = "running";
+    await scheduler.start();
+    expect(deps.takeOver).not.toHaveBeenCalled();
+    expect(await scheduler.unfinishedRuns()).toEqual([]);
+    state.otherInstall = "left";
+    // The next look, with no run time due before it.
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(deps.takeOver).toHaveBeenCalledExactlyOnceWith(
+      NEWS,
+      ELSEWHERE.schedule.runsOn,
+    );
   });
 
   it("tells the person of a run they started here of another computer's schedule that the app closed on", async () => {

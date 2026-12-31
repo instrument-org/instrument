@@ -151,6 +151,7 @@ import {
   landsInItsBoxAtom,
   type PromptDraftKey,
   promptDraftRefAtom,
+  startMessageIn,
   releasePromptDraftRefAtom,
   removeTransientDraftAtom,
   spokenIntoAtom,
@@ -294,6 +295,8 @@ export interface PromptInputRef {
    */
   restoreItems: (items: AttachedItem[]) => void;
   snapshot: () => PromptInputDraft;
+  /** Puts the start of a message on the end of the words, once however often it is asked for (`startMessageIn`). */
+  startMessage: (start: string) => void;
   /**
    * Puts another draft in the box, words and attachments both, over whatever
    * is in it: for a chat with several replies waiting, where picking one is
@@ -1424,6 +1427,12 @@ export const PromptInput = ({
     insertText: (text) => {
       promptEditorRef.current?.insertText(text);
     },
+    startMessage: (start) => {
+      if (promptEditorRef.current) {
+        promptEditorRef.current.moveCaretToEnd();
+        startMessageIn(promptEditorRef.current, start);
+      }
+    },
     isCaretAtEnd: () => promptEditorRef.current?.isCaretAtEnd() ?? false,
     isOneLine: () => promptEditorRef.current?.isOneLine() ?? true,
     keepWritten: () => {
@@ -1872,7 +1881,12 @@ export const PromptInput = ({
                       actions={actions}
                       disabled={isSlowSend}
                       onNewSkill={() => {
-                        promptEditorRef.current?.insertText(NEW_SKILL_ASK);
+                        if (promptEditorRef.current) {
+                          startMessageIn(
+                            promptEditorRef.current,
+                            NEW_SKILL_ASK,
+                          );
+                        }
                       }}
                       onReturnFocus={() => {
                         promptEditorRef.current?.focus();

@@ -1,6 +1,6 @@
 import {
-  appendToPromptAtom,
   promptDraftRefAtom,
+  startMessageInPromptAtom,
 } from "@/client/atoms/prompt-value";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
@@ -11,6 +11,7 @@ import { composerBeside, useStagedAskActions } from "./staged-asks";
 import { type useDrafts } from "./use-drafts";
 import { type useOpeners } from "./use-openers";
 import { type useTabGroupActions } from "./tab-groups";
+import { besideOf, sideOf } from "@/shared/window/tab-model";
 import { newChatHref } from "@/shared/window/window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
@@ -80,16 +81,18 @@ export function useScreenWays({
     // chat, it goes on the end of that box, which takes the caret; else a
     // draft opens with the line in it.
     ask: (prompt, { from, isTyped = false } = {}) => {
-      const box =
-        from === undefined
-          ? undefined
-          : composerBeside(store.get(windowTabsAtom), from);
-      if (box === undefined) {
+      const tabs = store.get(windowTabsAtom);
+      const beside = from === undefined ? undefined : besideOf(tabs, from);
+      const box = from === undefined ? undefined : composerBeside(tabs, from);
+      if (beside?.group === undefined || box === undefined) {
         draftWith(prompt, { isTyped, show: showDraftFrom(from) });
         return;
       }
+      // A caret put in a side without the keyboard is sent back to the side
+      // that has it, so the box's side takes the keyboard too.
+      windowTabs.focusSide(beside.group, sideOf(beside));
       store.get(promptDraftRefAtom(box))?.moveCaretToEnd();
-      store.set(appendToPromptAtom, { key: box, update: prompt });
+      store.set(startMessageInPromptAtom, { key: box, start: prompt });
     },
     // With no chat beside the file, a new draft takes what was marked.
     moveAsksToDraft: (askIds, { from } = {}) => {

@@ -128,6 +128,18 @@ func addEventAnswer() -> [String: Any] {
   return eventAnswer(event)
 }
 
+/// A start or end given for an event: a day with no time keeps the time of day
+/// the event has, except in an all-day event, which has none.
+func movedDate(_ text: String, from old: Date, allDay: Bool) -> Date {
+  let date = parseDate(text)
+  if allDay || text.contains(":") { return date }
+  let calendar = Calendar.current
+  let time = calendar.dateComponents([.hour, .minute, .second], from: old)
+  return calendar.date(
+    bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: date)
+    ?? date
+}
+
 func updateEventAnswer() -> [String: Any] {
   guard let id = given["id"] else { fail("update-event needs --id.") }
   let event = eventWithId(id)
@@ -143,12 +155,15 @@ func updateEventAnswer() -> [String: Any] {
   case "false": event.isAllDay = false
   case let other?: fail("--all-day takes true or false, not \(other).")
   }
+  let oldEnd: Date = event.endDate
   if let start = given["start"] {
-    let length = event.endDate.timeIntervalSince(event.startDate)
-    event.startDate = parseDate(start)
+    let length = oldEnd.timeIntervalSince(event.startDate)
+    event.startDate = movedDate(start, from: event.startDate, allDay: event.isAllDay)
     event.endDate = event.startDate.addingTimeInterval(length)
   }
-  if let end = given["end"] { event.endDate = parseDate(end) }
+  if let end = given["end"] {
+    event.endDate = movedDate(end, from: oldEnd, allDay: event.isAllDay)
+  }
   if event.endDate < event.startDate { fail("The event would end before it starts.") }
   if let location = given["location"] { event.location = location.isEmpty ? nil : location }
   if let notes = given["notes"] { event.notes = notes.isEmpty ? nil : notes }

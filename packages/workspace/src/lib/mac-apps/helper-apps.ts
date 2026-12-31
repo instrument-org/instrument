@@ -298,7 +298,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. An all-day event's end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
+      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too, and a day with no time keeps its time of day. An all-day event's end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all_day: z.boolean().optional(),

@@ -67,7 +67,7 @@ const MAIL_BODY = `
 on writeBody(theMessage, theBody)
 	if theBody is "" then return
 	tell application id "com.apple.mail"
-		set theName to "Instrument " & (random number from 100000000 to 999999999)
+		set theName to "Instrument " & (random number from 100000 to 999999)
 		set theSignature to make new signature with properties {name:theName, content:theBody}
 		try
 			set message signature of theMessage to theSignature
@@ -384,7 +384,9 @@ on run argv
 			end repeat
 			if not known then error number 9006
 		end if
-		set theMessage to make new outgoing message with properties {subject:theSubject, visible:(not sendNow)}
+		-- Shown even to send: one made hidden stays in Mail after it is sent,
+		-- and Mail then takes half a minute to quit, or never does.
+		set theMessage to make new outgoing message with properties {subject:theSubject, visible:true}
 		if theSender is not "" then set sender of theMessage to theSender
 		tell theMessage
 			repeat with theAddress in toList
@@ -650,18 +652,13 @@ on run argv
 	set replyAll to (item 3 of argv) is "all"
 	set theBody to item 4 of argv
 	tell application id "com.apple.mail"
-		-- A reply made with its window open, from a process in the
-		-- background, drops the text put in afterward, so the window opens
-		-- only once the reply is filled in.
-		set theReply to reply theMessage opening window false reply to all replyAll
+		-- With its window open, since one made hidden keeps Mail from
+		-- quitting, as a new message does.
+		set theReply to reply theMessage opening window true reply to all replyAll
 		my writeBody(theReply, theBody)
 		set toList to address of every to recipient of theReply
 		set theSubject to my str(subject of theReply)
-		if sendNow then
-			send theReply
-		else
-			set visible of theReply to true
-		end if
+		if sendNow then send theReply
 	end tell
 	return theSubject & US & my joined(toList, ",")
 end run

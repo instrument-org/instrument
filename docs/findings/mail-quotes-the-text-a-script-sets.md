@@ -1,6 +1,6 @@
 # Mail quotes the text a script sets
 
-**Status:** worked around in `MAIL_BODY` (`packages/workspace/src/lib/mac-apps/scripts.ts`), checked 2026-12-31 on macOS 27.0.1 with Mail 16.0 by reading the source of messages sent and received. Not checked on an earlier macOS. The threads a scripted message leaves behind are open.
+**Status:** worked around in `MAIL_BODY` and the compose and reply scripts (`packages/workspace/src/lib/mac-apps/scripts.ts`), checked 2026-12-31 on macOS 27.0.1 and 27.3 with Mail 16.0 by reading the source of messages sent and received. Not checked on an earlier macOS. A thread each message leaves waiting on 27.0.1 is open.
 
 ## Symptom
 
@@ -30,6 +30,10 @@ A signature's text goes in as ordinary text. `<`, `&`, quotes, tabs, runs of spa
 - **An attachment is above the text**, in an empty quotation of its own. No place a script can give it puts it below.
 - **The signature is made and deleted per message**, since it would otherwise stay in the person's list and sync to their other Macs.
 
-## Open: a scripted message leaves a thread waiting in Mail
+## A message made hidden keeps Mail from quitting
 
-Each message a script makes leaves about one thread waiting for good inside Mail (`ComposeBackEnd_Scripting._workQueue`), whichever way its text was set. After 44 in one run of Mail, every script to it timed out (-1712), reads included, and Mail hung when told to quit. A chat that sends to a long list one message at a time can reach that. Not tried: whether closing a message's window or its draft lets the thread go.
+A message made with `visible:false`, or a reply made with `opening window false`, stays among Mail's `outgoing messages` after it is sent. Quitting Mail then took about 30 seconds on macOS 27.3 and never finished on 27.0.1, after one message, where Mail with nothing sent, or with one sent by hand, quit in a second or two. Closing or deleting the message afterward changes nothing, and showing it just before `send` does not either and lost the text of one with an attachment. Made with its window open from the start, it is gone once sent and Mail quits at once. Mail stays behind the app in front. A message that can't be sent then shows Mail's own alert over its window.
+
+## Open: a thread left waiting on macOS 27.0.1
+
+On 27.0.1 each message a script makes also leaves a thread waiting for good inside Mail (`ComposeBackEnd_Scripting._workQueue`), window open or not. After 44 in one run of Mail every script to it timed out (-1712), reads included. On 27.3 none was left waiting.

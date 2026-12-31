@@ -3,9 +3,13 @@
 // turn end: packages/workspace/src/**/*.ts with execPath
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "..");
+
+// Reading the whole package on a busy computer outlasts the default 5 s, and
+// nothing here waits for an event that could never come.
+vi.setConfig({ testTimeout: 30_000 });
 
 /**
  * A read of `process.execPath`, outside a line that is only a comment. The

@@ -6,13 +6,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Spelled with its extension because Vite's native config loader -- the one
 // that will read this file once it becomes the default -- resolves the
 // specifier as written rather than guessing. `allowImportingTsExtensions` in
 // `tsconfig.json` is there for this import and nothing else.
 import { writeDirectorySeed } from "../../packages/directory/scripts/assemble-directory.ts";
+import { FailedTestsReporter } from "../../scripts/failed-tests-reporter.ts";
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
 import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
 import {
@@ -155,6 +156,9 @@ export default defineConfig({
     // failed attempts. It fails the run only on a landing's run and only in a
     // file the landing changes (ci.yml lists them in LANDING_CHANGED_FILES);
     // anywhere else it is a warning. Only the browser project retries.
+    //
+    // Anywhere else Vitest's own choice stands, which prints passing files to a
+    // person and leaves them out for an agent.
     reporters: process.env.CI
       ? [
           "default",
@@ -163,7 +167,7 @@ export default defineConfig({
             failFor: (moduleId) => changedByLanding.has(moduleId),
           }),
         ]
-      : ["default"],
+      : [...configDefaults.reporters, new FailedTestsReporter()],
     // Three environments, chosen by extension so a file declares which it wants
     // by what it is. Reach for the cheapest one that can actually observe the
     // behavior:

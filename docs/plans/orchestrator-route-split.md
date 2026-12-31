@@ -95,8 +95,6 @@ pnpm exec turbo run check:types check:lint --filter=@instrument-org/studio
 pnpm --filter @instrument-org/studio exec vitest run src/client/components/orchestrator/
 ```
 
-If `check:types` reports errors enumerating members that do not match the file on disk, delete `apps/studio/tsconfig.tsbuildinfo` and re-run; that is a stale incremental build artifact, not a real error.
-
 `components/task/pane-tabs.browser.test.tsx` fails two width snapshots by one pixel on some machines, because the snapshots were recorded on different hardware. Confirm any such failure reproduces on an unmodified checkout before treating it as caused by this work.
 
 There is no behavioral test suite covering the whole window, so the meaningful check on the extracted clusters is the type checker plus reading the diff, and a driven pass through the 2.0 window afterwards (the `studio-chrome-devtools` skill, against a fixture workspace). Where a cluster is pure enough to test directly, the test goes in the same commit as the extraction.

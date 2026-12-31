@@ -32,7 +32,7 @@
     "check:extension-runtime": "electron scripts/check-extension-runtime.ts",
     "check:host-link": "electron scripts/check-host-link.ts",
     "check:startup": "node scripts/check-startup-bundle.ts",
-    "check:lint": "oxlint --type-aware",
+    "check:lint": "oxlint --type-aware --quiet",
     "check:react-compiler": "node scripts/react-compiler-skips.ts --all",
     "check:types": "node ../../scripts/tsc.ts --noEmit",
     "dmg-background:generate": "node scripts/generate-dmg-background.ts",

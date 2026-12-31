@@ -1,7 +1,8 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
+import { FailedTestsReporter } from "../../scripts/failed-tests-reporter.ts";
 import { writeDirectorySeed } from "../directory/scripts/assemble-directory.ts";
-import { GLOBAL_DEFINES } from "./scripts/lib/define-globals";
+import { GLOBAL_DEFINES } from "./scripts/lib/define-globals.ts";
 
 // The app directory as the directory package's `services/` has it now, so a
 // test reads an edit there without an install in between.
@@ -23,6 +24,10 @@ export default defineConfig({
       "../../scripts/test-temp-folder.ts",
     ],
     exclude: ["node_modules", "*.local"],
+    reporters: [
+      ...configDefaults.reporters,
+      ...(process.env.CI ? [] : [new FailedTestsReporter()]),
+    ],
     // Shells run on the test's own thread, where `vi.mock` reaches them, unless
     // INSTRUMENT_BASH_WORKER=1 asks for every one to run in the bash worker.
     // That setup file is listed only then: a setup file's imports are related

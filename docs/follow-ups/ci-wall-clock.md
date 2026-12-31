@@ -40,4 +40,4 @@ The GitHub Actions API for this repo's CI workflow: `actions/workflows/ci.yml/ru
 
 2026-12-24: pushes to main since 2026-12-16 take a median of 6.2 minutes (356 runs, p90 9.9) and pull requests 6.0 (53 runs), against 4.4 and 4.1. No shard stands out: Linux tests are 4.3 to 4.8 minutes, Windows 4.0 to 4.5, browser 3.3 to 4.3. The suites grew, Studio's on Linux by about half since November, and the workspace suite runs in most pushes because its package changes in most. The cache still hits when a package is unchanged. What is left is a choice between more Linux shards, trimming the slowest files, and a new baseline.
 
-Main's long tail is queueing: its runs wait for the one before. Without the wait the newest 120 are 5.6 at the median and 6.8 at p90, so measure from the first job's start.
+Main's long tail is queuing: its runs wait for the one before. Without the wait the newest 120 are 5.6 at the median and 6.8 at p90, so measure from the first job's start.

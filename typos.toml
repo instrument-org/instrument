@@ -72,6 +72,29 @@ C07R4FUL073 = "C07R4FUL073"
 rebuilded = "rebuilded"
 # The track atom of an MPEG-4 file; "corrected", the reader finds no track.
 trak = "trak"
+# tasklist's output-format switch as it is also typed, `/fo csv`.
+fo = "fo"
+# The prefix of a hyphenated word ("mis-states").
+mis = "mis"
+# The plural half of "look-alikes".
+alikes = "alikes"
+# Excel's add-in library extension, a bare map key.
+wll = "wll"
+# Windows' SID for the Administrators group, in an access list.
+BA = "BA"
+# LSAT Lab, a service the app directory lists.
+LSAT = "LSAT"
+# Names typed wrong on purpose, which the app search has to find anyway.
+amazin = "amazin"
+contxt7 = "contxt7"
+# A device id in a test, spelled with a zero.
+dev_0THER111 = "dev_0THER111"
+# "un**believ**able", bold inside a word in a Markdown test.
+believ = "believ"
+# German's "is", in a text encoding test.
+ist = "ist"
+# The `until` times an activity test collects.
+untils = "untils"
 
 [default.extend-words]
 # AsyncLocalStorage, as the comments that compare against it write it.
@@ -124,6 +147,10 @@ extend-exclude = [
   # Messages as people typed them, typos included: the decision eval asks
   # about them as they are.
   "packages/workspace/evals/decision/corpus/",
+  # The files and messages evals hand the agent, in several languages, and the
+  # stems of words their checks match ("skipp", "delet").
+  "packages/workspace/evals/fixtures/",
+  "packages/workspace/evals/cases/",
   # The app directory, its icons and its leads: brand names (Bilt, ThredUp,
   # AMC Theatres), icons copied from their collections ids and all, and the
   # slugs stored apps are keyed by, which a "correction" renames.
@@ -134,6 +161,7 @@ extend-exclude = [
   "packages/workspace/src/model-text/guides/agent-browser-core-guide.generated.ts",
   "packages/workspace/src/lib/shell-commands/agent-browser-cli-output.generated.ts",
   "patches/",
+  "**/*.gen.ts",
   # Upstream's specs, kept as upstream wrote them.
   "packages/electron-chrome-extensions/spec/",
   "apps/studio/resources/tailwind-browser.js",

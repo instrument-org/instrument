@@ -26,7 +26,7 @@
     "check:packages:install": "pnpm install --frozen-lockfile",
     "check:spelling": "node scripts/typos.ts",
     "check:types": "node scripts/tsc.ts --noEmit",
-    "check:unused": "knip",
+    "check:unused": "knip --no-config-hints",
     "check:unused:production": "knip --production --exclude binaries",
     "eval": "pnpm --silent --filter @instrument-org/workspace run eval",
     "eval:decision": "pnpm --silent --filter @instrument-org/workspace run eval:decision",

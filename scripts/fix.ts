@@ -37,11 +37,6 @@ const PASSES = [
     }),
   // The indexes in docs/ sections, from each file's title and status.
   { command: "node scripts/docs.ts --write", label: "docs indexes and links" },
-  // Spelling is listed, never written: typos applies any correction it has
-  // only one of, and it splits words it does not know ("PNGs" into "PN" +
-  // "Gs", rewritten "ONGs"), so an unattended write corrupts good text.
-  // `pnpm fix:spelling` applies them when someone has read the list.
-  { command: "pnpm check:spelling", label: "spelling" },
   FORMAT,
   ...(process.argv.includes("--lint")
     ? [
@@ -64,9 +59,40 @@ function run({ command, label }: { command: string; label: string }): boolean {
   return status === 0;
 }
 
+// Spelling is listed, never written: typos applies any correction it has only
+// one of, and it splits words it does not know ("PNGs" into "PN" + "Gs",
+// rewritten "ONGs"), so an unattended write corrupts good text. A listed word
+// is often right as it is, so none of them fails the run, and only files that
+// differ from main are read.
+function listSpelling() {
+  const files = [
+    "diff --name-only --diff-filter=d --ignore-submodules --merge-base origin/main",
+    "ls-files --others --exclude-standard",
+  ].flatMap((command) => {
+    const args = ["-c", "core.quotePath=false", ...command.split(" ")];
+    const { stdout } = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    return stdout.split("\n").filter(Boolean);
+  });
+  console.log(
+    "\n> spelling in files that differ from main, for you to judge (`pnpm fix:spelling <file>` writes the corrections)",
+  );
+  spawnSync(
+    process.execPath,
+    // Without --force-exclude, a file named outright is read even where
+    // typos.toml leaves it out.
+    ["scripts/typos.ts", "--format=brief", "--force-exclude", "--file-list=-"],
+    {
+      cwd: root,
+      input: files.join("\n"),
+      stdio: ["pipe", "inherit", "inherit"],
+    },
+  );
+}
+
 const unresolved = PASSES.filter((pass) => !run(pass)).map(
   (pass) => pass.label,
 );
+listSpelling();
 
 if (unresolved.length > 0) {
   console.error(

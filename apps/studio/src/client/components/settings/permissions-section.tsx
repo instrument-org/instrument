@@ -60,6 +60,10 @@ import { windowApi } from "@/shared/window-api";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
+import {
+  refreshPermissions,
+  useRefreshPermissionsOnChange,
+} from "@/client/hooks/use-refresh-permissions-on-change";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
@@ -165,11 +169,8 @@ export function PermissionsSection() {
     (macos?.folders ?? []).some(
       (root) => isInside(path, root) || isInside(root, path),
     );
-  const refresh = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.permissions.key(),
-    });
-  };
+  useRefreshPermissionsOnChange();
+  const refresh = () => refreshPermissions(queryClient);
   const onError = (error: Error) => {
     toast.error("Couldn’t change that setting", { cause: error });
   };

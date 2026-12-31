@@ -1,4 +1,4 @@
-// node build-replay.mjs <records-dir> <out.html> --design <part.js> --title "Chat replay: ..." [--chat "..."] [--pictures | --icons] [--line "..."] [--source "..."]
+// node build-replay.mjs <records-dir> <out.html> --design <part.js> --title "Chat replay: ..." [--chat "..."] [--pictures | --icons] [--line "..."]
 // Builds a replay: one chat's records played back as a prototype, drawn with the pieces of a design part, with a
 // scrubber under it. <records-dir> holds the chat's ses_*.jsonl logs, its tasks' included: a chat's folder under
 // .instrument/chats/<id>/, which an eval keeps in its run's workspace. --design is the wireframe part whose design
@@ -22,7 +22,6 @@ const { positionals, values } = parseArgs({
     title: { type: "string" },
     chat: { type: "string" },
     line: { type: "string" },
-    source: { type: "string" },
     pictures: { type: "boolean" },
     icons: { type: "boolean" },
   },
@@ -34,7 +33,7 @@ if (!recordsDir || !outPath || !values.design || !values.title)
 const tl = recordsToTimeline(recordsDir);
 
 // --pictures: the records keep no picture of a page, so take one of each tab's address now, at the pane's width,
-// with the agent-browser the workspace package installs, and fetch its favicon from Google's favicon service. The source line should say they were taken at build time.
+// with the agent-browser the workspace package installs, and fetch its favicon from Google's favicon service.
 if (values.pictures) {
   const ab = path.join(here, "../../../packages/workspace/node_modules/.bin/agent-browser");
   const run = (...args) => execFileSync(ab, ["--session", "replay-pictures", ...args], { encoding: "utf8" }).trim();
@@ -73,7 +72,6 @@ const replay = {
   title: values.title,
   chat: values.chat ?? values.title,
   line: values.line ?? "A chat played back from its records at the real pace, drawn in this design.",
-  source: values.source ?? `Played back from the records of chat ${path.basename(path.resolve(recordsDir))}; every message, step, task and time is the record's, and the list's other chats are the kit's.`,
 };
 const part = [
   design.slice(0, cutAt),

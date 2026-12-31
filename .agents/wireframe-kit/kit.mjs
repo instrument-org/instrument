@@ -89,7 +89,7 @@ export const template = (/** @type {boolean} */ prototype) =>
   );
 
 /**
- * @typedef {{ title: string; line: string; source: string; slotH?: number; tileMin?: number }} Meta
+ * @typedef {{ title: string; line: string; source?: string; slotH?: number; tileMin?: number }} Meta
  * @typedef {{ title: string; note: string; body: string; w?: number; h?: number; measure?: string }} Frame
  */
 

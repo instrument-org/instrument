@@ -235,9 +235,10 @@ main = main.replace(
 );
 main = main.replace(">TITLE</h1>", `>${META.title}</h1>`);
 main = main.replace(/>ONE LINE:[^<]*<\/p>/, `>${META.line}</p>`);
+// The skill's pages from before it dropped the source line still have a place for one.
 main = main.replace(
   /(<p id="source"[^>]*>)[\s\S]*?(<\/p>)/,
-  `$1${META.source}$2`,
+  `$1${META.source ?? ""}$2`,
 );
 // Drop the template's authoring comments inside <main>.
 main = main.replace(/<!--(?!\s*Keep type)[\s\S]*?-->\s*/g, "");

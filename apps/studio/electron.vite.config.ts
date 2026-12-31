@@ -309,6 +309,11 @@ function viewerWasm() {
       from: require.resolve("@embedpdf/pdfium/pdfium.wasm"),
       to: path.join(vendorDir, "pdfium.wasm"),
     },
+    // The workspace's too: see `speechWasmPath` below.
+    {
+      from: require.resolve("phonon-tts/wasm/phonon_tts_bg.wasm"),
+      to: path.join(vendorDir, "speech.wasm"),
+    },
     {
       from: require.resolve("@extend-ai/react-docx/docx_wasm_bg.wasm"),
       to: path.join(vendorDir, "docx.wasm"),
@@ -603,6 +608,17 @@ export default defineConfig(({ command }) => {
       ? path.resolve(import.meta.dirname, "resources/vendor/pdfium.wasm")
       : null;
 
+  // The speech engine's WebAssembly, copied the same way, and the model and
+  // voices `speech:download` vendors.
+  const speechWasmPath =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/vendor/speech.wasm")
+      : null;
+  const speechDir =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/speech")
+      : null;
+
   const isProduction = command === "build";
 
   // What main and the workspace's programs share, all run by Electron's Node.
@@ -664,6 +680,8 @@ export default defineConfig(({ command }) => {
     __INSTRUMENT_BUILD__: JSON.stringify(instrumentBuild),
     __PDFIUM_WASM_PATH__: JSON.stringify(pdfiumWasmPath),
     __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
+    __SPEECH_DIR__: JSON.stringify(speechDir),
+    __SPEECH_WASM_PATH__: JSON.stringify(speechWasmPath),
   };
 
   // One build for all of them, since the shell is mostly the host's own code.
@@ -685,6 +703,10 @@ export default defineConfig(({ command }) => {
             // The copier of the workspace's records, which the app runs as
             // Node by its own executable (`records-copier.ts`).
             "records-copier",
+            // Makes speech in a thread that main starts for Listen, and the
+            // agent's shell for `speak` (`main-services/start-values.ts`
+            // says where it is).
+            "speech-worker",
             // The workspace's host, which the app forks as a utility process
             // (`workspace-host.ts`).
             "workspace-host",

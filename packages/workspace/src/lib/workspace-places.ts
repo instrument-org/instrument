@@ -113,6 +113,11 @@ export type WorkspacePlaces = Readonly<{
    * PDFium it uses. Absent, the worker runs from source (tests, scripts).
    */
   documentReader?: Readonly<{ wasmPath: string; workerPath: string }>;
+  /**
+   * The built worker that makes speech (`speech/worker.ts`). Absent, it runs
+   * from source (tests, scripts).
+   */
+  speechWorkerPath?: string;
   // Path to the bundled `uv` binary (escape hatch for python/pip/uv commands).
   uvBinPath: AbsolutePath;
   // The bundled uutils binaries (`coreutils`, `find`, `xargs`, `diffutils`,
@@ -230,6 +235,7 @@ export function workspacePlacesOf(
     rootDir,
     runtimeDir: AbsolutePathSchema.parse(values.runtimeDir),
     seatbeltHelperPath: optionalPath(values.seatbeltHelperPath),
+    speechWorkerPath: values.speechWorkerPath,
     systemSkillsDir: AbsolutePathSchema.parse(values.systemSkillsDir),
     tempFolders: values.tempFolders,
     userDataDir: AbsolutePathSchema.parse(values.userDataDir),

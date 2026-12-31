@@ -43,6 +43,7 @@
     "./secrets": "./src/secrets.ts",
     "./service-pace": "./src/service-pace.ts",
     "./skill-mention": "./src/skill-mention.ts",
+    "./speech": "./src/speech.ts",
     "./spreadsheet-colors": "./src/spreadsheet-colors.ts",
     "./strip-markdown": "./src/strip-markdown.ts",
     "./tally-writes": "./src/tally-writes.ts",

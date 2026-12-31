@@ -33,6 +33,7 @@ import { DARKLINE_VERSION } from "./darkline-release";
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
 import { SED_RELEASE, SED_VERSION } from "./sed-release";
+import { SPEECH_MODEL, SPEECH_VOICES_SOURCE } from "./speech-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
 
 const STUDIO_DIR = path.resolve(import.meta.dirname, "..");
@@ -353,6 +354,30 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     origin: { from: "studio", package: "@embedpdf/pdfium" },
     ships: ["resources/vendor/pdfium.wasm"],
     version: packageVersion,
+  },
+  {
+    files: ["LICENSE-APACHE", "LICENSE-MIT", "THIRD_PARTY_LICENSES.md"],
+    id: "phonon-tts",
+    license: () => "MIT OR Apache-2.0",
+    name: "Phonon speech engine (phonon-tts)",
+    origin: { from: "studio", package: "phonon-tts" },
+    ships: ["resources/vendor/speech.wasm"],
+    version: packageVersion,
+  },
+  {
+    // Vendored by scripts/download-speech.ts with the model's own LICENSE,
+    // which the voices share.
+    files: ["LICENSE"],
+    id: "phonon-model",
+    license: () => "Apache-2.0",
+    name: "Phonon speech model and voices, by Gradium",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "speech") },
+    ships: ["resources/speech/"],
+    source: () => [
+      `Model: https://huggingface.co/${SPEECH_MODEL.repository}/tree/${SPEECH_MODEL.revision}`,
+      `Voices: https://huggingface.co/${SPEECH_VOICES_SOURCE.repository}/tree/${SPEECH_VOICES_SOURCE.revision}`,
+    ],
+    version: () => SPEECH_MODEL.revision.slice(0, 12),
   },
   {
     // The package carries the notices of what its WebAssembly bundles, but

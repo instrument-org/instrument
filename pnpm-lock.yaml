@@ -648,6 +648,9 @@ importers:
       pele:
         specifier: 1.13.0
         version: 1.13.0
+      phonon-tts:
+        specifier: 0.10.2
+        version: 0.10.2
       playwright:
         specifier: ^1.64.1
         version: 1.65.0
@@ -1048,6 +1051,9 @@ importers:
       neverthrow:
         specifier: ^8.1.1
         version: 8.2.0
+      phonon-tts:
+        specifier: 0.10.2
+        version: 0.10.2
       radashi:
         specifier: ^12.6.0
         version: 12.6.0
@@ -8226,6 +8232,9 @@ packages:
 
   perfect-freehand@1.2.0:
     resolution: {integrity: sha512-h/0ikF1M3phW7CwpZ5MMvKnfpHficWoOEyr//KVNTxV4F6deRK1eYMtHyBKEAKFK0aXIEUK9oBvlF6PNXMDsAw==}
+
+  phonon-tts@0.10.2:
+    resolution: {integrity: sha512-qb86pUVU0WB/gvSys4WlsIqSUU0ofagTtl2nEk8VWsiUhf1IttdVEl82SkVDH09qazh2Vj97lltIrXjFVQ2Geg==}
 
   pica@7.1.1:
     resolution: {integrity: sha512-WY73tMvNzXWEld2LicT9Y260L43isrZ85tPuqRyvtkljSDLmnNFQmZICt4xUJMVulmcc6L9O7jbBrtx3DOz/YQ==}
@@ -17331,6 +17340,8 @@ snapshots:
   pele@1.13.0: {}
 
   perfect-freehand@1.2.0: {}
+
+  phonon-tts@0.10.2: {}
 
   pica@7.1.1:
     dependencies:

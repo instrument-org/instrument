@@ -44,6 +44,7 @@ export const WORKER_CONFIG_KEYS = [
   "documentReader",
   "macHelperBinPath",
   "seatbeltHelperPath",
+  "speechWorkerPath",
   "mxcExecPath",
   "nativeSandbox",
   "nodeExecEnv",

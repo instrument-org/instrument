@@ -135,7 +135,10 @@ export const takeUpBoxAtom = atom(null, (get, set, chatId: ChatId) => {
 /**
  * A box writing into nothing takes up a reply started for its chat
  * elsewhere (another window, another device) while it was empty, so the
- * chat never ends up with two replies where the person meant one. `known`
+ * chat never ends up with two replies where the person meant one. A box
+ * whose reply was sent or thrown away from another window writes into nothing
+ * too, though it still names that reply, which comes back to it where the
+ * send fails before another arrives. `known`
  * is every reply the box has already seen, which it leaves alone: one the
  * person put aside stays aside. Answers with the reply taken up, for the
  * composer to show.
@@ -147,14 +150,15 @@ export const takeUpArrivedReplyAtom = atom(
     set,
     { chatId, known }: { chatId: ChatId; known: ReadonlySet<string> },
   ): Draft | undefined => {
-    if (get(chatBoxesAtom)[chatId] !== null) {
+    const writingInto = get(chatBoxesAtom)[chatId];
+    const replies = repliesOf(get(draftsAtom), chatId);
+    if (
+      writingInto === undefined ||
+      replies.some((draft) => draft.id === writingInto)
+    ) {
       return undefined;
     }
-    const arrived = newestOf(
-      repliesOf(get(draftsAtom), chatId).filter(
-        (draft) => !known.has(draft.id),
-      ),
-    );
+    const arrived = newestOf(replies.filter((draft) => !known.has(draft.id)));
     if (arrived !== undefined) {
       set(bindBoxAtom, { chatId, draftId: arrived.id });
     }

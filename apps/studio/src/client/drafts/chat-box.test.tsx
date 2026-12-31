@@ -440,6 +440,22 @@ describe("a box opened on a chat", () => {
     expect(replies().map((draft) => draft.words)).toEqual(["two, and mine"]);
   });
 
+  it("takes up the next reply after its own was sent from another window", () => {
+    const { inBox, store } = window([reply("sent", 1, "one")]);
+    store.set(takeUpBoxAtom, CHAT);
+    resetDrafts([
+      { ...reply("sent", 1, "one"), send: { chatId: CHAT, stage: "sending" } },
+      reply("next", 2, "two"),
+    ]);
+
+    store.set(takeUpArrivedReplyAtom, {
+      chatId: CHAT,
+      known: new Set(["sent"]),
+    });
+
+    expect(inBox()?.id).toBe("next");
+  });
+
   it("leaves a reply it has already seen waiting beside it", () => {
     const { inBox, store } = window([reply("aside", 1, "later")]);
     store.set(chatBoxesAtom, { [CHAT]: null });

@@ -91,6 +91,7 @@ export function DocxViewer({
     contentWidth: layout.pageWidthPx + (showsComments ? COMMENTS_WIDTH : 0),
     initialFit: true,
     max: MAX_DOCX_ZOOM,
+    url,
   });
 
   const { data: file, error } = useQuery({

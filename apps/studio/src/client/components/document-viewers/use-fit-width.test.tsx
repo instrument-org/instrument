@@ -1,4 +1,5 @@
-import { renderHook } from "@testing-library/react";
+import { ScreenVisitContext } from "@/client/components/window/screen-visit";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useFitWidth } from "./use-fit-width";
@@ -20,6 +21,7 @@ describe("useFitWidth", () => {
         container: containerOfWidth(832),
         contentWidth: 1000,
         initialFit: true,
+        url: "/work/deck.pptx",
       }),
     );
 
@@ -32,6 +34,7 @@ describe("useFitWidth", () => {
         container: containerOfWidth(2032),
         contentWidth: 800,
         initialFit: true,
+        url: "/work/deck.pptx",
         max: 2,
       }),
     );
@@ -55,9 +58,40 @@ describe("useFitWidth", () => {
         container: containerOfWidth(container),
         contentWidth: content,
         initialFit: true,
+        url: "/work/deck.pptx",
       }),
     );
 
     expect(result.current.zoom).toBe(1);
+  });
+
+  it("goes back to the level picked for a file when its tab is drawn afresh, and to the fit once that is picked", () => {
+    const container = containerOfWidth(832);
+    const draw = (url: string) =>
+      renderHook(
+        () =>
+          useFitWidth({ container, contentWidth: 1000, initialFit: true, url }),
+        {
+          wrapper: ({ children }) => (
+            <ScreenVisitContext value={{ tabId: "tab_1", visitId: "tab_1" }}>
+              {children}
+            </ScreenVisitContext>
+          ),
+        },
+      );
+    const first = draw("/work/deck.pptx");
+    act(() => {
+      first.result.current.selectZoom(1.5);
+    });
+    first.unmount();
+
+    expect(draw("/work/other.pptx").result.current.zoom).toBe(0.8);
+    const second = draw("/work/deck.pptx");
+    expect(second.result.current).toMatchObject({ isFit: false, zoom: 1.5 });
+    act(() => {
+      second.result.current.fit();
+    });
+    second.unmount();
+    expect(draw("/work/deck.pptx").result.current.zoom).toBe(0.8);
   });
 });

@@ -79,6 +79,7 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
     container: viewport,
     contentWidth: deck?.slideWidth ?? 0,
     initialFit: true,
+    url,
   });
   // Read off the scroll position rather than taken from the library's own
   // `onSlideChange`, which reports whichever slide shows the most area. In a

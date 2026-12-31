@@ -1,4 +1,5 @@
 import pdfiumWasmUrl from "@embedpdf/pdfium/pdfium.wasm?url";
+import { ScreenVisitContext } from "@/client/components/window/screen-visit";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
@@ -249,6 +250,38 @@ it("stays at the page, the scroll position and the zoom it was at when the file 
   await expect
     .poll(() => fourth.scrollTop)
     .toBeGreaterThan((fourth.scrollHeight / 3) * 1.9);
+});
+
+it("stays at the place and the zoom it was at when its tab is drawn afresh", async () => {
+  const url = pdfOf(9);
+  const drawn = (
+    <ScreenVisitContext value={{ tabId: "tab_1", visitId: "tab_1" }}>
+      <div
+        className="relative flex flex-col"
+        style={{ height: 400, width: 700 }}
+      >
+        <PdfViewer filename="long.pdf" url={url} />
+      </div>
+    </ScreenVisitContext>
+  );
+  const screen = await renderInBrowser(drawn);
+  const first = await opened();
+  await userEvent.click(screen.getByRole("button", { name: "Zoom In" }));
+  const zoom = { exact: true, name: "Zoom" };
+  const level = screen.getByRole("button", zoom).element().textContent;
+  first.scrollTo({ behavior: "instant", top: first.scrollHeight * 0.6 });
+  await expect
+    .element(screen.getByRole("textbox", { name: "Current page" }))
+    .toHaveValue("6");
+  const { scrollTop } = first;
+  await screen.unmount();
+
+  const again = await renderInBrowser(drawn);
+  const second = await opened(first);
+  await expect.poll(() => second.scrollTop).toBeCloseTo(scrollTop, 0);
+  await expect
+    .element(again.getByRole("button", zoom))
+    .toHaveTextContent(level);
 });
 
 it("goes to a page asked for while the file is opening again, at the zoom it was at", async () => {

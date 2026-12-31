@@ -5,6 +5,7 @@ import { useMarkUpdated } from "@/client/components/updated-note";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { displayLocale } from "@/client/lib/display-locale";
+import { keptByTab } from "@/client/lib/kept-by-tab";
 import { isKeyboardNowhere } from "@/client/lib/keyboard-home";
 import {
   type SaveStatus,
@@ -55,6 +56,7 @@ import {
 } from "./xlsx-edit-session";
 import { calculateWorkbook } from "./xlsx-calculate";
 import { keepCopiedCells, selectedBlock } from "./xlsx-clipboard";
+import { type KeptPlaces, useKeptPlace } from "./kept-place";
 import { readFormula } from "./xlsx-cell-entry";
 import { editingController, openedText } from "./xlsx-editing";
 import { cellName } from "./xlsx-formulas";
@@ -82,6 +84,8 @@ interface WorkbookPlace {
   sheet: string;
   zoomScale: number;
 }
+
+const workbookPlaces = keptByTab<KeptPlaces<WorkbookPlace>>();
 
 /** Why a workbook opens read only where it could be edited, or undefined when it opens to edit. */
 export function workbookReadOnlyNote(
@@ -121,8 +125,9 @@ export function XlsxViewer({
   // the file.
   const [reads, setReads] = useState(0);
   const [viewer] = useState(() => crypto.randomUUID());
+  const { keep, kept } = useKeptPlace(workbookPlaces, url);
   /** Where the workbook that closed stood, until the one opened after it is there. */
-  const placeRef = useRef<null | WorkbookPlace>(null);
+  const placeRef = useRef(kept);
   const { onReturned, openAgain } = useHeldKeys({
     hostPath,
     placeRef,
@@ -207,7 +212,7 @@ export function XlsxViewer({
           : undefined
       }
       file={data.file}
-      filename={filename}
+      keepPlace={keep}
       key={data.version || url}
       onReturned={onReturned}
       placeRef={placeRef}
@@ -234,7 +239,7 @@ export function XlsxViewer({
 function XlsxWorkbook({
   editing,
   file,
-  filename,
+  keepPlace,
   onReturned,
   placeRef,
   readOnly,
@@ -249,7 +254,7 @@ function XlsxWorkbook({
     version: string;
   };
   file: ArrayBuffer;
-  filename: string;
+  keepPlace: (place: WorkbookPlace) => void;
   onReturned: (gridInCell: HTMLElement | null) => void;
   /** Where to go on from, in a workbook opened again; left there again as this one closes. */
   placeRef: RefObject<null | WorkbookPlace>;
@@ -266,7 +271,7 @@ function XlsxWorkbook({
   const library = useXlsxViewerController({
     allowResizeInReadOnly: true,
     calculateWorkbook: editing && calculateWorkbook,
-    fileName: filename,
+    // Without its `fileName`, which it scrolls back to the top on a change of.
     file,
     readOnly: editing === undefined,
   });
@@ -294,6 +299,7 @@ function XlsxWorkbook({
     controller,
     grid,
     isEdited: editing !== undefined,
+    keepPlace,
     onReturned,
     placeRef,
   });
@@ -732,12 +738,14 @@ function useReturnToPlace({
   controller,
   grid,
   isEdited,
+  keepPlace,
   onReturned,
   placeRef,
 }: {
   controller: XlsxViewerController;
   grid: HTMLDivElement | null;
   isEdited: boolean;
+  keepPlace: (place: WorkbookPlace) => void;
   /** The workbook is where it goes on, with its grid where that is in the cell it was in, with the keyboard. */
   onReturned: (gridInCell: HTMLElement | null) => void;
   placeRef: RefObject<null | WorkbookPlace>;
@@ -817,7 +825,7 @@ function useReturnToPlace({
     if (placeRef.current || sheet === undefined || !scroller) {
       return;
     }
-    placeRef.current = {
+    const place = {
       scroll: { left: scroller.scrollLeft, top: scroller.scrollTop },
       selected:
         isEdited && activeCell
@@ -831,6 +839,8 @@ function useReturnToPlace({
       sheet,
       zoomScale,
     };
+    placeRef.current = place;
+    keepPlace(place);
   });
   useLayoutEffect(
     () => () => {

@@ -1,4 +1,5 @@
 import { PDFIUM_WASM_URL } from "@/client/lib/document-viewers";
+import { keptByTab } from "@/client/lib/kept-by-tab";
 import { cn } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
 import { createPluginRegistration } from "@embedpdf/core";
@@ -78,6 +79,7 @@ import { flushSync } from "react-dom";
 import { FileLoading } from "../file-loading";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useAskSelection } from "./ask-selection-context";
+import { type KeptPlaces, useKeptPlace } from "./kept-place";
 import { PdfContents, usePdfContents } from "./pdf-contents";
 import { placeOnPage } from "./pdf-destination";
 import { PdfLinkLayer } from "./pdf-links";
@@ -400,7 +402,7 @@ function PdfDocument({
 }) {
   const { provides: documentManager } = useDocumentManagerCapability();
   const { activeDocument, activeDocumentId } = useActiveDocument();
-  const placeInFile = usePlaceInFile(activeDocumentId, atPage);
+  const placeInFile = usePlaceInFile(activeDocumentId, url, atPage);
   const leavePlace = useEffectEvent((documentId: string) => {
     placeInFile.leave(documentId);
   });
@@ -554,24 +556,29 @@ interface PdfPlace {
   zoomLevel: ZoomLevel;
 }
 
+const pdfPlaces = keptByTab<KeptPlaces<PdfPlace>>();
+
 const PAGE_CORNER = { origin: { x: 0, y: 0 }, size: { height: 0, width: 0 } };
 
 /**
  * Scrolls to the page asked for once the document is laid out, and again
  * when another page is asked for while it is open. A document opened again,
- * its file written, renamed or moved, goes on at the zoom and the place the
- * last one was left at instead, unless another page was asked for meanwhile.
+ * its file written, renamed or moved or its tab drawn afresh, goes on at the
+ * zoom and the place the last one was left at instead, unless another page
+ * was asked for meanwhile.
  */
 function usePlaceInFile(
   activeDocumentId: null | string,
+  url: string,
   atPage: number | undefined,
 ) {
   const { provides: scroll } = useScrollCapability();
   const { provides: viewport } = useViewportCapability();
   const { provides: zoom } = useZoomCapability();
   const [laidOutId, setLaidOutId] = useState<null | string>(null);
+  const { keep, kept } = useKeptPlace(pdfPlaces, url);
   /** Where the last document stood, until this one is there. */
-  const left = useRef<null | PdfPlace>(null);
+  const left = useRef(kept);
   /** The document that is where it was asked to be. */
   const placedId = useRef<null | string>(null);
   /** The document on its way to `place`, or to the page asked for: its viewport still reads as where it was. */
@@ -669,6 +676,9 @@ function usePlaceInFile(
         y: (scrollTop - corner.origin.y) / scale,
         zoomLevel,
       };
+      if (left.current) {
+        keep(left.current);
+      }
     },
   };
 }

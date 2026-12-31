@@ -1,3 +1,4 @@
+import { ScreenVisitContext } from "@/client/components/window/screen-visit";
 import { finishAllBeforeLeaving } from "@/client/lib/before-leaving";
 import { takeInFileWrites } from "@/client/lib/live-file";
 import { toast } from "@/client/lib/toast";
@@ -534,13 +535,13 @@ it("leaves the cell opened right after Return open when a change waits to be und
   await userEvent.keyboard("{Escape}");
 });
 
-it("goes on typing in the open cell when the file is moved, and saves it where it went", async () => {
+it("goes on typing in the open cell, scrolled where it was, when the file is moved and renamed, and saves it where it went", async () => {
   disk.bytes = new Uint8Array(await (await fetch(budgetUrl)).arrayBuffer());
   const at = (hostPath: string) => (
     <div className="flex h-96 w-[48rem] flex-col">
       <XlsxViewer
         editable
-        filename="budget.xlsx"
+        filename={hostPath.split("/").at(-1) ?? ""}
         hostPath={hostPath}
         url={`${budgetUrl}?at=${hostPath}`}
       />
@@ -552,7 +553,9 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
   const opened = grid.element();
   await userEvent.click(grid, { position: { x: 230, y: 75 } });
   await userEvent.keyboard("9");
-  await screen.rerender(at("/store/budget.xlsx"));
+  opened.scrollTo({ top: 30 });
+  await screen.rerender(at("/store/plan.xlsx"));
+  expect(opened.scrollTop).toBe(30);
   await userEvent.keyboard("1{Enter}");
   await userEvent.keyboard("92{Enter}");
   await finishAllBeforeLeaving();
@@ -560,7 +563,7 @@ it("goes on typing in the open cell when the file is moved, and saves it where i
   expect(grid.element()).toBe(opened);
   expect(await cellOnDisk("B3")).toBe("91");
   expect(await cellOnDisk("B4")).toBe("92");
-  expect(disk.path).toBe("/store/budget.xlsx");
+  expect(disk.path).toBe("/store/plan.xlsx");
 });
 
 it.each([
@@ -614,6 +617,39 @@ it.each([
     await stays();
   },
 );
+
+it("stays on the sheet and at the zoom it was at when its tab is drawn afresh", async () => {
+  const at = (hostPath: string) => (
+    <ScreenVisitContext value={{ tabId: "tab_1", visitId: "tab_1" }}>
+      <div className="flex h-96 w-[48rem] flex-col">
+        <XlsxViewer
+          editable
+          filename="budget.xlsx"
+          hostPath={hostPath}
+          url={`${budgetUrl}?at=${hostPath}`}
+        />
+      </div>
+    </ScreenVisitContext>
+  );
+  const opened = await renderInBrowser(at("/shop/budget.xlsx"));
+  await userEvent.click(opened.getByRole("button", { name: "Notes" }));
+  await userEvent.click(opened.getByRole("button", { name: "Zoom In" }));
+  const zoom = { exact: true, name: "Zoom" };
+  await expect
+    .element(opened.getByRole("button", zoom))
+    .not.toHaveTextContent("100%");
+  const level = opened.getByRole("button", zoom).element().textContent;
+  await opened.rerender(at("/store/budget.xlsx"));
+  await opened.unmount();
+
+  const drawn = await renderInBrowser(at("/store/budget.xlsx"));
+  await expect
+    .element(drawn.getByRole("button", { name: "Notes" }))
+    .toHaveAttribute("aria-current", "true");
+  await expect
+    .element(drawn.getByRole("button", zoom))
+    .toHaveTextContent(level);
+});
 
 it("reads a workbook too large to edit again when it is written, not when it is moved", async () => {
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });

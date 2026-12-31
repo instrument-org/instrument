@@ -43,7 +43,7 @@ type NodePlatform = "darwin" | "linux" | "win32";
 type Target = `${NodePlatform}-${NodeArch}`;
 
 /** The ip7z/7zip release tag. */
-const RELEASE = "26.06";
+const RELEASE = "26.07";
 const RELEASE_URL = `https://github.com/ip7z/7zip/releases/download/${RELEASE}`;
 
 /**
@@ -56,41 +56,41 @@ const ARCHIVES: Record<
   { asset: string; binaries: Record<string, string>; sha256: string }
 > = {
   "darwin-arm64": {
-    asset: "7z2606-mac.tar.xz",
+    asset: "7z2607-mac.tar.xz",
     binaries: { "7zz": "7zz" },
-    sha256: "b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd",
+    sha256: "c3278c141c50d4dbd3a6e884a88ef25802f1b64bdbdd49ee1525c180c58cf400",
   },
   "darwin-x64": {
-    asset: "7z2606-mac-x64.tar.xz",
+    asset: "7z2607-mac-x64.tar.xz",
     binaries: { "7zz": "7zz" },
-    sha256: "3af68b124052da7fc2a246c96b0bea6a68bfee389baa788f4cead1a133445586",
+    sha256: "83490a0d33191e104116c885673b9f1174e78884e70d981dbdc513e027dac359",
   },
   "linux-arm64": {
-    asset: "7z2606-linux-arm64.tar.xz",
+    asset: "7z2607-linux-arm64.tar.xz",
     binaries: { "7zzs": "7zz" },
-    sha256: "edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627",
+    sha256: "0258c6db458e72ea7bdcf7537f5ea7a0668b6427dd87858aebec715a31d6149b",
   },
   "linux-x64": {
-    asset: "7z2606-linux-x64.tar.xz",
+    asset: "7z2607-linux-x64.tar.xz",
     binaries: { "7zzs": "7zz" },
-    sha256: "2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e",
+    sha256: "727abe35ce156da6eb45c369467e2d10ca22939b647fe5c011745d9556a55615",
   },
   "win32-arm64": {
-    asset: "7z2606-arm64.exe",
+    asset: "7z2607-arm64.exe",
     binaries: { "7z.dll": "7z.dll", "7z.exe": "7z.exe" },
-    sha256: "036a00d478ef81f4b4b85fb37b0f934d558341f3f51aa7d36d2a26454740e625",
+    sha256: "bec93af5b000d67803afe3190fff6d4194132fadd77aaf1719eeedbd86b54178",
   },
   "win32-x64": {
-    asset: "7z2606-x64.exe",
+    asset: "7z2607-x64.exe",
     binaries: { "7z.dll": "7z.dll", "7z.exe": "7z.exe" },
-    sha256: "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec",
+    sha256: "8e060d5a418d7f546bfe731676c8eccf7955f529f17b15a33bf4059200c37e49",
   },
 };
 
 /** The release's standalone 7z-only extractor, which unpacks the Windows installer on Windows. */
 const SEVEN_ZR = {
   asset: "7zr.exe",
-  sha256: "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc",
+  sha256: "62eaefc9b69b9e9946438f552ba465521988c10611ed5e703e6bbb15747f2beb",
 };
 
 const DOCS = ["License.txt", "readme.txt"];

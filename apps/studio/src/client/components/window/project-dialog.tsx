@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogTitle,
   useCloseDialog,
@@ -130,7 +129,6 @@ export function ProjectDialog(
       <Dialog onOpenChange={onOpenChange} open={open}>
         <ProjectForm
           action="Create"
-          description="Filing chats under a project makes them easier to find later."
           failure="Couldn’t create the project"
           initial={{
             color: starterColor(taken),
@@ -570,7 +568,6 @@ function startForm(initial: ProjectChoice): ProjectFormState {
  */
 function ProjectForm({
   action,
-  description,
   editing,
   failure,
   initial,
@@ -581,7 +578,6 @@ function ProjectForm({
   title,
 }: {
   action: string;
-  description?: string;
   /** The project being changed, with what its sheet offers besides its fields. */
   editing?: {
     onDelete: () => void;
@@ -667,6 +663,7 @@ function ProjectForm({
 
   return (
     <DialogContent
+      aria-describedby={undefined}
       // One step of 24px under the title and between sections, three times
       // the 8px from a section's label to what it heads, and 32px over the
       // buttons, so each group reads as one and the answer stands apart;
@@ -684,9 +681,6 @@ function ProjectForm({
       }}
     >
       <DialogTitle>{title}</DialogTitle>
-      {description && (
-        <DialogDescription className="sr-only">{description}</DialogDescription>
-      )}
       <DialogBody className="flex flex-col gap-6 short:gap-4">
         <div className="flex items-start gap-3">
           <ProjectMarkPicker

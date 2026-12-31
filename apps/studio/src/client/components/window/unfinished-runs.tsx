@@ -225,7 +225,9 @@ function isWorthRunning(
     case "disk":
     case "model":
     case "payment":
-    case "plan": {
+    case "plan":
+    case "too-long":
+    case "unsendable": {
       return false;
     }
     case "sign-in": {

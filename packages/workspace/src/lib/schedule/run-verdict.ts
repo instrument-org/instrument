@@ -38,8 +38,8 @@ export type RunVerdict = "done" | "stalled" | "waiting" | "working";
 /**
  * What refused a run's model request, where asking again meets the same
  * refusal until the person does something: its content rules, a full disk, a
- * plan's failed payment, no plan, a sign-in or key that doesn't work, or a
- * usage limit.
+ * plan's failed payment, no plan, a sign-in or key that doesn't work, a chat
+ * too long for the model, content the provider can't take, or a usage limit.
  */
 export type RunRefusal =
   | "content"
@@ -47,6 +47,8 @@ export type RunRefusal =
   | "payment"
   | "plan"
   | "sign-in"
+  | "too-long"
+  | "unsendable"
   | "usage";
 
 /** How a scheduled run ended, and what of it the person is told. */
@@ -168,6 +170,16 @@ export function lastRunRefusal(
     case "content-policy": {
       return "content";
     }
+    case "context-overflow": {
+      return "too-long";
+    }
+    case "unsendable-content": {
+      // The next request leaves out what this one was refused for.
+      return reply.metadata.refusedMedia?.length ||
+        reply.metadata.refusedImageInput
+        ? undefined
+        : "unsendable";
+    }
     case "usage-limit": {
       return (
         ("responseBody" in error
@@ -176,11 +188,9 @@ export function lastRunRefusal(
       );
     }
     case undefined:
-    case "context-overflow":
     case "rate-limit":
     case "transient":
-    case "unknown":
-    case "unsendable-content": {
+    case "unknown": {
       return undefined;
     }
   }

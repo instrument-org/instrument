@@ -1230,6 +1230,8 @@ const RUN_REFUSED_BODIES: Record<RunRefusal, string> = {
   plan: `Scheduled run stopped: you need an ${APP_NAME} plan`,
   "sign-in":
     "Scheduled run stopped: the model’s sign-in or API key didn’t work",
+  "too-long": "Scheduled run stopped: too long for this model",
+  unsendable: "Scheduled run stopped: content the model refused",
   usage: "Scheduled run stopped: usage limit reached",
 };
 

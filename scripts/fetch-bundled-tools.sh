@@ -9,6 +9,12 @@ studio="$(git rev-parse --show-toplevel)/apps/studio"
 [[ -d "$studio/node_modules" ]] || exit 0
 cd "$studio" || exit 0
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+# The download scripts run from the checkout, where a merge can bring in
+# anyone's, so they run only when they are main's.
+if ! git diff --quiet refs/heads/main -- 'scripts/download-*.ts' scripts/shared-copies.ts 'electron-builder/*-release.ts'; then
+  echo "fetch-bundled-tools: this checkout downloads its tools another way than main does, so none were fetched; run \`pnpm --filter @instrument-org/studio run postinstall\` if it needs new ones" >&2
+  exit 0
+fi
 for script in scripts/download-*.ts; do
   case "$script" in *.test.ts) continue ;; esac
   output=$(node "$script" 2>&1 < /dev/null) ||

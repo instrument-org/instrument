@@ -8,7 +8,7 @@
 # its list empty or `noop`, ends here.
 todo=$(git rev-parse --git-path rebase-merge/git-rebase-todo)
 ! grep -qsv '^noop' "$todo" || exit 0
-script="$(git rev-parse --show-toplevel)/scripts/follow-registry-pin.sh"
-# A checkout of a branch from before this script has none to run.
-[[ -x "$script" ]] || exit 0
-exec "$script" "$1"
+# As it is on main: a branch from anyone's pull request can hold another
+# version (scripts/install-hooks.ts).
+script=$(git show refs/heads/main:scripts/follow-registry-pin.sh 2> /dev/null) || exit 0
+exec bash -c "$script" follow-registry-pin.sh "$1"

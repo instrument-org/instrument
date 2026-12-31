@@ -156,9 +156,11 @@ Plans, pricing, and usage limits belong to the API, which enforces them and reco
 
 `registry/` is the `instrument-org/skills` git submodule. Read it freely, but never create, edit or delete files there: an edit is lost when the pin moves. Make the change in the skills repo (`agent-reference status` shows a checkout of it where there is one).
 
-Move its pin with `pnpm scripts:update-registry`, which takes the skills repo's pushed `main`. A pin to a skills commit that is not pushed yet breaks every checkout, CI's included, so the `pre-push` hook in `.githooks/` (set up by `pnpm install`) refuses a push carrying one.
+Move its pin with `pnpm scripts:update-registry`, which takes the skills repo's pushed `main`. A pin to a skills commit that is not pushed yet breaks every checkout, CI's included, so the `pre-push` hook in `.githooks/` refuses a push carrying one.
 
 A rebase, merge or switch moves a clean `registry/` to the new pin by itself (`.githooks/`). After `git reset --hard`, which runs no hook, run `git submodule update registry`.
+
+`pnpm install` sets git up to run the hooks in `.githooks/` as they are on the local `main`, whichever branch is checked out, so checking out a pull request runs none of its code (`scripts/install-hooks.ts`). An edit to a hook takes effect once it is on `main`.
 
 ## TypeScript
 

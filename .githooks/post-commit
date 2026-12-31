@@ -3,16 +3,15 @@
 # <path>` wrote it unformatted (scripts/format-staged.sh). A commit that
 # finishes a merge, which runs no post-merge hook, then does what that hook does
 # (scripts/follow-registry-pin.sh, scripts/fetch-bundled-tools.sh).
-scripts="$(git rev-parse --show-toplevel)/scripts"
-# A checkout of a branch from before one of these scripts has none to run.
-if [[ -x "$scripts/format-staged.sh" ]]; then
-  "$scripts/format-staged.sh" --after
-fi
+# Runs a script as it is on main: a branch from anyone's pull request can hold
+# another version (scripts/install-hooks.ts).
+from_main() {
+  local script
+  script=$(git show "refs/heads/main:scripts/$1" 2> /dev/null) || return 0
+  bash -c "$script" "$@"
+}
+COMMIT_PID=$PPID from_main format-staged.sh --after
 if git rev-parse --verify --quiet HEAD^2 > /dev/null; then
-  if [[ -x "$scripts/follow-registry-pin.sh" ]]; then
-    "$scripts/follow-registry-pin.sh" HEAD^1
-  fi
-  if [[ -x "$scripts/fetch-bundled-tools.sh" ]]; then
-    "$scripts/fetch-bundled-tools.sh"
-  fi
+  from_main follow-registry-pin.sh HEAD^1
+  from_main fetch-bundled-tools.sh
 fi

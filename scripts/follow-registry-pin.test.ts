@@ -62,7 +62,11 @@ describe.skipIf(process.platform === "win32")("follow-registry-pin.sh", () => {
     git(dir, "init", "-q", "-b", "main", repo);
     git(repo, "submodule", "--quiet", "add", skills, "registry");
     fs.mkdirSync(path.join(repo, "scripts"));
-    for (const each of [".githooks", "scripts/follow-registry-pin.sh"]) {
+    for (const each of [
+      ".githooks",
+      "scripts/follow-registry-pin.sh",
+      "scripts/install-hooks.ts",
+    ]) {
       fs.cpSync(path.join(root, each), path.join(repo, each), {
         recursive: true,
       });
@@ -70,7 +74,7 @@ describe.skipIf(process.platform === "win32")("follow-registry-pin.sh", () => {
     git(registry, "checkout", "-q", "one");
     git(repo, "add", ".");
     git(repo, "commit", "-qm", "pin one");
-    git(repo, "config", "core.hooksPath", ".githooks");
+    execFileSync("node", ["scripts/install-hooks.ts"], { cwd: repo });
     git(repo, "branch", "mine");
     pin("two");
     write("shared", "main's");

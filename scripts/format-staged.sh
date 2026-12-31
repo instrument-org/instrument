@@ -22,8 +22,9 @@
 set -uo pipefail
 
 top=$(git rev-parse --show-toplevel)
-# Both hooks of one commit run as children of the same git process.
-record="$(git rev-parse --path-format=absolute --git-dir)/format-staged.$PPID"
+# Both hooks of one commit run as children of the same git process, which
+# post-commit names, since it runs this as a child of its own.
+record="$(git rev-parse --path-format=absolute --git-dir)/format-staged.${COMMIT_PID:-$PPID}"
 
 if [[ "${1:-}" == "--after" ]]; then
   [[ -f "$record" ]] || exit 0

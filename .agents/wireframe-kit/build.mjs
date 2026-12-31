@@ -29,8 +29,11 @@ import { filesBehindApp } from "./behind-app.mjs";
 import { loadState, pageClasses, trimState } from "./snap/lib.mjs";
 
 const [partPath, outPath] = process.argv.slice(2);
-if (!partPath || !outPath)
-  throw new Error("usage: node build.mjs <part.frames.html | part.js> <out.html>");
+const isHelp = process.argv.includes("--help") || process.argv.includes("-h");
+if (isHelp || !partPath || !outPath) {
+  console[isHelp ? "log" : "error"]("usage: node build.mjs <part.frames.html | part.js> <out.html>   (RAW=<n> or RAW=all also writes frames alone at true size)");
+  process.exit(isHelp ? 0 : 1);
+}
 const starter = fs.readFileSync(path.join(SKILL, "shell.html"), "utf8");
 const part = fs.readFileSync(partPath, "utf8");
 const FRAMES = isFramesPart(partPath);

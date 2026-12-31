@@ -139,7 +139,7 @@ const DECLARATION =
  * script's own indent in a template.
  * @returns {Map<string, number>}
  */
-const declarations = (/** @type {string} */ src, indent = "") => {
+export const declarations = (/** @type {string} */ src, indent = "") => {
   /** @type {Map<string, number>} */
   const out = new Map();
   src.split("\n").forEach((line, i) => {

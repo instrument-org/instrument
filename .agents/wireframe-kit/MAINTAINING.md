@@ -16,6 +16,8 @@ Capture the state again first when the app has moved (`node .agents/wireframe-ki
 
 [`measure/`](measure/measure.mjs) is the older ghost overlay: it boots Studio and drives it into its own named states, which still walk the app before tab groups (the chat list, the rail), so it no longer reaches what the baseline draws. Use it only after its states in `measure/capture.mjs` are rewritten for the tab-group window.
 
+The check should print nothing about the baseline but its callouts and one line on Setup apps, whose row of categories is 4px wider than its column in the app's own classes.
+
 ## Changing the kit
 
 - **When a round draws a surface the kit lacks**, or corrects one it draws wrong, move that piece into the kit file for its surface as a function, add a frame for it to `baseline.js` (with a `measure` key naming a snapshot state, added to `snap/capture.mjs` when the library lacks one), rebuild the baseline, and list it in [`REFERENCE.md`](REFERENCE.md).

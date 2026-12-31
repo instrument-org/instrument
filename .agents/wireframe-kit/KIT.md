@@ -8,18 +8,18 @@ Choose per frame, and mix them freely on a page.
 
 - **Gray boxes**, for a question of structure or flow, and for any part of a screen the proposal isn't about: `box` and `bars`, inside `card` or a plain bordered `div`.
 - **A snapshot** of Studio as it runs, edited by name, for a frame judged by how it sits in a real screen: `snap(state, edit)`. [`SNAPSHOTS.md`](SNAPSHOTS.md) is a short read and has the list of states. Use one for a current-design frame that needs the real look, and for a screen whose look is finished and being kept.
-- **The kit's pieces**, for something new in Studio's look: `appWindow` draws the window as it is now (the sidebar, the tab group up as one card per side, the side panel), with `chatSide`, `pageSide`, `filesSide` and `newTabSide` filling a side. There is no rail, window tab bar or chat list column; a page that draws one is drawing the old app. The rest: `win`, `card`, `composer`, `bar`, `chip`, `pill`, `crop`, and a function per surface. Find one with `rg -n 'replyBox|menu' .agents/wireframe-kit/REFERENCE.md`. The kit's surfaces lag the app, so take today's screen from a snapshot.
+- **The kit's pieces**, for something new in Studio's look: `appWindow` draws the window as it is now (the sidebar, the tab group up as one card per side, the side panel), with `chatSide`, `pageSide`, `filesSide` and `newTabSide` filling a side. There is no rail, window tab bar or chat list column; a page that draws one is drawing the old app. The rest: `win`, `card`, `composer`, `bar`, `chip`, `pill`, `crop`, and a function per surface. Look one up with `node .agents/wireframe-kit/piece.mjs appWindow chatSide menu`: its arguments with their defaults and a working call. A word (`"side panel"`) lists the pieces about it. The kit's surfaces lag the app, so take today's screen from a snapshot.
 
 ## Build and check
 
 ```bash
 node .agents/wireframe-kit/build.mjs <part>.frames.html <page>.html
 node .agents/wireframe-kit/check.mjs <page>.html            # one picture of the grid, marks on, to the temp folder
-node .agents/wireframe-kit/check.mjs <page>.html --frame 3  # frame 3 alone at true size
+node .agents/wireframe-kit/check.mjs <page>.html --frame 3,5-7  # those frames at true size, small ones stacked in one picture
 ```
 
 - The build prints a FAIL line with the part's line for each problem and writes the page either way, with an error tile where a frame failed.
-- [`check.mjs`](check.mjs) opens the page in a downloaded headless Chromium (never the Chrome in Applications), prints what the picture is too small to settle, and stands in for the skill's browser-tool check. Reach for `--frame` only when a line needs a closer look.
+- [`check.mjs`](check.mjs) opens the page in a downloaded headless Chromium (never the Chrome in Applications), prints what the picture is too small to settle, and stands in for the skill's browser-tool check. Reach for `--frame` only when a line needs a closer look, and name every frame you want in one run: it opens the page once, and its last line has each picture's path.
 - Both read the skill from `~/.claude/skills/wireframe`, or from `WIREFRAME_SKILL_DIR`.
 
 ## Rules
@@ -37,7 +37,7 @@ node .agents/wireframe-kit/check.mjs <page>.html --frame 3  # frame 3 alone at t
 
 ## When you need more
 
-- [`REFERENCE.md`](REFERENCE.md): every kit file and function. Search it for the surface you draw.
+- [`REFERENCE.md`](REFERENCE.md): every kit file and function, by surface. `piece.mjs` prints one function's line.
 - [`baseline.js`](baseline.js): one frame per surface the kit has, each a working call to copy.
 - [`PROTOTYPE.md`](PROTOTYPE.md): one live screen instead of frames, and replaying a chat from its records in a design.
 - [`MAINTAINING.md`](MAINTAINING.md): measuring the kit against the running app, and adding to or correcting it.

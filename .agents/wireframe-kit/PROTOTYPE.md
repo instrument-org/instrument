@@ -1,6 +1,12 @@
 # A prototype, and replaying a chat
 
-A part that defines `META` and `SCREEN` (`{ w, h, draw, controls }`, the skill's `prototype.md`) instead of `states` builds one live screen from the skill's `prototype.html`, with the same build command. It is a JS file, not a part of frames.
+A part that defines `META` and `SCREEN` (`{ w, h, draw, controls }`, the skill's `prototype.md`) instead of `states` builds one live screen from the skill's `prototype.html`, with the same build command. It is a JS file, not a part of frames. The build runs it in Node first, so put its listeners under `if (typeof document !== "undefined")`.
+
+Check it as you would frames, in place of a browser tool. `--click` presses the control with those words or that `aria-label`, `--wait` gives a replay's clock time to run, and they go in the order written, with a picture and any errors after each. `--option A` opens that version:
+
+```bash
+node .agents/wireframe-kit/check.mjs <page>.html --option A --click "Send" --wait 1500 --click "Undo"
+```
 
 [`replay/`](replay/) plays a chat back from its records in a design under exploration, as such a prototype with a scrubber under it. The point is to draw a design against real chats, with their real pauses, long runs of steps, tasks and failures, rather than against made-up ones:
 

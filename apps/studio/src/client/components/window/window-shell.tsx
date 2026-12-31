@@ -133,6 +133,7 @@ import {
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
+import { useArchivedChatTabs } from "./use-archived-chat-tabs";
 import { useDeletedChatTabs } from "./use-deleted-chat-tabs";
 import { useReopenClosed } from "./use-reopen-closed";
 import { useGuideCommands } from "./use-guide-commands";
@@ -420,6 +421,8 @@ export function WindowShell({
     reopenEntry,
     windowTabs,
   });
+
+  useArchivedChatTabs({ reopenEntry });
 
   usePictureHousekeeping();
   useHoverPictures();

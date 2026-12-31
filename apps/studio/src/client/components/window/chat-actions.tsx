@@ -41,6 +41,7 @@ import { BookmarkEditor } from "./bookmark-editor";
 import { type ChatRowPainting, paintChatRow } from "./chat-list-query";
 import { type Chat } from "./chats";
 import { type RowAction } from "./row-shell";
+import { noteArchivedChatTabs } from "./use-archived-chat-tabs";
 
 /** Which chat a call is about, as every chat mutation takes it. */
 interface ChatInput {
@@ -398,7 +399,8 @@ function chatBookmarkOf(state: Bookmarks, chat: ChatId) {
 }
 
 /**
- * Puts a chat away or brings it back. Each way's toast offers the other
+ * Puts a chat away or brings it back, and with an archive's Undo the tabs
+ * that closed with it. Each way's toast offers the other
  * way back, so an undo can be undone, by its button alone: ⌘Z pressed twice
  * would take the undo back; the toast hangs off the call's answer
  * rather than off a row, since the row is gone from the list by the time it
@@ -412,6 +414,7 @@ export function setArchived(
   { isUndo = false } = {},
 ) {
   const input = { id: chat.id };
+  const bringTabsBack = archived ? noteArchivedChatTabs(chat.id) : undefined;
   // A quick Undo paints over the paint it undoes, so the row never shows
   // the first request's answer in between.
   const painting = paintChatRow(queryClient, input.id, { archived });
@@ -427,6 +430,7 @@ export function setArchived(
           label: isUndo ? "Undo" : UNDO_LABEL,
           onClick: () => {
             setArchived(queryClient, chat, !archived, { isUndo: !isUndo });
+            bringTabsBack?.();
           },
         },
       });

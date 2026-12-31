@@ -1,5 +1,5 @@
 import os from "node:os";
-import { ORPCError } from "@orpc/server";
+import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
 import { recordAction } from "../../lib/actions/log";
@@ -49,6 +49,7 @@ import { allowThroughProtection } from "../../lib/permissions/windows-protection
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { base } from "../base";
+import { publisher } from "../publisher";
 import { PermissionDecisionSchema } from "../../schemas/ask";
 import { appExecPath } from "../../lib/app-exec-path";
 import { workspacePlaces } from "../../lib/workspace-places";
@@ -172,6 +173,24 @@ const get = base
   .handler(async ({ context }) =>
     view(await readablePermissionSettings(), context),
   );
+
+/**
+ * Fires on each change to what the person allows, made in Settings, on a
+ * chat's card or by a chat's deletion. Revision 0 comes as the subscription
+ * opens, as for `skill.events.changed`, so a page that connects again reads
+ * again.
+ */
+const changed = base
+  .output(eventIterator(z.object({ revision: z.number() })))
+  .handler(async function* ({ signal }) {
+    const changes = publisher.subscribe("permissions.changed", { signal });
+    let revision = 0;
+    yield { revision };
+    for await (const _ of changes) {
+      revision += 1;
+      yield { revision };
+    }
+  });
 
 /**
  * What macOS keeps the app out of among what the person allowed, for
@@ -518,6 +537,7 @@ export const permissions = {
   cloudFolders,
   declineAll,
   dismiss,
+  events: { changed },
   macos,
   missingFolders,
   retry,

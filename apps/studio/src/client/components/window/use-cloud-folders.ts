@@ -1,3 +1,7 @@
+import {
+  refreshPermissions,
+  useRefreshPermissionsOnChange,
+} from "@/client/hooks/use-refresh-permissions-on-change";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +11,7 @@ export type CloudFolder =
 
 /** The folders a service keeps in step on this computer; undefined until they are read. */
 export function useCloudFolders(service: string): CloudFolder[] | undefined {
+  useRefreshPermissionsOnChange();
   const folders = useQuery(
     rpcClient.workspace.permissions.cloudFolders.queryOptions(),
   );
@@ -31,10 +36,7 @@ export function useCloudFolderLevel() {
         await rpcClient.workspace.permissions.setFolder.call({ level, path });
       }
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: rpcClient.workspace.permissions.key(),
-      }),
+    onSettled: () => refreshPermissions(queryClient),
   });
   return {
     allow: (folders: readonly CloudFolder[]) =>

@@ -466,6 +466,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.permissions.cloudFolders` | call |
 | `workspace.permissions.declineAll` | call |
 | `workspace.permissions.dismiss` | call |
+| `workspace.permissions.events.changed` | stream |
 | `workspace.permissions.get` | call |
 | `workspace.permissions.macos` | call |
 | `workspace.permissions.missingFolders` | call |

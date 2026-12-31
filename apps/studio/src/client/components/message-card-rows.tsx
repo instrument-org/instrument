@@ -40,11 +40,14 @@ export function MailRow({
   label: string;
 }) {
   return (
-    <div className="group/part relative flex items-start gap-3 border-b border-border/60 py-2.5 text-[15px]/5">
+    <div
+      className="group/part relative flex items-start gap-3 border-b border-border/60 py-2.5 text-[15px]/5"
+      data-slot="mail-row"
+    >
       {/* A pixel down, onto the value's baseline: a field has none to line up on. */}
       <span className="relative top-px w-14 shrink-0 text-sm/5 text-muted-foreground">
         {label}
-      </span>
+      </span>{" "}
       <div className="flex min-w-0 flex-1 items-start">{children}</div>
       {copy && <PartCopyButton className="top-2" {...copy} />}
       {end}

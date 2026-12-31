@@ -304,6 +304,8 @@ function XlsxWorkbook({
     placeRef,
   });
 
+  useFreedCanvases(grid);
+
   // The grid is a canvas and the selected range lives in the controller, so the
   // browser has nothing to copy and Chromium's menu offers nothing. The library
   // ships a `copy` handler on the grid, but the browser only raises that event
@@ -847,6 +849,23 @@ function useReturnToPlace({
       leave();
     },
     [],
+  );
+}
+
+/**
+ * Frees the grid's canvases as the workbook closes, some 30 MB of graphics
+ * memory. What remembers the elements that scrolled (the router's scroll
+ * restoration, `kept-scrolls.tsx`) keeps the closed grid until the next
+ * navigation, and a file another program keeps saving closes one per save.
+ */
+function useFreedCanvases(grid: HTMLDivElement | null) {
+  useLayoutEffect(
+    () => () => {
+      for (const canvas of grid?.querySelectorAll("canvas") ?? []) {
+        canvas.width = 0;
+      }
+    },
+    [grid],
   );
 }
 

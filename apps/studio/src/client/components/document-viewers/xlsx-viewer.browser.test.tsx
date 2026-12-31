@@ -411,6 +411,20 @@ it("goes on typing in the cell it was in after something else wrote the file, un
   expect(await cellOnDisk("F4")).toBe("95");
 });
 
+it("frees the pictures of a grid it closes, which the tab goes on remembering", async () => {
+  const grid = await openBudget((xml) => xml);
+  const was = grid.element();
+  const canvases = [...was.querySelectorAll("canvas")];
+  expect(canvases.some(({ width }) => width > 100)).toBe(true);
+  disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+    xml.replace(/>Q1</g, ">Q5<"),
+  );
+  await takeInFileWrites("/shop/budget.xlsx");
+  await expect.poll(() => was.isConnected).toBe(false);
+  expect(canvases.map(({ width }) => width)).toEqual(canvases.map(() => 0));
+  await expect.element(grid).toBeVisible();
+});
+
 it("types what was pressed while the workbook was read again after something else wrote the file, or says it was not", async () => {
   const url = "/shop/budget.xlsx";
   const grid = await openBudget((xml) => xml);

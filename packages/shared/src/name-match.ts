@@ -75,19 +75,6 @@ export type Ranked = {
   use?: number;
 };
 
-export type NameEntry = {
-  id: string;
-  name: FoldedName;
-  pinned?: boolean;
-  use?: number;
-};
-
-export type RankedName<T> = Ranked & {
-  entry: T;
-  /** Start and end pairs in the name as written, for `FuzzyHighlight`. */
-  ranges: number[];
-};
-
 const SEPARATOR = 0;
 const LOWER = 1;
 const UPPER = 2;
@@ -578,7 +565,7 @@ function inName(name: FoldedName, spans: number[]): number[] {
 /**
  * One name against the words: its step, where the match starts and what to
  * draw as matched, or null. For a handful of names; a long list goes through
- * `rankNames`, or `matchRank` over names folded once.
+ * `matchRank` over names folded once.
  */
 export function matchName(
   name: FoldedName | string,
@@ -615,65 +602,4 @@ export function compareMatches(a: Ranked, b: Ranked): number {
     a.name.length - b.name.length ||
     (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
   );
-}
-
-/**
- * The entries the words find, best first, each with what to draw as matched.
- * `remembered` is the id of what the person picked the last time they typed
- * these letters (`rememberedPick`), which goes first if it matches at all.
- * With `limit`, only that many come back, and only the steps needed to fill
- * it are sorted.
- */
-export function rankNames<T extends NameEntry>(
-  entries: readonly T[],
-  words: FoldedWords,
-  options: { limit?: number; remembered?: string; wrongLetter?: boolean } = {},
-): RankedName<T>[] {
-  const { limit = entries.length, remembered, wrongLetter = false } = options;
-  const ranks = new Int32Array(entries.length);
-  const perStep = [0, 0, 0, 0, 0, 0];
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
-    const rank = entry ? matchRank(entry.name, words, wrongLetter) : NO_MATCH;
-    ranks[index] = rank;
-    if (rank !== NO_MATCH) {
-      perStep[stepOf(rank)] = (perStep[stepOf(rank)] ?? 0) + 1;
-    }
-  }
-  // The last step needed to fill the limit, so later steps are never sorted.
-  let lastStep = 0;
-  for (let step = 0, total = 0; step < perStep.length; step++) {
-    lastStep = step;
-    total += perStep[step] ?? 0;
-    if (total >= limit) {
-      break;
-    }
-  }
-  const found: RankedName<T>[] = [];
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
-    const rank = ranks[index] ?? NO_MATCH;
-    if (!entry || rank === NO_MATCH) {
-      continue;
-    }
-    const isRemembered = remembered !== undefined && entry.id === remembered;
-    if (stepOf(rank) > lastStep && !isRemembered) {
-      continue;
-    }
-    found.push({
-      entry,
-      name: entry.name.name,
-      pinned: entry.pinned,
-      position: positionOf(rank),
-      ranges: [],
-      remembered: isRemembered,
-      step: stepOf(rank),
-      use: entry.use,
-    });
-  }
-  const shown = found.toSorted(compareMatches).slice(0, limit);
-  for (const match of shown) {
-    match.ranges = matchRanges(match.entry.name, words, match.step);
-  }
-  return shown;
 }

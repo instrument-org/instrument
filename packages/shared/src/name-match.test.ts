@@ -8,7 +8,6 @@ import {
   matchName,
   matchRank,
   NO_MATCH,
-  rankNames,
 } from "./name-match";
 
 /**
@@ -275,82 +274,5 @@ describe("compareMatches", () => {
 
   it("says two alike matches are equal", () => {
     expect(compareMatches(base, { ...base })).toBe(0);
-  });
-});
-
-describe("rankNames", () => {
-  const entry = (
-    id: string,
-    name: string,
-    more: { pinned?: boolean; use?: number } = {},
-  ) => ({
-    id,
-    name: foldName(name),
-    ...more,
-  });
-  const entries = [
-    entry("chat", "Notes on the wireframes round", { use: 50 }),
-    entry("folder", "wireframes", { pinned: true }),
-    entry("page", "Wireframes for tab groups"),
-    entry("file", "old-wireframes.html", { use: 3 }),
-    entry("app", "Cyberduck"),
-    entry("deep", "rewireframes"),
-  ];
-  const order = (typed: string, options?: Parameters<typeof rankNames>[2]) =>
-    rankNames(entries, foldWords(typed), options).map(
-      (match) => `${match.entry.id} ${match.step}`,
-    );
-
-  it("orders every kind by step, then pin, then use", () => {
-    expect(order("wireframes")).toEqual([
-      "folder 0",
-      "page 1",
-      "chat 2",
-      "file 2",
-      "deep 3",
-    ]);
-  });
-
-  it("puts the remembered pick first when it matches", () => {
-    expect(order("wire", { remembered: "file" })).toEqual([
-      "file 2",
-      "folder 1",
-      "page 1",
-      "chat 2",
-      "deep 3",
-    ]);
-    expect(order("wire", { remembered: "app" })[0]).toBe("folder 1");
-  });
-
-  it("keeps the remembered pick when the limit cuts its step", () => {
-    expect(order("wire", { limit: 2, remembered: "deep" })).toEqual([
-      "deep 3",
-      "folder 1",
-    ]);
-    expect(order("wire", { limit: 3 })).toEqual([
-      "folder 1",
-      "page 1",
-      "chat 2",
-    ]);
-  });
-
-  it("tries a wrong letter only when asked", () => {
-    expect(order("wireframse")).toEqual([]);
-    expect(order("wireframse", { wrongLetter: true })).toEqual([
-      "folder 4",
-      "chat 4",
-      "file 4",
-      "page 4",
-    ]);
-  });
-
-  it("gives each match what to draw", () => {
-    const [first] = rankNames(entries, foldWords("tab"));
-    expect(first?.entry.id).toBe("page");
-    expect(first?.ranges).toEqual([15, 18]);
-  });
-
-  it("finds nothing for nothing typed", () => {
-    expect(order("")).toEqual([]);
   });
 });

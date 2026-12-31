@@ -1,4 +1,8 @@
-import { PlanSignInOpensInSchema } from "@instrument-org/shared";
+import {
+  AIProviderConfigIdSchema,
+  GROK_ACCOUNT_PROVIDER_CONFIG,
+  PlanSignInOpensInSchema,
+} from "@instrument-org/shared";
 import { z } from "zod";
 
 import { recordAction } from "../../lib/actions/log";
@@ -23,10 +27,7 @@ import {
   signOutOfGrok,
 } from "../../lib/model-access/grok-account";
 import { forgetMediaModelsOf } from "../../lib/model-access/media-model";
-import {
-  accountConnections,
-  setConnectionEnabled,
-} from "../../lib/model-access/provider-connections";
+import { setConnectionEnabled } from "../../lib/model-access/provider-connections";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { base } from "../base";
@@ -211,14 +212,19 @@ export const grokAccount = {
   signOut: base
     .input(z.object({ accountId: z.string() }))
     .handler(async ({ context, input }) => {
-      const account = accountConnections().find(
-        (connection) => connection.id === input.accountId,
-      );
+      // One whose session ended or plan lapsed is no connection, and is
+      // forgotten all the same.
+      const { accounts } = grokAccountsStatus();
+      const account = accounts.find(({ id }) => id === input.accountId);
       await signOutOfGrok(input);
       await forgetTurnedOff(input.accountId);
       recordAction({ did: "signed out", kind: "account", name: "Grok" });
       if (account) {
-        await forgetMediaModelsOf(context.services.models, account);
+        await forgetMediaModelsOf(context.services.models, {
+          ...GROK_ACCOUNT_PROVIDER_CONFIG,
+          ...(accounts.length > 1 && { displayName: account.label }),
+          id: AIProviderConfigIdSchema.parse(account.id),
+        });
       }
     }),
 };

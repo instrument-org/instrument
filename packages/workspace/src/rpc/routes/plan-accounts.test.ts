@@ -1,4 +1,3 @@
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   forgetMediaModelsOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
   recordAction: vi.fn(() => true),
+  setConnectionEnabled: vi.fn(() => Promise.resolve(true)),
   signInWithGrok: vi.fn(),
   videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
@@ -28,7 +28,9 @@ vi.mock("../../lib/model-access/media-model", () => ({
 vi.mock("../../lib/model-access/grok-account", () => ({
   cancelGrokSignIn: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
-  grokAccountsStatus: vi.fn(),
+  grokAccountsStatus: () => ({
+    accounts: [{ id: "g1", label: "sam@example.com", state: "signed-out" }],
+  }),
   signInWithGrok: mocks.signInWithGrok,
   signOutOfGrok: vi.fn(),
 }));
@@ -36,16 +38,7 @@ vi.mock(
   import("../../lib/model-access/provider-connections"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    accountConnections: () => [
-      {
-        apiKey: "token",
-        cacheIdentifier: "grok-account-g1",
-        displayName: "sam@example.com",
-        id: AIProviderConfigIdSchema.parse("g1"),
-        type: "grok-account" as const,
-      },
-    ],
-    setConnectionEnabled: () => Promise.resolve(true),
+    setConnectionEnabled: mocks.setConnectionEnabled,
   }),
 );
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
@@ -222,7 +215,7 @@ describe("grokAccount.signIn from a video's card", () => {
 
 describe("grokAccount.signOut", () => {
   // Signing out forgets the account, so a sign-in again is a new connection.
-  it("clears an image and a video model on the account", async () => {
+  it("clears an image and a video model on the account, its session ended or not", async () => {
     await call(grokAccount.signOut, { accountId: "g1" }, options);
 
     expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(

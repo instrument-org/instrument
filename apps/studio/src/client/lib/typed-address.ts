@@ -100,7 +100,7 @@ export function typedAddress(words: string): TypedAddress | undefined {
   if (parsed.protocol === "file:") {
     return {
       kind: "page",
-      shown: `${decodeURIComponent(parsed.pathname)}${parsed.search}${parsed.hash}`,
+      shown: `${decodedPath(parsed.pathname)}${parsed.search}${parsed.hash}`,
       url: parsed.href,
     };
   }
@@ -119,4 +119,13 @@ export function typedAddress(words: string): TypedAddress | undefined {
     shown,
     url: parsed.href,
   };
+}
+
+/** A path as people read it, or as written while a `%` in it is half typed. */
+function decodedPath(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }

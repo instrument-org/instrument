@@ -194,6 +194,7 @@ export function pageTypeOf(tab: WindowTab): PageType {
   const isList =
     screen.kind === "activity" ||
     screen.kind === "bookmarks" ||
+    screen.kind === "scheduled" ||
     (screen.kind === "settings" &&
       screen.section !== undefined &&
       SETTINGS_LISTS.has(screen.section));

@@ -58,11 +58,18 @@ fail() {
 changed=$(git diff --name-only "$target"...HEAD)
 
 # The checks run in this worktree, one `<sha> <check> passed|failed` a line.
+# Landing deletes that with the worktree, so the log every checkout shares gets
+# a `session-check <branch> <check> passed|failed <seconds>` line too.
 ran=$(git rev-parse --path-format=absolute --git-dir)/land-checks-ran
 record() {
   local outcome=passed
   (($1 == 0)) || outcome=failed
   echo "$(git rev-parse HEAD) $mode $outcome" >> "$ran"
+  local shared branch
+  branch=$(git branch --show-current)
+  shared=$(git rev-parse --path-format=absolute --git-common-dir)/check-slots
+  mkdir -p "$shared"
+  echo "$(date +%FT%T) session-check ${branch:-detached} $mode $outcome $SECONDS" >> "$shared/log"
 }
 
 preview() {

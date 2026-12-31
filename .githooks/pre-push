@@ -8,7 +8,8 @@
 # reach it. `git commit-tree` is how one gets made, since it signs only with
 # `-S`.
 #
-# Then, for a push to main of the commit checked out here, runs the type check
+# Then, for a push to main of the commit checked out here that no landing
+# makes (scripts/land.sh sets LANDING), runs the type check
 # over the packages it changes and lint over the files it changes, the
 # failures CI's Check job would otherwise find minutes after the push. A
 # commit made in the primary checkout reaches main with no landing's checks,
@@ -70,6 +71,7 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
 done
 
 ((${#main_push[@]} > 0)) || exit 0
+[[ -z "${LANDING:-}" ]] || exit 0
 base=${main_push[0]}
 pushed=${main_push[1]}
 # The working tree shows only the commit checked out here, and a base the

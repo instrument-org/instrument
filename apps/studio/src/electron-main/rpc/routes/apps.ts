@@ -425,7 +425,7 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     otherWays: catalogOtherWays(entry),
     // Whether its page has an account to name.
     hasAccounts: hasAccounts(entry),
-    // Whether its page and the Apps search offer to connect another account.
+    // Whether its page offers to connect another account.
     offersAnotherAccount: offersAnotherAccount(entry),
     // The server on this computer its Connect would run, which its card
     // says before anything is set up.

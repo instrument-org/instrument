@@ -96,11 +96,15 @@ import {
 } from "react";
 
 /**
- * One place among the person's apps: an app of the workspace's with how many
- * accounts of its service there are, or an AI whose plan is signed in with no
+ * One place among the person's apps: an app of the workspace's with every
+ * account of its service, or an AI whose plan is signed in with no
  * app of its service here (`plan`).
  */
-type OwnTile = { app: App; count: number } | { plan: CatalogEntry };
+type OwnTile = OwnApp | { plan: CatalogEntry };
+
+/** A service the person has: all its accounts, and the first of them (`app`), which stands for it. */
+type OwnApp = { accounts: App[]; app: App };
+
 /** A row of the page, drawn once its place in its column is known. */
 type Row = (isLast: boolean) => ReactNode;
 
@@ -254,8 +258,10 @@ export function AppsHome({
   const matchedOwn =
     typed === ""
       ? []
-      : searchOwn(own, typed).filter(
-          (app) => !matches.some((entry) => entry.slug === app.service),
+      : ownTiles(
+          searchOwn(own, typed).filter(
+            (app) => !matches.some((entry) => entry.slug === app.service),
+          ),
         );
   const isFound = matches.length > 0 || matchedOwn.length > 0;
   // A search the words don't answer ("text my mom") goes to the decision
@@ -290,8 +296,8 @@ export function AppsHome({
   const connectOnPage = useConnectOnPage();
   // Connect opens the app's page where a press on its row would, and the
   // page connects.
-  const connect = (entry: CatalogEntry, asked?: { another?: boolean }) => {
-    connectOnPage(entry, asked);
+  const connect = (entry: CatalogEntry) => {
+    connectOnPage(entry);
     onOpenApp(entry.slug);
   };
   const { close, ready } = useReadyToSetUp({
@@ -375,20 +381,19 @@ export function AppsHome({
         />
       );
     };
-  // One of the person's apps, saying where it stands: by its account where
-  // `account` asks for it, as a search lays a service's accounts out.
+  // One of the person's apps, one row for all of its accounts, saying where
+  // it stands: by its account where `named` asks for it, as a search does.
   const ownRow =
     (
-      app: App,
-      shown: { account?: boolean; count?: number },
-      entry?: CatalogEntry,
+      { accounts, app }: OwnApp,
+      { entry, named = false }: { entry?: CatalogEntry; named?: boolean } = {},
     ): Row =>
     (isLast) => {
       const isConnected = app.connectedHere;
       const isUnchecked = isUncheckedWebApp(app);
       const isOnSite = isUsableOnSite(app);
-      const count = shown.count ?? 1;
-      const drawn = count > 1 ? undefined : appsBySlug.get(app.slug);
+      const isSeveral = accounts.length > 1;
+      const drawn = isSeveral ? undefined : appsBySlug.get(app.slug);
       return (
         <AppRow
           end={
@@ -424,11 +429,10 @@ export function AppsHome({
           isLast={isLast}
           key={app.slug}
           line={
-            count > 1
-              ? `${count} accounts`
+            isSeveral
+              ? accountsLine(accounts)
               : isConnected
-                ? ((shown.account === true ? app.account : undefined) ??
-                  signedInLine(app))
+                ? ((named ? app.account : undefined) ?? signedInLine(app))
                 : isUnchecked
                   ? "Added"
                   : isOnSite
@@ -469,33 +473,14 @@ export function AppsHome({
         }}
       />
     );
-  // A search lays a service already here out account by account, with a
-  // row that connects another beside them where the service offers one.
-  const searchRows = (entry: CatalogEntry): Row[] => {
-    const mine = mineOf(entry);
-    if (mine.length === 0) {
-      return [entryRow(entry)];
-    }
-    const accountRows = mine.map((app) =>
-      ownRow(app, { account: true }, entry),
-    );
-    return entry.offersAnotherAccount
-      ? [
-          ...accountRows,
-          (isLast) => (
-            <AppRow
-              icon={entryIcon(entry)}
-              isLast={isLast}
-              key={`${entry.slug}:another`}
-              line="Add another account"
-              name={entry.name}
-              onPress={() => {
-                connect(entry, { another: true });
-              }}
-            />
-          ),
-        ]
-      : accountRows;
+  // A search has each service once, one already here where the person's own
+  // stands. Another account is added on its page.
+  const searchRow = (entry: CatalogEntry): Row => {
+    const accounts = mineOf(entry);
+    const [app] = accounts;
+    return app === undefined
+      ? entryRow(entry)
+      : ownRow({ accounts, app }, { entry, named: true });
   };
   const unlistedRow: Row = (isLast) => (
     <AppRow
@@ -710,9 +695,7 @@ export function AppsHome({
       <RowColumns
         columns={columns}
         rows={tiles.map((tile) =>
-          "plan" in tile
-            ? planRow(tile.plan)
-            : ownRow(tile.app, { count: tile.count }),
+          "plan" in tile ? planRow(tile.plan) : ownRow(tile),
         )}
       />
     ) : catalogData === undefined ? (
@@ -847,8 +830,8 @@ export function AppsHome({
                   across
                   columns={columns}
                   rows={[
-                    ...matchedOwn.map((app) => ownRow(app, {})),
-                    ...matches.flatMap(searchRows),
+                    ...matchedOwn.map((tile) => ownRow(tile, { named: true })),
+                    ...matches.map(searchRow),
                   ]}
                 />
               ) : null}
@@ -858,7 +841,7 @@ export function AppsHome({
                     <RowColumns
                       across
                       columns={columns}
-                      rows={meant.flatMap(searchRows)}
+                      rows={meant.map(searchRow)}
                     />
                   </div>
                 ) : (
@@ -1513,20 +1496,40 @@ function searchOwn(own: App[], typed: string): App[] {
   });
 }
 
-/** One per service of the workspace's own, on its first account, with how many it has. */
+/** One per service of the workspace's own, on its first account, with all of them. */
 function ownTiles(own: App[]) {
-  const tiles: { app: App; count: number }[] = [];
+  const tiles: OwnApp[] = [];
   for (const app of own) {
     const tile = tiles.find(
       (each) => app.service !== undefined && each.app.service === app.service,
     );
     if (tile) {
-      tile.count += 1;
+      tile.accounts.push(app);
     } else {
-      tiles.push({ app, count: 1 });
+      tiles.push({ accounts: [app], app });
     }
   }
   return tiles;
+}
+
+/** How many accounts an app has, or how many of them don't work here. */
+function accountsLine(accounts: App[]): string {
+  const total = accounts.length;
+  const waiting = accounts.filter(
+    (app) => !isUsableApp(app) && !isUsableOnSite(app),
+  );
+  const [first] = waiting;
+  if (first === undefined) {
+    return `${total} accounts`;
+  }
+  if (waiting.length === total) {
+    return waitingLine(first);
+  }
+  const isOne = waiting.length === 1;
+  const needs = waiting.every((app) => app.status === "needs-sign-in")
+    ? `${isOne ? "needs" : "need"} a sign-in`
+    : `${isOne ? "isn’t" : "aren’t"} connected`;
+  return `${waiting.length} of ${total} ${needs}`;
 }
 
 function signedInLine(

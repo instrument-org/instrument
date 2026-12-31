@@ -475,10 +475,8 @@ function OtherAppLink({
       }}
       onContextMenu={
         isMaps
-          ? gesturesFor(
-              { kind: "page", url: href },
-              { addReferral: false, isLink: true },
-            ).onContextMenu
+          ? gesturesFor({ kind: "page", url: href }, { isLink: true })
+              .onContextMenu
           : undefined
       }
       onMouseDown={keepMiddleButtonFromScrolling}
@@ -551,7 +549,7 @@ function SystemSettingsLink({
 }) {
   const gestures = useGesturesFor()(
     { kind: "page", url: href },
-    { addReferral: false, isLink: true },
+    { isLink: true },
   );
   return (
     <Tooltip>

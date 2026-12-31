@@ -1,5 +1,4 @@
 import { rpcClient } from "@/client/rpc/client";
-import { addRef } from "@instrument-org/shared";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
 
@@ -30,15 +29,11 @@ export function useOpenExternalLink() {
     }),
   );
 
-  return (
-    href: string,
-    { addReferral = true }: { addReferral?: boolean } = {},
-  ) => {
-    const finalUrl = addReferral ? addRef(href) : href;
+  return (href: string) => {
     // Fire-and-forget: mutateAsync rejects on failure, and because this handler
     // is never awaited that rejection surfaces as an unhandled rejection
     // (logged as a crash). mutate() routes failures through onError (toast +
     // clipboard copy) without leaking.
-    mutation.mutate({ url: finalUrl });
+    mutation.mutate({ url: href });
   };
 }

@@ -271,7 +271,6 @@ const APP_LOOKUP_WAIT_MS = 400;
 
 /** How a surface asks for a target's gestures. */
 interface OpenAsked {
-  addReferral?: boolean;
   /**
    * A link in text: its menu reads as a browser's does over a link (Open
    * Link in New Tab, Bookmark Link), and leaves out the plain Open a click
@@ -772,17 +771,14 @@ async function hostPathOfTarget(target: Extract<OpenTarget, { kind: "path" }>) {
  */
 export function useOutsideOf() {
   const openExternalLink = useOpenExternalLink();
-  return (
-    target: OpenTarget,
-    { addReferral = true }: { addReferral?: boolean } = {},
-  ): OutsideWay | undefined => {
+  return (target: OpenTarget): OutsideWay | undefined => {
     if (target.kind === "page") {
       const { url } = target;
       return isWebPage(url)
         ? {
             app: { url },
             run: () => {
-              openExternalLink(url, { addReferral });
+              openExternalLink(url);
             },
           }
         : undefined;
@@ -855,7 +851,7 @@ function useDestinationsFor(): (
   const fileRowRuns = useFileRowRuns();
   const outsideOf = useOutsideOf();
 
-  return (target, { addReferral = true, isLink = false, title } = {}) => {
+  return (target, { isLink = false, title } = {}) => {
     const copyable = copyableOf(target);
     const runs: RowRuns = {};
     if (copyable) {
@@ -925,7 +921,7 @@ function useDestinationsFor(): (
                 });
               return;
             }
-            openExternalLink(url, { addReferral });
+            openExternalLink(url);
           },
         };
         const kind = linkKindOf(url);
@@ -944,7 +940,7 @@ function useDestinationsFor(): (
           },
         };
       }
-      const outside = outsideOf(target, { addReferral });
+      const outside = outsideOf(target);
       if (outside) {
         runs.openBrowser = { run: outside.run };
       }

@@ -370,11 +370,7 @@ export function PermissionsSection() {
           <p>
             {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs it runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <Button asChild variant="inline-link">
-              <ExternalLink
-                addReferral={false}
-                href={WINDOWS_SANDBOX_URL}
-                target="_blank"
-              >
+              <ExternalLink href={WINDOWS_SANDBOX_URL} target="_blank">
                 Learn more
               </ExternalLink>
             </Button>
@@ -1172,11 +1168,7 @@ function SandboxOffWarning({
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild size="sm">
-              <ExternalLink
-                addReferral={false}
-                href={SANDBOX_OFF_URL}
-                target="_blank"
-              >
+              <ExternalLink href={SANDBOX_OFF_URL} target="_blank">
                 Learn more
               </ExternalLink>
             </Button>

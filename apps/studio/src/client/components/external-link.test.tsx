@@ -166,9 +166,7 @@ describe("ExternalLink", () => {
 
     fireEvent.click(screen.getByText("A page"));
 
-    expect(openExternalLink).toHaveBeenCalledWith("https://example.com/page", {
-      addReferral: true,
-    });
+    expect(openExternalLink).toHaveBeenCalledWith("https://example.com/page");
   });
 
   // Settings over a chat is in the window but is not the chat's, so its
@@ -183,9 +181,7 @@ describe("ExternalLink", () => {
 
     fireEvent.click(screen.getByText("A page"));
 
-    expect(openExternalLink).toHaveBeenCalledWith("https://example.com/page", {
-      addReferral: true,
-    });
+    expect(openExternalLink).toHaveBeenCalledWith("https://example.com/page");
     expect(openPage).not.toHaveBeenCalled();
     expect(browserOpen).not.toHaveBeenCalled();
   });
@@ -209,18 +205,13 @@ describe("ExternalLink", () => {
   it("leaves for the OS handler on a surface that opens pages when the link is not a web page", () => {
     renderWithProviders(
       onSurface(
-        <ExternalLink addReferral={false} href="mailto:someone@example.com">
-          Email
-        </ExternalLink>,
+        <ExternalLink href="mailto:someone@example.com">Email</ExternalLink>,
       ),
     );
 
     fireEvent.click(screen.getByText("Email"));
 
-    expect(openExternalLink).toHaveBeenCalledWith(
-      "mailto:someone@example.com",
-      { addReferral: false },
-    );
+    expect(openExternalLink).toHaveBeenCalledWith("mailto:someone@example.com");
   });
 });
 

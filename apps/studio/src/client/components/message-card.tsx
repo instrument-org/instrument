@@ -423,7 +423,7 @@ function ActionButtons({
 function SentLinkButton({ kind, link }: { kind: MessageKind; link: string }) {
   const gestures = useOpenGestures(
     { kind: "page", url: link },
-    { addReferral: false, isLink: true },
+    { isLink: true },
   );
   return (
     <Button

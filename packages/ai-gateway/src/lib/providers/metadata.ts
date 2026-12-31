@@ -1,5 +1,4 @@
 import {
-  addRef,
   type AIProviderType,
   APP_NAME,
   APP_URL,
@@ -19,25 +18,25 @@ const PROVIDER_METADATA = {
     api: {
       defaultBaseURL: "https://api.anthropic.com",
       keyFormat: "sk-ant-",
-      keyURL: addRef("https://platform.claude.com/settings/keys"),
+      keyURL: "https://platform.claude.com/settings/keys",
     },
     description: "Claude models from Anthropic",
     name: "Anthropic",
     quirks: { supportsMultipartToolResults: true },
     tags: ["webSearch"],
     type: "anthropic",
-    url: addRef("https://anthropic.com"),
+    url: "https://anthropic.com",
   },
   cerebras: {
     api: {
       defaultBaseURL: "https://api.cerebras.ai/v1",
       keyFormat: "csk-",
-      keyURL: addRef("https://cloud.cerebras.ai"),
+      keyURL: "https://cloud.cerebras.ai",
     },
     description: "Ultra-fast inference with open models like gpt-oss and Qwen",
     name: "Cerebras",
     type: "cerebras",
-    url: addRef("https://www.cerebras.ai"),
+    url: "https://www.cerebras.ai",
   },
   "chatgpt-account": {
     api: {
@@ -52,7 +51,7 @@ const PROVIDER_METADATA = {
     // image generation.
     tags: ["webSearch"],
     type: "chatgpt-account",
-    url: addRef("https://chatgpt.com"),
+    url: "https://chatgpt.com",
   },
   "claude-account": {
     api: {
@@ -66,57 +65,57 @@ const PROVIDER_METADATA = {
     // Searches with Claude Code's own WebSearch, run on Anthropic's side.
     tags: ["webSearch"],
     type: "claude-account",
-    url: addRef("https://claude.ai"),
+    url: "https://claude.ai",
   },
   deepinfra: {
     api: {
       defaultBaseURL: "https://api.deepinfra.com/v1",
-      keyURL: addRef("https://deepinfra.com/dash/api_keys"),
+      keyURL: "https://deepinfra.com/dash/api_keys",
     },
     description:
       "Cloud platform for running large AI models with flexible pricing",
     name: "DeepInfra",
     tags: ["imageGeneration"],
     type: "deepinfra",
-    url: addRef("https://deepinfra.com"),
+    url: "https://deepinfra.com",
   },
   deepseek: {
     api: {
       defaultBaseURL: "https://api.deepseek.com/v1",
       keyFormat: "sk-",
-      keyURL: addRef("https://platform.deepseek.com/api_keys"),
+      keyURL: "https://platform.deepseek.com/api_keys",
     },
     description:
       "Advanced reasoning models with strong coding and mathematical capabilities",
     name: "DeepSeek",
     type: "deepseek",
-    url: addRef("https://deepseek.com"),
+    url: "https://deepseek.com",
   },
   fireworks: {
     api: {
       defaultBaseURL: "https://api.fireworks.ai/inference/v1",
       keyFormat: "fw_",
-      keyURL: addRef("https://app.fireworks.ai/settings/users/api-keys"),
+      keyURL: "https://app.fireworks.ai/settings/users/api-keys",
     },
     description:
       "High-speed multimodal AI inference with advanced FireAttention technology",
     name: "Fireworks AI",
     tags: ["imageGeneration"],
     type: "fireworks",
-    url: addRef("https://fireworks.ai"),
+    url: "https://fireworks.ai",
   },
   google: {
     api: {
       defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta",
       keyFormat: "AI",
-      keyURL: addRef("https://aistudio.google.com/api-keys"),
+      keyURL: "https://aistudio.google.com/api-keys",
     },
     description: "Google AI Studio with Gemini and other models",
     name: "Google",
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "google",
-    url: addRef("https://ai.google.dev/gemini-api/docs"),
+    url: "https://ai.google.dev/gemini-api/docs",
   },
   "grok-account": {
     api: {
@@ -131,30 +130,30 @@ const PROVIDER_METADATA = {
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "grok-account",
-    url: addRef("https://grok.com"),
+    url: "https://grok.com",
   },
   groq: {
     api: {
       defaultBaseURL: "https://api.groq.com/openai/v1",
       keyFormat: "gsk_",
-      keyURL: addRef("https://console.groq.com/keys"),
+      keyURL: "https://console.groq.com/keys",
     },
     description:
       "Ultra-fast AI inference powered by custom LPU hardware designed for speed",
     name: "Groq",
     type: "groq",
-    url: addRef("https://groq.com"),
+    url: "https://groq.com",
   },
   huggingface: {
     api: {
       defaultBaseURL: "https://router.huggingface.co/v1",
-      keyURL: addRef("https://huggingface.co/settings/tokens"),
+      keyURL: "https://huggingface.co/settings/tokens",
     },
     description:
       "Community-driven platform with thousands of open-source AI models",
     name: "Hugging Face Inference",
     type: "huggingface",
-    url: addRef("https://huggingface.co"),
+    url: "https://huggingface.co",
   },
   jan: {
     api: {
@@ -165,7 +164,7 @@ const PROVIDER_METADATA = {
     name: "Jan.ai",
     requiresAPIKey: false,
     type: "jan",
-    url: addRef("https://jan.ai"),
+    url: "https://jan.ai",
   },
   lmstudio: {
     api: {
@@ -176,7 +175,7 @@ const PROVIDER_METADATA = {
     name: "LM Studio",
     requiresAPIKey: false,
     type: "lmstudio",
-    url: addRef("https://lmstudio.ai"),
+    url: "https://lmstudio.ai",
   },
   localai: {
     api: {
@@ -187,40 +186,40 @@ const PROVIDER_METADATA = {
     name: "LocalAI",
     requiresAPIKey: false,
     type: "localai",
-    url: addRef("https://localai.io"),
+    url: "https://localai.io",
   },
   minimax: {
     api: {
       defaultBaseURL: "https://api.minimax.io/v1",
       keyFormat: "sk-api-",
-      keyURL: addRef("https://platform.minimax.io/console/access"),
+      keyURL: "https://platform.minimax.io/console/access",
     },
     description: "MiniMax AI models",
     name: "MiniMax",
     type: "minimax",
-    url: addRef("https://minimax.com"),
+    url: "https://minimax.com",
   },
   mistral: {
     api: {
       defaultBaseURL: "https://api.mistral.ai/v1",
-      keyURL: addRef("https://console.mistral.ai/home?profile_dialog=api-keys"),
+      keyURL: "https://console.mistral.ai/home?profile_dialog=api-keys",
     },
     description:
       "European AI provider with models optimized for coding and general tasks",
     name: "Mistral AI",
     type: "mistral",
-    url: addRef("https://mistral.ai"),
+    url: "https://mistral.ai",
   },
   novita: {
     api: {
       defaultBaseURL: "https://api.novita.ai/openai/v1",
-      keyURL: addRef("https://novita.ai/settings/key-management"),
+      keyURL: "https://novita.ai/settings/key-management",
     },
     description:
       "Affordable serverless GPU platform with access to 200+ AI models",
     name: "Novita AI",
     type: "novita",
-    url: addRef("https://novita.ai"),
+    url: "https://novita.ai",
   },
   ollama: {
     api: {
@@ -230,20 +229,20 @@ const PROVIDER_METADATA = {
     name: "Ollama",
     requiresAPIKey: false,
     type: "ollama",
-    url: addRef("https://docs.ollama.com"),
+    url: "https://docs.ollama.com",
   },
   openai: {
     api: {
       defaultBaseURL: "https://api.openai.com",
       keyFormat: "sk-",
-      keyURL: addRef("https://platform.openai.com/api-keys"),
+      keyURL: "https://platform.openai.com/api-keys",
     },
     description: "GPT and reasoning models from OpenAI",
     name: "OpenAI",
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "webSearch"],
     type: "openai",
-    url: addRef("https://openai.com"),
+    url: "https://openai.com",
   },
   "openai-compatible": {
     api: {
@@ -257,30 +256,30 @@ const PROVIDER_METADATA = {
   "opencode-go": {
     api: {
       defaultBaseURL: "https://opencode.ai/zen/go",
-      keyURL: addRef("https://opencode.ai/auth"),
+      keyURL: "https://opencode.ai/auth",
     },
     description:
       "Open coding models like GLM, Kimi, and Qwen on a subscription",
     name: "OpenCode Go",
     type: "opencode-go",
-    url: addRef("https://opencode.ai/go"),
+    url: "https://opencode.ai/go",
   },
   "opencode-zen": {
     api: {
       defaultBaseURL: "https://opencode.ai/zen",
-      keyURL: addRef("https://opencode.ai/auth"),
+      keyURL: "https://opencode.ai/auth",
     },
     description:
       "Pay-as-you-go coding models from OpenCode, Claude and GPT included",
     name: "OpenCode Zen",
     type: "opencode-zen",
-    url: addRef("https://opencode.ai/zen"),
+    url: "https://opencode.ai/zen",
   },
   openrouter: {
     api: {
       defaultBaseURL: "https://openrouter.ai/api",
       keyFormat: "sk-or-",
-      keyURL: addRef("https://openrouter.ai/settings/keys"),
+      keyURL: "https://openrouter.ai/settings/keys",
     },
     description: "Access an extensive catalog of models across providers",
     name: "OpenRouter",
@@ -300,14 +299,12 @@ const PROVIDER_METADATA = {
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "webSearch"],
     type: OUR_MODELS.providerType,
-    url: addRef(APP_URL),
+    url: APP_URL,
   },
   together: {
     api: {
       defaultBaseURL: "https://api.together.xyz/v1",
-      keyURL: addRef(
-        "https://api.together.ai/settings/projects/~current/api-keys",
-      ),
+      keyURL: "https://api.together.ai/settings/projects/~current/api-keys",
     },
     description:
       "Access to 200+ open-source AI models with optimized performance at scale",
@@ -315,7 +312,7 @@ const PROVIDER_METADATA = {
     // Together took its last image models off serverless on 2026-12-18.
     tags: [],
     type: "together",
-    url: addRef("https://www.together.ai"),
+    url: "https://www.together.ai",
   },
   vercel: {
     api: {
@@ -327,30 +324,30 @@ const PROVIDER_METADATA = {
     name: "Vercel AI Gateway",
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "vercel",
-    url: addRef("https://vercel.com/ai-gateway"),
+    url: "https://vercel.com/ai-gateway",
   },
   "x-ai": {
     api: {
       defaultBaseURL: "https://api.x.ai/v1",
       keyFormat: "xai-",
-      keyURL: addRef("https://console.x.ai/team/default/api-keys"),
+      keyURL: "https://console.x.ai/team/default/api-keys",
     },
     description: "Grok models from xAI",
     name: "xAI Grok",
     quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "x-ai",
-    url: addRef("https://x.ai"),
+    url: "https://x.ai",
   },
   "z-ai": {
     api: {
       defaultBaseURL: "https://api.z.ai/api/coding/paas/v4",
-      keyURL: addRef("https://z.ai/manage-apikey/apikey-list"),
+      keyURL: "https://z.ai/manage-apikey/apikey-list",
     },
     description: "GLM Coding Plan for AI-assisted development",
     name: "Z.ai GLM Coding Plan",
     type: "z-ai",
-    url: addRef("https://z.ai/subscribe"),
+    url: "https://z.ai/subscribe",
   },
 } as const satisfies Record<AIProviderType, ProviderMetadataInput>;
 

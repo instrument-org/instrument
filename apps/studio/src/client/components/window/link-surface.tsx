@@ -135,7 +135,6 @@ export function LinkSurface({
         ? { kind: "page", url: target.url }
         : { href: target.href, kind: "screen" },
       {
-        addReferral: false,
         isLink: true,
         ...(named === undefined ? {} : { title: named }),
       },
@@ -182,7 +181,7 @@ export function LinkSurface({
       target.kind === "page"
         ? { kind: "page", url: target.url }
         : { href: target.href, kind: "screen" },
-      { addReferral: false, isLink: true },
+      { isLink: true },
     );
     (gesture === "inFront"
       ? gestures.inFront

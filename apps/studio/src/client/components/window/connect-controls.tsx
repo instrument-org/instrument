@@ -259,7 +259,7 @@ export function ConnectControls({
     if (where === "app" && appWindow?.browser) {
       appWindow.openPage(url);
     } else {
-      openExternalLink(url, { addReferral: false });
+      openExternalLink(url);
     }
   };
 
@@ -582,7 +582,7 @@ export function ConnectControls({
                     : { from: { kind: "besideTab", tab: groupTabId } },
                 );
               } else {
-                openExternalLink(keyPage, { addReferral: false });
+                openExternalLink(keyPage);
               }
             }}
             size={size}

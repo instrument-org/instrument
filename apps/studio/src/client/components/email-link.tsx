@@ -22,7 +22,7 @@ export function EmailLink({
   const href = `mailto:${email}${query ? `?${query}` : ""}`;
 
   return (
-    <ExternalLink {...rest} addReferral={false} href={href}>
+    <ExternalLink {...rest} href={href}>
       {children}
     </ExternalLink>
   );

@@ -546,7 +546,7 @@ export function AppFront({
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
     } else if (settingsOf === "win32") {
-      openLink("ms-settings:", { addReferral: false });
+      openLink("ms-settings:");
     } else if (home && browser) {
       noteAppHomePage(home);
       openPage(home);
@@ -1881,8 +1881,7 @@ function AppSetUp({
       `You’ve been signed out of ${name}.`
     ) : asksForFolder ? (
       CHOOSE_FOLDER_COPY
-    ) : asksMacos ||
-      (entry && computerSettingsPlatform(entry) === "win32") ? (
+    ) : asksMacos || (entry && computerSettingsPlatform(entry) === "win32") ? (
       bundledAppLine(name, asksMacos)
     ) : (
       gets

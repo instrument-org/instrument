@@ -164,7 +164,7 @@ export function useExtensionActions() {
     if (appWindow) {
       appWindow.openPage(url, { gesture: "newTab" });
     } else {
-      openExternalLink(url, { addReferral: false });
+      openExternalLink(url);
     }
   };
   return {
@@ -342,7 +342,7 @@ export function ConnectDesktopApp({
             {help && (
               <Button
                 onClick={() => {
-                  openExternalLink(help, { addReferral: false });
+                  openExternalLink(help);
                 }}
                 size="xs"
                 className="text-foreground"

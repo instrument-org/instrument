@@ -574,19 +574,26 @@ export function DataGrid({
   /**
    * Pastes tab-separated text (what a spreadsheet or this grid copies) from
    * the top left of the selected block rightwards and down, over the rows as
-   * they are sorted and filtered on screen.
+   * they are sorted and filtered on screen. A single value fills the block.
    */
   const pasteText = (text: string) => {
     if (!edit || !selectedRange || text === "") {
       return;
     }
-    const { firstColumn, firstRow } = selectedRange;
-    const values =
+    const { firstColumn, firstRow, lastColumn, lastRow } = selectedRange;
+    const pasted =
       text.replaceAll("\r\n", "\n") === lastCopied?.text
         ? lastCopied.values
         : Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
             delimiter: "\t",
           }).data;
+    const [single, ...others] = pasted.flat();
+    const values =
+      single !== undefined && others.length === 0
+        ? Array.from({ length: lastRow - firstRow + 1 }, () =>
+            Array.from({ length: lastColumn - firstColumn + 1 }, () => single),
+          )
+        : pasted;
     const width = values.reduce(
       (widest, row) => Math.max(widest, row.length),
       0,

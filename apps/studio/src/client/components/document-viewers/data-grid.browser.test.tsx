@@ -314,6 +314,20 @@ it.each([
   },
 );
 
+it("fills the selected block with a single pasted value", async () => {
+  const onPaste = await renderPasteGrid();
+  await selectCells("apple", "9");
+  pasteInGrid("x\n");
+  expect(onPaste).toHaveBeenCalledExactlyOnceWith({
+    columns: [0, 1],
+    rows: [1, 2],
+    values: [
+      ["x", "x"],
+      ["x", "x"],
+    ],
+  });
+});
+
 it("leaves out the column names its own copy added", async () => {
   const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
   const onPaste = await renderPasteGrid();
@@ -323,12 +337,12 @@ it("leaves out the column names its own copy added", async () => {
   const text = await (await item?.getType("text/plain"))?.text();
   expect(text).toBe("name\napple");
 
-  await userEvent.click(page.getByText("fig", { exact: true }));
+  await selectCells("fig", "kiwi");
   // As the clipboard gives it back on Windows.
   pasteInGrid("name\r\napple");
   expect(onPaste).toHaveBeenCalledExactlyOnceWith({
     columns: [0],
-    rows: [2],
-    values: [["apple"]],
+    rows: [2, 3],
+    values: [["apple"], ["apple"]],
   });
 });

@@ -9,6 +9,13 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 /**
+ * How far a file's modified time may move, in ms, and still be the same
+ * write. iCloud Drive sets it again as it downloads a file, some nanoseconds
+ * off, which is a different `mtimeMs` for about one file in five.
+ */
+const SAME_WRITE_MS = 1;
+
+/**
  * The channel URL for a file on this computer that a viewer has open, at its
  * current version: the file is watched for as long as the viewer is mounted,
  * and each write gives it a new URL, so what is on screen follows the file
@@ -22,7 +29,9 @@ import { useState } from "react";
  * neither, and while the file is not there, the URL carries no version and is
  * answered `no-store`. A caller that shows for itself that the file is gone
  * takes `keepWhileGone`: the URL it last had, so its viewer keeps what it
- * loaded until the file is found where it was moved, or is back.
+ * loaded until the file is found where it was moved, or is back. A file that
+ * only finished downloading from iCloud Drive keeps its version
+ * (`SAME_WRITE_MS`).
  */
 export function useWatchedFileUrl(
   hostPath: string | undefined,
@@ -35,25 +44,42 @@ export function useWatchedFileUrl(
       input: hostPath === undefined ? skipToken : { path: hostPath },
     }),
   );
-  const version =
+  const found =
     data === undefined && hostPath !== undefined
       ? listedModifiedAt(queryClient, hostPath)
       : data?.modifiedAt;
+  const [kept, setKept] = useState<{
+    hostPath: string | undefined;
+    url: string | undefined;
+    version: number | undefined;
+  }>();
+  const version =
+    kept?.hostPath === hostPath &&
+    kept?.version !== undefined &&
+    found !== undefined &&
+    Math.abs(found - kept.version) < SAME_WRITE_MS
+      ? kept.version
+      : found;
   const current =
     hostPath === undefined
       ? undefined
       : version === undefined
         ? getComputerFileAddress(hostPath)
         : getComputerFileUrl({ hostPath, version });
-  const [kept, setKept] = useState({ hostPath, url: current });
-  const url =
-    keepWhileGone && data === null && kept.hostPath === hostPath
-      ? kept.url
-      : current;
-  if (isActiveTab && (kept.hostPath !== hostPath || kept.url !== url)) {
-    setKept({ hostPath, url });
+  const isKeptWhileGone =
+    keepWhileGone && data === null && kept?.hostPath === hostPath;
+  const url = isKeptWhileGone ? kept?.url : current;
+  if (
+    kept === undefined ||
+    (isActiveTab && (kept.hostPath !== hostPath || kept.url !== url))
+  ) {
+    setKept({
+      hostPath,
+      url,
+      version: isKeptWhileGone ? kept?.version : version,
+    });
   }
-  return isActiveTab ? url : kept.url;
+  return isActiveTab || kept === undefined ? url : kept.url;
 }
 
 /**

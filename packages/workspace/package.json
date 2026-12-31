@@ -94,7 +94,6 @@
     "script:sync-directory-registry": "tsx scripts/sync-directory-registry.ts",
     "script:try-directory-sign-ins": "tsx scripts/try-directory-sign-ins.ts",
     "script:run-bash": "node --import tsx scripts/run-bash.ts",
-    "script:run-workspace": "cross-env NODE_ENV=development tsx scripts/run-workspace.ts",
     "script:seed-workspace": "cross-env NODE_ENV=development tsx scripts/seed-workspace.ts",
     "script:try-local-app": "node --import tsx scripts/try-local-app.ts",
     "test": "vitest",

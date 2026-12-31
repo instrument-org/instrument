@@ -5,12 +5,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import ms from "ms";
 import { noop } from "radashi";
-import {
-  type ActorOptions,
-  type AnyActorLogic,
-  type AnyActorRef,
-  createActor,
-} from "xstate";
+import { type AnyActorRef, createActor } from "xstate";
 
 import { instrumentAgent } from "../agents/instrument";
 import {
@@ -78,7 +73,6 @@ export class Workspace {
   readonly services: WorkspaceServices;
 
   #chatsBeingTrashed: readonly ChatId[] = [];
-  #inspect: ActorOptions<AnyActorLogic>["inspect"];
   #pending: (() => void)[] = [];
   #running = false;
   // Replaced whole on every change, so a reader holding one keeps what it read.
@@ -88,27 +82,18 @@ export class Workspace {
   #stopped = false;
   readonly #workspaceServerRef: WorkspaceServerActorRef;
 
-  constructor(
-    input: {
-      aiGatewayApp: AIGatewayApp;
-      /**
-       * When the app launched, in epoch ms, where the workspace runs in its
-       * host process (`ChatRecordsOptions.launchedAt`).
-       */
-      launchedAt?: number;
-      services: WorkspaceAreas;
-    },
-    {
-      inspect,
-    }: {
-      /** xstate's, for a script that logs what the workspace's actors do. */
-      inspect?: ActorOptions<AnyActorLogic>["inspect"];
-    } = {},
-  ) {
+  constructor(input: {
+    aiGatewayApp: AIGatewayApp;
+    /**
+     * When the app launched, in epoch ms, where the workspace runs in its
+     * host process (`ChatRecordsOptions.launchedAt`).
+     */
+    launchedAt?: number;
+    services: WorkspaceAreas;
+  }) {
     const places = workspacePlaces();
     const services = { ...input.services, workspace: this };
     this.services = services;
-    this.#inspect = inspect;
     // The one writer of this device's logs and marks files while the
     // workspace is open, and what every read and write of a chat goes
     // through (`lib/chat-reads.ts`, `lib/chat-writes.ts`).
@@ -144,7 +129,6 @@ export class Workspace {
         },
         services,
       },
-      ...(inspect && { inspect }),
     });
   }
 
@@ -401,7 +385,6 @@ export class Workspace {
         sessionId,
         chatId,
       },
-      ...(this.#inspect && { inspect: this.#inspect }),
     });
     // Listed before it starts, so a session that ends as it starts is
     // dropped from the list it is already in.

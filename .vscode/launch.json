@@ -52,59 +52,6 @@
       "webRoot": "${workspaceRoot}/apps/studio/src"
     },
     {
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}/packages/workspace",
-      "env": {
-        "NODE_ENV": "development",
-        "PATH": "${workspaceRoot}/node_modules/.bin:${env:PATH}"
-      },
-      "name": "🐛 Workspace CLI",
-      "presentation": {
-        "order": 3
-      },
-      "program": "${workspaceFolder}/packages/workspace/scripts/run-workspace.ts",
-      "request": "launch",
-      "runtimeExecutable": "${workspaceRoot}/packages/workspace/node_modules/.bin/tsx",
-      "skipFiles": [
-        "<node_internals>/**",
-        "${workspaceFolder}/node_modules/**"
-      ],
-      "type": "node",
-      "windows": {
-        "env": {
-          "PATH": "${workspaceRoot}/node_modules/.bin;${env:PATH}"
-        },
-        "runtimeExecutable": "${workspaceRoot}/packages/workspace/node_modules/.bin/tsx.cmd"
-      }
-    },
-    {
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}/packages/workspace",
-      "env": {
-        "NODE_ENV": "development",
-        "PATH": "${workspaceRoot}/node_modules/.bin:${env:PATH}"
-      },
-      "name": "🐛 Workspace CLI Watch Mode",
-      "presentation": {
-        "order": 4
-      },
-      "program": "${workspaceFolder}/packages/workspace/scripts/run-workspace.ts",
-      "request": "launch",
-      "runtimeArgs": ["--watch"],
-      "runtimeExecutable": "${workspaceRoot}/packages/workspace/node_modules/.bin/tsx",
-      "skipFiles": [
-        "<node_internals>/**",
-        "${workspaceFolder}/node_modules/**"
-      ],
-      "type": "node",
-      "windows": {
-        "env": {
-          "PATH": "${workspaceRoot}/node_modules/.bin;${env:PATH}"
-        },
-        "runtimeExecutable": "${workspaceRoot}/packages/workspace/node_modules/.bin/tsx.cmd"
-      }
-    },
-    {
       "args": ["run", "${relativeFile}"],
       "name": "Debug Test Current File",
       "program": "${workspaceRoot}/node_modules/vitest/vitest.mjs",

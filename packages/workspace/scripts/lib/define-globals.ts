@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 // sqlite3 are the copies `pnpm --filter @instrument-org/studio
 // ffmpeg:download`, `7zip:download`, `darkline:download` and
 // `data-tools:download` vendor. Used by vitest.config.ts (via vite `define`)
-// and by run-workspace.ts (assigned to globalThis at runtime since tsx
+// and by define-globals-apply.ts (assigned to globalThis at runtime since tsx
 // doesn't process `define`).
 export const GLOBAL_DEFINES = {
   __AGENT_BROWSER_DIR__: path.dirname(

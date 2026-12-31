@@ -16,18 +16,16 @@ import { type WorkspaceRPCContext } from "../../rpc/base";
  * then the workspace on those services, with the chats attached. The one way
  * the workspace starts: in its host (`boot.ts`), and in the evals and scripts
  * that run it in their own process, each of which installs its reporter
- * first. `inspect` is xstate's, for a script that logs what the workspace's
- * actors do. Throws where the workspace fails to start, leaving the report to
+ * first. Throws where the workspace fails to start, leaving the report to
  * the caller; answers what the workspace's calls are served with: its
  * services, the workspace among them.
  */
-export async function startWorkspace(
-  {
-    places,
-    ...input
-  }: ConstructorParameters<typeof Workspace>[0] & { places: WorkspacePlaces },
-  options: ConstructorParameters<typeof Workspace>[1] = {},
-): Promise<Pick<WorkspaceRPCContext, "services">> {
+export async function startWorkspace({
+  places,
+  ...input
+}: ConstructorParameters<typeof Workspace>[0] & {
+  places: WorkspacePlaces;
+}): Promise<Pick<WorkspaceRPCContext, "services">> {
   // Read before the places are installed, which every use of the chat index
   // needs, so each one after it answers from memory.
   const { chatsDir, workspaceDbFile, workspaceMachineDir } = places;
@@ -43,7 +41,7 @@ export async function startWorkspace(
 
   let workspace: Workspace;
   try {
-    workspace = new Workspace(input, options);
+    workspace = new Workspace(input);
   } catch (error) {
     throw new Error("Failed to create workspace", { cause: error });
   }

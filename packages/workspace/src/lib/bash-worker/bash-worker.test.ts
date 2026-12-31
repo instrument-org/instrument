@@ -266,6 +266,28 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     `);
   });
 
+  it("records on main that a program failed while the command runs on", async () => {
+    const runs = new CommandRuns();
+    const bashOptions = options();
+    const go = path.join(workDir(bashOptions.chatId), "go-on");
+    // Its `sleep` has run before, so no new row comes after the failure.
+    const running = withCommandRuns(runs, () =>
+      remoteBash(bashOptions).exec(
+        "sleep 0; node -e 'process.exit(3)'; until [ -e go-on ]; do sleep 0.02; done",
+      ),
+    );
+    await vi.waitFor(
+      () => {
+        expect(runs.rows()).toContainEqual(
+          expect.objectContaining({ exitCode: 3, failed: 1, name: "node" }),
+        );
+      },
+      { timeout: 10_000 },
+    );
+    await fs.writeFile(go, "");
+    await running;
+  });
+
   it.skipIf(process.platform === "win32")(
     "asks the main thread whether a program is the command line of an app not yet connected",
     async () => {

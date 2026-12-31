@@ -49,22 +49,27 @@ export function runFailed(
  * stderr is left out: that is how a program answers (`ping` with no reply,
  * `git diff --quiet`), and there is no error to pass on. So are the folders a
  * `find` passed over, and what another note of the result says: a path the
- * app's rules refused, and agent-browser's failures.
+ * app's rules refused, and agent-browser's failures. `told` holds the lines
+ * said before of the same call, which are left out, and gains these.
  */
 export function hiddenErrors(
   runs: readonly CommandRun[],
   output: string,
+  told = new Set<string>(),
 ): { failed: HiddenError[]; more: number } {
   const failed = new Map<string, HiddenError>();
+  const found: string[] = [];
   for (const run of runs) {
     if (!runFailed(run) || run.name === AGENT_BROWSER_COMMAND.name) {
       continue;
     }
-    const lines =
-      run.error === undefined ? errorLines(run) : linesOf(run.error);
-    const error = lines
-      .filter((line) => !output.includes(line.slice(0, SHOWN_CHARS)))
-      .join(run.error === undefined ? "; " : " ");
+    const lines = (
+      run.error === undefined ? errorLines(run) : linesOf(run.error)
+    ).filter(
+      (line) => !told.has(line) && !output.includes(line.slice(0, SHOWN_CHARS)),
+    );
+    const error = lines.join(run.error === undefined ? "; " : " ");
+    found.push(...lines);
     // One command can leave two rows, as `python3` running `python` does, the
     // one the agent typed last.
     if (error !== "") {
@@ -74,6 +79,9 @@ export function hiddenErrors(
         name: run.name,
       });
     }
+  }
+  for (const line of found) {
+    told.add(line);
   }
   return {
     failed: [...failed.values()].slice(0, MAX_HIDDEN_ERRORS),

@@ -366,6 +366,29 @@ describe(
       });
     });
 
+    // The live output shows a program's stderr though the shell redirects it.
+    it("does not call an error hidden that a background command's live output showed", async ({
+      env: { bash, chatRoot, printed, read },
+    }) => {
+      await fs.writeFile(
+        path.join(chatRoot, "work", "lose.js"),
+        "console.error(`lost ${process.argv[2]}`); process.exit(3);\n",
+        "utf8",
+      );
+      const started = await bash(
+        "node work/lose.js first 2>/dev/null; until [ -e work/go ]; do sleep 0.05; done; node work/lose.js second 2>/dev/null; echo done",
+        300,
+      );
+      expect(started.hiddenErrors).toBeUndefined();
+      const before = await printed(started, "lost first");
+      await fs.writeFile(path.join(chatRoot, "work", "go"), "", "utf8");
+      const after = (await read(started.processId ?? "", 20_000)).output;
+
+      expect(after).toContain("lost second");
+      expect(after).toContain("finished with exit code 0");
+      expect(before + after).not.toContain("does not show its error");
+    }, 30_000);
+
     it("ends the next call's result with a background process that crashed, told once", async ({
       env: { bash, chatRoot },
     }) => {

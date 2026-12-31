@@ -47,6 +47,9 @@ const MAX_FINISHED_RECORDS = 32;
 /** Pending output held in memory per process. */
 const PENDING_OUTPUT_CAP_BYTES = 256 * 1024;
 
+/** What is kept of each end of a run's live output, read or not, to say at its end what the output does not show. */
+const LIVE_OUTPUT_END_BYTES = 128 * 1024;
+
 /** Output retained in one process log before later bytes are summarized. */
 const LOG_CONTENT_CAP_BYTES = 16 * 1024 * 1024;
 
@@ -826,8 +829,11 @@ export function startBackgroundRun({
   command: string;
   /** The calling tool's `explanation`, carried onto the record if it promotes. */
   explanation?: string;
-  /** Lines the output ends with once the run is over, if it promotes. */
-  linesAfter?: (output: string) => string[];
+  /**
+   * Lines the output ends with once the run is over, if it promotes, given its
+   * final output and what it printed live, which a read may have shown before.
+   */
+  linesAfter?: (output: string, live: string) => string[];
   run: (options: { signal: AbortSignal }) => Promise<{
     exitCode: number;
     output: string;
@@ -853,6 +859,10 @@ export function startBackgroundRun({
   }
 
   let chunkListener: ShellOutputSink | undefined;
+  const live = new BoundedText({
+    headBytes: LIVE_OUTPUT_END_BYTES,
+    tailBytes: LIVE_OUTPUT_END_BYTES,
+  });
   const streamedHash = createHash("sha256");
   let streamedEndsWithNewline = false;
   let streamedAnything = false;
@@ -881,6 +891,7 @@ export function startBackgroundRun({
     streamedEndsWithNewline = text.endsWith("\n");
     streamedAnything = true;
     buffer.write(text);
+    live.write(text);
     await chunkListener?.(text);
   };
 
@@ -990,7 +1001,7 @@ export function startBackgroundRun({
     },
     explanation,
     hasStreamedOutput: () => streamedAnything,
-    linesAfter,
+    linesAfter: linesAfter && ((output) => linesAfter(output, live.toString())),
     matchesStreamedOutput: (output) => {
       if (!streamedAnything) {
         return output === "";

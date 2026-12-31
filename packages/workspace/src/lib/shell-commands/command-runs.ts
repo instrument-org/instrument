@@ -124,8 +124,8 @@ export class CommandRuns {
   private readonly localPaths = new Set<string>();
   private remotePaths: readonly string[] = [];
 
-  /** Told when a distinct row is first recorded, which a count never is. */
-  constructor(private readonly onNewRow?: () => void) {}
+  /** Told when a row is first recorded or a run of one fails or is refused, which a count never is. */
+  constructor(private readonly onNews?: () => void) {}
 
   record(run: RunKey): void {
     const key = keyOf(run);
@@ -138,7 +138,7 @@ export class CommandRuns {
       return;
     }
     this.local.set(key, { ...run, count: 1 });
-    this.onNewRow?.();
+    this.onNews?.();
   }
 
   /** One run of a recorded row ended in failure. */
@@ -164,6 +164,7 @@ export class CommandRuns {
     } else {
       delete row.error;
     }
+    this.onNews?.();
   }
 
   /** The app's rules refused a recorded row's run what `refusals` say. */
@@ -173,6 +174,7 @@ export class CommandRuns {
       return;
     }
     row.refused = withRefusals(row.refused, refusals);
+    this.onNews?.();
   }
 
   /** The call used `hostPath`, a path on this computer (`recordUsedPath`). */

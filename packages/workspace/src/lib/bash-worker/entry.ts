@@ -505,8 +505,6 @@ async function runExec({
 }: Extract<ToWorker, { type: "exec" }>) {
   const controller = new AbortController();
   runs.set(id, controller);
-  // Sent as each new row appears, so a command that moves to the background
-  // reports what it started before it finishes.
   const reportRuns = () =>
     post({
       id,
@@ -514,7 +512,16 @@ async function runExec({
       type: "ran",
       usedPaths: commandRuns.usedPaths(),
     });
-  const commandRuns: CommandRuns = new CommandRuns(reportRuns);
+  // Sent as rows appear and their runs fail, so a command that moves to the
+  // background reports both before it finishes. Once a turn of the event
+  // loop, since a loop can fail thousands of times.
+  let reportDue: NodeJS.Immediate | undefined;
+  const commandRuns = new CommandRuns(() => {
+    reportDue ??= setImmediate(() => {
+      reportDue = undefined;
+      reportRuns();
+    });
+  });
   // One workspace per process on main, so the latest places are the only ones.
   installPlaces(workerPlaces(config));
   installProgramsWithoutSandbox({
@@ -564,6 +571,7 @@ async function runExec({
     reportRuns();
     post({ error: toWireError(error), id, type: "error" });
   } finally {
+    clearImmediate(reportDue);
     runs.delete(id);
   }
 }

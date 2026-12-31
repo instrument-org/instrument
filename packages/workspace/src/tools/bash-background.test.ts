@@ -37,6 +37,33 @@ vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
   MIN_YIELD_MS: 250,
 }));
 
+/** What each session's shell calls did, as last written. */
+const facts = vi.hoisted(() => new Map<string, unknown>());
+vi.mock(import("../lib/chat-writes"), async (importOriginal) => {
+  const { ChatWrites } = await importOriginal();
+  const noting =
+    (save: typeof ChatWrites.savePart): typeof ChatWrites.savePart =>
+    (part, chatId) => {
+      if (part.type === "data-stepFacts") {
+        facts.set(part.metadata.sessionId, part.data);
+      }
+      return save(part, chatId);
+    };
+  return {
+    ChatWrites: {
+      ...ChatWrites,
+      savePart: noting(ChatWrites.savePart),
+      savePartSoFar: noting(ChatWrites.savePartSoFar),
+    },
+  };
+});
+
+// A command naming SEND sends another chat a message once its programs are
+// done, as `<job> && instrument chats send` does.
+const sentMessage = vi.hoisted(() => ({
+  text: "The build passed.",
+  title: "Release notes",
+}));
 // A command naming RAISE raises a card and hands work to a task as its
 // first act, as an `instrument` command in a script does, then runs on.
 const raised = vi.hoisted(() => ({
@@ -47,12 +74,21 @@ vi.mock(import("../lib/create-bash-env"), async (importOriginal) => {
   const original = await importOriginal();
   const { recordRaisedAsk } = await import("../lib/shell-commands/raised-asks");
   const { recordHandOff } = await import("../lib/shell-commands/task-hand-off");
+  const { recordChatMessageSent } =
+    await import("../lib/shell-commands/chat-messages-sent");
+  const { ChatIdSchema: ids } = await import("../schemas/chat-id");
   return {
     ...original,
     createBashEnv: async (...args) => {
       const env = await original.createBashEnv(...args);
       const exec = env.exec.bind(env);
-      env.exec = (command, options) => {
+      env.exec = async (command, options) => {
+        if (command.includes("SEND")) {
+          const [job = "", after] = command.split("&& SEND");
+          const done = await exec(job, options);
+          recordChatMessageSent({ ...sentMessage, chat: ids.parse("notes") });
+          return after ? exec(after, options) : done;
+        }
         if (command.includes("RAISE")) {
           recordRaisedAsk(raised.askId);
           recordHandOff({
@@ -591,6 +627,76 @@ describe(
         expect(readOutput.output).toContain("went");
       }, 30_000);
     }
+
+    // Where the transcript reads each message from: once, whichever way the
+    // call that sent it ended.
+    describe("a message its command sends another chat", () => {
+      const message = { ...sentMessage, chat: "notes" };
+
+      it("is on the call's facts when the command had moved to the background, before the command ends", async ({
+        env: { bash, chatRoot, kill, sessionId },
+      }) => {
+        const moved = await bash(
+          "until [ -e work/go ]; do sleep 0.05; done && SEND sleep 30",
+          300,
+        );
+        expect(moved.processId).toBeDefined();
+        expect(moved.chatMessagesSent).toBeUndefined();
+
+        await fs.writeFile(path.join(chatRoot, "work", "go"), "", "utf8");
+        await vi.waitFor(
+          () => {
+            expect(facts.get(sessionId)).toMatchObject({
+              chatMessagesSent: [message],
+              settled: false,
+            });
+          },
+          { timeout: 10_000 },
+        );
+        await kill(moved.processId ?? "");
+        await vi.waitFor(
+          () => {
+            expect(facts.get(sessionId)).toMatchObject({
+              chatMessagesSent: [message],
+              settled: true,
+            });
+          },
+          { timeout: 10_000 },
+        );
+      }, 30_000);
+
+      it("is on the call's facts when the command is stopped after it", async ({
+        env: { chatRoot, sessionId, toolOptions },
+      }) => {
+        const stop = new AbortController();
+        const running = runTool(BashTool, {
+          ...toolOptions({
+            command: "true && SEND touch work/sent; sleep 30",
+            yieldMs: 25_000,
+          }),
+          signal: stop.signal,
+        });
+        await vi.waitFor(() => fs.access(path.join(chatRoot, "work", "sent")), {
+          timeout: 20_000,
+        });
+        stop.abort();
+
+        // Whatever a stopped call answers, `runToolCall` writes none of it.
+        await running;
+        expect(facts.get(sessionId)).toMatchObject({
+          chatMessagesSent: [message],
+          settled: true,
+        });
+      }, 30_000);
+
+      it("is on the output alone when the call finished with it", async ({
+        env: { bash, sessionId },
+      }) => {
+        const result = await bash("true && SEND", 20_000);
+        expect(result.chatMessagesSent).toEqual([message]);
+        expect(facts.get(sessionId)).toBeUndefined();
+      }, 30_000);
+    });
 
     it("leaves a command that ends within the grace to answer for itself", async ({
       env: { bash, sessionId },

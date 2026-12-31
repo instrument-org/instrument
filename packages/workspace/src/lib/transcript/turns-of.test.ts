@@ -1,6 +1,7 @@
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
@@ -610,6 +611,43 @@ describe("turnsOf", () => {
       ["activity", true],
       ["chat-message", false],
       ["activity", true],
+      ["text", false],
+    ]);
+  });
+
+  // Sent after the command moved to the background, or before it was stopped.
+  it("draws a message on a call's facts under the call, which stays", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Build it, then tell the notes chat"),
+        message("assistant", (id) => {
+          const [bash, facts] = drove(
+            id,
+            { command: "make && instrument chats send notes" },
+            { changesPage: false },
+          );
+          if (!bash || facts?.type !== "data-stepFacts") {
+            throw new Error("no facts");
+          }
+          const sent = {
+            chat: ChatIdSchema.parse("notes"),
+            text: "It built.",
+            title: "Release notes",
+          };
+          return [
+            bash,
+            { ...facts, data: { ...facts.data, chatMessagesSent: [sent] } },
+            said(id, "Told it."),
+          ];
+        }),
+      ],
+      { isRunning: false },
+    );
+    expect(
+      turn?.rows.map((row) => [row.kind, turn.foldedRowIds.has(row.id)]),
+    ).toEqual([
+      ["activity", true],
+      ["chat-message", false],
       ["text", false],
     ]);
   });

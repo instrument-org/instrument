@@ -1449,19 +1449,29 @@ function rowsOf(
         }
         placeVideos();
         // A message to another chat is a line of its own, in the place of the
-        // call that sent it.
-        const messages: TurnRow[] = (part.chatMessagesSent ?? []).map(
-          (sentMessage, at) => ({
-            id: `message-${part.metadata.id}-${at.toString()}`,
-            kind: "chat-message",
-            message: sentMessage,
-          }),
-        );
-        if (messages.length > 0) {
+        // call that sent it. One sent after the call moved to the background,
+        // or by a call that ended in an error, goes under the call.
+        const messages = part.chatMessagesSent ?? [];
+        const messagesUnder =
+          facts.get(part.metadata.id)?.chatMessagesSent ?? [];
+        const pushMessages = (
+          sentMessages: ChatMessageSent[],
+          from: number,
+        ) => {
+          if (sentMessages.length === 0) {
+            return;
+          }
           open = undefined;
           saidAfter = undefined;
-          rows.push(...messages);
-        }
+          rows.push(
+            ...sentMessages.map((sentMessage, at) => ({
+              id: `message-${part.metadata.id}-${(from + at).toString()}`,
+              kind: "chat-message" as const,
+              message: sentMessage,
+            })),
+          );
+        };
+        pushMessages(messages, 0);
         const started = part.startedTasks ?? [];
         const sent = part.sentTasks ?? [];
         // A call that starts a task or sends one work is its card from the
@@ -1476,12 +1486,12 @@ function rowsOf(
             part.status === "running" ||
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
-          if (messages.length > 0) {
-            continue;
+          if (messages.length === 0) {
+            stepInto(part, {
+              isRunEnd: endsRun(part, message, next),
+            });
           }
-          stepInto(part, {
-            isRunEnd: endsRun(part, message, next),
-          });
+          pushMessages(messagesUnder, messages.length);
           continue;
         }
         // A task's card stands for the call that started it or sent it work,
@@ -1528,6 +1538,7 @@ function rowsOf(
         if (first) {
           rows.push({ ...first, id: step }, ...rest);
         }
+        pushMessages(messagesUnder, messages.length);
       } else if (isAsk(part)) {
         placeVideos();
         open = undefined;

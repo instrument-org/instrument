@@ -4,6 +4,7 @@ import { z } from "zod";
 import { BookmarkChangeSchema } from "../bookmark-change";
 
 import { ChatIdSchema } from "../chat-id";
+import { ChatMessageSentSchema } from "../chat-message-sent";
 import { DeviceIdSchema } from "../device-id";
 import { DiskSpaceSchema } from "../disk-space";
 import { EnvironmentChangeSchema } from "../environment";
@@ -1263,8 +1264,9 @@ export namespace SessionMessageDataPart {
    * it called, the sites its tabs reached, the files it touched and
    * the images it made. Recorded for the person's view and never sent to the
    * model. While the call runs it stays unsettled, held by the turn in
-   * memory so its icons arrive on screen, and it is written once, when the call
-   * ends. `step` is the call's part.
+   * memory so its icons arrive on screen, and it is written when the call ends,
+   * and before that as each of `chatMessagesSent` is sent. `step` is the
+   * call's part.
    */
   export const StepFactsDataPartSchema = z.object({
     apps: z.array(
@@ -1277,6 +1279,13 @@ export namespace SessionMessageDataPart {
         tool: z.string(),
       }),
     ),
+    /**
+     * The messages it sent to other chats that its output does not hold:
+     * those sent once it had moved to the background, and any where it ended
+     * in an error, which has no output. Absent where there are none, and on
+     * facts an earlier build wrote.
+     */
+    chatMessagesSent: z.array(ChatMessageSentSchema).optional(),
     /** Written empty. An older build reads a part without it as unknown. */
     counts: z.array(z.object({ count: z.number(), label: z.string() })),
     /**

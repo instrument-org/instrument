@@ -1978,7 +1978,10 @@ describe("instrument chats send", () => {
   it("reaches a chat open behind other tabs, as words from this chat", async () => {
     openBehind("porto", "lisbon");
     const messages: ChatMessageSent[] = [];
-    const said = await withChatMessagesSent(messages, () => send());
+    const said = await withChatMessagesSent(
+      (message) => messages.push(message),
+      () => send(),
+    );
     expect(said.stderr).toBe("");
     expect(said.stdout).toMatchInlineSnapshot(`
       "Sent to lisbon: Trip to Lisbon. It was idle and is working on this now. Nothing comes back here when it finishes unless it writes to this chat.

@@ -154,6 +154,19 @@ export namespace ChatWrites {
   }
 
   /**
+   * Writes a part that is still arriving as it stands, for one with something
+   * in it that has to outlast the app stopping before it settles.
+   */
+  export function savePartSoFar(
+    part: SessionMessagePart.Type,
+    chatId: ChatId,
+  ): ResultAsync<SessionMessagePart.Type, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.live(chatId, part.metadata.sessionId).settle(part), part),
+    );
+  }
+
+  /**
    * Hands `change` the part as it stands, pending writes included, and writes
    * what it gives back, in the same tick: two changes asked for together each
    * build on the other, so a guard in the second sees the first. Nothing for

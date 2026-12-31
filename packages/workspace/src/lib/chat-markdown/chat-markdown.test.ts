@@ -351,6 +351,41 @@ it("writes a card about an app's saved key as the address it was asked to go to"
   expect(render(chat)).not.toContain("Asked to connect");
 });
 
+it("says a message a shell call sent another chat after its result", () => {
+  const chat = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, assistantMessage(chatSession, messageId(2), at(0))),
+      partRecord(
+        2,
+        SessionMessagePart.coerce({
+          data: {
+            apps: [],
+            chatMessagesSent: [
+              { chat: "notes", text: "It built.", title: "Release notes" },
+            ],
+            counts: [],
+            files: [],
+            hosts: [],
+            settled: true,
+            step: partId(1),
+          },
+          metadata: {
+            createdAt: at(1),
+            id: partId(2),
+            messageId: messageId(2),
+            sessionId: chatSession,
+          },
+          type: "data-stepFacts",
+        }),
+      ),
+    ]),
+  ]);
+  expect(render(chat)).toContain(
+    "Messaged [Release notes](instrument://chat/notes):\n\nIt built.",
+  );
+});
+
 it("keeps what the agent wrote inside the fold: no markup escapes it, and a command reads as typed", () => {
   const meta = (id: number, seconds: number) => ({
     createdAt: at(seconds),

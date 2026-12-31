@@ -2,7 +2,7 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isToolPart } from "../is-tool-part";
 
 /**
- * Whether a part is still arriving, which is never a record: text or
+ * Whether a part is still arriving, which `savePart` keeps out of the log: text or
  * reasoning being streamed, a call whose input is still being typed, the
  * preliminary output a tool gave before its own, the facts of a shell call
  * still running, and a summary being written. The turn holds these in
@@ -17,7 +17,8 @@ export function isArriving(part: SessionMessagePart.Type): boolean {
   if (part.type === "data-summarizing") {
     return true;
   }
-  // A shell call's facts rise while it runs, and are written once it ends.
+  // A shell call's facts rise while it runs, and are written once it ends, or
+  // sooner where it sent another chat a message (`savePartSoFar`).
   if (part.type === "data-stepFacts") {
     return !part.data.settled;
   }

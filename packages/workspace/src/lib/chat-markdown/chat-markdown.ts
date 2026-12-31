@@ -6,6 +6,7 @@ import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -279,6 +280,15 @@ function visibleBlocks(
   });
 }
 
+/** The messages a shell call sent to other chats, on its output or its facts. */
+function messagesSentBlock(
+  sent: ChatMessageSent[] | undefined,
+): string | undefined {
+  return sent
+    ?.map((each) => `Messaged ${linkTo(each)}:\n\n${each.text}`)
+    .join("\n\n");
+}
+
 function visibleBlock(part: SessionMessagePart.Type): string | undefined {
   switch (part.type) {
     case "text": {
@@ -287,14 +297,15 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     case "file": {
       return `${part.filename ?? "A file"} (${part.mediaType})`;
     }
+    case "data-stepFacts": {
+      return messagesSentBlock(part.data.chatMessagesSent);
+    }
     default: {
       if (isDataPart(part)) {
         return dataBlock(part);
       }
       if (part.type === "tool-bash" && part.state === "output-available") {
-        return part.output.chatMessagesSent
-          ?.map((sent) => `Messaged ${linkTo(sent)}:\n\n${sent.text}`)
-          .join("\n\n");
+        return messagesSentBlock(part.output.chatMessagesSent);
       }
       return isToolPart(part) && CARD_TOOLS.has(part.type)
         ? card(part)

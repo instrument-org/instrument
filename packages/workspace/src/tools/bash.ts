@@ -2,7 +2,11 @@ import { TOOL_NAMES } from "./name";
 import os from "node:os";
 import { filesFolderPath } from "../lib/chat/output-folder";
 import { fileTouches, watchCall } from "../lib/transcript/file-changes";
-import { openStepFacts, settleStepFacts } from "../lib/transcript/step-facts";
+import {
+  openStepFacts,
+  recordStepMessageSent,
+  settleStepFacts,
+} from "../lib/transcript/step-facts";
 import { type ChatId } from "../schemas/chat-id";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -611,6 +615,27 @@ const bashCapability = defineCapability({
         const browserFollowUp = new BrowserFollowUp();
         const handOffs: HandOff[] = [];
         const chatMessagesSent: ChatMessageSent[] = [];
+        // The result holds the messages sent before it, and the call's facts
+        // those sent after the command moved to the background.
+        let hasMoved = false;
+        const onChatMessageSent = (message: ChatMessageSent) => {
+          if (hasMoved) {
+            recordStepMessageSent(partId, message);
+          } else {
+            chatMessagesSent.push(message);
+          }
+        };
+        /** For a call whose output is never written: one that ends in an error, or was stopped. */
+        const keepMessagesInFacts = () => {
+          for (const sent of chatMessagesSent) {
+            recordStepMessageSent(partId, sent);
+          }
+        };
+        const endInError = async (message: string) => {
+          keepMessagesInFacts();
+          await settleFacts();
+          return executeError(message);
+        };
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
         const appBesides: string[] = [];
@@ -676,7 +701,7 @@ const bashCapability = defineCapability({
             try {
               const result = await withCommandRuns(commandRuns, () =>
                 withHandOffs(handOffs, () =>
-                  withChatMessagesSent(chatMessagesSent, () =>
+                  withChatMessagesSent(onChatMessageSent, () =>
                     withRaisedAsks(asks, () =>
                       withAppGuideHandOffs(appGuides, () =>
                         withAppBesides(appBesides, () =>
@@ -731,6 +756,7 @@ const bashCapability = defineCapability({
           info: BackgroundProcessInfo,
           movedForMessageFrom?: WaitInterrupt["from"],
         ) => {
+          hasMoved = true;
           const { omittedBytes, text } = handle.buffer.drain();
           // What the command collected before it moved: a card it raised
           // ends the turn, a hand-off counts, as for a call that finished.
@@ -779,8 +805,7 @@ const bashCapability = defineCapability({
             });
             if ("error" in promoted) {
               handle.abort();
-              await settleFacts();
-              return executeError(promoted.error);
+              return await endInError(promoted.error);
             }
             return promotedResult(promoted.info);
           }
@@ -830,20 +855,21 @@ const bashCapability = defineCapability({
           });
           if ("error" in promoted) {
             handle.abort();
-            await settleFacts();
-            return executeError(promoted.error);
+            return await endInError(promoted.error);
           }
           return promotedResult(promoted.info);
         }
 
         if ("errorMessage" in outcome) {
-          await settleFacts();
-          return executeError(
+          return await endInError(
             outcome.errorMessage ||
               "The command was stopped before it finished.",
           );
         }
 
+        if (signal.aborted) {
+          keepMessagesInFacts();
+        }
         await settleFacts(outcome.output);
 
         // What the model reads of a snapshot the call printed whole has its

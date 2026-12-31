@@ -66,15 +66,19 @@ export const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
 /** How many rows from the top a column's header is looked for in. */
 const HEADER_ROWS = 100;
 
-/** The cell a workbook stands in as it closes to be opened again, and what its row and column say. */
-interface CellPlace {
-  cell: XlsxCellAddress;
-  column: ReturnType<typeof columnHeader>;
-  /** Whether the grid had the keyboard. */
-  hasKeyboard: boolean;
-  row: string[];
+/** Where a workbook stands as it closes, for going on there when it is opened again. */
+interface WorkbookPlace {
+  /** The cell selected in a workbook open to edit, and what its row and column say. */
+  selected: null | {
+    cell: XlsxCellAddress;
+    column: ReturnType<typeof columnHeader>;
+    /** Whether the grid had the keyboard. */
+    hasKeyboard: boolean;
+    row: string[];
+  };
   scroll: { left: number; top: number };
   sheet: string;
+  zoomScale: number;
 }
 
 /** Why a workbook opens read only where it could be edited, or undefined when it opens to edit. */
@@ -115,8 +119,8 @@ export function XlsxViewer({
   // the file.
   const [reads, setReads] = useState(0);
   const [viewer] = useState(() => crypto.randomUUID());
-  /** Where the workbook stood when it was last opened again. */
-  const [place, setPlace] = useState<CellPlace | null>(null);
+  /** Where the workbook that closed stood, until the one opened after it is there. */
+  const placeRef = useRef<null | WorkbookPlace>(null);
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
@@ -186,8 +190,7 @@ export function XlsxViewer({
           ? {
               engine: data.engine,
               hostPath,
-              onReopen: (left) => {
-                setPlace(left);
+              onReopen: () => {
                 setReads((count) => count + 1);
               },
               original: data.original,
@@ -199,8 +202,8 @@ export function XlsxViewer({
       file={data.file}
       filename={filename}
       key={data.version || url}
+      placeRef={placeRef}
       readOnly={readOnly}
-      returnTo={place}
     />
   );
 }
@@ -224,24 +227,24 @@ function XlsxWorkbook({
   editing,
   file,
   filename,
+  placeRef,
   readOnly,
-  returnTo,
 }: {
   /** Where the workbook is edited in place: the file it saves to, as it was opened. */
   editing?: {
     engine: SheetsEngine;
     hostPath: string;
-    onReopen: (place: CellPlace | null) => void;
+    onReopen: () => void;
     original: Uint8Array;
     readDisk: () => Promise<Uint8Array>;
     version: string;
   };
   file: ArrayBuffer;
   filename: string;
+  /** Where to go on from, in a workbook opened again; left there again as this one closes. */
+  placeRef: RefObject<null | WorkbookPlace>;
   /** Why a workbook in the file's own place opens read only. */
   readOnly?: string;
-  /** The cell to go on from, in a workbook opened again. */
-  returnTo: CellPlace | null;
 }) {
   // Both of these belong on the controller, not the viewer component: the
   // component reads its editing state from whichever controller it is handed,
@@ -277,7 +280,12 @@ function XlsxWorkbook({
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
   const saving = useXlsxSaves({ controller, editing, grid, openCellRef });
-  useReturnToPlace({ controller, grid, place: returnTo });
+  useReturnToPlace({
+    controller,
+    grid,
+    isEdited: editing !== undefined,
+    placeRef,
+  });
 
   // The grid is a canvas and the selected range lives in the controller, so the
   // browser has nothing to copy and Chromium's menu offers nothing. The library
@@ -509,7 +517,7 @@ function useXlsxSaves({
     | undefined
     | {
         hostPath: string;
-        onReopen: (place: CellPlace | null) => void;
+        onReopen: () => void;
         original: Uint8Array;
         readDisk: () => Promise<Uint8Array>;
         version: string;
@@ -546,20 +554,6 @@ function useXlsxSaves({
       await sleep(0);
     } while (!isReported());
   });
-  const placeNow = useEffectEvent((): CellPlace | null => {
-    const { activeCell: cell, activeSheet } = controller;
-    const scroller = gridElementIn(grid);
-    return cell && activeSheet && scroller
-      ? {
-          cell,
-          column: columnHeader(controller, cell.col),
-          hasKeyboard: scroller.contains(document.activeElement),
-          row: rowText(controller, cell.row),
-          scroll: { left: scroller.scrollLeft, top: scroller.scrollTop },
-          sheet: activeSheet.name,
-        }
-      : null;
-  });
   const start = useEffectEvent(() => {
     if (!editing) {
       return;
@@ -585,7 +579,7 @@ function useXlsxSaves({
         if (changedOnDisk) {
           markUpdated();
         }
-        editing.onReopen(placeNow());
+        editing.onReopen();
       },
       onState: (saveState) => {
         setStatus(saveState.status);
@@ -645,23 +639,25 @@ function useXlsxSaves({
 }
 
 /**
- * Goes on in the cell a workbook stood in when it was opened again, on its
- * sheet, where the cell's row and column still say the same, so the next key
- * is typed in it.
+ * Goes on where the workbook stood when it was opened again: on its sheet, at
+ * its zoom, and in its cell where that cell's row and column still say the
+ * same, so the next key is typed in it. Leaves its own place as it closes.
  */
 function useReturnToPlace({
   controller,
   grid,
-  place,
+  isEdited,
+  placeRef,
 }: {
   controller: XlsxViewerController;
   grid: HTMLDivElement | null;
-  place: CellPlace | null;
+  isEdited: boolean;
+  placeRef: RefObject<null | WorkbookPlace>;
 }) {
-  const left = useRef(place);
   const sheet = controller.isLoading ? undefined : controller.activeSheet?.name;
+  const { zoomScale } = controller;
   const goOn = useEffectEvent(() => {
-    const at = left.current;
+    const at = placeRef.current;
     if (!at) {
       return;
     }
@@ -671,21 +667,32 @@ function useReturnToPlace({
       controller.setActiveSheetIndex(index);
       return;
     }
-    left.current = null;
+    if (index !== -1 && zoomScale !== at.zoomScale) {
+      // It scrolls as far as it did once it is as large.
+      controller.setZoomScale(at.zoomScale);
+      return;
+    }
+    placeRef.current = null;
+    if (index === -1 || controller.activeCell) {
+      return;
+    }
+    const scroller = gridElementIn(grid);
+    const { selected } = at;
+    if (!selected) {
+      scroller?.scrollTo(at.scroll);
+      return;
+    }
     if (
-      index === -1 ||
-      controller.activeCell ||
-      !isEqual(rowText(controller, at.cell.row), at.row) ||
-      !isEqual(columnHeader(controller, at.cell.col), at.column)
+      !isEqual(rowText(controller, selected.cell.row), selected.row) ||
+      !isEqual(columnHeader(controller, selected.cell.col), selected.column)
     ) {
       return;
     }
-    controller.selectCell(at.cell);
-    const scroller = gridElementIn(grid);
+    controller.selectCell(selected.cell);
     scroller?.scrollTo(at.scroll);
     // The keyboard went to the viewer around the grid as the grid closed.
     if (
-      at.hasKeyboard &&
+      selected.hasKeyboard &&
       (isKeyboardNowhere() || document.activeElement?.contains(grid))
     ) {
       scroller?.focus({ preventScroll: true });
@@ -695,7 +702,36 @@ function useReturnToPlace({
     if (sheet !== undefined) {
       goOn();
     }
-  }, [sheet]);
+  }, [sheet, zoomScale]);
+
+  const leave = useEffectEvent(() => {
+    const scroller = gridElementIn(grid);
+    // One still set is where this workbook has yet to go itself.
+    if (placeRef.current || sheet === undefined || !scroller) {
+      return;
+    }
+    const { activeCell: cell } = controller;
+    placeRef.current = {
+      scroll: { left: scroller.scrollLeft, top: scroller.scrollTop },
+      selected:
+        isEdited && cell
+          ? {
+              cell,
+              column: columnHeader(controller, cell.col),
+              hasKeyboard: scroller.contains(document.activeElement),
+              row: rowText(controller, cell.row),
+            }
+          : null,
+      sheet,
+      zoomScale,
+    };
+  });
+  useLayoutEffect(
+    () => () => {
+      leave();
+    },
+    [],
+  );
 }
 
 function useOpenCell() {

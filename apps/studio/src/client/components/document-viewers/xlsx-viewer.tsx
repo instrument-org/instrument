@@ -449,6 +449,7 @@ function XlsxWorkbook({
                 cell={cell}
                 controller={library}
                 engine={editing?.engine}
+                grid={grid}
                 openCellRef={openCellRef}
               />
             )}
@@ -524,7 +525,13 @@ function useXlsxSaves({
     if (!controller.canUndo) {
       return false;
     }
+    const { activeCell } = controller;
     controller.undo();
+    // The library's undo goes back to the cell it changed, and the next value
+    // typed belongs in the one gone on to.
+    if (activeCell) {
+      controller.selectCell(activeCell);
+    }
     return true;
   });
   const fileNow = useEffectEvent(() => editing);
@@ -704,17 +711,20 @@ function useOpenCell() {
 /**
  * The cell open for typing, kept within reach for closing it when the workbook
  * goes. A date or a percentage opens as one rather than as its number, and a
- * formula that can't be read keeps the cell open on Enter or Tab.
+ * formula that can't be read keeps the cell open on Enter or Tab. Any other
+ * Return goes on to the next row.
  */
 function OpenCell({
   cell,
   controller,
   engine,
+  grid,
   openCellRef,
 }: {
   cell: XlsxCellEditorOverlayRenderProps;
   controller: XlsxViewerController;
   engine: SheetsEngine | undefined;
+  grid: HTMLDivElement | null;
   openCellRef: RefObject<null | XlsxCellEditorSession>;
 }) {
   useEffect(() => {
@@ -745,9 +755,12 @@ function OpenCell({
       event.preventDefault();
       event.stopPropagation();
       setIsBroken(true);
-    } else if (!isLeaving) {
+      return;
+    }
+    if (!isLeaving) {
       setIsBroken(false);
     }
+    enterAndGoOn(event, cell, grid);
   });
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
@@ -767,6 +780,41 @@ function OpenCell({
       There’s a problem with this formula
     </div>
   ) : null;
+}
+
+/**
+ * Return in an open cell: enters what was typed, then goes down a row, or up
+ * with Shift. The library closes the cell and stays in it. Its grid does move
+ * on a Return with no cell open, past merged cells and hidden rows, so the
+ * grid is handed the press once the cell has closed.
+ */
+function enterAndGoOn(
+  event: KeyboardEvent,
+  cell: XlsxCellEditorSession,
+  grid: HTMLDivElement | null,
+) {
+  const { altKey, ctrlKey, isComposing, key, metaKey, shiftKey } = event;
+  if (
+    key !== "Enter" ||
+    altKey ||
+    ctrlKey ||
+    metaKey ||
+    isComposing ||
+    // Closed at once, as the grid moves only once it shows no cell open.
+    !flushSync(() => cell.commit())
+  ) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  gridElementIn(grid)?.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key,
+      shiftKey,
+    }),
+  );
 }
 
 /** Why a change was taken back out of the workbook, for the person who made it. */

@@ -1,4 +1,4 @@
-import { type AppPlace } from "@/client/atoms/window";
+import { type AppPlace } from "@/shared/window/screen-rules";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";

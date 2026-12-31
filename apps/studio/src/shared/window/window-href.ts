@@ -7,6 +7,7 @@ import {
 } from "@/shared/instrument-screens";
 import { isSameTabIdentity } from "@/shared/tab-identity";
 import { type AppsPart, appsPartOfHref } from "./apps-parts";
+import { SCREEN_RULES } from "./screen-rules";
 import { type RegisteredRouter } from "@tanstack/react-router";
 import {
   type ChatId,
@@ -570,55 +571,27 @@ const NARROWING_SEARCH = ["q", "show"];
  */
 export function asksForStart(asked: string, shown: string): boolean {
   const want = matchScreen(asked);
+  if (SCREEN_RULES[want.kind].bareAddress !== "start") {
+    return false;
+  }
   const have = matchScreen(shown);
   const { pathname, search } = parseHref(shown);
   const isNarrowed =
     parseHref(asked).search.size === 0 &&
     NARROWING_SEARCH.some((key) => search.has(key));
-  switch (want.kind) {
-    case "activity":
-    case "apps":
-    case "bookmarks":
-    case "projects": {
-      return have.kind === want.kind && isNarrowed;
-    }
-    case "help": {
-      return (
-        want.page === undefined &&
-        (have.kind !== "help" || have.page !== undefined)
-      );
-    }
-    case "settings": {
-      const isAtStart =
-        pathname === SCREENS.settings.href ||
-        (have.kind === "settings" && have.section === undefined);
-      return want.section === undefined && (!isAtStart || isNarrowed);
-    }
-    case "app":
-    case "browser":
-    case "chat":
-    case "chatLink":
-    case "chatOfSession":
-    case "chats":
-    case "computer":
-    case "context":
-    case "debug":
-    case "extensions":
-    case "group":
-    case "inbox":
-    case "memory":
-    case "namedScreen":
-    case "project":
-    case "scheduled":
-    case "setting":
-    case "skill":
-    case "tabGroup":
-    case "task":
-    case "unknown":
-    case "windowTab": {
-      return false;
-    }
+  if (want.kind === "help") {
+    return (
+      want.page === undefined &&
+      (have.kind !== "help" || have.page !== undefined)
+    );
   }
+  if (want.kind === "settings") {
+    const isAtStart =
+      pathname === SCREENS.settings.href ||
+      (have.kind === "settings" && have.section === undefined);
+    return want.section === undefined && (!isAtStart || isNarrowed);
+  }
+  return have.kind === want.kind && isNarrowed;
 }
 
 /**

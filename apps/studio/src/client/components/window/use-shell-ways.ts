@@ -7,7 +7,7 @@ import {
 import { hasWaitingWords } from "@/client/drafts/settle-words";
 import { holdsSomething } from "@/shared/drafts";
 import { createDraftAtom, draftsAtom } from "@/client/drafts/store";
-import { type AppPlace } from "@/client/atoms/window";
+import { type AppPlace } from "@/shared/window/screen-rules";
 import { focusChatComposer } from "@/client/lib/keyboard-home";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";

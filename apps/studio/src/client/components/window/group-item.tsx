@@ -90,7 +90,8 @@ import { useTaskTitles } from "./task-titles";
 import { chatOfTab } from "@/shared/window/tab-model";
 import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
-import { matchScreen, type Screen } from "@/shared/window/window-href";
+import { SCREEN_RULES } from "@/shared/window/screen-rules";
+import { matchScreen } from "@/shared/window/window-href";
 import { useShell } from "./shell-context";
 import { fileHref } from "@/shared/computer-href";
 import { useChatsUpIn, useWindowTabs } from "./window-tabs";
@@ -291,7 +292,7 @@ export function GroupItem({
   // (⌘R) reaches it on the side with the keyboard (`commandTarget`), and
   // the row has no button for it.
   const isReloaded =
-    screenKind !== undefined && RELOADED_SCREENS.has(screenKind);
+    screenKind !== undefined && SCREEN_RULES[screenKind].isReloaded;
   const queryClient = useQueryClient();
   const [reloads, setReloads] = useState(0);
   const reloadScreen = () => {
@@ -741,22 +742,6 @@ export function GroupItem({
     </Bare>
   );
 }
-
-/** The screens Reload draws again: a chat, the built-in pages and the debug pages. */
-const RELOADED_SCREENS = new Set<Screen["kind"]>([
-  "activity",
-  "apps",
-  "bookmarks",
-  "browser",
-  "chat",
-  "debug",
-  "extensions",
-  "chats",
-  "help",
-  "projects",
-  "scheduled",
-  "settings",
-]);
 
 /** A row laid over the head of a screen that draws none, with the caret in its field, until the caret leaves it. */
 function AskedField({

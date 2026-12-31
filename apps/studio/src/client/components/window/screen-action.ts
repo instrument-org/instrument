@@ -10,6 +10,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { useEffect, useState } from "react";
 
 import { seeInView } from "./agent-in-view";
+import { SCREEN_RULES } from "@/shared/window/screen-rules";
 import { matchScreen } from "@/shared/window/window-href";
 
 /**
@@ -61,74 +62,46 @@ export function screenActionOf({
   if (view?.screen === "task" && view.task) {
     return { kind: "screen", name: `Tasks › ${view.task.title}` };
   }
-  const screen = href === undefined ? undefined : matchScreen(href);
-  switch (screen?.kind) {
-    case "app": {
-      return {
-        kind: "screen",
-        name: `Apps › ${appName(screen.slug) ?? screen.slug}`,
-      };
-    }
-    case "apps": {
-      return { kind: "screen", name: "Apps" };
-    }
-    case "chat": {
-      // Its title is waited for, so the line names the chat as the person
-      // knows it.
-      const title = chatTitle(screen.chat);
-      return title === undefined
-        ? null
-        : { id: screen.chat, kind: "chat", title };
-    }
-    case "task": {
-      return { kind: "screen", name: "Tasks" };
-    }
-    case "settings": {
-      return {
-        kind: "screen",
-        name: screen.section
-          ? `Settings › ${SETTINGS_SECTIONS[screen.section]}`
-          : "Settings",
-      };
-    }
-    case undefined:
-    case "activity":
-    case "bookmarks":
-    case "browser":
-    case "chatLink":
-    case "chatOfSession":
-    case "chats":
-    case "computer":
-    case "context":
-    case "debug":
-    case "extensions":
-    case "group":
-    case "help":
-    case "inbox":
-    case "memory":
-    case "namedScreen":
-    case "project":
-    case "projects":
-    case "scheduled":
-    case "setting":
-    case "skill":
-    case "tabGroup":
-    case "unknown":
-    case "windowTab": {
-      const page = href === undefined ? undefined : screenOfHref(href);
-      return page === undefined ||
-        page.name === "browser" ||
-        page.name === "files"
-        ? null
-        : { kind: "screen", name: SCREENS[page.name].title };
-    }
+  if (href === undefined) {
+    return null;
   }
+  const screen = matchScreen(href);
+  if (SCREEN_RULES[screen.kind].logged === "no") {
+    return null;
+  }
+  if (screen.kind === "app") {
+    return {
+      kind: "screen",
+      name: `Apps › ${appName(screen.slug) ?? screen.slug}`,
+    };
+  }
+  if (screen.kind === "chat") {
+    // Its title is waited for, so the line names the chat as the person
+    // knows it.
+    const title = chatTitle(screen.chat);
+    return title === undefined
+      ? null
+      : { id: screen.chat, kind: "chat", title };
+  }
+  if (screen.kind === "task") {
+    return { kind: "screen", name: "Tasks" };
+  }
+  if (screen.kind === "settings" && screen.section) {
+    return {
+      kind: "screen",
+      name: `Settings › ${SETTINGS_SECTIONS[screen.section]}`,
+    };
+  }
+  const page = screenOfHref(href);
+  return page === undefined || page.name === "files"
+    ? null
+    : { kind: "screen", name: SCREENS[page.name].title };
 }
 
 /**
- * The address a tab up in a tab group names its screen by: a built-in page,
- * as Settings at its part, or an app's page, which says nothing of itself
- * there. Nothing for any other tab.
+ * The address a tab up in a tab group names its screen by, where that is what
+ * names it (`logged`): a built-in page, as Settings at its part, or an app's
+ * page. Nothing for any other tab, a chat's included.
  */
 export function groupScreenHrefOf(
   tab: undefined | WindowTab,
@@ -136,8 +109,8 @@ export function groupScreenHrefOf(
   if (tab?.kind !== "screen") {
     return undefined;
   }
-  return screenOfHref(tab.href) !== undefined ||
-    matchScreen(tab.href).kind === "app"
+  const { kind } = matchScreen(tab.href);
+  return SCREEN_RULES[kind].logged === "address" && kind !== "chat"
     ? tab.href
     : undefined;
 }

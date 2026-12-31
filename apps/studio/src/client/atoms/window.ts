@@ -45,9 +45,6 @@ export interface FinderShown {
   selected: ChosenItem[];
 }
 
-/** The places the rail at the window's edge switches between: the chat, the files, the browser, and the apps. */
-export type AppPlace = "apps" | "browser" | "chat" | "files";
-
 /** A file the window can open in a tab: where it is on the computer, which is the tab's identity. */
 export interface FileTab {
   hostPath: string;

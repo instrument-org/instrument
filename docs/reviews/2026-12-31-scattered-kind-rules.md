@@ -22,10 +22,10 @@ One shape over the whole tree: a decision about a closed set of kinds spread ove
 
 ### C. What a tab may do is decided per screen kind in about ten places
 
-- Status: open
+- Status: fixed
 - Where: `window/group-screen.ts`, `window/group-item.tsx` (`RELOADED_SCREENS`), `window/kept-screens.ts` (`DRAWN_AFRESH`), `window/screen-action.ts`, `window/closed-groups.ts` (`NOT_LISTED`), `window/built-in-pages.tsx`, [beside-chat.ts](/apps/studio/src/shared/window/beside-chat.ts) (`SETTINGS_LISTS`, `pageTypeOf`)
 - What: each lists `Screen["kind"]` by hand. Five pages were never logged for `instrument activity`, and Scheduled chats was no list page; both misses are fixed, the shape is not. Earlier: `434aa53cfe`, `8c1f7c9c91`, `f84de71a9b`, `ff811f84a2`.
-- Note: one `SCREEN_RULES satisfies Record<Screen["kind"], …>` with every column required. Names, and whether a file or a folder is up, still depend on the tab.
+- Note: [screen-rules.ts](/apps/studio/src/shared/window/screen-rules.ts) has a row per kind with every column required, and each of these places reads its column. Names, and whether a file or a folder is up, still depend on the tab.
 
 ### D. A closed tab group carries a hand-picked part of what the group kept
 

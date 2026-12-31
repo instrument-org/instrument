@@ -1,5 +1,4 @@
 import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
-import { type AppPlace } from "@/client/atoms/window";
 import { mainKeptAtom } from "@/client/lib/kept-state";
 import { freshTabId } from "@/shared/tab-actions";
 import { APP_TABS_KEY } from "@/shared/kept-state";
@@ -17,6 +16,7 @@ import {
 } from "@/shared/window/app-tab-ops";
 import { withoutTabs } from "@/shared/window/closed-tabs";
 import { isTabOfChat } from "@/shared/window/tab-model";
+import { type AppPlace, SCREEN_RULES } from "@/shared/window/screen-rules";
 import { matchScreen } from "@/shared/window/window-href";
 
 /** Addresses in a window of their own beside this one, each a tab, the first up. */
@@ -136,83 +136,10 @@ export function groupOfHref(href: string): string | undefined {
 
 /** Whether an address is the chat: the inbox alone, or beside a chat. */
 export function isChatHref(href: string): boolean {
-  switch (matchScreen(href).kind) {
-    case "chat":
-    case "chatLink":
-    case "chatOfSession":
-    case "group":
-    case "inbox": {
-      return true;
-    }
-    case "activity":
-    case "app":
-    case "apps":
-    case "bookmarks":
-    case "browser":
-    case "chats":
-    case "computer":
-    case "context":
-    case "debug":
-    case "extensions":
-    case "help":
-    case "memory":
-    case "namedScreen":
-    case "project":
-    case "projects":
-    case "scheduled":
-    case "setting":
-    case "settings":
-    case "skill":
-    case "tabGroup":
-    case "task":
-    case "unknown":
-    case "windowTab": {
-      return false;
-    }
-  }
+  return placeOfHref(href) === "chat";
 }
 
 /** The place of the rail an address is in, for lighting it; none for a screen outside them. */
 export function placeOfHref(href: string): AppPlace | undefined {
-  if (isChatHref(href)) {
-    return "chat";
-  }
-  switch (matchScreen(href).kind) {
-    case "computer": {
-      return "files";
-    }
-    case "browser": {
-      return "browser";
-    }
-    case "app":
-    case "apps": {
-      return "apps";
-    }
-    case "activity":
-    case "bookmarks":
-    case "chat":
-    case "chatLink":
-    case "chatOfSession":
-    case "chats":
-    case "context":
-    case "debug":
-    case "extensions":
-    case "group":
-    case "help":
-    case "inbox":
-    case "memory":
-    case "namedScreen":
-    case "project":
-    case "projects":
-    case "scheduled":
-    case "setting":
-    case "settings":
-    case "skill":
-    case "tabGroup":
-    case "task":
-    case "unknown":
-    case "windowTab": {
-      return undefined;
-    }
-  }
+  return SCREEN_RULES[matchScreen(href).kind].place;
 }

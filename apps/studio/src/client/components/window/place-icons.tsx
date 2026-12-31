@@ -1,4 +1,4 @@
-import { type AppPlace } from "@/client/atoms/window";
+import { type AppPlace } from "@/shared/window/screen-rules";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";

@@ -2,7 +2,7 @@ import { type Draft } from "@/shared/drafts";
 import { type FileGroup } from "@/shared/tab-groups-file";
 import { type TabId } from "@/shared/tabs";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
-import { type AppPlace } from "@/client/atoms/window";
+import { type AppPlace } from "@/shared/window/screen-rules";
 import {
   type ChatId,
   type LayoutRead,

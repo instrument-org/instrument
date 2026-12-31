@@ -28,6 +28,7 @@ Renderer: React 19, TanStack Router file routes, shadcn UI, oRPC to main process
 - Streams: `live.*` and `events.*` both take `experimental_liveOptions`, but `events.*` has no `data` until something fires, so treat it as a trigger. A live procedure and its non-live twin are separate cache keys.
 - External links: `<ExternalLink href="..." />` or `rpcClient.utils.openExternalLink`.
 - Which screen an address is: `matchScreen(href)` (`shared/window/window-href.ts`), never a comparison of pathname strings.
+- How a kind of screen behaves as a tab (kept drawn, drawn again by Reload, logged, one tab or many, lit in the rail): its row in `SCREEN_RULES` (`shared/window/screen-rules.ts`), never a list or switch of kinds of its own. A new question about every kind is a new column.
 - **Syntax highlighting**: one highlighter, the Lezer grammars CodeMirror uses, through `src/shared/syntax-highlight.ts` (`syntaxLanguages`), colored by the `syntax-*` classes in `src/client/styles/code-colors.css`. Never add a second highlighter or a highlight RPC.
 - **Dead styles**: a declaration found dead (a later rule always wins on the elements it targets) is fixed in the change that finds it, or recorded in `docs/findings/` with what fixing it would change. A note in a commit message alone gets lost.
 - A control with a shortcut shows its keys beside it, lightly (`ShortcutKeys`), so people learn them. In a text field a list's highlight moves with the arrow keys only, never Control letters, which macOS text fields own (Ctrl-K deletes to the line's end).

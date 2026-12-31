@@ -267,6 +267,41 @@ it.each([
   },
 );
 
+it("gives the keyboard back to the part it was in, and not its screen's home, when frames come before a menu's timer", async () => {
+  await renderInBrowser(
+    <div data-app-tab-active="">
+      <div aria-label="File" data-keyboard-home="" tabIndex={-1}>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div aria-label="Table" role="grid" tabIndex={0}>
+              Pears
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem>Delete Row</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      </div>
+    </div>,
+  );
+  const table = page.getByRole("grid", { name: "Table" });
+  await userEvent.click(table);
+  await userEvent.click(table, { button: "right" });
+  // Radix gives the keyboard back on a timer, which a busy window runs late.
+  const setTimer = window.setTimeout.bind(window);
+  const late = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((run: () => void, ms = 0) =>
+      setTimer(run, ms + 100)) as typeof window.setTimeout);
+  try {
+    await userEvent.click(page.getByRole("menuitem", { name: "Delete Row" }));
+    await new Promise((resolve) => setTimer(resolve, 300));
+    expect(focusedName()).toBe("Table");
+  } finally {
+    late.mockRestore();
+  }
+});
+
 it("keeps a press in a dialog from sending the keyboard to the page behind it", async () => {
   await renderInBrowser(
     <>

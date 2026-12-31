@@ -1,4 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
+import { rewriteRouterHistory } from "@/client/lib/tab-router-history";
+import { movedFilesAddress } from "@/shared/computer-href";
+import { pathAfterMoves } from "@/shared/window/host-path";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import {
@@ -29,6 +32,7 @@ export type GoFiles = (
  */
 export function useFilesStep(routed: SettledStep) {
   const navigate = useNavigate();
+  const router = useRouter();
   const [shown, setShown] = useState(() => shownStepOf(routed));
   // Read during render, as the props of an address that has moved.
   const next = routedStep(shown, routed);
@@ -62,6 +66,14 @@ export function useFilesStep(routed: SettledStep) {
         send(each.step, each.write);
       }
       return;
+    }
+    if (intent.type === "rename" && intent.host) {
+      // The rest of the tab's history follows here as well as in main, whose
+      // word can come after this step has written the history it finds.
+      const where = pathAfterMoves([intent.host]);
+      rewriteRouterHistory(router, (href) =>
+        movedFilesAddress(href, where, window.api.homeDir),
+      );
     }
     const from = latest.current.step;
     const { step, write } = nextStep(from, intent);

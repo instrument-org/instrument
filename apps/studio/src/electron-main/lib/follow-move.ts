@@ -21,9 +21,10 @@ import { type AgentReader } from "./follow-agent";
  * The files have moved by now, so a store that fails is logged and the rest
  * still follow.
  *
- * `exceptTab` is the Files tab a rename or move was made in, left as it is:
- * it follows a rename itself (`files-step.ts`), and stays in its folder as a
- * row is dragged out of it.
+ * `exceptTab` is the Files tab a rename or move was made in, which is left
+ * where it stands, the rest of its history following: it follows a rename
+ * itself (`files-step.ts`), and stays in its folder as a row is dragged out
+ * of it.
  *
  * The permissions are the host's, which writes them itself for a project's
  * folder and as `followInPermissions` asks for a move made in Files.

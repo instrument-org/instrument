@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // A tab's memory-history stack, captured on close so reopening restores the
 // tab's back/forward history, not just its last location.
-const TabHistorySchema = z.object({
+export const TabHistorySchema = z.object({
   entries: z.array(z.string()),
   index: z.number(),
 });

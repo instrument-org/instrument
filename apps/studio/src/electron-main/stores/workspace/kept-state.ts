@@ -33,7 +33,7 @@ import {
 } from "@/shared/project-wells";
 import { chatOfAddress } from "@/shared/tab-identity";
 import type { TabOp } from "@/shared/window/tab-ops";
-import type { TabsModel } from "@/shared/tabs";
+import { TabHistorySchema, type TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
@@ -389,7 +389,8 @@ function rewriteAddressesIn(
 /**
  * What a window keeps, with every address and path in it, a key of an object
  * included, put where `where` says it is now, and how many of them moved.
- * The tab `exceptTab` names is left as it is.
+ * Where the tab `exceptTab` names stands is left as it is, and the rest of
+ * its history moves.
  */
 function movedPathsIn<Kept>(
   kept: Kept,
@@ -417,7 +418,7 @@ function movedPathsIn<Kept>(
     }
     if (value !== null && typeof value === "object") {
       if (exceptTab !== undefined && "id" in value && value.id === exceptTab) {
-        return value;
+        return exceptStanding(value);
       }
       return Object.fromEntries(
         Object.entries(value).map(([key, entry]) => [
@@ -428,6 +429,22 @@ function movedPathsIn<Kept>(
     }
     return value;
   };
+  const exceptStanding = (tab: object) =>
+    Object.fromEntries(
+      Object.entries(tab).map(([key, entry]: [string, unknown]) => {
+        if (key === "past" || key === "future") {
+          return [key, visit(entry)];
+        }
+        const history = TabHistorySchema.loose().safeParse(entry).data;
+        if (key !== "history" || history === undefined) {
+          return [key, entry];
+        }
+        const entries = history.entries.map((href, index) =>
+          index === history.index ? href : movedText(href),
+        );
+        return [key, { ...history, entries }];
+      }),
+    );
   // The same shape as it was given: only text in it changed.
   const value = visit(kept) as Kept;
   return { moved: count, value };

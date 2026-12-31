@@ -1,5 +1,6 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { fileHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
+import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -49,6 +50,29 @@ describe("useGroupTabRouters", () => {
         downloadKey("/Users/sam/new.png"),
       ]);
     });
+    unmount();
+  });
+
+  it("steps a tab standing elsewhere back to a folder by the name it was given meanwhile", () => {
+    spyOnPrefetch();
+    const at = folderHref("/Users/sam/Music");
+    const tab = (folder: string): WindowTab => ({
+      history: { entries: [folderHref(folder), at], index: 1 },
+      href: at,
+      id: "elsewhere",
+      kind: "screen",
+    });
+    const { rerender, unmount } = renderHook(
+      ({ tabs }) => {
+        useGroupTabRouters(tabs, () => undefined);
+      },
+      { initialProps: { tabs: [tab("/Users/sam/Trips")] } },
+    );
+    const router = getGroupTabRouter("elsewhere");
+    rerender({ tabs: [tab("/Users/sam/Travel")] });
+    router?.history.back();
+    expect(router?.history.location.href).toBe(folderHref("/Users/sam/Travel"));
+    expect(getGroupTabRouter("elsewhere")).toBe(router);
     unmount();
   });
 });

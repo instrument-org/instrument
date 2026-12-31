@@ -182,12 +182,23 @@ it("follows the files one action moved, noting them for the bookmarks once", asy
   expect(opened).toEqual(expect.arrayContaining(moves.map((move) => move.to)));
 });
 
-it("moves every tab on a folder renamed in Files, and back, but the one it was renamed in", () => {
+it("moves every tab on a folder renamed in Files, and back, but where the one it was renamed in stands", () => {
   const from = path.join(main.folder, "Trips");
   const to = path.join(main.folder, "Travel");
+  // The renaming tab stands beside the folder, with it one step back, one
+  // ahead and in the screen it showed before.
   const tabs = (folder: string) => ({
     tabs: [
-      { href: folderHref(from), id: "tab_renaming", kind: "screen" },
+      {
+        history: {
+          entries: [folderHref(folder), folderHref(from), folderHref(folder)],
+          index: 1,
+        },
+        href: folderHref(from),
+        id: "tab_renaming",
+        kind: "screen",
+        past: [{ href: folderHref(folder), kind: "screen", visitId: "v" }],
+      },
       {
         history: { entries: [folderHref(folder)], index: 0 },
         href: folderHref(folder),

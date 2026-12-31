@@ -209,7 +209,7 @@ It does not cover type errors, tests in another package that import what you edi
 - **Vite** 8.x (Rolldown/Oxc) / **Vitest** 5.x (browser locators and `toHaveTextContent` match exactly; `toMatchTextContent` takes a substring or RegExp)
 - **AI SDK** 7.x
 - **better-auth** 1.7.x
-- **pnpm** 11.29.1 (`packageManager`) / **Node** >=26.15.1 (`engines`)
+- **pnpm** 11.29.2 (`packageManager`) / **Node** >=26.15.1 (`engines`)
 
 ## Package management
 

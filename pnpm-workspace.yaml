@@ -91,6 +91,16 @@ minimumReleaseAgeExclude:
   # Taken ahead of the age cutoff: it names Claude Code 2.1.354, the first
   # release that lists Claude Opus 5.6 and Sonnet 5.6 for a Claude account.
   - "@anthropic-ai/claude-agent-sdk@0.3.354"
+  # Taken ahead of the age cutoff: it refuses Node.js releases signed with a
+  # stolen release key, and carries fixed copies of tar and minimatch.
+  - "pnpm@11.29.2"
+  - "@pnpm/exe@11.29.2"
+  - "@pnpm/linux-arm64@11.29.2"
+  - "@pnpm/linux-x64@11.29.2"
+  - "@pnpm/linuxstatic-x64@11.29.2"
+  - "@pnpm/macos-arm64@11.29.2"
+  - "@pnpm/win-arm64@11.29.2"
+  - "@pnpm/win-x64@11.29.2"
   # Taken ahead of the age cutoff: TypeScript 7.1 checks the largest package in
   # under half the memory of 7.0, and type-aware lint runs on the same compiler.
   - "typescript@7.1.2"

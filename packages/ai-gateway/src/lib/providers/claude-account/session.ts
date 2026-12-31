@@ -520,8 +520,14 @@ export class ClaudeCodeSession implements MessageSource {
     return result;
   }
 
+  /**
+   * The plan's usage windows alone: Claude Code otherwise also reads through
+   * every chat in the account's folder, which takes seconds where there are many.
+   */
   usage() {
-    return this.query.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET();
+    return this.query.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET(
+      { skipBehaviors: true },
+    );
   }
 
   supportedModels() {

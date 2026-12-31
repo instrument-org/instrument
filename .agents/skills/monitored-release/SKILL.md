@@ -54,7 +54,7 @@ git worktree add --detach <scratch>/verify <sha>
 cd <scratch>/verify && pnpm check-and-test:ci --force
 ```
 
-That run covers this platform alone, and a landing reaches main before CI has run on it, so CI has to pass on the same sha before you tag: it runs the Linux, Windows and browser tests. Start it alongside the local run. When main's own run on that sha finished, read that one; otherwise give the sha a run of its own, which a later push to main cannot replace:
+Do that run on a Mac. CI has none and landings run no tests, so nothing else runs every Mac-only test, and one that fails holds the tag. That run covers this platform alone, and a landing reaches main before CI has run on it, so CI has to pass on the same sha before you tag: it runs the Linux, Windows and browser tests, but of the Windows ones only the workspace package's, never Studio's. Start it alongside the local run. When main's own run on that sha finished, read that one; otherwise give the sha a run of its own, which a later push to main cannot replace:
 
 ```bash
 gh run list --workflow ci.yml --commit <sha> --json databaseId,headBranch,status,conclusion

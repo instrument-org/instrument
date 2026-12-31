@@ -813,29 +813,25 @@ function retainNewestReplies({
   return { replies: retained, runs: [...runs] };
 }
 
+/** What a rollover does with a part, by its kind; undefined for one that is no data part. */
+function atCut({ type }: SessionMessagePart.Type) {
+  return SessionMessageDataPart.kindOf(type)?.atCut;
+}
+
 /**
- * The data parts an older carried message keeps beside what its writer sent
- * with their own words (a person's files, marks and named skills, the chat's
- * words to a task): the answers to what was asked, which are the person's to
- * give though the app writes them down, the running processes the next note
- * is measured against (`backgroundProcesses` reads its last-told across the
- * whole history), the word that the app and not the person wrote a message,
- * and the rollover mark, which no note renders.
+ * The carried kinds a window cut by a build before `keepsStanding` was sent
+ * without, so that one stays as it was.
  */
-const CARRIED_DATA_PARTS = new Set<SessionMessagePart.Type["type"]>([
-  "data-backgroundProcesses",
-  "data-contextRollover",
-  "data-openedByApp",
-  "data-questionAnswer",
+const CARRIED_WITH_STANDING = new Set<SessionMessagePart.Type["type"]>([
+  "data-checklistTicks",
+  "data-diskSpace",
+  "data-startedFromChat",
 ]);
 
-function isCarried({ type }: SessionMessagePart.Type): boolean {
-  const author = SessionMessageDataPart.kindOf(type)?.author;
+function isCarried(part: SessionMessagePart.Type): boolean {
   return (
-    !type.startsWith("data-") ||
-    author === "person" ||
-    author === "chat" ||
-    CARRIED_DATA_PARTS.has(type)
+    !part.type.startsWith("data-") ||
+    (atCut(part) === "carried" && !CARRIED_WITH_STANDING.has(part.type))
   );
 }
 
@@ -869,25 +865,10 @@ function asksForWork(message: SessionMessage.WithParts): boolean {
   );
 }
 
-/**
- * The parts a carried message keeps whatever its age where the window keeps
- * what stands, beside `CARRIED_DATA_PARTS`: the word that another chat's agent
- * and not the person wrote the message, and what changed, measured against
- * every such note before it, so nothing after the cut says it again.
- */
-const CARRIED_WITH_STANDING = new Set<SessionMessagePart.Type["type"]>([
-  "data-checklistTicks",
-  "data-diskSpace",
-  "data-startedFromChat",
-]);
-
-/** Whether a part holds the whole of something that stands until the next part of its type. */
-function isStanding({ type }: SessionMessagePart.Type): boolean {
-  return (
-    SessionMessageDataPart.kindOf(type)?.cadence === "state" ||
-    // Told by its changes, with the whole layout stored beside them.
-    type === "data-groupLayout"
-  );
+/** Whether only the newest part of its kind stands, and stays where it was said. */
+function isStanding(part: SessionMessagePart.Type): boolean {
+  const rule = atCut(part);
+  return rule === "newest" || rule === "picks";
 }
 
 /**
@@ -913,7 +894,7 @@ function withStandingNotes(
     const carried = kept.get(message.id);
     const notes = message.parts.flatMap((part): SessionMessagePart.Type[] => {
       if (isStanding(part) && saidOn.get(part.type) === message.id) {
-        return carried || part.type !== "data-viewContext" ? [part] : [];
+        return carried || atCut(part) === "newest" ? [part] : [];
       }
       if (carried === undefined) {
         return [];
@@ -941,7 +922,9 @@ function keptWithMessage(
   if (part.type === "data-viewContext") {
     return [{ ...part, data: pickedForMessage(part.data) }];
   }
-  return CARRIED_WITH_STANDING.has(part.type) ? [part] : [];
+  return atCut(part) === "carried" && CARRIED_WITH_STANDING.has(part.type)
+    ? [part]
+    : [];
 }
 
 /**

@@ -150,7 +150,36 @@ export namespace SessionMessageDataPart {
    */
   export type Shown = "always" | "dev" | "hidden";
 
+  /**
+   * What a rollover does with a kind's parts on the messages from before its
+   * cut (`apply-context-rollover.ts`). The newest of those messages keeps
+   * everything on it, but for a memory note told again:
+   *
+   * - `carried`: stays on every message that is carried, counted against the
+   *   budget the message's words are: what a person or the chat sent or
+   *   answered, and a note of changes that is measured against every one
+   *   before it, so nothing after the cut says it again.
+   * - `newest`: only the newest part stands, and it stays on the message it
+   *   was said on, whether or not that message's words are carried.
+   * - `picks`: what the person picked to go with a message stays on it. The
+   *   rest, what was on screen, stays on the newest alone.
+   * - `run`: stays for the run of a schedule the cut falls in, and as a date
+   *   over the carried replies of an earlier one.
+   * - `retold`: dropped, and said whole again as the cut is made.
+   * - `baseline`: dropped, since the baseline a cut writes again says it.
+   * - `dropped`: it described a moment that has passed.
+   */
+  export type AtCut =
+    | "baseline"
+    | "carried"
+    | "dropped"
+    | "newest"
+    | "picks"
+    | "retold"
+    | "run";
+
   interface Kind {
+    atCut: AtCut;
     author: Author;
     cadence: Cadence;
     shown: Shown;
@@ -158,46 +187,117 @@ export namespace SessionMessageDataPart {
 
   /**
    * What is true of every part of a kind: who wrote the message it is on,
-   * how often it says something new, and who sees it. Every reader of those
-   * takes them from here, so a kind added without all three does not compile,
-   * and none of them can be answered two ways.
+   * what of it survives a rollover, how often it says something new, and who
+   * sees it. Every reader of those takes them from here, so a kind added
+   * without all four does not compile, and none of them can be answered two
+   * ways.
    */
   export const KINDS = {
     // What the user did in the app before the message, which they know better
     // than the model does: a developer's peek, like the gap note.
-    actions: { author: "any", cadence: "event", shown: "dev" },
+    actions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The card to run a command as an administrator was still up when the
     // person wrote: the card is theirs to see, the note the agent's.
-    adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
-    closedCards: { author: "any", cadence: "event", shown: "dev" },
-    appEvent: { author: "app", cadence: "event", shown: "always" },
+    adminAskOpen: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    closedCards: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    appEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The chat's questions still open as a wake reached it: the card is the
     // person's to see, the note the agent's.
-    openQuestions: { author: "any", cadence: "event", shown: "dev" },
+    openQuestions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The places the user marked in their files, as the pills they sent.
-    asks: { author: "person", cadence: "event", shown: "always" },
-    attachments: { author: "person", cadence: "event", shown: "hidden" },
+    asks: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
+    attachments: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Deliberately not "always". This part is a persisted record of what was
     // running when the turn began, and a card in the transcript saying "2 still
     // running" is wrong the moment one stops -- the same staleness that kept live
     // status out of tool results. The header pill is the live surface; this is
     // context for the model, and a debug peek for us.
-    backgroundProcesses: { author: "any", cadence: "diff", shown: "dev" },
+    backgroundProcesses: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
     // The line after a branch's copied conversation naming the chat it came
     // from; the folders it names are for the agent.
-    branchedFrom: { author: "app", cadence: "event", shown: "always" },
-    browserStatus: { author: "any", cadence: "state", shown: "dev" },
+    branchedFrom: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    browserStatus: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // What the turn's `bookmarks` commands changed, with Undo.
-    bookmarkChanges: { author: "any", cadence: "event", shown: "always" },
+    bookmarkChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn's `chats` commands did to the person's chats, with Undo.
-    chatChanges: { author: "any", cadence: "event", shown: "always" },
+    chatChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The task list items the person ticked or unticked in the replies since
     // the agent was last told; the ticks themselves are the person's copy.
-    checklistTicks: { author: "any", cadence: "diff", shown: "dev" },
+    checklistTicks: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
     // What the agent is told about the chats around this one: the other
     // chats at the moment this one opened, and the project this one is filed
     // under. Context for the model; the head of the chat is the user's copy.
-    chatContext: { author: "any", cadence: "unwritten", shown: "dev" },
+    chatContext: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "dev",
+    },
     // Developer-mode only, deliberately. What happens here is a rollover, not a
     // compaction: assembly stops sending the model's own earlier turns and
     // carries the user's across verbatim, with nothing summarized. Any wording
@@ -205,144 +305,409 @@ export namespace SessionMessageDataPart {
     // thing to hand a reader mid-task, and the familiar word for it promises a
     // summary that does not exist. The user-facing treatment belongs with the
     // summarizing compaction it would be describing.
-    contextRollover: { author: "any", cadence: "event", shown: "dev" },
-    dateChange: { author: "any", cadence: "event", shown: "dev" },
-    diskSpace: { author: "any", cadence: "diff", shown: "dev" },
-    environmentChange: { author: "any", cadence: "diff", shown: "dev" },
+    contextRollover: {
+      author: "any",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    dateChange: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    diskSpace: {
+      author: "any",
+      atCut: "carried",
+      cadence: "diff",
+      shown: "dev",
+    },
+    environmentChange: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Retired, and shown to everyone rather than to developers, which is the
     // opposite of where it ended up before it was deleted. It was demoted to
     // "dev" because it was a live change card nobody wanted; what it is now is
     // the only record a pre-fence conversation has of what a turn produced, and
     // the person who wants that is the person whose task it is.
-    fileChanges: { author: "any", cadence: "unwritten", shown: "always" },
+    fileChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "always",
+    },
     // On the message the app opened a scheduled chat with, which says what its
     // runs do: the agent's word that nobody typed it.
-    openedByApp: { author: "app", cadence: "event", shown: "dev" },
+    openedByApp: {
+      author: "app",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // The files a reply handed over as its turn left them, which the reply's
     // cards are drawn from once a later turn changes one.
-    fileVersions: { author: "any", cadence: "event", shown: "hidden" },
-    folderChanges: { author: "any", cadence: "diff", shown: "always" },
-    folderSkills: { author: "any", cadence: "state", shown: "dev" },
+    fileVersions: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    folderChanges: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "always",
+    },
+    folderSkills: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // Words the chat wrote to one of its tasks: the assignment a fork starts
     // on, and what it sent later. Shown in the task's transcript, where they
     // are the reason for everything that follows.
-    fromChat: { author: "chat", cadence: "event", shown: "always" },
+    fromChat: {
+      author: "chat",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
     // The chat's tab group as the message went: context for the model, and a
     // developer's peek, since the person sees the group itself.
-    groupLayout: { author: "any", cadence: "diff", shown: "dev" },
+    groupLayout: {
+      author: "any",
+      atCut: "newest",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Where a request a guide wrote into the box came from, for the agent to
     // link back to the guide; the quote card over the words shows the person.
-    guideStep: { author: "person", cadence: "event", shown: "dev" },
-    intent: { author: "any", cadence: "event", shown: "dev" },
+    guideStep: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    intent: { author: "any", atCut: "dropped", cadence: "event", shown: "dev" },
     // The reason a session woke when a command it left running ended. Like a
     // task's finish in the chat, the reply that follows says what came of it,
     // so the note itself is a developer's peek.
-    jobEvent: { author: "app", cadence: "event", shown: "dev" },
+    jobEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // What changed in the chat's tab group since the agent last heard: context
     // for the model, and a developer's peek, since the person made or watched
     // every change in the window.
-    layoutChanges: { author: "any", cadence: "event", shown: "dev" },
+    layoutChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The pages of the tabs a reply linked, which its links are drawn from.
-    linkedTabs: { author: "any", cadence: "event", shown: "hidden" },
+    linkedTabs: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The chat's tab group as its turn ended, for the line that offers its
     // tabs again when the chat comes back without them.
-    turnEndLayout: { author: "any", cadence: "event", shown: "hidden" },
+    turnEndLayout: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Written by builds whose turns stopped at a number of steps; this one
     // only reads it.
-    maxSteps: { author: "any", cadence: "event", shown: "dev" },
+    maxSteps: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // What the agent is told it remembers about the user. Context for the
     // model; the user's copy is the Memory section of Settings.
-    memory: { author: "any", cadence: "diff", shown: "dev" },
+    memory: { author: "any", atCut: "retold", cadence: "diff", shown: "dev" },
     // The same treatment the date correction gets, and for the same reason: a
     // note telling the model how long the user was away, which the user knows
     // better than the model does.
-    messageGap: { author: "any", cadence: "event", shown: "dev" },
+    messageGap: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The computer the message was on before this one's turn for it.
-    movedFrom: { author: "any", cadence: "event", shown: "dev" },
+    movedFrom: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
-    messageAction: { author: "person", cadence: "event", shown: "hidden" },
-    messageSend: { author: "person", cadence: "event", shown: "hidden" },
+    messageAction: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
+    messageSend: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // Which model wrote the last reply, which the reply's own footer shows.
-    modelAnswered: { author: "any", cadence: "diff", shown: "dev" },
+    modelAnswered: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "diff",
+      shown: "dev",
+    },
     // Shown to everyone, unlike the rollover above it. The model a task runs on
     // is the user's own choice, so naming the moment it changed describes
     // something they did rather than something our assembly did.
-    modelChange: { author: "any", cadence: "diff", shown: "always" },
+    modelChange: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "diff",
+      shown: "always",
+    },
     // For now, a developer's peek at the note the next
     // turn carries. What a reader of a chat gets is the reply stopping mid-word,
     // which is not enough; the card that says so is still to design.
-    outputLimit: { author: "any", cadence: "event", shown: "dev" },
+    outputLimit: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
     // Take over draws the paused line with Continue; Continue draws nothing.
-    pageTakeover: { author: "app", cadence: "event", shown: "always" },
-    permissionAnswer: { author: "app", cadence: "event", shown: "always" },
+    pageTakeover: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    permissionAnswer: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // The line the print card folds to once it is answered.
-    printAnswer: { author: "app", cadence: "event", shown: "always" },
-    project: { author: "any", cadence: "state", shown: "dev" },
-    projects: { author: "any", cadence: "state", shown: "dev" },
+    printAnswer: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    project: { author: "any", atCut: "newest", cadence: "state", shown: "dev" },
+    projects: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // The card the question was asked on shows the answer.
-    questionAnswer: { author: "app", cadence: "event", shown: "hidden" },
+    questionAnswer: {
+      author: "app",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The card asking how the chat went, for the person alone.
-    ratingCard: { author: "any", cadence: "event", shown: "always" },
+    ratingCard: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // A request that failed before any reply was saved, for the margins too.
-    requestFailure: { author: "any", cadence: "event", shown: "hidden" },
+    requestFailure: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // What one request went out with, kept for the margins and said again just
     // before its reply on every later request; nobody reads it in the column.
-    requestNote: { author: "any", cadence: "event", shown: "hidden" },
+    requestNote: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The schedule the chat runs on. Context for the model; the person's copy
     // is over the chat's box and in the side panel.
-    schedule: { author: "any", cadence: "state", shown: "dev" },
+    schedule: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
     // A run of a scheduled chat: the line that opens the turn in place of a
     // message, saying when it was due or that the person started it.
-    scheduledRun: { author: "app", cadence: "event", shown: "always" },
+    scheduledRun: {
+      author: "app",
+      atCut: "run",
+      cadence: "event",
+      shown: "always",
+    },
     // On the message a chat's agent opened another chat with, which chat that
     // was: the line over the message, and the agent's word that nobody typed it.
-    startedFromChat: { author: "any", cadence: "event", shown: "always" },
+    startedFromChat: {
+      author: "any",
+      atCut: "carried",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn's `settings` commands set in the app, with Undo.
-    settingChanges: { author: "any", cadence: "event", shown: "always" },
+    settingChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What the turn did to the person's skills, apps and memories, from its own
     // writes; see `setup-changes.ts`.
-    setupChanges: { author: "any", cadence: "event", shown: "always" },
+    setupChanges: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // What changed in skills and apps since the session last heard, for the
     // agent: the person was told by the chat that made each change.
-    setupNews: { author: "any", cadence: "diff", shown: "dev" },
+    setupNews: {
+      author: "any",
+      atCut: "baseline",
+      cadence: "diff",
+      shown: "dev",
+    },
     // The card that asked for it says who signed in.
-    signedIn: { author: "app", cadence: "event", shown: "hidden" },
-    skillMentions: { author: "person", cadence: "event", shown: "dev" },
-    projectMentions: { author: "person", cadence: "event", shown: "dev" },
+    signedIn: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    skillMentions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
+    projectMentions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
-    stepFacts: { author: "any", cadence: "event", shown: "hidden" },
+    stepFacts: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // What a finished reply waits on the person for, which the chat's row and
     // its notification say.
-    replyQuestion: { author: "any", cadence: "event", shown: "hidden" },
+    replyQuestion: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
     // The next messages suggested under the reply when the person sent theirs,
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
-    suggestions: { author: "person", cadence: "event", shown: "dev" },
+    suggestions: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "dev",
+    },
     // The list in a reply the person answered with its button: the list reads
     // it to stand as answered. The message's own words say it to the agent.
-    listAnswer: { author: "person", cadence: "event", shown: "hidden" },
+    listAnswer: {
+      author: "person",
+      atCut: "carried",
+      cadence: "event",
+      shown: "hidden",
+    },
     // A summary being written, which the working line names while it is; only
     // ever held in a running turn's memory.
-    summarizing: { author: "any", cadence: "unwritten", shown: "hidden" },
+    summarizing: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "hidden",
+    },
     // Shown for the same reason the folder note is: the change was made in a
     // conversation the reader of this transcript is not looking at, and it is
     // usually what the task had stopped and waited for.
     // The reason a chat woke, shown so a reply that follows nothing the
     // user typed has a visible cause.
-    taskEvent: { author: "app", cadence: "event", shown: "always" },
+    taskEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
     // Developer-mode only, like the rollover: what the model is sent of old tool
     // results is our request assembly, and the transcript still shows them.
-    toolResultsCleared: { author: "any", cadence: "event", shown: "dev" },
-    unknown: { author: "any", cadence: "unwritten", shown: "dev" },
+    toolResultsCleared: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "dev",
+    },
+    unknown: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "unwritten",
+      shown: "dev",
+    },
     // The line saying a video the chat asked for is made, and with what, or
     // that it couldn't be: it comes minutes after the reply that asked.
-    videoEvent: { author: "app", cadence: "event", shown: "always" },
-    viewContext: { author: "any", cadence: "state", shown: "dev" },
-    workSummary: { author: "any", cadence: "event", shown: "hidden" },
-    workspaceInstructions: { author: "any", cadence: "state", shown: "dev" },
+    videoEvent: {
+      author: "app",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "always",
+    },
+    viewContext: {
+      author: "any",
+      atCut: "picks",
+      cadence: "state",
+      shown: "dev",
+    },
+    workSummary: {
+      author: "any",
+      atCut: "dropped",
+      cadence: "event",
+      shown: "hidden",
+    },
+    workspaceInstructions: {
+      author: "any",
+      atCut: "newest",
+      cadence: "state",
+      shown: "dev",
+    },
   } satisfies Record<Name, Kind>;
 
   /** The names of the kinds that answer as `K` does. */

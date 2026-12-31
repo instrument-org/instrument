@@ -60,6 +60,8 @@ No cut is made with fewer than four model turns since the last one. Without that
 
 Everything else the app noted on older messages is dropped, because it described a moment that has passed.
 
+Which of these a note is comes from one place: `atCut` on its row in `SessionMessageDataPart.KINDS` ([`message-data-part.ts`](../../packages/workspace/src/schemas/session/message-data-part.ts)). A new kind of note without an answer does not compile.
+
 The newest message is not enough to know what still stands. A card's answer, a finished task and a task's assignment are messages too, and carry few notes of their own, so each standing note is kept from whichever message last had it (`withStandingNotes`).
 
 ## Switching models

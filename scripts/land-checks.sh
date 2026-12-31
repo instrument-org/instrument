@@ -13,6 +13,9 @@
 #   scripts/land-checks.sh all <target>      # all of the above
 #   scripts/land-checks.sh tests <target>    # the node and dom tests it reaches, the
 #                                            # RELATED_TESTS_LIMIT nearest at most
+#   scripts/land-checks.sh browser <target> [<file>...]
+#                                            # Studio's browser tests nearest it, or the
+#                                            # given ones, by any path to them
 #   scripts/land-checks.sh build <target>    # Studio's startup bundle against its budget
 #   scripts/land-checks.sh ci <target>       # with LAND_CI=1, CI on the change, before it lands
 #   scripts/land-checks.sh after-push <target> <sha>
@@ -46,7 +49,7 @@ if [[ "$mode" == modes ]]; then
   echo "preview all types ci after-push chosen"
   exit 0
 fi
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|lint|docs|unused|compiler|tests|build|ci <target> | after-push <target> <sha>" >&2; exit 1; }
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types|lint|docs|unused|compiler|tests|build|ci <target> | browser <target> [<file>...] | after-push <target> <sha>" >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -74,8 +77,8 @@ preview() {
   # The last outcome of each check here, and whether the branch has changed
   # since. A rebase counts as a change.
   local check last sha outcome none=
-  for check in types lint docs unused compiler tests build; do
-    last=$(grep -E "^[0-9a-f]+ ($check$([[ "$check" =~ ^(tests|build)$ ]] || echo '|all')) " "$ran" 2> /dev/null | tail -1 || true)
+  for check in types lint docs unused compiler tests browser build; do
+    last=$(grep -E "^[0-9a-f]+ ($check$([[ "$check" =~ ^(tests|browser|build)$ ]] || echo '|all')) " "$ran" 2> /dev/null | tail -1 || true)
     if [[ -z "$last" ]]; then
       none+=" $check"
       continue
@@ -88,6 +91,9 @@ preview() {
     fi
   done
   [[ -z "$none" ]] || echo "land: not run on this branch:$none"
+  if [[ " $none " == *" browser "* ]]; then
+    preview_browser
+  fi
 
   # What is failing on the target.
   node scripts/ci-state.ts "$target" || true
@@ -333,6 +339,54 @@ related_tests() {
   done
 }
 
+# How many of the browser tests nearest a change `browser` runs, with up to 10
+# more that name a file it changes. That many take under a minute on an idle
+# Mac.
+BROWSER_TESTS_LIMIT=20
+
+# The browser tests to run for the change, by their path from apps/studio.
+browser_tests_near() {
+  local files out
+  files=$(grep -E '^(apps/studio|packages)/.*\.(ts|tsx)$' <<< "$changed" |
+    sed -E 's#^apps/studio/##; s#^packages/#../../packages/#' || true)
+  [[ -n "$files" ]] || return 0
+  out=$(mktemp "${TMPDIR:-/tmp}/land-browser.XXXXXX")
+  printf 'apps/studio\t%s\n' "$(tr '\n' '\t' <<< "$files" | sed $'s/\t$//')" |
+    node scripts/nearest-tests.ts --browser "$BROWSER_TESTS_LIMIT" "$out"
+  cut -f2 "$out"
+  rm -f "$out"
+}
+
+# Names the tests `browser` would run, for the session to judge by.
+preview_browser() {
+  local near count names
+  near=$(browser_tests_near) || return 0
+  [[ -n "$near" ]] || return 0
+  count=$(wc -l <<< "$near" | tr -d ' ')
+  names=$(sed -E 's#.*/##; s#\.browser\.test\.tsx?$##' <<< "$near" | paste -sd ' ' -)
+  echo "land: \`browser\` runs the $count browser tests nearest this change, or the ones you name after the target: $names"
+}
+
+browser_tests() {
+  local files=() file
+  if (($# > 0)); then
+    for file in "$@"; do
+      file=${file#"$PWD/"}
+      files+=("${file#apps/studio/}")
+    done
+  else
+    while read -r file; do
+      [[ -z "$file" ]] || files+=("$file")
+    done < <(browser_tests_near)
+  fi
+  if ((${#files[@]} == 0)); then
+    echo "land: no browser test imports what this change touches; name the ones to run after the target"
+    return 0
+  fi
+  # Without CI set, so it takes a test turn and a flake shows as a failure.
+  (cd apps/studio && pnpm exec vitest run --project browser "${files[@]}")
+}
+
 # With LAND_CI=1, CI on the change merged onto the target, before it lands.
 # The merge commit carries fixed dates, so the same change on the same target
 # is the same commit, and a rerun reads the run it already had.
@@ -376,7 +430,7 @@ ci_checks() {
 }
 
 case "$mode" in
-  all | types | lint | docs | unused | compiler | tests | build) trap 'record $?' EXIT ;;
+  all | types | lint | docs | unused | compiler | tests | browser | build) trap 'record $?' EXIT ;;
 esac
 case "$mode" in
   preview) preview ;;
@@ -390,6 +444,7 @@ case "$mode" in
     check_claude_code
     related_tests "$changed"
     ;;
+  browser) browser_tests "${@:3}" ;;
   build) check_build ;;
   ci) ci_checks ;;
   # exec: bash reads a script as it runs, and this one waits long enough for a

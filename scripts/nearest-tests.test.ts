@@ -2,7 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
-import { importDistances, pickNearest, readImports } from "./nearest-tests.ts";
+import {
+  importDistances,
+  pickBrowserTests,
+  pickNearest,
+  readImports,
+} from "./nearest-tests.ts";
 
 /** Test files `count` imports from the change, in a folder of their own. */
 const testsAt = (distance: number | undefined, ...names: string[]) =>
@@ -56,6 +61,34 @@ it("breaks a tie toward tests in folders nearer the change", () => {
       1,
     ),
   ).toEqual(["/repo/src/chat/z.test.ts"]);
+});
+
+it("picks each changed file's nearest browser tests in turn, then those that name one", () => {
+  const text: Record<string, string> = {
+    "/repo/far/d.test.ts": "copies a Message Card's words",
+    "/repo/far/e.test.ts": "opens the menu",
+  };
+  expect(
+    pickBrowserTests(
+      [
+        {
+          changed: "/repo/src/message-card.tsx",
+          reached: [
+            ...testsAt(1, "a", "b", "c"),
+            ...testsAt(5, "d"),
+            ...testsAt(4, "e"),
+          ],
+        },
+        { changed: "/repo/src/other.ts", reached: testsAt(3, "f") },
+      ],
+      2,
+      (file) => text[file] ?? "",
+    ),
+  ).toEqual([
+    "/repo/far/a.test.ts",
+    "/repo/far/f.test.ts",
+    "/repo/far/d.test.ts",
+  ]);
 });
 
 it("counts imports of ours, type-only ones aside, however a file is reached", async () => {

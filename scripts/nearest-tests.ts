@@ -10,6 +10,11 @@
 // and otherwise a line per file to run: its package's folder, a tab, and its
 // path from there. Exits nonzero when the order can't be worked out.
 //
+//   node scripts/nearest-tests.ts --browser <limit> <out>
+//
+// Studio's browser tests instead, which land-checks.sh runs apart: <out>
+// always gets the ones to run (`pickBrowserTests` says which).
+//
 // The imports come from Rolldown, the bundler inside Vite, which reads every
 // test's in a few seconds. Vitest builds the same graph only by compiling
 // each file, which takes Studio's a minute or more, and gives no distances.
@@ -174,7 +179,65 @@ export function pickNearest(
   ) {
     return undefined;
   }
-  const ranked = reached
+  const ranked = rank(reached, changed);
+  const always = ranked.filter((test) => test.distance === 0).length;
+  return ranked.slice(0, Math.max(limit, always)).map((test) => test.file);
+}
+
+/** The most browser tests further off than the limit that run for naming a
+ * changed file. */
+const NAMING_LIMIT = 10;
+
+/** What a test calls a file whose name has more than one word, in lowercase:
+ * `message-card`, `message card` and `messagecard` for `message-card.tsx`. */
+function namesFor(file: string) {
+  const name = path.basename(file).replace(/\..*$/, "").toLowerCase();
+  return name.includes("-")
+    ? [name, name.replaceAll("-", " "), name.replaceAll("-", "")]
+    : [];
+}
+
+/**
+ * The browser tests to run, given what each changed file reaches: the nearest
+ * to each file in turn, so that one file many tests import leaves room for the
+ * others'. A window's test imports most of the client, so nearly every change
+ * reaches most of them, and one that reads what a component shows may be many
+ * imports from it: past the limit, those whose text names a changed file run
+ * too.
+ */
+export function pickBrowserTests(
+  changes: readonly { changed: string; reached: readonly ReachedTest[] }[],
+  limit: number,
+  read: (file: string) => string,
+): string[] {
+  const nearest = changes.map(({ changed, reached }) =>
+    rank(reached, [changed]).map(({ file }) => file),
+  );
+  const longest = Math.max(0, ...nearest.map((files) => files.length));
+  const inTurn = [
+    ...new Set(
+      Array.from({ length: longest }, (_, at) =>
+        nearest.flatMap((files) => files[at] ?? []),
+      ).flat(),
+    ),
+  ];
+  const names = changes
+    .map(({ changed }) => changed)
+    .filter((file) => !/\.test\.tsx?$/.test(file))
+    .flatMap(namesFor);
+  const naming = inTurn
+    .slice(limit)
+    .filter((file) => {
+      const text = read(file).toLowerCase();
+      return names.some((name) => text.includes(name));
+    })
+    .slice(0, NAMING_LIMIT);
+  return [...inTurn.slice(0, limit), ...naming];
+}
+
+/** The tests by distance. One named after a changed file counts as changed. */
+function rank(reached: readonly ReachedTest[], changed: readonly string[]) {
+  return reached
     .map(({ distance = Number.MAX_SAFE_INTEGER, file }) => ({
       distance: changed.some((each) => isNamedAfter(file, each)) ? 0 : distance,
       file,
@@ -186,14 +249,16 @@ export function pickNearest(
         b.shared - a.shared ||
         a.file.localeCompare(b.file),
     );
-  const always = ranked.filter((test) => test.distance === 0).length;
-  return ranked.slice(0, Math.max(limit, always)).map((test) => test.file);
 }
 
 if (import.meta.main) {
-  const [limit, out] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const browser = args[0] === "--browser";
+  const [limit, out] = browser ? args.slice(1) : args;
   if (!limit || !out) {
-    console.error("usage: node scripts/nearest-tests.ts <limit> <out>");
+    console.error(
+      "usage: node scripts/nearest-tests.ts [--browser] <limit> <out>",
+    );
     process.exit(2);
   }
   const packages = readFileSync(0, "utf8")
@@ -205,17 +270,21 @@ if (import.meta.main) {
       return {
         changed: files.map(absolute),
         folder,
-        loadedForEveryTest: (LOADED_FOR_EVERY_TEST[folder] ?? []).map(absolute),
+        loadedForEveryTest: browser
+          ? []
+          : (LOADED_FOR_EVERY_TEST[folder] ?? []).map(absolute),
       };
     });
-  // A landing runs no browser tests.
+  const wanted = browser
+    ? /\.browser\.test\.tsx?$/
+    : /(?<!\.browser)\.test(?:-d)?\.tsx?$/;
   const tests = execFileSync(
     "git",
     ["ls-files", "--", ...packages.map((each) => each.folder)],
     { cwd: top, encoding: "utf8", maxBuffer: 1 << 28 },
   )
     .split("\n")
-    .filter((file) => /(?<!\.browser)\.test(?:-d)?\.tsx?$/.test(file))
+    .filter((file) => wanted.test(file))
     .map((file) => path.join(top, file));
   const imports = await readImports([
     ...tests,
@@ -231,12 +300,23 @@ if (import.meta.main) {
         .map((file) => ({ distance: distances.get(file), file }));
     },
   );
-  const picked = pickNearest(
-    reached,
-    packages.flatMap((each) => each.changed),
-    Number(limit),
-  );
-  if (picked) {
+  const changed = packages.flatMap((each) => each.changed);
+  const picked = browser
+    ? pickBrowserTests(
+        changed.map((file) => {
+          const distances = importDistances(imports, [file]);
+          return {
+            changed: file,
+            reached: tests
+              .filter((test) => distances.has(test))
+              .map((test) => ({ distance: distances.get(test), file: test })),
+          };
+        }),
+        Number(limit),
+        (file) => readFileSync(file, "utf8"),
+      )
+    : pickNearest(reached, changed, Number(limit));
+  if (picked && !browser) {
     console.log(
       `land: this change reaches ${reached.length} test files; running the ${picked.length} nearest it, and CI runs the rest after the push`,
     );

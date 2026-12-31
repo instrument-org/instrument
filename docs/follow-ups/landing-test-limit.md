@@ -11,7 +11,7 @@ A landing runs no checks: the session picks what to run on its change beforehand
 - **Main's red share:** `gh run list --workflow ci.yml --branch main --event push --limit 500 --json conclusion,createdAt`, counting the hours from each finished run to the next as red when the first failed. It was 4% in the week to 2026-12-29 ([landing-ci](landing-ci.md)).
 - **How long a landing waits:** the seconds in the `land took` lines of `.git/check-slots/log`. Over the day to 2026-12-31 the median was 162 and the 90th percentile 1,386.
 - **What landings let through:** failures CI found on main in any check, how long each took to fix, and whether the session that landed it had run that check.
-- **Which checks sessions reach for:** the `session-check` lines of the same log (branch, check, outcome, seconds), beside the branches that landed (`git reflog main`, `merge <branch>: Fast-forward`). Count landings with no check at all as well as the use of each one.
+- **Which checks sessions reach for:** the `session-check` lines of the same log (branch, check, outcome, seconds), beside the branches that landed (`git reflog main`, `merge <branch>: Fast-forward`). Count landings with no check at all as well as the use of each one. For each failure CI finds in a browser test, say whether its session ran `browser`, and whether the check would have picked that test.
 - **What sessions lacked:** in the transcripts of sessions that landed, the checks they wrote by hand, ran some other way or gave up on, and what they said a check couldn't tell them.
 - **What CI can't find:** failures in tests only a Mac runs (`rg -l darwin -g '*.test.ts*'`), since CI has no Mac. Run them on main and count what fails.
 

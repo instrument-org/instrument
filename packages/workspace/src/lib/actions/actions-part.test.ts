@@ -291,7 +291,7 @@ describe("actionsModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+      Background, not something they sent: what the user did in this app before this message. When their words point at one of these, \`instrument activity\` gives its name and path.
       - 31m ago · signed in to GitHub
       - 30m ago · signed in to an app
       - 29m ago · disconnected Gmail and Linear
@@ -319,7 +319,7 @@ describe("actionsModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+      Background, not something they sent: what the user did in this app before this message. When their words point at one of these, \`instrument activity\` gives its name and path.
       - 12m ago · opened a folder in Files
       - 9m ago · opened 3 files
       - 6m ago · moved 3 files

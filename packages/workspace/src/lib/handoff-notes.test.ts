@@ -61,7 +61,7 @@ describe("contextRolloverNotice", () => {
       contextRolloverNotice(undefined, NOTES_PATH),
     ]) {
       expect(notice).not.toMatch(/in full/i);
-      expect(notice).toContain("size budget");
+      expect(notice).toContain("may be dropped whole");
       expect(notice).toContain("[context rollover omitted");
     }
   });

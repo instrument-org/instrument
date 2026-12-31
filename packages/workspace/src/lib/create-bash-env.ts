@@ -954,7 +954,7 @@ export function createBashDescription() {
     Execute bash commands in your work folder.
 
     Files are at their real paths on the user's computer: a change in their folders lands on their real files at once, so \`rm\` there is permanent. "Operation not permitted" says why and what to do.
-    
+
     Each call starts fresh in your work folder (\`$${FOLDER_VARIABLES.work}\`): env vars, functions and cwd do not carry over, so run elsewhere with \`cd subdir && ...\` in one call. Throwaway files go in \`$TMPDIR\` (\`mktemp\`).
 
     There is no terminal: a command waiting at a prompt waits forever, so pass \`-y\`, \`--yes\` or \`--no-input\`.

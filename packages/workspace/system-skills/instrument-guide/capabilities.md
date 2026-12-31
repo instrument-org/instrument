@@ -47,7 +47,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
 
-- **darkline**: PDFs through Darkline: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
+- **darkline**: PDFs: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
 - **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
@@ -83,6 +83,6 @@ Whether a service (a music app, an email account, GitHub, a spreadsheet app) can
 - **Administrator**: on Mac and Windows, a change only an administrator can make (the time zone, a system setting, installing for every user) runs once the person allows the exact command on a card and answers the system's own password prompt.
 - **Other apps**: on a Mac, AppleScript Instrument writes doesn't run. Shortcuts runs once the person allows it, so an app a shortcut works in is reachable that way. Otherwise an app is reachable only as one of the Mac apps above or a service the directory lists; in any other app (Excel, a game, a design tool) Instrument works on the files, not the app.
 - **Sending and buying**: Instrument asks before sending a message or buying anything, showing exactly what goes out.
-- **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor), in any folder you reach; in a read-only one it only reads. Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.
+- **git**: Clone and fetch over http(s), inspect history, branch, and commit (`-m` or `-F`; there is no editor). Pushing and private repositories work on github.com alone, with the user's `gh` sign-in once "github-cli" is connected, and not from a script.
 - **The screen**: Instrument sees the person's own Instrument window while it answers a message they just sent, and the pages in its tabs. It takes pictures of a page, never video. Nothing in it captures the rest of the screen or another app's window.
 - **Location**: exact on a Mac where macOS lets Instrument use it (System Settings › Privacy & Security › Location Services), otherwise approximate, from this computer's internet address (a VPN can put it somewhere else), and only once the person allows it on a card or in Settings › Permissions.

@@ -76,7 +76,6 @@ const config: KnipConfig = {
         "strip", // Takes the symbols out of packaged programs: Xcode's on macOS, binutils' on Linux (electron-builder/strip-symbols.ts)
         "plutil", // macOS tool that names the dev Electron clone (scripts/dev-supervisor.ts)
         "pgrep", // Finds WindowServer and a dev run's processes (scripts/window-server.ts, scripts/dev-supervisor.ts)
-        "tail",
         "op",
         "xdg-open",
         "mkfifo", // Holds a read open in a test (src/electron-main/bookmarks/serve-bookmarks.test.ts)

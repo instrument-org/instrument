@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# When HEAD moves to another commit, moves registry/ to the commit pinned there
+# (scripts/follow-registry-pin.sh). Git passes the old HEAD, the new one, and 1
+# for anything but a checkout of single files.
+[[ "${3:-}" == 1 && "$1" != "$2" ]] || exit 0
+# A rebase starts here. One with commits to replay may be aborted, which runs no
+# hook to move registry/ back, so post-rewrite moves it at the end. One without,
+# its list empty or `noop`, ends here.
+todo=$(git rev-parse --git-path rebase-merge/git-rebase-todo)
+! grep -qsv '^noop' "$todo" || exit 0
+script="$(git rev-parse --show-toplevel)/scripts/follow-registry-pin.sh"
+# A checkout of a branch from before this script has none to run.
+[[ -x "$script" ]] || exit 0
+exec "$script" "$1"

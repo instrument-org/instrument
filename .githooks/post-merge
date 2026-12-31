@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# After a merge or a pull, fetches the bundled tools it brought new pins for
-# (scripts/fetch-bundled-tools.sh).
-script="$(git rev-parse --show-toplevel)/scripts/fetch-bundled-tools.sh"
-# A checkout of a branch from before this script has none to run.
-[[ -x "$script" ]] || exit 0
-exec "$script"
+# After a merge or a pull, moves registry/ to the commit it pins
+# (scripts/follow-registry-pin.sh) and fetches the bundled tools it brought new
+# pins for (scripts/fetch-bundled-tools.sh).
+scripts="$(git rev-parse --show-toplevel)/scripts"
+# A checkout of a branch from before one of these scripts has none to run.
+if [[ -x "$scripts/follow-registry-pin.sh" ]]; then
+  "$scripts/follow-registry-pin.sh" ORIG_HEAD
+fi
+[[ -x "$scripts/fetch-bundled-tools.sh" ]] || exit 0
+exec "$scripts/fetch-bundled-tools.sh"

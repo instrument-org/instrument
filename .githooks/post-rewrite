@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# After a rebase, fetches the bundled tools the new base pins
-# (scripts/fetch-bundled-tools.sh).
+# After a rebase, moves registry/ to the commit it pins
+# (scripts/follow-registry-pin.sh) and fetches the bundled tools the new base
+# pins (scripts/fetch-bundled-tools.sh).
 [[ "${1:-}" == rebase ]] || exit 0
-script="$(git rev-parse --show-toplevel)/scripts/fetch-bundled-tools.sh"
-# A checkout of a branch from before this script has none to run.
-[[ -x "$script" ]] || exit 0
-exec "$script"
+scripts="$(git rev-parse --show-toplevel)/scripts"
+# A checkout of a branch from before one of these scripts has none to run.
+if [[ -x "$scripts/follow-registry-pin.sh" ]]; then
+  "$scripts/follow-registry-pin.sh" ORIG_HEAD
+fi
+[[ -x "$scripts/fetch-bundled-tools.sh" ]] || exit 0
+exec "$scripts/fetch-bundled-tools.sh"

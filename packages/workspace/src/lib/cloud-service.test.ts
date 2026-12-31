@@ -21,6 +21,7 @@ describe("cloudServiceOf", () => {
     home: HOMES[platform],
     oneDriveDirs: ["C:\\Users\\casey\\OneDrive - Acme"],
     platform,
+    serviceOnDisk: () => undefined,
     syncsToICloud: (folder) => synced.includes(folder),
   });
 
@@ -72,6 +73,23 @@ describe("cloudServiceOf", () => {
     ],
   ])("%s (case %#)", (folder, given, service) => {
     expect(cloudServiceOf(folder, given)).toBe(service);
+  });
+
+  it("asks what is on the disk only for a folder nothing else places", () => {
+    const asked: string[] = [];
+    const given: CloudFacts = {
+      ...facts("darwin"),
+      serviceOnDisk: (folder) => {
+        asked.push(folder);
+        return "syncthing";
+      },
+    };
+    expect(cloudServiceOf("/Users/casey/Instrument", given)).toBe("syncthing");
+    // Looking inside a cloud storage folder could make the service answer.
+    expect(
+      cloudServiceOf("/Users/casey/Library/CloudStorage/Dropbox/a", given),
+    ).toBe("dropbox");
+    expect(asked).toEqual(["/Users/casey/Instrument"]);
   });
 });
 

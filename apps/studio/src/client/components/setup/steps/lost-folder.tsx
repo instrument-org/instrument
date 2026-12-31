@@ -13,7 +13,7 @@ import { isMacOS, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type LostFolder, type LostReason } from "@/shared/setup";
-import { signInNameOf } from "@/shared/icloud-file";
+import { onlineForSync } from "@/shared/icloud-file";
 import { APP_NAME } from "@instrument-org/shared";
 import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -194,7 +194,7 @@ export function LostFolderPage({
   if (reason === "syncing") {
     const isLate = syncWait === "not-synced";
     const isFromOther = lost.isFromOtherComputer === true;
-    const online = `online${service ? ` and signed in to ${signInNameOf(service)}` : ""}`;
+    const online = onlineForSync(service);
     const giveUp = isFromOther
       ? {
           action: "Create new folder",

@@ -69,6 +69,25 @@ it("names the service a folder still syncing is on its way from, and opens it by
   }
 });
 
+it("asks for a sign-in once late, but not to Syncthing, which has none", async () => {
+  vi.useFakeTimers();
+  try {
+    main.reachLost.mockResolvedValue(syncing(true));
+    renderPage({ ...SYNCING, cloudService: "nextcloud" });
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_WAIT_MS));
+    expect(
+      screen.getByText(/online and signed in to Nextcloud\.$/),
+    ).toBeDefined();
+    cleanup();
+
+    renderPage({ ...SYNCING, cloudService: "syncthing" });
+    await act(() => vi.advanceTimersByTimeAsync(SYNC_WAIT_MS));
+    expect(screen.getByText(/ is online\.$/)).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers to open a folder still syncing anyway only once it is late and the folder itself is here", async () => {
   vi.useFakeTimers();
   try {

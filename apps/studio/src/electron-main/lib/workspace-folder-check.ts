@@ -5,6 +5,7 @@ import {
   cloudServiceOf,
   googleDriveRootsHere,
   oneDriveDirsHere,
+  serviceOnDisk,
 } from "@instrument-org/workspace/cloud-service";
 import {
   pathKey,
@@ -378,6 +379,7 @@ export function cloudServiceHere(
     home: pathKey(home),
     oneDriveDirs: oneDriveDirsHere().map(pathKey),
     platform: platformHere(),
+    serviceOnDisk: (at) => serviceOnDisk([folder, at], { home: pathKey(home) }),
     syncsToICloud: finderSyncsToICloud,
   });
 }

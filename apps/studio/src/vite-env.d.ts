@@ -22,6 +22,8 @@ declare namespace NodeJS {
   interface Process {
     /** Ensures we don't accidentally use process.env for other variables */
     env: {
+      /** Windows only: the person's roaming application data folder. */
+      APPDATA: string | undefined;
       /** Linux only: the image an AppImage build runs from, set by its runtime. */
       APPIMAGE: string | undefined;
       APPLE_NOTARIZATION_ENABLED: string | undefined;

@@ -411,15 +411,16 @@ describe("FolderSync", () => {
   });
 
   it.each([
-    { claims: true, platform: "darwin" as const },
-    { claims: false, platform: "win32" as const },
-  ])(
+    { claims: true, platform: "darwin", service: "icloud-drive" },
+    { claims: false, platform: "win32", service: "icloud-drive" },
+    { claims: false, platform: "darwin", service: "syncthing" },
+  ] as const)(
     "says everything is here only where a file still in the cloud can be told ($platform)",
-    async ({ claims, platform }) => {
+    async ({ claims, platform, service }) => {
       vi.stubGlobal("electron", { process: { platform } });
       data.set("workspaces.folder", {
         ...(data.get("workspaces.folder") as object),
-        cloudService: "icloud-drive",
+        cloudService: service,
       });
       data.set("workspace.storage.live.recordsSync", {
         ...SYNC,

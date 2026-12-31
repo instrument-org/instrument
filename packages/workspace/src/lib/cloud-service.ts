@@ -8,12 +8,14 @@ import {
   type CloudService,
   HOME_CLOUD_FOLDERS,
 } from "../schemas/cloud-service";
+import { serviceOnDisk } from "./sync-app-folders";
 import { currentUserText, fixedDriveLabel } from "./windows-drive-facts";
 
 export {
   type CloudService,
   CloudServiceSchema,
 } from "../schemas/cloud-service";
+export { serviceOnDisk } from "./sync-app-folders";
 
 type Platform = "darwin" | "linux" | "win32";
 
@@ -25,6 +27,11 @@ export interface CloudFacts {
   /** The OneDrive folders Windows names (`%OneDrive%` and its two kinds); ignored elsewhere. */
   oneDriveDirs: string[];
   platform: Platform;
+  /**
+   * The service that what its app leaves on the disk says syncs a folder
+   * (`serviceOnDisk`), asked only for one no other fact here places.
+   */
+  serviceOnDisk: (folder: string) => CloudService | undefined;
   /**
    * Whether iCloud syncs the Mac's Desktop or Documents folder, asked only
    * for a folder inside one of them.
@@ -67,9 +74,19 @@ function spelling(platform: Platform) {
  * `~/Library/CloudStorage`, or in Desktop or Documents while iCloud syncs
  * them; on Windows, anything in a OneDrive folder, where Known Folder Move
  * puts Desktop and Documents, in Google Drive's own drive or folder, or in
- * the home folder's Dropbox, Box or iCloud Drive folder.
+ * the home folder's Dropbox, Box or iCloud Drive folder; and anywhere, in a
+ * folder Dropbox, Nextcloud, ownCloud or Syncthing says it syncs
+ * (`serviceOnDisk`).
  */
 export function cloudServiceOf(
+  folder: string,
+  facts: CloudFacts,
+): CloudService | undefined {
+  return serviceByPlace(folder, facts) ?? facts.serviceOnDisk(folder);
+}
+
+/** The service told by where `folder` is and what the system says of it. */
+function serviceByPlace(
   folder: string,
   facts: CloudFacts,
 ): CloudService | undefined {
@@ -285,6 +302,7 @@ export async function findCloudService(
     home,
     oneDriveDirs: oneDriveDirsHere(),
     platform,
+    serviceOnDisk: (at) => serviceOnDisk([folder, at], { home }),
     syncsToICloud: (name) => synced && name === inside,
   });
 }

@@ -6,7 +6,7 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
-import { type NamedCloudService, signInNameOf } from "@/shared/icloud-file";
+import { type NamedCloudService, onlineForSync } from "@/shared/icloud-file";
 import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -113,7 +113,7 @@ export function ICloudFileWait({
           <div>
             <p className="text-sm font-medium wrap-anywhere">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}.`}
+              {`Check that this ${osConventions().computerKind} is ${onlineForSync(service)}.`}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -209,7 +209,7 @@ export function ChatAbsence({
             This chat hasn’t synced yet
           </p>
           <p className="text-xs leading-5 text-muted-foreground select-text">
-            {`Check that this ${osConventions().computerKind} is online and signed in to ${signInNameOf(service)}.`}
+            {`Check that this ${osConventions().computerKind} is ${onlineForSync(service)}.`}
           </p>
           <Button onClick={onClose} size="sm" variant="outline">
             Close

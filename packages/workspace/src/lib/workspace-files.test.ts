@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { type CloudService } from "../schemas/cloud-service";
 import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
@@ -206,7 +207,7 @@ describe("reads at once", () => {
 
 /** Checks where everything is in a folder `service` syncs, and `dataless` files are kept by name only. */
 function checksOf(
-  service: "dropbox" | "icloud-drive" | undefined,
+  service: CloudService | undefined,
   dataless: string[] = [],
 ): CloudFileChecks {
   return {
@@ -361,6 +362,13 @@ describe("readPromptly", () => {
       await vi.advanceTimersByTimeAsync(5000);
       reads[10]?.();
       expect((await own).toString()).toBe("words");
+
+      // Syncthing has every file whole, so a slow read is a slow disk there too.
+      const inSyncthing = readPromptly(file, 500, checksOf("syncthing"));
+      await started(12);
+      await vi.advanceTimersByTimeAsync(5000);
+      reads[11]?.();
+      expect((await inSyncthing).toString()).toBe("words");
 
       for (const finish of reads) {
         finish();

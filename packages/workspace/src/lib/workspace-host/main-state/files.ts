@@ -10,6 +10,7 @@ import {
 } from "../../cloud-service";
 import { type HostFiles } from "../../host-files";
 import { canonicalizeThroughMissing } from "../../host-path";
+import { serviceOnDisk } from "../../sync-app-folders";
 import { prepareDriveFacts } from "../../windows-drive-facts";
 
 /**
@@ -38,9 +39,12 @@ export interface FilesState {
      * What says which folders a cloud service syncs, each folder with its
      * links resolved, as main reads them; absent where main tells no folder
      * for a synced one. Google Drive's are asked for in the host, for the one
-     * drive a path is on.
+     * drive a path is on, and so is what is on the disk above it.
      */
-    cloud?: Omit<CloudFacts, "googleDriveRoots" | "syncsToICloud"> & {
+    cloud?: Omit<
+      CloudFacts,
+      "googleDriveRoots" | "serviceOnDisk" | "syncsToICloud"
+    > & {
       /** Whether iCloud syncs the Mac's Desktop and Documents folders. */
       syncsToICloud: Record<"Desktop" | "Documents", boolean>;
     };
@@ -124,6 +128,8 @@ export function cloudServiceFrom(state: {
       googleDriveRoots: googleDriveRootsHere([file, at], cloud.home).map(
         resolved,
       ),
+      serviceOnDisk: (folder) =>
+        serviceOnDisk([file, folder], { home: cloud.home }),
       syncsToICloud: (folder) => cloud.syncsToICloud[folder],
     });
   };

@@ -1383,6 +1383,12 @@ export namespace SessionMessageDataPart {
          * whose numbers are worked out from the order of the records.
          */
         number: z.number().int().positive().optional(),
+        /**
+         * On an `original` record, another turn of the chat's was at work and
+         * had changed the file, so what this has may be that turn's work
+         * partway and not an edit of the person's.
+         */
+        otherTurnAtWork: z.literal(true).optional(),
         /** The line of the reply's files fence that named it. */
         path: z.string(),
         size: z.number(),

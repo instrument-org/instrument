@@ -42,6 +42,8 @@ const pending = new Map<
   StoreId.Session,
   {
     bytes: number;
+    /** The chat it is a turn of, once a write of it was seen. */
+    chatId?: ChatId;
     files: Entry[];
     /** Files outside the work folder a write of the turn made. */
     made: AbsolutePath[];
@@ -81,7 +83,9 @@ export function setOriginalForwarder(
  * marked seen and kept nothing for, so the turn's own later writes to it
  * never pass for the person's; so is one in the chat's own work folder. A
  * file held as the turn began is kept as it was then, since a program the
- * turn ran may have written over it before the first write seen here.
+ * turn ran may have written over it before the first write seen here. One
+ * another turn of the chat's, still at work, has changed says so
+ * (`otherTurnAtWork`), since nothing is recorded of that turn until it ends.
  * Past `MOST_ORIGINALS` files or `MOST_ORIGINAL_BYTES` a turn keeps no more.
  * Keeps nothing outside a turn (`beginTurnFileVersions`). A file the write
  * makes outside the work folder is recorded as the chat's (`made`), so a
@@ -105,6 +109,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
     return { more: more() };
   }
   turn.seen.add(hostPath);
+  turn.chatId = chatId;
   if (isInside(workDir(chatId), hostPath)) {
     return { more: more() };
   }
@@ -119,6 +124,10 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
   ) {
     return { more: more() };
   }
+  const isChangedByAnother = [...pending.values()].some(
+    (each) =>
+      each !== turn && each.chatId === chatId && each.seen.has(hostPath),
+  );
   let note: string | undefined;
   try {
     const folder = path.join(workDir(chatId), VERSIONS_FOLDER);
@@ -140,6 +149,7 @@ export async function keepOriginal(original: Original): Promise<KeptAnswer> {
         hash: version.hash,
         hostPath: AbsolutePathSchema.parse(hostPath),
         number: version.number,
+        ...(isChangedByAnother && { otherTurnAtWork: true }),
         path: path.basename(hostPath),
         size: version.size,
       });

@@ -221,6 +221,79 @@ describe("undoReplyFiles", () => {
     expect(await fs.readFile(page, "utf8")).toBe("final");
   });
 
+  it("goes back to what the person saved between two replies of a round", async () => {
+    const file = path.join(dir, "report.md");
+    turn("s-chat", "m1", [[[await kept(file, "before", "ask-1")]]], "ask-1");
+    turn(
+      "s-chat",
+      "m2",
+      [
+        [[await kept(file, "before")], "original"],
+        [[await kept(file, "first", "ask-2")]],
+      ],
+      "ask-2",
+    );
+    // The task ends, and the chat's follow-up reply changes the file again.
+    const edited = await kept(file, "first, and the person's line");
+    const last = await kept(file, "second", "ask-2");
+    turn("s-chat", "m3", [[[edited], "original"], [[last]]], "ask-2");
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m3" as never });
+    expect(await fs.readFile(file, "utf8")).toBe(
+      "first, and the person's line",
+    );
+  });
+
+  it("takes back a whole round past a change a turn of it handed over to nobody", async () => {
+    const file = path.join(dir, "report.md");
+    turn("s-chat", "m1", [[[await kept(file, "before", "ask-1")]]], "ask-1");
+    const start = await kept(file, "before");
+    turn("s-task", "t2", [[[start], "original"]], "ask-2");
+    const partway = await kept(file, "partway");
+    const last = await kept(file, "after", "ask-2");
+    turn("s-chat", "m2", [[[partway], "original"], [[last]]], "ask-2");
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m2" as never });
+    expect(await fs.readFile(file, "utf8")).toBe("before");
+  });
+
+  it("takes back a whole round past what a task still at work had written", async () => {
+    const chatId = "c" as never;
+    const file = path.join(dir, "report.md");
+    /** What a turn of the session's keeps before its first write to the file. */
+    const keepsOriginal = async (sessionId: string) => {
+      beginTurnFileVersions(sessionId as never, keptReader(chatId));
+      await keepOriginal({
+        bytes: await fs.readFile(file),
+        chatId,
+        hostPath: file,
+        isNew: false,
+        sessionId: sessionId as never,
+      });
+    };
+    turn("s-chat", "m1", [[[await kept(file, "before", "ask-1")]]], "ask-1");
+    turn(
+      "s-chat",
+      "m2",
+      [
+        [[await kept(file, "before")], "original"],
+        [[await kept(file, "first", "ask-2")]],
+      ],
+      "ask-2",
+    );
+    await keepsOriginal("s-task");
+    await fs.writeFile(file, "partway");
+    await keepsOriginal("s-chat");
+    const { files } = takeOriginals("s-chat" as never);
+    turn(
+      "s-chat",
+      "m3",
+      [[files as never, "original"], [[await kept(file, "second", "ask-2")]]],
+      "ask-2",
+    );
+    await undoReplyFiles({ chatId, messageId: "m3" as never });
+    takeOriginals("s-task" as never);
+    expect(await fs.readFile(file, "utf8")).toBe("before");
+  });
+
   it("undoes a task's reply from the task's own records", async () => {
     const file = path.join(dir, "report.md");
     turn("s-chat", "m1", [[[await kept(file, "first")]]]);

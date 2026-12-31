@@ -1,4 +1,4 @@
-import { ListAnswersContext } from "@/client/components/list-answers";
+import { listKey, ListAnswersContext } from "@/client/components/list-answers";
 import { MarkdownChatContext } from "@/client/components/markdown-chat-context";
 import { ReplyPartContext } from "@/client/components/reply-part-context";
 import {
@@ -67,11 +67,9 @@ export function DecideBlock({
     item: plainTextOf(line),
   }));
   const partId = part?.metadata.id;
-  const of = { partId: partId ?? "", title: list.title ?? list.button };
+  const title = list.title ?? list.button;
   const answer =
-    partId === undefined
-      ? undefined
-      : answers?.answerTo({ partId, title: of.title });
+    partId === undefined ? undefined : answers?.answerTo({ partId, title });
   if (
     answers &&
     answer === undefined &&
@@ -86,7 +84,7 @@ export function DecideBlock({
         list={list}
         partId={partId}
         send={answers.send}
-        title={of.title}
+        title={title}
         written={written}
       />
     );
@@ -105,6 +103,7 @@ export function DecideBlock({
         (line) => answer?.lines.find(({ item }) => item === line.item) ?? line,
       )}
       list={list}
+      listed={partId === undefined ? undefined : listKey({ partId, title })}
     />
   );
 }
@@ -233,6 +232,7 @@ function OpenList({
       }
       button={
         <Button
+          data-list-send=""
           disabled={isSent}
           onClick={press}
           size="compact"
@@ -243,6 +243,7 @@ function OpenList({
       }
       lines={lines}
       list={list}
+      listed={listKey({ partId, title })}
       onTick={isSent ? undefined : tick}
       notes={
         isSent
@@ -274,6 +275,7 @@ function ListBox({
   foot,
   lines,
   list,
+  listed,
   notes,
   onTick,
 }: {
@@ -282,6 +284,8 @@ function ListBox({
   foot?: React.ReactNode;
   lines: readonly AnswerLine[];
   list: DecideList;
+  /** What the chip of its answer finds it by (`listKey`). */
+  listed: string | undefined;
   notes?: NoteWriting | undefined;
   onTick?: ((item: string, checked: boolean) => void) | undefined;
 }) {
@@ -292,6 +296,7 @@ function ListBox({
   return (
     <ChatBox
       className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
+      data-decide-list={listed}
       data-slot="decide-list"
       onClickCapture={(event) => {
         if (isWriting && !isInField(event.target)) {

@@ -67,8 +67,11 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
+import { ListAnswerChip } from "../list-answer-chip";
 import { cardPressIn, MessagePressChip } from "../message-press-chip";
 import {
+  CopyMessageButton,
+  EditMessageButton,
   MessageBubble,
   UserMessage,
   WaitingMessageButtons,
@@ -628,7 +631,15 @@ function OpenerView({
           onUndoSend(message.id);
         }
       : undefined;
+  const editThis = canEdit
+    ? () => {
+        editing.onEdit(message.id);
+      }
+    : undefined;
   const cardPress = cardPressIn(message);
+  const listAnswer = message.parts.find(
+    (part) => part.type === "data-listAnswer",
+  )?.data;
   if (cardPress) {
     return (
       <div className="flex flex-col gap-1">
@@ -667,25 +678,30 @@ function OpenerView({
         </div>
       )}
       {fromChat && <FromChatBubble fromChat={fromChat} isQueued={isQueued} />}
-      {text && (
-        <UserMessage
-          isOverMessage={isOverMessage}
-          isQueued={isQueued}
-          listAnswer={
-            message.parts.find((part) => part.type === "data-listAnswer")?.data
-          }
-          onEdit={
-            canEdit
-              ? () => {
-                  editing.onEdit(message.id);
-                }
-              : undefined
-          }
-          onSendNow={sendNow}
-          onUndoSend={undoSend}
-          part={text}
-        />
-      )}
+      {text &&
+        (listAnswer ? (
+          <ListAnswerChip
+            answer={listAnswer}
+            buttons={
+              <>
+                {editThis && <EditMessageButton onEdit={editThis} />}
+                <WaitingMessageButtons onSendNow={sendNow} />
+                {!isQueued && <CopyMessageButton text={text.text} />}
+              </>
+            }
+            isQueued={isQueued}
+            text={text.text}
+          />
+        ) : (
+          <UserMessage
+            isOverMessage={isOverMessage}
+            isQueued={isQueued}
+            onEdit={editThis}
+            onSendNow={sendNow}
+            onUndoSend={undoSend}
+            part={text}
+          />
+        ))}
       {versions && (
         <MessageVersions
           at={versions.at}

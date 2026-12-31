@@ -7,22 +7,18 @@ import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { cn } from "@/client/lib/utils";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
-import {
-  type SessionMessageDataPart,
-  type SessionMessagePart,
-} from "@instrument-org/workspace/client";
+import { type SessionMessagePart } from "@instrument-org/workspace/client";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { debounce } from "radashi";
-import { memo, type ReactNode, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { CopyButton } from "./copy-button";
 import { splitQuotes } from "@/shared/message-quotes";
 
-import { decideAnswerSummary } from "./reply-blocks/decide-answer-text";
 import { SkillMentionText } from "./skill-mention-text";
 import { useKeptOpen } from "./transcript/kept-open";
 import { useReleaseAutoScroll } from "./transcript-scroll-context";
@@ -105,10 +101,49 @@ export function WaitingMessageButtons({
   );
 }
 
+export function CopyMessageButton({ text }: { text: string }) {
+  return (
+    <CopyButton
+      className={SHARED.messageFooterButton}
+      data-copy-message=""
+      iconSize={MESSAGE_FOOTER_ICON_SIZE}
+      label="Copy message"
+      onCopy={() =>
+        // What is on screen. Neither form round trips back into the composer
+        // as a token, so the serialized one is only noise to whoever pastes it.
+        // A paste goes as its words, which is what the token stands for.
+        navigator.clipboard.writeText(
+          stripDictatedMarks(
+            renderSkillMentionsAsText(renderPastedAsText(text)),
+          ),
+        )
+      }
+      tooltip="Copy message"
+    />
+  );
+}
+
+export function EditMessageButton({ onEdit }: { onEdit: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          aria-label="Edit message"
+          className={SHARED.messageFooterButton}
+          onClick={onEdit}
+          type="button"
+        >
+          <PencilSimpleIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Edit message</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export const UserMessage = memo(function UserMessage({
   isOverMessage = false,
   isQueued = false,
-  listAnswer,
   onEdit,
   onSendNow,
   onUndoSend,
@@ -118,8 +153,6 @@ export const UserMessage = memo(function UserMessage({
   isOverMessage?: boolean;
   /** The agent has yet to read it. */
   isQueued?: boolean;
-  /** The list it answers, which shows every line itself, so only the button's words and a count are drawn. */
-  listAnswer?: SessionMessageDataPart.ListAnswerDataPart | undefined;
   /** Opens the message for editing; none where it can't be edited. */
   onEdit?: () => void;
   /** Stops the step the message waits on and sends it; only while it is queued. */
@@ -136,9 +169,6 @@ export const UserMessage = memo(function UserMessage({
         onEdit={onEdit}
         onSendNow={onSendNow}
         onUndoSend={onUndoSend}
-        shown={
-          listAnswer && <ListAnswerWords answer={listAnswer} text={part.text} />
-        }
         text={part.text}
         tone="you"
       />
@@ -152,25 +182,6 @@ export const UserMessage = memo(function UserMessage({
   );
 });
 
-/** The answer to a list, in the button's words over how much was selected. */
-function ListAnswerWords({
-  answer,
-  text,
-}: {
-  answer: SessionMessageDataPart.ListAnswerDataPart;
-  text: string;
-}) {
-  const { act, facts } = decideAnswerSummary(text, answer);
-  return (
-    <>
-      {act}
-      {facts && (
-        <div className="text-[13px] leading-5 text-foreground/70">{facts}</div>
-      )}
-    </>
-  );
-}
-
 /**
  * Words sent into a session, on the sender's side: yours in the brand's tint,
  * the chat's to a task in gray. Links, paths and skills read as they do in the
@@ -182,7 +193,6 @@ export function MessageBubble({
   onEdit,
   onSendNow,
   onUndoSend,
-  shown,
   text: messageText,
   tone,
 }: {
@@ -193,8 +203,6 @@ export function MessageBubble({
   onEdit?: () => void;
   onSendNow?: () => void;
   onUndoSend?: () => void;
-  /** Drawn in place of the words, which are still what Copy takes. */
-  shown?: ReactNode;
   text: string;
   tone: keyof typeof TONES;
 }) {
@@ -203,17 +211,6 @@ export function MessageBubble({
   const [isOverflowing, setIsOverflowing] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const parts = splitQuotes(messageText);
-
-  const handleCopy = async () => {
-    // Copy what is on screen. Neither form round trips back into the composer
-    // as a token, so the serialized one is only noise to whoever pastes it.
-    // A paste goes as its words, which is what the token stands for.
-    await navigator.clipboard.writeText(
-      stripDictatedMarks(
-        renderSkillMentionsAsText(renderPastedAsText(messageText)),
-      ),
-    );
-  };
 
   useEffect(() => {
     const element = contentRef.current;
@@ -258,35 +255,12 @@ export function MessageBubble({
           className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100"
           data-message-actions=""
         >
-          {onEdit && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label="Edit message"
-                  className={SHARED.messageFooterButton}
-                  onClick={onEdit}
-                  type="button"
-                >
-                  <PencilSimpleIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Edit message</TooltipContent>
-            </Tooltip>
-          )}
+          {onEdit && <EditMessageButton onEdit={onEdit} />}
           <WaitingMessageButtons
             onSendNow={onSendNow}
             onUndoSend={onUndoSend}
           />
-          {!isQueued && (
-            <CopyButton
-              className={SHARED.messageFooterButton}
-              data-copy-message=""
-              iconSize={MESSAGE_FOOTER_ICON_SIZE}
-              label="Copy message"
-              onCopy={handleCopy}
-              tooltip="Copy message"
-            />
-          )}
+          {!isQueued && <CopyMessageButton text={messageText} />}
         </div>
         <div
           data-sent-bubble=""
@@ -333,27 +307,26 @@ export function MessageBubble({
               >
                 {/* Code at the size the reply box draws it, whose words are smaller. */}
                 <div className="text-[15px] leading-5.5 break-words whitespace-pre-wrap [&_.message-code]:text-[12.6px]!">
-                  {shown ??
-                    parts.map((part, index) =>
-                      "quote" in part ? (
-                        <div
-                          className={cn(
-                            "-mx-2 flex gap-2.5 rounded-[10px] bg-black/6 p-2.5 text-[13px] leading-[22px] text-foreground/75 dark:bg-black/20",
-                            index > 0 && "mt-2",
-                            index === parts.length - 1 ? "mb-0.5" : "mb-2",
-                          )}
-                          data-quote=""
-                          key={index}
-                        >
-                          <span className="w-[3px] shrink-0 rounded-full bg-foreground/25" />
-                          <span className="min-w-0">{part.quote}</span>
-                        </div>
-                      ) : (
-                        part.words !== "" && (
-                          <SkillMentionText key={index} text={part.words} />
-                        )
-                      ),
-                    )}
+                  {parts.map((part, index) =>
+                    "quote" in part ? (
+                      <div
+                        className={cn(
+                          "-mx-2 flex gap-2.5 rounded-[10px] bg-black/6 p-2.5 text-[13px] leading-[22px] text-foreground/75 dark:bg-black/20",
+                          index > 0 && "mt-2",
+                          index === parts.length - 1 ? "mb-0.5" : "mb-2",
+                        )}
+                        data-quote=""
+                        key={index}
+                      >
+                        <span className="w-[3px] shrink-0 rounded-full bg-foreground/25" />
+                        <span className="min-w-0">{part.quote}</span>
+                      </div>
+                    ) : (
+                      part.words !== "" && (
+                        <SkillMentionText key={index} text={part.words} />
+                      )
+                    ),
+                  )}
                 </div>
               </div>
 

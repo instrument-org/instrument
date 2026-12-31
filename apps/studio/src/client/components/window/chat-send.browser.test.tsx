@@ -15,7 +15,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { createStore, getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { z } from "zod";
 
 import { featuresAtom } from "@/client/atoms/features";
@@ -505,6 +505,37 @@ it("draws a message card's button, once pressed, as a chip naming its message", 
       document.querySelector("[data-group-up] [data-press]")?.textContent,
     ).toBe("Compose draft Harbor Office Berth 9 ");
   });
+  stored();
+  await settled();
+});
+
+it("draws the answer to a list as a chip that goes to the list", async () => {
+  await openChat(
+    "```decide\ntitle: Old berths\nbutton: Release these\n- [x] **Berth 4**: empty since May\n- [ ] **Berth 9**: in use\n```",
+  );
+  await settled();
+  let stored = () => {};
+  create.mockReturnValue(
+    new Promise((resolve) => {
+      stored = () => {
+        resolve(undefined);
+      };
+    }),
+  );
+  await page.getByRole("button", { name: "Release these" }).click();
+  const chip = page.getByRole("button", { name: /^Release these Old berths/ });
+  await expect
+    .element(chip)
+    .toHaveTextContent("Release these Old berths 1 of 2 selected");
+  // Animations end at once here, so the ring is seen as it starts.
+  const ringed: (string | undefined)[] = [];
+  document.addEventListener("animationstart", ({ target }) => {
+    if (target instanceof HTMLElement && "boxFlash" in target.dataset) {
+      ringed.push(target.dataset.slot);
+    }
+  });
+  await chip.click();
+  await expect.poll(() => ringed).toEqual(["decide-list"]);
   stored();
   await settled();
 });

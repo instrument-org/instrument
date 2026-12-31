@@ -24,3 +24,14 @@ export const ListAnswersContext = createContext<
 /** One list's key among a chat's, by its reply's part and its title. */
 export const listKey = ({ partId, title }: ListAnswer["list"]) =>
   `${partId}\n${title}`;
+
+/** Where a list is drawn under `root`. */
+export function listDrawnIn(
+  root: Element | null | undefined,
+  list: ListAnswer["list"],
+): HTMLElement | undefined {
+  const key = listKey(list);
+  return [
+    ...(root?.querySelectorAll<HTMLElement>("[data-decide-list]") ?? []),
+  ].find((each) => each.dataset.decideList === key);
+}

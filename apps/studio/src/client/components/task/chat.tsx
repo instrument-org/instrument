@@ -242,7 +242,7 @@ import { type ChatBadge, chatBadgeOf } from "@/shared/chat-need";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
 import { useChatTasks } from "../window/child-tasks-query";
-import { ListAnswersContext, listKey } from "../list-answers";
+import { listDrawnIn, ListAnswersContext, listKey } from "../list-answers";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -1767,7 +1767,16 @@ export function ChatConversation({
             answer: SessionMessageDataPart.ListAnswerDataPart;
             onFailed: () => void;
             prompt: string;
-          }) => sendNextStep(prompt, { listAnswer: answer, onFailed }),
+          }) =>
+            sendNextStep(prompt, {
+              from: spotInView(
+                listDrawnIn(contentRef.current, answer.list)?.querySelector(
+                  "[data-list-send]",
+                ) ?? undefined,
+              ),
+              listAnswer: answer,
+              onFailed,
+            }),
         }
       : undefined;
 
@@ -2659,6 +2668,7 @@ export function ChatConversation({
               <ReplyJump
                 contentRef={contentRef}
                 loadOlderThrough={messagesQuery.loadOlderThrough}
+                loadOlderToPart={messagesQuery.loadOlderToPart}
               />
 
               <ChatFind

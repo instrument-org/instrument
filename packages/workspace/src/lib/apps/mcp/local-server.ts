@@ -29,6 +29,8 @@ export interface LocalServerLaunch {
   args: string[];
   command: string;
   env: Record<string, string>;
+  /** How long it has to answer once started, for one that may download first. */
+  startTimeoutMs?: number;
 }
 
 // Installed servers live on this computer's side of the workspace rather than
@@ -113,6 +115,8 @@ export async function prepareLocalServer({
       args: ["tool", "run", manifest.package, ...(manifest.args ?? [])],
       command: workspacePlaces().uvBinPath,
       env: uvEnv(),
+      // uv downloads the package on the first run, before the server starts.
+      startTimeoutMs: INSTALL_TIMEOUT_MS,
     });
   }
 

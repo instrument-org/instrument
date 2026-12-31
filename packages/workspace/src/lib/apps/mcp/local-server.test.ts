@@ -1,4 +1,5 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import { DEFAULT_REQUEST_TIMEOUT_MSEC } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { execa } from "execa";
 import fs from "node:fs";
 import os from "node:os";
@@ -179,10 +180,12 @@ describe("prepareLocalServer", () => {
       slug: "git",
     });
 
-    const { env } = prepared._unsafeUnwrap();
+    const { env, startTimeoutMs } = prepared._unsafeUnwrap();
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     expect(Date.parse(env.UV_EXCLUDE_NEWER ?? "")).toBeLessThanOrEqual(weekAgo);
     expect(env.PIP_CONFIG_FILE).toBe(os.devNull);
+    // Its first run downloads it, so it has longer than the SDK gives a request.
+    expect(startTimeoutMs).toBeGreaterThan(DEFAULT_REQUEST_TIMEOUT_MSEC);
   });
 
   // A program inside another app runs outside every sandbox, so only one

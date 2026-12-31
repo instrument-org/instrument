@@ -589,6 +589,22 @@ describe("withLocalMcpClient", () => {
     ]);
   });
 
+  it("waits for a server to start for as long as its launch says", async () => {
+    const result = await withLocalMcpClient({
+      launch: {
+        args: ["-e", "setInterval(() => {}, 1000)"],
+        command: process.execPath,
+        env: {},
+        startTimeoutMs: 50,
+      },
+      run: (client) => listMcpTools(client),
+    });
+
+    const { message, reason } = result._unsafeUnwrapErr();
+    expect(reason).toBe("connect");
+    expect(message).toContain("timed out");
+  });
+
   it("ends the failure's first line with the last of a long stderr, and has all of it below", async () => {
     const result = await withLocalMcpClient({
       launch: {

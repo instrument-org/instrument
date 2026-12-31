@@ -429,7 +429,12 @@ export async function withLocalMcpClient<T>({
   transport.stderr?.on("data", (chunk: Buffer) => {
     stderr = `${stderr}${chunk.toString("utf8")}`.slice(-800);
   });
-  return runWithTransport(transport, run, () => stderr.trim());
+  return runWithTransport(
+    transport,
+    run,
+    () => stderr.trim(),
+    launch.startTimeoutMs,
+  );
 }
 
 /**
@@ -579,11 +584,13 @@ async function runWithTransport<T>(
   transport: Transport,
   run: (client: Client) => Promise<T>,
   detail: () => string,
+  /** How long the server has to answer the first request, where the SDK's own minute is not it. */
+  startTimeoutMs?: number,
 ): Promise<Result<T, McpConnectionError>> {
   const client = new Client({ name: APP_NAME, version: "1.0.0" });
 
   try {
-    await client.connect(transport);
+    await client.connect(transport, { timeout: startTimeoutMs });
   } catch (error) {
     await transport.close().catch(noop);
     return err(connectionError(error, "connect", detail()));

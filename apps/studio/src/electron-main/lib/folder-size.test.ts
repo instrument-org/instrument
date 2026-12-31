@@ -30,7 +30,7 @@ describe("folderSize", () => {
   it("does not follow a link out of the folder", async () => {
     const outside = await fs.mkdtemp(path.join(os.tmpdir(), "folder-size-"));
     await fs.writeFile(path.join(outside, "big.txt"), "x".repeat(1000));
-    await fs.symlink(outside, path.join(root, "link"));
+    await fs.symlink(outside, path.join(root, "link"), "junction");
     const linkSize = (await fs.lstat(path.join(root, "link"))).size;
     expect(await folderSize(root, { skips: new Set() })).toEqual({
       bytes: 10 + linkSize,
@@ -41,7 +41,7 @@ describe("folderSize", () => {
 
   it("measures a link to a folder as that folder", async () => {
     const link = `${root}-link`;
-    await fs.symlink(root, link);
+    await fs.symlink(root, link, "junction");
     expect(await folderSize(link, { skips: new Set() })).toEqual({
       bytes: 10,
       complete: true,
@@ -51,7 +51,7 @@ describe("folderSize", () => {
 
   it("recognizes a skipped folder when the walk came through a link", async () => {
     const link = `${root}-link`;
-    await fs.symlink(root, link);
+    await fs.symlink(root, link, "junction");
     const inner = path.join(await fs.realpath(root), "inner");
     expect(await folderSize(link, { skips: new Set([inner]) })).toEqual({
       bytes: 5,
@@ -110,7 +110,8 @@ describe("folderSize", () => {
   });
 });
 
-describe("folderSizeSkips", () => {
+// Folders macOS alone guards, told by its own paths.
+describe.skipIf(process.platform === "win32")("folderSizeSkips", () => {
   it("names what macOS guards, and nothing elsewhere", () => {
     const skips = folderSizeSkips({
       home: "/Users/mac-user",

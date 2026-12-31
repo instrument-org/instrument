@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LINKS_FILES } from "@/tests/file-links";
+
 import { fileJournal, type UndoOps, undoEntry } from "../file-journal";
 import { executePlacing, fileSystemOps, type PlacingOps } from "./execute";
 import { gatherPlaceRequest } from "./gather";
@@ -35,6 +37,10 @@ afterEach(async () => {
 });
 
 const at = (...parts: string[]) => path.join(root, ...parts);
+
+/** A path under the test's folder from that folder, with slashes on every system. */
+const under = (where: string) =>
+  path.relative(root, where).split(path.sep).join("/");
 
 /** A Trash in the test's own folder, which says where each thing landed. */
 async function testTrash(where: string) {
@@ -89,7 +95,7 @@ async function tree(options: { trash?: boolean } = {}) {
   const visit = async (here: string) => {
     for (const name of (await fs.readdir(here)).toSorted()) {
       const where = path.join(here, name);
-      const relative = path.relative(root, where);
+      const relative = under(where);
       if (!options.trash && relative === "trash") continue;
       const stats = await fs.lstat(where);
       if (stats.isSymbolicLink()) {
@@ -169,15 +175,14 @@ async function planFor({
     sources: request.sources.map((source) => ({
       ...source,
       onDestinationDisk:
-        source.onDestinationDisk &&
-        !offDisk.includes(path.relative(root, source.path)),
+        source.onDestinationDisk && !offDisk.includes(under(source.path)),
     })),
   });
   if ("refusal" in plan) throw new Error(plan.refusal);
   return plan.steps;
 }
 
-/** A copy of three things, one kept beside a taken name, one a folder with a link in it. */
+/** A copy of three things, one kept beside a taken name, one a folder. */
 async function copyScenario() {
   await write({
     "dest/b.txt": "old b",
@@ -185,7 +190,6 @@ async function copyScenario() {
     "src/b.txt": "new b",
     "src/pics/x.jpg": "x",
   });
-  await fs.symlink("x.jpg", at("src/pics/latest"));
   return {
     op: "copy" as const,
     steps: await planFor({
@@ -280,8 +284,8 @@ describe("carrying out a plan", () => {
     expect(outcome.journal).toBeNull();
     expect(
       outcome.trashed.map((each) => [
-        path.relative(root, each.from),
-        each.inTrash && path.relative(root, each.inTrash),
+        under(each.from),
+        each.inTrash && under(each.inTrash),
       ]),
     ).toEqual([
       ["dest/a.txt", "trash/1-a.txt"],
@@ -514,19 +518,21 @@ describe("carrying out a plan", () => {
     expect(outcome.journal).toBeNull();
   });
 
-  it("copies a link as a link, and replaces a link without touching what it points at", async () => {
-    await write({ "dest/target.txt": "target", "src/real.txt": "real" });
-    await fs.symlink("real.txt", at("src/latest"));
-    await fs.symlink("target.txt", at("dest/latest"));
-    const steps = await planFor({
-      answers: { "src/latest": "replace" },
-      op: "copy",
-      sources: ["src/latest"],
-    });
+  it.skipIf(!LINKS_FILES)(
+    "copies a link as a link, and replaces a link without touching what it points at",
+    async () => {
+      await write({ "dest/target.txt": "target", "src/real.txt": "real" });
+      await fs.symlink("real.txt", at("src/latest"));
+      await fs.symlink("target.txt", at("dest/latest"));
+      const steps = await planFor({
+        answers: { "src/latest": "replace" },
+        op: "copy",
+        sources: ["src/latest"],
+      });
 
-    await executePlacing("copy", steps, ops());
+      await executePlacing("copy", steps, ops());
 
-    expect(await tree({ trash: true })).toMatchInlineSnapshot(`
+      expect(await tree({ trash: true })).toMatchInlineSnapshot(`
       {
         "dest/": "",
         "dest/latest": "-> real.txt",
@@ -538,25 +544,52 @@ describe("carrying out a plan", () => {
         "trash/1-latest": "-> target.txt",
       }
     `);
-  });
-
-  // A file placed by a hard link whose old name cannot be let go of (its
-  // folder is read only) is taken back out of the destination, so it is
-  // never in two places and the plan sees it not placed.
-  it.skipIf(process.getuid?.() === 0)(
-    "takes its link back when the old name cannot be let go of",
-    async () => {
-      await write({ "src/a.txt": "a" });
-      await fs.chmod(at("src"), 0o555);
-      try {
-        await expect(
-          ops().place(at("src/a.txt"), at("dest/a.txt")),
-        ).rejects.toMatchObject({ code: "EACCES" });
-        expect(await fs.readdir(at("dest"))).toEqual([]);
-        expect(await fs.readFile(at("src/a.txt"), "utf8")).toBe("a");
-      } finally {
-        await fs.chmod(at("src"), 0o755);
-      }
     },
   );
+
+  it.skipIf(!LINKS_FILES)(
+    "copies a folder with a link in it, which one undo takes away",
+    async () => {
+      await write({ "src/pics/x.jpg": "x" });
+      await fs.symlink("x.jpg", at("src/pics/latest"));
+      const steps = await planFor({
+        answers: {},
+        op: "copy",
+        sources: ["src/pics"],
+      });
+      const before = await tree();
+
+      const { journal } = await executePlacing("copy", steps, ops());
+
+      expect(await fs.readlink(at("dest/pics/latest"))).toBe("x.jpg");
+      await undo(journal);
+      expect(await tree()).toEqual(before);
+    },
+  );
+
+  // A file placed by a hard link whose old name cannot be let go of (its
+  // folder is read only, or on Windows another program has it open) is taken
+  // back out of the destination, so it is never in two places and the plan
+  // sees it not placed.
+  it("takes its link back when the old name cannot be let go of", async () => {
+    await write({ "src/a.txt": "a" });
+    const unlink = vi
+      .spyOn(fs, "unlink")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("in use"), { code: "EACCES" }),
+      );
+    try {
+      await expect(
+        ops().place(at("src/a.txt"), at("dest/a.txt")),
+      ).rejects.toMatchObject({ code: "EACCES" });
+      expect(unlink.mock.calls).toEqual([
+        [at("src/a.txt")],
+        [at("dest/a.txt")],
+      ]);
+    } finally {
+      unlink.mockRestore();
+    }
+    expect(await fs.readdir(at("dest"))).toEqual([]);
+    expect(await fs.readFile(at("src/a.txt"), "utf8")).toBe("a");
+  });
 });

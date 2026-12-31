@@ -183,7 +183,11 @@ describe("pruneGitTooling", () => {
   it("returns every removed path relative to the git root", () => {
     const { unpackedDir } = makeUnpackedFixture();
 
-    expect(pruneGitTooling({ unpackedDir }).sort()).toMatchInlineSnapshot(`
+    expect(
+      pruneGitTooling({ unpackedDir })
+        .map((removed) => removed.split(path.sep).join("/"))
+        .sort(),
+    ).toMatchInlineSnapshot(`
       [
         "bin/scalar",
         "libexec/git-core/git-credential-manager",
@@ -243,7 +247,8 @@ describe("pruneGitTooling", () => {
   });
 });
 
-describe("relinkGitBuiltins", () => {
+// macOS' and Linux's git, packaged there: Windows' has no links.
+describe.skipIf(process.platform === "win32")("relinkGitBuiltins", () => {
   it("turns copies of git and git-remote-http back into symlinks", () => {
     const unpackedDir = mkdtempSync(path.join(tmpdir(), "relink-git-"));
     const gitCore = path.join(
@@ -332,12 +337,12 @@ describe("relinkGitBuiltins", () => {
     expect(relinkGitBuiltins({ unpackedDir })).not.toContain("bin/git");
     expect(lstatSync(path.join(bin, "git")).isFile()).toBe(true);
   });
+});
 
-  it("does nothing without a git-core folder, as on Windows", () => {
-    const unpackedDir = mkdtempSync(path.join(tmpdir(), "relink-git-"));
+it("relinks nothing without a git-core folder, as on Windows", () => {
+  const unpackedDir = mkdtempSync(path.join(tmpdir(), "relink-git-"));
 
-    expect(relinkGitBuiltins({ unpackedDir })).toStrictEqual([]);
-  });
+  expect(relinkGitBuiltins({ unpackedDir })).toStrictEqual([]);
 });
 
 describe("verifyGitSurvived", () => {

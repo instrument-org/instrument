@@ -103,6 +103,7 @@ describe("indexPnpmStore", () => {
     symlinkSync(
       path.join(store, "@scope+b@2.0.0/node_modules/@scope/b"),
       path.join(store, "a@1.0.0_peer@3.0.0/node_modules/b-link"),
+      "junction",
     );
 
     const index = indexPnpmStore(store);

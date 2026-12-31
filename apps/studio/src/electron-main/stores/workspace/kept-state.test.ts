@@ -29,7 +29,9 @@ import {
 let dir: string;
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "kept-state-"));
+  dir = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "kept-state-")),
+  );
 });
 
 afterEach(() => {

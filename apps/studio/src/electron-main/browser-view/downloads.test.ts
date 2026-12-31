@@ -1447,7 +1447,7 @@ describe("a download right after an agent's command, in the folder the workspace
     const elsewhere = path.join(home.dir, "elsewhere");
     fs.mkdirSync(elsewhere);
     fs.rmSync(folder, { force: true, recursive: true });
-    fs.symlinkSync(elsewhere, folder);
+    fs.symlinkSync(elsewhere, folder, "junction");
 
     const item = makeFakeItem();
     trigger(item, agentTab);

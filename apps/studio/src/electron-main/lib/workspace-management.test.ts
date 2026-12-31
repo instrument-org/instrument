@@ -234,7 +234,7 @@ describe("listWorkspaces", () => {
       userDataDir,
     });
     const link = path.join(userDataDir, "link-to-kept");
-    fs.symlinkSync(kept, link);
+    fs.symlinkSync(kept, link, "junction");
     updateRegistry(userDataDir, (registry) => ({
       ...registry,
       workspaces: [

@@ -156,8 +156,11 @@ it("moves on to the run after as each passes, and back with the clock", () => {
 });
 
 describe("shortRunTime", () => {
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  // By name, since on Windows a process keeps the last zone `TZ` named once
+  // the variable is gone.
   afterEach(() => {
-    vi.unstubAllEnvs();
+    vi.stubEnv("TZ", timeZone);
   });
 
   it("says Tomorrow the day London's clocks go forward", () => {

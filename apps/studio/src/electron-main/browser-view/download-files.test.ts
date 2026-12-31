@@ -20,32 +20,40 @@ afterEach(async () => {
   await fs.rm(folder, { force: true, recursive: true });
 });
 
-const downloadAt = (...names: string[]): DownloadFile => ({
+const downloadAt = (name: string): DownloadFile => ({
   id: crypto.randomUUID(),
-  path: path.join(folder, ...names),
+  path: path.join(folder, name),
 });
 
-/** Stats under `dead` that wait until `answer`, as on a share whose server is gone. */
-function deadDisk(dead: string) {
+/** Where a share is mounted, which each system tells for a disk of its own by the path. */
+const SHARE =
+  process.platform === "win32" ? String.raw`\\server\share` : "/Volumes/share";
+
+/** `SHARE`, with what is in `folder` on it, whose stats wait until `answer`, as where its server is gone. */
+function deadShare() {
   const stat = fs.stat.bind(fs);
   const waiting: (() => void)[] = [];
+  let answers = false;
   const spy = vi.spyOn(fs, "stat").mockImplementation((async (file: string) => {
-    if (file.startsWith(dead)) {
+    if (!file.startsWith(SHARE)) {
+      return stat(file);
+    }
+    if (!answers) {
       await new Promise<void>((resolve) => {
         waiting.push(resolve);
       });
     }
-    return stat(file);
+    return stat(path.join(folder, path.relative(SHARE, file)));
   }) as typeof fs.stat);
   return {
     answer: () => {
-      spy.mockImplementation(stat as typeof fs.stat);
+      answers = true;
       waiting.splice(0).forEach((resolve) => {
         resolve();
       });
     },
     asked: () =>
-      spy.mock.calls.filter(([file]) => String(file).startsWith(dead)).length,
+      spy.mock.calls.filter(([file]) => String(file).startsWith(SHARE)).length,
   };
 }
 
@@ -63,12 +71,12 @@ it("says a file is gone once looked for, and hears of it", async () => {
 });
 
 it("keeps what it last knew of a file on a disk that stops answering, waiting on the disk once and asking it once", async () => {
-  const dead = path.join(folder, "share");
-  await fs.mkdir(dead);
-  const onShare = [downloadAt("share", "a.pdf"), downloadAt("share", "b.pdf")];
-  const [first] = onShare;
-  await fs.writeFile(first!.path, "");
-  const disk = deadDisk(dead);
+  const onShare = ["a.pdf", "b.pdf"].map((name) => ({
+    id: crypto.randomUUID(),
+    path: path.join(SHARE, name),
+  }));
+  await fs.writeFile(path.join(folder, "a.pdf"), "");
+  const disk = deadShare();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const onChange = vi.fn();
 

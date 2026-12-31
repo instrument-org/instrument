@@ -413,6 +413,7 @@ describe("a symlink beside the page", () => {
     await fs.symlink(
       path.join(root, "elsewhere"),
       path.join(root, "site/leak"),
+      "junction",
     );
   });
 
@@ -440,7 +441,8 @@ describe("a symlink beside the page", () => {
     const main = g.frame();
     g.load(main, at("site/page.html"));
     const readWhile = async (whileDownloading: () => Promise<void>) => {
-      const name = "site/evicted.png";
+      const name = "site/album/evicted.png";
+      await fs.mkdir(path.join(root, "site/album"), { recursive: true });
       await fs.writeFile(path.join(root, name), "");
       const download = withResolvers<boolean>();
       downloadToRead.mockReturnValueOnce(download.promise);
@@ -470,10 +472,12 @@ describe("a symlink beside the page", () => {
     downloadToRead.mockClear();
     expect(
       await readWhile(async () => {
-        await fs.rm(path.join(root, "site/evicted.png"));
+        await fs.writeFile(path.join(root, "elsewhere/evicted.png"), "");
+        await fs.rm(path.join(root, "site/album"), { recursive: true });
         await fs.symlink(
-          path.join(root, "elsewhere/secret.txt"),
-          path.join(root, "site/evicted.png"),
+          path.join(root, "elsewhere"),
+          path.join(root, "site/album"),
+          "junction",
         );
       }),
     ).toEqual({ cancel: true });
@@ -630,8 +634,9 @@ describe("this computer's folder", () => {
       await fs.writeFile(path.join(computerDir, file), "");
     }
     await fs.symlink(
-      path.join(computerDir, "machine/default/keys/providers.json"),
-      path.join(computerDir, chat, "keys.json"),
+      path.join(computerDir, "machine/default/keys"),
+      path.join(computerDir, chat, "keys"),
+      "junction",
     );
   });
 
@@ -671,7 +676,9 @@ describe("this computer's folder", () => {
   it("refuses a navigation to them, by name or through a symlink", async () => {
     expect(await response(keys())).toEqual({ cancel: true });
     expect(await response(cookies())).toEqual({ cancel: true });
-    expect(await response(at(chat, "keys.json"))).toEqual({ cancel: true });
+    expect(await response(at(chat, "keys/providers.json"))).toEqual({
+      cancel: true,
+    });
   });
 
   it("serves a page in a workspace kept there, and what is beside it", async () => {
@@ -711,6 +718,7 @@ describe("a page in the Downloads folder", () => {
     await fs.symlink(
       path.join(root, "Downloads"),
       path.join(root, "Work", "pile"),
+      "junction",
     );
   });
 
@@ -809,7 +817,11 @@ describe("mayPageNavigateTo", () => {
     await fs.writeFile(path.join(root, "task/index.html"), "");
     await fs.writeFile(path.join(root, "other/secret.txt"), "");
     await fs.writeFile(path.join(root, "person/page.html"), "");
-    await fs.symlink(path.join(root, "other"), path.join(root, "task/leak"));
+    await fs.symlink(
+      path.join(root, "other"),
+      path.join(root, "task/leak"),
+      "junction",
+    );
   });
 
   afterAll(async () => {

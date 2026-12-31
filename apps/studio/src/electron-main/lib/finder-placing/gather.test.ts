@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { type NameProbe, probeNames } from "./gather";
@@ -17,7 +18,7 @@ function disks(
   return {
     caseSensitivity: () => Promise.resolve(undefined),
     identity: (at) => {
-      const found = things[at];
+      const found = things[at.split(path.sep).join("/")];
       return Promise.resolve(
         found ? { dev: found.dev, ino: String(found.ino) } : null,
       );

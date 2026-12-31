@@ -74,8 +74,8 @@ describe("removeInstalledDownload", () => {
 
 describe("updaterCacheRoot", () => {
   it.each([
-    ["darwin", {}, "/home/u/Library/Caches"],
-    ["linux", {}, "/home/u/.cache"],
+    ["darwin", {}, path.join("/home/u", "Library", "Caches")],
+    ["linux", {}, path.join("/home/u", ".cache")],
     ["linux", { XDG_CACHE_HOME: "/xdg" }, "/xdg"],
     ["win32", {}, undefined],
   ] as const)("on %s with %o", (platform, env, expected) => {

@@ -11,6 +11,7 @@ import { watchFileId } from "@/electron-main/lib/open-file-moves";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
+import { LINKS_FILES } from "@/tests/file-links";
 
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
@@ -135,7 +136,8 @@ vi.mock("@/electron-main/lib/mac-native", () => {
 const closedFolders: string[] = [];
 const isClosed = (filePath: string) =>
   closedFolders.some(
-    (folder) => filePath === folder || filePath.startsWith(`${folder}/`),
+    (folder) =>
+      filePath === folder || filePath.startsWith(`${folder}${path.sep}`),
   );
 vi.mock("@/electron-main/lib/refused-files", () => ({
   isRefusedByName: (filePath: string) => isClosed(filePath),
@@ -424,7 +426,7 @@ it("leaves the home folder and the workspace's folder where they are", async () 
   fakeHome.path = home;
   await fs.mkdir(path.join(home, "Documents"), { recursive: true });
   // The home folder's Documents reached through a link to the folder above it.
-  await fs.symlink(path.join(dir, "Users"), path.join(dir, "disk"));
+  await fs.symlink(path.join(dir, "Users"), path.join(dir, "disk"), "junction");
   const linked = path.join(dir, "disk", "mac-user", "Documents");
   const around = path.join(dir, "projects");
   workspace.folder = path.join(around, "Instrument");
@@ -457,7 +459,7 @@ it("leaves the home folder and the workspace's folder where they are", async () 
   ]) {
     await expect(attempt()).rejects.toMatchObject({ code: "PROTECTED" });
   }
-  expect(await fs.readdir(dir)).toEqual([
+  expect((await fs.readdir(dir)).toSorted()).toEqual([
     "Users",
     "disk",
     "elsewhere",
@@ -478,7 +480,7 @@ it("leaves the workspace's key folders and records where they are, and what is i
     await fs.mkdir(path.join(real, folder), { recursive: true });
   }
   // The workspace named through a link, and Memory reached through it.
-  await fs.symlink(real, path.join(dir, "linked"));
+  await fs.symlink(real, path.join(dir, "linked"), "junction");
   workspace.folder = path.join(dir, "linked");
   const elsewhere = path.join(dir, "elsewhere");
   await fs.mkdir(elsewhere);
@@ -637,7 +639,7 @@ it("lets only one of two writers holding the same version write", async () => {
 
 it("writes an edit to a file moved since it was opened where the file is now, unless that is the app's own data", async () => {
   const opened = path.join(dir, "opened.md");
-  const moved = path.join(dir, "moved.md");
+  const moved = path.join(await fs.realpath(dir), "moved.md");
   await fs.writeFile(opened, "text");
   const { version } = await call(files.read, { path: opened }, options);
   await watchFileId(opened);
@@ -913,7 +915,9 @@ it("links a picture below the folder in place and copies one from elsewhere besi
   );
 
   expect(
-    [linked, copied, pasted].map((result) => path.relative(dir, result.path)),
+    [linked, copied, pasted].map((result) =>
+      path.relative(dir, result.path).split(path.sep).join("/"),
+    ),
   ).toEqual(["notes/shots/a.png", "notes/a 2.png", "notes/a 3.png"]);
   expect(await fs.readFile(copied.path, "utf8")).toBe("outside");
   expect(await fs.readFile(pasted.path, "utf8")).toBe("bytes");
@@ -1372,16 +1376,21 @@ it("lets only the app's own programs through Windows' ransomware protection", as
   }
 });
 
-it("duplicates a folder with its relative links leading into the copy", async () => {
-  const folder = path.join(dir, "Garden");
-  await fs.mkdir(folder);
-  await fs.writeFile(path.join(folder, "plan.md"), "plan");
-  await fs.symlink("plan.md", path.join(folder, "latest.md"));
+it.skipIf(!LINKS_FILES)(
+  "duplicates a folder with its relative links leading into the copy",
+  async () => {
+    const folder = path.join(dir, "Garden");
+    await fs.mkdir(folder);
+    await fs.writeFile(path.join(folder, "plan.md"), "plan");
+    await fs.symlink("plan.md", path.join(folder, "latest.md"));
 
-  const copy = await call(files.duplicate, { path: folder }, options);
+    const copy = await call(files.duplicate, { path: folder }, options);
 
-  expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe("plan.md");
-});
+    expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe(
+      "plan.md",
+    );
+  },
+);
 
 it.runIf(process.platform === "darwin")(
   "saves over a file with its Finder tags, comment and creation date, and no other attribute",

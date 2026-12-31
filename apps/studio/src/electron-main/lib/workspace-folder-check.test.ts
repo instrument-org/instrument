@@ -253,7 +253,7 @@ describe("cloudServiceHere", () => {
         "Pages",
       );
       fs.mkdirSync(inCloud, { recursive: true });
-      fs.symlinkSync(inCloud, path.join(home, "Pages"));
+      fs.symlinkSync(inCloud, path.join(home, "Pages"), "junction");
       expect(cloudServiceHere(path.join(home, "Pages"), home)).toBe(
         process.platform === "darwin" ? "icloud-drive" : undefined,
       );
@@ -337,7 +337,11 @@ describe("folderConcernHere", () => {
   it("follows a link to the folder it names", () => {
     const userDataDir = path.join(root, "userData");
     fs.mkdirSync(path.join(userDataDir, "inside"), { recursive: true });
-    fs.symlinkSync(path.join(userDataDir, "inside"), path.join(root, "link"));
+    fs.symlinkSync(
+      path.join(userDataDir, "inside"),
+      path.join(root, "link"),
+      "junction",
+    );
     expect(
       folderConcernHere({
         folder: path.join(root, "link"),

@@ -2,10 +2,10 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-const WATCHDOG = fileURLToPath(new URL("./quit-watchdog.ts", import.meta.url));
+/** An address, since Node imports no Windows path. */
+const WATCHDOG = new URL("./quit-watchdog.ts", import.meta.url).href;
 
 it("ends a process whose main thread never comes back", async () => {
   // The main thread spins forever after arming, as it did in a quit that hung.
@@ -15,20 +15,28 @@ it("ends a process whose main thread never comes back", async () => {
       "--experimental-strip-types",
       "--input-type=module",
       "-e",
-      `const { armQuitWatchdog } = await import(${JSON.stringify(WATCHDOG)});
+      `const { writeSync } = await import("node:fs");
+       const { armQuitWatchdog } = await import(${JSON.stringify(WATCHDOG)});
        armQuitWatchdog(200);
+       writeSync(1, "armed");
        for (;;) {}`,
     ],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "pipe", "ignore"] },
   );
   const started = Date.now();
+  let said = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    said += chunk.toString();
+  });
   const ended = await new Promise<{ signal: NodeJS.Signals | null }>(
     (resolve) => {
-      child.on("exit", (_code, signal) => {
+      child.on("close", (_code, signal) => {
         resolve({ signal });
       });
     },
   );
+  // Otherwise it ended by itself, before the watchdog was there to end it.
+  expect(said).toBe("armed");
   expect(Date.now() - started).toBeLessThan(5000);
   expect(ended.signal ?? "SIGKILL").toBe("SIGKILL");
 });

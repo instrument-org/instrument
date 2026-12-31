@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { fileHref, folderHref } from "@/shared/computer-href";
+import { segmentsOf } from "@/shared/window/host-path";
 
 import { outsideOpensOf, tabHrefOfAsk } from "../windows/app-window-asks";
 import {
@@ -39,6 +40,10 @@ afterAll(async () => {
   await fs.rm(folder, { force: true, recursive: true });
 });
 
+/** A link to a path on this computer, a Windows one's drive first. */
+const linkTo = (hostPath: string) =>
+  `instrument://file/${encodeURI(segmentsOf(hostPath).join("/"))}`;
+
 const allowed = () => Promise.resolve(false);
 const marked = () => Promise.resolve(true);
 /** A path made up for a test, read as a file that is there. */
@@ -67,8 +72,7 @@ describe("asksOfOutsideLink", () => {
   });
 
   it("opens a file, and a folder in Files", async () => {
-    const url = (name: string) =>
-      `instrument://file${encodeURI(path.join(folder, name))}`;
+    const url = (name: string) => linkTo(path.join(folder, name));
     expect(
       await asksOfOutsideLink(url("plan.md"), { isRefused: allowed }),
     ).toEqual([{ hostPath: path.join(folder, "plan.md"), type: "openFile" }]);
@@ -229,13 +233,10 @@ describe("asksOfOutsideLink", () => {
     async (_case, parts, end, isFolder) => {
       const hostPath = path.join(folder, ...parts);
       expect(
-        await asksOfOutsideLink(
-          `instrument://file${encodeURI(hostPath)}${end}`,
-          {
-            isDownloaded: allowed,
-            isRefused: allowed,
-          },
-        ),
+        await asksOfOutsideLink(`${linkTo(hostPath)}${end}`, {
+          isDownloaded: allowed,
+          isRefused: allowed,
+        }),
       ).toEqual([
         {
           href: isFolder

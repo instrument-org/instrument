@@ -96,6 +96,10 @@ async function open() {
 
 type Store = Awaited<ReturnType<typeof open>>["store"];
 
+/** A path in the workspace from its folder, with slashes on every system. */
+const inWorkspace = (file: string) =>
+  path.relative(root, file).split(path.sep).join("/");
+
 /** Every file under the workspace but its own record, by its path there. */
 function tree(): string[] {
   return fs
@@ -103,7 +107,7 @@ function tree(): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => path.join(entry.parentPath, entry.name))
     .filter((file) => file !== identityFile())
-    .map((file) => path.relative(root, file))
+    .map(inWorkspace)
     .toSorted();
 }
 
@@ -987,7 +991,7 @@ describe("a paste into a draft", () => {
       name: "image.png",
     });
 
-    expect(path.relative(root, path.dirname(first.path))).toBe(
+    expect(inWorkspace(path.dirname(first.path))).toBe(
       ".instrument/drafts/2026-10-19",
     );
     expect(path.dirname(second.path)).toBe(path.dirname(first.path));
@@ -1030,7 +1034,7 @@ describe("a paste into a draft", () => {
 
     const moved = await store.stageFiles("d4", [photo, video]);
 
-    expect(moved.map((file) => path.relative(root, file.path))).toEqual([
+    expect(moved.map((file) => inWorkspace(file.path))).toEqual([
       ".instrument/drafts/2026-10-19/IMG_1 2.jpg",
       ".instrument/drafts/2026-10-19/IMG_2.mov",
     ]);

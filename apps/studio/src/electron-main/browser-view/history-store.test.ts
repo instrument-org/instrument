@@ -413,15 +413,29 @@ describe("opened files", () => {
 
   it("follows a renamed file and every file under a moved folder, and leaves a sibling with the same prefix", () => {
     const history = store();
-    history.addFileOpen({ at: 1, path: "/a/doc.txt", via: "tab" });
-    history.addFileOpen({ at: 2, path: "/a/sub/deep.txt", via: "tab" });
-    history.addFileOpen({ at: 3, path: "/ab/other.txt", via: "tab" });
-    history.moveFiles([{ from: "/a/doc.txt", to: "/a/renamed.txt" }]);
-    history.moveFiles([{ from: "/a", to: "/b" }]);
+    history.addFileOpen({
+      at: 1,
+      path: path.resolve("/a/doc.txt"),
+      via: "tab",
+    });
+    history.addFileOpen({
+      at: 2,
+      path: path.resolve("/a/sub/deep.txt"),
+      via: "tab",
+    });
+    history.addFileOpen({
+      at: 3,
+      path: path.resolve("/ab/other.txt"),
+      via: "tab",
+    });
+    history.moveFiles([
+      { from: path.resolve("/a/doc.txt"), to: path.resolve("/a/renamed.txt") },
+    ]);
+    history.moveFiles([{ from: path.resolve("/a"), to: path.resolve("/b") }]);
     expect(history.openedFiles(10).map((file) => file.path)).toEqual([
-      "/ab/other.txt",
-      "/b/sub/deep.txt",
-      "/b/renamed.txt",
+      path.resolve("/ab/other.txt"),
+      path.resolve("/b/sub/deep.txt"),
+      path.resolve("/b/renamed.txt"),
     ]);
   });
 
@@ -725,8 +739,12 @@ describe("what a write tells live readers", () => {
     history.setFavicon("https://a.test/", "data:,");
     history.setFetchedTitle("https://c.test/", "C", 3);
     history.remove("https://b.test/");
-    history.addFileOpen({ at: 4, path: "/a/doc.txt", via: "tab" });
-    history.moveFiles([{ from: "/a", to: "/b" }]);
+    history.addFileOpen({
+      at: 4,
+      path: path.resolve("/a/doc.txt"),
+      via: "tab",
+    });
+    history.moveFiles([{ from: path.resolve("/a"), to: path.resolve("/b") }]);
     history.clear();
     expect(told).toMatchInlineSnapshot(`
       [
@@ -994,17 +1012,22 @@ describe("the recent files after a move the app made", () => {
 
   it("keeps a row's history under where the folder went, and leaves one outside it", () => {
     openFiles(
-      "/data/workspace/Chats/Dishwashers/notes.md",
-      "/Users/sam/tax.pdf",
+      path.resolve("/data/workspace/Chats/Dishwashers/notes.md"),
+      path.resolve("/Users/sam/tax.pdf"),
     );
 
     const done = rewriteRecentFiles(browserDir, [
-      { from: "/data/workspace", to: "/Users/sam/Documents/Instrument" },
+      {
+        from: path.resolve("/data/workspace"),
+        to: path.resolve("/Users/sam/Documents/Instrument"),
+      },
     ]);
 
     expect(recents()).toEqual([
-      "/Users/sam/tax.pdf",
-      "/Users/sam/Documents/Instrument/Chats/Dishwashers/notes.md",
+      path.resolve("/Users/sam/tax.pdf"),
+      path.resolve(
+        "/Users/sam/Documents/Instrument/Chats/Dishwashers/notes.md",
+      ),
     ]);
     expect(done).toEqual([
       `wrote 1 recent file(s) where they went in ${path.join(browserDir, "history.db")}`,
@@ -1013,16 +1036,22 @@ describe("the recent files after a move the app made", () => {
 
   it("says nothing on the run after, and makes no history where there is none", () => {
     expect(
-      rewriteRecentFiles(browserDir, [{ from: "/data/workspace", to: "/now" }]),
+      rewriteRecentFiles(browserDir, [
+        { from: path.resolve("/data/workspace"), to: path.resolve("/now") },
+      ]),
     ).toEqual([]);
     expect(fs.existsSync(path.join(browserDir, "history.db"))).toBe(false);
 
-    openFiles("/data/workspace/report.pdf");
-    rewriteRecentFiles(browserDir, [{ from: "/data/workspace", to: "/now" }]);
+    openFiles(path.resolve("/data/workspace/report.pdf"));
+    rewriteRecentFiles(browserDir, [
+      { from: path.resolve("/data/workspace"), to: path.resolve("/now") },
+    ]);
 
     expect(
-      rewriteRecentFiles(browserDir, [{ from: "/data/workspace", to: "/now" }]),
+      rewriteRecentFiles(browserDir, [
+        { from: path.resolve("/data/workspace"), to: path.resolve("/now") },
+      ]),
     ).toEqual([]);
-    expect(recents()).toEqual(["/now/report.pdf"]);
+    expect(recents()).toEqual([path.resolve("/now/report.pdf")]);
   });
 });

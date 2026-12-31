@@ -79,7 +79,7 @@ vi.mock("../browser-view/manager", () => ({
 }));
 
 beforeAll(async () => {
-  main.folder = fs.realpathSync(
+  main.folder = fs.realpathSync.native(
     fs.mkdtempSync(path.join(os.tmpdir(), "follow-move-")),
   );
   main.machineDir = path.join(main.folder, "machine");
@@ -162,6 +162,7 @@ Is there room for peas?
   await vi.waitFor(() => {
     expect(bookmarkedUrls()).toEqual([fileAddressOf(is)]);
     expect(outsideLinks()).toMatchObject([{ url: fileAddressOf(is) }]);
+    expect(notedBookmarkMoves(main.machineDir)).toEqual([]);
   });
   await vi.waitFor(() => {
     const text = fs.readFileSync(draft, "utf8");

@@ -336,7 +336,7 @@ describe("keepHostedPage", () => {
   it("names the folder where it really is", async () => {
     await fs.mkdir(downloads);
     const link = path.join(folder, "Pile");
-    await fs.symlink(downloads, link);
+    await fs.symlink(downloads, link, "junction");
     expect(
       await keepHostedPage("weekly", body, {
         downloads: () => link,

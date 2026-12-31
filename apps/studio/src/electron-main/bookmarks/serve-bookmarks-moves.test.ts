@@ -8,6 +8,7 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { fileAddressOf } from "@/shared/bookmark-address";
@@ -176,7 +177,7 @@ it("follows a computer that says its folder moved after the bookmark it wrote th
     seq: 2,
   });
   there.close();
-  const here = fileAddressOf(path.join(main.folder, "late.md"));
+  const here = pathToFileURL(path.join(main.folder, "late.md")).href;
   await vi.waitFor(() => {
     expect(bookmarkedUrls()).toContain(fileAddressOf(`${moved}/late.md`));
   });

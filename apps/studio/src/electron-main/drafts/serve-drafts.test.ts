@@ -3,6 +3,7 @@ import {
   newDeviceId,
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/device";
+import { copyEntrySync } from "@instrument-org/workspace/launch";
 import { type CopierClient } from "@instrument-org/workspace/local-records";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { EventEmitter } from "node:events";
@@ -429,7 +430,9 @@ describe("a quit with drafts it cannot save", () => {
           `${dataDir} away`,
           workspaceLayout(workspace.dir).dataDir,
         );
-        fs.renameSync(
+        // Copied, since what quit has files open there, which hold a folder
+        // in place on Windows.
+        copyEntrySync(
           path.join(left, "machine"),
           path.join(workspace.dir, "machine"),
         );

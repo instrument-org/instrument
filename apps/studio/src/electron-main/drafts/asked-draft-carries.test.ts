@@ -18,7 +18,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, "plan.md"), "# Plan");
   fs.writeFileSync(path.join(outside, "keys.txt"), "secret");
   fs.mkdirSync(path.join(root, ".instrument/chats"), { recursive: true });
-  fs.symlinkSync(outside, path.join(root, "linked"));
+  fs.symlinkSync(outside, path.join(root, "linked"), "junction");
 });
 
 afterEach(() => {

@@ -366,6 +366,7 @@ export function Transcript({
             >
               <WhenDoneCluster
                 actions={whenDone.actions}
+                chatId={chatId}
                 messages={whenDone.messages}
               />
             </MessageScrollerItem>

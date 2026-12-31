@@ -1,3 +1,4 @@
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { renderInBrowser } from "@/tests/render-browser";
 import { noop } from "radashi";
 import { expect, it } from "vitest";
@@ -33,6 +34,7 @@ const waiting = (text: string) => (
       onSendNow: noop,
       onStopAndSend: noop,
     }}
+    chatId={ChatIdSchema.parse("harbor")}
     messages={[{ id: "a", prompt: text }]}
   />
 );

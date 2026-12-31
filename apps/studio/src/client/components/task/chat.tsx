@@ -38,6 +38,7 @@ import {
   chatBoxesAtom,
   chatBoxWordsKey,
   failReplySendAtom,
+  giveBackWordsAtom,
   keepUnsentReplyAtom,
   makeReplyAtom,
   replyInBox,
@@ -85,7 +86,7 @@ import {
   createMessageOptions,
   sendInOrder,
 } from "@/client/lib/message-sends";
-import { useKeptById } from "@/client/lib/kept-by-id";
+import { useKeptById, withKept } from "@/client/lib/kept-by-id";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
@@ -215,6 +216,11 @@ import { RoomWaitNotice } from "../room-wait-notice";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
 import {
+  endedEditsAtom,
+  takeEndedEditsAtom,
+  whenDoneEditsAtom,
+} from "../transcript/when-done-edits";
+import {
   type KeptTranscript,
   newestReply,
   type NewestReply,
@@ -259,6 +265,9 @@ const NO_NEXT_STEPS: readonly string[] = [];
 
 /** What a box that writes into no chat's reply reads for its reply. */
 const noReplyLinksAtom = atom(undefined);
+
+/** What a box that is no chat's own has of edits to give back. */
+const noEndedEditsAtom = atom([]);
 
 /** The most the transcript and the composer are wide: `max-w-3xl`. */
 const COLUMN_MAX_PX = 768;
@@ -1074,6 +1083,9 @@ export function ChatConversation({
   const swapInReplyDraft = useSetAtom(swapInReplyAtom);
   const takeBackReply = useSetAtom(takeBackReplyAtom);
   const takeBackOpeningDraft = useSetAtom(takeBackOpeningDraftAtom);
+  const giveBackWords = useSetAtom(giveBackWordsAtom);
+  const setWhenDoneEdits = useSetAtom(whenDoneEditsAtom);
+  const takeEndedEdits = useSetAtom(takeEndedEditsAtom);
   const takeUpBox = useSetAtom(takeUpBoxAtom);
   const boxChat = draftKey.scope === "chat" ? draftKey.chatId : undefined;
   // What the box's handlers read of its reply: its id and what it names,
@@ -1289,6 +1301,30 @@ export function ChatConversation({
     editor?.moveCaretToEnd();
   };
   /**
+   * The words of an edit whose message went without them, the person's again
+   * as a Stop gives words back: in the box, or beside it when something is
+   * there.
+   */
+  const giveBackEdit = (words: string) => {
+    if (draftKey.scope !== "chat") {
+      return;
+    }
+    flushWords(chatBoxWordsKey(draftKey.chatId));
+    const shown = promptInputRef.current?.snapshot();
+    const inBox = giveBackWords({
+      chatId: draftKey.chatId,
+      isBoxEmpty:
+        !composerDictating &&
+        shown?.prompt.trim() === "" &&
+        shown.items.length === 0,
+      words,
+    });
+    if (inBox) {
+      promptInputRef.current?.swapIn({ items: [], prompt: words });
+    }
+  };
+
+  /**
    * Messages the Stop or Undo send took back: the drafts they were sent from
    * are the person's again, exactly as they were. A reply goes in the box
    * where the box is still empty, and otherwise waits beside it, its marked
@@ -1342,10 +1378,7 @@ export function ChatConversation({
     const joined = taken.inBox ? more.filter(isWordsAlone) : [];
     for (const each of more) {
       if (joined.includes(each)) {
-        void applyDraftOps([
-          { id: each.id, type: "release" },
-          { id: each.id, type: "remove" },
-        ]);
+        void applyDraftOps([{ id: each.id, type: "release" }]);
       } else {
         takeBackReply({
           chatId: replyChatId,
@@ -1354,6 +1387,9 @@ export function ChatConversation({
         });
       }
     }
+    // Read before those joined are gone, which would say they were sent.
+    const edited = takeEndedEdits(replyChatId);
+    void applyDraftOps(joined.map((each) => ({ id: each.id, type: "remove" })));
     if (taken.inBox) {
       promptInputRef.current?.swapIn({
         items: itemsOf(taken.draft),
@@ -1362,6 +1398,9 @@ export function ChatConversation({
       const editor = store.get(promptEditorAtom);
       editor?.focus();
       editor?.moveCaretToEnd();
+    }
+    if (edited) {
+      giveBackEdit(edited.words);
     }
   };
   // A reply started for this chat elsewhere (another window, another device)
@@ -1770,6 +1809,24 @@ export function ChatConversation({
     );
   };
 
+  const endedEdits = useAtomValue(
+    boxChat === undefined ? noEndedEditsAtom : endedEditsAtom(boxChat),
+  );
+  const giveBackEndedEdits = useEffectEvent(() => {
+    const ended = boxChat && takeEndedEdits(boxChat);
+    if (ended) {
+      giveBackEdit(ended.words);
+      if (ended.isSent) {
+        toast.info("That message was already sent");
+      }
+    }
+  });
+  useEffect(() => {
+    if (endedEdits.length > 0) {
+      giveBackEndedEdits();
+    }
+  }, [endedEdits]);
+
   /**
    * What the messages waiting for the agent to be done offer. Removing one
    * throws its draft away, as it never goes; one that went meanwhile stays
@@ -1786,14 +1843,20 @@ export function ChatConversation({
               { id: draftId, set: { words: prompt }, type: "update" },
             ]);
           } else if (sent) {
+            giveBackEdit(prompt);
             toast.info("That message was already sent");
           }
+        },
+        () => {
+          giveBackEdit(prompt);
         },
       );
     },
     onRemove: (whenDoneId) => {
       removeWhenDone({ id, whenDone: whenDoneId }, ({ draftId, sent }) => {
         if (draftId !== undefined) {
+          // Removed with its edit, which nothing gives back.
+          setWhenDoneEdits((all) => withKept(all, whenDoneId, undefined));
           void applyDraftOps([
             { id: draftId, type: "release" },
             { id: draftId, type: "remove" },

@@ -21,6 +21,7 @@ import {
   replyInBox,
   swapInReplyAtom,
   takeBackOpeningDraftAtom,
+  giveBackWordsAtom,
   takeBackReplyAtom,
   takeUpArrivedReplyAtom,
   takeUpBoxAtom,
@@ -659,6 +660,24 @@ describe("a reply whose message a Stop took back", () => {
         .map((draft) => draft.words)
         .toSorted(),
     ).toEqual(["Actually, the cheapest", "Which is quietest?"]);
+  });
+
+  it("has words with no reply of their own beside a box that writes into one", () => {
+    const { inBox, settle, store, type } = window();
+    type("Actually, the cheapest");
+    settle();
+
+    // A box that reads as empty, its words not drawn yet.
+    const isInBox = store.set(giveBackWordsAtom, {
+      chatId: CHAT,
+      isBoxEmpty: true,
+      words: "Which is quietest?",
+    });
+    expect(isInBox).toBe(false);
+    expect(inBox()?.words).toBe("Actually, the cheapest");
+    expect(
+      otherRepliesOf(store.get(draftsAtom), store.get(chatBoxesAtom), CHAT),
+    ).toMatchObject([{ words: "Which is quietest?" }]);
   });
 
   it("makes a chat's opening draft one of its replies", async () => {

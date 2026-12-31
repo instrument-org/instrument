@@ -503,3 +503,38 @@ export const takeBackReplyAtom = atom(
     return { draft, inBox };
   },
 );
+
+/**
+ * Words with no reply of their own given back to the person as one: in the
+ * box where it is empty, else waiting beside it, as `takeBackReplyAtom` puts
+ * a reply. Answers whether the box writes into it.
+ */
+export const giveBackWordsAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      chatId,
+      isBoxEmpty,
+      words,
+    }: { chatId: ChatId; isBoxEmpty: boolean; words: string },
+  ): boolean => {
+    const now = Date.now();
+    const draft: Draft = {
+      chatId,
+      createdAt: now,
+      id: ulid(),
+      updatedAt: now,
+      words,
+    };
+    const inBox =
+      isBoxEmpty &&
+      replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId) === undefined;
+    void set(applyDraftOpsAtom, [{ draft, type: "create" }]);
+    if (inBox) {
+      set(bindBoxAtom, { chatId, draftId: draft.id });
+    }
+    return inBox;
+  },
+);

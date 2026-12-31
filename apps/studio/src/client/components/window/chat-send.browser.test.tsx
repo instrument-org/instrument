@@ -11,6 +11,7 @@ import {
   ChatIdSchema,
   DeviceIdSchema,
   lastTurnsOf,
+  type StoreId,
 } from "@instrument-org/workspace/client";
 import { createStore, getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -21,7 +22,11 @@ import { featuresAtom } from "@/client/atoms/features";
 import { workspaceDevice } from "@/tests/workspace-device";
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxesAtom } from "@/client/drafts/chat-box";
-import { applyDraftOpsAtom, resetDrafts } from "@/client/drafts/store";
+import {
+  applyDraftOpsAtom,
+  draftsAtom,
+  resetDrafts,
+} from "@/client/drafts/store";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { buildFrames } from "@/client/routes/debug/-transcript/frames";
 import { prose, stop, user } from "@/client/routes/debug/-transcript/script";
@@ -36,7 +41,7 @@ import { type Chat } from "./chats";
 // main: what the reply holds, waits for and gives up is worked out in
 // `chat-box.ts` and `draft-staging.ts`, and only the chat's screen joins them.
 
-const { create, saveEdit, stage, trash } = vi.hoisted(() => ({
+const { create, saveEdit, stage, trash, waitingMessages } = vi.hoisted(() => ({
   create: vi.fn<(message: unknown) => Promise<unknown>>(),
   saveEdit: vi.fn<(edit: unknown) => Promise<void>>(),
   stage:
@@ -44,6 +49,7 @@ const { create, saveEdit, stage, trash } = vi.hoisted(() => ({
       (request: DraftStageRequest) => Promise<{ path: string; size: number }>
     >(),
   trash: vi.fn<() => Promise<void>>(),
+  waitingMessages: { failsSave: false },
 }));
 vi.mock("@/client/lib/message-sends", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -56,6 +62,43 @@ vi.mock("@/client/rpc/main-link", async (importOriginal) => {
       ? saveEdit(input)
       : mainLink.call(path, input, options);
   return { ...rest, mainLink: { call } };
+});
+vi.mock("@/client/hooks/use-answered-mutation", async (importOriginal) => {
+  const { useAnsweredMutation } =
+    await importOriginal<
+      typeof import("@/client/hooks/use-answered-mutation")
+    >();
+  return {
+    // A Save of an edited waiting message comes after it has gone unless
+    // `failsSave`, a Stop takes back the messages waiting, and Remove drops
+    // the second.
+    useAnsweredMutation: (
+      options: Parameters<typeof useAnsweredMutation>[0],
+    ) => {
+      const ask = useAnsweredMutation(options);
+      const key = JSON.stringify(options.mutationKey);
+      const answer = key.includes('"editWhenDone"')
+        ? { sent: true }
+        : key.includes('"stop"')
+          ? { takenBack: { draftIds: ["waits", "waits-too"] } }
+          : key.includes('"removeWhenDone"')
+            ? { draftId: "waits-too", sent: false }
+            : undefined;
+      return answer
+        ? (
+            _input: unknown,
+            onAnswer: (answer: unknown) => void,
+            onFailure?: () => void,
+          ) => {
+            if (waitingMessages.failsSave && key.includes('"editWhenDone"')) {
+              onFailure?.();
+            } else {
+              onAnswer(answer);
+            }
+          }
+        : ask;
+    },
+  };
 });
 vi.mock("@/client/drafts/store", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -122,6 +165,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  waitingMessages.failsSave = false;
   resetDrafts();
   getDefaultStore().set(chatBoxesAtom, {});
 });
@@ -130,6 +174,7 @@ afterEach(() => {
 async function openChat(
   answer = "At nine.",
   computer?: z.output<typeof DeviceIdSchema>,
+  drafts = [REPLY],
 ) {
   await renderAppWindow();
   const messages =
@@ -187,9 +232,12 @@ async function openChat(
     transcriptFeedOptions({ id: CHAT, sessionId }).queryKey,
     lastTurnsOf(messages, { sessionId }),
   );
-  resetDrafts([REPLY]);
+  resetDrafts(drafts);
+  // The last test's box, up until this window was, may have written in it.
+  getDefaultStore().set(chatBoxesAtom, {});
   window.__studioDrive?.goto(`/chats/${CHAT}`);
   await chatDrawn();
+  return { sessionId };
 }
 
 function press(name: string) {
@@ -450,3 +498,147 @@ it("leaves a message card's edit form open when another card's button is pressed
   await settled();
   expect(form.isConnected).toBe(true);
 });
+
+const WAITS: Draft = {
+  chatId: CHAT,
+  createdAt: 1,
+  id: "waits",
+  send: { chatId: CHAT, stage: "sending" },
+  updatedAt: 1,
+  words: "Then summarize it",
+};
+
+/** Has the chat's agent at work, with these drafts' messages waiting for it to be done. */
+function showWaiting(sessionId: StoreId.Session, waiting: Draft[]) {
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.chats.live.activity.experimental_liveOptions({
+      input: { id: CHAT },
+    }).queryKey,
+    {
+      chatId: CHAT,
+      sessionActors: [
+        {
+          sessionId,
+          tags: ["agent.alive", "agent.running"],
+          ...(waiting.length > 0 && {
+            whenDone: waiting.map(({ id, words }) => ({
+              createdAt: new Date(),
+              fromDraft: id,
+              id: `${id}-message`,
+              prompt: words,
+            })),
+          }),
+        },
+      ],
+    },
+  );
+}
+
+// Ahead of the ones below, whose toast stays up a while.
+it("has the edit of a waiting message beside the box a Stop puts the messages in", async () => {
+  const second = { ...WAITS, id: "waits-too", words: "And draft an email" };
+  const { sessionId } = await openChat("At nine.", undefined, [WAITS, second]);
+  showWaiting(sessionId, [WAITS, second]);
+  await settled();
+  press("Edit");
+  await settled();
+  await userEvent.keyboard(" to Sam");
+  press("Stop");
+  await settled();
+
+  expect(box()?.innerText.trim().split(/\n+/)).toEqual([
+    "Then summarize it",
+    "And draft an email",
+  ]);
+  expect(
+    getDefaultStore()
+      .get(draftsAtom)
+      .filter((draft) => draft.id !== WAITS.id),
+  ).toMatchObject([{ words: "And draft an email to Sam" }]);
+  expect(document.body.textContent).not.toContain(
+    "That message was already sent",
+  );
+});
+
+it("gives nothing back of the edit of a waiting message that is removed", async () => {
+  const second = { ...WAITS, id: "waits-too", words: "And draft an email" };
+  const { sessionId } = await openChat("At nine.", undefined, [WAITS, second]);
+  showWaiting(sessionId, [WAITS, second]);
+  await settled();
+  press("Edit");
+  await settled();
+  await userEvent.keyboard(" to Sam");
+  // The first message's, whose box takes the place of the second's.
+  press("Edit");
+  await settled();
+  press("Remove");
+  await settled();
+
+  expect(
+    getDefaultStore()
+      .get(draftsAtom)
+      .map(({ id }) => id),
+  ).toEqual([WAITS.id]);
+  expect(document.body.textContent).not.toContain(
+    "That message was already sent",
+  );
+});
+
+it("gives back the edit of a waiting message whose Save fails", async () => {
+  waitingMessages.failsSave = true;
+  const { sessionId } = await openChat("At nine.", undefined, [WAITS]);
+  showWaiting(sessionId, [WAITS]);
+  await settled();
+  press("Edit");
+  await settled();
+  await userEvent.keyboard(" in French{Enter}");
+  await settled();
+
+  expect(box()?.textContent).toBe("Then summarize it in French");
+  expect(document.body.textContent).not.toContain(
+    "That message was already sent",
+  );
+});
+
+it.each([
+  { drafts: [], how: "sent as it was", where: "in the box" },
+  { drafts: [], how: "saved too late", where: "in the box" },
+  { drafts: [REPLY], how: "sent as it was", where: "beside the reply there" },
+])(
+  "gives back the edit of a waiting message $how, $where",
+  async ({ drafts, how }) => {
+    const { sessionId } = await openChat("At nine.", undefined, [
+      ...drafts,
+      WAITS,
+    ]);
+    showWaiting(sessionId, [WAITS]);
+    await settled();
+    press("Edit");
+    await settled();
+    await userEvent.keyboard(" in French");
+    if (how === "saved too late") {
+      await userEvent.keyboard("{Enter}");
+    } else {
+      showWaiting(sessionId, []);
+      void getDefaultStore().set(applyDraftOpsAtom, [
+        { id: WAITS.id, messageId: "msg_1", type: "sent" },
+      ]);
+    }
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain(
+        "That message was already sent",
+      );
+    });
+    await settled();
+
+    const given = getDefaultStore()
+      .get(draftsAtom)
+      .filter((draft) => draft.id !== WAITS.id && draft.id !== REPLY.id);
+    expect(given).toMatchObject([{ words: "Then summarize it in French" }]);
+    // Typing goes on where the words went.
+    await userEvent.keyboard("!");
+    expect(box()?.textContent).toBe(
+      drafts.length === 0 ? "Then summarize it in French!" : "Thanks!",
+    );
+  },
+);

@@ -38,10 +38,18 @@ export interface WhenDoneSend {
 }
 
 /** What a window shows of a message waiting for the turn to end. */
-export type WhenDoneShown = Pick<WhenDoneSend, "createdAt" | "id" | "prompt">;
+export type WhenDoneShown = Pick<
+  WhenDoneSend,
+  "createdAt" | "fromDraft" | "id" | "prompt"
+>;
 
 export function shownWhenDone(sends: readonly WhenDoneSend[]): WhenDoneShown[] {
-  return sends.map(({ createdAt, id, prompt }) => ({ createdAt, id, prompt }));
+  return sends.map(({ createdAt, fromDraft, id, prompt }) => ({
+    createdAt,
+    ...(fromDraft === undefined ? {} : { fromDraft }),
+    id,
+    prompt,
+  }));
 }
 
 /**

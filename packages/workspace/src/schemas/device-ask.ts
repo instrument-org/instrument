@@ -11,7 +11,8 @@ import { StoreId } from "./store-id";
  * session's log; the newest record of an ask's `id` stands. Only the
  * device it names answers it (`deviceAnswer`), taken or refused, before
  * acting, so every device folding the same files agrees whether it was
- * taken. `kind` is a plain string, so a kind a build does not know still
+ * taken. It says when it is done with a turn it took too (`deviceDone`),
+ * and how that came out. `kind` is a plain string, so a kind a build does not know still
  * reads, and that build refuses it rather than leaving it unanswered.
  */
 
@@ -170,11 +171,47 @@ export type DeviceAnswerGiven = DeviceAnswer & {
   device: z.output<typeof DeviceIdSchema>;
 };
 
+/**
+ * How a device came out of a turn ask it took, where no turn of its says so.
+ * Where one does, `how` is that turn's own (`TurnOutcome`).
+ */
+export type AskOutcome =
+  /** It set the message going and nothing of it is at work, with no turn to say how it ended. */
+  | "dropped"
+  /** The message moved to another computer before it began here. */
+  | "moved"
+  /** It was stopped before it began. */
+  | "stopped";
+
+export const DeviceDoneSchema = z.object({
+  /** The ask it is done with, by id; the log's device is the one that took it. */
+  ask: z.string(),
+  /**
+   * How it came out: a turn's `how` or an `AskOutcome`. A plain string, so
+   * one a newer build gives still reads: whatever it says, the ask is over.
+   */
+  how: z.string(),
+});
+
+export type DeviceDone = z.output<typeof DeviceDoneSchema>;
+
+/** That a device is done with an ask, as the fold has it. */
+export type DeviceDoneGiven = DeviceDone & {
+  at: Date;
+  device: z.output<typeof DeviceIdSchema>;
+};
+
 /** Where an ask stands, as every device folding the same files reads it. */
 export type DeviceAskState =
   | { ask: DeviceAsk; status: "pending" }
   | { ask: DeviceAsk; status: "withdrawn" }
-  | { answer: DeviceAnswerGiven; ask: DeviceAsk; status: "taken" }
+  | {
+      answer: DeviceAnswerGiven;
+      ask: DeviceAsk;
+      /** The device's newest word that it is done with a turn it took; none from an older build. */
+      done?: DeviceDoneGiven;
+      status: "taken";
+    }
   | {
       answer: DeviceAnswerGiven;
       ask: DeviceAsk;
@@ -187,11 +224,12 @@ export type DeviceAskState =
  * decides, taken over a withdrawal that came too late to stop it; answers
  * from any other device are ignored. Oldest asked first, however the logs
  * holding them were read: a device's asks can be spread over several logs.
- * `answers` come in log place order.
+ * `answers` and `dones` come in log place order.
  */
 export function deviceAskStates(
   asks: readonly DeviceAsk[],
   answers: readonly DeviceAnswerGiven[],
+  dones: readonly DeviceDoneGiven[] = [],
 ): DeviceAskState[] {
   return asks.toSorted(askedInOrder).map((ask): DeviceAskState => {
     const answer = answers.find(
@@ -201,7 +239,10 @@ export function deviceAskStates(
         (each.result === "taken" || each.result === "refused"),
     );
     if (answer?.result === "taken") {
-      return { answer, ask, status: "taken" };
+      const done = dones.findLast(
+        (each) => each.ask === ask.id && each.device === ask.device,
+      );
+      return { answer, ask, ...(done && { done }), status: "taken" };
     }
     if (answer) {
       return {

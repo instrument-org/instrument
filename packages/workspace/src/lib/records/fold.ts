@@ -5,6 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
 import {
   type DeviceAnswerGiven,
+  type DeviceDoneGiven,
   type DeviceAsk,
 } from "../../schemas/device-ask";
 import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
@@ -173,6 +174,8 @@ export interface FoldedSession {
   deviceAsks?: DeviceAsk[];
   /** Every `deviceAnswer` record, from every device, in log order. */
   deviceAnswers?: DeviceAnswerGiven[];
+  /** Every `deviceDone` record, from every device, in log order. */
+  deviceDones?: DeviceDoneGiven[];
   /** Every `answer` record to an ask, from every device, in log order. */
   answers?: AskAnswer[];
   /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
@@ -244,6 +247,7 @@ interface SessionState {
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
+  deviceDones: Newest<DeviceDoneGiven>[];
   answers: Newest<AskAnswer>[];
   /**
    * By log, the last `seq` in it of a put back or of an unread line that may
@@ -869,6 +873,17 @@ export class ChatFold {
           },
         });
         break;
+      case "deviceDone":
+        session.deviceDones.push({
+          place,
+          value: {
+            ask: record.ask,
+            at: record.at,
+            device: header.device,
+            how: record.how,
+          },
+        });
+        break;
       case "answer":
         session.answers.push({
           place,
@@ -996,6 +1011,7 @@ export class ChatFold {
       answers: [],
       asks: new Map(),
       deviceAnswers: [],
+      deviceDones: [],
       deviceAsks: new Map(),
       archivedByDeletes: new Set(),
       cardEdits: new Map(),
@@ -1307,6 +1323,11 @@ function folded(
     ...(deviceAsks.length > 0 && { deviceAsks }),
     ...(session.deviceAnswers.length > 0 && {
       deviceAnswers: session.deviceAnswers
+        .toSorted((a, b) => compare(a.place, b.place))
+        .map(({ value }) => value),
+    }),
+    ...(session.deviceDones.length > 0 && {
+      deviceDones: session.deviceDones
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),

@@ -30,7 +30,7 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
-import { ranForAsk } from "../records/recorded-turns";
+import { askedRun } from "../records/asked-run";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
 import {
@@ -1246,14 +1246,10 @@ async function openTurnOf(
       askOfKind(state.ask, "turn")?.turn.message === message &&
       (state.status === "taken" || state.status === "pending"),
   );
-  const turn = asked
-    ? turns.findLast(
-        (each) =>
-          ranForAsk(each, asked.ask.id) && each.device === asked.ask.device,
-      )
-    : turns.at(-1);
-  const device = asked?.ask.device ?? turn?.device;
-  if (device === undefined || (turn && turn.standing !== "atWork")) {
+  const newest = turns.at(-1);
+  const device = asked?.ask.device ?? newest?.device;
+  const standing = asked ? askedRun(asked, turns).standing : newest?.standing;
+  if (device === undefined || standing !== "atWork") {
     return undefined;
   }
   const heardAt = Math.max(

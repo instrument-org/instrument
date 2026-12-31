@@ -661,6 +661,7 @@ export function simulateChat(random: Random): SimulatedChat {
       case "answer":
       case "deviceAsk":
       case "deviceAnswer":
+      case "deviceDone":
       case "tick":
       case "cardEdit":
         break;

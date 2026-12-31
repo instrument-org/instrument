@@ -15,6 +15,7 @@ import { type Stopper } from "../../schemas/stop-notice";
 import {
   askOfKind,
   type DeviceAskState,
+  type DeviceDoneGiven,
   type DeviceRefusal,
 } from "../../schemas/device-ask";
 import {
@@ -35,15 +36,18 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
-import { ranForAsk } from "../records/recorded-turns";
+import { ranForAsk, type TurnOutcome } from "../records/recorded-turns";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { isWorking, ownMessages } from "./activity";
+import { writeAskDone, writeAsksDone } from "./asks-done";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
 import {
+  heardOf,
+  mayBeAt,
   mayStillRun,
   type OpenTurn,
   openTurnsElsewhere,
@@ -437,14 +441,10 @@ export async function tasksOutOf(
     if (turn && turn.standing !== "atWork") {
       continue;
     }
+    const heardAt = turn && heardOf(turn);
     out.push({
       device: task.device,
-      ...(turn &&
-        !startsAgain(turn) && {
-          heardAt: (
-            turn.replies.at(-1)?.metadata.createdAt ?? turn.at
-          ).getTime(),
-        }),
+      ...(heardAt && { heardAt: heardAt.getTime() }),
     });
   }
   return out;
@@ -452,7 +452,7 @@ export async function tasksOutOf(
 
 /**
  * Whether any of these tasks is still due from its computer: one that is
- * awake, and whose app has not launched since the task was last heard of.
+ * awake and can still be at it (`mayBeAt`).
  * One asleep or closed says nothing for as long as it is, so its task holds
  * nobody back.
  */
@@ -460,14 +460,17 @@ export async function isAnyStillDue(out: readonly TaskOut[]): Promise<boolean> {
   if (out.length === 0) {
     return false;
   }
-  const computers = await listComputers();
+  const now = new Date();
+  const computers = await listComputers({ now });
   return out.some(({ device, heardAt }) => {
     const computer = computers.find((each) => each.device === device);
     return (
       computer?.state.kind === "awake" &&
-      (heardAt === undefined ||
-        computer.launchedAt === undefined ||
-        heardAt >= computer.launchedAt.getTime())
+      mayBeAt(
+        computer,
+        heardAt === undefined ? undefined : new Date(heardAt),
+        now,
+      )
     );
   });
 }
@@ -902,12 +905,13 @@ export interface AskActions {
   lookAgain?: (chatId: ChatId, inMs: number) => void;
   /**
    * Ends a turn taken here that cannot run, for the turn ask `ask` of a
-   * message, with an error reply the asker reads.
+   * message, with an error reply the asker reads: `error`, or without one
+   * that the model it asked for is not here.
    */
   failTurn: (
     chatId: ChatId,
     sessionId: StoreId.Session,
-    turn: { ask: string; message: StoreId.Message },
+    turn: { ask: string; error?: unknown; message: StoreId.Message },
   ) => Promise<unknown>;
 }
 
@@ -969,14 +973,17 @@ export async function answerAsksAgain(
 }
 
 /**
- * How long a task taken here is tried again while its start fails on what
+ * How long a task or turn taken here is tried again while its start fails on what
  * waiting can bring (`waitingCanFix`), from its first failure, before it
  * ends failed as any other failed start does.
  */
 export const START_RETRY_MS = ms("5 minutes");
 
-/** When each task taken here first failed to start, in this process. */
-const startFailedAt = new Map<StoreId.Session, number>();
+/**
+ * When each task (by its session) and turn (by its ask) taken here first
+ * failed to start, in this process.
+ */
+const startFailedAt = new Map<string, number>();
 
 /** The errors of a file the copier has not brought, or brought half of. */
 const WAITING_CODES = new Set([
@@ -1046,6 +1053,11 @@ async function endUnstarted(
 
 /** The turn asks this process has run, each once. */
 const turnsRunHere = new Set<string>();
+
+/** Whether this process has set a turn ask going, or found it was. */
+export function hasRunHere(ask: string): boolean {
+  return turnsRunHere.has(ask);
+}
 
 /** When this process first read each turn ask that waits on another computer, in ms. */
 const heldSince = new Map<string, number>();
@@ -1120,7 +1132,16 @@ export async function answerAsksHere(
     }
   };
   // A turn taken here runs once. One cut off before it replied (the app went
-  // without quitting) starts again, from the notes it wrote.
+  // without quitting) starts again, from the notes it wrote. One whose start
+  // failed on what waiting can bring is tried again, as a task is, and no
+  // later message runs before it.
+  const startsAwaited = new Set<string>();
+  // The turns found over, or never to be begun, as this process first looked.
+  const foundOver = new Set<string>();
+  const leaveOver = (ask: string) => {
+    turnsRunHere.add(ask);
+    foundOver.add(ask);
+  };
   const runTurn = async (
     ask: string,
     turn: {
@@ -1128,29 +1149,33 @@ export async function answerAsksHere(
       message: StoreId.Message;
       model?: ListedModelRef | undefined;
     },
+    done?: DeviceDoneGiven,
   ) => {
-    if (turnsRunHere.has(ask) || turnStopsAsked.has(ask)) {
+    if (
+      startsAwaited.size > 0 ||
+      turnsRunHere.has(ask) ||
+      turnStopsAsked.has(ask)
+    ) {
       return;
     }
     const history = await ChatReads.history({
       chatId,
       sessionId: chatSessionId,
     });
-    if (history.isErr()) {
-      return;
-    }
     const turns = await turnsHere({ chatId, sessionId: chatSessionId });
-    if (!turns) {
+    if (history.isErr() || !turns) {
+      chatsToLookAgain.add(chatId);
       return;
     }
     const at = turns.findLastIndex((each) => each.ask === ask);
     const begun = turns[at];
     if (
-      begun &&
-      (!startsAgain(begun) ||
-        turns.slice(at + 1).some(({ replies }) => replies.length > 0))
+      (begun &&
+        (!startsAgain(begun) ||
+          turns.slice(at + 1).some(({ replies }) => replies.length > 0))) ||
+      (done && !(begun && begun.at > done.at))
     ) {
-      turnsRunHere.add(ask);
+      leaveOver(ask);
       return;
     }
     const notes = history.value.messages.find(
@@ -1159,7 +1184,7 @@ export async function answerAsksHere(
     );
     // Stopped while it waited behind another: the person's to send again.
     if (turns.some(({ held }) => held?.includes(ask))) {
-      turnsRunHere.add(ask);
+      leaveOver(ask);
       return;
     }
     // A message that joined a turn already running has notes and no turn of
@@ -1172,7 +1197,7 @@ export async function answerAsksHere(
         .slice(messages.indexOf(notes) + 1)
         .some(({ role }) => role === "assistant")
     ) {
-      turnsRunHere.add(ask);
+      leaveOver(ask);
       return;
     }
     const message = await arrivedMessage(chatId, chatSessionId, turn.message);
@@ -1189,15 +1214,35 @@ export async function answerAsksHere(
           notes,
         });
       } else {
-        await actions.failTurn(chatId, chatSessionId, {
-          ask,
-          message: turn.message,
-        });
+        await failTurn(ask, turn.message);
       }
+      startFailedAt.delete(ask);
     } catch (error) {
-      turnsRunHere.delete(ask);
-      throw error;
+      report(error);
+      const firstAt = startFailedAt.get(ask) ?? now.getTime();
+      if (waitingCanFix(error) && now.getTime() - firstAt < START_RETRY_MS) {
+        turnsRunHere.delete(ask);
+        startFailedAt.set(ask, firstAt);
+        startsAwaited.add(ask);
+        chatsToLookAgain.add(chatId);
+        return;
+      }
+      startFailedAt.delete(ask);
+      await failTurn(ask, turn.message, error);
     }
+  };
+  // Its reply can land in a turn already at work, which it is no part of, so
+  // the ask is said to be done here.
+  const failTurn = async (
+    ask: string,
+    message: StoreId.Message,
+    error?: unknown,
+  ) => {
+    await actions.failTurn(chatId, chatSessionId, { ask, error, message });
+    await writeAskDone(chatId, chatSessionId, {
+      ask,
+      how: "failed" satisfies TurnOutcome,
+    });
   };
   // An earlier message still waits for its files, so no later one is
   // answered before it: the person's messages run in the order sent.
@@ -1225,7 +1270,7 @@ export async function answerAsksHere(
         await start(task);
       }
       if (turn) {
-        await runTurn(turn.id, turn.turn);
+        await runTurn(turn.id, turn.turn, state.done);
       }
       continue;
     }
@@ -1265,7 +1310,7 @@ export async function answerAsksHere(
       );
       if (age >= TAKE_MS) {
         await refuse(message ? "expired" : "missing-file");
-      } else if (earlierTurnWaits || !message) {
+      } else if (earlierTurnWaits || startsAwaited.size > 0 || !message) {
         // The copier brings the files a message took along apart from the log.
         earlierTurnWaits = true;
         chatsToLookAgain.add(chatId);
@@ -1333,7 +1378,7 @@ export async function answerAsksHere(
         stop.stop.session === chatSessionId
       ) {
         const begun = await turnBegunHere(chatId, chatSessionId, target.ask.id);
-        if (begun === "no") {
+        if (begun === "no" && !target.done) {
           await answer({ reason: "unstarted", result: "taken" });
         } else if (
           begun === "newest" &&
@@ -1364,6 +1409,9 @@ export async function answerAsksHere(
   if (lookInMs !== undefined) {
     actions.lookAgain?.(chatId, lookInMs);
   }
+  await writeAsksDone(workspace, chatId, {
+    wasRun: (ask) => foundOver.has(ask),
+  });
 }
 
 /**

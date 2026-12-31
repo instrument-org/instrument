@@ -211,6 +211,23 @@ describe("turns their devices wrote down", () => {
     ]);
   });
 
+  it("read what waited with the message they began from, once they reply", () => {
+    const waiting = [
+      sent(1, 0, { turnAsk: "one" }),
+      began(1, 1, "one"),
+      ended(1, 2, "stopped"),
+      sent(2, 3, { turnAsk: "two" }),
+      sent(3, 4, { turnAsk: "three" }),
+      began(3, 5, "three"),
+    ];
+    const newest = (logs: Written[]) => turnsIn({ a: logs }).at(-1);
+    expect(newest(waiting)).not.toHaveProperty("joined");
+    expect(newest([...waiting, replied(4, 6)])).toMatchObject({
+      ask: "three",
+      joined: ["two"],
+    });
+  });
+
   it("read one stored as they began, which is no turn of its own", () => {
     expect(
       read({

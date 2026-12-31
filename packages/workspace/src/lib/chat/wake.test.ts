@@ -33,6 +33,8 @@ import { leftRunning } from "./activity";
 import { childTask } from "./children";
 import { taskStatus } from "./task-status";
 import { askActionsFor } from "./ask-actions";
+import { answerAsksHere } from "./tasks-elsewhere";
+import { DEVICE_B } from "../records/test-records";
 import {
   noteTaskStoppedOnCard,
   noteTasksInterruptedByQuit,
@@ -2124,5 +2126,64 @@ describe("a task the app's quit cut off", () => {
       metadata: { endedAt: expect.any(Date) },
       state: "output-error",
     });
+  });
+});
+
+describe("a message another computer asked this one to answer", () => {
+  /** A chat whose message this computer took and set going, with no turn of it that ended. */
+  async function chatAskedOfHere() {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const createdAt = new Date();
+    const message = StoreId.newMessageId();
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: message,
+        metadata: { createdAt, sessionId },
+        parts: [],
+        role: "user",
+      },
+      chatId,
+    );
+    await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: createdAt,
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: StoreId.newSessionId(),
+      kind: "turn",
+      turn: { message },
+    });
+    await answerAsksHere(workspace, chatId, {
+      ...askActionsFor(services),
+      runTurn: () => Promise.resolve(),
+      turnModel: () => Promise.resolve(createMockAIGatewayModel()),
+    });
+    return { chatId, sessionId };
+  }
+
+  async function saidOf(chat: Awaited<ReturnType<typeof chatAskedOfHere>>) {
+    const [state] = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    return state?.status === "taken" ? (state.done?.how ?? "nothing") : "";
+  }
+
+  it("is said to be done when the chat comes to rest by itself, and left for the next launch at a quit", async () => {
+    const quit = await chatAskedOfHere();
+    const rested = await chatAskedOfHere();
+
+    publisher.publish("session.done", {
+      id: quit.chatId,
+      notice: { by: "app", wakesChat: false },
+      sessionId: quit.sessionId,
+    });
+    // Handled after the quit's, so what it says is the sign both were.
+    publisher.publish("session.done", {
+      id: rested.chatId,
+      sessionId: rested.sessionId,
+    });
+
+    await vi.waitFor(async () => {
+      expect(await saidOf(rested)).toBe("dropped");
+    });
+    expect(await saidOf(quit)).toBe("nothing");
   });
 });

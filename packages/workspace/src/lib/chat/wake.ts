@@ -91,6 +91,7 @@ import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { cutText } from "../cut-note";
 import { sleepsBetween } from "../awake-clock";
+import { writeAsksDone } from "./asks-done";
 import { onChatArrival } from "../records/take-arrivals";
 import {
   type AskActions,
@@ -98,6 +99,7 @@ import {
   answerAsksHere,
   answerAsksLeftHere,
   askedFromElsewhere,
+  hasRunHere,
   newsOfAsks,
   runsElsewhere,
   toldOf,
@@ -212,6 +214,19 @@ export function startChatWake(
         report(error);
       })
       .finally(release);
+    // A quit leaves the messages still waiting for the next launch to start.
+    const isQuit = payload.notice?.by === "app";
+    previous = previous
+      .then(() =>
+        writeAsksDone(
+          services.workspace,
+          payload.id,
+          isQuit ? {} : { wasRun: hasRunHere },
+        ),
+      )
+      .catch((error: unknown) => {
+        report(error);
+      });
   });
   // A crash ends tasks without the quit's note, so the chat hears of them
   // as the next launch finds them cut off, in the same note a quit writes.

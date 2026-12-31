@@ -62,8 +62,9 @@ export interface TurnFound {
    */
   held?: string[];
   /**
-   * The turn asks whose messages it read while under way, which begin no
-   * turn of their own: each stands as this turn does.
+   * The turn asks whose messages it read, sent while it was under way or
+   * waiting with the one that began it, which begin no turn of their own:
+   * each stands as this turn does.
    */
   joined?: string[];
   /** The message that began it, which can be another device's. */
@@ -147,6 +148,19 @@ export function recordedTurns(
       )
     ) {
       (during.held ??= []).push(ask);
+    } else {
+      // Messages waiting together are answered by one turn, begun from the
+      // last of them.
+      const at = places.get(message.id) ?? Infinity;
+      const next = turns.find(
+        (turn) =>
+          turn.device === device &&
+          turn.replies.length > 0 &&
+          (places.get(turn.message) ?? -1) > at,
+      );
+      if (next) {
+        (next.joined ??= []).push(ask);
+      }
     }
   }
   return turns;

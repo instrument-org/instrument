@@ -16,7 +16,11 @@ import {
   type AnswerRef,
   type AskRecord,
 } from "../../schemas/ask";
-import { type DeviceAnswer, type DeviceAsk } from "../../schemas/device-ask";
+import {
+  type DeviceAnswer,
+  type DeviceAsk,
+  type DeviceDone,
+} from "../../schemas/device-ask";
 import { type ChecklistTick } from "../../schemas/checklist-tick";
 import { type MessageCardEdit } from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
@@ -1074,6 +1078,17 @@ export class ChatRecords {
         at: this.#now(),
         ...answer,
       }),
+    );
+  }
+
+  /** That this device is done with a turn ask it took, and how it came out. */
+  deviceDone(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    done: DeviceDone,
+  ): Promise<void> {
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "deviceDone", at: this.#now(), ...done }),
     );
   }
 

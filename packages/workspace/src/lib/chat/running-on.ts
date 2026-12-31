@@ -2,7 +2,7 @@ import ms from "ms";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
-import { askOfKind } from "../../schemas/device-ask";
+import { askOfKind, type DeviceAskState } from "../../schemas/device-ask";
 import { type StoreId } from "../../schemas/store-id";
 import { taskAskOf } from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
@@ -14,11 +14,13 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
-import { ranForAsk } from "../records/recorded-turns";
+import { type AskedRun, askedRun } from "../records/asked-run";
+import { type SessionTurn } from "../records/session-turns";
 import { isWorking } from "./activity";
 import { cardLine, computerName } from "./asks";
 import { chatAskStatesOf } from "./chats";
 import { openAsksOf } from "./open-asks";
+import { mayStillRun } from "./open-elsewhere";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
 import { type Workspace } from "../workspace";
 import { workspacePlaces } from "../workspace-places";
@@ -85,7 +87,7 @@ export async function askedWorkOn(
         continue;
       }
       const turn = askOfKind(state.ask, "turn");
-      if (turn && (await turnRunning(chatId, chatSessionId, turn))) {
+      if (turn && (await turnRunning(chatId, chatSessionId, state))) {
         const title = await chatTitle(chatId);
         work.push({
           at: turn.at,
@@ -101,44 +103,47 @@ export async function askedWorkOn(
 }
 
 /**
- * Whether the chat's turn a computer took an ask for is still at work, as
- * its records say: from the take until it is over or at rest on a card, or
- * the chat went on past it.
+ * Whether the chat's turn a computer took an ask for is still at work there:
+ * from the take until it is over or at rest on a card, the chat went on past
+ * it, or that computer can no longer be at it (`mayStillRun`).
  */
 async function turnRunning(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
-  ask: TurnAsk,
+  state: DeviceAskState,
 ): Promise<boolean> {
-  const standings = await standingsSince(chatId, chatSessionId, ask);
-  return standings?.every((standing) => standing === "atWork") ?? false;
+  const found = await runSince(chatId, chatSessionId, state);
+  return (
+    found?.run.standing === "atWork" &&
+    found.later.every(({ standing }) => standing === "atWork") &&
+    (found.run.turn === undefined || (await mayStillRun(found.run.turn)))
+  );
 }
 
-type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
-
 /**
- * How the turn a computer took an ask for stands, and each turn of the chat
+ * How the turn a computer took an ask for stands, and the turns of the chat
  * after it; none when the message it was asked for is not in the chat.
  */
-async function standingsSince(
+async function runSince(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
-  { device, id, turn }: TurnAsk,
-) {
+  state: DeviceAskState,
+): Promise<{ later: SessionTurn[]; run: AskedRun } | undefined> {
   const ref = { chatId, sessionId: chatSessionId };
   const ids: StoreId.Message[] = (await ChatReads.messageIds(ref)).unwrapOr([]);
-  const asked = ids.indexOf(turn.message);
-  const turns = (await ChatReads.turns(ref))
-    .unwrapOr([])
-    .filter(
-      (each) => ids.indexOf(each.message) >= asked || ranForAsk(each, id),
-    );
-  const at = turns.findLastIndex(
-    (each) => ranForAsk(each, id) && each.device === device,
-  );
-  return asked === -1
-    ? undefined
-    : turns.slice(Math.max(at, 0)).map(({ standing }) => standing);
+  const message = askOfKind(state.ask, "turn")?.turn.message;
+  const asked = message === undefined ? -1 : ids.indexOf(message);
+  if (asked === -1) {
+    return undefined;
+  }
+  const turns: SessionTurn[] = (await ChatReads.turns(ref)).unwrapOr([]);
+  const run = askedRun(state, turns);
+  return {
+    later: turns
+      .slice(run.turn ? turns.indexOf(run.turn) + 1 : 0)
+      .filter((each) => ids.indexOf(each.message) >= asked),
+    run,
+  };
 }
 
 /**
@@ -184,10 +189,10 @@ export async function workForElsewhere(
       continue;
     }
     if (turn) {
-      const standings = await standingsSince(chatId, chatSessionId, turn);
-      // None yet when it is about to begin; past one, the chat went on to
-      // something other than what was sent.
-      if (!standings || standings.length > 1 || standings[0] === "over") {
+      const found = await runSince(chatId, chatSessionId, state);
+      // With a turn after it, the chat went on to something other than what
+      // was sent.
+      if (!found || found.later.length > 0 || found.run.standing === "over") {
         continue;
       }
     }

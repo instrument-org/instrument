@@ -125,6 +125,45 @@ describe("an ask between devices", () => {
     });
     expect(await statesOn(asker)).toEqual([{ id: "ask-1", status: "pending" }]);
   });
+  it("carries the newest word of the device it names that it is done, and no other device's", async () => {
+    const asker = records(DEVICE_A);
+    const runner = records(DEVICE_B);
+    const other = records(DEVICE_C);
+    await asker.startSession(CHAT, { createdAt: at(0), id: CHAT_SESSION });
+    await asker.deviceAsk(CHAT, CHAT_SESSION, ASK);
+    for (const each of [runner, other]) {
+      await each.read(CHAT);
+      await each.catchUp(CHAT);
+    }
+    await runner.deviceAnswer(CHAT, CHAT_SESSION, {
+      ask: "ask-1",
+      result: "taken",
+    });
+    for (const how of ["failed", "finished"]) {
+      await runner.deviceDone(CHAT, CHAT_SESSION, { ask: "ask-1", how });
+    }
+    // More of them than the runner wrote lines, so its last is the last of all.
+    for (let written = 0; written < 5; written++) {
+      await other.deviceDone(CHAT, CHAT_SESSION, {
+        ask: "ask-1",
+        how: "moved",
+      });
+    }
+
+    await asker.catchUp(CHAT);
+    const { chat } = await asker.read(CHAT);
+    const session = chat.sessions.find(({ id }) => id === CHAT_SESSION);
+    expect(
+      deviceAskStates(
+        session?.deviceAsks ?? [],
+        session?.deviceAnswers ?? [],
+        session?.deviceDones,
+      ),
+    ).toMatchObject([
+      { done: { device: DEVICE_B, how: "finished" }, status: "taken" },
+    ]);
+  });
+
   it("lists asks in the order asked after a relaunch, when a later log of the asker sorts first by name", async () => {
     const asker = records(DEVICE_A);
     const runner = records(DEVICE_B);

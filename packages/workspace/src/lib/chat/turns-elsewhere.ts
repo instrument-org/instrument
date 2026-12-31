@@ -42,6 +42,7 @@ import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
+import { askedRun } from "../records/asked-run";
 import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
@@ -465,18 +466,17 @@ async function askedTurnElsewhere(
     if (ask.device === here) {
       return undefined;
     }
-    const isAsked = (turn: SessionTurn) =>
-      ranForAsk(turn, ask.id) && turn.device === ask.device;
-    const turn = since.findLast(isAsked);
+    const run = askedRun(state, turns.value);
     // Over, or the chat went on past it.
     if (
+      run.standing !== "atWork" ||
       since
-        .slice(Math.max(since.findLastIndex(isAsked), 0))
+        .slice(run.turn ? since.indexOf(run.turn) + 1 : 0)
         .some(({ standing }) => standing !== "atWork")
     ) {
       return undefined;
     }
-    if (turn && !(await mayStillRun(turn))) {
+    if (run.turn && !(await mayStillRun(run.turn))) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(

@@ -41,6 +41,8 @@ const LOG_RECORDS = {
     "something one of the user's devices asked another to do in the chat, whole in `ask`: its `id`, its `kind` (`task`: start the task in `task`, its session, `handle`, `title`, `brief` and the chat's message it carries on from in `forkedAt`; `stop`: stop the turn of the session in `stop`, started by the ask it names in `ask`, or the one answering the message it names in `message`; `turn`: run the chat's turn for the message in `turn`, once the computer the stop `after` names is asked of has stopped, when it moved from there), the device it names in `device`, the one that asked in `from`, and `withdrawn` when taken back before an answer; the newest record of an ask's `id` stands",
   deviceAnswer:
     "the answer of the device a `deviceAsk` names, the device being the log's: `ask` is the ask's id, `result` `taken` or `refused`, with the refusal's `reason` (`expired`, `future`, `unknown-kind`, `ended`, `missing-file`, `no-model`, `finished`), or on a stop taken `unstarted` when the task it stops never started there; written once before acting, the first from that device standing, and one from any other device counting for nothing",
+  deviceDone:
+    "that the device a `turn` `deviceAsk` names, the device being the log's, is done with it: `ask` is the ask's id, `how` how it came out, as `turnEnded` says it for the turn that ran for the message, read it partway or was stopped with it waiting, or `stopped` (before it began), `moved` (the message went to another computer first) or `dropped` (nothing says how); its newest for an ask stands, and logs from before these records have none",
 } satisfies Record<LogRecord["t"], string>;
 
 /** Every role a message record has. */

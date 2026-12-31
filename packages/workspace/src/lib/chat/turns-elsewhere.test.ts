@@ -35,8 +35,10 @@ import {
   answerAsksAgain,
   answerAsksHere,
   GIVE_UP_MS,
+  START_RETRY_MS,
   TAKE_MS,
 } from "./tasks-elsewhere";
+import { writeAsksDone } from "./asks-done";
 import {
   askedTurnEnded,
   askTurnAgain,
@@ -62,6 +64,7 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { saveNote } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
+import { asStudio } from "../../test/helpers/other-computer";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { NO_MODELS } from "../../test/helpers/no-models";
@@ -796,6 +799,265 @@ describe("a turn asked of this computer", () => {
   });
 });
 
+describe("what this computer says of a message it took, once done with it", () => {
+  type Chat = Awaited<ReturnType<typeof chatWithMessage>>;
+
+  /** How each turn ask came out, by this computer's own word; none while it has given none. */
+  async function outcomes(chat: Chat) {
+    return (await ChatReads.deviceAsks(chat))
+      ._unsafeUnwrap()
+      .flatMap((state) =>
+        state.ask.kind === "turn"
+          ? [state.status === "taken" ? state.done?.how : state.status]
+          : [],
+      );
+  }
+
+  async function doneRecords(chat: Chat) {
+    const dir = chatDir(chat.chatId);
+    const logs = (await fs.readdir(dir)).filter((name) =>
+      name.endsWith(".jsonl"),
+    );
+    const lines = await Promise.all(
+      logs.map((name) => fs.readFile(path.join(dir, name), "utf8")),
+    );
+    return lines.join("\n").split('"t":"deviceDone"').length - 1;
+  }
+
+  async function turnRuns(
+    chat: Chat,
+    after: StoreId.Message,
+    how?: "failed" | "finished",
+  ) {
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after,
+    });
+    if (began.isErr()) throw began.error;
+    if (how) {
+      await replied(chat, "stop");
+      const ended = await ChatWrites.turnEnded(
+        chat.chatId,
+        chat.sessionId,
+        how,
+      );
+      if (ended.isErr()) throw ended.error;
+    }
+  }
+
+  it("says once how its turn ended, and of each message that turn read", async () => {
+    const chat = await chatWithMessage();
+    await taken(chat, await askedHere(chat));
+    const [first] = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    await turnRuns(
+      chat,
+      await notesFor(chat.chatId, chat.sessionId, first!.ask.id),
+    );
+    const second = await askedHere({
+      ...chat,
+      messageId: await chatWithMessageIn(chat),
+    });
+    await taken(chat, second);
+    await notesFor(chat.chatId, chat.sessionId, second);
+    await writeAsksDone(workspace, chat.chatId);
+    expect(await outcomes(chat)).toEqual([undefined, undefined]);
+
+    await replied(chat, "stop");
+    await ChatWrites.turnEnded(chat.chatId, chat.sessionId, "finished");
+    await writeAsksDone(workspace, chat.chatId);
+    await writeAsksDone(workspace, chat.chatId);
+
+    expect(await outcomes(chat)).toEqual(["finished", "finished"]);
+    expect(await doneRecords(chat)).toBe(2);
+  });
+
+  it("says one it set going is over once the chat rests with no turn to show for it, and not while anything is at work or after a quit", async () => {
+    const chat = await chatWithMessage();
+    const { actions, ran } = actionsFor();
+    await askedHere(chat);
+    await answerAsksHere(workspace, chat.chatId, actions);
+    expect(ran).toEqual([chat.messageId]);
+
+    await writeAsksDone(workspace, chat.chatId);
+    vi.mocked(isWorking).mockReturnValueOnce(true);
+    await writeAsksDone(workspace, chat.chatId, { wasRun: () => true });
+    expect(await outcomes(chat)).toEqual([undefined]);
+
+    await writeAsksDone(workspace, chat.chatId, { wasRun: () => true });
+    expect(await outcomes(chat)).toEqual(["dropped"]);
+  });
+
+  it("starts none at launch that it said it was done with", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    await notesFor(chat.chatId, chat.sessionId, ask);
+    await ChatWrites.deviceDone(chat.chatId, chat.sessionId, {
+      ask,
+      how: "dropped",
+    });
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(workspace, chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("has nothing left to stop of one it said it was done with", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    await ChatWrites.deviceDone(chat.chatId, chat.sessionId, {
+      ask,
+      how: "dropped",
+    });
+    const stop = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: ulid(),
+      kind: "stop",
+      stop: { ask, by: "person", session: chat.sessionId },
+    });
+    if (stop.isErr()) throw stop.error;
+
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+
+    expect((await answers(chat)).at(-1)).toEqual({
+      kind: "stop",
+      reason: "ended",
+      status: "refused",
+    });
+    expect(await outcomes(chat)).toEqual(["dropped"]);
+  });
+
+  it("says one that moved to another computer before it began here moved", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat, new Date(Date.now() - 1000));
+    await taken(chat, ask);
+    const moved = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+      at: new Date(),
+      device: DEVICE_B,
+      from: DEVICE_B,
+      id: ulid(),
+      kind: "turn",
+      turn: { message: chat.messageId },
+    });
+    if (moved.isErr()) throw moved.error;
+
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+
+    expect(await outcomes(chat)).toEqual(["moved", "pending"]);
+  });
+
+  it("says one stopped before it began is stopped", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    const stop = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: ulid(),
+      kind: "stop",
+      stop: { ask, by: "person", session: chat.sessionId },
+    });
+    if (stop.isErr()) throw stop.error;
+
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+
+    expect(await outcomes(chat)).toEqual(["stopped"]);
+  });
+
+  it("says how a turn begun again for it ended, over what it said before", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    const notes = await notesFor(chat.chatId, chat.sessionId, ask);
+    await turnRuns(chat, notes, "failed");
+    await writeAsksDone(workspace, chat.chatId);
+    expect(await outcomes(chat)).toEqual(["failed"]);
+
+    await turnRuns(chat, notes, "finished");
+    await writeAsksDone(workspace, chat.chatId);
+
+    expect(await outcomes(chat)).toEqual(["finished"]);
+  });
+
+  describe("when its start fails", () => {
+    const missing = Object.assign(new Error("not here yet"), {
+      code: "ENOENT",
+    });
+
+    function failingActions(error: Error) {
+      const { actions, ran } = actionsFor();
+      const failures: unknown[] = [];
+      let isFixed = false;
+      return {
+        actions: {
+          ...actions,
+          failTurn: (_chatId, _sessionId, turn) => {
+            failures.push(turn.error);
+            return Promise.resolve();
+          },
+          runTurn: (...run) =>
+            isFixed ? actions.runTurn(...run) : Promise.reject(error),
+        } satisfies AskActions,
+        failures,
+        fix: () => {
+          isFixed = true;
+        },
+        ran,
+      };
+    }
+
+    it("tries again on the clock, with no later message run before it", async () => {
+      const chat = await chatWithMessage();
+      await askedHere(chat, new Date(Date.now() - 1000));
+      const later = await chatWithMessageIn(chat);
+      await askedHere({ ...chat, messageId: later });
+      const { actions, failures, fix, ran } = failingActions(missing);
+
+      await answerAsksHere(workspace, chat.chatId, actions);
+      expect(await outcomes(chat)).toEqual([undefined, "pending"]);
+
+      fix();
+      await answerAsksAgain(workspace, actions);
+
+      expect(ran).toEqual([chat.messageId, later]);
+      expect(failures).toEqual([]);
+    });
+
+    it("ends failed, with the error, once it has failed for long enough", async () => {
+      const chat = await chatWithMessage();
+      await askedHere(chat);
+      const { actions, failures } = failingActions(missing);
+      const now = new Date();
+      await answerAsksHere(workspace, chat.chatId, actions, now);
+
+      await answerAsksAgain(
+        workspace,
+        actions,
+        new Date(now.getTime() + START_RETRY_MS),
+      );
+
+      expect(failures).toEqual([missing]);
+      expect(await outcomes(chat)).toEqual(["failed"]);
+    });
+
+    it("ends failed at once on what waiting can't fix", async () => {
+      const chat = await chatWithMessage();
+      await askedHere(chat);
+      const refused = new Error("no such account");
+      const { actions, failures } = failingActions(refused);
+
+      await answerAsksHere(workspace, chat.chatId, actions);
+
+      expect(failures).toEqual([refused]);
+      expect(await outcomes(chat)).toEqual(["failed"]);
+    });
+  });
+});
+
 describe("a stop naming the message whose turn it stops", () => {
   /** Asked from another device of this one, which started the turn itself. */
   async function stopAsked(
@@ -1182,6 +1444,73 @@ describe("a turn this computer asked of another", () => {
     expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
     expect(await chatTurnElsewhere(workspace, chat.chatId)).toBeUndefined();
     expect(await askedWorkOn(workspace, chatRecords().device)).toEqual([]);
+  });
+
+  // The word that ends an ask whatever became of its message, a `how` this
+  // build doesn't know included.
+  it("ends once that computer says it is done, with no turn to show for it", async () => {
+    const chat = await followUpThere();
+    await turnEnds(chat, "finished");
+    expect(await askedWorkOn(workspace, chatRecords().device)).toHaveLength(1);
+
+    const done = await ChatWrites.deviceDone(chat.chatId, chat.sessionId, {
+      ask: chat.ask,
+      how: "a newer build's word",
+    });
+    if (done.isErr()) throw done.error;
+
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
+    expect(await askedWorkOn(workspace, chatRecords().device)).toEqual([]);
+  });
+
+  it("is no open turn of the chat's once that computer says it is done", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askTurnElsewhere({
+      chatId: chat.chatId,
+      device: DEVICE_B,
+      message: chat.messageId,
+      model: SONNET,
+    });
+    await asStudio(chat.chatId, async (records) => {
+      await records.deviceAnswer(chat.chatId, chat.sessionId, {
+        ask,
+        result: "taken",
+      });
+    });
+    expect(await chatTurnElsewhere(workspace, chat.chatId)).toMatchObject({
+      device: DEVICE_B,
+    });
+
+    await asStudio(chat.chatId, (records) =>
+      records.deviceDone(chat.chatId, chat.sessionId, { ask, how: "dropped" }),
+    );
+
+    expect(await chatTurnElsewhere(workspace, chat.chatId)).toBeUndefined();
+  });
+
+  it("runs again once a turn there begins for it after that computer said it was done", async () => {
+    const chat = await followUpThere();
+    await turnEnds(chat, "finished");
+    await ChatWrites.deviceDone(chat.chatId, chat.sessionId, {
+      ask: chat.ask,
+      how: "failed",
+    });
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
+
+    // The two are told apart by when they were written.
+    const saidBy = Date.now();
+    await vi.waitFor(() => {
+      expect(Date.now()).toBeGreaterThan(saidBy);
+    });
+    await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: await notesOf(chat, chat.ask),
+    });
+
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
+      askId: chat.ask,
+      status: "running",
+    });
   });
 
   it("still runs when the turn there finished without reading its message", async () => {

@@ -45,6 +45,10 @@ In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `r
 
 The chat's own session has many writers, so "a reply from that computer exists" is no proof the ask was taken; the answer is what lets the asking device show "Running on MacBook" before the first step, and say why when it wasn't.
 
+### `deviceDone`, written by the device that took a `turn` ask
+
+In the same log: `{ ask, how, at }`, once that device is done with the message, however it went. What `how` says and when it is written are in [chat-records.md](../architecture/chat-records.md#turns).
+
 ### Taking, and the give-up time
 
 One process per computer (main's workspace actor) checks and answers asks, so two windows or a relaunch never both take one. It answers an ask that names this device and has no answer from it yet, when everything the ask names has arrived (the message, its blobs, its `attachments/<message>/` copies): `refused` with the first reason that holds, otherwise `taken`, then acts. It checks on `onChatArrival` and at launch, over chats written to within the give-up time.

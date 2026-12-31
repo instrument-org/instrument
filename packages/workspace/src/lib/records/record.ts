@@ -12,7 +12,11 @@ import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StopperSchema } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
-import { DeviceAnswerSchema, DeviceAskSchema } from "../../schemas/device-ask";
+import {
+  DeviceAnswerSchema,
+  DeviceAskSchema,
+  DeviceDoneSchema,
+} from "../../schemas/device-ask";
 import { DEVICE_ID_PATTERN, DeviceIdSchema } from "./device-id";
 import { GENERATION_PATTERN } from "./file-names";
 
@@ -240,6 +244,12 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     ...envelope,
     /** The named device's answer to a `deviceAsk`; the log's device is the one that answered. */
     ...DeviceAnswerSchema.shape,
+  }),
+  z.object({
+    t: z.literal("deviceDone"),
+    ...envelope,
+    /** That the named device is done with a turn `deviceAsk` it took; its newest for an ask stands. */
+    ...DeviceDoneSchema.shape,
   }),
   z.object({
     t: z.literal("answer"),

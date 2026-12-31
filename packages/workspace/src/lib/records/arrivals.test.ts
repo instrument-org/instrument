@@ -257,6 +257,27 @@ describe("another device's records reaching a running app", () => {
     expect(gone).toEqual([]);
   });
 
+  it("says the session changed when another device's word that it is done comes alone", async () => {
+    await otherDeviceStarted();
+    await arrivals.start();
+    const theirs = logFileName(SESSION, DEVICE_B);
+    await fs.appendFile(
+      path.join(recordsDir(), theirs),
+      lines({
+        ask: "ask-1",
+        at: at(2),
+        how: "stopped",
+        seq: 2,
+        t: "deviceDone",
+      }),
+    );
+
+    arrivals.filesArrived([`${CHAT}/${theirs}`]);
+    await arrivals.look([]);
+
+    expect(arrived).toMatchObject([{ chat: CHAT, session: true }]);
+  });
+
   // A file with contents and no blocks on disk is how macOS shows one kept in
   // the cloud; a sparse file looks the same to `stat`.
   it.runIf(process.platform === "darwin")(

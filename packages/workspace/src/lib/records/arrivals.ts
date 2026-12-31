@@ -451,6 +451,7 @@ export class RecordArrivals {
         case "delete":
         case "deviceAnswer":
         case "deviceAsk":
+        case "deviceDone":
         case "putBack":
         case "rollover":
         case "session":

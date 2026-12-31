@@ -55,17 +55,17 @@ export async function writeAsksDone(
     return;
   }
   const ref = { chatId, sessionId: chatSessionId };
-  const here = chatRecords().device;
   const states = (await ChatReads.deviceAsks(ref)).unwrapOr([]);
-  const taken = states.flatMap((state) => {
+  const takenAnywhere = states.flatMap((state) => {
     const turn = askOfKind(state.ask, "turn");
-    return turn && state.status === "taken" && turn.device === here
-      ? [{ done: state.done, turn }]
-      : [];
+    return turn && state.status === "taken" ? [{ done: state.done, turn }] : [];
   });
-  if (taken.length === 0) {
+  // Most chats: no computer was asked for a turn of it.
+  if (takenAnywhere.length === 0) {
     return;
   }
+  const here = chatRecords().device;
+  const taken = takenAnywhere.filter(({ turn }) => turn.device === here);
   const turns = await ChatReads.turns(ref);
   if (turns.isErr()) {
     return;

@@ -20,6 +20,14 @@ const GUIDE_DIR = path.join(WORKSPACE_DIR, "system-skills/instrument-guide");
 /** The guide's files written by hand, beside SKILL.md, which names their sections. */
 const WRITTEN_FILES = ["window.md", "chats.md", "data.md"];
 
+/**
+ * The most words SKILL.md and one section may have, since a question about the
+ * app loads all of SKILL.md and each section it opens. Over it, move text out
+ * of SKILL.md into a section, or cut the section or split it in two, before
+ * raising the number.
+ */
+const MOST_WORDS = { section: 800, skill: 1300 };
+
 describe("the product guide skill", () => {
   it.each(["SKILL.md", ...WRITTEN_FILES])(
     "links only settings and screens the app has in %s",
@@ -48,6 +56,24 @@ describe("the product guide skill", () => {
     expect(
       /the sections are (.+?)\.(?: |$)/m.exec(text)?.[1]?.split(", "),
     ).toEqual(sections);
+  });
+
+  it("is short enough to load for one question", () => {
+    const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+    const read = (file: string) =>
+      fs.readFileSync(path.join(GUIDE_DIR, file), "utf8");
+    const tooLong = WRITTEN_FILES.flatMap((file) =>
+      read(file)
+        .split(/^(?=## )/m)
+        .filter((section) => words(section) > MOST_WORDS.section)
+        .map((section) => `${file}, ${section.split("\n")[0]}`),
+    );
+    if (words(read("SKILL.md")) > MOST_WORDS.skill) {
+      tooLong.push("SKILL.md");
+    }
+    expect(tooLong, "over MOST_WORDS, whose comment says what to do").toEqual(
+      [],
+    );
   });
 });
 

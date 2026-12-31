@@ -3,6 +3,7 @@ import { HOME_DATA_FOLDER_NAMES } from "@instrument-org/shared";
 import {
   type CloudService,
   cloudServiceOf,
+  googleDriveRootsHere,
   oneDriveDirsHere,
 } from "@instrument-org/workspace/cloud-service";
 import {
@@ -371,7 +372,9 @@ export function cloudServiceHere(
   folder: string,
   home = homeFolder(),
 ): CloudService | undefined {
-  return cloudServiceOf(pathKey(folder), {
+  const key = pathKey(folder);
+  return cloudServiceOf(key, {
+    googleDriveRoots: googleDriveRootsHere([folder, key], home).map(pathKey),
     home: pathKey(home),
     oneDriveDirs: oneDriveDirsHere().map(pathKey),
     platform: platformHere(),

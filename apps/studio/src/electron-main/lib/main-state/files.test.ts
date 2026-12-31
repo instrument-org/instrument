@@ -51,6 +51,7 @@ describe("main's state of the cloud folders, as the host reads it", () => {
         ) ?? file;
       const inHost = cloudServiceOf(resolved, {
         ...cloud,
+        googleDriveRoots: [],
         syncsToICloud: (folder) => cloud.syncsToICloud[folder],
       });
       expect({ file, service: inHost }).toEqual({

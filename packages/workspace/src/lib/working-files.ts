@@ -77,6 +77,16 @@ export async function listWorkingFiles(
     const id = ChatIdSchema.safeParse(name);
     return id.success && resolveChat(id.data) !== undefined ? [id.data] : [];
   });
+  return (await sizedFolders(ids, workspace)).toSorted(
+    (a, b) => b.bytes - a.bytes,
+  );
+}
+
+/** The work folders of these chats with files in them, as a listing has them. */
+async function sizedFolders(
+  ids: ChatId[],
+  workspace: Workspace,
+): Promise<WorkingFiles[]> {
   const rows = await listedChats(workspace, ids);
   const sized = await parallel({ limit: FOLDER_LIMIT }, ids, async (id) => {
     const row = rows.get(id);
@@ -102,9 +112,7 @@ export async function listWorkingFiles(
       title: row.title,
     } satisfies WorkingFiles;
   });
-  return sized
-    .filter((each) => each !== undefined)
-    .toSorted((a, b) => b.bytes - a.bytes);
+  return sized.filter((each) => each !== undefined);
 }
 
 /** What a move to the Trash did. */
@@ -178,6 +186,8 @@ function setAsideAndTrash({
   let aside: AbsolutePath;
   try {
     if (!hasFiles(work)) {
+      // Deleted outside the app, maybe, which no window has heard of.
+      publisher.publish("workingFiles.changed", { chatId, files: null });
       return okAsync({ moved: false, putBack: null });
     }
     aside = asideOf(chatId);
@@ -207,7 +217,7 @@ function setAsideAndTrash({
       try {
         const putBack = await toTrash(trash, aside);
         removeHolder(aside);
-        publisher.publish("workingFiles.trashed", { chatId });
+        publisher.publish("workingFiles.changed", { chatId, files: null });
         return { moved: true, putBack };
       } catch (error) {
         // Back where it was, unless a command made the folder again meanwhile.
@@ -275,6 +285,14 @@ export async function putBackWorkingFiles({
   } finally {
     removeHolder(aside);
     moving.delete(chatId);
+  }
+  try {
+    const [files] = await sizedFolders([chatId], workspace);
+    if (files) {
+      publisher.publish("workingFiles.changed", { chatId, files });
+    }
+  } catch (error) {
+    report(error);
   }
 }
 

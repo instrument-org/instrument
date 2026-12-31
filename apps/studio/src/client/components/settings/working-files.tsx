@@ -50,27 +50,34 @@ import { useEffect, useState } from "react";
 type WorkingFiles =
   RPCOutput["workspace"]["storage"]["workingFiles"]["list"][number];
 
-/**
- * For each read of the list under way, the chats whose files have gone to the
- * Trash since it began, which its answer may still have.
- */
-const goneDuringReads = new Set<Set<ChatId>>();
+/** Chats whose files changed since a list was read: as they are now, or null once gone. */
+type Changes = ReadonlyMap<ChatId, null | WorkingFiles>;
+
+/** For each read of the list under way, what has changed since it began, which its answer may not have. */
+const duringReads = new Set<Map<ChatId, null | WorkingFiles>>();
 
 const listOptions =
   rpcClient.workspace.storage.workingFiles.list.queryOptions();
 
-/** Sizes every work folder, leaving out a chat whose files went to the Trash meanwhile. */
+/** Sizes every work folder, with what went to the Trash or came back meanwhile. */
 async function readList(
   context: Parameters<typeof listOptions.queryFn>[0],
 ): Promise<WorkingFiles[]> {
-  const gone = new Set<ChatId>();
-  goneDuringReads.add(gone);
+  const changes = new Map<ChatId, null | WorkingFiles>();
+  duringReads.add(changes);
   try {
-    const list = await listOptions.queryFn(context);
-    return list.filter((each) => !gone.has(each.chatId));
+    return withChanges(await listOptions.queryFn(context), changes);
   } finally {
-    goneDuringReads.delete(gone);
+    duringReads.delete(changes);
   }
+}
+
+/** The list with some chats' files as they are now, biggest first as it is read. */
+function withChanges(list: WorkingFiles[], changes: Changes): WorkingFiles[] {
+  return [
+    ...list.filter((each) => !changes.has(each.chatId)),
+    ...[...changes.values()].filter((each) => each !== null),
+  ].toSorted((a, b) => b.bytes - a.bytes);
 }
 
 /** The biggest work folders shown before Show all. */
@@ -100,16 +107,23 @@ export function WorkingFilesSection() {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [isMoving, setIsMoving] = useState(false);
   const now = useMinuteClock().getTime();
-  // What any window moves to the Trash leaves the list as it goes.
+  // What any window moves to the Trash or puts back leaves the list or
+  // returns to it as it does.
   useEffect(() => {
     const controller = new AbortController();
     void keepListening({
-      onEach: ({ chatId }: { chatId: ChatId }) => {
-        leaveOut(queryClient, new Set([chatId]));
+      onEach: ({
+        chatId,
+        files,
+      }: {
+        chatId: ChatId;
+        files: null | WorkingFiles;
+      }) => {
+        change(queryClient, new Map([[chatId, files]]));
       },
       signal: controller.signal,
       start: (signal) =>
-        rpcClient.workspace.storage.workingFiles.events.trashed.call(
+        rpcClient.workspace.storage.workingFiles.events.changed.call(
           undefined,
           { signal },
         ),
@@ -375,36 +389,30 @@ function filesLine(row: WorkingFiles, now: number) {
   return `${files} · Last message ${dayOfYear(row.lastMessageAt, now)}`;
 }
 
-/** Takes chats whose files went to the Trash out of the list, and out of what a read under way answers, without sizing every folder again. */
-function leaveOut(queryClient: QueryClient, gone: ReadonlySet<ChatId>) {
-  for (const during of goneDuringReads) {
-    for (const chatId of gone) {
-      during.add(chatId);
+/** Makes changes to the list, and to what a read under way answers, without sizing every folder again. */
+function change(queryClient: QueryClient, changes: Changes) {
+  for (const during of duringReads) {
+    for (const [chatId, files] of changes) {
+      during.set(chatId, files);
     }
   }
   queryClient.setQueryData(
     listOptions.queryKey,
-    (list: WorkingFiles[] | undefined) =>
-      list?.filter((each) => !gone.has(each.chatId)),
+    (list: WorkingFiles[] | undefined) => list && withChanges(list, changes),
   );
 }
 
 /**
  * Moves each chat's work folder to the Trash in turn, takes the ones that
  * went out of the list, and offers Undo for them in one toast. One whose
- * files were gone already counts as moved, with nothing to undo. A chat that
- * is working is refused and says so.
+ * files were gone already leaves the list too, and is not said to have moved.
+ * A chat that is working is refused and says so.
  */
 async function moveToTrash(
   queryClient: QueryClient,
   chats: readonly WorkingFiles[],
 ) {
-  const moved: {
-    chatId: ChatId;
-    putBack: null | string;
-    title: string;
-    wasGone: boolean;
-  }[] = [];
+  const moved: { chatId: ChatId; putBack: null | string; title: string }[] = [];
   const stuck: { title: string }[] = [];
   let failure: unknown;
   let areAllWorking = true;
@@ -413,12 +421,15 @@ async function moveToTrash(
       const answer = await rpcClient.workspace.storage.workingFiles.trash.call({
         chatId: each.chatId,
       });
-      moved.push({
-        chatId: each.chatId,
-        putBack: answer.putBack,
-        title: each.title,
-        wasGone: !answer.moved,
-      });
+      // At once, so a folder put back during the moves after it stays listed.
+      change(queryClient, new Map([[each.chatId, null]]));
+      if (answer.moved) {
+        moved.push({
+          chatId: each.chatId,
+          putBack: answer.putBack,
+          title: each.title,
+        });
+      }
     } catch (error) {
       failure = error;
       areAllWorking &&=
@@ -426,7 +437,6 @@ async function moveToTrash(
       stuck.push(each);
     }
   }
-  leaveOut(queryClient, new Set(moved.map((each) => each.chatId)));
   const trash = osConventions().trash;
   if (failure !== undefined) {
     toast.error(`Couldn’t move the working files to the ${trash}`, {
@@ -444,13 +454,12 @@ async function moveToTrash(
   if (!first) {
     return;
   }
-  const movedHere = moved.filter((each) => !each.wasGone);
-  const backs = movedHere.flatMap((each) =>
+  const backs = moved.flatMap((each) =>
     each.putBack === null ? [] : [{ ...each, putBack: each.putBack }],
   );
   toastWithUndo(
     `Moved the working files to the ${trash}`,
-    backs.length > 0 && backs.length === movedHere.length
+    backs.length === moved.length
       ? {
           journalIds: backs.map((each) => each.putBack),
           undo: () => {

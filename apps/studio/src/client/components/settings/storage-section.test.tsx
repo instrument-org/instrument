@@ -37,7 +37,7 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 const NOTES = "/Users/sam/Notes";
-const TRASHED = "workspace.storage.workingFiles.events.trashed";
+const CHANGED = "workspace.storage.workingFiles.events.changed";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,7 +56,7 @@ beforeEach(() => {
   data.set("workspace.computer.places", { favorites: [], volumes: [] });
   calls.set("utils.showFolderPicker", () => ({ path: NOTES }));
   // Nothing goes to the Trash from another window.
-  calls.set(TRASHED, () => new Promise(() => undefined));
+  calls.set(CHANGED, () => new Promise(() => undefined));
 });
 
 async function pickNotes() {
@@ -79,15 +79,15 @@ describe("Working files", () => {
       files("2026-10-01-roofer", "Roofer quotes"),
       files("2026-10-02-garden", "Garden plan"),
     ]);
-    const other = withResolvers<{ chatId: string }>();
-    calls.set(TRASHED, async function* () {
+    const other = withResolvers<{ chatId: string; files: unknown }>();
+    calls.set(CHANGED, async function* () {
       yield await other.promise;
       await new Promise(() => undefined);
     });
     renderWithProviders(<StorageSection />);
     await screen.findByTitle("Roofer quotes");
 
-    other.resolve({ chatId: "2026-10-01-roofer" });
+    other.resolve({ chatId: "2026-10-01-roofer", files: null });
 
     await waitFor(() => {
       expect(screen.queryByTitle("Roofer quotes")).toBeNull();
@@ -95,12 +95,67 @@ describe("Working files", () => {
     expect(screen.getByTitle("Garden plan")).toBeDefined();
   });
 
+  it("lists a chat whose files another window put back, by its size", async () => {
+    data.set("workspace.storage.workingFiles.list", [
+      files("2026-10-02-garden", "Garden plan"),
+    ]);
+    const other = withResolvers<{ chatId: string; files: unknown }>();
+    calls.set(CHANGED, async function* () {
+      yield await other.promise;
+      await new Promise(() => undefined);
+    });
+    renderWithProviders(<StorageSection />);
+    const garden = await screen.findByTitle("Garden plan");
+
+    other.resolve({
+      chatId: "2026-10-01-roofer",
+      files: { ...files("2026-10-01-roofer", "Roofer quotes"), bytes: 4096 },
+    });
+
+    const roofer = await screen.findByTitle("Roofer quotes");
+    expect(
+      roofer.compareDocumentPosition(garden) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+
+  it("says nothing moved where the files were gone already", async () => {
+    data.set("workspace.storage.workingFiles.list", [
+      files("2026-10-01-roofer", "Roofer quotes"),
+    ]);
+    calls.set("workspace.storage.workingFiles.trash", () => ({
+      moved: false,
+      putBack: null,
+    }));
+    renderWithProviders(
+      <>
+        <StorageSection />
+        <Toaster />
+      </>,
+    );
+    await screen.findByTitle("Roofer quotes");
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Select this chat’s working files",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Move files to Trash" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByTitle("Roofer quotes")).toBeNull();
+    });
+    expect(
+      screen.queryByText("Moved the working files to the Trash"),
+    ).toBeNull();
+  });
+
   it("leaves out a chat whose files went while the folders were being sized", async () => {
     const sized = withResolvers<unknown>();
     data.set("workspace.storage.workingFiles.list", sized.promise);
-    const other = withResolvers<{ chatId: string }>();
+    const other = withResolvers<{ chatId: string; files: unknown }>();
     const heard = withResolvers<undefined>();
-    calls.set(TRASHED, async function* () {
+    calls.set(CHANGED, async function* () {
       yield await other.promise;
       heard.resolve(undefined);
       await new Promise(() => undefined);
@@ -108,7 +163,7 @@ describe("Working files", () => {
     renderWithProviders(<StorageSection />);
     await screen.findByText("Calculating sizes…");
 
-    other.resolve({ chatId: "2026-10-01-roofer" });
+    other.resolve({ chatId: "2026-10-01-roofer", files: null });
     await heard.promise;
     sized.resolve([
       files("2026-10-01-roofer", "Roofer quotes"),
@@ -119,7 +174,7 @@ describe("Working files", () => {
     expect(screen.queryByTitle("Roofer quotes")).toBeNull();
   });
 
-  it("counts files already gone as moved, with Undo for the ones it moved", async () => {
+  it("takes files already gone off the list, with Undo for the ones it moved", async () => {
     data.set("workspace.storage.workingFiles.list", [
       files("2026-10-01-roofer", "Roofer quotes"),
       files("2026-10-02-garden", "Garden plan"),
@@ -157,6 +212,46 @@ describe("Working files", () => {
         [{ chatId: "2026-10-02-garden", putBack: "trashed-garden" }],
       ]);
     });
+  });
+
+  it("keeps a chat another window put back during the moves after it", async () => {
+    const roofer = files("2026-10-01-roofer", "Roofer quotes");
+    data.set("workspace.storage.workingFiles.list", [
+      roofer,
+      files("2026-10-02-garden", "Garden plan"),
+    ]);
+    const garden = withResolvers<unknown>();
+    calls.set("workspace.storage.workingFiles.trash", (input) =>
+      (input as { chatId: string }).chatId === roofer.chatId
+        ? { moved: false, putBack: null }
+        : garden.promise,
+    );
+    const other = withResolvers<{ chatId: string; files: unknown }>();
+    calls.set(CHANGED, async function* () {
+      yield await other.promise;
+      await new Promise(() => undefined);
+    });
+    renderWithProviders(<StorageSection />);
+    await screen.findByTitle("Roofer quotes");
+    for (const box of screen.getAllByRole("checkbox", {
+      name: "Select this chat’s working files",
+    })) {
+      fireEvent.click(box);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: "Move files to Trash" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByTitle("Roofer quotes")).toBeNull();
+    });
+
+    other.resolve({ chatId: roofer.chatId, files: roofer });
+    await screen.findByTitle("Roofer quotes");
+    garden.resolve({ moved: true, putBack: "trashed-garden" });
+    await waitFor(() => {
+      expect(screen.queryByTitle("Garden plan")).toBeNull();
+    });
+    expect(screen.getByTitle("Roofer quotes")).toBeDefined();
   });
 
   // Through the screen's own opener, which gives the next row's folder the

@@ -540,7 +540,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.storage.location` | call |
 | `workspace.storage.office.get` | call |
 | `workspace.storage.office.remove` | call |
-| `workspace.storage.workingFiles.events.trashed` | stream |
+| `workspace.storage.workingFiles.events.changed` | stream |
 | `workspace.storage.workingFiles.list` | call |
 | `workspace.storage.workingFiles.putBack` | call |
 | `workspace.storage.workingFiles.trash` | call |

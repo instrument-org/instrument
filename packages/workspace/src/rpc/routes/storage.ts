@@ -107,13 +107,18 @@ const listWorkingFilesRoute = base
   );
 
 /**
- * Each chat whose work folder goes to the Trash, as it does, for a list in
- * another window to leave it out without every folder being sized again.
+ * Each chat whose work folder goes to the Trash (`files` null) or is put
+ * back, as it is, for a list in another window to follow without every folder
+ * being sized again.
  */
-const workingFilesTrashedRoute = base
-  .output(eventIterator(z.object({ chatId: ChatIdSchema })))
+const workingFilesChangedRoute = base
+  .output(
+    eventIterator(
+      z.object({ chatId: ChatIdSchema, files: WorkingFilesSchema.nullable() }),
+    ),
+  )
   .handler(async function* ({ signal }) {
-    yield* publisher.subscribe("workingFiles.trashed", { signal });
+    yield* publisher.subscribe("workingFiles.changed", { signal });
   });
 
 /**
@@ -277,7 +282,7 @@ export const storage = {
     remove: removeOfficeInstall,
   },
   workingFiles: {
-    events: { trashed: workingFilesTrashedRoute },
+    events: { changed: workingFilesChangedRoute },
     list: listWorkingFilesRoute,
     putBack: putBackWorkingFilesRoute,
     trash: trashWorkingFilesRoute,

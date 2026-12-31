@@ -1,6 +1,7 @@
 import { type AppEvent } from "../lib/apps/changed";
 import { type SignInEnd } from "../lib/apps/connection";
 import { type ChatDeletion, type RecordChanged } from "../lib/record-changes";
+import { type WorkingFiles } from "../lib/working-files";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type MediaModelReset } from "../schemas/media-model-reset";
@@ -255,8 +256,11 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * deleted. Carries no payload because every listener re-reads the list.
    */
   "skill.changed": null;
-  /** A chat's working files went to the Trash from Settings › Storage. */
-  "workingFiles.trashed": { chatId: ChatId };
+  /**
+   * A chat's working files changed from Settings › Storage: `files` as they
+   * are once put back, or null once they went to the Trash or were found gone.
+   */
+  "workingFiles.changed": { chatId: ChatId; files: null | WorkingFiles };
   /**
    * A project's folder or record changed on disk, by the app or anyone else
    * (`changesTo`). Carries no payload because every listener re-reads the list.

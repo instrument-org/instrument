@@ -240,12 +240,12 @@ describe("trashWorkingFiles", () => {
     ["nothing", {}],
     ["only the versions the chat kept", { "Versions/menu.md": "earlier" }],
   ])(
-    "has nothing to move where an earlier move left %s, and says each move once",
+    "has nothing to move where an earlier move left %s, and says when files go and come back",
     async (_left, versions) => {
       const trash = undoableTrash();
       const chatId = await chatWith("Twice", { ...versions, "draft.md": "x" });
       const window = new AbortController();
-      const heard = publisher.subscribe("workingFiles.trashed", {
+      const heard = publisher.subscribe("workingFiles.changed", {
         signal: window.signal,
       });
       const move = () => trashWorkingFiles({ chatId, trash, workspace });
@@ -255,10 +255,10 @@ describe("trashWorkingFiles", () => {
 
       expect(first).toEqual({ moved: true, putBack: expect.any(String) });
       expect(second).toEqual({ moved: false, putBack: null });
-      expect((await heard.next()).value).toEqual({ chatId });
-      const more = heard.next();
-      window.abort();
-      await expect(more).rejects.toThrow();
+      const gone = { chatId, files: null };
+      expect((await heard.next()).value).toEqual(gone);
+      // A window that never heard of the first still lists them.
+      expect((await heard.next()).value).toEqual(gone);
       // What the first move took still comes back.
       await putBackWorkingFiles({
         chatId,
@@ -266,7 +266,13 @@ describe("trashWorkingFiles", () => {
         trash,
         workspace,
       });
-      expect(await listedIds(trash)).toContain(chatId);
+      const listed = await listWorkingFiles(workspace, trash);
+      expect((await heard.next()).value).toEqual({
+        chatId,
+        files: listed.find((each) => each.chatId === chatId),
+      });
+      expect(listed.map((each) => each.chatId)).toContain(chatId);
+      window.abort();
     },
   );
 

@@ -71,7 +71,9 @@ const held = os.handler(() => new Promise<never>(() => undefined));
 function heldRun(
   run: number,
   answers: {
+    aliveAgentCount?: { count: number };
     aliveChatCount?: { count: number };
+    hasRunOwed?: boolean;
     runningJobs?: { command: string }[];
   } = {},
 ) {
@@ -92,11 +94,12 @@ function heldRun(
           },
         },
         inbox: { post: held },
+        schedules: { hasRunOwed: answer(answers.hasRunOwed) },
       },
       workspace: {
         chats: {
           agentStatus: {
-            aliveAgentCount: held,
+            aliveAgentCount: answer(answers.aliveAgentCount),
             aliveChatCount: answer(answers.aliveChatCount),
           },
         },
@@ -152,6 +155,27 @@ describe("what quitting would stop, with the workspace in its host process", () 
     await settle();
     expect(read()).toBe("unknown");
   });
+
+  it.each([
+    [true, "busy"],
+    [false, "idle"],
+  ])(
+    "with nothing at work and a scheduled run owed (%s) is %s",
+    async (hasRunOwed, expected) => {
+      const host = await freshQuit();
+      const run = heldRun(1, {
+        aliveAgentCount: { count: 0 },
+        hasRunOwed,
+        runningJobs: [],
+      });
+      void host.bindHostRun(run.bind);
+      host.noteHostStarted(1);
+
+      const read = readWork(host);
+      await settle();
+      expect(read()).toBe(expected);
+    },
+  );
 
   it("is nothing once the host has ended, and nothing runs to stop", async () => {
     const host = await freshQuit();

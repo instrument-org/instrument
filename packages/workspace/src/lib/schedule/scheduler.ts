@@ -478,6 +478,16 @@ export function createScheduler(deps: SchedulerDeps) {
     arm();
   }
 
+  /** The time after which a run time of the chat's is owed a run. */
+  function owedAfter({ handledThrough, setAt }: Timed, now: number) {
+    return Math.max(
+      now - CATCH_UP_MS,
+      deps.launchedAt,
+      setAt,
+      handledThrough ?? Number.NEGATIVE_INFINITY,
+    );
+  }
+
   /** Deals with each chat's latest run time that has come, then sets the timer. */
   async function look() {
     const wall = Date.now();
@@ -539,12 +549,7 @@ export function createScheduler(deps: SchedulerDeps) {
       if (schedule.paused) {
         continue;
       }
-      const from = Math.max(
-        now - CATCH_UP_MS,
-        deps.launchedAt,
-        chat.setAt,
-        chat.handledThrough ?? Number.NEGATIVE_INFINITY,
-      );
+      const from = owedAfter(chat, now);
       const due = lastRunTimeBetween(schedule.rule, from, now);
       if (due === undefined) {
         continue;
@@ -1160,6 +1165,40 @@ export function createScheduler(deps: SchedulerDeps) {
         await deps.keepSkipped(through);
       }
       deps.unfinishedRunsChanged();
+    },
+    /**
+     * Whether a run is under way, waits its turn to start or is owed: one the
+     * app closing now would cut off, or leave to the person as missed. A chat
+     * that can't be read counts as owing none, so it holds nothing up for good.
+     */
+    async hasRunOwed(): Promise<boolean> {
+      if (running.size > 0 || queue.some((start) => !isOff(start))) {
+        return true;
+      }
+      const now = Date.now();
+      for (const chat of chats.values()) {
+        const { chatId, schedule } = chat;
+        const isOwed = () =>
+          lastRunTimeBetween(schedule.rule, owedAfter(chat, now), now) !==
+          undefined;
+        if (
+          schedule.paused ||
+          schedule.runsOn !== deps.deviceId ||
+          deps.isTrashed(chatId) ||
+          !isOwed()
+        ) {
+          continue;
+        }
+        try {
+          chat.handledThrough ??= await deps.lastRunDue(chatId);
+        } catch {
+          continue;
+        }
+        if (isOwed()) {
+          return true;
+        }
+      }
+      return false;
     },
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {

@@ -238,6 +238,11 @@ export async function unfinishedRuns(): Promise<UnfinishedRun[]> {
   return (await scheduler?.unfinishedRuns()) ?? [];
 }
 
+/** Whether a scheduled run is under way or owed here (`Scheduler.hasRunOwed`); not before the scheduler starts. */
+export async function hasScheduledRunOwed(): Promise<boolean> {
+  return (await scheduler?.hasRunOwed()) ?? false;
+}
+
 /** Runs what these chats didn't finish, as the person asked (`Scheduler.runMissed`). */
 export async function runMissedRuns(chatIds: readonly ChatId[]): Promise<void> {
   await scheduler?.runMissed(chatIds);

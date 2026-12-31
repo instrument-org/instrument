@@ -4,7 +4,10 @@ import { base } from "../../../rpc/base";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type DeviceId } from "../../../schemas/device-id";
 import { listChats } from "../../chat/chats";
-import { startScheduler } from "../../schedule/run-schedules";
+import {
+  hasScheduledRunOwed,
+  startScheduler,
+} from "../../schedule/run-schedules";
 import { scheduledRunEnd } from "../../schedule/run-verdict";
 import { type RunUnderWay } from "../../schedule/scheduler";
 
@@ -17,6 +20,8 @@ interface RunNews {
 
 /** This computer's scheduled chats, which the workspace runs, as main starts and follows them. */
 export const schedules = {
+  /** Whether a scheduled run is under way or owed (`Scheduler.hasRunOwed`), which an automatic restart waits for. */
+  hasRunOwed: base.handler(() => hasScheduledRunOwed()),
   /** Every chat's row (`listChats`), for main's count of the scheduled chats a quit stops. */
   listChats: base.handler(({ context }) =>
     listChats(context.services.workspace),

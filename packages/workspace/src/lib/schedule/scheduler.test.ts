@@ -851,6 +851,31 @@ describe("the scheduler", () => {
     expect(runs()).toEqual([]);
   });
 
+  it("owes a run from its run time until it is over, whatever it waits for", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    const owed = () => scheduler.hasRunOwed();
+    state.workingElsewhere.add(NEWS);
+    await scheduler.start();
+    expect(await owed()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(await owed()).toBe(true);
+
+    state.memory = "critical";
+    state.workingElsewhere.delete(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+    expect(runs()).toEqual([]);
+    expect(await owed()).toBe(true);
+
+    state.memory = "normal";
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(runs()).toHaveLength(1);
+    expect(await owed()).toBe(true);
+    await scheduler.settled(NEWS);
+    expect(await owed()).toBe(false);
+  });
+
   describe.each(["sleep", "restart"] as const)(
     "a run time missed over a %s with the app open",
     (missedOver) => {

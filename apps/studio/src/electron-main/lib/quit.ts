@@ -17,6 +17,8 @@ export type RunningWork = {
   dictating: boolean;
   downloads: number;
   jobs: number;
+  /** Whether a scheduled run is under way, or its time has come and it waits to start. */
+  scheduledRun: boolean;
   /** Whether a draft is not saved (`hasUnsavedDrafts`). */
   unsavedDrafts: boolean;
 };
@@ -142,6 +144,7 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
       work.jobs > 0 ||
       work.downloads > 0 ||
       work.dictating ||
+      work.scheduledRun ||
       work.unsavedDrafts
       ? "busy"
       : "idle";

@@ -19,7 +19,8 @@ import { LATE_RUN_MS } from "./run-times";
  *
  * Due only to a run started here, until this computer's first finished reply
  * to it: another computer's is of the turn the run waited behind. Due to none
- * the person has written after, who is there to say what they want of it.
+ * the person has written after, who is there to say what they want of it, or
+ * that they started.
  */
 export async function lateRunNoteDue({
   chatId,
@@ -40,8 +41,8 @@ export async function lateRunNoteDue({
   if (message === undefined || isTypedByUser(message)) {
     return undefined;
   }
-  const { due, timeZone } = runStartedBy(message) ?? {};
-  if (due === undefined || timeZone === undefined) {
+  const { by, due, timeZone } = runStartedBy(message) ?? {};
+  if (by === "person" || due === undefined || timeZone === undefined) {
     return undefined;
   }
   // Its own note gave the time it was written at, where the run was late by then.

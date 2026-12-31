@@ -65,7 +65,7 @@ export interface ScheduledChat {
   setAt: number;
 }
 
-/** A run under way, by its chat and the run time it is for (none for Run Now). */
+/** A run under way, by its chat and the run time it is for (none for a Run Now with none waiting). */
 export interface RunUnderWay {
   chatId: ChatId;
   /** Whether it was taken up from a run of the workspace's host process that ended, which it may have crashed. */
@@ -501,6 +501,63 @@ export function createScheduler(deps: SchedulerDeps) {
     );
   }
 
+  /** Has the run times after `from` count as dealt with through `due`, which gets the run, the ones before it skipped. */
+  function dealWith(chat: Timed, from: number, due: number) {
+    const missed: number[] = [];
+    for (const time of runTimes(chat.schedule.rule, from)) {
+      if (time >= due) {
+        break;
+      }
+      missed.push(time);
+    }
+    skip(chat, missed);
+    chat.handledThrough = due;
+  }
+
+  /** What the run for `due` starts with, naming the run times skipped since the last one. */
+  function runDue(chat: Timed, due: number): ScheduledRunPart {
+    const { schedule, skipped } = chat;
+    chat.skipped = [];
+    return {
+      by: "schedule",
+      due,
+      ...instructionsOf(schedule),
+      name: runTitle(schedule.rule, due) ?? schedule.name,
+      ...(skipped.length > 0 ? { skipped } : {}),
+      timeZone: schedule.rule.timeZone,
+    };
+  }
+
+  /**
+   * Takes the run of the chat's own schedule that has come and not started,
+   * from the queue or as it is owed; none where there is none, or where
+   * another computer runs the schedule.
+   */
+  function takeWaiting(chatId: ChatId): ScheduledRunPart | undefined {
+    const index = queue.findIndex(
+      (start) => !start.asked && start.chatId === chatId && !isOff(start),
+    );
+    if (index !== -1) {
+      return queue.splice(index, 1)[0]?.part;
+    }
+    const chat = chats.get(chatId);
+    if (
+      !chat ||
+      chat.schedule.paused ||
+      chat.schedule.runsOn !== deps.deviceId
+    ) {
+      return undefined;
+    }
+    const now = Date.now();
+    const from = owedAfter(chat, now);
+    const due = lastRunTimeBetween(chat.schedule.rule, from, now);
+    if (due === undefined) {
+      return undefined;
+    }
+    dealWith(chat, from, due);
+    return runDue(chat, due);
+  }
+
   /** Deals with each chat's latest run time that has come, then sets the timer. */
   async function look() {
     const wall = Date.now();
@@ -580,34 +637,13 @@ export function createScheduler(deps: SchedulerDeps) {
         looksAgain = true;
         continue;
       }
-      const missed: number[] = [];
-      for (const time of runTimes(schedule.rule, from)) {
-        if (time >= due) {
-          break;
-        }
-        missed.push(time);
-      }
-      skip(chat, missed);
-      chat.handledThrough = due;
+      dealWith(chat, from, due);
       if (hasRun) {
         deps.log(`Skipping ${chatId}'s run: its last one is not over`);
         skip(chat, [due]);
         continue;
       }
-      const skipped = chat.skipped;
-      chat.skipped = [];
-      queue.push({
-        chatId,
-        setAt: chat.setAt,
-        part: {
-          by: "schedule",
-          due,
-          ...instructionsOf(schedule),
-          name: runTitle(schedule.rule, due) ?? schedule.name,
-          ...(skipped.length > 0 ? { skipped } : {}),
-          timeZone: schedule.rule.timeZone,
-        },
-      });
+      queue.push({ chatId, setAt: chat.setAt, part: runDue(chat, due) });
     }
     if (hasElsewhere) {
       deps.unfinishedRunsChanged();
@@ -762,12 +798,10 @@ export function createScheduler(deps: SchedulerDeps) {
           continue;
         }
         const { asked, chatId, part } = start;
-        if (
-          asked &&
-          !isOff(start) &&
-          !running.has(chatId) &&
-          (await isBusy(chatId))
-        ) {
+        // Read while it is in the queue, where a Run Now can still take it.
+        const isChatBusy =
+          !isOff(start) && !running.has(chatId) && (await isBusy(chatId));
+        if (asked && isChatBusy) {
           start.triedAgainAt = performance.now() + RECHECK_MS;
           continue;
         }
@@ -793,7 +827,7 @@ export function createScheduler(deps: SchedulerDeps) {
           deps.unfinishedRunsChanged();
           continue;
         }
-        if (!asked && !running.has(chatId) && (await isBusy(chatId))) {
+        if (!asked && isChatBusy) {
           owe(chat, part);
           deps.unfinishedRunsChanged();
           continue;
@@ -1067,7 +1101,8 @@ export function createScheduler(deps: SchedulerDeps) {
     /**
      * The person's Run Now, or Run Once on This Computer where the schedule
      * runs on another: starts a run here at once, past the queue, unless the
-     * chat is working or being trashed. It is for no run time, so the
+     * chat is working or being trashed. Where the schedule's own run waits
+     * its turn here, this is that run. Any other is for no run time, so the
      * computer that runs the schedule neither skips one for it nor runs one
      * again.
      */
@@ -1081,10 +1116,15 @@ export function createScheduler(deps: SchedulerDeps) {
       ) {
         return false;
       }
+      const unfinished = await unfinishedOf(chat, await readSkipped());
+      if (running.has(chatId)) {
+        return false;
+      }
+      const waiting = takeWaiting(chatId);
       return begin(
         chatId,
-        askedRun(chat),
-        await unfinishedOf(chat, await readSkipped()),
+        waiting ? { ...waiting, by: "person" } : askedRun(chat),
+        unfinished,
       );
     },
     /**

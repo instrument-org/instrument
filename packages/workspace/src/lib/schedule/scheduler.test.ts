@@ -752,6 +752,72 @@ describe("the scheduler", () => {
     expect(awake.held).toBe(0);
   });
 
+  it.each([
+    ["waits its turn in the queue", "memory"],
+    ["is owed behind another computer's turn", "workingElsewhere"],
+  ] as const)(
+    "starts the run that %s when the person presses Run Now, and no second one for its time",
+    async (_, held) => {
+      vi.setSystemTime(at("07:59:30"));
+      const { runs, scheduler, state } = harness({
+        lastRunDue: at("07:00:00"),
+      });
+      const isMemory = held === "memory";
+      if (isMemory) {
+        state.memory = "low";
+      } else {
+        state.workingElsewhere.add(NEWS);
+      }
+      await scheduler.start();
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(runs()).toEqual([]);
+
+      expect(await scheduler.runNow(NEWS)).toBe(true);
+      await scheduler.settled(NEWS);
+      state.memory = "normal";
+      state.workingElsewhere.clear();
+      await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+      expect(runs()).toEqual([
+        {
+          by: "person",
+          chatId: NEWS,
+          due: "2026-12-07T13:00:00.000Z",
+          name: "Every hour",
+          timeZone: "America/New_York",
+        },
+      ]);
+    },
+  );
+
+  it("starts one run when Run Now comes as the queue is about to start the chat's own", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+    });
+    state.memory = "low";
+    await scheduler.start();
+    const isElsewhere = deps.isWorkingElsewhere;
+    let answer: () => void = () => undefined;
+    deps.isWorkingElsewhere = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(false);
+        };
+      });
+    state.memory = "normal";
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(runs()).toEqual([]);
+    const settleQueue = answer;
+    deps.isWorkingElsewhere = isElsewhere;
+    expect(await scheduler.runNow(NEWS)).toBe(true);
+    settleQueue();
+    await scheduler.settled(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+    expect(runs().map(({ by, due }) => ({ by, due }))).toEqual([
+      { by: "person", due: "2026-12-07T13:00:00.000Z" },
+    ]);
+  });
+
   it("tells of no run another computer missed for a minute after a launch and after a sleep", async () => {
     vi.setSystemTime(at("08:30:00"));
     const { scheduler } = harness({

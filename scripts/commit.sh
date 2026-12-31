@@ -18,14 +18,14 @@
 # <path>=<copy> whose file the new tip changed fails instead, since the copy
 # was made from the older version.
 #
-#   scripts/commit.sh --amend <sha> -F <message-file> [--] [<path>...]
+#   scripts/commit.sh --amend <sha> [-F <message-file>] [--] [<path>...]
 #
-# Replaces <sha>, the branch tip, with a commit of the new message and, when
-# paths are named, those paths as the working tree has them, signed like any
-# other. It refuses once anything has landed on top of <sha> or <sha> has been
-# pushed, since either would mean rewriting work that is no longer only yours
-# to rewrite. Use it, never `git commit --amend`, in a shared checkout: that
-# takes in whatever the shared index holds.
+# Replaces <sha>, the branch tip, with a commit of the new message, or its own
+# without -F, and, when paths are named, those paths as the working tree has
+# them, signed like any other. It refuses once anything has landed on top of
+# <sha> or <sha> has been pushed, since either would mean rewriting work that
+# is no longer only yours to rewrite. Use it, never `git commit --amend`, in a
+# shared checkout: that takes in whatever the shared index holds.
 set -euo pipefail
 
 fail() {
@@ -33,21 +33,39 @@ fail() {
   exit 1
 }
 
-usage="usage: scripts/commit.sh [--amend <sha>] -F <message-file> [--] <path>..."
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  # The comment at the top of this file.
+  awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$0"
+  exit 0
+fi
+
+usage="usage: scripts/commit.sh -F <message-file> [--] <path>... | --amend <sha> [-F <message-file>] [--] [<path>...]"
+index_dir=$(mktemp -d)
+trap 'rm -rf "$index_dir"' EXIT
 amend=""
 if [[ "${1:-}" == "--amend" ]]; then
   [[ -n "${2:-}" ]] || fail "$usage"
   amend=$(git rev-parse --verify --quiet "$2^{commit}") || fail "$2 is not a commit"
   shift 2
 fi
-[[ "${1:-}" == "-F" && -n "${2:-}" ]] || fail "$usage"
-message=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
-[[ -s "$message" ]] || fail "$2 is empty or missing"
+if [[ -n "$amend" && "${1:-}" != "-F" ]]; then
+  [[ "${1:-}" == "--no-edit" ]] && shift
+  [[ "${1:-}" == "--" ]] && shift
+  # An -F after the paths would go in as one of them, and its file as another.
+  [[ "${1:-}" != -* && " $* " != *" -F "* ]] || fail "$usage"
+  (($# > 0)) || fail "name the paths to add to $(git rev-parse --short "$amend"), or give it a new message with -F"
+  message="$index_dir/message"
+  git log -1 --format=%B "$amend" | git stripspace > "$message"
+else
+  [[ "${1:-}" == "-F" && -n "${2:-}" ]] || fail "$usage"
+  message=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+  [[ -s "$message" ]] || fail "$2 is empty or missing"
+  shift 2
+  [[ "${1:-}" == "--" ]] && shift
+fi
 # commit-tree runs no hooks, so the commit-msg hook's subject check runs here,
 # and its copy-mark check once the commit's files are in the private index.
 "$(dirname "$0")/commit-subject.sh" "$message"
-shift 2
-[[ "${1:-}" == "--" ]] && shift
 [[ -n "$amend" ]] || (($# > 0)) || fail "name the paths to commit"
 
 # Paths come relative to where this runs; git wants them from the top.
@@ -84,8 +102,6 @@ match_index() {
   done
 }
 
-index_dir=$(mktemp -d)
-trap 'rm -rf "$index_dir"' EXIT
 subject=$(head -1 "$message")
 # commit-tree is plumbing and ignores commit.gpgsign, so a commit is signed
 # only when asked for here, the way `git commit` would sign it.
@@ -107,6 +123,7 @@ if [[ -n "$amend" ]]; then
   if [[ -n "$specs" ]]; then
     while IFS=$'\t' read -r file copy; do
       if [[ -z "$copy" ]]; then
+        [[ -e "$file" || -L "$file" || -n "$(git ls-tree "$amend" -- "$file")" ]] || fail "$file: no such file"
         git update-index --add --remove -- "$file"
       else
         mode=$(git ls-tree "$amend" -- "$file" | cut -d' ' -f1)
@@ -117,7 +134,10 @@ if [[ -n "$amend" ]]; then
   "$top/scripts/lint-staged.sh" "$parent"
   "$top/scripts/format-staged.sh" "$parent"
   node "$top/scripts/copy-marks.ts" "$message" "$parent"
-  commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$(git write-tree)" -p "$parent" -F "$message")
+  tree=$(git write-tree)
+  [[ "$message" != "$index_dir/message" || "$tree" != "$(git rev-parse "$amend^{tree}")" ]] ||
+    fail "none of the named paths differ from $(git rev-parse --short "$amend")"
+  commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$tree" -p "$parent" -F "$message")
   unset GIT_INDEX_FILE
   # Moves the branch only if it is still at the commit being replaced.
   git update-ref -m "commit (amend): $subject" HEAD "$commit" "$amend" 2> /dev/null ||
@@ -163,10 +183,15 @@ for attempt in 1 2 3 4 5; do
   # Moves the branch only if it is still at the commit's parent.
   if git update-ref -m "commit: $subject" HEAD "$commit" "$base" 2> /dev/null; then
     match_index
-    git log -1 --format='commit: %h %s' "$commit"
+    result=$(git log -1 --format='commit: %h %s' "$commit")
+    echo "$result"
     # The Commits-to contracts of the commits that wrote the lines this one
-    # changes, as a landing shows them. Shown, never enforced.
-    node "$top/scripts/commits-to.ts" "$base" "$commit" | sed 's/^commits whose/commit: commits whose/' || true
+    # changes, as a landing shows them. Shown, never enforced. The result goes
+    # on both sides of the list, for a reader of either end.
+    contracts=$(node "$top/scripts/commits-to.ts" "$base" "$commit" || true)
+    if [[ -n "$contracts" ]]; then
+      printf 'commit: %s\n%s\n' "$contracts" "$result"
+    fi
     exit 0
   fi
   echo "commit: the branch moved while committing; building on the new tip (attempt $attempt)"

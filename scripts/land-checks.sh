@@ -152,11 +152,11 @@ log_line() {
 # target, and a landing goes on past tests that fail there too, since another
 # change broke them. A failed test file the change touches, a failure the
 # report names no file for, or one that passes on the target fails the
-# landing.
+# landing, and its last lines say which it was.
 vitest_related() {
   local package=$1
   shift
-  local report status=0 failed file untouched=() touched=false projects=()
+  local report again status=0 asked=0 failed file untouched=() touched=false projects=()
   while [[ "${1:-}" == --project ]]; do
     projects+=("$1" "$2")
     shift 2
@@ -188,19 +188,35 @@ vitest_related() {
       untouched+=("$file")
     fi
   done <<< "$failed"
-  [[ "$touched" == false ]] || return "$status"
+  if [[ "$touched" == true ]]; then
+    echo "land: tests fail, at least one in a file this change edits:"
+    sed 's/^/  /' <<< "$failed"
+    return "$status"
+  fi
   for file in "${untouched[@]}"; do
     log_line "flaky $file"
   done
   echo "land: running once more the failed tests in files this change does not touch: ${untouched[*]}"
-  if (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% \
-    ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}"); then
+  # Vitest reports each failure, with its diff, on stderr.
+  again=$(mktemp "${TMPDIR:-/tmp}/land-vitest.XXXXXX")
+  if { (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% \
+    ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}" 2>&1 >&3) | tee "$again" >&2; } 3>&1; then
+    rm -f "$again"
     return 0
   fi
-  if fails_on_target "$package" ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}"; then
+  fails_on_target "$package" ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}" || asked=$?
+  if ((asked == 0)); then
+    rm -f "$again"
     echo "land: ${untouched[*]} fail on $target as well, so this landing goes on; name them in your report"
     return 0
   fi
+  if ((asked == 1)); then
+    echo "land: these failed here twice and pass on $target, so they are this change's to fix:"
+  else
+    echo "land: these failed here twice, and could not be run on $target:"
+  fi
+  awk '/Failed (Tests|Suites) [0-9]/ { on = 1 } on && lines++ < 80 { print } END { if (lines > 80) print "(" lines - 80 " more lines above)" }' "$again"
+  rm -f "$again"
   return 1
 }
 
@@ -209,19 +225,19 @@ vitest_related() {
 # checkout` leaves a submodule where it was, and a test that reads the skills
 # would then fail on the target for this change's skills. Not asked when the
 # change moves the lockfile, since the target's tests would run on this
-# change's dependencies.
+# change's dependencies. Returns 1 when they pass there, 2 when not asked.
 fails_on_target() {
   local package=$1 head status=0
   shift
-  ! grep -qxF pnpm-lock.yaml <<< "$changed" || return 1
+  ! grep -qxF pnpm-lock.yaml <<< "$changed" || return 2
   head=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
-  git checkout -q --detach "$target" || return 1
+  git checkout -q --detach "$target" || return 2
   trap 'git checkout -q "$head" && git submodule update -q registry' EXIT
   if ! git submodule update -q registry; then
     git checkout -q "$head"
     git submodule update -q registry || true
     trap - EXIT
-    return 1
+    return 2
   fi
   echo "land: running them on $target, to see whether they fail there as well"
   (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% "$@") || status=$?

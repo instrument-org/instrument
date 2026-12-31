@@ -145,11 +145,15 @@ export async function startModelStub(replies = [], { paceMs = 0, scripts = {}, s
           .reverse()
           .find((message) => message.role === "user");
         const scripted = scriptStep(parsed.messages ?? [], isTurn ? scripts : sideScripts);
+        // A finished turn's steps are asked about for the line they fold
+        // into (`work-summary.ts`), which no reply's words would pass for.
         const reply = scripted
           ? (scripted.reply ?? "Done.")
           : isTurn
             ? (queue.shift() ?? "Done.")
-            : sideReply(replies);
+            : lastText.includes("Steps, in order:")
+              ? "Did what was asked"
+              : sideReply(replies);
         requests.push({
           at,
           kind: isTurn ? "turn" : "side",
@@ -269,8 +273,12 @@ function textOf(content) {
     : "";
 }
 
-function sideReply(replies) {
-  const first = replies.find((each) => typeof each === "string") ?? "Stand-in";
+/** What a title is made from: the first words of the first reply that has any outside a fence. */
+export function sideReply(replies) {
+  const said = replies.flatMap((each) =>
+    typeof each === "string" ? [each.split("```", 1)[0].trim()] : [],
+  );
+  const first = said.find((each) => each !== "") ?? "Stand-in";
   return first.split(/\s+/).slice(0, 4).join(" ");
 }
 

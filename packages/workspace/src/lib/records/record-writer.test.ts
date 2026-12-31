@@ -1,8 +1,10 @@
 import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { noop } from "radashi";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
+import { fillDisk } from "../../test/helpers/full-disk";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { logFileName, settingsFileName } from "./file-names";
 import { openLog, openSettingsFile } from "./open-log";
@@ -296,6 +298,36 @@ describe("RecordWriter", () => {
       }),
     ).rejects.toThrow(/does not belong/);
   });
+});
+
+it("fails at once what is not to wait for room, and writes the rest once there is some", async () => {
+  let hasRoom: (isRoom: boolean) => void = noop;
+  const roomToSave = vi.fn(
+    () =>
+      new Promise<boolean>((resolve) => {
+        hasRoom = resolve;
+      }),
+  );
+  const log = await openLog({ dir: dir.path, header: HEADER, roomToSave });
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const makeRoom = await fillDisk(dir.path);
+  const saving = log.append(message(1));
+  await vi.waitFor(() => {
+    expect(roomToSave).toHaveBeenCalled();
+  });
+
+  const late = { line: recordLine({ ...message(2), seq: 2 }), seq: 2 };
+  await expect(log.appendLines([late], { failsAtOnce: true })).rejects.toThrow(
+    "space",
+  );
+  await expect(log.commit({ failsAtOnce: true })).rejects.toThrow("space");
+
+  makeRoom();
+  hasRoom(true);
+  await expect(saving).resolves.toBe(1);
+  expect((await logRecords()).records.map(({ seq }) => seq)).toEqual([0, 1]);
 });
 
 describe("openSettingsFile", () => {

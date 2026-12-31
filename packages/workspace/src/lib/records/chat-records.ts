@@ -25,6 +25,7 @@ import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { startsTurn } from "../chat/starts-turn";
 import { getCurrentDate } from "../get-current-date";
+import { isStorageFullError } from "../is-storage-full-error";
 import { isToolPart } from "../is-tool-part";
 import { publisher } from "../../rpc/publisher";
 import { recordChanged, recordMessageChanged } from "../record-changes";
@@ -305,6 +306,8 @@ interface RecordToQueue extends Pick<QueuedLine, "blobs" | "part"> {
 interface QueueOptions {
   /** Whether the file is synced once the lines are in it. */
   commit?: boolean;
+  /** Whether the lines fail rather than wait behind a save that waits for room, for a chat's delete. */
+  failsAtOnce?: boolean;
   /** Whether nothing is said as they are queued, for one the caller announces once it is synced. */
   quietly?: boolean;
   /** Asked of a blob whose write failed, whether to try it again. */
@@ -318,6 +321,39 @@ interface MovedFile {
   first?: QueuedLine;
   name: string;
   nextSeq: number;
+}
+
+/** A chat's saves that wait for room on a full disk (`roomToSave`), for what does not wait behind them. */
+class RoomWaits {
+  #errors = new Set<{ error: Error }>();
+  #tells = new Set<(error: Error) => void>();
+
+  /** A save that failed with `error` waits until `isRoom` answers. */
+  add(isRoom: Promise<boolean>, error: unknown): void {
+    if (!isStorageFullError(error)) {
+      return;
+    }
+    const wait = { error };
+    this.#errors.add(wait);
+    void isRoom.finally(() => this.#errors.delete(wait)).catch(noop);
+    for (const tell of this.#tells) {
+      tell(error);
+    }
+  }
+
+  /** What `work` answers, or the error of a save that waits before it does. */
+  failOver<T>(work: Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const [wait] = this.#errors;
+      if (wait) {
+        work.catch(noop);
+        reject(wait.error);
+        return;
+      }
+      this.#tells.add(reject);
+      work.then(resolve, reject).finally(() => this.#tells.delete(reject));
+    });
+  }
 }
 
 interface OpenChat {
@@ -344,6 +380,7 @@ interface OpenChat {
    * since another device's records of them were folded in after it opened.
    */
   reopen: Set<StoreId.Session>;
+  roomWaits: RoomWaits;
   writes: Set<Promise<unknown>>;
 }
 
@@ -1145,6 +1182,10 @@ export class ChatRecords {
    * line it names, which older builds go by, is written after it: where that
    * one fails the chat is deleted all the same.
    *
+   * It never waits for room on a full disk: where a save of the chat's does,
+   * or comes to before the line is in its place, it rejects with that save's
+   * error, and the save waits on.
+   *
    * With `ofThisDevice`, it says only what it had read of this device's own
    * logs: for what landed in them while the chat a first delete was written
    * for was stopping, without taking in what another device's brought since.
@@ -1154,8 +1195,11 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     { ofThisDevice = false }: { ofThisDevice?: boolean } = {},
   ): Promise<void> {
-    await this.landed(chatId);
-    await this.catchUp(chatId);
+    await this.#with(chatId, (chat) =>
+      chat.roomWaits.failOver(
+        this.landed(chatId).then(() => this.catchUp(chatId)),
+      ),
+    );
     await this.#with(chatId, async (chat) => {
       const standing = foldedSession(chat, sessionId)?.settings.archived;
       const at = this.#now();
@@ -1171,7 +1215,7 @@ export class ChatRecords {
         chat,
         sessionId,
         { t: "delete", at, archived, read },
-        { commit: true, quietly: true },
+        { commit: true, failsAtOnce: true, quietly: true },
       );
       if (archived.wrote) {
         await this.#archive(chat, sessionId, { at: archived.at, value: true });
@@ -1458,9 +1502,12 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     error: unknown,
   ): Promise<boolean> {
-    return (
-      this.#roomToSave?.(chat.id, sessionId, error) ?? Promise.resolve(false)
-    );
+    const isRoom = this.#roomToSave?.(chat.id, sessionId, error);
+    if (!isRoom) {
+      return Promise.resolve(false);
+    }
+    chat.roomWaits.add(isRoom, error);
+    return isRoom;
   }
 
   /**
@@ -1476,7 +1523,12 @@ export class ChatRecords {
     key: string,
     file: OwnFile,
     records: readonly RecordToQueue[],
-    { commit = false, quietly = false, roomToSave }: QueueOptions = {},
+    {
+      commit = false,
+      failsAtOnce = false,
+      quietly = false,
+      roomToSave,
+    }: QueueOptions = {},
   ): Promise<void> {
     const lines: QueuedLine[] = [];
     // Whether any was still queued.
@@ -1514,22 +1566,29 @@ export class ChatRecords {
     if (!quietly) {
       changed();
     }
-    const appended = (chat.chains.get(key) ?? Promise.resolve()).then(
-      async () => {
-        const writer = await file.writer;
-        for (const { blobs } of lines) {
-          for (const [name, bytes] of blobs ?? []) {
-            await writtenOnceRoom(
-              () => writeBlob(chat.dir, name, bytes),
-              roomToSave,
-            );
-          }
+    const ready = (chat.chains.get(key) ?? Promise.resolve()).then(async () => {
+      const writer = await file.writer;
+      for (const { blobs } of lines) {
+        for (const [name, bytes] of blobs ?? []) {
+          await writtenOnceRoom(
+            () => writeBlob(chat.dir, name, bytes),
+            roomToSave,
+          );
         }
-        // Not awaited, so the records queued behind them go in the same burst.
-        return { writer, written: writer.appendLines(lines) };
-      },
+      }
+      return writer;
+    });
+    const appended = (
+      failsAtOnce ? chat.roomWaits.failOver(ready) : ready
+    ).then(
+      // Not awaited, so the records queued behind them go in the same burst.
+      (writer) => ({
+        writer,
+        written: writer.appendLines(lines, { failsAtOnce }),
+      }),
     );
-    chat.chains.set(key, appended.catch(noop));
+    // Lines that fail at once can be done before the ones ahead of them are.
+    chat.chains.set(key, Promise.allSettled([ready, appended]));
     const land = async () => {
       try {
         const { writer, written } = await appended;
@@ -1539,7 +1598,7 @@ export class ChatRecords {
           chat.queue.delete(line);
         }
         if (commit && this.#fsync) {
-          await writer.commit();
+          await writer.commit({ failsAtOnce });
         }
       } catch (error) {
         // Lines in the file that could not be synced are still read.
@@ -1939,6 +1998,7 @@ export class ChatRecords {
       queue: new Set(),
       refoldFrom: 0,
       reopen: new Set(),
+      roomWaits: new RoomWaits(),
       writes: new Set(),
     };
     entry.open = chat;

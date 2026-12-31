@@ -33,16 +33,22 @@ export interface LogWriter {
   append(
     record: Unsequenced<Exclude<LogRecord, SessionHeader>>,
   ): Promise<number>;
-  appendLines(lines: readonly MadeLine[]): Promise<void>;
-  commit(): Promise<void>;
+  appendLines(
+    lines: readonly MadeLine[],
+    options?: { failsAtOnce?: boolean },
+  ): Promise<void>;
+  commit(options?: { failsAtOnce?: boolean }): Promise<void>;
   cursor(): LogCursor;
 }
 
 export interface SettingsWriter {
   readonly path: string;
   append(record: Unsequenced<SettingRecord>): Promise<number>;
-  appendLines(lines: readonly MadeLine[]): Promise<void>;
-  commit(): Promise<void>;
+  appendLines(
+    lines: readonly MadeLine[],
+    options?: { failsAtOnce?: boolean },
+  ): Promise<void>;
+  commit(options?: { failsAtOnce?: boolean }): Promise<void>;
   cursor(): LogCursor;
 }
 

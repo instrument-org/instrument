@@ -684,9 +684,10 @@ export function Omnibar({
               // Nothing typed over the place, so no list is showing and no
               // row is what was asked for. The place itself, entered as it
               // stands, goes there again the way a browser's address does: a
-              // path is opened afresh, and anything else hands the field
-              // back to the place. A page that doesn't exist may stand at a
-              // tab's own address, which reads as a path and is none.
+              // path is opened afresh, a site is loaded again, and anything
+              // else hands the field back to the place. A page that doesn't
+              // exist may stand at a tab's own address, which reads as a
+              // path and is none.
               const here = query.trim();
               const again =
                 location.kind === "missing" ? undefined : typedPathHere(query);
@@ -698,6 +699,13 @@ export function Omnibar({
               } else if (again) {
                 void openPath(again);
               } else if (resting !== undefined) {
+                if (
+                  location.kind === "page" &&
+                  here !== "" &&
+                  pickPlaceOf(event) === "here"
+                ) {
+                  openSite(location.url);
+                }
                 leaveField(event.currentTarget);
               }
               break;

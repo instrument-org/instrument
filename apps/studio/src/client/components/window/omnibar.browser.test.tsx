@@ -361,6 +361,31 @@ describe("a page's file pressed into", () => {
   });
 });
 
+describe("Return over a site's own address", () => {
+  it("loads the site again and gives the field back", async () => {
+    const url = "https://seeds.example/orders";
+    const loaded = vi.fn();
+    await renderInBrowser(
+      <Omnibar
+        initial={url}
+        location={{ kind: "page", url }}
+        onSite={loaded}
+        resting={<span>{url}</span>}
+      />,
+    );
+    const field = page.getByRole("combobox");
+    const box = field.element();
+    if (box instanceof HTMLInputElement) {
+      editField(box);
+    }
+    await userEvent.fill(field, url);
+    await userEvent.keyboard("{Enter}");
+
+    expect(loaded.mock.calls).toEqual([[url]]);
+    await expect.element(field).not.toHaveFocus();
+  });
+});
+
 // What the tab shows decides nothing about what words mean, so a folder, a
 // file and the app's own pages read them as a site's tab does.
 describe("words typed over any place", () => {

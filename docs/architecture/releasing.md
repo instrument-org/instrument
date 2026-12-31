@@ -14,6 +14,8 @@ Where a build comes from and where it goes. [auto-updater.md](auto-updater.md) i
 
 To S3 first, which is what ships. The publish job syncs the installers and the electron-updater manifests (`latest.yml`, `latest-linux*.yml`, `mac/latest-mac.yml`, and the channel variants) into the `instrument-releases` bucket named in [`electron-builder.ts`](../../apps/studio/electron-builder.ts), at the endpoint held in the `BUILDER_PUBLISH_S3_ENDPOINT` repository variable. The bucket answers at `releases.instrument.work` and at `releases.tryinstrument.com`, the host builds from before 3.0 read.
 
+Beside them goes `contents/<version>.json`, the packages and programs the release contains, its skills' included, with the platforms each is on. Each leg writes its part as it packages ([`app-contents.ts`](../../apps/studio/electron-builder/app-contents.ts)), never into the app, and the publish job joins them ([`merge-contents.ts`](../../apps/studio/scripts/merge-contents.ts)). The team's reports Worker compares it with published vulnerabilities. A program added to the app that no npm package names goes in `PROGRAMS` there, or nobody hears about its bugs. LibreOffice, which the app downloads when it first needs it, isn't in the list, and neither are gawk, sed and PDFium, whose bugs no source the Worker reads has.
+
 Before anything is uploaded the job signs the Linux feeds, and fails if it can't ([the Linux feed key](#the-linux-feed-key)).
 
 ### The Mac feeds

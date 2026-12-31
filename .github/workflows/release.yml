@@ -343,6 +343,7 @@ jobs:
             ${{ runner.temp }}/dist/*.blockmap
             ${{ runner.temp }}/dist/*.snap
             ${{ runner.temp }}/dist/velopack/*
+            ${{ runner.temp }}/dist/contents-*.json
             !${{ runner.temp }}/dist/builder-debug.yml
           retention-days: 30
           if-no-files-found: ignore
@@ -464,6 +465,13 @@ jobs:
       # manifests do not pair up.
       - name: Merge the Mac update manifests
         run: node apps/studio/scripts/merge-mac-feeds.ts artifacts
+
+      # What the release contains, by name and version, at `contents/` in the
+      # bucket, for the check that compares it with published vulnerabilities.
+      # A release without it still ships; the check says when it finds none.
+      - name: List what the release contains
+        continue-on-error: true
+        run: node apps/studio/scripts/merge-contents.ts artifacts --version "${GITHUB_REF_NAME#v}"
 
       # A stable cut behind the betas still builds every channel's feed; the
       # ones whose live feed is newer stay as they are.

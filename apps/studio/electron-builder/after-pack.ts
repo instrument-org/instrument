@@ -10,6 +10,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "../src/shared/third-party-licenses";
+import { writeAppContents } from "./app-contents";
 import { documentTypesWearingAppIcon } from "./file-associations";
 import {
   type ElectronPlatform,
@@ -387,6 +388,21 @@ function writePackagedLicenses(context: AfterPackContext) {
       `afterPack: packages whose license is copyleft, unusual or missing, or that ship no text: ${review.map((notice) => `${notice.name}@${notice.version} (${notice.license})`).join(", ")}`,
     );
   }
+
+  const contentsFile = path.join(
+    context.outDir,
+    `contents-${platformName}-${Arch[context.arch]}.json`,
+  );
+  const contents = writeAppContents({
+    electronVersion: context.packager.info.framework.version,
+    entries,
+    file: contentsFile,
+    packages: notices,
+    resourcesDir: resolveResourcesDir(context.appOutDir, platformName),
+  });
+  console.log(
+    `afterPack: listed ${contents.length} packages and programs in ${contentsFile}`,
+  );
 }
 
 function verifyPackagedPnpm(context: AfterPackContext) {

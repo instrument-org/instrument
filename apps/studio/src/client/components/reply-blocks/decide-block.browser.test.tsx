@@ -134,3 +134,22 @@ it("offers nothing to press while it arrives, half a line included", async () =>
   expect(page.getByRole("checkbox").elements()).toHaveLength(1);
   expect(button().elements()).toHaveLength(0);
 });
+
+it("shows every line of a long list, since its button acts on them all", async () => {
+  const lines = Array.from(
+    { length: 30 },
+    (_, index) => `- [x] **Folder ${(index + 1).toString()}**: old`,
+  );
+  await renderInBrowser(
+    <InChat
+      markdown={[
+        "```decide",
+        "button: Archive these folders",
+        ...lines,
+        "```",
+      ].join("\n")}
+    />,
+  );
+  await expect.element(page.getByText("30 of 30 selected")).toBeVisible();
+  expect(page.getByRole("checkbox").elements()).toHaveLength(30);
+});

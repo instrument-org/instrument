@@ -28,10 +28,6 @@ import { useReplyMarkdown } from "./reply-markdown-context";
 
 type AnswerLine = SessionMessageDataPart.ListAnswerDataPart["lines"][number];
 
-/** A longer list than this opens on its first {@link FOLDED_TO} lines. */
-const FOLDS_PAST = 12;
-const FOLDED_TO = 10;
-
 /**
  * What the person wrote on lines of lists they have not answered yet, by the
  * reply's part and the line, so a list scrolled away and back still has it.
@@ -41,7 +37,8 @@ const notesAtom = atom<Readonly<Record<string, string>>>({});
 /**
  * A list the person has the say on line by line: ticked where the reply
  * suggests it, with a few words of their own on any line, and one button that
- * sends what they settled on as their message. Ticks are kept with the chat,
+ * sends what they settled on as their message. Every line shows however many
+ * there are, since the button acts on all of them. Ticks are kept with the chat,
  * as a checklist's are, so the list can wait for days and on any computer.
  * Outside a chat's own conversation it is only read.
  */
@@ -228,9 +225,6 @@ function ListBox({
   onTick?: ((item: string, checked: boolean) => void) | undefined;
 }) {
   const markdown = useReplyMarkdown();
-  const [isUnfolded, setIsUnfolded] = useState(false);
-  const isFolded = !isUnfolded && lines.length > FOLDS_PAST;
-  const shown = isFolded ? lines.slice(0, FOLDED_TO) : lines;
   return (
     <ChatBox
       className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
@@ -242,7 +236,7 @@ function ListBox({
         </div>
       )}
       <ul>
-        {shown.map((line, index) => (
+        {lines.map((line, index) => (
           <Line
             key={line.item}
             line={line}
@@ -252,17 +246,6 @@ function ListBox({
           />
         ))}
       </ul>
-      {isFolded && (
-        <button
-          className="px-3.5 py-1.5 pl-10 text-[13px] text-muted-foreground hover:text-foreground"
-          onClick={() => {
-            setIsUnfolded(true);
-          }}
-          type="button"
-        >
-          Show {lines.length - FOLDED_TO} more
-        </button>
-      )}
       {list.rest.length > 0 && (
         <div className="px-3.5 py-1.5 text-[13px] text-muted-foreground">
           {markdown.inline(list.rest.join(" "))}

@@ -260,6 +260,8 @@ describe("useWindowCommands", () => {
   it("reopens a closed entry as an agent asked, or as the person did", async () => {
     renderWithDefaultStore(<Window />);
     stream.push({ byAgent: true, entry: "closed_1", type: "reopenClosed" });
+    const closed = { id: "closed_3", pathname: "/groups/a" };
+    stream.push({ closed, entry: "closed_3", type: "reopenClosed" });
     stream.push({ entry: "closed_2", type: "reopenClosed" });
     await vi.waitFor(
       () => {
@@ -270,6 +272,8 @@ describe("useWindowCommands", () => {
     expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_1", {
       byAgent: true,
     });
+    // What another window's list held, whose group this window has.
+    expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_3", { closed });
   });
 
   it("starts a new chat's draft with the words a link brought", async () => {

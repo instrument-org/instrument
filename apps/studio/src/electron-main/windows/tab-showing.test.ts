@@ -8,6 +8,7 @@ import {
   otherStripShowing,
   stripShowing,
   windowListingAny,
+  windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
@@ -113,6 +114,21 @@ describe("windowListingGroup", () => {
     ],
   ])("%s", (_label, windows, expected) => {
     expect(windowListingGroup("g", windows)).toBe(expected);
+  });
+});
+
+describe("windowGroupMovedTo", () => {
+  it.each([
+    ["the window the group moved to", ["h"], ["g"], "other"],
+    ["none while the list's own window has it too", ["g"], ["g"], null],
+    ["none where no window has it", ["h"], [], null],
+  ])("is %s", (_label, own, other, expected) => {
+    expect(
+      windowGroupMovedTo("g", "own", [
+        { listed: own, window: "own" },
+        { listed: other, window: "other" },
+      ]),
+    ).toBe(expected);
   });
 });
 

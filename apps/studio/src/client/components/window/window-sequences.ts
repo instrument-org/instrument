@@ -1,6 +1,6 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { emptyTabsModel, withGroupCameBack } from "@/shared/tabs-model";
-import { closedTabsOf } from "@/shared/window/closed-entry";
+import { closedInGroup, closedTabsOf } from "@/shared/window/closed-entry";
 import { unlistedTabGroups, WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
@@ -51,7 +51,8 @@ export const WINDOW_RULES = {
   moveKeeps: "A group moved to another window keeps its layout",
   oneWindow: "A group is open in one window at a time",
   relaunchKeeps: "A relaunch keeps every group an open window shows",
-  reopenHere: "What a window reopens comes back in that window",
+  reopenHere:
+    "What a window reopens comes back in that window, or in the one its group moved to",
   throws: "No action throws",
   unique: "No tab is in two places",
   windowBack:
@@ -456,15 +457,21 @@ export class Windows {
         return `${win.id}: close group ${group}`;
       }
       case "reopen": {
-        const win = this.win(action.w);
-        const entry = win?.closed.recentlyClosed[0];
-        if (!win || !entry) {
+        const asked = this.win(action.w);
+        const entry = asked?.closed.recentlyClosed[0];
+        if (!asked || !entry) {
           return undefined;
         }
-        win.closed = applyAppTabCommand(
-          win.closed,
+        asked.closed = applyAppTabCommand(
+          asked.closed,
           appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
         );
+        // `reopenWhereGroupMoved` in electron-main/windows/app-window.ts.
+        const closedIn = closedInGroup(entry);
+        const win =
+          (closedIn !== undefined && !asked.list.includes(closedIn)
+            ? this.openWins().find((each) => each.list.includes(closedIn))
+            : undefined) ?? asked;
         // `reopenClosed` in use-reopen-closed.ts.
         const reopening = reopeningOf(entry, {
           again: (tab) => reopenedTab(tab, this.id("again")),
@@ -500,13 +507,18 @@ export class Windows {
           }
           this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
         }
-        if (!win.list.includes(group)) {
+        if (
+          !win.list.includes(group) ||
+          (closedIn !== undefined &&
+            group !== closedIn &&
+            this.openWins().some((each) => each.list.includes(closedIn)))
+        ) {
           this.fail(
             "reopenHere",
-            `${win.id} reopened into ${group}, which it does not list`,
+            `${asked.id} reopened a close of ${closedIn ?? "a whole group"} into ${group} in ${win.id}`,
           );
         }
-        return `${win.id}: reopen the last thing closed`;
+        return `${asked.id}: reopen the last thing closed`;
       }
       case "showGroup": {
         // A group picked in the side panel's chat list (`show` in `useTabGroupActions`).

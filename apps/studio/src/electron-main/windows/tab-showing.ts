@@ -79,6 +79,23 @@ export function windowListingGroup<W>(
   return (listing.find(({ up }) => up === group) ?? listing[0])?.window ?? null;
 }
 
+/**
+ * The window, other than the one whose closed list has a close (`from`),
+ * that reopens it: one listing the tab group it closed in, which moved there
+ * since. Null while `from` lists the group itself, or no window does.
+ */
+export function windowGroupMovedTo<W>(
+  group: string,
+  from: W,
+  windows: readonly { listed: readonly string[]; up?: string; window: W }[],
+): W | null {
+  return windows.some(
+    ({ listed, window }) => window === from && listed.includes(group),
+  )
+    ? null
+    : windowListingGroup(group, windows);
+}
+
 /** Of the windows in the order given, the first listing any of these tab groups, up or behind. */
 export function windowListingAny<W>(
   groups: readonly string[],

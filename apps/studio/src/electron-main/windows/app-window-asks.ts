@@ -1,6 +1,8 @@
 import { fileHref } from "@/shared/computer-href";
 import { isWebAddress } from "@instrument-org/shared";
 
+import { type ClosedEntry } from "@/electron-main/stores/workspace/closed-list";
+
 /**
  * What something outside the window asks it to put up: a screen by its
  * route, from a link, a file handed to the app, which the window places
@@ -81,10 +83,13 @@ export type AppWindowAsk =
    * One an agent asked for outside a turn the person started (`byAgent`)
    * leaves the window on the group it shows and the keyboard where it is,
    * with whether the group it goes back into is on screen (`isOnScreen`,
-   * `isGroupOnScreen`) where main knows it.
+   * `isGroupOnScreen`) where main knows it. One taken off another window's
+   * list, whose tab group this window has (`reopenWhereGroupMoved`), comes
+   * with what it held (`closed`).
    */
   | {
       byAgent?: true;
+      closed?: ClosedEntry;
       entry: string;
       isOnScreen?: boolean;
       type: "reopenClosed";

@@ -48,7 +48,7 @@ import { runMenuAction } from "./menu-action-runs";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type GroupTabLanding } from "@/shared/tabs";
+import { type GroupTabLanding, type TabsModel } from "@/shared/tabs";
 import { safe } from "@orpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
@@ -186,10 +186,7 @@ export function useWindowCommands(
     receiveGroupTab: (key: string, landing: GroupTabLanding) => void;
     reopenTab: () => void;
     /** A tab, side or group on this window's closed list, by its entry, reopened; for an agent (`byAgent`), with what is in front left as it is. */
-    reopenClosed: (
-      entry: string,
-      options?: { byAgent?: boolean; isOnScreen?: boolean },
-    ) => void;
+    reopenClosed: (entry: string, options?: ReopenAsked) => void;
     /** The caret into the window's field, wherever it was. */
     search: () => void;
     /** The inbox's search, over every chat, brought up with the caret in it. */
@@ -832,11 +829,15 @@ type AskHandlers = {
   openGroup: (ask: GroupAsk) => void;
   openOutsideLink: (href: string, project?: string) => void;
   openScreen: (href: string) => void;
-  reopenClosed: (
-    entry: string,
-    options?: { byAgent?: boolean; isOnScreen?: boolean },
-  ) => void;
+  reopenClosed: (entry: string, options?: ReopenAsked) => void;
 };
+
+/** How a closed entry comes back (`reopenClosed` in `use-reopen-closed.ts`). */
+interface ReopenAsked {
+  byAgent?: boolean;
+  closed?: TabsModel["recentlyClosed"][number];
+  isOnScreen?: boolean;
+}
 
 /** The asks that open something a person pressed: a link, a file, a notification, New Chat in a menu. */
 const OPENED_BY_PERSON: ReadonlySet<
@@ -921,17 +922,13 @@ function put(
       break;
     }
     case "reopenClosed": {
-      handlers.reopenClosed(
-        ask.entry,
-        ask.byAgent === true
-          ? {
-              byAgent: true,
-              ...(ask.isOnScreen === undefined
-                ? {}
-                : { isOnScreen: ask.isOnScreen }),
-            }
-          : {},
-      );
+      handlers.reopenClosed(ask.entry, {
+        ...(ask.closed !== undefined && { closed: ask.closed }),
+        ...(ask.byAgent === true && {
+          byAgent: true,
+          ...(ask.isOnScreen !== undefined && { isOnScreen: ask.isOnScreen }),
+        }),
+      });
       break;
     }
   }

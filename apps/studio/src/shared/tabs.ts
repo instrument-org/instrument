@@ -45,7 +45,7 @@ export type Tab = z.output<typeof TabSchema>;
  * and below its group in the sidebar (`sidebarPlace`), where a reopen that
  * makes a group lists it again.
  */
-const ClosedTabSchema = TabSchema.extend({
+export const ClosedTabSchema = TabSchema.extend({
   closedAt: z.number().optional(),
   focused: z.boolean().optional(),
   groupTab: z.unknown().optional(),

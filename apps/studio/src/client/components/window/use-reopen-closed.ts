@@ -17,12 +17,22 @@ import {
   isHomeTab,
   reopenedTab,
 } from "@/shared/window/tab-model";
-import { closedTabsOf } from "@/shared/window/closed-entry";
+import { closedInGroup, closedTabsOf } from "@/shared/window/closed-entry";
+import { keptInOtherWindows } from "@/client/lib/kept-state";
+import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { matchScreen } from "@/shared/window/window-href";
 import { noteRestoredTabs } from "./restored-tabs";
 import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { type useWindowCloses } from "./use-window-closes";
+
+interface ReopenOptions {
+  byAgent?: boolean;
+  /** What the entry holds, for one another window's list had. */
+  closed?: TabsModel["recentlyClosed"][number];
+  from?: string;
+  isOnScreen?: boolean;
+}
 
 export function useReopenClosed({
   closingAsWritten,
@@ -87,22 +97,49 @@ export function useReopenClosed({
    * in a group on screen (`isOnScreen`, as main reads it, else whether this
    * window shows it), where it waits behind; a side comes back beside what is up; a group is
    * listed where it was and not shown.
+   *
+   * A tab or side whose group moved to another open window comes back there
+   * (`reopenWhereGroupMoved` in main), and is handed to that window as
+   * `closed`, off this one's list.
    */
-  const reopenClosed = (
-    id: TabId,
-    {
-      byAgent = false,
-      from,
-      isOnScreen,
-    }: { byAgent?: boolean; from?: string; isOnScreen?: boolean } = {},
-  ) => {
-    const entry = store.get(recentlyClosedAtom).find((each) => each.id === id);
+  const reopenClosed = (id: TabId, options: ReopenOptions = {}) => {
+    const { byAgent = false, closed, isOnScreen } = options;
+    const entry =
+      closed ?? store.get(recentlyClosedAtom).find((each) => each.id === id);
     if (!entry) {
       return;
     }
+    if (closed === undefined && isGroupElsewhere(closedInGroup(entry))) {
+      void rpcClient.window.reopenWhereItsGroupMoved
+        .call({
+          ...(byAgent && { byAgent: true }),
+          entry: id,
+          ...(isOnScreen !== undefined && { isOnScreen }),
+        })
+        .catch(() => false)
+        .then((isTaken) => {
+          if (!isTaken) {
+            reopenHere(entry, options);
+          }
+        });
+      return;
+    }
+    reopenHere(entry, options);
+  };
+  /** Whether another window, open or closed to come back, lists a group and this one doesn't. */
+  const isGroupElsewhere = (group: string | undefined) =>
+    group !== undefined &&
+    !groupList.open.some((each) => each.group === group) &&
+    keptInOtherWindows(TAB_GROUPS_KEY).some(
+      (kept) => keptTabGroupsOf(kept)?.includes(group) === true,
+    );
+  const reopenHere = (
+    entry: TabsModel["recentlyClosed"][number],
+    { byAgent = false, from, isOnScreen }: ReopenOptions,
+  ) => {
     store.set(
       appTabsAtom,
-      appTabCommand("closedChanged", { added: [], forgotten: [id] }),
+      appTabCommand("closedChanged", { added: [], forgotten: [entry.id] }),
     );
     reopenEntry(entry, {
       ...(byAgent && {

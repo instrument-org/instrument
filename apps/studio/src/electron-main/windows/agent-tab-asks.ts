@@ -4,7 +4,7 @@ import {
 } from "@/shared/window/agent-tab-ask";
 import { workingTabOf } from "@/shared/working-tab";
 import { freshTabId } from "@/shared/tab-actions";
-import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
+import { closedInGroup } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { type WindowTab } from "@/shared/window/window-tab";
@@ -67,6 +67,7 @@ import {
   listChatGroupInNextWindow,
   pageHearingAgents,
   tabGroupsByWindow,
+  reopenWhereGroupMoved,
   windowWithClosed,
 } from "@/electron-main/windows/app-window";
 import { askWindowTabs } from "@/electron-main/windows/ask-window-tabs";
@@ -730,7 +731,8 @@ function followAgent(
 
 /**
  * An agent's reopen of a close on the closed list, by its entry, sent to the
- * window whose list has it, which may be another than its chat's. Asked in
+ * window whose list has it, which may be another than its chat's, or to the
+ * one its tab group moved to since (`reopenWhereGroupMoved`). Asked in
  * a turn the person started (`isPersonsTurn`), the window reopens it as
  * their own restore does, switching to it; otherwise it stays on the group
  * it shows, where it is (`byAgent`). Answers the group a tab or side went
@@ -745,22 +747,21 @@ function reopenForAgent({
   if (found === undefined) {
     return undefined;
   }
-  const group =
-    closedSideOf(found.closed)?.group ?? closedGroupTabOf(found.closed)?.group;
+  const group = closedInGroup(found.closed);
   const isOpenStill =
     group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
-  askWindow(found.window, {
-    ...(isPersonsTurn === true
+  const asked: { byAgent?: true; isOnScreen?: boolean } =
+    isPersonsTurn === true
       ? {}
       : {
           byAgent: true,
           ...(group === undefined
             ? {}
             : { isOnScreen: isGroupOnScreen(group) }),
-        }),
-    entry,
-    type: "reopenClosed",
-  });
+        };
+  if (!reopenWhereGroupMoved(entry, found.window, asked)) {
+    askWindow(found.window, { ...asked, entry, type: "reopenClosed" });
+  }
   return isOpenStill ? { group } : {};
 }
 

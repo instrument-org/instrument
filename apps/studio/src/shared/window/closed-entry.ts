@@ -91,6 +91,16 @@ export function closedSideOf(entry: {
       };
 }
 
+/**
+ * The tab group a closed tab or side goes back into while a window has it
+ * open; none for a whole group, which comes back as a group of its own.
+ */
+export function closedInGroup(
+  entry: Parameters<typeof closedSideOf>[0] & { groupTab?: unknown },
+): string | undefined {
+  return closedSideOf(entry)?.group ?? closedGroupTabOf(entry)?.group;
+}
+
 /** Whether a kept value is a tab of a group, as `closeGroupTab` alone writes one. */
 function isGroupTabRecord(
   value: unknown,

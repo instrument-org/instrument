@@ -26,6 +26,7 @@ import {
   otherAppWindows,
   canReopenClosedAppWindow,
   reopenClosedAppWindow,
+  reopenWhereGroupMoved,
   showInOtherWindow as showElsewhere,
   tabGroupsInOtherWindows,
   phoneChatListed as notePhoneChatListed,
@@ -44,6 +45,7 @@ import {
   tabCarryViewOf,
 } from "@/electron-main/windows/tab-carry";
 import {
+  ClosedTabSchema,
   HeldLandingSchema,
   TabMoveDestinationSchema,
   TabSchema,
@@ -129,6 +131,7 @@ const AskSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     byAgent: z.literal(true).optional(),
+    closed: ClosedTabSchema.optional(),
     entry: z.string(),
     isOnScreen: z.boolean().optional(),
     type: z.literal("reopenClosed"),
@@ -261,6 +264,25 @@ const reopenClosed = base
       webContentsId: context.webContentsId,
     }),
   );
+
+/**
+ * Has a close on the asking window's list reopened in the open window its
+ * tab group moved to (`reopenWhereGroupMoved`); false for the asking window
+ * to reopen it itself.
+ */
+const reopenWhereItsGroupMoved = base
+  .input(
+    z.object({
+      byAgent: z.literal(true).optional(),
+      entry: z.string(),
+      isOnScreen: z.boolean().optional(),
+    }),
+  )
+  .output(z.boolean())
+  .handler(({ context, input: { entry, ...asked } }) => {
+    const window = getCallingWindow(context.webContentsId);
+    return window !== null && reopenWhereGroupMoved(entry, window, asked);
+  });
 
 /**
  * Brings forward another open window's tab showing what an address shows,
@@ -636,6 +658,7 @@ export const window = {
   placeGroupTabCarry,
   openNew,
   reopenClosed,
+  reopenWhereItsGroupMoved,
   tabGroupsOnOtherComputers,
   pressMenuBar,
   showInOtherWindow,

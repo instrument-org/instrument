@@ -59,7 +59,7 @@ import {
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
 import { type WindowGroups } from "@/shared/window/agent-tab-ask";
-import { closedTabsOf } from "@/shared/window/closed-entry";
+import { closedInGroup, closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
@@ -138,6 +138,7 @@ import {
   type StripOf,
   stripShowing,
   windowListingAny,
+  windowGroupMovedTo,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowListingLastUp,
@@ -1265,9 +1266,10 @@ export function canReopenClosedAppWindow() {
 /**
  * Whatever closed last over every window, the way a browser's restore list
  * is one per profile: the window closed last, as it was, or another open
- * window's tab, side or group, which that window reopens and comes forward
- * with. With `after`, the asking window's (`webContentsId`) own newest close,
- * only one closed later than that, so the asking window's comes back first.
+ * window's tab, side or group, which that window, or the one its tab group
+ * moved to (`reopenWhereGroupMoved`), reopens and comes forward with. With
+ * `after`, the asking window's (`webContentsId`) own newest close, only one
+ * closed later than that, so the asking window's comes back first.
  * False when nothing here came back, for the asking window to reopen its own.
  */
 export function reopenClosedAppWindow({
@@ -1284,14 +1286,63 @@ export function reopenClosedAppWindow({
     (after === undefined || other.closedAt > after) &&
     (windowAt === undefined || other.closedAt >= windowAt)
   ) {
-    bringForward(other.window);
-    askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
+    if (!reopenWhereGroupMoved(other.entry, other.window)) {
+      bringForward(other.window);
+      askWindow(other.window, { entry: other.entry, type: "reopenClosed" });
+    }
     return true;
   }
   if (after !== undefined && windowAt !== undefined && windowAt <= after) {
     return false;
   }
   return reopenLastClosedWindow();
+}
+
+/**
+ * Has a tab or side on one window's closed list (`from`) reopened in the
+ * open window its tab group moved to since, taking it off that list. That
+ * window comes forward with it, unless an agent asked outside a turn the
+ * person started (`byAgent`). False where the group is in no other open
+ * window, for `from` to reopen it; true for an entry no longer on the list,
+ * which came back already.
+ */
+export function reopenWhereGroupMoved(
+  entry: string,
+  from: BrowserWindow,
+  asked: { byAgent?: true; isOnScreen?: boolean } = {},
+): boolean {
+  const fromId = appWindowIdOfWindow(from);
+  if (fromId === undefined) {
+    return false;
+  }
+  const closed = keptTabsOf(fromId).recentlyClosed.find(
+    (each) => each.id === entry,
+  );
+  if (closed === undefined) {
+    return true;
+  }
+  const group = closedInGroup(closed);
+  const window =
+    group === undefined
+      ? null
+      : windowGroupMovedTo(
+          group,
+          from,
+          groupListsOf(
+            getAppWindows().filter(
+              (each) => each === from || listening.has(each.webContents.id),
+            ),
+          ),
+        );
+  if (window === null) {
+    return false;
+  }
+  changeClosedList(fromId, { added: [], forgotten: [entry] });
+  if (asked.byAgent !== true) {
+    bringForward(window);
+  }
+  askWindow(window, { ...asked, closed, entry, type: "reopenClosed" });
+  return true;
 }
 
 /** The window closed last, as it was: File › Reopen Closed Window. False when none can come back. */

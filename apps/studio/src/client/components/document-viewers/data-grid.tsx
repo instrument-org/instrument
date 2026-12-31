@@ -986,7 +986,16 @@ export function DataGrid({
               </div>
             </div>
           </ContextMenuTrigger>
-          <ContextMenuContent>
+          <ContextMenuContent
+            onCloseAutoFocus={(event) => {
+              // The menu had the keyboard as the cell opened.
+              const cell = grid?.querySelector("[data-grid-editor]");
+              if (cell instanceof HTMLElement) {
+                event.preventDefault();
+                cell.focus({ preventScroll: true });
+              }
+            }}
+          >
             {block && onAsk && (
               <>
                 <ContextMenuItem

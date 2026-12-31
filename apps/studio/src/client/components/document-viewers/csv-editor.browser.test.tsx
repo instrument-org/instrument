@@ -171,3 +171,12 @@ it("clears the selection when its row is removed or filtered out", async () => {
   await expect.element(page.getByText("Cherries")).not.toBeInTheDocument();
   expect(selected()).toEqual([]);
 });
+
+it("types in the cell opened from the menu", async () => {
+  await open();
+  await userEvent.click(price("Bananas"), { button: "right" });
+  await userEvent.click(page.getByText("Rename “price”"));
+  await userEvent.keyboard(" each{Enter}");
+  await flushFileWrites(PATH);
+  expect(disk.text).toBe(PRICES.replace("price", "price each"));
+});

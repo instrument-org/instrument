@@ -2,6 +2,7 @@ import { TAB_GROUPS_FILE_NAME } from "@instrument-org/shared";
 
 import { ACTIVITY_FOLDER, MONTH_FILE } from "../activity/log-file";
 import { DEVICE_FILE_NAME } from "../records/device-file";
+import { DEVICE_CONNECTIONS_FILE_NAME } from "../records/device-connections-file";
 import { DEVICE_MODELS_FILE_NAME } from "../records/device-models-file";
 import { DEVICE_NOTICES_FILE_NAME } from "../records/device-notices-file";
 import { DEVICE_STATUS_FILE_NAME } from "../records/device-status-file";
@@ -77,6 +78,8 @@ export const DEVICES_KINDS: readonly CopiedKind[] = [
   wholeKind(DEVICE_STATUS_FILE_NAME),
   // The models a computer can run, read by the other devices.
   wholeKind(DEVICE_MODELS_FILE_NAME),
+  // The accounts and keys it runs them through, by name.
+  wholeKind(DEVICE_CONNECTIONS_FILE_NAME),
   // What its chats tell the person, shown by the computer they are using.
   wholeKind(DEVICE_NOTICES_FILE_NAME),
   // Whether a phone or an iPad has the app open, read by every computer.

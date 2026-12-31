@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { chatFor } from "../test/helpers/chat-record";
 import {
   chatComputer,
+  chatModelConnection,
   chatModelURI,
   chatModelURIElsewhere,
   chatSchedule,
@@ -240,6 +241,10 @@ describe("the account a chat's model is on", () => {
 
     expect(await chatModelURI(models, chatId)).toBe(on(SECOND));
     expect(await chatModelURIElsewhere(models, chatId)).toBeUndefined();
+    expect(await chatModelConnection(chatId)).toEqual({
+      account: PERSONAL,
+      id: FIRST,
+    });
 
     (await setChatModel(models, chatId, on(SECOND)))._unsafeUnwrap();
     expect(await written(chatId)).toEqual([]);

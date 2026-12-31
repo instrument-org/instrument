@@ -143,8 +143,13 @@ async function chatOn(model?: AIGatewayModelURI.Type) {
   return { chatId, messageId, sessionId };
 }
 
-function listed(id: string) {
-  return { id, name: id, provider: CLAUDE_ACCOUNT_PROVIDER_CONFIG.type };
+function listed(id: string, connection?: string) {
+  return {
+    ...(connection !== undefined && { connection }),
+    id,
+    name: id,
+    provider: CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
+  };
 }
 
 /** The chat's model setting once this computer has run a turn another device asked of it. */
@@ -152,10 +157,13 @@ async function modelAfterAsk({
   asks,
   chat,
   models,
+  on,
 }: {
   asks: string;
   chat: Awaited<ReturnType<typeof chatOn>>;
   models: ModelAccess;
+  /** The connection the ask names, where the person picked one. */
+  on?: string;
 }) {
   const services = servicesWith(models);
   (
@@ -165,7 +173,7 @@ async function modelAfterAsk({
       from: DEVICE_B,
       id: StoreId.newSessionId(),
       kind: "turn",
-      turn: { message: chat.messageId, model: listed(asks) },
+      turn: { message: chat.messageId, model: listed(asks, on) },
     })
   )._unsafeUnwrap();
   await answerAsksHere(
@@ -188,6 +196,37 @@ describe("a turn asked of a computer with two accounts of one plan", () => {
     expect(await modelAfterAsk({ asks, chat, models: signedInTo(BOTH) })).toBe(
       claudeModel(SECOND, asks).uri,
     );
+  });
+
+  it.each([
+    { name: "a chat on the other one", uri: claudeModel(SECOND, OPUS).uri },
+    { name: "a new chat", uri: undefined },
+  ])("runs $name on the account the ask names", async ({ uri }) => {
+    const models = signedInTo(BOTH, {
+      defaultModelURI: () => Promise.resolve(claudeModel(SECOND, OPUS).uri),
+    });
+
+    expect(
+      await modelAfterAsk({
+        asks: OPUS,
+        chat: await chatOn(uri),
+        models,
+        on: FIRST,
+      }),
+    ).toBe(claudeModel(FIRST, OPUS).uri);
+  });
+
+  it("stays on the chat's account where the one the ask names is gone", async () => {
+    const chat = await chatOn(claudeModel(SECOND, OPUS).uri);
+
+    expect(
+      await modelAfterAsk({
+        asks: OPUS,
+        chat,
+        models: signedInTo(BOTH),
+        on: "claude-account-gone",
+      }),
+    ).toBe(claudeModel(SECOND, OPUS).uri);
   });
 
   it("starts a new chat on the default model's account", async () => {
@@ -245,14 +284,15 @@ describe("a turn asked of a computer with two accounts of one plan", () => {
     },
   );
 
-  it("stays on the chat's account with Run here", async () => {
+  it("stays on the chat's account with Run here, whichever was picked on the other computer", async () => {
     const chat = await chatOn(claudeModel(SECOND, OPUS).uri);
     const models = signedInTo(BOTH);
     await askTurnElsewhere({
       chatId: chat.chatId,
       device: DEVICE_B,
       message: chat.messageId,
-      model: listed(SONNET),
+      // The other computer's own first account, of the same id as this one's.
+      model: listed(SONNET, FIRST),
     });
 
     expect(

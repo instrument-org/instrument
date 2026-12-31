@@ -32,28 +32,25 @@ const claudeUsage = vi.hoisted(() => ({
   read: undefined as Promise<void> | undefined,
   windows: [] as { label: string; resetsAt?: string; used: number }[],
 }));
-vi.mock("@/client/rpc/client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/client/rpc/client")>();
-  const usage = {
-    queryOptions: ({ input }: { input: { accountId: string } }) => ({
-      queryFn: async () => {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: async (route) => {
+        if (route !== "workspace.models.live.claudeUsage") {
+          return undefined;
+        }
         await claudeUsage.read;
-        return { windows: claudeUsage.windows };
+        return {
+          reading: {
+            readAt: new Date().toISOString(),
+            windows: claudeUsage.windows,
+          },
+        };
       },
-      queryKey: ["claude-usage", input.accountId],
-    }),
-  };
-  return {
-    ...actual,
-    // Only the usage read is answered here; the picker reads nothing else.
-    rpcClient: new Proxy(actual.rpcClient, {
-      get: (target, key, receiver): unknown =>
-        key === "claudeAccount"
-          ? { usage }
-          : Reflect.get(target, key, receiver),
-    }),
-  };
-});
+    },
+  ),
+}));
 
 const onBasic: Status = {
   account: { state: "active", tier: "paid" },
@@ -483,6 +480,37 @@ describe("ModelPicker in a browser", () => {
       .element(page.getByRole("meter", { name: "This week usage" }))
       .toHaveAttribute("aria-valuenow", "40");
     expect(page.getByRole("meter").elements()).toHaveLength(1);
+  });
+
+  it("shows another computer's usage as it last said, saying when it is an old one and leaving out a limit that has reset", async () => {
+    const haiku = connection(
+      "there:claude-account",
+      "claude-account",
+      "sam@example.com",
+    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+    const hoursFromNow = (hours: number) =>
+      new Date(Date.now() + hours * 60 * 60_000).toISOString();
+    await openPicker(haiku, {
+      isOtherComputer: true,
+      models: [haiku],
+      usageThere: new Map([
+        [
+          "there:claude-account",
+          {
+            readAt: hoursFromNow(-2),
+            windows: [
+              { label: "5-hour", resetsAt: hoursFromNow(-1), used: 97 },
+              { label: "Weekly", resetsAt: hoursFromNow(48), used: 88 },
+            ],
+          },
+        ],
+      ]),
+    });
+    await expect
+      .element(page.getByRole("meter", { name: "This week usage" }))
+      .toHaveAttribute("aria-valuenow", "88");
+    expect(page.getByRole("meter").elements()).toHaveLength(1);
+    await expect.element(page.getByText(/^Updated /)).toBeVisible();
   });
 
   it("opens on Instrument with Auto chosen, the rail naming where the rest are", async () => {

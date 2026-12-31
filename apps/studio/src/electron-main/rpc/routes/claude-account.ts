@@ -3,7 +3,6 @@ import {
   cancelClaudeSignIn,
   claudeAccountStatus,
   claudeAccountStatusKnown,
-  claudeAccountUsage,
   firstClaudeAccount,
   signInToClaude,
   signOutOfClaude,
@@ -98,19 +97,10 @@ const signOut = base
     return status;
   });
 
-/**
- * An account's usage by window (the first signed in when `accountId` names
- * none), read fresh from Claude Code each time.
- */
-const usage = base
-  .input(z.object({ accountId: z.string().optional() }).optional())
-  .handler(({ input }) => claudeAccountUsage(input?.accountId));
-
 export const claudeAccount = {
   cancelSignIn,
   live,
   signIn,
   signOut,
   submitSignInCode,
-  usage,
 };

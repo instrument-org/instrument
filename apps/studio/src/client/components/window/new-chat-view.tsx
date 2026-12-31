@@ -1360,13 +1360,7 @@ export function NewChatView({
                         choice: computerChoice.modelChoice,
                       }),
                       device: sendsOn,
-                      ...(modelThere && {
-                        model: {
-                          id: modelThere.id,
-                          name: modelThere.name,
-                          provider: modelThere.provider,
-                        },
-                      }),
+                      ...(modelThere && { model: modelThere }),
                     },
                   },
               tabId,

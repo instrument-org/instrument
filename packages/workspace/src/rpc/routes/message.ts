@@ -317,7 +317,12 @@ const create = base
           choice: ModelChoiceSchema.optional(),
           device: DeviceIdSchema,
           model: z
-            .object({ id: z.string(), name: z.string(), provider: z.string() })
+            .object({
+              connection: z.string().optional(),
+              id: z.string(),
+              name: z.string(),
+              provider: z.string(),
+            })
             .optional(),
         })
         .optional(),

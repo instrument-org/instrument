@@ -581,17 +581,9 @@ function announce() {
   }
 }
 
-/**
- * How much of an account's subscription is used (the first signed in when
- * `accountId` names none), or nothing while it is not signed in.
- */
-export async function claudeAccountUsage(accountId?: string) {
-  const id = accountId ?? firstClaudeAccount()?.id;
-  if (
-    !executablePath ||
-    id === undefined ||
-    readings.get(id)?.kind !== "signed-in"
-  ) {
+/** How much of an account's subscription is used, or nothing while it is not signed in. */
+export async function claudeAccountUsage(id: string) {
+  if (!executablePath || readings.get(id)?.kind !== "signed-in") {
     return null;
   }
   return fetchClaudeAccountUsage({

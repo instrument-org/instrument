@@ -20,6 +20,7 @@ import {
 import {
   chatComputer,
   chatModelChoice,
+  chatModelConnection,
   chatModelURI,
   chatModelURIElsewhere,
 } from "./chat-settings";
@@ -88,6 +89,7 @@ async function readChatInfo(models: ModelAccess, dir: ChatDir) {
   const title = await chatTitle(parsed.data);
   const modelURI = await chatModelURI(models, parsed.data);
   const modelURIElsewhere = await chatModelURIElsewhere(models, parsed.data);
+  const modelConnection = await chatModelConnection(parsed.data);
   const modelChoice = await chatModelChoice(parsed.data);
   const computer = await chatComputer(parsed.data);
   const info: ChatInfo = {
@@ -95,6 +97,7 @@ async function readChatInfo(models: ModelAccess, dir: ChatDir) {
     ...(computer !== undefined && { computer }),
     id: parsed.data,
     ...(modelChoice ? { modelChoice } : {}),
+    ...(modelConnection ? { modelConnection } : {}),
     ...(modelURI ? { modelURI } : {}),
     ...(modelURIElsewhere ? { modelURIElsewhere } : {}),
     title: title ?? rawFolderName,

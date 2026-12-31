@@ -8,6 +8,7 @@ import { act, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import {
+  type ChatModelConnection,
   type ListedModel,
   useComputerChoice,
   useModelPickerThere,
@@ -22,12 +23,19 @@ const choices: AIGatewayModel.Choices = {
 const listed: ListedModel[] = [
   {
     choices,
+    connections: ["key-a", "key-b"],
     default: true,
     id: "claude-sonnet-5.5",
     name: "Sonnet",
     provider: "anthropic",
   },
-  { choices, id: "claude-opus-5.5", name: "Opus", provider: "anthropic" },
+  {
+    choices,
+    connections: ["key-b"],
+    id: "claude-opus-5.5",
+    name: "Opus",
+    provider: "anthropic",
+  },
 ];
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
@@ -37,13 +45,22 @@ vi.mock("@/client/rpc/client", async () => ({
         route === "workspace.devices.live"
           ? [
               { device: "here", name: "Here", thisDevice: true },
-              {
-                device: "there",
+              ...["there", "laptop"].map((device) => ({
+                connections: [
+                  { id: "key-a", name: "Home", provider: "anthropic" },
+                  {
+                    account: "work",
+                    id: "key-b",
+                    name: "Work",
+                    provider: "anthropic",
+                  },
+                ],
+                device,
                 models: listed,
-                name: "There",
+                name: device,
                 state: { since: 0, state: "awake", takesTurns: true },
                 thisDevice: false,
-              },
+              })),
             ]
           : undefined,
     },
@@ -51,12 +68,27 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 let picker: ReturnType<typeof useModelPickerThere>["pickerProps"];
-function Composer() {
+let asked: ReturnType<typeof useModelPickerThere>["model"];
+function Composer({
+  id = "there",
+  ownConnection,
+  runsOn = "there",
+}: {
+  id?: string;
+  ownConnection?: ChatModelConnection;
+  runsOn?: string;
+}) {
   const choice = useComputerChoice(
-    { id: "there", scope: "transient" },
-    { isElsewhere: true, runsOn: "there" },
+    { id, scope: "transient" },
+    { isElsewhere: true, runsOn },
   );
-  picker = useModelPickerThere({ choice, ownURI: undefined }).pickerProps;
+  const there = useModelPickerThere({
+    choice,
+    ownConnection,
+    ownURI: undefined,
+  });
+  picker = there.pickerProps;
+  asked = there.model;
   return `${picker.selectedModel?.name ?? "None"}, ${picker.choice?.effort ?? "default"}`;
 }
 
@@ -86,4 +118,42 @@ it("keeps an effort chosen for the other computer's model until another is picke
   expect(screen.getByText("Sonnet, high")).toBeDefined();
   pick("Opus");
   expect(screen.getByText("Opus, default")).toBeDefined();
+});
+
+it("asks for the account picked there, and none before a pick or on a computer it was not picked for", async () => {
+  const { rerender } = renderWithProviders(<Composer id="accounts" />);
+  await screen.findByText("Sonnet, default");
+  expect(asked).toEqual({
+    id: "claude-sonnet-5.5",
+    name: "Sonnet",
+    provider: "anthropic",
+  });
+
+  const onWork = picker.models?.find(
+    ({ name, providerName }) => name === "Sonnet" && providerName === "Work",
+  )?.uri;
+  act(() => {
+    if (onWork) {
+      picker.onValueChange(onWork);
+    }
+  });
+  expect(asked).toMatchObject({ connection: "key-b" });
+  expect(picker.selectedModel?.providerName).toBe("Work");
+
+  // The other computer's key-b is some other account.
+  rerender(<Composer id="accounts" runsOn="laptop" />);
+  expect(asked).toEqual({
+    id: "claude-sonnet-5.5",
+    name: "Sonnet",
+    provider: "anthropic",
+  });
+});
+
+it("shows the account the chat is on there, and leaves it to that computer until one is picked", async () => {
+  renderWithProviders(
+    <Composer id="own" ownConnection={{ account: "work", id: "key-a" }} />,
+  );
+  await screen.findByText("Sonnet, default");
+  expect(picker.selectedModel?.providerName).toBe("Work");
+  expect(asked).not.toHaveProperty("connection");
 });

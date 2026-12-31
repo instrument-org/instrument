@@ -11,8 +11,8 @@ import { pick, shake } from "radashi";
 
 /**
  * The models this computer lists for the others, from its own: one row per
- * kind of provider and model, whichever connection lists it, leaving out
- * the ones the account may not run, each with what the model picker shows
+ * kind of provider and model, with every connection that lists it, leaving
+ * out the ones an account may not run, each with what the model picker shows
  * of it, its choices and details card as the picker's list adds them. The
  * one new chats start on is the default, by its kind and model, since
  * another connection of its kind may list it first.
@@ -29,11 +29,17 @@ export function listedModelsOf(
   const listed = new Map<string, ListedModel>();
   for (const model of models) {
     const key = routeKeyOf(model.params.provider, model.canonicalId);
-    if (model.restricted || listed.has(key)) {
+    if (model.restricted) {
+      continue;
+    }
+    const already = listed.get(key);
+    if (already) {
+      already.connections?.push(model.params.providerConfigId);
       continue;
     }
     listed.set(key, {
       ...(key === defaultKey ? { default: true } : {}),
+      connections: [model.params.providerConfigId],
       id: model.canonicalId,
       name: model.name,
       provider: model.params.provider,
@@ -64,8 +70,9 @@ function defaultKeyIn(
 
 /**
  * What another computer's picker shows of a model, as the gateway gives it.
- * Nothing that names a connection here (`params`, `uri`, `providerName`) or
- * that only this account says (`restricted`).
+ * Nothing of the connection it came through (`params`, `uri`,
+ * `providerName`), which the list gives by id, or that only this account
+ * says (`restricted`).
  */
 const PICKER_FIELDS = [
   "aboutUrl",

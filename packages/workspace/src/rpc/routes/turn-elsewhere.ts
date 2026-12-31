@@ -24,6 +24,8 @@ import { base, toORPCError } from "../base";
 import { workspacePlaces } from "../../lib/workspace-places";
 
 const ListedModelSchema = z.object({
+  /** The connection picked for it there, by that computer's id for it. */
+  connection: z.string().optional(),
   id: z.string(),
   name: z.string(),
   provider: z.string(),

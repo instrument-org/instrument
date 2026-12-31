@@ -15,9 +15,9 @@ import type { PlanSignInOpensIn } from "@instrument-org/shared";
 import type { PlatformSearchRequest } from "../../schemas/web-search";
 import type { KeyFileName, KeyFileRead } from "../../types";
 
-/** Claude Code's sign-ins as main read them, as far as an account check reads them. */
+/** Claude Code's sign-ins as main read them, as far as the workspace reads them. */
 interface ClaudeAccountsRead {
-  accounts: { id: string; kind: string; plan?: string }[];
+  accounts: { id: string; kind: string; label: string; plan?: string }[];
   /** `not-installed` while there is no Claude Code here. */
   kind: string;
 }
@@ -101,7 +101,9 @@ export interface ModelAccess {
    * once main's first read of them this launch has, whatever it found,
    * `isRead` says whether every sign-in has been read, before which an
    * account with no connection may be signed in all the same, and `usage`
-   * reads an account's usage windows, null when it can't.
+   * runs Claude Code to read an account's usage windows, null when it isn't
+   * signed in. What shows usage goes through the reading kept of it
+   * (`claude-usage.ts`).
    */
   claudeAccount?: {
     isRead(): boolean;

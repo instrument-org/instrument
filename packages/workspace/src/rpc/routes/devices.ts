@@ -12,6 +12,10 @@ import { recordChanges } from "../../lib/record-changes";
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
 import {
+  DEVICE_CONNECTIONS_FILE_NAME,
+  ListedConnectionSchema,
+} from "../../lib/records/device-connections-file";
+import {
   DEVICE_MODELS_FILE_NAME,
   ListedModelSchema,
 } from "../../lib/records/device-models-file";
@@ -33,6 +37,8 @@ import { distinct, liveRead } from "../live-read";
 import { workspacePlaces } from "../../lib/workspace-places";
 
 const WorkspaceDeviceSchema = z.object({
+  /** The connections it lists; absent where it lists none this build can read. */
+  connections: z.array(ListedConnectionSchema).optional(),
   device: DeviceIdSchema,
   form: z.enum(["desktop", "laptop"]).optional(),
   /** The same computer's other devices, which are not listed: an earlier or a second install there. */
@@ -73,7 +79,7 @@ const WorkspaceDeviceSchema = z.object({
  */
 const REREAD_EVERY_MS = 60_000;
 
-/** Fires whenever a device's `device.json`, `status.json`, `models.json` or `notices.json` changes, and once a minute, until `signal`. */
+/** Fires whenever a device's `device.json`, `status.json`, `models.json`, `connections.json` or `notices.json` changes, and once a minute, until `signal`. */
 async function* deviceChanges(
   devicesDir: string,
   signal: AbortSignal | undefined,
@@ -91,6 +97,7 @@ async function* deviceChanges(
       name === DEVICE_FILE_NAME ||
       name === DEVICE_STATUS_FILE_NAME ||
       name === DEVICE_MODELS_FILE_NAME ||
+      name === DEVICE_CONNECTIONS_FILE_NAME ||
       name === DEVICE_NOTICES_FILE_NAME,
     onChange: fire,
     // A watch that fails leaves the timer to catch up.
@@ -123,7 +130,8 @@ async function* deviceChanges(
 
 /**
  * Every device using the workspace, this one first, with whether each
- * computer is awake, asleep or closed and the models it lists: Settings
+ * computer is awake, asleep or closed and the models and connections it
+ * lists: Settings
  * › Computers, the message box's picker, and where scheduled chats run.
  */
 const live = base
@@ -136,6 +144,9 @@ const live = base
         changes: [deviceChanges(devicesDir, signal)],
         read: async () =>
           (await listWorkspaceDevices({ device, devicesDir })).map((each) => ({
+            ...(each.connections === undefined
+              ? {}
+              : { connections: each.connections }),
             device: each.device,
             ...(each.form === undefined ? {} : { form: each.form }),
             installs: each.installs,

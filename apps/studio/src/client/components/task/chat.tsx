@@ -138,6 +138,7 @@ import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
 import {
+  type ChatModelConnection,
   ComputerMenu,
   ComputerPicker,
   kindOfURI,
@@ -283,6 +284,7 @@ export function ChatConversation({
   layoutContext: givenLayoutContext,
   keptComputer,
   selectedModelChoice: initialModelChoice,
+  modelConnection,
   modelURIElsewhere,
   selectedModelURI: initialSelectedModelURI,
   onSentStored,
@@ -316,6 +318,8 @@ export function ChatConversation({
    */
   layoutContext?: () => LayoutRead | undefined;
   selectedModelChoice?: ModelChoice;
+  /** The connection the chat's model setting names, on the computer it was chosen on. */
+  modelConnection?: ChatModelConnection;
   /** The model chosen for the chat on another computer, while this one lacks it. */
   modelURIElsewhere?: AIGatewayModelURI.Type | undefined;
   selectedModelURI?: AIGatewayModelURI.Type;
@@ -545,14 +549,14 @@ export function ChatConversation({
       ) {
         askAgain({
           id: chatId,
-          model: {
-            id: picked.id,
-            name: picked.name,
-            provider: picked.provider,
-          },
+          model: picked,
         });
       }
     },
+    ownConnection:
+      selectedModelURI === initialSelectedModelURI
+        ? modelConnection
+        : undefined,
     ownURI: chosenModelURI,
   });
 
@@ -1096,13 +1100,7 @@ export function ChatConversation({
   const runOn = sendsOn !== undefined && {
     ...(computerChoice.modelChoice && { choice: computerChoice.modelChoice }),
     device: sendsOn,
-    ...(modelThere && {
-      model: {
-        id: modelThere.id,
-        name: modelThere.name,
-        provider: modelThere.provider,
-      },
-    }),
+    ...(modelThere && { model: modelThere }),
   };
   const elsewhereComputer = computerChoice.computers.find(
     (device) => device.device === turnElsewhere?.device,

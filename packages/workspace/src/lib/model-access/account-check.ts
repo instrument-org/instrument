@@ -14,6 +14,7 @@ import {
   chatGPTAccountsStatus,
   refreshExpiredTokens,
 } from "./chatgpt-account";
+import { readClaudeUsage } from "./claude-usage";
 import { isDefaultModelChosen, setAccountDefaultModel } from "./default-model";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
 import { type ModelAccess } from "./model-access";
@@ -232,7 +233,7 @@ async function checkClaude({
     return outcome;
   }
   const usage = await untilAborted(
-    claudeAccount.usage(account.id),
+    readClaudeUsage(access, account.id),
     signal,
   ).catch(() => {
     signal.throwIfAborted();

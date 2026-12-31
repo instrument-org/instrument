@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import path from "node:path";
+import { sort } from "radashi";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -789,9 +790,10 @@ export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
  * The model a turn of the chat asks for, through a connection of this
  * computer of the same kind that lists it, from the lists this computer has
  * cached (the ones its own `models.json` was written from); none where it has
- * no such connection or none lists the model. An ask names no connection, so
- * of two accounts of a kind the chat stays on its own (`chatConnectionId`),
- * and goes through the first added only where that one doesn't list the model.
+ * no such connection or none lists the model. Of two accounts of a kind it is
+ * the one the ask names (`listed.connection`), or with none named the chat's
+ * own (`chatConnectionId`), and the first added only where that one doesn't
+ * list the model.
  */
 export async function modelForListed(
   models: ModelAccess,
@@ -816,10 +818,12 @@ export async function modelForListed(
   });
   const chatConnection =
     offers.length > 1 ? await chatConnectionId(models, chatId) : undefined;
-  for (const { uri } of [
-    ...offers.filter(({ connectionId }) => connectionId === chatConnection),
-    ...offers.filter(({ connectionId }) => connectionId !== chatConnection),
-  ]) {
+  const preferred = [listed.connection, chatConnection];
+  const inOrder = sort(offers, ({ connectionId }) => {
+    const at = preferred.indexOf(connectionId);
+    return at === -1 ? preferred.length : at;
+  });
+  for (const { uri } of inOrder) {
     const found = await fetchModel({
       captureException: report,
       configs: models.getAIProviderConfigs(),
@@ -1049,9 +1053,13 @@ async function runAskedTurnHereNow({
     return false;
   }
   const { models } = services;
+  // The connection it names is the other computer's.
+  const asked = newest.ask.turn.model && {
+    ...newest.ask.turn.model,
+    connection: undefined,
+  };
   const model =
-    (newest.ask.turn.model &&
-      (await modelForListed(models, chatId, newest.ask.turn.model))) ??
+    (asked && (await modelForListed(models, chatId, asked))) ??
     (await chatModelHere(models, chatId)) ??
     (await defaultModelHere(models));
   if (!model) {
@@ -1066,7 +1074,7 @@ async function runAskedTurnHereNow({
     choice: newest.ask.turn.choice,
     device: newest.ask.from,
     message: message.id,
-    model: newest.ask.turn.model,
+    model: asked,
   });
   const taken = await ChatWrites.deviceAnswer(chatId, chatSessionId, {
     ask: turnAsk,

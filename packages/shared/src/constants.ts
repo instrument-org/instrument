@@ -319,6 +319,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   claudeAccounts: "claude-accounts",
   /**
+   * How much of each of those accounts' plans was used when last read here,
+   * so a launch shows it before the next read.
+   */
+  claudeUsage: "claude-usage.json",
+  /**
    * `workspace.db`: the index of the workspace's chats and of every
    * device's activity log, rebuilt from the workspace whenever it is missing.
    */

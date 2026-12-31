@@ -245,6 +245,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
    */
   "models.listed": null;
   /**
+   * A Claude account's usage was read, or its reading was dropped with its
+   * sign-in. Carries no payload because every listener reads it again
+   * (`claudeUsageReading`).
+   */
+  "claudeUsage.changed": null;
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */

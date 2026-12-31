@@ -61,6 +61,7 @@ export const claudeAccount: NonNullable<ModelsService["claudeAccount"]> = {
       accounts: status.accounts.map((account) => ({
         id: account.id,
         kind: account.kind,
+        label: account.label,
         ...(account.kind === "signed-in" &&
           account.plan !== undefined && { plan: account.plan }),
       })),

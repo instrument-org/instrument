@@ -19,9 +19,9 @@ import { type DeviceId } from "./device-id";
  * Each model is named by its provider's kind and its canonical id, which
  * the computer running it matches to a sign-in of its own, with what the
  * model picker shows of it (its tags, levels, details card) so another
- * computer's list reads as this one's does: no keys, no account details,
- * no connection's own name, and no connection id, which is made per
- * computer.
+ * computer's list reads as this one's does, and the ids of the connections
+ * that list it, which that computer's `connections.json` describes. No keys,
+ * and nothing else of an account.
  */
 export const DEVICE_MODELS_FILE_NAME = "models.json";
 
@@ -61,6 +61,8 @@ const PickerFieldsSchema = AIGatewayModel.Schema.pick({
 }).partial();
 
 const NamedModelSchema = z.object({
+  /** The connections there that list it, by their ids in that computer's `connections.json`; absent from a build from before that file. */
+  connections: z.array(z.string()).optional().catch(undefined),
   /** Whether it is the model that computer starts a new chat on. */
   default: z.boolean().optional(),
   /** Its canonical id. */

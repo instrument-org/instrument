@@ -136,6 +136,26 @@ export async function chatModelURIElsewhere(
 }
 
 /**
+ * The connection the chat's model setting names, as the computer it was
+ * chosen on knows it, and who it is signed in to where the setting says;
+ * nothing for a chat with no model.
+ */
+export async function chatModelConnection(
+  chatId: ChatId,
+): Promise<{ account?: string; id: string } | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  const model = settings.isOk() ? settings.value.model : undefined;
+  const id = model && readModelURI(model.value)?.providerConfigId;
+  return id === undefined
+    ? undefined
+    : { ...(model?.account !== undefined && { account: model.account }), id };
+}
+
+/**
  * The model of a chat whose schedule runs on this computer, and whether it
  * was chosen here: one chosen on another computer gives way to this
  * computer's default once nothing here runs it (`chatModelURI`), where one

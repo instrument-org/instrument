@@ -46,6 +46,8 @@ import { setAsideDamagedRecords } from "./damaged-records";
 import { loadAppKeys } from "../apps/stored-keys";
 import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
+import { loadClaudeUsage } from "../model-access/claude-usage";
+import { startDeviceConnections } from "../model-access/device-connections";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
@@ -186,6 +188,7 @@ export async function startInHost(): Promise<void> {
   const { keyFiles } = main.models;
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),
+    loadClaudeUsage(),
     loadProviderConnections(keyFiles),
     loadChatGPTAccounts({ keyFiles }),
     loadGrokAccounts({ keyFiles }),
@@ -212,8 +215,10 @@ export async function startInHost(): Promise<void> {
   void setFirstMediaModels(models);
   void forgetThenPublish(apps);
   startAppSignInChecks(apps);
-  startDeviceModels(models, {
+  const thisDevicesFolder = {
     deviceId: thisDevice(),
     devicesDir: runningDevicesFolder().devicesDir,
-  });
+  };
+  startDeviceModels(models, thisDevicesFolder);
+  startDeviceConnections(models, thisDevicesFolder);
 }

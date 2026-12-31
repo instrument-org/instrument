@@ -97,6 +97,8 @@ import { AIProviderIcon } from "./ai-provider-icon";
 import { ActionLabel } from "./action-label";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
+import { type WorkspaceDevice } from "./settings/computers-section";
+import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { ModelDetailsCard } from "./model-details-card";
 import { ModelMakerIcon } from "./model-maker-icon";
 import { ShortcutKeys } from "./shortcut-keys";
@@ -136,6 +138,11 @@ const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
 
 type ModelList = RPCOutput["workspace"]["models"]["list"];
 
+/** A Claude account's usage, as the computer it is signed in on last read it. */
+type AccountUsage = NonNullable<
+  NonNullable<WorkspaceDevice["connections"]>[number]["usage"]
+>;
+
 export function ModelPicker({
   align = "start",
   choice,
@@ -162,6 +169,7 @@ export function ModelPicker({
   open: openProp,
   selectedModel,
   signedOut,
+  usageThere,
 }: {
   /** Which edge of the trigger the panel lines up with: the end for a trigger at the right of its row. */
   align?: "end" | "start";
@@ -192,7 +200,7 @@ export function ModelPicker({
   isLoading?: boolean;
   /**
    * Lists another computer's models, through that computer's connections:
-   * no Add a provider and no account's usage, which are this computer's.
+   * no Add a provider and no way to Settings, which are this computer's.
    */
   isOtherComputer?: boolean;
   /** How the button looks: a quiet word in a chat's composer, or a select, as Settings' dropdowns are. */
@@ -219,6 +227,8 @@ export function ModelPicker({
   selectedModel?: AIGatewayModel.Type;
   /** The accounts signed out without the person asking, which the rail offers to sign in to again. */
   signedOut?: readonly SignedOutAccount[];
+  /** How much of each account's plan is used, by connection id, as another computer last said (`isOtherComputer`). */
+  usageThere?: ReadonlyMap<string, AccountUsage>;
 }) {
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
@@ -461,6 +471,7 @@ export function ModelPicker({
           <PickerPanel
             isError={isError}
             isOtherComputer={isOtherComputer}
+            usageThere={usageThere}
             lead={tabs}
             models={models ?? []}
             modelURI={modelURI}
@@ -624,6 +635,7 @@ type RowLevels = RowChoices & {
 function PickerPanel({
   isError,
   isOtherComputer,
+  usageThere,
   lead,
   models,
   modelURI,
@@ -639,6 +651,7 @@ function PickerPanel({
 }: {
   isError: boolean;
   isOtherComputer: boolean;
+  usageThere: ReadonlyMap<string, AccountUsage> | undefined;
   /** Before the search: the composer's tabs. */
   lead?: React.ReactNode;
   models: AIGatewayModel.Type[];
@@ -909,15 +922,19 @@ function PickerPanel({
             </CommandList>
           </div>
           {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
-          {!isOtherComputer &&
-            !searching &&
+          {!searching &&
             opened &&
             !opened.failed &&
             !opened.missing &&
             rows.length > 0 &&
             (opened.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type ? (
-              <ClaudeUsage accountId={opened.id} />
-            ) : opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
+              isOtherComputer ? (
+                <UsageBand reading={usageThere?.get(opened.id)} />
+              ) : (
+                <ClaudeUsage accountId={opened.id} />
+              )
+            ) : !isOtherComputer &&
+              opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
               <ChatGPTUsage onOpenLink={onOpenLink} />
             ) : null)}
         </div>
@@ -1126,8 +1143,8 @@ export function PickerSearch({
 /** A limit this full is drawn amber, as Settings draws it. */
 const RUNNING_LOW_PERCENT = 80;
 
-/** How long a read of Claude usage stands: each read starts a Claude Code session. */
-const CLAUDE_USAGE_STALE_MS = 5 * 60_000;
+/** A reading older than this says when it was read: another computer's can be, while that one sleeps. */
+const USAGE_SAYS_WHEN_READ_AFTER_MS = 60 * 60_000;
 
 /**
  * The Claude windows the picker shows, by the label `fetch-usage.ts` gives
@@ -1273,35 +1290,55 @@ function stopEvent(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
+/** A Claude account of this computer's usage, under its models. Shows nothing when it can't be read. */
+function ClaudeUsage({ accountId }: { accountId: string }) {
+  const usage = useQuery(
+    rpcClient.workspace.models.live.claudeUsage.experimental_liveOptions({
+      input: { accountId },
+    }),
+  );
+  return (
+    <UsageBand
+      isPending={usage.isPending}
+      reading={usage.data?.failed ? undefined : usage.data?.reading}
+    />
+  );
+}
+
 /**
  * A Claude account's session and weekly limits under its models, side by
  * side, each with how much is used and when it resets. An account reports
  * only the limits its plan has, so the first read keeps the band's height
- * with nothing drawn, and a later opening shows the last read while the next
- * one is out. Shows nothing when the read fails.
+ * with nothing drawn. A window that has started over since the reading is
+ * left out: what is used of it now is not known.
  */
-function ClaudeUsage({ accountId }: { accountId: string }) {
-  const usage = useQuery({
-    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
-    gcTime: Infinity,
-    staleTime: CLAUDE_USAGE_STALE_MS,
-  });
-  if (usage.isError) {
-    return null;
-  }
+function UsageBand({
+  isPending = false,
+  reading,
+}: {
+  isPending?: boolean;
+  reading: AccountUsage | undefined;
+}) {
   const now = new Date();
   const limits = CLAUDE_LIMITS.flatMap(({ label, name }) => {
-    const window = usage.data?.windows.find((entry) => entry.label === label);
-    return usage.isPending || window ? [{ name, window }] : [];
+    const window = reading?.windows.find(
+      (entry) =>
+        entry.label === label &&
+        (entry.resetsAt === undefined || new Date(entry.resetsAt) > now),
+    );
+    return isPending || window ? [{ name, window }] : [];
   });
   if (limits.length === 0) {
     return null;
   }
+  const readAt = reading && new Date(reading.readAt);
+  const isOld =
+    readAt && now.getTime() - readAt.getTime() > USAGE_SAYS_WHEN_READ_AFTER_MS;
   return (
     <div
       className={cn(
-        "mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1",
-        usage.isPending && "invisible",
+        "mx-3 mb-2 flex shrink-0 flex-wrap gap-x-5 border-t px-1.5 pt-2.5 pb-1",
+        isPending && "invisible",
       )}
     >
       {limits.map(({ name, window }) => {
@@ -1351,6 +1388,14 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
           </div>
         );
       })}
+      {isOld && (
+        <span className="w-full text-[11px] leading-4 text-muted-foreground">
+          Updated{" "}
+          {readAt.toDateString() === now.toDateString()
+            ? timeOfDay(readAt)
+            : dayOfYear(readAt, now)}
+        </span>
+      )}
     </div>
   );
 }

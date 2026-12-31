@@ -32,8 +32,10 @@ const DESKTOP = workspaceDevice({
 
 const choice: ComputerChoice = {
   computers: [LAPTOP, DESKTOP],
+  connections: undefined,
   here: LAPTOP.device,
   modelChoice: undefined,
+  modelConnection: undefined,
   modelFor: () => undefined,
   models: undefined,
   nameOf: () => DESKTOP.name,

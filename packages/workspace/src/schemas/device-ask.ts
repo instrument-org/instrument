@@ -38,11 +38,18 @@ const DeviceAskTurnSchema = z.object({
   /**
    * The model the turn runs on, as the named computer lists it in its
    * `models.json`: by its kind of provider and canonical id, which that
-   * computer matches to a connection of its own, since connection ids are
-   * made per computer. Unknown fields are kept.
+   * computer matches to a connection of its own. `connection` names one of
+   * them, by its id in that computer's `connections.json`, where the person
+   * picked the account; without it the chat stays on the account it is on
+   * there. Unknown fields are kept.
    */
   model: z
-    .looseObject({ id: z.string(), name: z.string(), provider: z.string() })
+    .looseObject({
+      connection: z.string().optional().catch(undefined),
+      id: z.string(),
+      name: z.string(),
+      provider: z.string(),
+    })
     .optional()
     .catch(undefined),
   /** Read as none when it is not one this build knows, so the ask still reads and is refused. */

@@ -7,11 +7,17 @@ import {
   PHONE_PLATFORM,
 } from "./device-file";
 import { type DeviceId } from "./device-id";
+import {
+  type ListedConnection,
+  readDeviceConnections,
+} from "./device-connections-file";
 import { type ListedModel, readDeviceModels } from "./device-models-file";
 import { type DeviceState, readDeviceState } from "./device-status-file";
 
 /** A computer using the workspace, as Settings › Computers lists it. */
 export type WorkspaceDevice = {
+  /** The connections its file lists (`readDeviceConnections`); none where it lists none this build can read. */
+  connections?: ListedConnection[];
   device: DeviceId;
   /** What it is, for its icon; none where its file does not say. */
   form?: ComputerForm;
@@ -67,13 +73,15 @@ export async function listWorkspaceDevices({
             ? file.form
             : undefined;
         const seenAt = Date.parse(file.seenAt ?? "");
-        const [state, models] = await Promise.all([
+        const [state, models, connections] = await Promise.all([
           readDeviceState({ device: each, devicesDir, now }),
           readDeviceModels({ device: each, devicesDir }),
+          readDeviceConnections({ device: each, devicesDir }),
         ]);
         return {
           file,
           listed: {
+            ...(connections === undefined ? {} : { connections }),
             device: each,
             ...(form === undefined ? {} : { form }),
             ...(models === undefined ? {} : { models }),

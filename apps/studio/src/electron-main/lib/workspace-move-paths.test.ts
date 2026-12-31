@@ -152,6 +152,7 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
   },
   claudeAccount: "a sign-in",
   claudeAccounts: "sign-ins",
+  claudeUsage: "percentages and times",
   database: "an index rebuilt from the chats",
   feedbackOffers: "times",
   imageModel: "a model",

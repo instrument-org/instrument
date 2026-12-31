@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   type ListedModel,
+  connectionOnComputer,
   modelOnComputer,
   modelToMoveOn,
   newModelOn,
@@ -203,6 +204,100 @@ describe("another computer's models as the model picker takes them", () => {
         uri: "openai/gpt-6.3?provider=openai&providerConfigId=dev_ST0D10XX%3Aopenai",
       },
     ]);
+  });
+});
+
+describe("another computer's accounts", () => {
+  const opus: ListedModel = {
+    connections: ["claude-account", "claude-account-2"],
+    id: "claude-opus-5.5",
+    name: "Claude Opus 5.5",
+    provider: "claude-account",
+  };
+  const home = {
+    account: "sams",
+    id: "claude-account",
+    name: "sam@example.com",
+    provider: "claude-account",
+  };
+  const work = {
+    default: true,
+    id: "claude-account-2",
+    name: "sam@work.example",
+    provider: "claude-account",
+  };
+
+  it("lists a model under each account there that lists it, named as that computer names it", () => {
+    expect(
+      pickerModelsOf({
+        connections: [home, work],
+        device: "dev_ST0D10XX",
+        models: [opus],
+        providerNames: new Map(),
+      }).map(({ params, providerName }) => [
+        params.providerConfigId,
+        providerName,
+      ]),
+    ).toEqual([
+      ["dev_ST0D10XX:claude-account", "sam@example.com"],
+      ["dev_ST0D10XX:claude-account-2", "sam@work.example"],
+    ]);
+  });
+
+  it.each([
+    ["the one picked", { own: { id: work.id }, picked: home.id }, home.id],
+    [
+      "the account the chat is on before a pick, whatever its id there",
+      { own: { account: "sams", id: work.id } },
+      home.id,
+    ],
+    [
+      "its connection of the same id where it lacks the account",
+      { own: { account: "someone-elses", id: work.id } },
+      work.id,
+    ],
+    [
+      "the first where it has neither",
+      { own: { account: "someone-elses", id: "claude-account-9" } },
+      home.id,
+    ],
+    [
+      "the one new chats start on where the chat's is signed out there",
+      {
+        connections: [
+          { ...home, account: undefined },
+          work,
+          { ...home, id: "claude-account-3", signedOut: true },
+        ],
+        own: { account: "sams", id: "claude-account-3" },
+      },
+      work.id,
+    ],
+    [
+      "the one new chats start on where it can't run the chat's model",
+      {
+        own: { account: "someone-elses", id: "claude-account-9" },
+        runsOwn: false,
+      },
+      work.id,
+    ],
+    ["the one new chats start on for a new chat", {}, work.id],
+    [
+      "none where that computer names none",
+      { connections: undefined },
+      undefined,
+    ],
+  ])("shows the model under %s", (_case, given, expected) => {
+    expect(
+      connectionOnComputer({
+        connections: [home, work],
+        model: opus,
+        own: undefined,
+        picked: undefined,
+        runsOwn: true,
+        ...given,
+      }),
+    ).toBe(expected);
   });
 });
 

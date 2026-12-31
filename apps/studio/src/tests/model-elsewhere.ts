@@ -12,4 +12,5 @@ export const NO_MODELS_THERE: ReturnType<
   onChoiceChange: () => undefined,
   onValueChange: () => undefined,
   selectedModel: undefined,
+  usageThere: new Map(),
 };

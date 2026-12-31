@@ -179,16 +179,25 @@ function describe(account: Status["accounts"][number]) {
   }
 }
 
-/** An account's usage windows, read when opened and on request. */
+/** An account's usage windows, as last read, and read again on request. */
 function PlanUsage({ accountId }: { accountId: string }) {
-  const usage = useQuery({
-    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
-    staleTime: 60_000,
-  });
+  const usage = useQuery(
+    rpcClient.workspace.models.live.claudeUsage.experimental_liveOptions({
+      input: { accountId },
+    }),
+  );
+  const readAgain = useMutation(
+    rpcClient.workspace.models.readClaudeUsage.mutationOptions(),
+  );
+  const reading = usage.data?.reading;
+  const isUnread =
+    usage.isError ||
+    readAgain.isError ||
+    (usage.data?.failed === true && !readAgain.isSuccess);
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
-  const windows = usage.data?.windows ?? [];
+  const windows = reading?.windows ?? [];
   const runningLow = windows.some(
     (window) => window.used >= RUNNING_LOW_PERCENT,
   );
@@ -234,19 +243,19 @@ function PlanUsage({ accountId }: { accountId: string }) {
       {!usage.isPending && (
         <div className="flex items-center justify-between gap-4 pt-2 text-caption text-muted-foreground">
           <p>
-            {usage.isError
+            {isUnread
               ? "Couldn’t read your subscription’s usage from Claude Code."
               : `Your Claude account’s usage, including outside ${APP_NAME}.`}
           </p>
           <div className="flex shrink-0 items-center gap-1">
-            {usage.dataUpdatedAt > 0 && (
-              <span>Updated {timeOfDay(usage.dataUpdatedAt)}</span>
+            {reading && (
+              <span>Updated {timeOfDay(new Date(reading.readAt))}</span>
             )}
             <Button
               aria-label="Refresh usage"
-              disabled={usage.isFetching}
+              disabled={readAgain.isPending}
               onClick={() => {
-                void usage.refetch();
+                readAgain.mutate({ accountId });
               }}
               size="icon-sm"
               variant="ghost-muted"

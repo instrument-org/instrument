@@ -907,8 +907,16 @@ export interface AskActions {
   ) => Promise<unknown>;
 }
 
-/** A model as a computer lists it in its `models.json`. */
-export type ListedModelRef = { id: string; name: string; provider: string };
+/**
+ * A model as a computer lists it in its `models.json`, with the connection
+ * the person picked for it there, where they picked one (`connections.json`).
+ */
+export type ListedModelRef = {
+  connection?: string | undefined;
+  id: string;
+  name: string;
+  provider: string;
+};
 
 /**
  * Answers the asks of this computer in the chats any computer wrote to

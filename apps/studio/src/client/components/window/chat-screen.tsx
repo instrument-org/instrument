@@ -373,6 +373,7 @@ function ChatScreenOfRecord({
                     keptComputer: info.data.computer,
                   })}
                   selectedModelChoice={modelChoice}
+                  modelConnection={info.data?.modelConnection}
                   modelURIElsewhere={info.data?.modelURIElsewhere}
                   selectedModelURI={modelURI}
                   selectedSessionId={sessionId}

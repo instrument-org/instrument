@@ -42,6 +42,7 @@ import {
 } from "../lib/unfinished-reply";
 import { describeErrorCause } from "../lib/describe-error-cause";
 import { extraUsageOf, planUsageOf } from "../lib/extra-usage";
+import { noteClaudeReply } from "../lib/model-access/claude-usage";
 import { getCurrentDate } from "../lib/get-current-date";
 import { onLeftHostedLine } from "../lib/hosted-line";
 import { savedReplyFile } from "../lib/reply-files";
@@ -818,6 +819,13 @@ export const llmRequestLogic = fromPromise<
           assistantMessage.metadata.planUsage = planUsageOf(
             part.providerMetadata,
           );
+          if (input.model.params.provider === "claude-account") {
+            noteClaudeReply(
+              models,
+              input.model.params.providerConfigId,
+              assistantMessage.metadata.planUsage,
+            );
+          }
           break;
         }
         case "ping": {

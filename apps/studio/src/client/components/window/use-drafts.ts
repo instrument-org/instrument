@@ -74,7 +74,12 @@ export interface DraftSend {
     /** What was chosen for `model` there. */
     choice?: ModelChoice;
     device: string;
-    model?: { id: string; name: string; provider: string };
+    model?: {
+      connection?: string;
+      id: string;
+      name: string;
+      provider: string;
+    };
   };
   /** What the draft keeps as its words, where `prompt` was filled in for files sent with none. */
   words?: string;

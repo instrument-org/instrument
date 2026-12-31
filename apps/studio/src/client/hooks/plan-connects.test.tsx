@@ -174,7 +174,7 @@ describe.each(PROVIDERS)("$provider's connect", (entry) => {
       expect(toast).toHaveBeenCalledOnce();
     });
     expect(toast.mock.calls[0]?.slice(0, 2)).toEqual([
-      { modelName: "Model", outcome: { kind: "ready" } },
+      { accountId: "acct", modelName: "Model", outcome: { kind: "ready" } },
       entry.provider,
     ]);
   });

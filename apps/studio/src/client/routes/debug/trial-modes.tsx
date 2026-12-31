@@ -127,11 +127,7 @@ const surfaces = [
     id: "add-provider",
     render: () => (
       <div className="w-140 rounded-2xl border border-border bg-background">
-        <AddProviderSheet
-          onComplete={noop}
-          onDone={noop}
-          onInstrumentSignedIn={noop}
-        />
+        <AddProviderSheet onComplete={noop} onInstrumentSignedIn={noop} />
       </div>
     ),
     signedIn: false,

@@ -9,7 +9,7 @@ export const PROVIDER_DIALOG_WIDTH = "560px";
 /**
  * A page of the Add a provider sheet, and of a provider's Manage dialog: a
  * serif title with an optional mark beside it and line under it, a body that
- * scrolls when the window is short, and the buttons under a rule, one at each
+ * scrolls when the window is short, and any buttons under a rule, one at each
  * end. A page with no title lays out its own.
  */
 export function SheetFrame({
@@ -23,7 +23,7 @@ export function SheetFrame({
 }: {
   bodyClassName?: string;
   children?: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
   line?: ReactNode;
   /** A `ProviderTile`, before the title. */
   mark?: ReactNode;
@@ -59,9 +59,11 @@ export function SheetFrame({
       >
         {children}
       </div>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-border px-6">
-        {footer}
-      </div>
+      {footer && (
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-border px-6">
+          {footer}
+        </div>
+      )}
     </div>
   );
 }

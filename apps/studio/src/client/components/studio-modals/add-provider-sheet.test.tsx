@@ -1,4 +1,3 @@
-import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderWithProviders } from "@/tests/render";
 import {
   AIGatewayModel,
@@ -7,7 +6,6 @@ import {
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { ORPCError } from "@orpc/client";
 import { fireEvent, screen } from "@testing-library/react";
-import { getDefaultStore } from "jotai";
 import {
   afterEach,
   beforeEach,
@@ -33,6 +31,7 @@ const phases = vi.hoisted(() => ({
   instrument: "idle",
 }));
 const cancel = vi.hoisted(() => vi.fn());
+const started = vi.hoisted(() => vi.fn());
 /** What a provider's sign-in finishes with, once a test says; unset, it never does. */
 const finished = vi.hoisted(
   () => ({}) as Partial<Record<keyof typeof phases, unknown>>,
@@ -44,11 +43,12 @@ const flow = (provider: keyof typeof phases) => ({
   outcome: undefined,
   phase: phases[provider],
   reset: vi.fn(),
-  start: vi.fn(() =>
-    finished[provider] === undefined
+  start: (input: unknown) => {
+    started(provider, input);
+    return finished[provider] === undefined
       ? new Promise(() => {})
-      : Promise.resolve(finished[provider]),
-  ),
+      : Promise.resolve(finished[provider]);
+  },
   waiting: phases[provider] !== "idle",
 });
 
@@ -278,11 +278,7 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 const sheet = (
-  <AddProviderSheet
-    onComplete={vi.fn()}
-    onDone={vi.fn()}
-    onInstrumentSignedIn={vi.fn()}
-  />
+  <AddProviderSheet onComplete={vi.fn()} onInstrumentSignedIn={vi.fn()} />
 );
 
 /** A row that opens a provider's own page. */
@@ -296,24 +292,116 @@ const listed = () =>
   }));
 
 describe("AddProviderSheet", () => {
-  it("marks what is connected in its own row, with Manage", async () => {
+  it("shows a connected subscription's account in its row, with Add account", async () => {
     plans.chatgpt = true;
     phases.chatgpt = "idle";
     renderWithProviders(sheet);
-    const chatgpt = await screen.findByText("Connected as sam@example.com");
+    const chatgpt = await screen.findByText("Sam");
     expect(chatgpt.closest('[data-connect-row="chatgpt"]')).not.toBeNull();
-    expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Add account" })).toHaveLength(
+      1,
+    );
     expect(
       document.querySelector('[data-connect-row="claude"] button')?.textContent,
     ).toBe("Sign in");
     expect(row("Google").textContent).toContain("Added");
     expect(row("Anthropic").textContent).not.toContain("Added");
     expect(row("Another server").textContent).toContain("Mac Studio added");
-    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
-    expect(getDefaultStore().get(pageRequestAtom)).toMatchObject({
-      settings: { setting: "chatgpt-account" },
-    });
     plans.chatgpt = false;
+  });
+
+  describe("adding an account beside a connected one", () => {
+    const solOn = (accountId: string) => {
+      const params = {
+        provider: "chatgpt-account" as const,
+        providerConfigId: AIProviderConfigIdSchema.parse(accountId),
+      };
+      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse("gpt-6.1-sol");
+      return AIGatewayModel.Schema.parse({
+        author: "openai",
+        canonicalId,
+        features: [],
+        name: `Sol on ${accountId}`,
+        params,
+        providerId: "gpt-6.1-sol",
+        providerName: accountId,
+        tags: [],
+        uri: AIGatewayModelURI.fromModel({
+          author: "openai",
+          canonicalId,
+          params,
+        }),
+      });
+    };
+    beforeEach(() => {
+      plans.chatgpt = true;
+      phases.chatgpt = "idle";
+      started.mockClear();
+      gateway.models = [solOn("a1"), solOn("a2")];
+    });
+    afterEach(() => {
+      plans.chatgpt = false;
+      gateway.models = [];
+      delete finished.chatgpt;
+    });
+    const addAccount = async () => {
+      renderWithProviders(sheet);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Add account" }),
+      );
+    };
+
+    it("goes on to the new account's models alone", async () => {
+      finished.chatgpt = { accountId: "a2", outcome: { kind: "ready" } };
+      await addAccount();
+      expect((await screen.findAllByRole("radio")).map(({ id }) => id)).toEqual(
+        [expect.stringContaining("providerConfigId=a2")],
+      );
+      expect(started.mock.calls).toEqual([
+        ["chatgpt", expect.objectContaining({ another: true })],
+      ]);
+    });
+
+    it("checks the new account again on Try again, once it is out of usage", async () => {
+      finished.chatgpt = { accountId: "a2", outcome: { kind: "out-of-usage" } };
+      await addAccount();
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^Try ChatGPT again/ }),
+      );
+      expect(started).toHaveBeenLastCalledWith("chatgpt", {
+        accountId: "a2",
+        asksDefaultModel: true,
+      });
+    });
+
+    it("signs in to another again after one that didn't finish", async () => {
+      finished.chatgpt = { outcome: { kind: "failed", message: "offline" } };
+      await addAccount();
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^Try ChatGPT again/ }),
+      );
+      expect(started).toHaveBeenLastCalledWith("chatgpt", {
+        another: true,
+        asksDefaultModel: true,
+      });
+    });
+  });
+
+  it("has Back only for what opened it", async () => {
+    const { unmount } = renderWithProviders(sheet);
+    await screen.findByText("Anthropic");
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    unmount();
+    const onBack = vi.fn();
+    renderWithProviders(
+      <AddProviderSheet
+        onBack={onBack}
+        onComplete={vi.fn()}
+        onInstrumentSignedIn={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it("lists the providers while nothing is being checked", () => {
@@ -391,7 +479,6 @@ describe("AddProviderSheet", () => {
       <AddProviderSheet
         makes={makes}
         onComplete={vi.fn()}
-        onDone={vi.fn()}
         onInstrumentSignedIn={vi.fn()}
       />
     );
@@ -508,7 +595,6 @@ describe("AddProviderSheet", () => {
     renderWithProviders(
       <AddProviderSheet
         onComplete={onComplete}
-        onDone={vi.fn()}
         onInstrumentSignedIn={vi.fn()}
       />,
     );
@@ -595,7 +681,6 @@ describe("AddProviderSheet", () => {
         <AddProviderSheet
           makes="video"
           onComplete={vi.fn()}
-          onDone={vi.fn()}
           onInstrumentSignedIn={vi.fn()}
         />,
       );
@@ -644,9 +729,7 @@ describe("AddProviderSheet", () => {
       }));
       saved.disabled = ["g0"];
       const { unmount } = renderWithProviders(sheet);
-      expect(
-        await screen.findByText("Connected as b@example.com"),
-      ).toBeTruthy();
+      expect(await screen.findByText("b@example.com")).toBeTruthy();
       unmount();
 
       saved.disabled = ["g0", "g1"];
@@ -655,7 +738,6 @@ describe("AddProviderSheet", () => {
         <AddProviderSheet
           makes="video"
           onComplete={onComplete}
-          onDone={vi.fn()}
           onInstrumentSignedIn={vi.fn()}
         />,
       );
@@ -678,7 +760,6 @@ describe("AddProviderSheet", () => {
       <AddProviderSheet
         makes={makes}
         onComplete={onComplete}
-        onDone={vi.fn()}
         onInstrumentSignedIn={vi.fn()}
       />
     );

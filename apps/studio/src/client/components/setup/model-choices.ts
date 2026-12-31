@@ -108,7 +108,9 @@ export function modelsOfConnection(
   const own = models.filter((model) =>
     connection.kind === "key"
       ? model.params.providerConfigId === connection.providerConfigId
-      : model.params.provider === SIGN_IN_TYPES[connection.provider],
+      : model.params.provider === SIGN_IN_TYPES[connection.provider] &&
+        (connection.accountId === undefined ||
+          model.params.providerConfigId === connection.accountId),
   );
   return own;
 }

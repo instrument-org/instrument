@@ -52,6 +52,15 @@ const failed = (error: unknown): ConnectResult => ({
   },
 });
 
+/** Checks the plan of the account just signed in to, which the answer names. */
+async function checkAccount(
+  input: { accountId?: string; provider: "chatgpt" | "claude" | "grok" },
+  signal: AbortSignal,
+): Promise<ConnectResult> {
+  const checked = await rpcClient.accountCheck.connect.call(input, { signal });
+  return { ...checked, accountId: input.accountId };
+}
+
 /** Hands `provider`'s untaken answer to the window, with a way to try again. */
 function toWindow<Input extends InstrumentInput | PlanInput | void>(
   provider: ConnectProvider,
@@ -228,9 +237,9 @@ const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
       }
       case "signed-in": {
         onPhase("checking");
-        return rpcClient.accountCheck.connect.call(
+        return checkAccount(
           { accountId: result.account?.id, provider: "chatgpt" },
-          { signal },
+          signal,
         );
       }
       case "wrong-account": {
@@ -297,9 +306,9 @@ const claudeConnect: ConnectRun<ClaudeInput> = connectRun({
       };
     }
     onPhase("checking");
-    return rpcClient.accountCheck.connect.call(
+    return checkAccount(
       { accountId: signedIn.account.id, provider: "claude" },
-      { signal },
+      signal,
     );
   },
 });
@@ -372,10 +381,7 @@ const grokConnect: ConnectRun<GrokInput> = connectRun({
       return { outcome: { kind: "no-plan" } };
     }
     onPhase("checking");
-    return rpcClient.accountCheck.connect.call(
-      { accountId: account.id, provider: "grok" },
-      { signal },
-    );
+    return checkAccount({ accountId: account.id, provider: "grok" }, signal);
   },
 });
 

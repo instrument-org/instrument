@@ -10,6 +10,8 @@ export type ConnectPhase = "checking" | "idle" | "on-web" | "signing-in";
 
 /** How a connect ended, with the model it made the default when it made one. */
 export interface ConnectResult {
+  /** The plan's account signed in to, once it was checked. */
+  accountId?: string;
   /** The dialog that waited on the browser said it, so nothing says it again. */
   isSaid?: boolean;
   modelName?: string;

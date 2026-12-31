@@ -1185,5 +1185,20 @@
         "text": "title=\"Update memories every week\""
       }
     ]
+  },
+  {
+    "id": 70,
+    "question": "Can Instrument see exactly where I am?",
+    "answer": "Only if the user allows it, on the card a chat puts up or under Your location in Settings › Permissions. On a Mac where macOS also lets Instrument use the location it is exact; otherwise, and on other systems, it is an estimate from the internet address.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/permissions-section.tsx",
+        "text": "title=\"Your location\""
+      },
+      {
+        "file": "apps/studio/src/client/components/permission-asks.tsx",
+        "text": "Shares your exact location."
+      }
+    ]
   }
 ]

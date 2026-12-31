@@ -733,7 +733,7 @@ function goneText({
     return `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[account]}`;
   }
   if (oneOfSeveral) {
-    return `This ${SIGN_IN_ACCOUNT_NAMES[oneOfSeveral.type]} account ${reason === "off" ? "is turned off" : "isn’t connected anymore"}`;
+    return `This ${SIGN_IN_ACCOUNT_NAMES[oneOfSeveral.type]} account ${reason === "off" ? "is turned off" : "isn’t connected"}`;
   }
   if (reason === "off") {
     return provider

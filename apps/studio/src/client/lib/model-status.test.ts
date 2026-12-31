@@ -35,7 +35,7 @@ describe("readModelStatus and noticeFor", () => {
           "status": "gone",
         },
         "Claude account disconnected, another Claude account doesn’t list the model": {
-          "notice": "[problem] This Claude account isn’t connected anymore → Connect | Switch to Auto",
+          "notice": "[problem] This Claude account isn’t connected → Connect | Switch to Auto",
           "status": "gone",
         },
         "Claude account disconnected, nothing else listed": {

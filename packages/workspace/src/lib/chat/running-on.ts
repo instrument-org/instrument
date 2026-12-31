@@ -14,6 +14,7 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
+import { ranForAsk } from "../records/recorded-turns";
 import { isWorking } from "./activity";
 import { cardLine, computerName } from "./asks";
 import { chatAskStatesOf } from "./chats";
@@ -129,9 +130,11 @@ async function standingsSince(
   const asked = ids.indexOf(turn.message);
   const turns = (await ChatReads.turns(ref))
     .unwrapOr([])
-    .filter(({ message }) => ids.indexOf(message) >= asked);
+    .filter(
+      (each) => ids.indexOf(each.message) >= asked || ranForAsk(each, id),
+    );
   const at = turns.findLastIndex(
-    (each) => each.ask === id && each.device === device,
+    (each) => ranForAsk(each, id) && each.device === device,
   );
   return asked === -1
     ? undefined

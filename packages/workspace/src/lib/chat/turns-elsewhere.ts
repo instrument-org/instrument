@@ -40,6 +40,7 @@ import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
+import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
@@ -426,8 +427,8 @@ async function askedTurnElsewhere(
     return undefined;
   }
   const fromMessage = new Set(messages.slice(at).map(({ id }) => id));
-  const sinceMessage = turns.value.filter(({ message }) =>
-    fromMessage.has(message),
+  const sinceMessage = turns.value.filter(
+    (turn) => fromMessage.has(turn.message) || ranForAsk(turn, ask.id),
   );
   // What ran for the message before this ask of it, asked for or not, says
   // nothing about how this one stands.
@@ -463,7 +464,7 @@ async function askedTurnElsewhere(
       return undefined;
     }
     const isAsked = (turn: SessionTurn) =>
-      turn.ask === ask.id && turn.device === ask.device;
+      ranForAsk(turn, ask.id) && turn.device === ask.device;
     const turn = since.findLast(isAsked);
     // Over, or the chat went on past it.
     if (
@@ -495,7 +496,7 @@ async function askedTurnElsewhere(
   }
   // Run here, or anything else answered it: the chat goes on as usual.
   if (
-    since.some(({ ask: id, replies }) => id === ask.id || replies.length > 0)
+    since.some((turn) => ranForAsk(turn, ask.id) || turn.replies.length > 0)
   ) {
     return undefined;
   }

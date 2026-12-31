@@ -30,6 +30,7 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
+import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
 import {
@@ -1247,8 +1248,8 @@ async function openTurnOf(
   );
   const turn = asked
     ? turns.findLast(
-        ({ ask, device }) =>
-          ask === asked.ask.id && device === asked.ask.device,
+        (each) =>
+          ranForAsk(each, asked.ask.id) && each.device === asked.ask.device,
       )
     : turns.at(-1);
   const device = asked?.ask.device ?? turn?.device;

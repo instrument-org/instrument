@@ -54,6 +54,8 @@ import {
 import { isWorking } from "./activity";
 import { askActionsFor } from "./ask-actions";
 import { chatTurnElsewhere } from "./chats";
+import { MID_TURN_NOTE } from "./mid-turn";
+import { askedWorkOn } from "./running-on";
 import {
   recordingWorkspace,
   type WorkspaceCall,
@@ -1080,6 +1082,114 @@ describe("a turn this computer asked of another", () => {
     expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
     expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
   });
+
+  /**
+   * A second message asked of the computer while the turn of the first runs
+   * there: its notes are written, and wait for the turn's next step.
+   */
+  async function followUpThere() {
+    const chat = await askedThere();
+    const { actions, stopped } = actionsFor();
+    await answerAsksHere(workspace, chat.chatId, actions);
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: await notesOf(chat, chat.id),
+    });
+    if (began.isErr()) throw began.error;
+    await replied(chat);
+    const ask = await askTurnElsewhere({
+      chatId: chat.chatId,
+      device: chatRecords().device,
+      message: await chatWithMessageIn(chat),
+      model: SONNET,
+    });
+    await answerAsksHere(workspace, chat.chatId, actions);
+    return { ...chat, actions, ask, stopped };
+  }
+
+  async function notesOf(
+    chat: { chatId: ChatId; sessionId: StoreId.Session },
+    ask: string,
+  ) {
+    const { messages } = (await ChatReads.history(chat))._unsafeUnwrap();
+    return messages.find(
+      ({ metadata, role }) =>
+        role === "user" && "turnAsk" in metadata && metadata.turnAsk === ask,
+    )!.id;
+  }
+
+  /** The turn under way reads the notes of an ask, which join it. */
+  async function readMidTurn(
+    chat: { chatId: ChatId; sessionId: StoreId.Session },
+    ask: string,
+  ) {
+    const messageId = await notesOf(chat, ask);
+    const saved = await ChatWrites.savePart(
+      {
+        data: { text: MID_TURN_NOTE },
+        metadata: {
+          createdAt: new Date(),
+          id: StoreId.newPartId(),
+          messageId,
+          sessionId: chat.sessionId,
+        },
+        type: "data-intent",
+      },
+      chat.chatId,
+    );
+    if (saved.isErr()) throw saved.error;
+  }
+
+  async function turnEnds(
+    chat: { chatId: ChatId; sessionId: StoreId.Session },
+    how: "finished" | "stopped",
+  ) {
+    const ended = await ChatWrites.turnEnded(chat.chatId, chat.sessionId, how);
+    if (ended.isErr()) throw ended.error;
+  }
+
+  it("ends with the turn its message joined there", async () => {
+    const chat = await followUpThere();
+    await readMidTurn(chat, chat.ask);
+    await replied(chat, "stop");
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
+      askId: chat.ask,
+      status: "running",
+    });
+
+    await turnEnds(chat, "finished");
+
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
+    expect(await chatTurnElsewhere(workspace, chat.chatId)).toBeUndefined();
+    expect(await askedWorkOn(workspace, chatRecords().device)).toEqual([]);
+  });
+
+  it("still runs when the turn there finished without reading its message", async () => {
+    const chat = await followUpThere();
+    await turnEnds(chat, "finished");
+
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
+      askId: chat.ask,
+      status: "running",
+    });
+  });
+
+  it.each([{ read: true }, { read: false }])(
+    "stops the turn its message was sent into there, read by it: $read",
+    async ({ read }) => {
+      const chat = await followUpThere();
+      if (read) {
+        await readMidTurn(chat, chat.ask);
+      }
+
+      await askTurnStopElsewhere(chat.chatId, "person");
+      await answerAsksHere(workspace, chat.chatId, chat.actions);
+      expect(chat.stopped).toEqual([chat.sessionId]);
+
+      await turnEnds(chat, "stopped");
+      expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
+    },
+  );
 
   it("is over once answered, though a note of a task that starts no turn follows", async () => {
     const chat = await askedThere();

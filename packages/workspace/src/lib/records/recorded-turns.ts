@@ -2,6 +2,7 @@ import { type AskRecord } from "../../schemas/ask";
 import { type DeviceAsk } from "../../schemas/device-ask";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
+import { joinedMidTurn } from "../chat/mid-turn";
 import { type DeviceId } from "./device-id";
 import { type SessionStop } from "./standing-stop";
 
@@ -55,6 +56,11 @@ export interface TurnFound {
   device: DeviceId;
   /** None while its device's records leave it open. */
   ended?: { at: Date; how: string };
+  /**
+   * The turn asks whose messages it took in while under way, which began no
+   * turn of their own: each stands as this turn does.
+   */
+  joined?: string[];
   /** The message that began it, which can be another device's. */
   message: StoreId.Message;
   /** What its device replied in it, oldest first. */
@@ -109,7 +115,30 @@ export function recordedTurns(
       })?.replies.push(message);
     }
   }
+  const began = new Set(turns.map(({ ask }) => ask));
+  for (const message of messages) {
+    const ask = message.role === "user" ? message.metadata.turnAsk : undefined;
+    if (ask === undefined || began.has(ask)) {
+      continue;
+    }
+    const turn = turnDuring({
+      at: message.metadata.createdAt,
+      device: writtenBy.get(message.id),
+    });
+    // One the turn never read begins the next turn, unless a stop held it.
+    if (turn && (joinedMidTurn(message) || turn.ended?.how === "stopped")) {
+      (turn.joined ??= []).push(ask);
+    }
+  }
   return turns;
+}
+
+/** Whether a turn is the one a turn ask came to: begun for it, or joined by its message. */
+export function ranForAsk(
+  turn: Pick<TurnFound, "ask" | "joined">,
+  ask: string,
+): boolean {
+  return turn.ask === ask || turn.joined?.includes(ask) === true;
 }
 
 /**

@@ -35,6 +35,7 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
+import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
@@ -1351,7 +1352,8 @@ export async function answerAsksHere(
 /**
  * Whether the turn an ask is for has begun here and is the newest turn this
  * computer began in the chat, or `past` once a later one has. One cut off
- * before it replied, which this process has not started again, has not.
+ * before it replied, which this process has not started again, has not. A
+ * message sent into a turn under way is that turn's, read by it yet or not.
  */
 async function turnBegunHere(
   chatId: ChatId,
@@ -1362,10 +1364,12 @@ async function turnBegunHere(
   if (!turns) {
     return "past";
   }
-  const at = turns.findLastIndex((each) => each.ask === ask);
+  const at = turns.findLastIndex((each) => ranForAsk(each, ask));
   const turn = turns[at];
   if (turn === undefined) {
-    return "no";
+    return turnsRunHere.has(ask) && turns.at(-1)?.standing === "atWork"
+      ? "newest"
+      : "no";
   }
   if (at < turns.length - 1) {
     return "past";

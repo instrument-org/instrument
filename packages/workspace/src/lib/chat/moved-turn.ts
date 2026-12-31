@@ -11,6 +11,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { listComputers } from "../computers";
 import { getCurrentDate } from "../get-current-date";
+import { ranForAsk } from "../records/recorded-turns";
 import { type SessionTurn } from "../records/session-turns";
 
 /**
@@ -121,10 +122,11 @@ function standingOf(
   { states, turns }: RunRecords,
 ): RunStanding {
   const turn = turns.findLast(
-    ({ ask, device, message }) =>
-      device === run.device &&
-      ask === run.ask &&
-      (run.ask !== undefined || message === run.message),
+    (each) =>
+      each.device === run.device &&
+      (run.ask === undefined
+        ? each.ask === undefined && each.message === run.message
+        : ranForAsk(each, run.ask)),
   );
   if (turn === undefined) {
     return run.ask === undefined ||

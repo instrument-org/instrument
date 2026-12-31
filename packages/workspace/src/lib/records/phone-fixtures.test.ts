@@ -349,8 +349,10 @@ describe("a computer reading the phone's logs", () => {
       "user",
     ]);
     const session = (await ChatReads.session(chat))._unsafeUnwrap();
-    expect(session.title).toBe("Garden beds 2");
-    expect(session.project).toBe("prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1");
+    expect(session).toMatchObject({
+      project: "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
+      title: "Garden beds 2",
+    });
     expect(
       sessionTurns(chat.fold.chat, chat.sessionId).map(
         ({ standing }) => standing,

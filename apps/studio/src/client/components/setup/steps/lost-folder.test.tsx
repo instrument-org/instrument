@@ -80,6 +80,12 @@ it("offers to open a folder still syncing anyway only once it is late and the fo
     expect(openAnyway()).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1));
     fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep waiting" }));
+    expect(on.openAnyway).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
+    // The dialog's own button: the page behind it is hidden from roles.
+    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
     expect(on.openAnyway).toHaveBeenCalledOnce();
   } finally {
     vi.useRealTimers();

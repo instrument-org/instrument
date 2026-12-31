@@ -204,6 +204,8 @@ describe("FolderStep's iCloud Drive choice", () => {
     // Offline, so late at once.
     await screen.findByText("Your Instrument folder hasn’t synced yet");
     fireEvent.click(await screen.findByRole("button", { name: "Open anyway" }));
+    await screen.findByText("Open before it finishes syncing?");
+    fireEvent.click(screen.getByRole("button", { name: "Open anyway" }));
     await waitFor(() => {
       expect(main.place).toHaveBeenLastCalledWith({
         create: false,

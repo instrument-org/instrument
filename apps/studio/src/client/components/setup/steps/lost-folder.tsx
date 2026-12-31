@@ -1,3 +1,12 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { isMacOS, osConventions } from "@/client/lib/utils";
@@ -52,8 +61,8 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
  * there but can't be read now opens again with Continue, and one not
  * arrived yet in a synced folder is waited for, asked after every few
  * seconds, and said not to have synced once it has waited long enough, with
- * a button that opens it as a new Instrument folder for someone who took its
- * `.instrument/` out. Finding the
+ * a button that, once they confirm, opens it as a new Instrument folder for
+ * someone who took its `.instrument/` out. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
@@ -83,6 +92,7 @@ export function LostFolderPage({
   const [reason, setReason] = useState<LostReason>(lost.reason);
   // The folder is there and only its record isn't, as main last found it.
   const [isFolderHere, setFolderHere] = useState(false);
+  const [confirmingOpen, setConfirmingOpen] = useState(false);
   // A Continue that tried again and still couldn't open the folder, so the
   // page shows the press did something.
   const [stillFailing, setStillFailing] = useState(false);
@@ -205,15 +215,40 @@ export function LostFolderPage({
             </div>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            {/* Not before it is late: opening a folder that is only slow to
-                arrive shows none of its chats, and its new record meets the
-                real one as a conflict. */}
+            {/* Not before it is late, and only once confirmed: opening a
+                folder that is only slow to arrive makes a second
+                `.instrument/`, and the service keeps the real one beside it
+                under another name, where nothing reads it. */}
             {isLate && isFolderHere && (
-              <QuietLink label="Open anyway" onClick={onOpenAnyway} />
+              <QuietLink
+                label="Open anyway"
+                onClick={() => {
+                  setConfirmingOpen(true);
+                }}
+              />
             )}
             <QuietLink label="Use a different folder…" onClick={onStartOver} />
           </div>
         </div>
+        <AlertDialog onOpenChange={setConfirmingOpen} open={confirmingOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Open before it finishes syncing?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Chats and projects from your other computers may not show up on
+                this {computerKind}, even after the folder finishes syncing.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={onOpenAnyway} variant="outline">
+                Open anyway
+              </AlertDialogAction>
+              <AlertDialogAction>Keep waiting</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SetupPage>
     );
   }

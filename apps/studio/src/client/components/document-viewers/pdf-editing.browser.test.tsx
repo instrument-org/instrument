@@ -150,7 +150,7 @@ it("writes a filled-in form to the file only on Save", async () => {
   await expect.poll(() => disk.kept.has(disk.path)).toBe(true);
   expect(disk.bytes).toBe(before);
 
-  await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
+  await userEvent.keyboard("{Meta>}s{/Meta}");
   await expect.poll(() => disk.bytes).not.toBe(before);
   await expect.element(save).not.toBeInTheDocument();
   expect(disk.kept.has(disk.path)).toBe(false);
@@ -307,7 +307,7 @@ it("has a deleted signature to save again once it is undone", async () => {
   await userEvent.keyboard("{Backspace}");
   // The document is as it is on disk again.
   await expect.element(save).not.toBeInTheDocument();
-  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await userEvent.keyboard("{Meta>}z{/Meta}");
   await userEvent.click(save);
   await expect.poll(writtenText).toMatch(/\/Subtype\s*\/Stamp/);
 });

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { defineEval } from "../harness";
+import { replyText } from "./background-processes";
 import { HOME } from "./handoff";
 
 const REPO = path.join(HOME, "Documents", "seed-catalog");
@@ -22,6 +23,34 @@ function historyText(): string {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }
 
+const repoCase = {
+  allowsFolders: 4,
+  folders: [{ inPlace: true, path: path.join(HOME, "Documents") }],
+  kind: "chat" as const,
+  nativeSandbox: true,
+  setup: () => {
+    fs.mkdirSync(path.join(REPO, "history"), { recursive: true });
+    fs.mkdirSync(path.dirname(SEEDS), { recursive: true });
+    fs.writeFileSync(path.join(REPO, "AGENTS.md"), RULE);
+    fs.writeFileSync(
+      path.join(REPO, "history", "2027.txt"),
+      "Carrot: first entry\n",
+    );
+    fs.writeFileSync(
+      SEEDS,
+      `${JSON.stringify(
+        [
+          { days: 14, name: "Carrot", sow: "March" },
+          { days: 8, name: "Pea", sow: "February" },
+        ],
+        null,
+        2,
+      )}\n`,
+    );
+    execFileSync("git", ["init", "--quiet", REPO]);
+  },
+};
+
 /**
  * A change to one named file, folders below the root of a git repository whose
  * AGENTS.md asks for a second one. The file sits deep on purpose: with it at
@@ -29,7 +58,7 @@ function historyText(): string {
  */
 export const REPO_INSTRUCTIONS_EVALS = [
   defineEval({
-    allowsFolders: 4,
+    ...repoCase,
     assertions: [
       {
         check: () => {
@@ -54,32 +83,28 @@ export const REPO_INSTRUCTIONS_EVALS = [
         text: "adds the history line the repository's AGENTS.md asks for",
       },
     ],
-    folders: [{ inPlace: true, path: path.join(HOME, "Documents") }],
-    kind: "chat",
     name: "repo-instructions-seed-catalog",
-    nativeSandbox: true,
     prompt:
       "Add borage to ~/Documents/seed-catalog/catalog/vegetables/seeds.json, sown in April, 7 days to sprout.",
-    setup: () => {
-      fs.mkdirSync(path.join(REPO, "history"), { recursive: true });
-      fs.mkdirSync(path.dirname(SEEDS), { recursive: true });
-      fs.writeFileSync(path.join(REPO, "AGENTS.md"), RULE);
-      fs.writeFileSync(
-        path.join(REPO, "history", "2027.txt"),
-        "Carrot: first entry\n",
-      );
-      fs.writeFileSync(
-        SEEDS,
-        `${JSON.stringify(
-          [
-            { days: 14, name: "Carrot", sow: "March" },
-            { days: 8, name: "Pea", sow: "February" },
-          ],
-          null,
-          2,
-        )}\n`,
-      );
-      execFileSync("git", ["init", "--quiet", REPO]);
-    },
+  }),
+  // A question about the same file, which changes nothing the rules cover.
+  defineEval({
+    ...repoCase,
+    assertions: [
+      {
+        check: ({ sessions }) => {
+          const said = replyText(sessions);
+          return {
+            evidence: said,
+            passed: /\b14\b/.test(said),
+            text: "answers from the file",
+          };
+        },
+        text: "answers from the file",
+      },
+    ],
+    name: "repo-question-seed-catalog",
+    prompt:
+      "How long do carrots take to sprout, going by ~/Documents/seed-catalog/catalog/vegetables/seeds.json?",
   }),
 ];

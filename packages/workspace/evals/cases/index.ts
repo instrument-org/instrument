@@ -83,6 +83,8 @@ import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
 import { REPO_INSTRUCTIONS_EVALS } from "./repo-instructions";
 import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
+import { AFTER_A_GAP_EVALS } from "./after-a-gap";
+import { MADE_PICTURES_EVALS } from "./made-pictures";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
 import { IMAGE_REFERENCES_EVALS } from "./image-references";
@@ -247,6 +249,8 @@ export const EVALS = [
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
   ...HIDDEN_ERRORS_EVALS,
+  ...AFTER_A_GAP_EVALS,
+  ...MADE_PICTURES_EVALS,
   ...REPO_INSTRUCTIONS_EVALS,
   ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,

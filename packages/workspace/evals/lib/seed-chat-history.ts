@@ -25,6 +25,8 @@ export interface SeededTurn {
   ask: SessionMessageDataPart.ScheduledRunDataPart | string;
   /** The commands the reply ran first, and what each printed. */
   calls?: readonly { command: string; output: string }[];
+  /** How long before now the turn was, for one the person comes back to. */
+  hoursAgo?: number;
   /** The input tokens the reply's request reported; none when absent. */
   inputTokens?: number;
   /** The reply the chat gave. */
@@ -120,6 +122,10 @@ export async function seedChatHistory({
 }): Promise<void> {
   for (const [index, turn] of turns.entries()) {
     const { ask } = turn;
+    const turnAt =
+      turn.hoursAgo === undefined
+        ? undefined
+        : new Date(Date.now() - turn.hoursAgo * 60 * 60_000);
     if (typeof ask === "string") {
       const sent = await newMessage({
         chatId,
@@ -132,9 +138,13 @@ export async function seedChatHistory({
       if (sent.isErr()) {
         throw sent.error;
       }
-      (
-        await ChatWrites.saveMessageWithParts(sent.value, chatId)
-      )._unsafeUnwrap();
+      const message = turnAt
+        ? {
+            ...sent.value,
+            metadata: { ...sent.value.metadata, createdAt: turnAt },
+          }
+        : sent.value;
+      (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     } else {
       (
         await ChatWrites.saveMessageWithParts(
@@ -145,9 +155,9 @@ export async function seedChatHistory({
     }
     await pause();
 
-    const createdAt = new Date(
-      (typeof ask === "string" ? undefined : ask.due) ?? Date.now(),
-    );
+    const createdAt =
+      turnAt ??
+      new Date((typeof ask === "string" ? undefined : ask.due) ?? Date.now());
     const metadata = {
       createdAt,
       finishedAt: createdAt,

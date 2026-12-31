@@ -440,9 +440,10 @@ export function startChatUnreadOnSettle(): void {
 const seenWorking = new Map<ChatId, boolean>();
 
 /**
- * Who stopped the chat's own turn that ended last, when a stop ended it, or
- * the app when its quit stopped any of the chat's sessions. A task the
- * person or the chat stopped says nothing of the chat's own reply.
+ * Who stopped the chat's own turn that ended last, or the wake that waited to
+ * start one behind another computer's, when a stop ended it, or the app when
+ * its quit stopped any of the chat's sessions. A task the person or the chat
+ * stopped says nothing of the chat's own reply.
  */
 const lastStopper = new Map<ChatId, Stopper | undefined>();
 
@@ -480,6 +481,11 @@ export function startChatSettle(workspace: Workspace): void {
       lastStopper.set(id, "app");
     }
     checkSettled(workspace, id);
+  });
+  publisher.subscribe("wake.stopped", ({ by, id, sessionId }) => {
+    if (sessionId === sessionOfChat(id)) {
+      lastStopper.set(id, by);
+    }
   });
   publisher.subscribe("record.changed", ({ arrived, id, kind, message }) => {
     if (kind === "removed") {

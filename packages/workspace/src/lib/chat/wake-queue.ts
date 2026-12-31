@@ -10,6 +10,7 @@ import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type Stopper } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { changesSinceTold } from "../changes-since-told";
@@ -400,7 +401,9 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     // The note is in the chat for a computer already on its turn to read,
     // which this one's turn follows rather than runs beside.
     await turnsElsewhereOver(wake.services.workspace, chatId, sessionId);
-    if (await stoppedSince(message, chatId, sessionId)) {
+    const by = await stopperSince(message, chatId, sessionId);
+    if (by) {
+      publisher.publish("wake.stopped", { by, id: chatId, sessionId });
       return;
     }
     wake.services.workspace.addMessage({
@@ -415,17 +418,16 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   }
 }
 
-/** Whether the session was stopped after a message was written to it. */
-async function stoppedSince(
+/** Who stopped the session after a message was written to it; none where no one did. */
+async function stopperSince(
   message: SessionMessage.WithParts,
   chatId: ChatId,
   sessionId: StoreId.Session,
-): Promise<boolean> {
+): Promise<Stopper | undefined> {
   const stops = await ChatReads.stops({ chatId, sessionId });
-  return (
-    stops.isOk() &&
-    stops.value.some(({ at }) => at >= message.metadata.createdAt)
-  );
+  return stops
+    .unwrapOr([])
+    .findLast(({ at }) => at >= message.metadata.createdAt)?.by;
 }
 
 /** How long a wake waits for the window to read the chat's tab group: a window answers in milliseconds. */

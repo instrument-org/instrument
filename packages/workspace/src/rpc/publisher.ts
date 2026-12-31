@@ -92,7 +92,7 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * stretch of work, for whatever treats a chat at rest as news.
    */
   "chat.settled": {
-    /** Who stopped the turn that ended last, when a stop ended it. */
+    /** Who stopped the turn that ended last, or the wake that waited to start one, when a stop ended it. */
     by?: Stopper;
     id: ChatId;
     /** The chat's own session. */
@@ -181,6 +181,15 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * there, as the records that arrived from it say.
    */
   "turn.endedElsewhere": {
+    id: ChatId;
+    sessionId: StoreId.Session;
+  };
+  /**
+   * A wake waiting behind another computer's turn of the session started
+   * none, since the session was stopped meanwhile.
+   */
+  "wake.stopped": {
+    by: Stopper;
     id: ChatId;
     sessionId: StoreId.Session;
   };

@@ -6,11 +6,20 @@ import { errAsync } from "neverthrow";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { publisher } from "../../rpc/publisher";
 import { type AnyAgent } from "../../agents/types";
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { message } from "../../rpc/routes/message";
@@ -40,6 +49,7 @@ import { forgetChatFolders } from "../record-folders";
 import { type ChatRecords, chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { workspacePlaces } from "../workspace-places";
+import { startChatSettle } from "./chats";
 import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
 import { enqueueWake } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -819,7 +829,14 @@ describe("a wake here", () => {
     expect(startedHere()).toHaveLength(1);
   });
 
-  it("starts none when the person stopped the chat meanwhile", async () => {
+  it("starts none when the person stopped the chat meanwhile, which settles it as theirs", async () => {
+    startChatSettle(workspace);
+    const settles: unknown[] = [];
+    onTestFinished(
+      publisher.subscribe("chat.settled", (settle) => {
+        settles.push(settle);
+      }),
+    );
     await studioIs("awake");
     await studioBegins(chatId, sessionId, "order-shelves");
 
@@ -831,6 +848,9 @@ describe("a wake here", () => {
     await woken;
 
     expect(startedHere()).toEqual([]);
+    await vi.waitFor(() => {
+      expect(settles).toEqual([{ by: "person", id: chatId, sessionId }]);
+    });
   });
 });
 

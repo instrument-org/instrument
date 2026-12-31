@@ -1,6 +1,6 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
-// turn end: packages/workspace/src/**/*.ts with instrument://, packages/workspace/system-skills/instrument-guide/SKILL.md
+// turn end: packages/workspace/src/**/*.ts with instrument://, packages/workspace/system-skills/instrument-guide/SKILL.md, packages/workspace/system-skills/instrument-guide/window.md, packages/workspace/system-skills/instrument-guide/chats.md, packages/workspace/system-skills/instrument-guide/data.md
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,17 +15,39 @@ const WORKSPACE_DIR = path.resolve(
   "../../../../../packages/workspace",
 );
 
+const GUIDE_DIR = path.join(WORKSPACE_DIR, "system-skills/instrument-guide");
+
+/** The guide's files written by hand, beside SKILL.md, which names their sections. */
+const WRITTEN_FILES = ["window.md", "chats.md", "data.md"];
+
 describe("the product guide skill", () => {
-  it("links only settings and screens the app has", () => {
-    const text = fs.readFileSync(
-      path.join(WORKSPACE_DIR, "system-skills/instrument-guide/SKILL.md"),
-      "utf8",
-    );
-    const links = [...text.matchAll(/\]\((instrument:\/\/[^)\s]+)\)/g)].map(
-      (match) => match[1] ?? "",
-    );
-    expect(links.length).toBeGreaterThan(0);
-    expect(brokenLinks(links)).toEqual([]);
+  it.each(["SKILL.md", ...WRITTEN_FILES])(
+    "links only settings and screens the app has in %s",
+    (file) => {
+      const text = fs.readFileSync(path.join(GUIDE_DIR, file), "utf8");
+      const links = [...text.matchAll(/\]\((instrument:\/\/[^)\s]+)\)/g)].map(
+        (match) => match[1] ?? "",
+      );
+      expect(links.length).toBeGreaterThan(0);
+      expect(brokenLinks(links)).toEqual([]);
+    },
+  );
+
+  // The agent reads one section by its name, so a section SKILL.md or the
+  // file's own opening leaves out or misnames is one it never finds.
+  it.each(WRITTEN_FILES)("names every section of %s", (file) => {
+    const text = fs.readFileSync(path.join(GUIDE_DIR, file), "utf8");
+    const sections = [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+    const index = fs
+      .readFileSync(path.join(GUIDE_DIR, "SKILL.md"), "utf8")
+      .split("\n")
+      .find((line) => line.startsWith(`- \`${file}\`: `));
+    expect(
+      [...(index ?? "").matchAll(/\*\*(.+?)\*\*/g)].map((match) => match[1]),
+    ).toEqual(sections);
+    expect(
+      /the sections are (.+?)\.(?: |$)/m.exec(text)?.[1]?.split(", "),
+    ).toEqual(sections);
   });
 });
 

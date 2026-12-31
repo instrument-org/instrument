@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { ShortcutGuideList } from "@/client/components/studio-modals/shortcut-guide-modal";
 import { BarSearchField } from "@/client/components/window/bar-search-field";
 import { InRow } from "@/client/components/window/row-slots";
@@ -19,6 +20,7 @@ function RouteComponent() {
     <div
       className="h-full overflow-y-auto scroll-fade-y"
       data-find-surface
+      {...{ [FOLLOWS_SLIDE]: 768 }}
       ref={pageRef}
     >
       <InRow slot="tail">

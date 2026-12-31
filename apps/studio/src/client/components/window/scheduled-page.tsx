@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenuItem,
@@ -50,6 +51,7 @@ export function ScheduledPage() {
   return (
     <div
       className="h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
+      {...{ [FOLLOWS_SLIDE]: 1024 }}
       data-keyboard-home
       tabIndex={-1}
     >
@@ -64,6 +66,7 @@ export function ScheduledPage() {
             }}
             size="sm"
             variant="outline"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
           >
             <PlusIcon className="size-3.5" weight="bold" />
             New Scheduled Chat

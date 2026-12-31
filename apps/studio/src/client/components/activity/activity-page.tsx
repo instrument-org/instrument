@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { PAGE_TOP_RULE_CLASS } from "@/client/components/page-sidebar";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
@@ -509,6 +510,7 @@ export function ActivityPage({
         PAGE_TOP_RULE_CLASS,
       )}
       data-find-surface
+      {...{ [FOLLOWS_SLIDE]: "start" }}
       onKeyDown={boxes.onKeyDown}
       ref={pageElementRef}
     >
@@ -776,7 +778,10 @@ function Empty({
 }) {
   const { line, title } = EMPTY[show ?? "all"];
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+    <div
+      className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center"
+      {...{ [FOLLOWS_SLIDE]: 320 }}
+    >
       {q && onClear ? (
         <NoSearchResults onClear={onClear} words={q} />
       ) : (

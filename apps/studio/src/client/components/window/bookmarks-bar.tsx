@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
@@ -245,14 +246,18 @@ function Bar({
               // The `bookmarks` container: Apps, Chats and Files are their
               // marks alone in a narrow bar, so the bookmarks and the
               // chevron for the rest keep some room.
-              "@container/bookmarks window-controls flex h-8 shrink-0 items-center gap-1 px-1.5",
+              "window-controls @container/bookmarks flex h-8 shrink-0 items-center gap-1 px-1.5",
               !bleeds && "border-b border-border bg-background",
             )}
             ref={bar}
             role="toolbar"
           >
             {files && (
-              <div className="flex shrink-0 items-center gap-1" ref={start}>
+              <div
+                className="flex shrink-0 items-center gap-1"
+                ref={start}
+                {...{ [FOLLOWS_SLIDE]: "start" }}
+              >
                 <AppsMark open={openFilesAt} openSite={open} />
                 <ChatsMark open={openFilesAt} />
                 <FilesMark open={openFilesAt} />
@@ -272,6 +277,7 @@ function Bar({
               <div
                 className="relative -mx-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
                 ref={row}
+                {...{ [FOLLOWS_SLIDE]: "start" }}
               >
                 {items.map((item, index) => {
                   const isOver = index >= fitting;
@@ -353,7 +359,10 @@ function Bar({
               />
             )}
             {others.length > 0 && (
-              <div className="ml-auto flex shrink-0 items-center">
+              <div
+                className="ml-auto flex shrink-0 items-center"
+                {...{ [FOLLOWS_SLIDE]: "end" }}
+              >
                 <span
                   aria-hidden
                   className="mx-1 h-4 w-px shrink-0 bg-border"
@@ -544,7 +553,10 @@ function FilesMark({ open }: { open: OpenAddress }) {
 /** The bar before it has bookmarks: where they come from, with the star that keeps one. */
 function NoBookmarks() {
   return (
-    <p className="flex min-w-0 items-center gap-1 truncate px-1.5 text-xs text-muted-foreground">
+    <p
+      className="flex min-w-0 items-center gap-1 truncate px-1.5 text-xs text-muted-foreground"
+      {...{ [FOLLOWS_SLIDE]: "start" }}
+    >
       Press
       <StarIcon
         aria-label="the star"

@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { About } from "@/client/components/settings/about-section";
 import { SCREENS } from "@/shared/instrument-screens";
 import { createFileRoute } from "@tanstack/react-router";
@@ -15,6 +16,7 @@ function RouteComponent() {
     // The page is worked from its content, which the keys scroll.
     <div
       className="h-full overflow-y-auto scroll-fade-y outline-none"
+      {...{ [FOLLOWS_SLIDE]: 768 }}
       data-keyboard-home
       tabIndex={-1}
     >

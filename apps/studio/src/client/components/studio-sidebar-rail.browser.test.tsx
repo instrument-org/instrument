@@ -119,7 +119,13 @@ function BesidePage({ side = "left" }: { side?: "left" | "right" }) {
             className="mx-auto w-full max-w-125"
             data-testid="wide"
             {...{ [FOLLOWS_SLIDE]: 500 }}
-          />
+          >
+            <div
+              className="ml-auto w-10"
+              data-testid="wide-end"
+              {...{ [FOLLOWS_SLIDE]: "end" }}
+            />
+          </div>
           <div
             className="w-10"
             data-testid="title"
@@ -168,6 +174,7 @@ async function besidePage(side?: "left" | "right") {
     preview: screen.getByTestId("preview").element(),
     title: screen.getByTestId("title").element(),
     wide: screen.getByTestId("wide").element(),
+    wideEnd: screen.getByTestId("wide-end").element(),
     toggle: screen.getByRole("button", { name: "Toggle" }),
   };
 }
@@ -525,8 +532,18 @@ it("moves a page held inside another to where both slides leave it", async () =>
 it.each(["left", "right"] as const)(
   "keeps a centered column and what stands at both edges in their places in the frame through a slide of a rail at the %s",
   async (side) => {
-    const { column, corner, frame, list, page, preview, title, toggle, wide } =
-      await besidePage(side);
+    const {
+      column,
+      corner,
+      frame,
+      list,
+      page,
+      preview,
+      title,
+      toggle,
+      wide,
+      wideEnd,
+    } = await besidePage(side);
     await nextFrame();
     await nextFrame();
     /** How far each is from its place, on each frame the slide draws. */
@@ -544,6 +561,12 @@ it.each(["left", "right"] as const)(
         Math.abs(preview.getBoundingClientRect().right - box.right),
         // Wider than the frame at its narrowest, it starts at its edge.
         box.left - wide.getBoundingClientRect().left,
+        // At the right of that column, which fills the frame until it is
+        // at its widest.
+        Math.abs(
+          wideEnd.getBoundingClientRect().right -
+            (box.left + (box.width + Math.min(box.width, 500)) / 2),
+        ),
       );
     });
     observer.observe(frame);

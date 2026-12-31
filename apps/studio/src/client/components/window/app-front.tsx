@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { type AppListItem as App } from "@instrument-org/workspace/client";
 import {
   Dialog,
@@ -557,6 +558,7 @@ export function AppFront({
     // The page is worked from its content, which the keys scroll.
     <div
       className="flex h-full min-h-0 flex-col overflow-y-auto scroll-fade-y px-8 pt-8 pb-10 outline-none"
+      {...{ [FOLLOWS_SLIDE]: 672 }}
       data-keyboard-home
       tabIndex={-1}
     >

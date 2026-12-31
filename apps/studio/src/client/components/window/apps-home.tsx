@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { titleCutName } from "@/client/lib/title-cut-name";
 import { displayLocale } from "@/client/lib/display-locale";
@@ -749,6 +750,7 @@ export function AppsHome({
   return (
     <div
       className="@container/apps h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
+      {...{ [FOLLOWS_SLIDE]: 1024 }}
       data-find-surface
       // The search takes the keyboard as the page comes up, since finding an
       // app is what the page is for; the page itself is where the keyboard

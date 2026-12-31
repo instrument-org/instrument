@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { displayLocale } from "@/client/lib/display-locale";
 import { FeatureCard } from "@/client/components/help/feature-card";
 import { ExternalLink } from "@/client/components/external-link";
@@ -108,6 +109,7 @@ function RouteComponent() {
     // The page is worked from its content, which the keys scroll.
     <div
       className="h-full overflow-y-auto scroll-fade-y outline-none select-text"
+      {...{ [FOLLOWS_SLIDE]: 768 }}
       data-keyboard-home
       tabIndex={-1}
     >
@@ -117,7 +119,11 @@ function RouteComponent() {
           <h1 className="font-serif text-3xl leading-10 font-normal">
             What’s new
           </h1>
-          {staged === undefined && <CheckForUpdates />}
+          {staged === undefined && (
+            <div {...{ [FOLLOWS_SLIDE]: "end" }}>
+              <CheckForUpdates />
+            </div>
+          )}
         </div>
         {releasesQuery.isLoading ? (
           <LoadingEntries />

@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import {
@@ -93,7 +94,10 @@ import { ulid } from "ulid";
 export function HelpPage() {
   return (
     // The page is worked from its box, which the keys land in.
-    <div className="h-full overflow-y-auto scroll-fade-y select-text">
+    <div
+      className="h-full overflow-y-auto scroll-fade-y select-text"
+      {...{ [FOLLOWS_SLIDE]: 768 }}
+    >
       <div className="mx-auto w-full max-w-3xl px-4 pt-10 pb-12 @xl/app-content:px-6 @5xl/app-content:px-8 @5xl/app-content:pt-14">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-5">
           <h1 className="font-serif text-3xl leading-10 font-normal">Help</h1>

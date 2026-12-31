@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { useCloudWaitTitle } from "@/client/hooks/use-cloud-wait";
 import { displayLocale } from "@/client/lib/display-locale";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
@@ -101,6 +102,7 @@ export function ProjectsPage({
   return (
     <div
       className="h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
+      {...{ [FOLLOWS_SLIDE]: 1024 }}
       data-find-surface
       data-keyboard-home
       tabIndex={-1}
@@ -110,7 +112,12 @@ export function ProjectsPage({
           <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight">
             Projects
           </h1>
-          <Button onClick={shell.newProject} size="sm" variant="outline">
+          <Button
+            onClick={shell.newProject}
+            size="sm"
+            variant="outline"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
+          >
             <PlusIcon className="size-3.5" weight="bold" />
             New Project
           </Button>

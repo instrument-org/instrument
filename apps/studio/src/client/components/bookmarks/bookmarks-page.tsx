@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
@@ -569,6 +570,7 @@ export function BookmarksPage({
     <div
       className="@container/activity flex h-full min-h-0 flex-col bg-background"
       data-find-surface
+      {...{ [FOLLOWS_SLIDE]: "start" }}
       ref={pageRef}
     >
       {/* The search and the page's menu are on the tab's bar. */}
@@ -626,6 +628,7 @@ export function BookmarksPage({
         // With no rows to walk, the page itself is worked from.
         <div
           className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground outline-none"
+          {...{ [FOLLOWS_SLIDE]: 320 }}
           data-keyboard-home
           tabIndex={-1}
         >

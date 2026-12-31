@@ -59,7 +59,8 @@ export function holdThroughSlides(part: SlidePart) {
  * most px it is wide, `start` for what stands at its left edge, or `end` for
  * what stands at its right. Without it the part goes where the slide leaves
  * it on the first frame, ahead of the frame's edge. One marked inside
- * another keeps its own place, wherever the one around it goes.
+ * another keeps its own place, wherever the one around it goes, and an `end`
+ * inside a centered column keeps to the column's right edge.
  */
 export const FOLLOWS_SLIDE = "data-follows-slide";
 
@@ -91,13 +92,16 @@ function moveMarked(
   // The page is against the frame's left edge beside a rail at the right,
   // and its right edge beside one at the left (`holdPageWidths`).
   const pageAt = railSide === "right" ? 0 : slack;
-  const placeOf = (part: Element) => {
+  const placeOf = (part: Element, within?: Element) => {
     const follows = part.getAttribute(FOLLOWS_SLIDE);
     if (follows === "start") {
       return 0;
     }
     if (follows === "end") {
-      return slack;
+      const columnMax = Number(within?.getAttribute(FOLLOWS_SLIDE));
+      const endIn = (room: number) =>
+        columnMax > 0 ? (room + Math.min(room, columnMax)) / 2 : room;
+      return endIn(frameWidth) - endIn(width);
     }
     // Centered, but never past the frame's left edge: a column laid out for
     // the room to come is wider than the frame at first, and its lines read
@@ -106,7 +110,7 @@ function moveMarked(
     return Math.max(slack / 2, -margin);
   };
   for (const { part, within } of marked) {
-    const by = placeOf(part) - (within ? placeOf(within) : pageAt);
+    const by = placeOf(part, within) - (within ? placeOf(within) : pageAt);
     part.style.transform = by === 0 ? "" : `translateX(${by}px)`;
   }
 }

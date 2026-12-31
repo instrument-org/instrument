@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { titleCutName } from "@/client/lib/title-cut-name";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
@@ -72,7 +73,10 @@ export function WebStart({
     onOpenPage(url);
   };
   return (
-    <div className="h-full min-h-0 overflow-y-auto scroll-fade-y">
+    <div
+      className="h-full min-h-0 overflow-y-auto scroll-fade-y"
+      {...{ [FOLLOWS_SLIDE]: 1024 }}
+    >
       {/* The Apps place's column, so moving between the two places never
           moves the edges the page is read against. */}
       <div className="mx-auto w-full max-w-5xl space-y-10 px-10 pt-10 pb-14 short:space-y-6 short:px-6 short:pt-6 short:pb-8">

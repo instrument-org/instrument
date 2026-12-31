@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import {
   MessageScroller,
@@ -72,7 +73,10 @@ export function ChildTranscript({
         kept={kept}
         key={sessionId}
       >
-        <MessageScroller className="min-h-0 flex-1">
+        <MessageScroller
+          className="min-h-0 flex-1"
+          {...{ [FOLLOWS_SLIDE]: 768 }}
+        >
           <MessageScrollerViewport
             className="@container/transcript"
             data-transcript

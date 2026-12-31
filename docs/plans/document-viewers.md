@@ -89,10 +89,10 @@ Six read-only viewers. All of them have text selection and copy; the paged forma
 | --- | --- | --- | --- | --- | --- |
 | Nav + zoom | plugin-zoom, plugin-scroll | measured page + CSS zoom | `usePptxViewer` | controller zoom, sheet tabs | sort only, no zoom |
 | Selection + copy | `SelectionLayer` + `CopyToClipboard` | DOM text, free | DOM text, free | controller cell selection | ours |
-| Find | plugin-search | `extractDocumentBlocks` words + `DocxWordHighlights` | `controller.search` | **not shipped** | ours |
+| Find | plugin-search | `extractDocumentBlocks` words + `DocxWordHighlights` | `controller.search` | the workbook's rows + `highlightRanges` | ours |
 | Thumbnail rail | plugin-thumbnail | `useDocxViewerThumbnails` | `controller.renderThumbnail` | n/a, sheet tabs | n/a |
 
-**Find is missing in XLSX.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content either; it means walking cells over the live wasm session. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
+**Find in XLSX reads the whole workbook.** The library exposes no search API and virtualizes, so the browser's own find cannot see off-screen content. `xlsx-find.ts` reads the shown text of every visible sheet through the engine's `getRowsBatch`, a thousand rows at a time, and leaves out hidden sheets, rows and columns, so a match is always a cell that can be shown. Matches are marked through the grid's `highlightRanges`, and stepping selects the cell, changing sheets when it has to. The search outlives a save, which replaces the workbook. DOCX has the same virtualization, and finds over the library's extracted text instead: `extractDocumentBlocks` gives each paragraph's text with source offsets, `DocxWordHighlights` draws matches on the mounted pages, and `revealDocxSource` mounts and scrolls to one on any page.
 
 PDF selection needed far less than expected: `@embedpdf/plugin-selection` ships `SelectionLayer` and `CopyToClipboard`, so the ~150 lines of scaffolding budgeted for it were not required. That was the item flagged as the known-hard part, and it was not.
 
@@ -220,6 +220,7 @@ apps/studio/src/client/components/document-viewers/
   pdf-viewer.tsx
   pptx-viewer.tsx
   xlsx-viewer.tsx
+  xlsx-find.ts            find through every sheet of a workbook
   notebook-format.ts      .ipynb parsing and normalization, pure
   notebook-html.tsx       allow-listed HTML output, rebuilt as React elements
   viewer-toolbar.tsx      shared toolbar controls

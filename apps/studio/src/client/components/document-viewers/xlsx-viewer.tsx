@@ -6,7 +6,7 @@ import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { displayLocale } from "@/client/lib/display-locale";
 import { keptByTab } from "@/client/lib/kept-by-tab";
-import { isKeyboardNowhere } from "@/client/lib/keyboard-home";
+import { isKeyboardNowhere, leaveField } from "@/client/lib/keyboard-home";
 import {
   type SaveStatus,
   usePullOnDiskChange,
@@ -44,7 +44,9 @@ import { markdownCell, useAskSelection } from "./ask-selection-context";
 import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
 import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
+import { ACTIVE_MATCH_COLOR, MATCH_COLOR } from "./use-find-highlights";
 import {
+  ViewerFindControl,
   ViewerRowCount,
   ViewerToolbar,
   ViewerToolbarSpacer,
@@ -63,6 +65,7 @@ import { editingController, isTextCell, openedText } from "./xlsx-editing";
 import { useFormulaClicks } from "./xlsx-formula-clicks";
 import { cellName } from "./xlsx-formulas";
 import { type SheetsEngine } from "./xlsx-save";
+import { useXlsxFind, type XlsxSearch } from "./xlsx-find";
 import { type HeldKeys, holdKeys } from "./xlsx-held-keys";
 import { forEngine, withRelativeTargets } from "./xlsx-package";
 
@@ -138,6 +141,10 @@ export function XlsxViewer({
     },
   });
   const { frameRef, onClosing, onDrawn } = usePictureWhileClosed();
+  // Out here, a search goes on in the workbook saved over the one it began in.
+  const [search, setSearch] = useState<XlsxSearch>({ at: null, query: "" });
+  const shownMatchRef = useRef("");
+  const { onFieldClosing, onFieldOpen } = useSearchKeyboard(frameRef);
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
@@ -220,9 +227,14 @@ export function XlsxViewer({
           : undefined
       }
       file={data.file}
+      find={{ search, setSearch, shownRef: shownMatchRef }}
       keepPlace={keep}
       key={data.version}
-      onClosing={onClosing}
+      onClosing={() => {
+        onFieldClosing();
+        onClosing();
+      }}
+      onOpen={onFieldOpen}
       onReturned={(gridInCell) => {
         onDrawn();
         onReturned(gridInCell);
@@ -243,13 +255,11 @@ export function XlsxViewer({
 }
 
 /**
- * Spreadsheets get no page rail and no find control: a workbook has sheets
- * rather than pages, and the library exposes no workbook search, so finding
- * would mean walking cells over a live wasm session. Tracked in the plan.
+ * Spreadsheets get no page rail: a workbook has sheets rather than pages.
  *
  * The toolbar follows the other tables' (`data-grid.tsx`): the row count, then
- * Copy table, with zoom last since a sheet's widths and formatting make it
- * worth having. It has no Filter rows or Columns: the library reads a sheet's
+ * Copy table and search, with zoom before it since a sheet's widths and
+ * formatting make it worth having. It has no Filter rows or Columns: the library reads a sheet's
  * hidden rows and columns from the file but has no call to hide one, and a
  * row or column resized to nothing stops at its minimum size.
  *
@@ -260,8 +270,10 @@ export function XlsxViewer({
 function XlsxWorkbook({
   editing,
   file,
+  find,
   keepPlace,
   onClosing,
+  onOpen,
   onReturned,
   placeRef,
   readOnly,
@@ -276,9 +288,12 @@ function XlsxWorkbook({
     version: string;
   };
   file: ArrayBuffer;
+  find: Omit<Parameters<typeof useXlsxFind>[0], "controller">;
   keepPlace: (place: WorkbookPlace) => void;
   /** The workbook is about to go, and is still on screen. */
   onClosing: () => void;
+  /** The workbook's row is on screen, before its cells are. */
+  onOpen: () => void;
   onReturned: (gridInCell: HTMLElement | null) => void;
   /** Where to go on from, in a workbook opened again; left there again as this one closes. */
   placeRef: RefObject<null | WorkbookPlace>;
@@ -328,14 +343,17 @@ function XlsxWorkbook({
     placeRef,
   });
 
+  const { step, ...found } = useXlsxFind({ controller, ...find });
+
+  const opening = useEffectEvent(onOpen);
   const closing = useEffectEvent(onClosing);
   // Before its canvases are freed.
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    opening();
+    return () => {
       closing();
-    },
-    [],
-  );
+    };
+  }, []);
   useFreedCanvases(grid);
 
   // The grid is a canvas and the selected range lives in the controller, so the
@@ -491,10 +509,35 @@ function XlsxWorkbook({
           }}
           zoom={controller.zoomScale / 100}
         />
+        <ViewerFindControl
+          {...found}
+          onLeave={(field) => {
+            // In the cell found, for the arrows and what is typed next.
+            const cells = controller.activeCell && gridElementIn(grid);
+            if (cells) {
+              cells.focus({ preventScroll: true });
+            } else {
+              leaveField(field);
+            }
+          }}
+          onNextMatch={() => {
+            step(1);
+          }}
+          onPreviousMatch={() => {
+            step(-1);
+          }}
+          query={find.search.query}
+        />
       </ViewerToolbar>
 
       {readOnly !== undefined && <ReadOnlyNote>{readOnly}</ReadOnlyNote>}
       <div className="relative min-h-0 flex-1" ref={setGrid}>
+        <style>
+          {`[data-xlsx-range-highlight] { border: 0; background-color: ${MATCH_COLOR}; }\n` +
+            // Marks lie over the words, so the one gone to is told apart by
+            // its edge, and its words stay as dark.
+            `[data-xlsx-range-highlight="0"] { box-shadow: inset 0 0 0 2px ${ACTIVE_MATCH_COLOR}; }`}
+        </style>
         {controller.isLoading && <FileLoading />}
         {!controller.isLoading && (
           <XlsxWorkbookViewer
@@ -921,6 +964,38 @@ function usePictureWhileClosed() {
     },
     onDrawn: () => {
       isDrawnRef.current = true;
+    },
+  };
+}
+
+/** Leaves the keyboard in the search field, where it was in the text, when a workbook is saved over. */
+function useSearchKeyboard(frameRef: RefObject<HTMLDivElement | null>) {
+  const caretRef = useRef<[number | null, number | null] | null>(null);
+  const field = () =>
+    frameRef.current?.querySelector<HTMLInputElement>(
+      "[data-viewer-toolbar] input",
+    );
+  return {
+    onFieldClosing: () => {
+      const input = field();
+      caretRef.current =
+        input && input === document.activeElement
+          ? [input.selectionStart, input.selectionEnd]
+          : null;
+    },
+    onFieldOpen: () => {
+      const caret = caretRef.current;
+      caretRef.current = null;
+      const input = field();
+      // It went to the viewer around the field as the field closed.
+      if (
+        caret &&
+        input &&
+        (isKeyboardNowhere() || document.activeElement?.contains(input))
+      ) {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(...caret);
+      }
     },
   };
 }

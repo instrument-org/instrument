@@ -87,8 +87,8 @@ async function withFirstSheet(
   return writer.close();
 }
 
-/** The budget open to edit, from a file whose first sheet `rewrite` made. */
-async function openBudget(rewrite: (xml: string) => string) {
+/** The budget, open to edit unless said, from a file whose first sheet `rewrite` made. */
+async function openBudget(rewrite: (xml: string) => string, editable = true) {
   const url = "/shop/budget.xlsx";
   disk.bytes = await withFirstSheet(
     new Uint8Array(await (await load(budgetUrl)).arrayBuffer()),
@@ -101,7 +101,12 @@ async function openBudget(rewrite: (xml: string) => string) {
   );
   const screen = await renderInBrowser(
     <div className="flex h-96 w-[48rem] flex-col">
-      <XlsxViewer editable filename="budget.xlsx" hostPath={url} url={url} />
+      <XlsxViewer
+        editable={editable}
+        filename="budget.xlsx"
+        hostPath={url}
+        url={url}
+      />
     </div>,
   );
   const grid = screen.getByRole("grid");
@@ -358,7 +363,7 @@ it("stays in the cell it went on to when the value it left can't be saved", asyn
   await userEvent.click(grid, { position: { x: 230, y: 75 } });
   await userEvent.keyboard("91{Enter}");
   await finishAllBeforeLeaving();
-  const open = screen.getByRole("textbox");
+  const open = screen.getByRole("grid").getByRole("textbox");
   // The row above reads as the file does once the refused value is taken back.
   await expect
     .poll(async () => {
@@ -788,4 +793,51 @@ it("reads a workbook too large to edit again when it is written, not when it is 
   await expect
     .poll(() => read)
     .toEqual(["/shop/budget.xlsx?version=1", "/store/budget.xlsx?version=2"]);
+});
+
+/** Shows row 5 of the first sheet as hidden, which a search leaves out. */
+const hidingRow5 = (xml: string) =>
+  xml.replace('<row r="5"', '<row r="5" hidden="1"');
+
+it.each([
+  { editable: true, kind: "open to edit" },
+  { editable: false, kind: "read in the parse worker" },
+])(
+  "finds text through every sheet of a workbook $kind, but not in a hidden row",
+  async ({ editable }) => {
+    const grid = await openBudget(hidingRow5, editable);
+    const search = page.getByRole("textbox", { name: "Search" });
+    await userEvent.fill(search, "LINE ");
+    const readout = page.getByText(/^\d+ of \d+$/);
+    await expect.element(readout).toHaveTextContent("1 of 9");
+    // What a formula comes to, as it is shown.
+    await userEvent.fill(search, "242");
+    await expect.element(readout).toHaveTextContent("1 of 1");
+    await userEvent.fill(search, "hi");
+    await expect
+      .element(page.getByRole("button", { name: "Notes" }))
+      .toHaveAttribute("aria-current", "true");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(grid).toHaveFocus();
+  },
+);
+
+it("goes on with a search, and the typing in it, in a workbook saved over the one it began in", async () => {
+  await openBudget((xml) => xml);
+  const search = page.getByRole("textbox", { name: "Search" });
+  await userEvent.fill(search, "line 1");
+  const readout = page.getByText(/^\d+ of \d+$/);
+  await expect.element(readout).toHaveTextContent("1 of 2");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(readout).toHaveTextContent("2 of 2");
+  const was = search.element();
+  disk.bytes = await withFirstSheet(disk.bytes, (xml) =>
+    xml.replace(">Line 9<", ">Line 19<"),
+  );
+  await takeInFileWrites("/shop/budget.xlsx");
+  await expect.poll(() => was.isConnected).toBe(false);
+  await expect.element(readout).toHaveTextContent("3 of 3");
+  await userEvent.keyboard("9");
+  await expect.element(search).toHaveValue("line 19");
+  await expect.element(readout).toHaveTextContent("1 of 1");
 });

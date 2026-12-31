@@ -31,6 +31,16 @@ react-xlsx's main branch adds `saveCellChanges` (`cell-package.ts`, behind `save
 3. **Saving.** Edits save on their own, as the Markdown, code, CSV and Excalidraw editors do: no ⌘S, no unsaved state to lose on close. Before the first save of a file, its original is kept where Undo can bring it back ([undo what can come back](../principles/undo-what-can-come-back.md)). When the file changed on disk since it was read, the edits not yet saved are made to what is there now, all but those to a cell that changed too, and the viewer reloads it.
 4. **Formats.** `.xlsx` only. `.xlsm` (macros) and `.xls` and `.xlsb` (rewritten as another format) stay read-only.
 
+## Numbers that match Excel
+
+react-xlsx copies a formula unchanged wherever a fill, paste or sort takes it, stops calculating past 1,000 formulas and reads few typed formats. Duke does not calculate `A:A` or `1:1`. Studio supplies these itself, in `apps/studio/src/client/components/document-viewers/`:
+
+- **Its own controller methods.** `editingController` (`xlsx-editing.ts`) replaces the library's fill, copy, paste, delete, sort and cell entry. References move with a formula (`xlsx-formulas.ts`), a sorted row's formulas stay on that row, and typed text is read as Excel's en-US entry reads it (`xlsx-cell-entry.ts`).
+- **Whole columns and rows, bounded for the engine only.** `calculateWorkbook` (`xlsx-calculate.ts`) gives the engine `A$1:A$10007` for `A:A`, sized to the sheet, and every place that shows or saves the formula gives back `A:A`.
+- **A small patch.** `patches/@extend-ai__react-xlsx@0.26.1.patch` adds `calculateWorkbook` and `setCells` (several cells in one undo step) to the controller, and lets a calculated result replace the saved one.
+
+A function the engine lacks (`LET`, a link to another workbook) keeps the result saved in the file, and a saved workbook asks Excel to recalculate when it opens.
+
 ## Checks
 
 - Node tests over a small corpus of Excel-authored files: edit one cell, save, assert every untouched part's bytes are unchanged and the edited cell holds the new value.

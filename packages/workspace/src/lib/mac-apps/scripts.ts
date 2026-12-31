@@ -988,6 +988,39 @@ end isTrash
 /** Notes' scripts, by what each does. */
 export const NOTES_SCRIPTS = {
   append: `${NOTES_HELPERS}
+on replaced(theText, old, new)
+	set saved to AppleScript's text item delimiters
+	considering case
+		set AppleScript's text item delimiters to old
+		set theParts to text items of theText
+	end considering
+	set AppleScript's text item delimiters to new
+	set out to theParts as text
+	set AppleScript's text item delimiters to saved
+	return out
+end replaced
+
+on timesIn(theText, part)
+	set saved to AppleScript's text item delimiters
+	considering case
+		set AppleScript's text item delimiters to part
+		set n to (count of text items of theText) - 1
+	end considering
+	set AppleScript's text item delimiters to saved
+	return n
+end timesIn
+
+-- Notes gives &, <, > and " in a body as entities with no semicolon, so one
+-- the note has right after them is read as the entity's own and lost when the
+-- body is written back.
+on wholeEntities(theBody, theText)
+	repeat with pair in {{"&", "&amp"}, {"<", "&lt"}, {">", "&gt"}, {quote, "&quot"}}
+		set {mark, entity} to contents of pair
+		if my timesIn(theBody, entity & ";;") < my timesIn(theText, mark & ";") then set theBody to my replaced(theBody, entity, entity & ";")
+	end repeat
+	return theBody
+end wholeEntities
+
 on run argv
 	set theNote to my noteWithId(item 1 of argv)
 	tell application id "com.apple.Notes"
@@ -996,7 +1029,7 @@ on run argv
 		-- Notes' scripting gives a checklist as a plain list, the same as a
 		-- bulleted one, and writing that back makes it bullets.
 		if theBody contains "<ul" then error number 9019
-		set body of theNote to theBody & (item 2 of argv)
+		set body of theNote to my wholeEntities(theBody, plaintext of theNote) & (item 2 of argv)
 		return (id of theNote) & US & (name of theNote)
 	end tell
 end run

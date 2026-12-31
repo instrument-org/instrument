@@ -107,7 +107,6 @@ import {
   modelChangeSincePreviousTurn,
   type LayoutRead,
   type SessionMessageDataPart,
-  type SessionMessagePart,
   StoreId,
   type ChatId,
   type TakenBack,
@@ -213,7 +212,6 @@ import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
 import { RoomWaitNotice } from "../room-wait-notice";
-import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
 import {
   endedEditsAtom,
@@ -228,8 +226,6 @@ import {
   useKeptTranscript,
 } from "../transcript/kept-transcripts";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
-import { UserMessage } from "../user-message";
-import { ChatSeparatorRow } from "../chat-separator";
 import { setArchived } from "../window/chat-actions";
 import { CARD_ROOM, CARD_TABLE_ROOM, ChatCard } from "../window/chat-card";
 import { discardChat } from "../window/delete-chat";
@@ -244,6 +240,7 @@ import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
+  type SentFirst,
   pendingPrompt,
   settledPrompts,
   useSendingFiles,
@@ -299,7 +296,7 @@ export function ChatConversation({
   onSentStored,
   selectedSessionId,
   sendContext: givenSendContext,
-  sentPrompt,
+  sentFirst,
   takesCaret = true,
   chatId,
 }: {
@@ -332,7 +329,7 @@ export function ChatConversation({
   /** The model chosen for the chat on another computer, while this one lacks it. */
   modelURIElsewhere?: AIGatewayModelURI.Type | undefined;
   selectedModelURI?: AIGatewayModelURI.Type;
-  /** Called once the stored transcript has `sentPrompt`'s message. */
+  /** Called once the stored transcript has `sentFirst`'s message. */
   onSentStored?: () => void;
   selectedSessionId: StoreId.Session;
   /**
@@ -344,12 +341,12 @@ export function ChatConversation({
     SessionMessageDataPart.ViewContextDataPart | undefined
   >;
   /**
-   * The words that open this session, sent a moment ago and not yet stored:
+   * What opens this session, sent a moment ago and not yet stored:
    * drawn as its first message, with the conversation at work under it,
    * until the stored one arrives, so a session shown from the press never
    * reads as empty on the way.
    */
-  sentPrompt?: string;
+  sentFirst?: SentFirst | undefined;
   /** Whether the composer takes the caret as it opens. */
   takesCaret?: boolean;
   chatId: ChatId;
@@ -453,10 +450,10 @@ export function ChatConversation({
   const [composerDictating, setComposerDictating] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  const arrivingWords = useArrivalFromNewTab({
+  useArrivalFromNewTab({
     columnRef: composerRef,
     contentRef,
-    sentPrompt,
+    words: sentFirst?.words,
   });
   const conversationRef = useRef<HTMLDivElement>(null);
   const [isFindOpen, setFindOpen] = useState(false);
@@ -649,7 +646,18 @@ export function ChatConversation({
 
   const messages = messagesQuery.data?.messages ?? [];
   // What was sent and is not stored yet, drawn after what is: see PendingPrompt.
-  const [pending, setPending] = useState<PendingPrompt[]>([]);
+  const [pending, setPending] = useState<PendingPrompt[]>(() => {
+    const first =
+      sentFirst &&
+      pendingPrompt({
+        ...(sentFirst.items && { items: sentFirst.items }),
+        // None of the chat's messages came before it.
+        messages: [],
+        prompt: sentFirst.words,
+        sessionId: selectedSessionId,
+      });
+    return first ? [first] : [];
+  });
   const [sentSwitch, setSentSwitch] = useState<PendingPrompt>();
   // The key each sent message was drawn under before it was stored, which its
   // stored copy goes on with, so the element on its way up stays the same one.
@@ -772,8 +780,7 @@ export function ChatConversation({
         };
       },
   );
-  const isSentStored = sentPrompt !== undefined && messages.length > 0;
-  const shownSentPrompt = messages.length === 0 ? sentPrompt : arrivingWords;
+  const isSentStored = sentFirst !== undefined && messages.length > 0;
   const noteSentStored = useEffectEvent(() => {
     onSentStored?.();
   });
@@ -791,7 +798,7 @@ export function ChatConversation({
   const { isPending: isLeftOpenPending } = useQuery(leftOpenOptions(chatId));
   const { isPending: isTasksPending } = useChatTasks(chatId);
   const isHeldForRest = useFirstDrawHold({
-    applies: sentPrompt === undefined,
+    applies: sentFirst === undefined,
     isAnswered:
       !isLeftOpenPending &&
       !isNextPending &&
@@ -2424,12 +2431,7 @@ export function ChatConversation({
                     ...(isCardBeside && CARD_TABLE_ROOM),
                   }}
                 >
-                  {shownSentPrompt !== undefined ? (
-                    <SentPrompt
-                      sessionId={selectedSessionId}
-                      text={shownSentPrompt}
-                    />
-                  ) : isLoadingMessages ? (
+                  {isLoadingMessages && unsettledHere.length === 0 ? (
                     <ChatLoading />
                   ) : messageError ? (
                     <Alert className="mt-4" variant="warning">
@@ -2593,7 +2595,7 @@ export function ChatConversation({
                   fully within the fade. */}
                   {/* Under words alone the foot stands right below them, where the
                   fade would lie over them as they come up from the box. */}
-                  {shownSentPrompt === undefined && (
+                  {sentFirst === undefined && (
                     <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
                   )}
                   <div className="absolute inset-x-0 bottom-4 flex justify-center">
@@ -2750,45 +2752,6 @@ function NoMessages() {
   return (
     <div className="mt-8 text-center text-muted-foreground/50">
       No messages yet
-    </div>
-  );
-}
-
-/**
- * The words just sent, as the transcript will draw them once they are
- * stored, under the line that opens a chat with when it was sent, and with
- * the conversation's dots under them, so the stored message lands where
- * they stand.
- */
-function SentPrompt({
-  sessionId,
-  text,
-}: {
-  sessionId: StoreId.Session;
-  text: string;
-}) {
-  const [part] = useState(
-    (): SessionMessagePart.TextPart => ({
-      metadata: {
-        createdAt: new Date(),
-        id: StoreId.newPartId(),
-        messageId: StoreId.newMessageId(),
-        sessionId,
-      },
-      state: "done",
-      text,
-      type: "text",
-    }),
-  );
-  return (
-    <div className="flex flex-col" style={{ gap: TURN_GAP }}>
-      <div className="flex flex-col gap-1">
-        <ChatSeparatorRow
-          separator={{ at: part.metadata.createdAt, timed: true }}
-        />
-        <UserMessage part={part} />
-      </div>
-      <ThinkingRow since={part.metadata.createdAt} />
     </div>
   );
 }

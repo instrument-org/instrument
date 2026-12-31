@@ -48,7 +48,7 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
             onSentStored={() => {
               shell.sentStored(chatId);
             }}
-            sentPrompt={shell.sentWords(chatId)}
+            sentFirst={shell.sentFirst(chatId)}
             takesCaret={isActive && hasKeyboard}
           />
         </ChatOpening>

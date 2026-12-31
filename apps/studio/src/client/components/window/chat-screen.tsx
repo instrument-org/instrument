@@ -1,3 +1,4 @@
+import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutChat } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -95,8 +96,8 @@ interface ChatScreenProps {
   sendContext: () => Promise<
     SessionMessageDataPart.ViewContextDataPart | undefined
   >;
-  /** The words that open the chat, while the message they make is on its way. */
-  sentPrompt?: string;
+  /** What opens the chat, while the message it makes is on its way. */
+  sentFirst?: SentFirst | undefined;
   /** Whether the composer takes the caret as it opens; the work beside a chat's column takes it there. */
   takesCaret?: boolean;
 }
@@ -197,7 +198,7 @@ function ChatScreenOfRecord({
   layoutContext,
   onSentStored,
   sendContext,
-  sentPrompt,
+  sentFirst,
   sessionId,
   takesCaret,
 }: ChatScreenProps & { sessionId: StoreId.Session }) {
@@ -281,7 +282,7 @@ function ChatScreenOfRecord({
   // once, the words sent standing in it: its model is the one the message
   // went to, which is the default now, and nothing marked waits on its
   // folders yet.
-  if (!info.data && sentPrompt === undefined) {
+  if (!info.data && sentFirst === undefined) {
     return <ChatLoadingScreen />;
   }
   const modelURI = info.data?.modelURI ?? defaultModelURI;
@@ -381,7 +382,7 @@ function ChatScreenOfRecord({
                   {...(layoutContext ? { layoutContext } : {})}
                   onSentStored={onSentStored}
                   sendContext={sendContext}
-                  sentPrompt={sentPrompt}
+                  sentFirst={sentFirst}
                   takesCaret={takesCaret}
                   chatId={chatId}
                 />

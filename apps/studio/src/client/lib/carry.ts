@@ -41,7 +41,7 @@ export function carry(element: HTMLElement, from: Spot): Animation | undefined {
 }
 
 /** Where the words in the reply box under `root` stand. */
-export function wordsSpot(root: HTMLElement | null): Spot | undefined {
+function wordsSpot(root: HTMLElement | null): Spot | undefined {
   const words = root?.querySelector(
     '[data-slot="composer-frame"] [contenteditable] > :first-child',
   );
@@ -144,7 +144,7 @@ export function carryWords(
 
 const left = new Map<
   string,
-  { at: number; onTaken?: () => void; spots: Record<string, Spot> }
+  { at: number; onTaken?: () => void; spots: Record<string, SentFrom> }
 >();
 
 /**
@@ -153,11 +153,22 @@ const left = new Map<
  */
 export function noteLeft(
   key: string,
-  spots: Record<string, Spot | undefined>,
+  spots: Record<string, SentFrom | undefined>,
   onTaken?: () => void,
 ): void {
   const known = Object.entries(spots).flatMap(([name, spot]) =>
-    spot ? [[name, { left: spot.left, top: spot.top }] as const] : [],
+    spot
+      ? [
+          [
+            name,
+            {
+              left: spot.left,
+              top: spot.top,
+              ...(spot.chips && { chips: spot.chips }),
+            },
+          ] as const,
+        ]
+      : [],
   );
   left.set(key, {
     at: performance.now(),
@@ -167,7 +178,7 @@ export function noteLeft(
 }
 
 /** Where what left under `key` stood, once, and only while it has just gone. */
-export function takeLeft(key: string): Record<string, Spot> | undefined {
+export function takeLeft(key: string): Record<string, SentFrom> | undefined {
   const found = left.get(key);
   left.delete(key);
   if (!found || performance.now() - found.at >= WAIT_MS) {

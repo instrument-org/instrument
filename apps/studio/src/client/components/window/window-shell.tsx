@@ -622,7 +622,7 @@ export function WindowShell({
     chatTitles,
     layoutContext: contexts.layoutContext,
     sendContext: contexts.sendContext,
-    sentWords: (chatId) => sent.get(chatId)?.words,
+    sentFirst: (chatId) => sent.get(chatId),
     projects,
     startingIds,
     waitingTabIds,

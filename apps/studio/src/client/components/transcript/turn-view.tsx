@@ -54,7 +54,6 @@ import { PickedFilesLine } from "./picked-files-line";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
-import { WorkingMark } from "../icons/working-mark";
 import { WarningMark } from "../warning-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
@@ -73,7 +72,6 @@ import {
   UserMessage,
   WaitingMessageButtons,
 } from "../user-message";
-import { formatElapsed } from "@/client/lib/format-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { STACK_GAP } from "./message-stack";
 import { EditMessageBox } from "./edit-message-box";
@@ -116,7 +114,7 @@ import { WorkCardView } from "./work-card";
 import { TranscriptActionsContext } from "./transcript-actions";
 import { TaskBoxView } from "./task-box";
 import { TaskCardRow } from "./task-card";
-import { usePassed, useTicking } from "./time";
+import { usePassed } from "./time";
 import { useWorkingFloor } from "./use-working-floor";
 import { LandedClips, VideoSpaces } from "./video-space";
 
@@ -1352,27 +1350,6 @@ function useIsFolded(turn: Turn): boolean {
       : undefined;
   const hasPassed = usePassed(foldsAt);
   return isTurnFolded(turn, hasPassed && foldsAt ? foldsAt : 0);
-}
-
-/**
- * Thinking, and for how long, under a message still on its way to the chat,
- * as the working line draws it once the message is in a turn.
- */
-export function ThinkingRow({ since }: { since: Date }) {
-  const now = useTicking(true);
-  if (!usePassed(since.getTime() + THINKING_AFTER_MS)) {
-    return null;
-  }
-  return (
-    <div className="animate-in duration-300 fade-in-0 motion-reduce:animate-none">
-      <RowLine
-        isLive
-        label="Thinking"
-        mark={<WorkingMark />}
-        right={formatElapsed(now - since.getTime())}
-      />
-    </div>
-  );
 }
 
 /**

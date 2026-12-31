@@ -414,6 +414,8 @@ interface PromptInputProps {
     folders?: { path: string }[];
     /** Sent with the command key: the agent stops the step it is on and reads this next. */
     interrupt?: boolean;
+    /** The files and folders as the box shows them, for the message to be drawn with before it is stored. */
+    items: readonly AttachedItem[];
     /** Sent with Shift and the command key: it waits for the agent to be done, and goes then. */
     whenDone?: boolean;
     modelChoice: ModelChoice | undefined;
@@ -1355,6 +1357,7 @@ export const PromptInput = ({
           ? attachedFolders.map((folder) => ({ path: folder.path }))
           : undefined,
       ...(how === "interrupt" && { interrupt: true }),
+      items: attachedItems,
       ...(how === "whenDone" && { whenDone: true }),
       modelChoice: readModelChoice.kept,
       modelURI,

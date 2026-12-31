@@ -1,3 +1,5 @@
+import { type AttachedItem } from "@/client/components/prompt-input";
+import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { aboutDraft } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
@@ -66,6 +68,8 @@ export interface DraftSend {
   /** Waited for before the message goes, which fails with them. */
   files?: FileUpload.Input[] | Promise<FileUpload.Input[] | undefined>;
   folders?: { path: string }[];
+  /** The files and folders as the box showed them, for the chat to draw from the press. */
+  items?: readonly AttachedItem[];
   modelChoice?: ModelChoice | undefined;
   modelURI: AIGatewayModelURI.Type;
   prompt: string;
@@ -142,14 +146,14 @@ export function useDrafts({
     rpcClient.workspace.message.create.mutationOptions(),
   );
   // The chats whose first messages are on their way, by chat, with the
-  // words each sent: the chat shows them from the press, and keeps showing
-  // them until the send is answered and its own transcript has them.
+  // words and files each sent: the chat shows them from the press, and keeps
+  // showing them until the send is answered and its own transcript has them.
   const [sent, setSent] = useState<ReadonlyMap<ChatId, SentWords>>(
     () => new Map(),
   );
   const settleSent = (
     chatId: ChatId,
-    step: Partial<Omit<SentWords, "words">>,
+    step: Partial<Omit<SentWords, keyof SentFirst>>,
   ) => {
     setSent((current) => {
       const was = current.get(chatId);
@@ -477,6 +481,7 @@ export function useDrafts({
         new Map(current).set(chatId, {
           isAnswered: false,
           isStored: false,
+          items: send.items,
           words: send.prompt,
         }),
       );
@@ -606,12 +611,11 @@ export function useDrafts({
 }
 
 /** What a chat being started sent, and what has come back of it. */
-interface SentWords {
+interface SentWords extends SentFirst {
   /** The send was answered, so the chat's record files it. */
   isAnswered: boolean;
   /** The chat's own transcript has the message. */
   isStored: boolean;
-  words: string;
 }
 
 function withoutId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {

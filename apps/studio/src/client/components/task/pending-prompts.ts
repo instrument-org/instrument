@@ -24,6 +24,13 @@ export interface PendingPrompt {
   seen: ReadonlySet<StoreId.Message>;
 }
 
+/** What opens a chat, while the message it makes is on its way. */
+export interface SentFirst {
+  /** The files and folders in the box it was sent from. */
+  items?: readonly AttachedItem[] | undefined;
+  words: string;
+}
+
 /** The files of every message still on its way, the same map until one is sent or stored. */
 export function useSendingFiles(pending: readonly PendingPrompt[]): SentFiles {
   return new Map(pending.flatMap(({ files }) => [...files]));

@@ -17,6 +17,7 @@ import {
 } from "@instrument-org/ai-gateway/client";
 
 import { type Project } from "./chats";
+import { type SentFirst } from "@/client/components/task/pending-prompts";
 import { type DraftSend } from "./use-drafts";
 
 /**
@@ -90,10 +91,10 @@ export interface WindowShell {
   openProject: (projectId: string, options?: { from?: string }) => void;
   /** Opens a project's folder in Files. */
   openProjectInFiles: (project: Project) => void;
-  /** Says a chat's transcript has what it was started with, so `sentWords` can let go of it. */
+  /** Says a chat's transcript has what it was started with, so `sentFirst` can let go of it. */
   sentStored: (chatId: ChatId) => void;
   /** What a chat being started from a draft sent, shown until its transcript has it. */
-  sentWords: (chatId: ChatId) => string | undefined;
+  sentFirst: (chatId: ChatId) => SentFirst | undefined;
   /**
    * Brings back one entry of the window's closed list, by its id, as
    * Shift+Cmd+T brings back the last. With `from`, the group the pick was

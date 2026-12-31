@@ -153,8 +153,8 @@ it("tells main whether anything is scheduled, here and on any computer, paused i
       elsewhere.abort();
     }
 
-    // Paused, even with no run left, it is still scheduled.
-    (await setChatSchedule(chatId, { ...ended, paused: true }))._unsafeUnwrap();
+    // Paused with runs left, it is still scheduled.
+    (await setChatSchedule(chatId, { ...daily, paused: true }))._unsafeUnwrap();
     const again = new AbortController();
     try {
       const pausedOnly = await follow(again.signal);

@@ -203,6 +203,14 @@ describe("trayView", () => {
         title: "Ran once",
       }),
       chat({
+        schedule: {
+          ...schedule("2026-12-06T09:00:00", "daily", { paused: true }),
+          rule: { start: "2026-12-06T09:00:00", timeZone: "America/New_York" },
+        },
+        status: "idle",
+        title: "Paused past its only run",
+      }),
+      chat({
         ownStep: "Reading intercom.com/pricing",
         schedule: schedule("2026-12-08T08:00:00", "daily"),
         status: "working",
@@ -322,12 +330,19 @@ describe("countScheduledHere", () => {
       }),
       elsewhere: counted({ schedule: daily({ runsOn: MAC_MINI }) }),
       paused: counted({ schedule: daily({ paused: true }) }),
+      pausedPastItsRun: counted({
+        schedule: {
+          ...daily({ paused: true }),
+          rule: { start: "2026-12-06T09:00:00", timeZone: "UTC" },
+        },
+      }),
       running: counted({ schedule: daily() }),
       unscheduled: counted({}),
     }).toEqual({
       archived: 0,
       elsewhere: 0,
       paused: 1,
+      pausedPastItsRun: 0,
       running: 2,
       unscheduled: 0,
     });

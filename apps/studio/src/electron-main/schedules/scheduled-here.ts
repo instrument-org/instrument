@@ -5,6 +5,18 @@ import {
 } from "@instrument-org/workspace/chats";
 import { type DeviceId } from "@instrument-org/workspace/device";
 
+/** Whether a chat has a schedule with a run time still to come, paused or not. */
+export function hasRunToCome(
+  { archived, schedule }: Pick<Chat, "schedule"> & { archived?: boolean },
+  now: number,
+): boolean {
+  return (
+    !archived &&
+    schedule !== undefined &&
+    nextRunTimes(schedule.rule, now, 1).length > 0
+  );
+}
+
 /**
  * When a chat runs next on its schedule: nothing for a chat with none, one
  * archived, one paused, or one whose schedule has no run left.
@@ -31,10 +43,7 @@ export function countScheduledHere(
   now: number,
 ): number {
   const scheduled = chats.filter(
-    (chat) =>
-      chat.schedule?.runsOn === here &&
-      !chat.archived &&
-      (chat.schedule.paused || nextRunOf(chat, now) !== undefined),
+    (chat) => chat.schedule?.runsOn === here && hasRunToCome(chat, now),
   );
   if (scheduled.every(({ id }) => isUpdateMemoriesChat(id))) {
     return 0;

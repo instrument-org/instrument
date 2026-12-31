@@ -1,4 +1,7 @@
-import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
+import {
+  hasRunToCome,
+  nextRunOf,
+} from "@/electron-main/schedules/scheduled-here";
 import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
 import { runTimeWords } from "@/shared/run-time-words";
 import { nextRunTimes, type TrayChat } from "@instrument-org/workspace/chats";
@@ -88,7 +91,7 @@ function askOfLastRun(chat: TrayChat, now: number): string | undefined {
  * with a run to come, soonest first, then those paused. Each says which, with
  * when it runs next and, for one another computer runs, where: "Tomorrow at
  * 8:00 AM", "Today at 7:00 AM on Mac mini". One whose schedule has ended is
- * left out.
+ * left out, paused or not.
  */
 function scheduledSection(
   list: TrayChat[],
@@ -101,7 +104,7 @@ function scheduledSection(
     const { schedule } = chat;
     const row = rowOf(chat);
     const next = nextRunOf(chat, now);
-    if (!schedule || (next === undefined && !schedule.paused)) {
+    if (!schedule || !hasRunToCome(chat, now)) {
       continue;
     }
     const ask = askOfLastRun(chat, now);

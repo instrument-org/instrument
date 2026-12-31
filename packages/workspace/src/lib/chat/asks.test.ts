@@ -286,6 +286,51 @@ it.each([
   expect(cardLine({ kind, status: "open", target })).toBe(line);
 });
 
+it.each([
+  {
+    kind: "folder",
+    line: "Your Mac prevented Instrument from accessing “Pantry”",
+    status: "macos-refused",
+    target: path.join(os.homedir(), "Pantry"),
+  },
+  {
+    kind: "app",
+    line: "Instrument needs access to Reminders",
+    status: "macos-refused",
+    target: "Reminders",
+  },
+  {
+    automation: true,
+    kind: "app",
+    line: "Instrument needs permission to control Photos",
+    status: "macos-refused",
+    target: "Photos",
+  },
+  {
+    kind: "app",
+    line: "Instrument needs permission to control Notes",
+    status: "macos-refused",
+    target: "Notes",
+  },
+  {
+    kind: "app",
+    line: "Instrument needs permission to control System Events",
+    status: "macos-refused",
+    target: "System Settings",
+  },
+  {
+    kind: "folder",
+    line: "Your Mac keeps “Mail” private",
+    status: "macos-private",
+    target: path.join(os.homedir(), "Library", "Mail"),
+  },
+] as const)(
+  "says what the Mac keeps from the app: $line",
+  ({ line, ...card }) => {
+    expect(cardLine(card)).toBe(line);
+  },
+);
+
 it("names a connected app's card for a further address by the address, once no app on it is left to connect", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);

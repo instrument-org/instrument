@@ -137,6 +137,55 @@ function writeReference({ end, sheet, start }: Reference) {
   return `${sheet}${write(start)}${end ? `:${write(end)}` : ""}`;
 }
 
+/** The range from one 0-based cell to another as a formula names it, or the whole columns or rows they are in. */
+export function rangeReference(
+  from: { col: number; row: number },
+  to: { col: number; row: number },
+  whole: "column" | "row" | null,
+) {
+  const corner = (pick: (a: number, b: number) => number): Corner => ({
+    ...(whole !== "row" && {
+      col: { index: pick(from.col, to.col) + 1, pinned: false },
+    }),
+    ...(whole !== "column" && {
+      row: { index: pick(from.row, to.row) + 1, pinned: false },
+    }),
+  });
+  const isOne = !whole && from.col === to.col && from.row === to.row;
+  return writeReference({
+    ...(!isOne && { end: corner(Math.max) }),
+    sheet: "",
+    start: corner(Math.min),
+  });
+}
+
+/**
+ * Whether a formula being typed reads with a reference written over this part
+ * of it: after its `=`, an operator, a comma or an opened parenthesis, and not
+ * run together with what comes next.
+ */
+export function takesReferenceAt(
+  formula: string,
+  { end, start }: { end: number; start: number },
+) {
+  if (!/^\s*=/.test(formula)) {
+    return false;
+  }
+  const spoken = (text: string) =>
+    tokensOf(text).filter(({ kind }) => kind !== "space");
+  const typed = spoken(formula.slice(0, start));
+  const before = typed.at(-1)?.text;
+  // A quote with no end is one the caret is inside.
+  const isQuoted = typed.some(({ text }) => text === '"' || text === "'");
+  const after = spoken(formula.slice(end))[0]?.text;
+  return (
+    !isQuoted &&
+    before !== undefined &&
+    "=(,+-*/^&<>:{".includes(before) &&
+    (after === undefined || ")},+-*/^&<>=:%".includes(after))
+  );
+}
+
 /** The formula with each reference `rewrite` answers for written as it says. */
 function withReferences(
   formula: string,

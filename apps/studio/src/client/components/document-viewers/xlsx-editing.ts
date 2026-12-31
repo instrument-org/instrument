@@ -212,6 +212,15 @@ function readEntries(
 const formatAt = (sheet: Worksheet, cell: XlsxCellAddress) =>
   styleAt(sheet, cell)?.numberFormat?.formatString ?? "General";
 
+/** Whether the cell keeps what is typed in it as text, a formula included. */
+export function isTextCell(
+  library: XlsxViewerController,
+  cell: XlsxCellAddress,
+) {
+  const sheet = library.getActiveWorksheet();
+  return sheet ? formatAt(sheet, cell) === "@" : false;
+}
+
 /** What a cell opens for typing with, where that isn't its digits, its text or its formula: a date, a time or a percentage. */
 export function openedText(
   library: XlsxViewerController,

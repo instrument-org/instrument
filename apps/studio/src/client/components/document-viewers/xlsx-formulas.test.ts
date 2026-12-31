@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   shiftFormula,
+  takesReferenceAt,
   withBoundedReferences,
   withWholeReferences,
 } from "./xlsx-formulas";
@@ -65,5 +66,33 @@ describe("whole columns and rows", () => {
     const formula = "=SUM(A1:A10)+SUM($A$1:$A$500)";
     expect(withBoundedReferences(formula, 40)).toBe(formula);
     expect(withWholeReferences(formula)).toBe(formula);
+  });
+});
+
+describe("takesReferenceAt", () => {
+  // `|` is the caret, or two of them the text selected.
+  it.each([
+    ["=|", true],
+    ["=B2*|", true],
+    ["=SUM(B2, |)", true],
+    ["=|B2|+1", true],
+    ["|=B2", false],
+    ["=B2|", false],
+    ["=SUM(B2)|", false],
+    ["=2|", false],
+    ["=|B2", false],
+    ['="a+|', false],
+    ["='Q1+|", false],
+    ["=Table1[+|", false],
+    ["2+|", false],
+  ])("%s is %s", (typed, takes) => {
+    const [before = "", over = "", after] = typed.split("|");
+    const start = before.length;
+    expect(
+      takesReferenceAt(typed.replaceAll("|", ""), {
+        end: after === undefined ? start : start + over.length,
+        start,
+      }),
+    ).toBe(takes);
   });
 });

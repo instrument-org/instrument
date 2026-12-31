@@ -37,7 +37,8 @@ react-xlsx copies a formula unchanged wherever a fill, paste or sort takes it, s
 
 - **Its own controller methods.** `editingController` (`xlsx-editing.ts`) replaces the library's fill, copy, paste, delete, sort and cell entry. References move with a formula (`xlsx-formulas.ts`), a sorted row's formulas stay on that row, and typed text is read as Excel's en-US entry reads it (`xlsx-cell-entry.ts`).
 - **Whole columns and rows, bounded for the engine only.** `calculateWorkbook` (`xlsx-calculate.ts`) gives the engine `A$1:A$10007` for `A:A`, sized to the sheet, and every place that shows or saves the formula gives back `A:A`.
-- **A small patch.** `patches/@extend-ai__react-xlsx@0.26.1.patch` adds `calculateWorkbook` and `setCells` (several cells in one undo step) to the controller, and lets a calculated result replace the saved one.
+- **A small patch.** `patches/@extend-ai__react-xlsx@0.26.1.patch` adds `calculateWorkbook` and `setCells` (several cells in one undo step) to the controller and `cellAtPoint` to the open cell, and lets a calculated result replace the saved one.
+- **Clicks in a formula.** While a formula is typed and has a place for a reference, a click, a drag or a header writes it there (`xlsx-formula-clicks.ts`). The library's own click closes the cell, and the next key typed then replaces what was clicked.
 
 A function the engine lacks (`LET`, a link to another workbook) keeps the result saved in the file, and a saved workbook asks Excel to recalculate when it opens.
 

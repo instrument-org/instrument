@@ -1,5 +1,5 @@
 diff --git a/dist/chunk-RPQFMPJP.js b/dist/chunk-RPQFMPJP.js
-index b3ee33f8919e46a566ab4056a8acda1f22c799d7..cb83031d9884a9ae2c661a149b1f8423323468c0 100644
+index b3ee33f8919e46a566ab4056a8acda1f22c799d7..45cf287650f1c7a6ceac1d7a138d916dec2a14ec 100644
 --- a/dist/chunk-RPQFMPJP.js	
 +++ b/dist/chunk-RPQFMPJP.js	
 @@ -12349,7 +12349,7 @@ function getCellDisplayValue(worksheet, row3, col, activeSheet, locale = "en-US"
@@ -20,7 +20,21 @@ index b3ee33f8919e46a566ab4056a8acda1f22c799d7..cb83031d9884a9ae2c661a149b1f8423
      return cachedFormulaValue;
    }
    return value;
-@@ -17009,7 +17009,7 @@ function XlsxGrid({
+@@ -16893,6 +16893,13 @@ function XlsxGrid({
+     const resolvedCell = pointerAddress(clientX, clientY);
+     return resolvedCell ? resolveMergeAnchorCell(resolvedCell) : null;
+   }, [pointerAddress, resolveMergeAnchorCell]);
++  const cellAtPoint = q((clientX, clientY) => {
++    const rect = scrollRef.current?.getBoundingClientRect();
++    if (!rect) return null;
++    const header = clientY - rect.top < displayHeaderHeight ? "column" : clientX - rect.left < displayRowHeaderWidth ? "row" : null;
++    const cell = header ? pointerAddress(clientX, clientY) : resolvePointerCellFromClient(clientX, clientY);
++    return cell && { ...cell, header };
++  }, [displayHeaderHeight, displayRowHeaderWidth, pointerAddress, resolvePointerCellFromClient]);
+   const resolveDraggedSelectionCell = q((dragState, clientX, clientY) => {
+     const geometryCell = resolvePointerCellFromGeometry(clientX, clientY);
+     const hitCell = resolvePointerCellFromHitTest(clientX, clientY);
+@@ -17009,7 +17016,7 @@ function XlsxGrid({
        rowElement.style.height = heightPx === null ? "" : `${heightPx}px`;
      }
    }, []);
@@ -29,8 +43,17 @@ index b3ee33f8919e46a566ab4056a8acda1f22c799d7..cb83031d9884a9ae2c661a149b1f8423
      pendingSelectionDragCleanupRef.current?.();
      selectionDragCleanupRef.current?.();
      fillDragCleanupRef.current?.();
+@@ -23833,7 +23840,7 @@ function XlsxGrid({
+         editorRef: editorElementRef,
+         overlayRef: editorOverlayRef,
+         clipElement: editingCell ? cellOverlayHosts[cellOverlayPaneFor(editingCell)]?.parentElement : null,
+-        session: cellEditorSession,
++        session: { ...cellEditorSession, cellAtPoint },
+         render: renderCellEditorOverlay,
+         onExit: exitEditorScope
+       },
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..2e8007b0ab9e865812a3593c37c7f5daa87ad919 100644
+index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..b49e39dfd6c0b4f053d9c523c81998a2c79379b9 100644
 --- a/dist/index.d.ts	
 +++ b/dist/index.d.ts	
 @@ -2342,6 +2342,12 @@ interface UseXlsxViewerControllerOptions {
@@ -92,6 +115,20 @@ index 58dd21b3d7035c39e5e6ee6144209e694f5567ce..2e8007b0ab9e865812a3593c37c7f5da
      /**
       * Sets the value for a cell in the active worksheet.
       *
+@@ -3009,6 +3047,13 @@ interface XlsxCellEditorSession {
+     focus: () => boolean;
+ }
+ interface XlsxCellEditorOverlayRenderProps extends XlsxCellEditorSession {
++    /**
++     * The cell at a point of the viewport, a merged range's first where one is
++     * there, or null off the grid. On a header, the column or row it heads.
++     */
++    cellAtPoint: (clientX: number, clientY: number) => (XlsxCellAddress & {
++        header: "column" | "row" | null;
++    }) | null;
+     /** The live editor element, for anchoring and scoped visual effects. */
+     editorElement: HTMLDivElement;
+     /** The expanded editor rectangle in viewport pixels. The overlay container already fills it. */
 diff --git a/dist/index.js b/dist/index.js
 index 11a81474389ec0c6207da17013b7e94519947f8b..1ccd7eb9ee6313777e99c3540eae5f2f8cf3c84b 100644
 --- a/dist/index.js	

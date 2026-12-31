@@ -268,6 +268,32 @@ it("saves what is typed in an open cell when the app quits and when the workbook
   await expect.poll(() => cellOnDisk("B4")).toBe("92");
 });
 
+it("writes the cells clicked in a formula being typed, and closes the cell on a click it has no place for", async () => {
+  const grid = await openBudget((xml) => xml);
+  const at = (x: number, y: number) => ({ position: { x, y } });
+  // B3, B4 and column B's header, from an empty cell.
+  const [b3, b4, header] = [at(230, 75), at(230, 95), at(230, 12)];
+  await userEvent.click(grid, at(450, 75));
+  await userEvent.keyboard("=");
+  await userEvent.click(grid, b4);
+  await userEvent.click(grid, b3);
+  expect(openCellText()).toBe("=B3");
+  await userEvent.keyboard("*2+");
+  await userEvent.click(grid, b3);
+  await userEvent.click(grid, { ...b4, modifiers: ["Shift"] });
+  expect(openCellText()).toBe("=B3*2+B3:B4");
+  await userEvent.keyboard("{Backspace>5/}SUM(");
+  await userEvent.click(grid, header);
+  expect(openCellText()).toBe("=B3*2+SUM(B:B");
+  await userEvent.keyboard(")");
+  // Nothing more goes after a closed parenthesis.
+  await userEvent.click(grid, b3);
+  expect(openCellText()).toBeUndefined();
+  await finishAllBeforeLeaving();
+  expect(await cellOnDisk("B3")).toBe("30");
+  expect(await cellOnDisk("B4")).toBe("40");
+});
+
 it("goes down a row on Return in an open cell, and up on Shift+Return", async () => {
   const original = new Uint8Array(await (await fetch(budgetUrl)).arrayBuffer());
   const merged = await withFirstSheet(original, (xml) =>

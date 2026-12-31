@@ -58,7 +58,8 @@ import { calculateWorkbook } from "./xlsx-calculate";
 import { keepCopiedCells, selectedBlock } from "./xlsx-clipboard";
 import { type KeptPlaces, useKeptPlace } from "./kept-place";
 import { readFormula } from "./xlsx-cell-entry";
-import { editingController, openedText } from "./xlsx-editing";
+import { editingController, isTextCell, openedText } from "./xlsx-editing";
+import { useFormulaClicks } from "./xlsx-formula-clicks";
 import { cellName } from "./xlsx-formulas";
 import { type SheetsEngine } from "./xlsx-save";
 import { type HeldKeys, holdKeys } from "./xlsx-held-keys";
@@ -882,8 +883,9 @@ function useOpenCell() {
 /**
  * The cell open for typing, kept within reach for closing it when the workbook
  * goes. A date or a percentage opens as one rather than as its number, and a
- * formula that can't be read keeps the cell open on Enter or Tab. Any other
- * Return goes on to the next row.
+ * formula that can't be read keeps the cell open on Enter or Tab. A click on
+ * the sheet can write a reference in a formula. Any other Return goes on to
+ * the next row.
  */
 function OpenCell({
   cell,
@@ -911,6 +913,11 @@ function OpenCell({
   useLayoutEffect(() => {
     open();
   }, []);
+  useFormulaClicks({
+    cell,
+    grid,
+    isText: () => isTextCell(controller, cell.context.cell),
+  });
   const [isBroken, setIsBroken] = useState(false);
   const { editorElement } = cell;
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {

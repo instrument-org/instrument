@@ -144,6 +144,7 @@ type AccountUsage = NonNullable<
 >;
 
 export function ModelPicker({
+  accountLabel,
   align = "start",
   choice,
   className = "",
@@ -171,6 +172,8 @@ export function ModelPicker({
   signedOut,
   usageThere,
 }: {
+  /** What the chosen model's account is called, said after its name in the button. */
+  accountLabel?: string;
   /** Which edge of the trigger the panel lines up with: the end for a trigger at the right of its row. */
   align?: "end" | "start";
   /** What was chosen for the model: how hard it thinks, and Fast. */
@@ -331,6 +334,7 @@ export function ModelPicker({
               </span>
             )}
             {selectedName.slice(maker.length)}
+            {accountLabel && ` · ${accountLabel}`}
           </span>
         </span>
       ) : isEmpty ? (

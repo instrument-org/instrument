@@ -25,6 +25,10 @@ import {
 import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
 import {
+  accountLabelOf,
+  useAccountLabels,
+} from "@/client/hooks/use-account-labels";
+import {
   useDefaultModelURI,
   useSaveDefaultModel,
 } from "@/client/hooks/use-default-model-uri";
@@ -162,6 +166,7 @@ function DefaultModelRow() {
     unavailable: new Set([...disabled, ...signedOut]),
   };
   const reached = reachModel(here, modelURI);
+  const accountLabel = accountLabelOf(useAccountLabels(), reached.uri);
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState<DefaultToConfirm>();
   const { mutateAsync: saveDefault } = useSaveDefaultModel();
@@ -254,9 +259,10 @@ function DefaultModelRow() {
         </Button>
       )}
       <ModelPicker
+        accountLabel={accountLabel}
         align="end"
         choice={choice}
-        className="max-w-72"
+        className={accountLabel ? "max-w-104" : "max-w-72"}
         connections={modelsData?.connections}
         disabled={!isWorkspaceUp}
         errors={modelsData?.errors}

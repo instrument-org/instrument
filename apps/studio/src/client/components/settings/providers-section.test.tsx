@@ -61,12 +61,13 @@ vi.mock("@/client/components/model-picker", async (importOriginal) => ({
     typeof import("@/client/components/model-picker")
   >()),
   ModelPicker: ({
+    accountLabel,
     models,
     modelURI,
     onChoiceChange,
     onValueChange,
   }: ComponentProps<typeof ModelPicker>) => (
-    <div aria-label="Picker" role="group">
+    <div aria-label="Picker" data-account={accountLabel} role="group">
       <output>{models?.find((model) => model.uri === modelURI)?.name}</output>
       {models?.map((model) => (
         <button
@@ -123,12 +124,15 @@ function modelList() {
 }
 
 /**
- * Settings › AI providers with Sol the default, and these scheduled chats,
+ * Settings › AI providers with Sol the default (or what it `shows`), and these scheduled chats,
  * each on its model, chosen here but for those `chosenElsewhere`.
  */
 async function settingsWith(
   chats: Record<string, string>,
-  { chosenElsewhere = [] }: { chosenElsewhere?: string[] } = {},
+  {
+    chosenElsewhere = [],
+    shows = "GPT-6.1 Sol",
+  }: { chosenElsewhere?: string[]; shows?: string } = {},
 ) {
   answers.set("workspace.chats.scheduledModels", () =>
     Object.entries(chats).map(([id, modelURI]) => ({
@@ -156,7 +160,7 @@ async function settingsWith(
   );
   const picker = within(screen.getByRole("group", { name: "Picker" }));
   await waitFor(() => {
-    expect(picker.getByRole("status").textContent).toBe("GPT-6.1 Sol");
+    expect(picker.getByRole("status").textContent).toBe(shows);
   });
   return {
     pick: (name: string) => {
@@ -296,4 +300,63 @@ it("asks nothing where every scheduled chat is on the model picked", async () =>
     ]);
   });
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("names each account where only the account changes, and beside the scheduled chats", async () => {
+  const account = (id: string, label: string) => ({
+    id,
+    kind: "signed-in",
+    label,
+  });
+  const second = AIGatewayModelURI.Schema.parse(`${SONNET}-b`);
+  const list = modelList();
+  const sonnet = list.models.find((model) => model.uri === SONNET);
+  if (!sonnet) {
+    throw new Error("no Sonnet listed");
+  }
+  answers.set("workspace.models.live.list", () => ({
+    ...list,
+    connections: [
+      ...list.connections,
+      { id: "claude-account-1-b", type: "claude-account" },
+    ],
+    models: [
+      ...list.models,
+      {
+        ...sonnet,
+        name: "Sonnet, second account",
+        params: { ...sonnet.params, providerConfigId: "claude-account-1-b" },
+        uri: second,
+      },
+    ],
+  }));
+  answers.set("claudeAccount.live.status", () => ({
+    accounts: [
+      account("claude-account-1", "Personal"),
+      account("claude-account-1-b", "sam@harborline.example"),
+    ],
+    kind: "signed-in",
+  }));
+  answers.set("workspace.chatgptAccount.live.status", () => ({
+    accounts: [
+      { id: "chatgpt-account-1", label: "sam@x.example", state: "signed-in" },
+    ],
+  }));
+  answers.set("workspace.models.live.defaultModelURI", () => SONNET);
+  const { pick } = await settingsWith(
+    { Flour: SONNET, Rye: LUNA },
+    { shows: "Claude Sonnet 5.6" },
+  );
+  expect(
+    screen.getByRole("group", { name: "Picker" }).getAttribute("data-account"),
+  ).toBe("Personal");
+  pick("Sonnet, second account");
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain("NowClaude Sonnet 5.6Personal");
+  expect(dialog.textContent).toContain(
+    "NewSonnet, second accountsam@harborline.example",
+  );
+  expect(within(dialog).getByText("Claude Sonnet 5.6 · Personal")).toBeTruthy();
+  // The one ChatGPT account there is goes unnamed.
+  expect(within(dialog).getByText("GPT-6 Luna")).toBeTruthy();
 });

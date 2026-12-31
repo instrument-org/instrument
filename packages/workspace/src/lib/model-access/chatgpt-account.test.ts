@@ -36,11 +36,13 @@ vi.mock("../../rpc/publisher", () => ({
 // The key file as main would seal it, read and written in place.
 vi.mock("./key-store", () => ({
   keyStore: () => ({
-    get: (key: string) => stored[key],
+    get: (key: string) =>
+      stored[key] ?? (key === "accountNames" ? {} : undefined),
     load: () => Promise.resolve(),
     onDidAnyChange: () => {
       // Nothing listens in these tests.
     },
+    remove: () => Promise.resolve(),
     requireSavable: () => Promise.resolve(),
     set: (key: string, value: unknown) => {
       stored[key] = value;
@@ -441,18 +443,21 @@ describe("several ChatGPT accounts", () => {
       {
         "accounts": [
           {
+            "address": "me@example.com",
             "email": "me@example.com",
             "id": "account-1",
             "label": "me@example.com",
             "state": "signed-in",
           },
           {
+            "address": "me@example.com",
             "email": "me@example.com",
             "id": "account-2",
             "label": "me@example.com (2)",
             "state": "signed-out",
           },
           {
+            "address": "other@example.com",
             "email": "other@example.com",
             "id": "account-3",
             "label": "other@example.com",

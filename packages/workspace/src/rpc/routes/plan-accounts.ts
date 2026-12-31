@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 
 import { recordAction } from "../../lib/actions/log";
+import { ACCOUNT_NAME_MAX_LENGTH } from "../../lib/apps/account-look";
 import { appChanged } from "../../lib/apps/changed";
 import { grokPlanSignedInHere } from "../../lib/apps/x-app";
 import { waitInChat } from "../../lib/chat/asks";
@@ -14,6 +15,7 @@ import {
   cancelChatGPTSignIn,
   type ChatGPTSignInResult,
   chatGPTAccountsStatus,
+  setChatGPTAccountName,
   signInWithChatGPT,
   signOutOfChatGPT,
   verifyAccounts,
@@ -23,6 +25,7 @@ import {
   checkGrokSubscriptions,
   type GrokSignInResult,
   grokAccountsStatus,
+  setGrokAccountName,
   signInWithGrok,
   signOutOfGrok,
 } from "../../lib/model-access/grok-account";
@@ -65,6 +68,12 @@ async function forgetTurnedOff(accountId: string) {
   });
 }
 
+/** What the person calls an account, empty to take its name away. */
+const AccountNameSchema = z.object({
+  accountId: z.string(),
+  name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH),
+});
+
 export const chatgptAccount = {
   /** The user gave up on the sign-in waiting in their browser. */
   cancelSignIn: base.handler(() => {
@@ -79,6 +88,9 @@ export const chatgptAccount = {
       });
     }),
   },
+  setName: base
+    .input(AccountNameSchema)
+    .handler(({ input }) => setChatGPTAccountName(input)),
   /**
    * Signs in to the account `accountId` names, or, without one, to whichever
    * account the browser signs in to, adding it when it is new. `another` adds
@@ -152,6 +164,9 @@ export const grokAccount = {
       });
     }),
   },
+  setName: base
+    .input(AccountNameSchema)
+    .handler(({ input }) => setGrokAccountName(input)),
   /**
    * Signs in with a Grok account in the browser, through xAI's device code,
    * adding it when it is new; `accountId` and `another` are as ChatGPT's.

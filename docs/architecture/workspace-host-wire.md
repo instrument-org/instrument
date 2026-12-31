@@ -327,6 +327,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.browser.showPage` | call |
 | `workspace.chatgptAccount.cancelSignIn` | call |
 | `workspace.chatgptAccount.live.status` | stream |
+| `workspace.chatgptAccount.setName` | call |
 | `workspace.chatgptAccount.signIn` | call |
 | `workspace.chatgptAccount.signOut` | call |
 | `workspace.chats.agentStatus.aliveAgentCount` | call |
@@ -432,6 +433,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.grokAccount.cancelSignIn` | call |
 | `workspace.grokAccount.checkSubscription` | call |
 | `workspace.grokAccount.live.status` | stream |
+| `workspace.grokAccount.setName` | call |
 | `workspace.grokAccount.signIn` | call |
 | `workspace.grokAccount.signOut` | call |
 | `workspace.imageModels.list` | call |

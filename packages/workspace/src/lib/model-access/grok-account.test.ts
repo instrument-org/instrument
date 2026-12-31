@@ -34,7 +34,8 @@ vi.mock("./key-store", () => ({
   keyStore: () => {
     const listeners: (() => void)[] = [];
     return {
-      get: (key: string) => stored[key],
+      get: (key: string) =>
+        stored[key] ?? (key === "accountNames" ? {} : undefined),
       load: () => {
         for (const listener of listeners) {
           listener();
@@ -44,6 +45,7 @@ vi.mock("./key-store", () => ({
       onDidAnyChange: (listener: () => void) => {
         listeners.push(listener);
       },
+      remove: () => Promise.resolve(),
       requireSavable: () => Promise.resolve(),
       set: (key: string, value: unknown) => {
         stored[key] = value;

@@ -102,6 +102,10 @@ const RegistrationSchema = z.object({
 type Registration = z.output<typeof RegistrationSchema>;
 
 const StoreSchema = z.object({
+  // What the person calls each account, by its `id`, for those they named:
+  // apart from the registrations, which every sign-in and refresh writes whole
+  // and a build from before the names writes without what it doesn't know.
+  accountNames: z.record(z.string(), z.string()).default({}),
   // Keyed by `id`. One whose session ended elsewhere stays, without tokens,
   // so the card can say so; signing out removes it. One this build can't read
   // is kept in the file as it is.
@@ -114,8 +118,8 @@ const StoreSchema = z.object({
 type StoreShape = z.output<typeof StoreSchema>;
 
 const STORE = keyStore<StoreShape>({
-  entries: { registrations: RegistrationSchema },
-  fallback: () => ({ registrations: {} }),
+  entries: { accountNames: z.string(), registrations: RegistrationSchema },
+  fallback: () => ({ accountNames: {}, registrations: {} }),
   file: "grok-account",
   log,
   parse: (json) => StoreSchema.parse(json),
@@ -131,10 +135,14 @@ STORE.onDidAnyChange(() => {
 export type GrokAccountState = "no-subscription" | "signed-in" | "signed-out";
 
 export interface GrokAccountStatus {
+  /** The account's own address, or the name xAI has for one with none, whatever the person calls it. */
+  address?: string;
   email?: string;
   id: string;
-  /** What the account is called wherever accounts sit side by side. */
+  /** What the account is called wherever accounts sit side by side: its `name`, else its address. */
   label: string;
+  /** What the person calls it, where they named it. */
+  name?: string;
   state: GrokAccountState;
   /** The plan as a person reads it, such as "X Premium+", when xAI named one. */
   plan?: string;
@@ -252,10 +260,14 @@ function accountStatus(
   registration: Registration,
   all: Registration[],
 ): GrokAccountStatus {
+  const address = registration.email ?? registration.name;
+  const name = nameOf(registration.id);
   return {
+    ...(address && { address }),
     email: registration.email,
     id: registration.id,
     label: labelFor(registration, all),
+    ...(name && { name }),
     state: !registration.refreshToken
       ? "signed-out"
       : hasSubscription(registration)
@@ -279,11 +291,15 @@ function hasSubscription(registration: Registration): boolean {
   );
 }
 
-/** The account's email, numbered from the second one on the same email. */
+/** The person's name for the account, or its email, numbered from the second one on the same email. */
 function labelFor(
   registration: Pick<Registration, "email" | "id" | "name">,
   all: Pick<Registration, "email" | "id">[],
 ): string {
+  const name = nameOf(registration.id);
+  if (name) {
+    return name;
+  }
   const label = registration.email ?? registration.name ?? "Grok account";
   const sameEmail = all.filter(
     (candidate) => candidate.email === registration.email,
@@ -292,6 +308,35 @@ function labelFor(
     (candidate) => candidate.id === registration.id,
   );
   return position > 0 ? `${label} (${String(position + 1)})` : label;
+}
+
+/** What the person calls an account, where they named it. */
+function nameOf(id: string): string | undefined {
+  return getStore().get("accountNames")[id];
+}
+
+/** Names an account, or takes its name away where `name` is empty. */
+export async function setGrokAccountName({
+  accountId,
+  name,
+}: {
+  accountId: string;
+  name: string;
+}): Promise<void> {
+  const store = getStore();
+  await store.requireSavable();
+  if (!registrationById(accountId)) {
+    throw new Error("No Grok account has this id");
+  }
+  const { [accountId]: _previous, ...rest } = store.get("accountNames");
+  await store.set("accountNames", name ? { ...rest, [accountId]: name } : rest);
+}
+
+/** Forgets the name of an account signed out of; one that couldn't be saved names nothing. */
+async function forgetName(accountId: string): Promise<void> {
+  await getStore()
+    .remove("accountNames", (id) => id === accountId)
+    .catch(noop);
 }
 
 function registrations(): Registration[] {
@@ -1074,9 +1119,11 @@ export async function signOutOfGrok({
   await getStore().requireSavable();
   if (!registrationById(accountId)) {
     await getStore().remove("registrations", (id) => id === accountId);
+    await forgetName(accountId);
     return;
   }
   const grant = grantOf(accountId);
   grant.send({ type: "signOut" });
   await waitFor(grant, (snapshot) => snapshot.status === "done");
+  await forgetName(accountId);
 }

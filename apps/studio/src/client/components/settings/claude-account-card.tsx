@@ -14,21 +14,19 @@ import {
   DISABLED_LINE,
   useProviderSwitch,
 } from "@/client/components/settings/provider-switch";
+import { claudeUsageOptions, readingOf } from "@/client/lib/claude-usage";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { capitalize } from "radashi";
-
-/** How long a read of an account's usage stands while Settings is opened again. */
-const USAGE_STALE_MS = 60_000;
 
 type Status = RPCOutput["claudeAccount"]["signIn"]["status"];
 /**
  * The Claude accounts. One press connects one: Instrument installs its own
  * copy of Claude Code when it needs to, and the sign-in finishes on
  * Anthropic's page in the browser, or with a code from another device. How
- * much each account has used is read as the page opens, under the query the
- * model picker reads too, and the last read shows until the next is in.
+ * much each account has used is the reading the model picker shows too, taken
+ * again as the page opens once it no longer stands.
  */
 export function ClaudeAccountCard() {
   const { data: status } = useQuery(
@@ -44,15 +42,11 @@ export function ClaudeAccountCard() {
   const accounts = status?.accounts ?? [];
   const usages = useQueries({
     queries: accounts.map((account) => ({
-      ...rpcClient.claudeAccount.usage.queryOptions({
-        input: { accountId: account.id },
-      }),
+      ...claudeUsageOptions(account.id),
       enabled:
         account.kind === "signed-in" &&
         providerSwitch.isRead &&
         !providerSwitch.isOff(account.id),
-      gcTime: Infinity,
-      staleTime: USAGE_STALE_MS,
     })),
   });
   const now = new Date();
@@ -83,7 +77,10 @@ export function ClaudeAccountCard() {
           <LoneLine
             account={account}
             off={off}
-            resetsWhen={limitResets(usages[index]?.data?.windows, now)}
+            resetsWhen={limitResets(
+              readingOf(usages[index]?.data)?.windows,
+              now,
+            )}
           />
         ),
         name: account.name,
@@ -95,16 +92,17 @@ export function ClaudeAccountCard() {
           account.kind === "signed-out" ? (
             <SignedOut />
           ) : (
-            limitResets(usages[index]?.data?.windows, now)
+            limitResets(readingOf(usages[index]?.data)?.windows, now)
           ),
         ...(account.kind !== "signed-in" && { signInAgain: "Sign in again" }),
         // A read that failed shows no meters.
         ...(account.kind === "signed-in" &&
-          !usages[index]?.isError && {
+          !usages[index]?.isError &&
+          !usages[index]?.data?.failed && {
             usage: (
               <ClaudeUsageMeters
                 now={now}
-                windows={usages[index]?.data?.windows}
+                windows={readingOf(usages[index]?.data)?.windows}
               />
             ),
           }),

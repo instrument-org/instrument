@@ -38,8 +38,18 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
+import {
+  type AccountUsage,
+  claudeUsageOptions,
+  readingOf,
+} from "@/client/lib/claude-usage";
 import { contactReport } from "@/client/lib/problem-reports";
-import { railEntries, type RailEntry } from "@/client/lib/model-picker-rail";
+import {
+  accountLine,
+  CLAUDE_LIMITS,
+  railEntries,
+  type RailEntry,
+} from "@/client/lib/model-picker-rail";
 import {
   listFailureNotice,
   type ModelAction,
@@ -66,6 +76,7 @@ import {
   APP_URL,
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  GROK_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -79,7 +90,7 @@ import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type PointerEvent,
@@ -92,12 +103,12 @@ import {
 } from "react";
 
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { capitalize } from "radashi";
 
 import { AIProviderIcon } from "./ai-provider-icon";
 import { ActionLabel } from "./action-label";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
-import { type WorkspaceDevice } from "./settings/computers-section";
 import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { ModelDetailsCard } from "./model-details-card";
 import { ModelMakerIcon } from "./model-maker-icon";
@@ -137,11 +148,6 @@ export const CHOSEN = "bg-accent text-accent-foreground";
 const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
 
 type ModelList = RPCOutput["workspace"]["models"]["list"];
-
-/** A Claude account's usage, as the computer it is signed in on last read it. */
-type AccountUsage = NonNullable<
-  NonNullable<WorkspaceDevice["connections"]>[number]["usage"]
->;
 
 export function ModelPicker({
   accountLabel,
@@ -820,6 +826,7 @@ function PickerPanel({
               onOpenLink={onOpenLink}
               openId={opened?.id}
               provider={openedGroup.provider}
+              usageThere={usageThere}
             />
           )}
           <div
@@ -1150,15 +1157,40 @@ const RUNNING_LOW_PERCENT = 80;
 /** A reading older than this says when it was read: another computer's can be, while that one sleeps. */
 const USAGE_SAYS_WHEN_READ_AFTER_MS = 60 * 60_000;
 
-/**
- * The Claude windows the picker shows, by the label `fetch-usage.ts` gives
- * them, under the names Claude's own usage page uses. A per-model weekly
- * limit stays in Settings.
- */
-const CLAUDE_LIMITS = [
-  { label: "5-hour", name: "This session" },
-  { label: "Weekly", name: "This week" },
-];
+/** Each account of `provider` by id: its label, and its plan where the provider names one. */
+function useAccountDetails(provider: AIProviderType | undefined) {
+  const { data: claude } = useQuery(
+    rpcClient.claudeAccount.live.status.experimental_liveOptions({
+      input:
+        provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
+          ? undefined
+          : skipToken,
+    }),
+  );
+  const { data: grok } = useQuery(
+    rpcClient.workspace.grokAccount.live.status.experimental_liveOptions({
+      input:
+        provider === GROK_ACCOUNT_PROVIDER_CONFIG.type ? undefined : skipToken,
+    }),
+  );
+  return new Map<string, { label: string; plan?: string }>([
+    ...(claude?.accounts ?? []).map(
+      (account) =>
+        [
+          account.id,
+          {
+            label: account.label,
+            // Claude Code writes some of its plans in lowercase.
+            ...(account.kind === "signed-in" &&
+              account.plan && { plan: capitalize(account.plan) }),
+          },
+        ] as const,
+    ),
+    ...(grok?.accounts ?? []).map(
+      ({ id, label, plan }) => [id, { label, ...(plan && { plan }) }] as const,
+    ),
+  ]);
+}
 
 /**
  * Which of a plan's accounts the list shows, when the plan has several: their
@@ -1171,6 +1203,7 @@ export function AccountMenu({
   onOpenLink,
   openId,
   provider,
+  usageThere,
 }: {
   accounts: RailEntry[];
   /** Whether the accounts are this computer's, with a place in its Settings. */
@@ -1180,76 +1213,136 @@ export function AccountMenu({
   openId: string | undefined;
   /** The plan's account type, which names its row in Settings. */
   provider: AIProviderType;
+  /** Another computer's readings of its accounts' usage, by connection id. */
+  usageThere?: ReadonlyMap<string, AccountUsage>;
 }) {
   const openSettings = useOpenSettings();
+  const details = useAccountDetails(canManage ? provider : undefined);
+  const reportsUsage =
+    canManage && provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type;
   const opened = accounts.find((account) => account.id === openId);
+  const openedLabel =
+    (opened && details.get(opened.id)?.label) ?? opened?.name ?? "";
   const isAnotherTroubled = accounts.some(
     (account) => account !== opened && problemOf(account),
   );
   return (
-    <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
-      {/* The list's keys stay with the list: the menu's events end here. */}
-      <span
-        className="contents"
-        onClick={stopEvent}
-        onKeyDown={stopEvent}
-        onPointerDown={stopEvent}
-        onPointerMove={stopEvent}
-        role="presentation"
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              aria-label={`Account: ${opened?.name ?? ""}${isAnotherTroubled ? ", another account needs attention" : ""}`}
-              className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-              type="button"
-            >
-              <span className="truncate">{opened?.name}</span>
-              {isAnotherTroubled && <TroubleMark />}
-              <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-52">
-            {accounts.map((account) => (
-              <DropdownMenuCheckboxItem
-                checked={account.id === openId}
-                key={account.id}
+    <>
+      <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
+        {/* The list's keys stay with the list: the menu's events end here. */}
+        <span
+          className="contents"
+          onClick={stopEvent}
+          onKeyDown={stopEvent}
+          onPointerDown={stopEvent}
+          onPointerMove={stopEvent}
+          role="presentation"
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-label={`Account: ${openedLabel}${isAnotherTroubled ? ", another account needs attention" : ""}`}
+                className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                type="button"
+              >
+                <span className="truncate">{openedLabel}</span>
+                {isAnotherTroubled && <TroubleMark />}
+                <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            {/* Fits a limit that resets on a Wednesday, so usage arriving never widens it. */}
+            <DropdownMenuContent align="end" className="w-84">
+              {accounts.map((account) => (
+                <AccountItem
+                  account={account}
+                  checked={account.id === openId}
+                  details={details.get(account.id)}
+                  key={account.id}
+                  onChoose={onChoose}
+                  reportsUsage={reportsUsage}
+                  usageThere={usageThere?.get(account.id)}
+                />
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
                 onSelect={() => {
-                  onChoose(account.id);
+                  onOpenLink();
+                  openSettings({ setting: provider, tab: "Providers" });
                 }}
               >
-                <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                {account.missing?.action?.kind === "sign-in" ? (
-                  <span className="shrink-0 text-xs text-yellow-700 dark:text-yellow-300">
-                    Signed out
-                  </span>
-                ) : (
-                  problemOf(account) && <TroubleMark />
-                )}
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                onOpenLink();
-                openSettings({ setting: provider, tab: "Providers" });
-              }}
-            >
-              <PlusIcon />
-              Add Another Account…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <PlusIcon />
+                Add Another Account…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+        {canManage && (
+          <ManageButton
+            configId={openId}
+            name="accounts"
+            onOpenLink={onOpenLink}
+            provider={provider}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * An account in the menu, with its plan and usage under its label. A line
+ * waiting on usage has its height from the start.
+ */
+function AccountItem({
+  account,
+  checked,
+  details,
+  onChoose,
+  reportsUsage,
+  usageThere,
+}: {
+  account: RailEntry;
+  checked: boolean;
+  details: { label: string; plan?: string } | undefined;
+  onChoose: (id: string) => void;
+  /** Whether this computer reads the account's usage. */
+  reportsUsage: boolean;
+  usageThere: AccountUsage | undefined;
+}) {
+  const { data: usageHere } = useQuery({
+    ...claudeUsageOptions(account.id),
+    enabled: reportsUsage && !account.missing,
+  });
+  const line = account.missing
+    ? ""
+    : accountLine({
+        now: new Date(),
+        plan: details?.plan,
+        usage: usageThere ?? readingOf(usageHere),
+      });
+  return (
+    <DropdownMenuCheckboxItem
+      checked={checked}
+      onSelect={() => {
+        onChoose(account.id);
+      }}
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{details?.label ?? account.name}</span>
+        {(line || (reportsUsage && !account.missing)) && (
+          <span className="h-4 truncate text-xs/4 text-muted-foreground">
+            {line}
+          </span>
+        )}
       </span>
-      {canManage && (
-        <ManageButton
-          configId={openId}
-          name="accounts"
-          onOpenLink={onOpenLink}
-          provider={provider}
-        />
+      {account.missing?.action?.kind === "sign-in" ? (
+        <span className="shrink-0 text-xs text-yellow-700 dark:text-yellow-300">
+          Signed out
+        </span>
+      ) : (
+        problemOf(account) && <TroubleMark />
       )}
-    </div>
+    </DropdownMenuCheckboxItem>
   );
 }
 
@@ -1296,16 +1389,9 @@ function stopEvent(event: SyntheticEvent) {
 
 /** A Claude account of this computer's usage, under its models. Shows nothing when it can't be read. */
 function ClaudeUsage({ accountId }: { accountId: string }) {
-  const usage = useQuery(
-    rpcClient.workspace.models.live.claudeUsage.experimental_liveOptions({
-      input: { accountId },
-    }),
-  );
+  const usage = useQuery(claudeUsageOptions(accountId));
   return (
-    <UsageBand
-      isPending={usage.isPending}
-      reading={usage.data?.failed ? undefined : usage.data?.reading}
-    />
+    <UsageBand isPending={usage.isPending} reading={readingOf(usage.data)} />
   );
 }
 

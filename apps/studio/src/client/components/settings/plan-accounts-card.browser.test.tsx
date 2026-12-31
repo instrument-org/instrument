@@ -57,6 +57,11 @@ const ANSWERS: Record<string, unknown> = {
   "providerConfig.metadata.list": [],
 };
 
+/** A reading of a Claude account's usage, as its route gives it. */
+const usage = (
+  windows: { label: string; resetsAt?: string; used: number }[],
+) => ({ reading: { readAt: new Date().toISOString(), windows } });
+
 /** Each call made, by its path, with its input. */
 const calls: { input: unknown; path: string }[] = [];
 
@@ -104,7 +109,7 @@ describe("plan account cards", () => {
     "keeps every row in place when usage arrives, with room for it, at %ipx",
     async (width) => {
       let answerUsage: ((usage: object) => void) | undefined;
-      ANSWERS["claudeAccount.usage"] = new Promise((resolve) => {
+      ANSWERS["workspace.models.live.claudeUsage"] = new Promise((resolve) => {
         answerUsage = resolve;
       });
       const screen = await renderInBrowser(
@@ -117,16 +122,16 @@ describe("plan account cards", () => {
       });
       await expect.element(button).toBeVisible();
       const before = button.element().getBoundingClientRect().top;
-      answerUsage?.({
-        windows: [
+      answerUsage?.(
+        usage([
           {
             label: "5-hour",
             resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
             used: 100,
           },
           { label: "Weekly", used: 62 },
-        ],
-      });
+        ]),
+      );
       const meters = screen.getByRole("meter");
       await expect.element(meters).toHaveLength(4);
       expect(button.element().getBoundingClientRect().top).toBe(before);
@@ -137,7 +142,7 @@ describe("plan account cards", () => {
       }
       const words = screen.getByText("sam@work.example").element();
       expect(words.scrollWidth).toBe(words.clientWidth);
-      delete ANSWERS["claudeAccount.usage"];
+      delete ANSWERS["workspace.models.live.claudeUsage"];
     },
   );
 
@@ -145,7 +150,7 @@ describe("plan account cards", () => {
     const accounts = ANSWERS["claudeAccount.live.status"];
     onTestFinished(() => {
       ANSWERS["claudeAccount.live.status"] = accounts;
-      delete ANSWERS["claudeAccount.usage"];
+      delete ANSWERS["workspace.models.live.claudeUsage"];
     });
     const [first, second] = ["sam@example.com", "sam@work.example"].map(
       (email, index) => ({
@@ -159,15 +164,13 @@ describe("plan account cards", () => {
       ...(accounts as object),
       accounts: [first, second],
     };
-    ANSWERS["claudeAccount.usage"] = {
-      windows: [
-        {
-          label: "5-hour",
-          resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
-          used: 100,
-        },
-      ],
-    };
+    ANSWERS["workspace.models.live.claudeUsage"] = usage([
+      {
+        label: "5-hour",
+        resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        used: 100,
+      },
+    ]);
     const screen = await renderInBrowser(
       <div className="w-[480px]">
         <ClaudeAccountCard />
@@ -186,21 +189,19 @@ describe("plan account cards", () => {
       const accounts = ANSWERS["claudeAccount.live.status"];
       onTestFinished(() => {
         ANSWERS["claudeAccount.live.status"] = accounts;
-        delete ANSWERS["claudeAccount.usage"];
+        delete ANSWERS["workspace.models.live.claudeUsage"];
       });
       ANSWERS["claudeAccount.live.status"] = {
         ...(accounts as object),
         accounts: [claudeAccount("claude-account", "sam@finchmail.example")],
       };
-      ANSWERS["claudeAccount.usage"] = {
-        windows: [
-          {
-            label: "5-hour",
-            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
-            used: 100,
-          },
-        ],
-      };
+      ANSWERS["workspace.models.live.claudeUsage"] = usage([
+        {
+          label: "5-hour",
+          resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          used: 100,
+        },
+      ]);
       const screen = await renderInBrowser(
         <div style={{ width }}>
           <ClaudeAccountCard />
@@ -216,15 +217,13 @@ describe("plan account cards", () => {
 
   it("says when a limit resets to a person on the keyboard", async () => {
     const uninstall = installFocusRing();
-    ANSWERS["claudeAccount.usage"] = {
-      windows: [
-        {
-          label: "5-hour",
-          resetsAt: new Date(Date.now() + 60_000).toISOString(),
-          used: 18,
-        },
-      ],
-    };
+    ANSWERS["workspace.models.live.claudeUsage"] = usage([
+      {
+        label: "5-hour",
+        resetsAt: new Date(Date.now() + 60_000).toISOString(),
+        used: 18,
+      },
+    ]);
     const screen = await renderInBrowser(
       <div className="w-[640px]">
         <ClaudeAccountCard />
@@ -240,7 +239,7 @@ describe("plan account cards", () => {
       .element(page.getByRole("tooltip"))
       .toMatchTextContent(/^Resets /);
     uninstall();
-    delete ANSWERS["claudeAccount.usage"];
+    delete ANSWERS["workspace.models.live.claudeUsage"];
   });
 
   it("signs an account in again from a copied link", async () => {

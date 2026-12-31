@@ -5,14 +5,12 @@ import {
 } from "@/client/components/ui/tooltip";
 import { describeWhen } from "@/client/lib/billing";
 import { cn } from "@/client/lib/utils";
-import { type RPCOutput } from "@/client/rpc/client";
+import { type AccountUsage } from "@/client/lib/claude-usage";
 
 /** A limit this full is amber, as in the model picker. */
 const RUNNING_LOW_PERCENT = 80;
 
-type UsageWindow = NonNullable<
-  RPCOutput["claudeAccount"]["usage"]
->["windows"][number];
+type UsageWindow = AccountUsage["windows"][number];
 
 /** The limits an account's row has a meter for, by the label Claude Code's reader gives them. */
 const LIMITS = [

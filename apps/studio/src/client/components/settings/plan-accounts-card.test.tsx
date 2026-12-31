@@ -87,7 +87,7 @@ async function rowOf(label: string) {
 
 const usage = (
   windows: { label: string; resetsAt?: string; used: number }[],
-) => ({ windows });
+) => ({ reading: { readAt: new Date().toISOString(), windows } });
 
 /** Each limit an account's row has a meter for, as a screen reader says it. */
 async function metersOf(label: string) {
@@ -124,7 +124,7 @@ beforeEach(() => {
 
 describe("several Claude accounts", () => {
   it("shows each by its label with its plan and what is used of it, and adds another from a button", async () => {
-    answers.set("claudeAccount.usage", (input) =>
+    answers.set("workspace.models.live.claudeUsage", (input) =>
       (input as { accountId: string }).accountId === personal.id
         ? usage([
             {
@@ -171,7 +171,7 @@ describe("several Claude accounts", () => {
   });
 
   it("has no meter for a limit that isn't read, isn't reported or has reset", async () => {
-    answers.set("claudeAccount.usage", (input) => {
+    answers.set("workspace.models.live.claudeUsage", (input) => {
       switch ((input as { accountId: string }).accountId) {
         case work.id: {
           return usage([
@@ -184,7 +184,7 @@ describe("several Claude accounts", () => {
           ]);
         }
         case "claude-account-b": {
-          throw new Error("no answer");
+          return { failed: true };
         }
         default: {
           return undefined;
@@ -210,7 +210,7 @@ describe("several Claude accounts", () => {
 
   it("says a limit on one model's week with the week's, and its reset where that differs", async () => {
     const resetsAt = new Date(2027, 0, 3, 11, 50).toISOString();
-    answers.set("claudeAccount.usage", () =>
+    answers.set("workspace.models.live.claudeUsage", () =>
       usage([
         { label: "Weekly", resetsAt, used: 62 },
         { label: "Fable weekly", resetsAt, used: 44 },
@@ -230,7 +230,7 @@ describe("several Claude accounts", () => {
 
   it("puts the address first under a name, and keeps both while it is disabled", async () => {
     const read = vi.fn();
-    answers.set("claudeAccount.usage", read);
+    answers.set("workspace.models.live.claudeUsage", read);
     show(<ClaudeAccountCard />, [personal, { ...work, ...named }], {
       off: [work.id],
     });
@@ -275,7 +275,7 @@ describe("several Claude accounts", () => {
 
 describe("one Claude account", () => {
   it("has its meters in its row, and offers a name", async () => {
-    answers.set("claudeAccount.usage", () =>
+    answers.set("workspace.models.live.claudeUsage", () =>
       usage([
         {
           label: "5-hour",

@@ -32,11 +32,23 @@ const claudeUsage = vi.hoisted(() => ({
   read: undefined as Promise<void> | undefined,
   windows: [] as { label: string; resetsAt?: string; used: number }[],
 }));
+/** The Claude accounts' status. */
+const claudeStatus = vi.hoisted(() => ({
+  accounts: [] as {
+    id: string;
+    kind: "signed-in";
+    label: string;
+    plan: string;
+  }[],
+}));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
       query: async (route) => {
+        if (route === "claudeAccount.live.status") {
+          return { accounts: claudeStatus.accounts };
+        }
         if (route !== "workspace.models.live.claudeUsage") {
           return undefined;
         }
@@ -417,7 +429,7 @@ describe("ModelPicker in a browser", () => {
       page.getByRole("button", { name: "Account: sam@work.example" }),
     );
     await userEvent.click(
-      page.getByRole("menuitemcheckbox", { name: "sam@example.com" }),
+      page.getByRole("menuitemcheckbox", { name: /^sam@example\.com/ }),
     );
     await expect
       .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
@@ -432,6 +444,53 @@ describe("ModelPicker in a browser", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({
       settings: { setting: "claude-account", tab: "Providers" },
     });
+  });
+
+  it("shows each account's plan and usage, in a menu that keeps its size", async () => {
+    let settle = () => {};
+    claudeUsage.read = new Promise((resolve) => {
+      settle = resolve;
+    });
+    claudeUsage.windows = [{ label: "5-hour", used: 18 }];
+    const ids = ["claude-one", "claude-two", "claude-three"];
+    claudeStatus.accounts = ids.map((id) => ({
+      id,
+      kind: "signed-in",
+      label: `${id}@finchmail.example`,
+      plan: "max",
+    }));
+    const listed = ids.map((id) =>
+      connection(
+        id,
+        "claude-account",
+        id,
+      )({
+        canonicalId: "claude-opus-5.5",
+        name: "Claude Opus 5.5",
+      }),
+    );
+    const [first] = listed;
+    if (!first) {
+      throw new Error("no account");
+    }
+    await openPicker(first, { models: listed });
+    await userEvent.click(page.getByRole("button", { name: /^Account:/ }));
+    const menu = page.getByRole("menu");
+    await expect
+      .element(page.getByText("Max", { exact: true }).last())
+      .toBeVisible();
+    const size = () => {
+      const { height, width } = menu.element().getBoundingClientRect();
+      return { height, width };
+    };
+    const before = size();
+
+    settle();
+    claudeUsage.read = undefined;
+    await expect
+      .element(page.getByText("Max · 18% used this session").nth(2))
+      .toBeVisible();
+    expect(size()).toEqual(before);
   });
 
   it.each([
@@ -473,6 +532,10 @@ describe("ModelPicker in a browser", () => {
       .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
       .toBeVisible();
     expect(page.getByRole("meter").elements()).toHaveLength(0);
+    // One account has no menu.
+    expect(page.getByRole("button", { name: /^Account:/ }).elements()).toEqual(
+      [],
+    );
 
     settle();
     claudeUsage.read = undefined;

@@ -316,61 +316,63 @@ export function ScheduleBar({
         const shown = state?.id === card.id ? state : card;
         return (
           <div className="@container/schedule pb-2">
-            {shown.id === "next" &&
-              !runsElsewhere(shown) &&
-              !isUpdateMemoriesChat(chatId) && <OpenAtLoginOffer />}
             <ChatBox
               aria-label="Schedule"
-              className="flex min-h-13 items-center gap-2.5 rounded-2xl py-2"
+              className="rounded-2xl py-0"
               isWide
               role="group"
             >
-              <span
-                aria-hidden
-                className="grid size-5 shrink-0 place-items-center text-foreground/65"
-              >
-                <StateIcon id={shown.id} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div
-                  className="truncate text-sm leading-5 font-medium"
-                  title={shown.title}
+              <div className="flex min-h-12.5 items-center gap-2.5 py-2">
+                <span
+                  aria-hidden
+                  className="grid size-5 shrink-0 place-items-center text-foreground/65"
                 >
-                  {shown.title}
+                  <StateIcon id={shown.id} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="truncate text-sm leading-5 font-medium"
+                    title={shown.title}
+                  >
+                    {shown.title}
+                  </div>
+                  <div className="flex min-w-0 text-xs leading-4 text-muted-foreground">
+                    <span
+                      className={cn(
+                        "truncate",
+                        shown.isWarning &&
+                          "text-warning-700 dark:text-warning-300",
+                      )}
+                      title={shown.line}
+                    >
+                      {shown.line}
+                    </span>
+                    <span aria-hidden className="shrink-0 px-1">
+                      ·
+                    </span>
+                    <button
+                      className="shrink-0 hover:text-foreground hover:underline"
+                      onClick={() => {
+                        openInstructions({ chatId });
+                      }}
+                      type="button"
+                    >
+                      Instructions
+                    </button>
+                  </div>
                 </div>
-                <div className="flex min-w-0 text-xs leading-4 text-muted-foreground">
-                  <span
-                    className={cn(
-                      "truncate",
-                      shown.isWarning &&
-                        "text-warning-700 dark:text-warning-300",
-                    )}
-                    title={shown.line}
-                  >
-                    {shown.line}
-                  </span>
-                  <span aria-hidden className="shrink-0 px-1">
-                    ·
-                  </span>
-                  <button
-                    className="shrink-0 hover:text-foreground hover:underline"
-                    onClick={() => {
-                      openInstructions({ chatId });
-                    }}
-                    type="button"
-                  >
-                    Instructions
-                  </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <BarActions
+                    chatId={chatId}
+                    isWorking={isWorking}
+                    onStop={onStop}
+                    state={shown}
+                  />
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <BarActions
-                  chatId={chatId}
-                  isWorking={isWorking}
-                  onStop={onStop}
-                  state={shown}
-                />
-              </div>
+              {shown.id === "next" &&
+                !runsElsewhere(shown) &&
+                !isUpdateMemoriesChat(chatId) && <OpenAtLoginOffer />}
             </ChatBox>
           </div>
         );
@@ -711,8 +713,8 @@ function RunsOnMenu({
 }
 
 /**
- * Over the bar of a schedule that runs on this computer, while the app
- * doesn't open at login: an offer to have it, since a schedule runs only
+ * A second row in the bar of a schedule that runs on this computer, while the
+ * app doesn't open at login: an offer to have it, since a schedule runs only
  * while the app runs. Shown until the person answers it once, either way.
  */
 function OpenAtLoginOffer() {
@@ -744,26 +746,36 @@ function OpenAtLoginOffer() {
     return null;
   }
   return (
-    <div className="mb-1.5 flex flex-wrap items-center gap-x-2 px-3 text-xs text-muted-foreground">
-      <span>Scheduled chats run only while {APP_NAME} is running.</span>
-      <Button
-        disabled={setOpenAtLogin.isPending}
-        onClick={() => {
-          setOpenAtLogin.mutate({ enabled: true });
-          answer.mutate(undefined);
-        }}
-        variant="inline-link"
-      >
-        Open at login
-      </Button>
-      <Button
-        onClick={() => {
-          answer.mutate(undefined);
-        }}
-        variant="inline-link"
-      >
-        Not now
-      </Button>
+    <div className="flex items-center gap-2.5 border-t border-border py-2 pl-7.5">
+      <span className="min-w-0 flex-1 text-[13px] leading-5 text-pretty text-muted-foreground">
+        Scheduled chats run only while {APP_NAME} is running
+      </span>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          disabled={setOpenAtLogin.isPending}
+          onClick={() => {
+            setOpenAtLogin.mutate({ enabled: true });
+            answer.mutate(undefined);
+          }}
+          size="compact"
+          type="button"
+          variant="secondary"
+        >
+          Open at login
+        </Button>
+        <Button
+          aria-label="Dismiss"
+          className="size-7 px-0"
+          onClick={() => {
+            answer.mutate(undefined);
+          }}
+          size="compact"
+          type="button"
+          variant="ghost-muted"
+        >
+          <XIcon className="size-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }

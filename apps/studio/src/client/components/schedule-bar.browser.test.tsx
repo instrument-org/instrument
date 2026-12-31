@@ -645,7 +645,7 @@ describe("the runs another computer missed", () => {
 });
 
 describe("the offer to open at login", () => {
-  const OFFER = "Scheduled chats run only while Instrument is running.";
+  const OFFER = "Scheduled chats run only while Instrument is running";
 
   it("shows over a schedule here while the app doesn't open at login, and Open at login turns it on", async () => {
     state.openAtLogin = false;
@@ -657,6 +657,15 @@ describe("the offer to open at login", () => {
         "preferences.setOpenAtLogin",
         "preferences.setOpenAtLoginOffered",
       ]);
+    });
+  });
+
+  it("is only set aside by Dismiss, with opening at login left off", async () => {
+    state.openAtLogin = false;
+    await showBar();
+    await userEvent.click(button("Dismiss"));
+    await vi.waitFor(() => {
+      expect(state.called).toEqual(["preferences.setOpenAtLoginOffered"]);
     });
   });
 

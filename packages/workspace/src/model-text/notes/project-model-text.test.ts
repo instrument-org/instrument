@@ -59,7 +59,7 @@ describe("projectModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`), and its CLAUDE.md there is what every chat under it should know.
+      This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`).
 
       What every chat under "Site" is told, from its CLAUDE.md:
       <project_instructions>
@@ -98,7 +98,7 @@ describe("projectModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`), and its AGENTS.md there is what every chat under it should know.
+      This chat is filed under the project "Site"; read the chat through it. Its folder is \`/Users/sam/code/site/\` (\`$INSTRUMENT_PROJECT\`).
 
       Its instructions in \`/Users/sam/code/site/AGENTS.md\` could not be read for this message; the file may still be downloading from the cloud. Keep following the previous instructions for "Site", if any. The user doesn't know they weren't read.
       </instrument-system-note>"
@@ -130,7 +130,7 @@ describe("projectModelNote", () => {
     const folder = "/Users/sam/Travel";
     expect(
       projectModelNote({ project: { folder, name: "Travel" }, was }),
-    ).toContain(`every chat under it should know. ${text}\n`);
+    ).toContain(`(\`$INSTRUMENT_PROJECT\`). ${text}\n`);
   });
 
   it("says a deleted project's folder is there no more only where that is so", () => {

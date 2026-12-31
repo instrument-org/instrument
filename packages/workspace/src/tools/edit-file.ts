@@ -10,10 +10,7 @@ import { dedent } from "radashi";
 import { z } from "zod";
 
 import { TOOL_EXPLANATION_PARAM_NAME } from "../constants";
-import {
-  LINE_NUMBER_PAD_WIDTH,
-  LINE_NUMBER_SEPARATOR,
-} from "../lib/add-line-numbers";
+import { LINE_NUMBER_SEPARATOR } from "../lib/add-line-numbers";
 import { executeError } from "../lib/execute-error";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
 import {
@@ -1129,11 +1126,10 @@ const editFileCapability = defineCapability({
     Performs exact string replacements in files. 
 
     Usage:
-    - The ${INPUT_PARAMS.filePath} parameter is a path relative to your work folder (e.g. ./sales/report.md), or the full path of a file in one of the user's folders you may change. The folders list in your context says which folders those are.
     - Read the file with \`${ReadFile.name}\` before editing it, so \`${INPUT_PARAMS.oldString}\` matches what is actually on disk.
-    - When editing text from \`${ReadFile.name}\` tool output, ensure you preserve the exact indentation (tabs/spaces) as it appears AFTER the line number prefix. The line number prefix format is: the line number left-padded with spaces to ${LINE_NUMBER_PAD_WIDTH} characters, followed by the \`${LINE_NUMBER_SEPARATOR}\` separator character. Everything after that separator is the actual file content to match. Never include any part of the line number prefix in the \`${INPUT_PARAMS.oldString}\` or \`${INPUT_PARAMS.newString}\`.
-    - The edit fails if \`${INPUT_PARAMS.oldString}\` is not unique in the file. Either provide a larger string with more surrounding context to make it unique, or use \`${INPUT_PARAMS.replaceAll}\` to change every instance. \`${INPUT_PARAMS.replaceAll}\` matches literal text, not symbols, so a rename also hits the name inside comments, strings, and longer identifiers -- check the returned diff.
-    - Edits apply one at a time in the order you send them, so several edits to the same file in one response land cleanly.
+    - \`${ReadFile.name}\` puts a line number and \`${LINE_NUMBER_SEPARATOR}\` before each line. Match what comes after the \`${LINE_NUMBER_SEPARATOR}\`, with its exact indentation, and never include the number or the arrow in \`${INPUT_PARAMS.oldString}\` or \`${INPUT_PARAMS.newString}\`.
+    - The edit fails if \`${INPUT_PARAMS.oldString}\` is not unique in the file: include more surrounding text, or use \`${INPUT_PARAMS.replaceAll}\` to change every instance. \`${INPUT_PARAMS.replaceAll}\` matches literal text, not symbols, so a rename also hits the name inside comments, strings and longer identifiers: check the returned diff.
+    - Several edits to one file in one response apply in the order you send them.
   `,
       execute: async ({
         input,

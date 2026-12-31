@@ -135,14 +135,9 @@ export const webFetchCapability = defineCapability({
     script: { positional: [INPUT_PARAMS.url] },
     tool: {
       description: dedent`
-    Fetch the contents of an http(s) URL and return it as Markdown (default) or raw HTML.
-
-    Good for:
-    - Reading an article, docs page, blog post, forum thread, or API reference when you already have the URL
-    - Following a link surfaced by ${TOOL_NAMES.webSearch}
-    - Pulling text or JSON from a known endpoint
-
-    This is a lightweight, read-only fetch of the page's server-returned HTML, far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does NOT run JavaScript, log in, or interact with the page. Use the browser instead for client-rendered apps, pages behind a login, anything needing clicks/forms/scrolling, visual verification, or sites that block simple fetches. It also does not read binary files: for a PDF or office document, download it into the chat's folder (\`curl -L -o\`) and use the \`${SKILL_NAMES.pdf}\` or \`${SKILL_NAMES.documentToMarkdown}\` skill to read it.
+    Fetch an http(s) URL you have, as Markdown (default) or raw HTML: an article, a docs page, a forum thread, an API reference, JSON from an endpoint.
+    
+    It is far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does not run JavaScript, log in, or interact with the page: use the browser for client-rendered apps, pages behind a login, anything needing clicks, forms or scrolling, visual checks, or sites that block simple fetches. For a PDF or Office document, download it into your work folder (\`curl -L -o\`) and open it with \`read_file\`.
   `,
       async execute({ input, partId, signal, chatId, sessionId }, services) {
         const startedAt = Date.now();

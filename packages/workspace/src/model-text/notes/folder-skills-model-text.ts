@@ -20,7 +20,7 @@ export function folderSkillsModelNote({
     `;
   }
   const lines = [
-    `Skills in this chat's folders (its project's and the ones attached), beside the ones listed at its start. Load one with \`${TOOL_NAMES.loadSkill}\` by the exact name shown.`,
+    `More skills, from this chat's folders. Load one with \`${TOOL_NAMES.loadSkill}\` by the exact name shown.`,
     catalogXml(skills),
     ...(shortened
       ? [

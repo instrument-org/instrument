@@ -8,7 +8,7 @@ const SCHEDULE = `${CHATS_COMMAND.name} schedule`;
  * What the agent is told in its system information: the schedule is how
  * anything of its runs later.
  */
-export const SCHEDULED_CHATS_LINE = `Work of yours can run later here, as a scheduled chat: \`${SCHEDULE}\` runs a chat, this one or another, again by itself at the times a rule gives, each run a new turn in it. A chat has one schedule, so several jobs at different times are several chats: \`${CHATS_COMMAND.name} new --schedule\` makes each when the user asks for them. So "every weekday at 8, check these pages" is a schedule, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go. \`${SCHEDULE} --help\` says how.`;
+export const SCHEDULED_CHATS_LINE = `Work of yours can run later here, as a scheduled chat: \`${SCHEDULE}\` (\`--help\` says how) runs this chat or another again by itself at the times a rule gives. A chat has one schedule, so several jobs at different times are several chats, each made with \`${CHATS_COMMAND.name} new --schedule\` when the user asks. "Every weekday at 8, check these pages" is a schedule, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go.`;
 
 /** The lines under `instrument chats schedule`'s synopsis. */
 export const SCHEDULE_HELP = `<chat> is a chat's id, "$${CHAT_VARIABLE}" for this one, which it also is when

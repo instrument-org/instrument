@@ -173,7 +173,7 @@ function settingsGuidance(shell: string, example: string, app: string): string {
  * computer opens it. Told on the platforms that can name that app.
  */
 const OTHER_APP_LINKS =
-  "A Markdown link to another app's own address opens that app the same way, where it is installed: `[Daily note](obsidian://open?vault=Notes&file=Daily)`, `[the standup channel](slack://channel?team=T123&id=C456)`.";
+  "A link to another app's own address opens that app: `[Daily note](obsidian://open?vault=Notes&file=Daily)`, `[the standup channel](slack://channel?team=T123&id=C456)`.";
 
 /**
  * What working on this platform asks of the agent, beyond what every
@@ -192,8 +192,8 @@ export function platformGuidance({
   switch (platform) {
     case "darwin": {
       return [
-        `The Mac's own ${MAC_APPS.map((app) => app.name).join(", ")} are apps like any other (${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}), set up from \`${APP_COMMAND.name} catalog\`.`,
-        `To find a file by what is in it or about it (words inside a PDF or document, its kind, when it was made) rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or a query such as \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. It answers across the home folder in a second, and lists only what you may read: a folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
+        `The Mac's own apps are apps like any other, set up from \`${APP_COMMAND.name} catalog\`: ${MAC_APPS.map((app) => `\`${app.server}\``).join(", ")}.`,
+        `To find a file by its contents, kind or date rather than by name, ask Spotlight: \`mdfind -onlyin ~ 'boarding pass'\`, or \`mdfind -onlyin ~ 'kMDItemContentType == com.adobe.pdf && kMDItemContentCreationDate > $time.today(-7)'\`. A folder this chat can't open is left out with no error, so before saying a file isn't there, ask for the folder it would be in.`,
         settingsGuidance(
           "the Mac's own bash, not your shell",
           "[Open Sound settings](x-apple.systempreferences:com.apple.Sound-Settings.extension), a Privacy & Security pane by its anchor, `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`, and any other pane by the `CFBundleIdentifier` of its `.appex` in `/System/Library/ExtensionKit/Extensions/`",

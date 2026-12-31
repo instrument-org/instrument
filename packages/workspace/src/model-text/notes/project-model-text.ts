@@ -105,7 +105,7 @@ function filedFolderText(project: ProjectPlace): string {
     // A part from before builds named the folder: it was in `Projects/`.
     return `Its folder, \`${PROJECTS_FOLDER_NAME}/${project.name}/\` in the user's ${APP_NAME} folder (\`$${FOLDER_VARIABLES.project}\`), has the project's finished work, and its ${PROJECT_FILE_NAME} is what every chat under it should know.`;
   }
-  return `Its folder is \`${project.folder}/\` (\`$${FOLDER_VARIABLES.project}\`), and its ${instructionsFileName(project)} there is what every chat under it should know.`;
+  return `Its folder is \`${project.folder}/\` (\`$${FOLDER_VARIABLES.project}\`).`;
 }
 
 /** Says a project's instructions are there and were not read, never that it has none. */

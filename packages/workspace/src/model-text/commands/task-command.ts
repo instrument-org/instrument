@@ -6,8 +6,7 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  * without importing the workspace machinery the command runs against.
  */
 export const TASK_COMMAND = {
-  description:
-    "Start, message, stop and read your tasks: you, carrying on in the background with this conversation in hand. `instrument task help` prints the full surface.",
+  description: "Start, message, stop and read your tasks.",
   name: `${INSTRUMENT_COMMAND.name} task`,
   summary: "Start, message, stop and read your tasks.",
   word: "task",

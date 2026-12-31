@@ -20,6 +20,6 @@ export function messageGapModelNote(
   );
 
   return systemNote`
-    The user last wrote in this chat about ${gap} ago. Anything since was you and your tasks. Answer what they say now, and offer what you owed them from before.
+    The user last wrote in this chat about ${gap} ago. Answer what they say now, and offer what you still owed them.
   `;
 }

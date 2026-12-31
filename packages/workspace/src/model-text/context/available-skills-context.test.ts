@@ -38,7 +38,7 @@ const skills = [
 describe("renderAvailableSkillsContext", () => {
   it("describes every skill the model may load", () => {
     expect(renderAvailableSkillsContext(skills)).toMatchInlineSnapshot(`
-      "The skills installed on this machine when this session started. Load one with \`load_skill\` by the exact name shown here.
+      "The skills installed when this session started:
 
       <available_skills>
         <skill name="system:skill-creator">Create a reusable skill.</skill>

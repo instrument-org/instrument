@@ -21,7 +21,7 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user says they are signed in to Google Drive (google-drive) on the web, in Instrument's browser. It is connected. Work it there: open https://drive.google.com in a tab, where the sign-in holds, or use a tab already open there. No \`instrument app\` call reaches it. If its account is plain (the page you are on shows it, or the user said it), name it: \`instrument app account google-drive '<account>'\`. Don't hunt for it.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -66,7 +66,7 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user signed in to their Grok subscription on this computer, which X (x) searches on: \`instrument app tools x\` lists its tools, \`instrument app call x search '{"query": "..."}'\` runs one. Signing in to https://x.com itself is separate, in Instrument's browser.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -94,8 +94,8 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user declined to sign in to their Grok subscription, which X (x) searches on. Searching X needs it. Do not ask again unless they bring it up; carry on with what you can.
-      Every app on your sign-in card is answered, and this is the one note it sends: connected: Linear (linear); skipped by the user: the Grok subscription for X (x).
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Every app on your sign-in card is answered: connected: Linear (linear); skipped by the user: the Grok subscription for X (x).
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -117,15 +117,15 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user allowed Shelfmark's key at https://uploads.shelfmark.example. Send the request again.
-      Every app on your sign-in card is answered, and this is the one note it sends: connected: Shelfmark's key at https://uploads.shelfmark.example (shelfmark), Linear (linear).
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Every app on your sign-in card is answered: connected: Shelfmark's key at https://uploads.shelfmark.example (shelfmark), Linear (linear).
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>
 
       <instrument-system-note>
       An app changed:
       - The user turned down sending Shelfmark's key to https://uploads.shelfmark.example. Shelfmark works as before; do not ask again unless they bring it up.
-      Every app on your sign-in card is answered, and this is the one note it sends: connected: Linear (linear); skipped by the user: Shelfmark's key at https://uploads.shelfmark.example (shelfmark).
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Every app on your sign-in card is answered: connected: Linear (linear); skipped by the user: Shelfmark's key at https://uploads.shelfmark.example (shelfmark).
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -140,8 +140,8 @@ describe("the note an app event wakes the chat with", () => {
       "
       <instrument-system-note>
       An app changed:
-      - The user signed in to Notion (notion-2). It is connected. Use it now: \`instrument app tools notion-2\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion-2 '<account>'\`.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      - The user signed in to Notion (notion-2). It is connected. Use it now: \`instrument app tools notion-2\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as and name it after the workspace, else the email or login: \`instrument app account notion-2 '<account>'\`.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -181,7 +181,7 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user signed in to Notion (notion-2). It is connected. Use it now: \`instrument app tools notion-2\`, then \`instrument app call\`. It is signed in as Garden Club. notion is another account of this service with none named: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -205,7 +205,7 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       An app changed:
       - The user signed in to Links (links). It is connected. Use it now: \`instrument app request links GET /path\`. It is signed in as Library.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -257,7 +257,7 @@ describe("the note an app event wakes the chat with", () => {
       An app changed:
       - The user says they are signed in to Grok (grok) on the web, in Instrument's browser. It is connected. Work it there: open https://grok.com in a tab, where the sign-in holds, or use a tab already open there. No \`instrument app\` call reaches it. It is signed in as sam.
         While they signed in, other sites set cookies in Instrument's browser: x.com (4), doubleclick.net (2). Signing in with another account (with X, with Google) leaves that site signed in here too; ad and analytics sites set cookies on any visit. Before you reply, open each one the user could use as an app and has not set up: one that loads signed in is theirs here too, so set it up (\`instrument app new <slug> --web <url>\`), record it with connect_app's \`signedIn\`, and name it in your reply.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
     expect(note(true)).not.toContain("x.com");
@@ -410,8 +410,8 @@ describe("the note an app event wakes the chat with", () => {
       - The user signed in to Gmail (gmail). It is connected. Use it now: \`instrument app tools gmail\`, then \`instrument app call\`. It is signed in as you@example.com.
       - The user signed in to Google Drive (drive). It is connected. Use it now: \`instrument app tools drive\`, then \`instrument app call\`. It is signed in as you@example.com.
       - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; carry on with what you can.
-      Every app on your sign-in card is answered, and this is the one note it sends: connected: Google Drive (drive) as you@example.com, Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides).
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Every app on your sign-in card is answered: connected: Google Drive (drive) as you@example.com, Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides).
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -473,11 +473,11 @@ describe("the note an app event wakes the chat with", () => {
       Apps changed:
       - The user signed in to Gmail (gmail). It is connected. Use it now: \`instrument app tools gmail\`, then \`instrument app call\`. It is signed in as you@example.com.
       - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; carry on with what you can.
-      Every app on your sign-in card is answered, and this is the one note it sends: connected: Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides).
+      Every app on your sign-in card is answered: connected: Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides).
       Never on the card, so not connected: an app your connect_app call named that could not be asked for:
       - google-docs: No app is "google-docs": no APP.md in Apps/ gives that as its id. Write the app's folder first (\`instrument app new\`), then ask.
       The user has not seen this and may take each as handled.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
+      Nobody typed anything; this note woke you. Finish what they asked for if it was waiting on this.
       </instrument-system-note>"
     `);
   });
@@ -501,8 +501,8 @@ describe("the note an app event wakes the chat with", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "- The user signed in to Asana's API (asana.api). It is connected. Use it now: \`instrument app request asana.api GET /path\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account asana.api '<account>'\`.
-      - The user signed in to Garden Planner's tools (garden-planner.tools). It is connected. Use it now: \`instrument app tools garden-planner.tools\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account garden-planner.tools '<account>'\`.",
+        "- The user signed in to Asana's API (asana.api). It is connected. Use it now: \`instrument app request asana.api GET /path\`. Its account is not named yet: before you reply, ask the service who it is signed in as and name it after the workspace, else the email or login: \`instrument app account asana.api '<account>'\`.
+      - The user signed in to Garden Planner's tools (garden-planner.tools). It is connected. Use it now: \`instrument app tools garden-planner.tools\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as and name it after the workspace, else the email or login: \`instrument app account garden-planner.tools '<account>'\`.",
         "- Asana's API (asana.api) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.
       - Garden Planner's tools (garden-planner.tools) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.",
         "- Asana's API (asana.api) was disconnected. Its tools and requests will refuse until it is connected again.

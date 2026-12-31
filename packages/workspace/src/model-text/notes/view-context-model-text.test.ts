@@ -227,7 +227,7 @@ describe("viewContextModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      When the user sent this, the browser showed "Amazon.com. Spend less. Smile more." at https://www.amazon.com/?ref_=nav_signin, in their own tab tab_01M5Q1ZK8AAAAAAAAAAAAAAAAA, outside their tab group. "This page", "this site", "this" and "here" refer to it. agent-browser drives only your tab group's tabs, so to act in this very tab when they ask you to, move it into your group first (\`instrument window move tab_01M5Q1ZK8AAAAAAAAAAAAAAAAA --group <your group>\`); for work that needs only the site, open its address in a tab of your own, which has their sign-ins but not what they typed or scrolled to.
+      When the user sent this, the browser showed "Amazon.com. Spend less. Smile more." at https://www.amazon.com/?ref_=nav_signin, in their own tab tab_01M5Q1ZK8AAAAAAAAAAAAAAAAA, outside their tab group. "This" and "here" mean it. To act in this very tab when they ask you to, move it into your group first (\`instrument window move tab_01M5Q1ZK8AAAAAAAAAAAAAAAAA --group <your group>\`); for anything else, open its address in a tab of your own, which has their sign-ins but not what they typed.
       </instrument-system-note>"
     `);
   });
@@ -259,7 +259,7 @@ describe("viewContextModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      When the user sent this, the browser showed "Example" at https://example.com/ (tab tab_01M3AX9RF3C2E9RTATMB602W0B, task read-the-page is working in it). "This page", "this site", "this" and "here" refer to it.
+      When the user sent this, the browser showed "Example" at https://example.com/ (tab tab_01M3AX9RF3C2E9RTATMB602W0B, task read-the-page is working in it). "This" and "here" mean it.
       Other pages in their tab group, not on screen: "Shop" at https://shop.example/ (tab tab_01M3AX9RF3C2E9RTATMB602W0C, task compare-prices is working in it).
       </instrument-system-note>"
     `);

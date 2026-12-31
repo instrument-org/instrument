@@ -44,7 +44,7 @@ export function contextRolloverNotice(
   // is that run's work and nothing to continue from.
   const lastRun = kept.lastRun || kept.step;
   const carried =
-    "The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed.";
+    "The user's newest messages are carried across. Older ones may be dropped whole, and a [context rollover omitted ...] line stands where the middle of a long one was cut: look up what is missing rather than taking it for something never said.";
   const replies = kept.replies
     ? " Your newest final replies and `send_to_user` messages have been carried across too, each where it was in the conversation."
     : "";
@@ -58,7 +58,7 @@ export function contextRolloverNotice(
   const search = `as \`rg -o '.{0,200}<words>.{0,200}' ${OWN_RECORD_FOLDER}\` does`;
   const record = freshStart
     ? `Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in ${OWN_RECORD_FOLDER}. The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, ${search}: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.`
-    : `Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in ${OWN_RECORD_FOLDER}. When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, ${search}, before you redo the work, guess, ask the user, or say it was not kept.`;
+    : `Nothing is lost: this chat's record has every message, call and output, word for word. When you need something not in front of you (an instruction, a name, a figure, what a page said), search it first, before you redo the work, guess, ask the user, or say it was not kept: \`rg -o '.{0,200}<words>.{0,200}' ${OWN_RECORD_FOLDER}\`.`;
   const preamble = freshStart
     ? [
         "This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.",
@@ -76,7 +76,7 @@ export function contextRolloverNotice(
       ].join("\n\n")
     : summarized === undefined
       ? `This conversation ran out of context and continued in a fresh window. ${carried}${replies} Your own earlier turns have not been carried across${beyond === "" ? " at all" : `, except ${beyond}`}: the work you did, what you read, and anything you worked out before ${kept.step ? "that step" : "the cut"} are no longer in front of you.${lastStep}`
-      : `This conversation was summarized to keep it small, and continued in a fresh window. ${carried}${replies} ${kept.replies ? "The rest of your own earlier turns is" : "Your own earlier turns are"} replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.${lastStep}`;
+      : `This conversation was summarized to keep it small, and continued in a fresh window. ${carried}${replies} ${kept.replies ? "The rest of your own earlier turns is" : "Your own earlier turns are"} replaced by the summary below, which you wrote at the cut: take what it says as established. Though it comes last here, anything in this window from after the cut, your own turns included, is newer and wins where the two differ.${lastStep}`;
   const summary =
     summarized === undefined
       ? []
@@ -120,7 +120,7 @@ export function contextRolloverNotice(
  * agent offers it to the person as one more result.
  */
 const CONTEXT_PRIVATE =
-  "Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.";
+  "Rollovers, summaries and handoff notes are your own bookkeeping: never mention them or link the notes file in a reply.";
 
 /** Model-written text set inside this notice, kept from closing it. */
 function fenced(text: string) {

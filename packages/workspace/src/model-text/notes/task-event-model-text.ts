@@ -165,7 +165,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you created has finished, while others you started with it are still working" : "Tasks you created have finished, while others you started with them are still working"}${stillWorking ? ` (${stillWorking})` : ""}:
       ${lines.join("\n")}
-      This note did not wake you, and the user has not been told. Leave it unsaid unless they ask: a note wakes you when the last of them is through, and one answer then covers them all. If you stop the rest yourself, give that answer then.
+      The user has not been told. Leave it unsaid unless they ask: a note wakes you when the last is through, for one answer that covers them all. If you stop the rest yourself, give that answer then.
     `;
   }
 
@@ -177,7 +177,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you created has stalled:" : "Tasks you created have stalled:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a narrower brief.
+      Nobody typed anything; this note woke you. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a narrower brief.
     `;
   }
 
@@ -187,7 +187,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "Another computer took a task you asked it to run:" : "Other computers took tasks you asked them to run:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. What is above is all that is known so far. You will be told when it finishes.
+      Nobody typed anything; this note woke you. What is above is all that is known so far. You will be told when it finishes.
     `;
   }
 
@@ -197,7 +197,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. The reason above is all that is known. Work that does not need that computer, and that it did not take, can run here if the user wants: \`${TASK_COMMAND.name} new\` without --on. You will be told if it starts and finishes later.
+      Nobody typed anything; this note woke you. The reason above is all that is known. Work that does not need that computer, and that it did not take, can run here if the user wants: \`${TASK_COMMAND.name} new\` without --on. You will be told if it starts and finishes later.
     `;
   }
 
@@ -246,16 +246,16 @@ export function taskEventModelNote(
   // Said of the others in its box: the ones already through, whose answer is
   // due now, or the ones it would be too soon to answer without.
   const together = earlier
-    ? ` ${earlier}, started with ${data.events.length === 1 ? "it" : "them"}, finished before this, each told in a note above that did not wake you. All of them are through now, so give the user one answer that covers them all, leaving out what you already told them.`
+    ? ` ${earlier}, started with ${data.events.length === 1 ? "it" : "them"}, finished before this, each told in a note above. All are through now, so give one answer that covers them all, leaving out what you already told the user.`
     : stillWorking
       ? ` ${stillWorking}, started with ${data.events.length === 1 ? "it" : "them"}, still ${data.stillWorking?.length === 1 ? "works" : "work"}, and a note wakes you when the last is through. Deal only with what is above now, and keep the answer until then.`
       : "";
   const relay =
     (waiting && !earlier) || stillWorking
       ? ""
-      : ` What ${earlier ? "they" : "it"} found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there. Close the ones it opened that neither the user nor a follow-up needs: \`${WINDOW_COMMAND.name} close <id>\`.` : ""}`;
+      : ` What ${earlier ? "they" : "it"} found or made is your answer to pass on now: what it means for the user, with what they asked for or will open in the files fence, or nothing if they have moved on or no longer want it.${anyTabs ? ` Close the tabs it opened that neither the user nor a follow-up needs, a page read for the answer included: \`${WINDOW_COMMAND.name} close <id>\`. Show one only when the user has something to do there: \`${WINDOW_COMMAND.name} show <id>\`.` : ""}`;
   const asks = anyWaiting
-    ? ` Give one waiting on you what you can with \`${TASK_COMMAND.name} send\`, ask the user in one message for the rest, and send it their answer with \`${TASK_COMMAND.name} send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`${TOOL_NAMES.connectApp}\`; once the note says it is connected, \`${TASK_COMMAND.name} send\` the task on rather than doing its work yourself.`
+    ? ` Give one waiting on you what you can with \`${TASK_COMMAND.name} send\`. Ask the user, in one message, only for what their own words leave open, and pass the answer on with \`${TASK_COMMAND.name} send <id> --answer\`, which adds what they picked or wrote on your card. Set up and connect an app it needs with \`${TOOL_NAMES.connectApp}\`, and once a note says it is connected, \`${TASK_COMMAND.name} send\` the task on rather than doing its work yourself.`
     : "";
   return systemNote`
     ${
@@ -272,7 +272,7 @@ export function taskEventModelNote(
             : "Tasks you created have finished:"
     }
     ${lines.join("\n")}${openCards}
-    Nobody typed anything; this note is why you are awake.${together}${relay}${asks}
+    Nobody typed anything; this note woke you.${together}${relay}${asks}
   `;
 }
 

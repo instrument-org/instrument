@@ -33,7 +33,7 @@ export function skillChangesModelNote(data: {
   ].filter((sentence) => typeof sentence === "string");
 
   return systemNote`
-    ${sentences.join(" ")} \`${TOOL_NAMES.loadSkill}\` accepts these names; load one to work from its current instructions rather than from what you remember writing.
+    ${sentences.join(" ")} Load one with \`${TOOL_NAMES.loadSkill}\` to work from its current instructions.
   `;
 }
 

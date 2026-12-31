@@ -27,6 +27,8 @@ import { CHATS_COMMAND } from "./commands/chats-command";
  */
 interface ReplyBlockGuide {
   example: string;
+  /** The lead already shows the example's lines, so it gets no fence. */
+  exampleInLead?: true;
   lead: string;
   more?: string;
 }
@@ -72,7 +74,7 @@ const messageFences = (...messages: string[]) =>
     .join("\n");
 
 const MESSAGE_SETS = [
-  `Two or more messages in one reply are one fence each, never several in one body, straight after one another with no words between, shown as one card: the first always has \`together\`, what its buttons for all of them say, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each, with its own \`to\`:`,
+  `Two or more messages in one reply are one fence each, straight after one another with nothing between, which the app shows as one card: the first always has \`together\`, the buttons for all of them, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each:`,
   messageFences(
     dedent`
       ---
@@ -117,17 +119,20 @@ const MESSAGE_SETS = [
   ),
 ].join("\n\n");
 
+const PALETTE_COLOR = "Primary: #2563EB (buttons and links)";
+const PALETTE_PAIR = "Button text: #FFFFFF on #2563EB";
+
 const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
   [AGENT_FILES_LANGUAGE]: {
-    lead: `A \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, draws each file as a card the user opens here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there. Its cards are what the user takes from the reply: each file they asked for or will open, found, made new or changed in place, a script they asked for included. The parts, sources, intermediate files and helper scripts that only built it are nothing they open, and cards for them bury the result:`,
+    lead: `A \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, draws each file as a card the user opens here, and may open the first page, spreadsheet or multi-page document beside the chat. List what the user takes from the reply: each file they asked for or will open, found, made new or changed in place, a script they asked for included. Leave out the parts, sources, intermediate files and helper scripts that only built it, whose cards bury the result:`,
     example: dedent`
       sales/report.pdf
       /Users/sam/Desktop/test.txt
     `,
-    more: `A card shows the file as it is on disk, so a path goes in once the file exists, written out with no variable: a relative path opens from your work folder, whichever folder a command \`cd\`ed into, so a file anywhere else (\`$${V.files}\` included) is its full path as your context gives it. A path inside your work folder is scratch the user can open now and never find again, so what they keep is handed over from where it was placed. A folder takes a trailing slash and opens as that folder, for when the folder itself is the result (a site, a set too long to list); otherwise each file is its own line, even when they share a folder. Results for different people or uses (the printer's, the web's) are one fence per set, each under a short line saying who or what it is for. A path typed in plain text opens nothing, so every other file or folder the reply names (a source it rests on, one you only moved or renamed) is linked by its full path, in a sentence, a table or under a quote: \`[the lease](</Users/sam/House/Lease 2026.pdf>)\`.`,
+    more: `List a file once it exists, by its full path as your context gives it, with no variable (\`$${V.files}\` written out); a relative path opens from your work folder, whichever folder you \`cd\`ed into. What they keep is listed from where you placed it, not from your work folder, where they won't find it again. A folder takes a trailing slash, and is listed only when the folder itself is the result (a site, a set too long to list); otherwise each file is its own line, even when they share a folder. Results for different people or uses (the printer's, the web's) are one fence per set, each under a short line saying who or what it is for. A path typed as text opens nothing, so every other file or folder the reply names (a source, one you only moved or renamed) is a link by its full path: \`[the lease](</Users/sam/House/Lease 2026.pdf>)\`.`,
   },
   [AGENT_MESSAGE_LANGUAGE]: {
-    lead: `Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`${AGENT_MESSAGE_LANGUAGE} fence, which draws as a card they copy or send from: front matter saying what it is and who it is for, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft when they ask for another pass, comes back whole in one holding only the new version: the app finds the text it replaces and shows what changed. Never repeat the original. Text for a document or a bio, or for a site's form or support box, goes in one too, \`to:\` naming who reads it.`,
+    lead: `Words the user will send as their own (an email, a text, a chat message, a post, a comment) go in a \`\`\`${AGENT_MESSAGE_LANGUAGE} fence, a card they copy or send from: front matter, then exactly the body they would send. Text the user gave you to edit or rewrite, and your own draft on another pass, comes back whole in one, holding only the new version: the app shows what changed. Text for a document, a bio, or a site's form or support box goes in one too, \`to:\` naming who reads it.`,
     example: dedent`
       ---
       message: email
@@ -141,10 +146,10 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
       Thanks,
       Sam
     `,
-    more: `\`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` names the app or site it goes to (Slack, LinkedIn, Figma), whose icon the card shows. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`${CHATS_COMMAND.name} new\`); \`to\` names another app's agent (Claude Code), whose card only copies. \`actions\` lists what the card's buttons say, one \`- \` line each under it, the first one filled and the rest in its menu: what the user would do with this message now, two to four words each, in the way they like it done ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do what it says, so a message whose app isn't connected yet still gets its send or draft button: you connect it then. A time they gave goes on the button. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes. An email leads with the draft unless they like theirs sent. When they said they'll paste or type it in themselves, write \`actions: []\`: the card always has Copy and Edit, so neither is ever listed. Say it beside the card when a message runs past what the app allows. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.\n\n${MESSAGE_SETS}`,
+    more: `\`message\` is what the user would call it (email, text, Slack message, LinkedIn post, support reply); \`to\` is who it goes to as the user named them, with an address only when you have one; \`via\` is the app or site it goes to (Slack, LinkedIn, Figma). Only an email has a \`subject\`, and a \`cc\` or \`bcc\` when the user says to copy someone. \`message: prompt\` only when the user asks for a prompt, to start a chat with themselves or for another app's agent, named in \`to\` (Claude Code). Without a \`to\`, its Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; work they ask you to set up as its own chat you start, with \`${CHATS_COMMAND.name} new\`. \`actions\` lists the card's buttons, one \`- \` line each under it, the filled one first: what the user would do with this message now, in two to four words, the way they like it done and with any time they gave ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do it, so offer it even when the app isn't connected yet. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes, and \`actions: []\` when they will paste or type it in themselves. Every card has Copy and Edit, so never list either. Say so beside the card when it runs past what the app allows. Sign it with the user's name when you know it, otherwise with nothing, and leave no gap to fill. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.\n\n${MESSAGE_SETS}`,
   },
   [AGENT_TIMELINE_LANGUAGE]: {
-    lead: `Dated things told in order (what happened, what is coming, a day's plan), three or more and in the reply itself, go in a \`\`\`${AGENT_TIMELINE_LANGUAGE} fence in place of a list: each line the date or time, a colon, and what happened; a line starting with \`# \` heads a group, such as a day of a trip. Dates that are one detail of something else stay in its sentence or table.`,
+    lead: `Three or more dated things told in order in the reply itself (what happened, what is coming, a day's plan) go in a \`\`\`${AGENT_TIMELINE_LANGUAGE} fence, never a list: each line the date or time, a colon, and what happened, with \`# \` lines heading groups, such as the days of a trip. Dates that are one detail of something else stay in its sentence or table.`,
     example: dedent`
       # Saturday
       8:30: Fushimi Inari before the crowds
@@ -154,7 +159,7 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
     `,
   },
   [AGENT_OPTIONS_LANGUAGE]: {
-    lead: `Two to six options the user is choosing between, compared on the same attributes (quotes, plans, listings, products, photos): an \`\`\`${AGENT_OPTIONS_LANGUAGE} fence. A table whose first column names each option (a name, a link, or a picture \`![](</full/path.jpg>)\`), then the attribute the choice turns on, then the rest; \`pick\` names the one you recommend, said in the sentence before it too.`,
+    lead: `Two to six options the user is choosing between, compared on the same attributes (quotes, plans, listings, products, photos): an \`\`\`${AGENT_OPTIONS_LANGUAGE} fence. A table: first column each option's name, link or picture (\`![](</full/path.jpg>)\`), then what the choice turns on, then the rest. \`pick\` names the one you recommend, which the sentence before it says too.`,
     example: dedent`
       pick: Ridge 14
       | Laptop | Price | Weight | Battery |
@@ -188,19 +193,16 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
     `,
   },
   [AGENT_NUMBERS_LANGUAGE]: {
-    lead: `The one to four figures the user came for (a monthly payment, a total, a rate, a change): a \`\`\`${AGENT_NUMBERS_LANGUAGE} fence, one per line as \`Label: figure\`, the figure alone (\`$2,377\`, \`6.1%\`, \`31 months\`), with what it is of or a short note in parentheses after it. The sentence before it says what the figures mean, never the figures again. Not for figures already in a table or chart.`,
+    lead: `The one to four figures the user came for (a monthly payment, a total, a rate, a change): a \`\`\`${AGENT_NUMBERS_LANGUAGE} fence, one per line as \`Label: figure (short note)\`, the figure alone (\`$2,377\`, \`6.1%\`, \`31 months\`). The sentence before it says what the figures mean, never the figures again. Not for figures already in a table or chart.`,
     example: dedent`
       Monthly payment: $2,377 (principal and interest)
       Total interest: $475,700 (over 30 years)
     `,
   },
   [AGENT_PALETTE_LANGUAGE]: {
-    lead: `Two or more colors the user will reuse (a brand, a theme, a chart's colors): a \`\`\`${AGENT_PALETTE_LANGUAGE} fence, one per line as \`Name: color\` in any CSS notation, with what it is for in parentheses. \`Name: text color on background\` shows the pair with its contrast ratio, which the app works out, so leave the ratio to it.`,
-    example: dedent`
-      Primary: #2563EB (buttons and links)
-      Ink: #0F172A (body text)
-      Button text: #FFFFFF on #2563EB
-    `,
+    lead: `Two or more colors the user will reuse (a brand, a theme, a chart's colors): a \`\`\`${AGENT_PALETTE_LANGUAGE} fence, one per line as \`${PALETTE_COLOR}\`, or \`${PALETTE_PAIR}\` for text on a background, whose contrast ratio the app works out and you leave out.`,
+    example: `${PALETTE_COLOR}\n${PALETTE_PAIR}`,
+    exampleInLead: true,
   },
 };
 
@@ -211,11 +213,13 @@ const indented = (text: string) => text.replaceAll(/^(?=.)/gm, "  ");
  * example in its fence, then anything more, each under the item.
  */
 export const replyBlockGuide = (name: ReplyBlockName): string => {
-  const { example, lead, more } = GUIDES[name];
+  const { example, exampleInLead, lead, more } = GUIDES[name];
   const fence = "```";
   return [
     `- ${lead}`,
-    indented(`${fence}${name}\n${example}\n${fence}`),
+    ...(exampleInLead
+      ? []
+      : [indented(`${fence}${name}\n${example}\n${fence}`)]),
     ...(more === undefined ? [] : [indented(more)]),
   ].join("\n\n");
 };

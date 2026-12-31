@@ -166,21 +166,19 @@ export const generateImageCapability = defineCapability({
     script: { positional: [INPUT_PARAMS.prompt] },
     tool: {
       description: dedent`
-    Makes or changes a picture with an AI image model. A call takes from tens of seconds to a few minutes.
+    Makes or changes a picture with an AI image model, in tens of seconds to a few minutes.
 
-    Use it for a picture that has to look like something: a photo, a scene, an illustration, art, a product shot, or a change to a photo the user has (things added to it or put inside it, another style, color or light). A request for a picture is enough, worded however the user words it; they do not have to say "AI".
+    Use it for any picture that has to look like something, whether or not the user says "AI": a photo, a scene, an illustration, a product shot, or a change to a photo the user has (things added to it or put inside it, another style, color or light).
 
-    Draw with code when the result is exact, not pictured: a chart or plot from data, a diagram, a wireframe, a layout to given sizes, text set on an image, a resize, crop or format change, an SVG or HTML asset. A picture passed in comes back redrawn, never copied: its pixels, lines and lettering shift. When the result has to keep a picture exact (pixel art on its grid, a sprite's frames, a logo), change it with code.
+    Draw with code when the result is exact, not pictured: a chart or plot, a diagram, a wireframe, a layout to given sizes, text set on an image, a resize, crop or format change, an SVG or HTML asset. This tool redraws every picture passed in, so its pixels, lines and lettering shift: change one that has to stay exact (pixel art, a sprite's frames, a logo) with code.
 
-    Pasting cut-outs onto a photo with code gives a flat collage. When the user wants things in a photo's scene (in, on or behind something there), use this tool. When they call a picture you drew with code flat, fake or pasted on, make the next one with this tool; do not refine the script.
+    Pasting cut-outs onto a photo with code gives a flat collage: to put things in a photo's scene, use this tool. When the user calls a picture you drew with code flat, fake or pasted on, make the next one with this tool; do not refine the script.
 
-    Pass every image the picture should follow in ${INPUT_PARAMS.sourceImages}, whether the user gave it or you found or made it: the photo to change, the logos or icons that go in it, a style to follow, a reference you saved from the web, your own earlier picture when the new one revises it. Say in the ${INPUT_PARAMS.prompt} what each one is for, and do not describe an image you could pass.
+    Pass every image the picture should follow in ${INPUT_PARAMS.sourceImages}, given, found or made: the photo to change, logos or icons that go in it, a style, a reference you saved, your own earlier picture when revising it. Say in the ${INPUT_PARAMS.prompt} what each one is for, and do not describe an image you could pass.
 
-    To change a picture the user has (another color, a different light, something added), pass it in ${INPUT_PARAMS.sourceImages} and write the result back to its own path: the reply keeps the earlier one, so the user can undo the change or go back to it. Save a new name only when they ask for another picture beside it.
+    Write a changed picture back to its own path: the reply keeps the earlier one, so the user can undo the change or go back to it. Save a new name only when they ask for another picture beside it.
 
-    Leave ${INPUT_PARAMS.quality} unset (medium) for every picture, rough ones included. A quick sketch, a rough idea or a draft is a look to describe in the ${INPUT_PARAMS.prompt}: low quality does not make a picture look sketched, it only blurs its detail. Ask for a higher value for fine detail, small lettering or many panels in one image, and for low only when the user asks for cheaper or faster images.
-
-    The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
+    Leave ${INPUT_PARAMS.quality} unset (medium), for a quick sketch or rough idea too: low does not make a picture look sketched, it only blurs its detail, so describe that look in the ${INPUT_PARAMS.prompt}. Go higher for fine detail, small lettering or many panels in one image, and low only when the user asks for cheaper or faster images.
   `,
       execute: ({ chatId, input, partId, sessionId, signal }, { models }) =>
         imageFrames({ chatId, input, models, partId, sessionId, signal }),

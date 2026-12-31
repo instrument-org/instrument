@@ -928,10 +928,6 @@ export function computerCommandsText(services: AvailabilityServices): string {
 export function createBashDescription() {
   const allowedCommandNames = describedCommandNames();
 
-  const namedOnly = allowedCommandNames
-    .filter((name) => !(name in DESCRIBED_COMMANDS))
-    .sort();
-
   const described = Object.entries(DESCRIBED_COMMANDS)
     .filter(([name]) => allowedCommandNames.includes(name))
     .map(([name, description]) => `  ${name} - ${description}`);
@@ -958,24 +954,24 @@ export function createBashDescription() {
     Execute bash commands in your work folder.
 
     Files are at their real paths on the user's computer: a change in their folders lands on their real files at once, so \`rm\` there is permanent. "Operation not permitted" says why and what to do.
-
+    
     Each call starts fresh in your work folder (\`$${FOLDER_VARIABLES.work}\`): env vars, functions and cwd do not carry over, so run elsewhere with \`cd subdir && ...\` in one call. Throwaway files go in \`$TMPDIR\` (\`mktemp\`).
 
     There is no terminal: a command waiting at a prompt waits forever, so pass \`-y\`, \`--yes\` or \`--no-input\`.
 
-    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\`, which the app ships. \`${NPM_COMMAND.name}\` runs too: use it in a project that has a \`package-lock.json\`, so its lockfile stays the one in use. When a command is missing, a short script usually does the job; don't keep probing for equivalents.
+    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`uv\` and \`${PNPM_COMMAND.name}\`, or \`${NPM_COMMAND.name}\` in a project that has a \`package-lock.json\`. When a command is missing, a short script usually does the job; don't keep probing for equivalents.
 
     A command that outlives \`yieldMs\`, or a call ending in \`&\` (\`pnpm dev &\`; \`&\` anywhere else is refused), keeps running in the background and returns its id for \`${JOBS_COMMAND.name}\`, \`${FG_COMMAND.name}\` (or \`wait\`) and \`${KILL_COMMAND.name}\`. One that ends on its own after your turn wakes you, and costs nothing while it runs. So when the user wants to hear once something outside you happens (a deploy lands, a page or file changes, a build finishes), end the call with a command that exits when it happens, as in \`until curl -s <url> | grep -q <text>; do sleep 30; done &\`, end your turn saying what you're waiting for, and act when woken. A wait held inside a call keeps the chat busy, and a single check leaves the user to ask again.
 
-    \`curl\` reaches the local network as well as the internet: \`localhost\`, a server you started (give it an explicit port), \`192.168.x.x\` and \`name.local\` hosts.
+    \`curl\` also reaches \`localhost\`, \`192.168.x.x\` and \`name.local\` hosts. Give a server you start an explicit port.
 
     Use the \`${TOOL_NAMES.readFile}\`, \`${TOOL_NAMES.editFile}\` and \`${TOOL_NAMES.writeFile}\` tools rather than \`cat\`/\`head\`/\`tail\`, \`sed\`/\`awk\` or redirects.
-    Search with \`rg\`, the real ripgrep (there is no search tool; prefer it to \`grep\`): \`rg -n 'pattern'\`, \`-C 3\`, \`-l\`; files by name with \`rg --files -g '*.ts'\` (\`--iglob\` ignores case). Filter names inside \`rg\`, never by piping \`rg --files\` into \`awk\`, \`sed\` or \`while read\`, which freezes the app for seconds on a large folder.
+    Search with \`rg\`, the real ripgrep (there is no search tool; prefer it to \`grep\`): \`rg -n 'pattern'\`, \`-C 3\`, \`-l\`; files by name with \`rg --files -g '*.ts'\` (\`--iglob\` ignores case).
     Inspect media with \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json <path>\`, not \`file\`.
     A heredoc's pipe or redirect goes on the \`<<EOF\` line: \`cmd <<'EOF' | jq\`.
     \`<command> --help\` (\`instrument <command> help\`) gives a command's full usage.
 
-    Available commands (the complete set of unix builtins): ${namedOnly.join(", ")}
+    Available commands: the coreutils in their GNU spellings, GNU \`awk\` and \`sed\`, \`bash\`, \`column\`, \`diff\`, \`file\`, \`find\`, \`grep\`, \`gzip\`, \`html-to-markdown\`, \`rev\`, \`strings\`, \`tar\`, \`time\`, \`tree\` and \`xargs\`.
 
     Any other program on the computer's PATH runs too, under the same rules; \`which <name>\` finds it. The specialized commands are the app's own builds, run by bare name and on PATH inside \`${NODE_COMMAND.name}\` and \`${PYTHON_COMMAND.name}\` scripts too.
 

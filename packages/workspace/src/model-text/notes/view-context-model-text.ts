@@ -244,7 +244,7 @@ function pageNote(data: ViewContext) {
         : ` (tab ${page.tab}${heldClause(shown?.heldBy)})`;
   const ways =
     theirs && page.tab !== undefined
-      ? ` agent-browser drives only your tab group's tabs, so to act in this very tab when they ask you to, move it into your group first (\`instrument window move ${page.tab} --group <your group>\`); for work that needs only the site, open its address in a tab of your own, which has their sign-ins but not what they typed or scrolled to.`
+      ? ` To act in this very tab when they ask you to, move it into your group first (\`instrument window move ${page.tab} --group <your group>\`); for anything else, open its address in a tab of your own, which has their sign-ins but not what they typed.`
       : "";
   // The group's other pages, which only notes earlier builds wrote list
   // here: the tab group note names every tab now.
@@ -254,7 +254,7 @@ function pageNote(data: ViewContext) {
       ? `\n${theirs ? "Pages" : "Other pages"} in their tab group, not on screen: ${others.map((other) => `"${other.title || other.url}" at ${other.url} (tab ${other.id}${heldClause(other.heldBy)})`).join("; ")}.`
       : "";
   return systemNote`
-    When the user sent this, the browser showed${title} at ${page.url}${tab}. "This page", "this site", "this" and "here" refer to it.${words}${focus}${ways}${tabs}
+    When the user sent this, the browser showed${title} at ${page.url}${tab}. "This" and "here" mean it.${words}${focus}${ways}${tabs}
   `;
 }
 

@@ -4,7 +4,7 @@
  */
 export const DOCUMENTS_COMMAND = {
   description:
-    "Search inside, or get the text of, many documents at once: PDF, Word, PowerPoint, Excel, OpenDocument and EPUB, which `rg` cannot look inside. `documents search 'pattern' <folder or file>...` prints each match with its page, slide or sheet; `documents text <folder or file>... --out <dir>` writes each one's text to a file for `rg` and scripts. Hundreds of files take seconds. To read one document, use `read_file`.",
+    "Search inside many PDF, Word, PowerPoint, Excel, OpenDocument and EPUB files at once, which `rg` cannot: `documents search 'pattern' <folder or file>...` prints each match with its page, slide or sheet; `documents text <folder or file>... --out <dir>` writes their text to files for `rg` and scripts.",
   name: "documents",
 } as const;
 

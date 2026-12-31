@@ -29,8 +29,8 @@ import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const GIT_COMMAND = {
   description:
-    `Clone and fetch over http(s), inspect history, branch, and commit (\`-m\` or \`-F\`; there is no editor), in any folder you reach; in a read-only one it only reads. ` +
-    `Pushing and private repositories work on github.com alone, with the user's \`gh\` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.`,
+    `Clone and fetch over http(s), inspect history, branch, and commit (\`-m\` or \`-F\`; there is no editor). ` +
+    `Pushing and private repositories work on github.com alone, with the user's \`gh\` sign-in once "github-cli" is connected, and not from a script.`,
   name: "git",
 } as const;
 

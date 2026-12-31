@@ -4,6 +4,7 @@ import { type SignInCookieSite } from "../../schemas/session/message-data-part";
 import { type ChatId } from "../../schemas/chat-id";
 import { waitInChat } from "../chat/asks";
 import { recordConnection, recordSiteSeen } from "./connection";
+import { endPendingSignIn } from "./pending-sign-ins";
 import { type AppInfo } from "./store";
 
 /** Where a connection moved, with what the record keeps about the move. */
@@ -53,6 +54,10 @@ export async function settleConnection(
       status: "connected",
     });
   } else {
+    if (outcome.status === "declined") {
+      // Its sign-in would lapse later and ask again over the Not now.
+      endPendingSignIn(slug);
+    }
     await recordConnection(apps, slug, outcome);
   }
   const happened = eventOf(outcome);

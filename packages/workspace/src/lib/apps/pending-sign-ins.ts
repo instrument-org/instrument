@@ -3,7 +3,7 @@ const pending = new Map<string, AbortController>();
 
 /** A sign-in under way. */
 export interface PendingSignIn {
-  /** Aborts once it is over with nothing kept: stopped, replaced by a newer one, or its app disconnected. */
+  /** Aborts once it is over with nothing kept: stopped, replaced by a newer one, or its app turned down or disconnected. */
   over: AbortSignal;
   /** Its tokens are kept, or it failed, so there is nothing left to end. */
   settled(): void;

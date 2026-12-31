@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { disconnectApp } from "../connection";
 import { AppSlugSchema } from "../manifest";
 import { createMemoryAppsConfig } from "../memory-config";
+import { settleConnection } from "../settle-connection";
 import { watchSignIn } from "../sign-in-watch";
 import { writeApp } from "../store";
 import {
@@ -363,23 +364,34 @@ describe("a sign-in to an MCP server", () => {
     );
   });
 
-  it("never lapses into needing a sign-in once the app is disconnected", async () => {
-    const { apps: lasting, setUpApp } = await setUp();
-    apps = lasting;
-    await setUpApp("other");
-    await startedSignIn({ apps, lapseMs: 50, slug });
-    await disconnectApp(apps, slug);
+  it.each([
+    ["disconnected", disconnectApp, undefined],
+    [
+      "turned down",
+      (config: WorkspaceAppsConfig, app: string) =>
+        settleConnection(config, app, { status: "declined" }),
+      "declined",
+    ],
+  ])(
+    "never lapses into needing a sign-in once the app is %s",
+    async (_how, end, status) => {
+      const { apps: lasting, setUpApp } = await setUp();
+      apps = lasting;
+      await setUpApp("other");
+      await startedSignIn({ apps, lapseMs: 50, slug });
+      await end(apps, slug);
 
-    // One started after it, which lapses after it would have.
-    await startedSignIn({ apps, lapseMs: 50, slug: "other" });
-    await vi.waitFor(async () => {
-      expect(await apps.connections.get("other")).toMatchObject({
-        ended: "expired",
+      // One started after it, which lapses after it would have.
+      await startedSignIn({ apps, lapseMs: 50, slug: "other" });
+      await vi.waitFor(async () => {
+        expect(await apps.connections.get("other")).toMatchObject({
+          ended: "expired",
+        });
       });
-    });
 
-    expect(await apps.connections.get(slug)).toBeUndefined();
-  });
+      expect((await apps.connections.get(slug))?.status).toBe(status);
+    },
+  );
 
   it("opens no page, and records nothing, where the sign-in couldn't be saved", async () => {
     const { browser, store } = await setUp();

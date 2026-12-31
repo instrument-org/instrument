@@ -29,6 +29,7 @@ import { appChanged } from "../apps/changed";
 import { withSuggestion } from "../apps/suggestion";
 import { isSameRow, rowAsk } from "../apps/card-row";
 import { recordConnection, recordHostsAnswered } from "../apps/connection";
+import { endPendingSignIn } from "../apps/pending-sign-ins";
 import { signInProgress } from "../apps/sign-in-group";
 import { signInsSettled } from "../../model-text/notes/sign-in-progress-model-text";
 import { ChatReads } from "../chat-reads";
@@ -293,6 +294,7 @@ async function step(
         if (app.hosts !== undefined) {
           await recordHostsAnswered(apps, app.slug, app.hosts, "declined");
         } else if (app.plan === undefined) {
+          endPendingSignIn(app.slug);
           await recordConnection(apps, app.slug, { status: "declined" });
         }
         const { slug, ...asked } = rowAsk(app);

@@ -34,6 +34,7 @@ import { type AppConnectionStatus, disconnectWholeApp } from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
+import { beginPendingSignIn } from "./pending-sign-ins";
 import { writeApp } from "./store";
 import { type PreferenceReads } from "../settings/preference-reads";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -601,6 +602,8 @@ describe("Not now from another computer", () => {
       throw new Error("expected the test's records in place");
     }
     await phone.catchUp(chatId);
+    // Its page is open on this computer, where it would lapse later.
+    const docsSignIn = beginPendingSignIn("docs");
     const [card] = await openAsks(chatId);
     await phone.answer(chatId, sessionId, {
       ask: card?.id ?? "",
@@ -614,6 +617,7 @@ describe("Not now from another computer", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
+    expect(docsSignIn.over.aborted).toBe(true);
     expect((await apps.connections.get("docs"))?.status).toBe("declined");
     expect((await apps.connections.get("gmail"))?.status).toBe("declined");
     expect(

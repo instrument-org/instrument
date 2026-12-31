@@ -1,3 +1,4 @@
+import { type AccountUsage } from "@/client/lib/claude-usage";
 import {
   type SessionMessage,
   type TranscriptMessage,
@@ -81,4 +82,28 @@ export function planUsageWarningText(
   return account
     ? { line: accountLine(account, `Resets ${resets}`), title: used }
     : { title: `${used} It resets ${resets}.` };
+}
+
+/**
+ * The percent left of a Claude account for a model: that of the fullest limit
+ * on it, whether its session's, its week's, or the week's for its own family
+ * ("Opus weekly", the labels `fetch-usage.ts` gives them). A limit Claude
+ * leaves out has no use under it yet, nor has one that started over since it
+ * was read. Undefined with no limit read.
+ */
+export function planUsageLeft(
+  usage: Pick<AccountUsage, "windows"> | undefined,
+  { modelName, now }: { modelName: string; now: Date },
+): number | undefined {
+  const used = (usage?.windows ?? [])
+    .filter(({ label }) => {
+      const family = /^(.+) weekly$/.exec(label)?.[1];
+      return !family || modelName.toLowerCase().includes(family.toLowerCase());
+    })
+    .map((window) =>
+      window.resetsAt && new Date(window.resetsAt) <= now
+        ? 0
+        : Math.round(window.used),
+    );
+  return used.length > 0 ? 100 - Math.max(...used) : undefined;
 }

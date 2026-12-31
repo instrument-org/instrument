@@ -160,7 +160,7 @@ export function ChatBoxActions({
       {start !== undefined && (
         <div className="flex min-w-0 items-center gap-1.5">{start}</div>
       )}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
         {children}
       </div>
     </div>

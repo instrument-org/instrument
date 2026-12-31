@@ -906,7 +906,12 @@ export const PromptInput = ({
             setAfterNotePick(then && { onPick: then });
             setPickerOpen(true);
           },
-          pickModel: changeModel,
+          pickModel: (uri, how) => {
+            changeModel(
+              uri,
+              how?.keepsChoice ? { choice: modelChoice } : undefined,
+            );
+          },
         })
       : undefined;
   const hasNote = Boolean(

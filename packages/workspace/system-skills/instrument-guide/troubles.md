@@ -39,6 +39,7 @@ A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage
 - Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Try again, Change model, Manage usage]
 - Limit reached (Claude): “Stopped: Claude usage limit reached.” Over the reply box: **You’ve reached your Claude usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/claude-account), Change model]
 - Limit reached (Grok): “Stopped: Grok usage limit reached.” Over the reply box: **You’ve reached your Grok usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/grok-account), Change model]
+- Limit reached (Claude), with another of the person's Claude accounts signed in and under its own limits; Switch moves the chat there and runs the stopped message again: **You’ve reached your Claude usage limit.** <account> · Resets at 3:40 PM [Try again, Change model, Switch to <another account>]
 - No reset time, hours later: “Stopped: <provider> usage limit reached.” Over the reply box: **You reached your <provider> usage limit earlier today.** [Change model, Try again]
 - Once the reset time has passed: “Stopped: <provider> usage limit reached.” Over the reply box: **Your <provider> usage limit has reset.** [Continue]
 - Out of usage credits (Claude): “Stopped: out of Claude usage credits.” Over the reply box: **You’re out of Claude usage credits.** Your usage limit resets at 3:40 PM. [Try again, Add credits, Change model]

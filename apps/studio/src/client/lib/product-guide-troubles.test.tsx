@@ -525,6 +525,46 @@ async function signedOut() {
   ];
 }
 
+/** A chat stopped at a Claude usage limit with room on another of the person's accounts. */
+async function limitWithRoomElsewhere(error: MessageErrorData) {
+  const uriOn = (id: string) =>
+    `anthropic/model?provider=claude-account&providerConfigId=${id}`;
+  const answers = {
+    "claudeAccount.live.status": {
+      accounts: ["account", "another"].map((id) => ({
+        id,
+        kind: "signed-in",
+        label: `<${id === "another" ? "another account" : id}>`,
+      })),
+    },
+    "workspace.models.live.claudeUsage": {
+      reading: {
+        readAt: new Date().toISOString(),
+        windows: [{ label: "5-hour", used: 18 }],
+      },
+    },
+    "workspace.models.live.list": {
+      connections: [],
+      errors: [],
+      models: ["account", "another"].map((id) => ({
+        name: "<model>",
+        params: { provider: "claude-account", providerConfigId: id },
+        uri: uriOn(id),
+      })),
+    },
+  };
+  const before = { ...rpc.answers };
+  Object.assign(rpc.answers, answers);
+  const said = await seen(
+    <Note
+      message={reply(error, "claude-account")}
+      modelURI={uriOn("account")}
+    />,
+  );
+  rpc.answers = before;
+  return said;
+}
+
 async function usageLimits() {
   const limit = (body: object) =>
     refused("usage-limit", { body: { error: body }, statusCode: 429 });
@@ -541,6 +581,7 @@ async function usageLimits() {
       ).toBe(said.replace(` ${RESETS_LINE}`, ""));
       return said;
     })),
+    `- Limit reached (Claude), with another of the person's Claude accounts signed in and under its own limits; Switch moves the chat there and runs the stopped message again: ${await limitWithRoomElsewhere(timed)}`,
     ...(await perSubscription("No reset time, hours later", (provider) =>
       stop(
         reply(limit({ type: "usage_limit_reached" }), provider, {

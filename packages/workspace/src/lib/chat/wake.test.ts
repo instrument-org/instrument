@@ -38,7 +38,6 @@ import {
   noteTasksInterruptedByQuit,
   noteTasksLeftUntold,
   startChatWake,
-  wakeAskers,
   wakeChatWithTaskEvent,
 } from "./wake";
 import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
@@ -848,15 +847,15 @@ describe("a wake on its way", () => {
       }
     });
 
-    const woken = wakeAskers(
-      {
+    const woken = enqueueWake({
+      chatId,
+      part: {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
+      sessionId,
       services,
-      chatId,
-      [sessionId],
-    );
+    });
     // The person's message, then the note.
     await vi.waitFor(async () => {
       const messages = await ChatReads.transcript({ chatId, sessionId });
@@ -926,8 +925,9 @@ describe("a wake whose chat's model cannot be found", () => {
     const sentBefore = sent.length;
 
     await expect(
-      wakeAskers(
-        {
+      enqueueWake({
+        chatId,
+        part: {
           data: {
             answer: "allowed",
             kind: "folder",
@@ -935,10 +935,9 @@ describe("a wake whose chat's model cannot be found", () => {
           },
           type: "data-permissionAnswer",
         },
+        sessionId,
         services,
-        chatId,
-        [sessionId],
-      ),
+      }),
     ).rejects.toThrow("not found");
     vi.mocked(fetchModel).mockReset();
 
@@ -1027,15 +1026,15 @@ describe("a wake whose chat's settings name no model", () => {
     );
     const sentBefore = sent.length;
 
-    await wakeAskers(
-      {
+    await enqueueWake({
+      chatId,
+      part: {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
+      sessionId,
       services,
-      chatId,
-      [sessionId],
-    );
+    });
 
     expect(vi.mocked(fetchModel).mock.lastCall?.[0].modelURI).toBe(ranOn.uri);
     expect(

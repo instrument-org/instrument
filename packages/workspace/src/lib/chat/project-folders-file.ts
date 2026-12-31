@@ -106,14 +106,6 @@ export async function noteProjectFolderIds(
   );
 }
 
-/** {@link readProjectFolders} for a launch step that cannot wait. */
-export function readProjectFoldersSync(
-  machineDir: string,
-): Map<string, string[]> {
-  const read = readJsonRecordSync(projectFoldersFileIn(machineDir));
-  return pathsOf(read.kind === "read" ? folderListsOf(read.record) : {});
-}
-
 /**
  * Sets a project's folders on this computer to `paths`, primary first. A
  * folder already listed keeps its entry as written; a path that is not

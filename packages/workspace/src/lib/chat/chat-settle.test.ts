@@ -44,8 +44,8 @@ import {
 } from "./chats";
 import { settleIsNews } from "./settle-is-news";
 import { askActionsFor } from "./ask-actions";
-import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
-import { hasWakeOnItsWay } from "./wake-queue";
+import { noteTasksInterruptedByQuit, startChatWake } from "./wake";
+import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -338,8 +338,9 @@ describe("a chat that settles with nothing new in it", () => {
     );
 
     await expect(
-      wakeAskers(
-        {
+      enqueueWake({
+        chatId,
+        part: {
           data: {
             answer: "allowed",
             kind: "folder",
@@ -347,10 +348,9 @@ describe("a chat that settles with nothing new in it", () => {
           },
           type: "data-permissionAnswer",
         },
+        sessionId: taskSession,
         services,
-        chatId,
-        [taskSession],
-      ),
+      }),
     ).rejects.toThrow("not listed");
     vi.mocked(fetchModel).mockReset();
     await settledDown();

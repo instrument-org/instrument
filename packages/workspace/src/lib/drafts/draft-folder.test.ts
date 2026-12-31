@@ -7,7 +7,6 @@ import { type DraftFile, renderDraftFile } from "./draft-file";
 import {
   type DraftOnDisk,
   draftsFolderDir,
-  ensureDraftFolder,
   makeDraftFolder,
   findDraft,
   draftFolderItems,
@@ -167,21 +166,6 @@ describe("the drafts folder", () => {
         "2026-10-14 3",
       ]
     `);
-  });
-
-  it("answers with the folder it made when the same draft is asked for again", async () => {
-    const first = await ensureDraftFolder({
-      draft: draft(),
-      rootDir,
-      timeZone: ZONE,
-    });
-    const again = await ensureDraftFolder({
-      draft: draft({ words: "more" }),
-      rootDir,
-      timeZone: ZONE,
-    });
-    expect(again.dir).toBe(first.dir);
-    expect(fs.readdirSync(draftsFolderDir(rootDir))).toEqual(["2026-10-14"]);
   });
 
   it("may be named for its words, where nobody is typing into it", () => {

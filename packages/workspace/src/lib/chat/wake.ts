@@ -369,29 +369,6 @@ export async function wakeChatForApp(
 }
 
 /**
- * Wakes every session that asked on a card with the person's answer to it,
- * or joins each one's turn at its next step when it is still going: a task's
- * own session for each task that ran into a folder or an app, the chat's when
- * the chat did or asked a question. The wakes run side by side, so one that
- * fails does not hold back the others.
- */
-export async function wakeAskers(
-  part: Extract<
-    WakePart,
-    { type: "data-permissionAnswer" | "data-questionAnswer" }
-  >,
-  services: WorkspaceServices,
-  chatId: ChatId,
-  askingSessionIds: StoreId.Session[],
-): Promise<void> {
-  await Promise.all(
-    askingSessionIds.map((sessionId) =>
-      enqueueWake({ chatId, part, sessionId, services }),
-    ),
-  );
-}
-
-/**
  * What a quit writes for the sessions it is about to stop
  * (`stopAgentsForQuit`): settles the call each one that is a task had in
  * flight as cut off now, writes its chat the note, one per chat, and marks

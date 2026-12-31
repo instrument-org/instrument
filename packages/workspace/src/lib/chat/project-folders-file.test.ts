@@ -8,7 +8,6 @@ import {
   projectFoldersAdopted,
   projectFoldersFileIn,
   readProjectFolders,
-  readProjectFoldersSync,
   setProjectFolders,
   updateProjectFoldersSync,
 } from "./project-folders-file";
@@ -32,9 +31,6 @@ describe("setProjectFolders", () => {
         ["prj_1", ["/Users/someone/Site", "/Users/someone/Assets"]],
         ["prj_2", ["/Users/someone/Taxes"]],
       ]),
-    );
-    expect(readProjectFoldersSync(machine.path)).toEqual(
-      await readProjectFolders(machine.path),
     );
   });
 

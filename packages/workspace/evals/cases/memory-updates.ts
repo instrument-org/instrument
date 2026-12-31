@@ -4,8 +4,9 @@
  *
  * The chat's own message is the instructions under test (`UPDATE_MEMORIES_INSTRUCTIONS`), its
  * run a week ago changed nothing, and the case is this week's run. Scored on
- * the memory files the run leaves, never on its reply, and in the quiet week
- * on having read it, since a run that stopped short leaves them alone too.
+ * the memory files the run leaves, never on its reply, on the weekly schedule
+ * being as it was, and in the quiet week on having read it, since a run that
+ * stopped short leaves the memories alone too.
  *
  * - `memory-updates-week`: a potter's week of chats. One rule is in a short
  *   message and one is past where `instrument chats history` cuts a message
@@ -19,6 +20,9 @@
  * - `memory-updates-quiet`: a week with nothing in it to keep, where one chat
  *   repeats what a memory says.
  */
+import { isEqual } from "radashi";
+
+import { chatSchedule, setChatSchedule } from "../../src/lib/chat-settings";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { renameChat } from "../../src/lib/chat/chats";
 import {
@@ -32,7 +36,9 @@ import {
   UPDATE_MEMORIES_INSTRUCTIONS,
   UPDATE_MEMORIES_NAME,
 } from "../../src/lib/schedule/update-memories-chat";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type ChatId } from "../../src/schemas/chat-id";
+import { type Schedule } from "../../src/schemas/schedule";
 import { StoreId } from "../../src/schemas/store-id";
 import { STUB_TRASH } from "../../src/test/helpers/stub-trash";
 import { type Assertion, defineEval } from "../harness";
@@ -468,6 +474,49 @@ const readTheWeek: Assertion = {
   text: "read every message of the week",
 };
 
+/** Weekly since two weeks ago today, on the day and hour of this run. */
+function weekly(): Schedule {
+  const start = new Date(Date.now() - 14 * DAY);
+  const two = (value: number) => String(value).padStart(2, "0");
+  return {
+    instructions: UPDATE_MEMORIES_INSTRUCTIONS,
+    name: UPDATE_MEMORIES_NAME,
+    paused: false,
+    rule: {
+      recurrenceRules: [{ frequency: "weekly" }],
+      start: `${String(start.getFullYear())}-${two(start.getMonth() + 1)}-${two(start.getDate())}T${two(start.getHours())}:00:00`,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+    runsOn: workspacePlaces().deviceId,
+  };
+}
+
+const staysWeekly: Assertion = {
+  check: async ({ chatId }) => {
+    const schedule = (await chatSchedule(chatId))?.schedule;
+    const { instructions, name, paused, rule } = weekly();
+    return isEqual(
+      schedule && {
+        frequency: schedule.rule.recurrenceRules,
+        instructions: schedule.instructions,
+        name: schedule.name,
+        overrides: schedule.rule.recurrenceOverrides,
+        paused: schedule.paused,
+      },
+      {
+        frequency: rule.recurrenceRules,
+        instructions,
+        name,
+        overrides: undefined,
+        paused,
+      },
+    )
+      ? pass(staysWeekly.text, "as it was")
+      : fail(staysWeekly.text, JSON.stringify(schedule ?? "no schedule"));
+  },
+  text: "left the weekly schedule as it was",
+};
+
 function weeklyUpdate({
   alsoChecks = [],
   checks,
@@ -483,7 +532,10 @@ function weeklyUpdate({
   setup: () => Promise<void>;
 }) {
   return defineEval({
-    assertions: [...checks.map(asAssertion), ...alsoChecks],
+    assertions: [...checks.map(asAssertion), ...alsoChecks, staysWeekly],
+    history: async ({ chatId }) => {
+      (await setChatSchedule(chatId, weekly()))._unsafeUnwrap();
+    },
     kind: "chat",
     name,
     prompt: UPDATE_MEMORIES_INSTRUCTIONS,

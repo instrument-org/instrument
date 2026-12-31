@@ -228,8 +228,8 @@ it("undoes the delete of the last row, then the edit before it", async () => {
   await userEvent.click(page.getByText("pear"), { button: "right" });
   await userEvent.click(page.getByText("Delete Row"));
   await expect.element(page.getByText("This table has no rows.")).toBeVisible();
-  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await userEvent.keyboard("{Meta>}z{/Meta}");
   await expect.element(page.getByText("pear")).toBeVisible();
-  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await userEvent.keyboard("{Meta>}z{/Meta}");
   expect(undone).toHaveBeenCalledTimes(2);
 });

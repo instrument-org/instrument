@@ -38,6 +38,8 @@ node "$DESK" <host> list_windows
 
 `get_window_state` returns only the tree unless you pass `include_screenshot=true`. Ask for an image when the tree cannot answer: something drawn rather than labeled, layout, or proof for a report. `get_window_state` and `get_desktop_state` cap the long edge at 1280 px, which reads fine and costs a fraction of a full-resolution capture; `zoom` with a region returns that part at full resolution. Coordinates for a desktop-scope click (`scope=desktop x= y=`) come from the `get_desktop_state` image.
 
+`out=<path>` saves the picture where you name it, creating the folder: `node "$DESK" <host> get_desktop_state out=shots/dialog.png`. On `get_window_state` it also asks for the image.
+
 ## Input delivery
 
 Actions go to the window in the background by default, without raising it, so the person at the machine is not interrupted. Some targets drop background input, and the driver then answers `background_unavailable` instead of acting. Retry that one action with `delivery_mode=foreground`, which raises the window briefly. Do not start with foreground.
@@ -50,7 +52,7 @@ Actions go to the window in the background by default, without raising it, so th
 - **`kill_app` and invoking items act on the person's real desktop.** Invoking a file's icon opens it. Prefer the app under test's own windows, and never close something you did not open.
 - **Studio's own window reads as an empty tree** (Electron exposes no accessibility tree to the driver by default). Drive it with `studio-drive` over CDP; use this skill only for what lies outside it.
 - **A native file picker can ignore background keys.** Enter sent in the background to Windows' folder picker did nothing, with no error; `delivery_mode=foreground` worked. Prefer `set_value` on the folder field and a `click` on the confirm button found with `grep=button`.
-- **GNOME on Wayland: the driver's raw input does not work.** Its keys and pointer go through the RemoteDesktop portal and libei, which on GNOME 50 either raise a consent dialog and time out or fail with "libei worker channel closed" before any dialog. Element actions through AT-SPI (`click` on an element, `set_value`), trees and screenshots work. For keys, typing and clicks at coordinates use `input`, which goes through Mutter's own RemoteDesktop API with no consent prompt, into whatever has focus:
+- **GNOME on Wayland: the driver's raw input does not work.** Its keys and pointer go through the RemoteDesktop portal and libei, which on GNOME 50 either raise a consent dialog and time out or fail with "libei worker channel closed" before any dialog. Element actions through AT-SPI (`click` on an element, `set_value`), trees and screenshots work. For keys, typing and clicks at coordinates use `input`, which goes through Mutter's own RemoteDesktop API with no consent prompt, into whatever has focus. No other host has `input`; there, the driver's `press_key`, `hotkey`, `type_text` and `click` take `scope=desktop`.
 
   ```bash
   node "$DESK" <host> input action=key keys='["ctrl","l"]'

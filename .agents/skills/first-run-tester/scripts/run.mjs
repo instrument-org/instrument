@@ -47,6 +47,16 @@ import { openScreen } from "./lib/screen.mjs";
 
 const HERE = import.meta.dirname;
 const argv = process.argv.slice(2);
+if (
+  argv.length === 0 ||
+  argv[0] === "help" ||
+  argv.some((arg) => arg === "--help" || arg === "-h")
+) {
+  // The header comment above, which lists the commands.
+  const [header] = /^\/\/.*(?:\n\/\/.*)*/mu.exec(readFileSync(import.meta.filename, "utf8"));
+  console.log(header.replaceAll(/^\/\/ ?/gmu, ""));
+  process.exit(0);
+}
 const command = argv.shift();
 const flag = (name, fallback) => {
   const at = argv.indexOf(name);

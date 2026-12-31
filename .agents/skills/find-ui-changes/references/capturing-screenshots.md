@@ -29,14 +29,10 @@ Pick a task that already holds the files or state a surface needs rather than dr
 
 ## Attaching to Notion
 
-The Notion MCP integration takes an attachment as inline UTF-8 text, a publicly reachable HTTPS URL, or a file id from an upload it made itself. There is no binary path for a local PNG, and inlining a base64 image as text costs more output tokens than a message can hold. So a local screenshot has to become a public URL first.
+Upload each PNG straight to Notion, never through a public file host:
 
-The working route is a two step: upload each PNG to a host that returns a direct link, pass that link to `create-attachment` as `source_url`, then embed the returned `file-upload://` source with `update-page`. Notion copies the bytes, so the page keeps working if the host does not.
+1. Call the Notion connector's `create-file-upload` with the `filename`. It returns a short-lived `upload_url` for that one file (20 MiB at most) and the `upload_headers` to send.
+2. POST the file to it once: `curl -sS -F "file=@shot.png" -H '<each upload header>' '<upload_url>'`.
+3. Place the `markdown_source` from that response on the page with `update-page`, soon: an upload left off a page expires.
 
-```bash
-curl -sS -F "reqtype=fileupload" -F "fileToUpload=@shot.png" https://catbox.moe/user/api.php
-```
-
-Notion needs a direct link: no redirect, no cookies or headers, not a private address. Paste hosts that shut off anonymous uploads or return an HTML landing page will not work.
-
-Get the user's approval for the specific batch before uploading, and name the host you intend to use. Approval given for one set of screenshots does not carry to the next: a capture can pick up a real task title, a real filename, or a surface that has not shipped, and only the user can judge that.
+Get the user's approval for the specific batch before uploading. Approval given for one set of screenshots does not carry to the next: a capture can pick up a real task title, a real filename, or a surface that has not shipped, and only the user can judge that.

@@ -1,5 +1,28 @@
+// Starts, inspects, stops and tunnels to Studio on an enrolled Windows host
+// over SSH: its development checkout (dev, or dev-seeded on a fixture
+// workspace), the installed app, or a preview build.
+//
+//   node windows-studio-host.mjs status  --host <ssh-host>
+//   node windows-studio-host.mjs start   --host <ssh-host> [--target dev|installed] [--timeout <seconds>]
+//   node windows-studio-host.mjs start   --host <ssh-host> --target dev-seeded --workspace <fixture> [--fresh] [--timeout <seconds>]
+//   node windows-studio-host.mjs start   --host <ssh-host> --target preview [--name <preview-name>] [--timeout <seconds>]
+//   node windows-studio-host.mjs stop    --host <ssh-host> [--target dev|dev-seeded|installed|preview]
+//   node windows-studio-host.mjs tunnel  --host <ssh-host> [--target dev|dev-seeded|installed|preview] [--local-port <port>]
+//   node windows-studio-host.mjs profile --host <ssh-host>
+//   node windows-studio-host.mjs seed    --host <ssh-host> --workspace <fixture> [--fresh]
+//   node windows-studio-host.mjs install-preview --host <ssh-host> --run <run-id>
+//   node windows-studio-host.mjs remove-preview  --host <ssh-host> --name <a>[,<b>] | --all-but-latest
+//   node windows-studio-host.mjs purge-recycled  --host <ssh-host> --path <folder> --since <ISO time with a zone>
+
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -199,7 +222,22 @@ function fail(message) {
   throw new CliError(message);
 }
 
+/** Prints this file's header comment, which lists the commands. */
+function printHelp() {
+  const [header] = /^\/\/.*(?:\n\/\/.*)*/mu.exec(
+    readFileSync(import.meta.filename, "utf8"),
+  );
+  console.log(header.replaceAll(/^\/\/ ?/gmu, ""));
+}
+
 async function main() {
+  if (
+    argv.length === 0 ||
+    argv[0] === "help" ||
+    argv.some((arg) => arg === "--help" || arg === "-h")
+  ) {
+    return printHelp();
+  }
   const command = argv.shift();
   const host = takeFlag("--host");
   const target = takeFlag("--target", "dev");
@@ -932,9 +970,6 @@ function startScript(selectedTarget, timeoutSeconds, { fixture, fresh }) {
     selectedTarget === "installed"
       ? `function Assert-TargetCdp($cdp) {
   if (-not $cdp.live) { return }
-  if ($cdp.userAgent -notlike '*Instrument/*' -or $cdp.userAgent -like '*Instrument(Dev)/*') {
-    throw "CDP port $($target.cdpPort) belongs to an unexpected application: $($cdp.userAgent)"
-  }
   if (-not [string]::Equals($cdp.owner.executablePath, $profile.installed.executable, [StringComparison]::OrdinalIgnoreCase)) {
     throw "CDP port $($target.cdpPort) is owned by $($cdp.owner.executablePath), not the configured installed executable"
   }
@@ -947,9 +982,6 @@ function Get-TargetPage($cdp) {
 }`
       : `function Assert-TargetCdp($cdp) {
   if (-not $cdp.live) { return }
-  if ($cdp.userAgent -notlike '*Instrument(Dev)/*') {
-    throw "CDP port $($target.cdpPort) belongs to an unexpected application: $($cdp.userAgent)"
-  }
   if (-not $cdp.owner.executablePath) {
     throw "CDP port $($target.cdpPort) has no inspectable owning executable"
   }
@@ -1071,14 +1103,12 @@ function Get-TaskStatus($target, [string] $kind) {
     $expectedWorkingDirectory = Split-Path -Parent $profile.installed.executable
     $ownerMatches = $cdp.live -and [string]::Equals($cdp.owner.executablePath, $profile.installed.executable, [StringComparison]::OrdinalIgnoreCase)
     $rendererReady = @($cdp.targets | Where-Object { $_.type -eq 'page' -and ($_.url -like 'file:///*/resources/app.asar/out/renderer/*' -or $_.url -like '*://app/index.html*') }).Count -gt 0
-    $userAgentMatches = $cdp.live -and $cdp.userAgent -like '*Instrument/*' -and $cdp.userAgent -notlike '*Instrument(Dev)/*'
     $commandConfigured = $arguments.IndexOf($profile.installed.executable, [StringComparison]::OrdinalIgnoreCase) -ge 0
   } else {
     $expectedWorkingDirectory = [IO.Path]::Combine($profile.repo, 'apps', 'studio')
     $expectedPrefix = [IO.Path]::GetFullPath($profile.repo).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $ownerMatches = $cdp.live -and $cdp.owner.executablePath -and [IO.Path]::GetFullPath($cdp.owner.executablePath).StartsWith($expectedPrefix, [StringComparison]::OrdinalIgnoreCase)
     $rendererReady = @($cdp.targets | Where-Object { $_.type -eq 'page' -and $_.url -like 'http://localhost:*/renderer/*' }).Count -gt 0
-    $userAgentMatches = $cdp.live -and $cdp.userAgent -like '*Instrument(Dev)/*'
     $commandConfigured = $arguments.IndexOf($profile.nodeHome, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $arguments.IndexOf('pnpm.cmd run dev', [StringComparison]::OrdinalIgnoreCase) -ge 0
   }
   $result = [ordered]@{
@@ -1098,7 +1128,6 @@ function Get-TaskStatus($target, [string] $kind) {
       rendererReady = $rendererReady
       seededWorkspaceConfigured = $target.userDataDir -and $arguments.IndexOf('INSTRUMENT_TEST_COPY=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0
       testCopy = $arguments -match 'INSTRUMENT_TEST_COPY='
-      userAgentMatches = $userAgentMatches
       workingDirectoryMatches = [string]::Equals($action.WorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)
     }
   }

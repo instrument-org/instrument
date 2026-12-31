@@ -1,5 +1,27 @@
+// Starts, inspects, stops and tunnels to an installed Instrument or a preview
+// build on an enrolled Linux host over SSH, and starts or shuts down that host
+// when it is a UTM virtual machine on this Mac.
+//
+//   node linux-studio-host.mjs status  --host <ssh-host> [--target installed|preview]
+//   node linux-studio-host.mjs start   --host <ssh-host> [--target installed] [--timeout <seconds>]
+//   node linux-studio-host.mjs start   --host <ssh-host> --target preview [--name <preview-name>] [--timeout <seconds>]
+//   node linux-studio-host.mjs stop    --host <ssh-host> [--target installed|preview]
+//   node linux-studio-host.mjs tunnel  --host <ssh-host> [--target installed|preview] [--local-port <port>]
+//   node linux-studio-host.mjs profile --host <ssh-host> [--target installed|preview]
+//   node linux-studio-host.mjs install-preview --host <ssh-host> --run <run-id>
+//   node linux-studio-host.mjs remove-preview  --host <ssh-host> --name <a>[,<b>] | --all-but-latest
+//   node linux-studio-host.mjs vm-start --host <ssh-host> --vm <utm-vm>
+//   node linux-studio-host.mjs vm-stop  --host <ssh-host> --vm <utm-vm>
+
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -186,9 +208,6 @@ def cdp_status(port):
 def assert_target_cdp(status):
     if not status.get("live"):
         return
-    agent = status.get("userAgent") or ""
-    if "Instrument/" not in agent or "Instrument(Dev)/" in agent:
-        fail("CDP port %d belongs to an unexpected application: %s" % (target["cdpPort"], agent))
     owner = status.get("owner") or {}
     if owner.get("executablePath") != target["executable"]:
         fail(
@@ -296,7 +315,6 @@ def validation(properties, status):
     executable = target.get("executable")
     exec_start = properties.get("ExecStart") or ""
     owner = status.get("owner") or {}
-    agent = status.get("userAgent") or ""
     return {
         "cdpConfigured": ("--remote-debugging-port=%d" % target["cdpPort"]) in exec_start,
         "commandConfigured": bool(executable) and executable in exec_start,
@@ -304,13 +322,27 @@ def validation(properties, status):
         "ownerMatches": bool(status.get("live")) and bool(executable) and owner.get("executablePath") == executable,
         "rendererReady": renderer_ready(status),
         "testCopy": "INSTRUMENT_TEST_COPY=1" in (properties.get("Environment") or ""),
-        "userAgentMatches": "Instrument/" in agent and "Instrument(Dev)/" not in agent,
         "workingDirectoryMatches": bool(executable) and (properties.get("WorkingDirectory") or "") == os.path.dirname(executable),
     }
 `;
 }
 
+/** Prints this file's header comment, which lists the commands. */
+function printHelp() {
+  const [header] = /^\/\/.*(?:\n\/\/.*)*/mu.exec(
+    readFileSync(import.meta.filename, "utf8"),
+  );
+  console.log(header.replaceAll(/^\/\/ ?/gmu, ""));
+}
+
 async function main() {
+  if (
+    argv.length === 0 ||
+    argv[0] === "help" ||
+    argv.some((arg) => arg === "--help" || arg === "-h")
+  ) {
+    return printHelp();
+  }
   const command = argv.shift();
   const host = takeFlag("--host");
   const target = takeFlag("--target", "installed");

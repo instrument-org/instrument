@@ -81,6 +81,6 @@ node "$HOST_HELPER" start --host <ssh-host> --target dev-seeded --workspace docu
 node "$HOST_HELPER" start --host <ssh-host> --target installed
 ```
 
-Confirm `status` reports the expected checkout SHA, every task action, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `userAgentMatches`, and `workingDirectoryMatches` as `true`. The installed target must also report `testCopy: true`, and the seeded target `onboardingSkipped: true` and `seededWorkspaceConfigured: true`.
+Confirm `status` reports the expected checkout SHA, every task action, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, and `workingDirectoryMatches` as `true`. The installed target must also report `testCopy: true`, and the seeded target `onboardingSkipped: true` and `seededWorkspaceConfigured: true`.
 
 `seed` before the first seeded start: it fails on its own if the checkout cannot build a workspace, which is a clearer failure than a start that times out waiting for a window.

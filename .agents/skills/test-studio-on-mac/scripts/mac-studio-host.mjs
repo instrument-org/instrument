@@ -11,6 +11,9 @@
 //   node mac-studio-host.mjs reset-vm --base <utm-vm> --vm <utm-vm> --host <ssh-host> [--dir <folder>] [--purpose <words>] [--concurrent]
 //   node mac-studio-host.mjs release --host <ssh-host> [--keep-running]
 //
+// status says who holds the host and which VMs run on this computer, and, when
+// the host answers, which builds it has.
+//
 // Every command but status takes the host for the agent session running it
 // (the `claude` process it runs under) in a lock file on this computer,
 // `~/.instrument-test-hosts/<host>.json`, and refuses while another live
@@ -98,7 +101,22 @@ function takeFlag(name, fallback) {
   return value;
 }
 
+/** Prints this file's header comment, which lists the commands. */
+function printHelp() {
+  const [header] = /^\/\/.*(?:\n\/\/.*)*/mu.exec(
+    readFileSync(import.meta.filename, "utf8"),
+  );
+  console.log(header.replaceAll(/^\/\/ ?/gmu, ""));
+}
+
 async function main() {
+  if (
+    argv.length === 0 ||
+    argv[0] === "help" ||
+    argv.some((arg) => arg === "--help" || arg === "-h")
+  ) {
+    return printHelp();
+  }
   const command = argv.shift();
   const host = takeFlag("--host");
   if (!host || !HOST_PATTERN.test(host)) fail("Pass --host <ssh-host>.");
@@ -136,7 +154,7 @@ async function main() {
     case "stop":
       return report(runJson(host, stopScript()));
     case "status":
-      return report(runJson(host, statusScript()));
+      return report(hostStatus(host));
     case "tunnel":
       return tunnel(host, takeFlag("--local-port"));
     case "reset-vm": {
@@ -386,6 +404,46 @@ cdp=false; curl -sf "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null 2>&1 
 printf '{"apps":[%s],"cdpLive":%s,"macOS":"%s"}\n' "\${items%,}" "$cdp" "$(sw_vers -productVersion)"`;
 }
 
+/** What this computer knows about the host, then what the host itself says. */
+function hostStatus(host) {
+  const held = liveLock(host);
+  const local = {
+    heldBy: held
+      ? {
+          cwd: held.cwd,
+          lastCommandMinutesAgo: Math.round(
+            (Date.now() - held.touched) / 60_000,
+          ),
+          mine: held.pid === sessionPid(),
+          purpose: held.purpose,
+        }
+      : null,
+    vmDir: process.env.INSTRUMENT_VM_DIR || null,
+  };
+  try {
+    local.runningVms = isUtmRunning() ? runningVms().map(describeVm) : [];
+  } catch (error) {
+    local.runningVms = error.message;
+  }
+  const probe = spawnSync(
+    "ssh",
+    ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, "true"],
+    // ConnectTimeout counts per address, and a name can have several.
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  if (probe.status === 0)
+    return { ...local, reachable: true, ...runJson(host, statusScript()) };
+  return {
+    ...local,
+    reachable: false,
+    ssh: probe.stderr.trim().split("\n").at(-1) || "No answer in 10 seconds.",
+    next:
+      local.heldBy?.mine === false
+        ? "Another session has this host: wait for it, or ask the person."
+        : `The \`ssh\` line above says why ${host} can't be used. Where it is a VM that isn't running, reset-vm --base <clean-vm> --vm <run-vm> --host ${host} starts a clean one.`,
+  };
+}
+
 async function firstFreePort(start) {
   for (let port = start; port < start + 50; port++) {
     const free = await new Promise((resolve) => {
@@ -466,6 +524,16 @@ function readLock(host) {
   }
 }
 
+/** The lock on `host`, unless its session has ended or let it lapse. */
+function liveLock(host) {
+  const held = readLock(host);
+  return held &&
+    isAlive(held.pid) &&
+    Date.now() - held.touched < LOCK_IDLE_MS
+    ? held
+    : undefined;
+}
+
 /**
  * Takes `host` for this session, or fails naming the live session that has
  * it: its process, folder, what it said it was doing, and since when.
@@ -474,12 +542,7 @@ function holdHost(host, purpose) {
   const pid = sessionPid();
   const now = Date.now();
   const held = readLock(host);
-  if (
-    held &&
-    held.pid !== pid &&
-    isAlive(held.pid) &&
-    now - held.touched < LOCK_IDLE_MS
-  ) {
+  if (liveLock(host) && held.pid !== pid) {
     fail(
       `${host} is in use by another session (pid ${held.pid}, in ${held.cwd}, "${held.purpose}", since ${new Date(held.since).toLocaleTimeString()}, last command ${Math.round((now - held.touched) / 60000)} min ago). Wait for it, or ask the person whether it is done; it lapses ${LOCK_IDLE_MS / 3600000} h after its last command or when that session ends.`,
     );
@@ -537,7 +600,7 @@ async function releaseHost(host, keepRunning) {
  */
 async function shutDownVm(host, vm, mac) {
   // utmctl would launch a UTM that isn't running, and without it no VM runs.
-  if (spawnSync("pgrep", ["-x", "UTM"]).status !== 0) return "already stopped";
+  if (!isUtmRunning()) return "already stopped";
   if (vmStatus(vm) !== "started") return "already stopped";
   // Every macOS VM can answer to the same name, so the one that answers has
   // to have this VM's MAC address before it is told to shut down.
@@ -586,6 +649,10 @@ function utm(...args) {
   };
 }
 
+function isUtmRunning() {
+  return spawnSync("pgrep", ["-x", "UTM"]).status === 0;
+}
+
 /** Hides UTM, as Cmd-H does; its windows come back from the Dock. */
 function hideUtm() {
   spawnSync("osascript", [
@@ -604,7 +671,7 @@ function hideUtm() {
  * the app in front, and it is hidden right after.
  */
 async function wakeUtm() {
-  if (spawnSync("pgrep", ["-x", "UTM"]).status === 0) return;
+  if (isUtmRunning()) return;
   spawnSync("open", ["-g", "-a", "UTM"]);
   await sleep(5000);
   hideUtm();
@@ -691,7 +758,7 @@ function runningVms() {
 /** A VM's name, with what the session that started it said it is for. */
 function describeVm(vm) {
   const folder = path.dirname(lockPath(""));
-  const held = readdirSync(folder)
+  const held = (existsSync(folder) ? readdirSync(folder) : [])
     .filter((file) => file.endsWith(".json"))
     .map((file) => readLock(path.basename(file, ".json")))
     .find((lock) => lock?.vms?.some(({ name }) => name === vm));

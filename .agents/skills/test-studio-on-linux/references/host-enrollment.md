@@ -65,6 +65,6 @@ node "$HOST_HELPER" start --host <ssh-host> --target installed
 node "$HOST_HELPER" stop --host <ssh-host> --target installed
 ```
 
-Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `testCopy`, `userAgentMatches`, and `workingDirectoryMatches` as `true`.
+Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `testCopy`, and `workingDirectoryMatches` as `true`.
 
 Confirm `stop` reports `portReleased: true` and no surviving processes. A desktop environment can re-home a launched application into its own scope, outside the unit's control group; stopping the unit then reports success while children stay alive holding the debug port, and the next start refuses because the app appears to be running without CDP.

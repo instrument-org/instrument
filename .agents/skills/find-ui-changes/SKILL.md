@@ -64,7 +64,7 @@ When asked, capture one image per surface from the running app and reference it 
 Two things to settle before starting, because both can invalidate the work:
 
 - Screenshot the checkout the range came from, on a build that has nothing newer affecting those surfaces.
-- Ask where the images should end up, and get approval for that batch before uploading anything. Putting them anywhere outside this machine, Notion included, means a third-party host sees them first.
+- Ask where the images should end up, and get approval for that batch before uploading anything. Anywhere outside this machine, Notion included, is a third party receiving them.
 
 ## Output
 

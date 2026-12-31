@@ -144,8 +144,9 @@ free=$(df -g "$HOME" | awk 'NR == 2 { print $4 }')
 [ -d "$copy/.git" ] || git init -q "$copy"
 cd "$copy"
 if ! git cat-file -e ${sha}^{commit} 2>/dev/null; then
-  git fetch -q --no-tags ${REPO_URL} +main:refs/remotes/origin/main ||
-    echo "GitHub did not answer, so every commit comes over ssh." >&2
+  # prepare.ts brings the submodules to their pins after the checkout.
+  git fetch -q --no-tags --no-recurse-submodules ${REPO_URL} +main:refs/remotes/origin/main ||
+    echo "Fetching main from GitHub failed, so the missing commits come over ssh." >&2
 fi
 for name in HEAD refs/remotes/origin/main ${sha}; do
   if have=$(git rev-parse -q --verify "$name^{commit}"); then echo "have $have"; fi

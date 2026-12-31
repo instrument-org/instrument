@@ -214,6 +214,31 @@ function fileAt({
     : { ...file, path };
 }
 
+/**
+ * Whether two items are one file given twice. A lent file's place can be
+ * written over with another file, so there it also has to be unchanged.
+ */
+function isSameFile(a: AttachedItem, b: AttachedItem): boolean {
+  if ("path" in a || "path" in b) {
+    return "path" in a && "path" in b && a.path === b.path;
+  }
+  const { file: one, from } = a.source;
+  const { file: other } = b.source;
+  return (
+    from !== undefined &&
+    from === b.source.from &&
+    one instanceof File &&
+    other instanceof File &&
+    one.lastModified === other.lastModified &&
+    one.size === other.size
+  );
+}
+
+/** What the box holds with a file given to it, unless it has that file. */
+function withFile(held: AttachedItem[], file: AttachedItem): AttachedItem[] {
+  return held.some((item) => isSameFile(item, file)) ? held : [...held, file];
+}
+
 /** Everything a submit clears, so a rejected one can put it back, and everything a surface keeps of a composer it puts away. */
 export interface PromptInputDraft {
   items: AttachedItem[];
@@ -935,7 +960,7 @@ export const PromptInput = ({
             ? { ...attached, source: { file, from: path } }
             : { ...attached, path };
       const add = (added: AttachedItem) => {
-        setAttachedItems((prev) => [...prev, added]);
+        setAttachedItems((prev) => withFile(prev, added));
       };
       if (
         file.size > MAX_FILE_PREVIEW_SIZE ||
@@ -1491,12 +1516,13 @@ export const PromptInput = ({
         if (restFiles.length === 0) {
           return;
         }
-        setAttachedItems((prev) => [
-          ...prev,
-          ...restFiles.map(({ mimeType, path, size }) =>
-            fileAt({ mimeType, name: shownName(path), path, size }),
-          ),
-        ]);
+        setAttachedItems((prev) =>
+          restFiles
+            .map(({ mimeType, path, size }) =>
+              fileAt({ mimeType, name: shownName(path), path, size }),
+            )
+            .reduce(withFile, prev),
+        );
       });
   };
 

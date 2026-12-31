@@ -457,10 +457,6 @@ export namespace SessionMessageDataPart {
     picked: PickedFilesSchema.optional(),
   });
 
-  export type FileAttachmentsDataPart = z.output<
-    typeof FileAttachmentsDataPartSchema
-  >;
-
   /**
    * What this session still has running at the start of a turn.
    *
@@ -748,8 +744,6 @@ export namespace SessionMessageDataPart {
     text: z.string().trim().min(1).max(2000),
   });
 
-  export type IntentDataPart = z.output<typeof IntentDataPartSchema>;
-
   /**
    * Places in files the user marked and what they want changed at each,
    * gathered on the file before sending and carried beside their words, so
@@ -839,8 +833,6 @@ export namespace SessionMessageDataPart {
     at: z.iso.datetime({ offset: true }),
     skipped: z.number().int().nonnegative(),
   });
-
-  export type CardUndone = z.output<typeof CardUndoneSchema>;
 
   /**
    * What a turn did to the person's setup: the skills, apps and memories it
@@ -1073,10 +1065,6 @@ export namespace SessionMessageDataPart {
   export const SkillMentionsDataPartSchema = z.object({
     names: z.array(z.string()).min(1),
   });
-
-  export type SkillMentionsDataPart = z.output<
-    typeof SkillMentionsDataPartSchema
-  >;
 
   /**
    * The next messages suggested under the reply when the person sent theirs,
@@ -1351,8 +1339,6 @@ export namespace SessionMessageDataPart {
     words: z.string().trim().min(1).max(300),
   });
 
-  export type WorkSummaryDataPart = z.output<typeof WorkSummaryDataPartSchema>;
-
   /**
    * The question a finished reply put to the person in its own words, with the
    * work they asked for waiting on the answer, as a side call read it
@@ -1362,10 +1348,6 @@ export namespace SessionMessageDataPart {
     question: z.string().trim().min(1).max(300),
   });
 
-  export type ReplyQuestionDataPart = z.output<
-    typeof ReplyQuestionDataPartSchema
-  >;
-
   /**
    * A summary of the conversation being written before the next request
    * (`summarizeBeforePriceStep`), on the session's newest message. Held in
@@ -1374,8 +1356,6 @@ export namespace SessionMessageDataPart {
    * come to nothing. Never sent to the model.
    */
   export const SummarizingDataPartSchema = z.object({});
-
-  export type SummarizingDataPart = z.output<typeof SummarizingDataPartSchema>;
 
   /**
    * The files a reply handed over, as they were when its turn ended: each
@@ -1977,8 +1957,6 @@ export namespace SessionMessageDataPart {
     "page",
   ]);
 
-  export type PermissionOn = z.output<typeof PermissionOnSchema>;
-
   /**
    * The person's answer to a card the agent's work raised: a folder that asks
    * first, an app it may not use, or a page it waited on them in (`allowed`
@@ -2164,8 +2142,6 @@ export namespace SessionMessageDataPart {
 
   /** On the message the app opened a chat with, which starts no turn: the chat's schedule runs it. */
   export const OpenedByAppDataPartSchema = z.object({});
-
-  export type OpenedByAppDataPart = z.output<typeof OpenedByAppDataPartSchema>;
 
   /**
    * What the session waited on is connected: the person signed in to
@@ -2544,10 +2520,6 @@ export namespace SessionMessageDataPart {
    */
   export const TurnEndLayoutDataPartSchema = LayoutSnapshotSchema;
 
-  export type TurnEndLayoutDataPart = z.output<
-    typeof TurnEndLayoutDataPartSchema
-  >;
-
   /**
    * What changed in the tab group the chat works in since the layout before,
    * by tab. Written beside a layout that has one before it, when something
@@ -2606,10 +2578,6 @@ export namespace SessionMessageDataPart {
    * or a folder moved. Never rewrites the baseline that told the old values.
    */
   const EnvironmentChangeDataPartSchema = EnvironmentChangeSchema;
-
-  export type EnvironmentChangeDataPart = z.output<
-    typeof EnvironmentChangeDataPartSchema
-  >;
 
   /**
    * The commands whose cards to run them as an administrator were still up
@@ -2765,8 +2733,6 @@ export namespace SessionMessageDataPart {
     sentAt: z.number(),
   });
 
-  export type ChatContextDataPart = z.output<typeof ChatContextDataPartSchema>;
-
   /**
    * What the conversation's agent remembers about the user, on a chat's
    * user message when memory changed since the chat was last told: the
@@ -2909,8 +2875,6 @@ export namespace SessionMessageDataPart {
       .catch([]),
   });
 
-  export type FileChangesDataPart = z.output<typeof FileChangesDataPartSchema>;
-
   /**
    * What a data part becomes when it cannot be read as the type it claims.
    *
@@ -2927,8 +2891,6 @@ export namespace SessionMessageDataPart {
     originalType: z.string(),
     reason: z.string(),
   });
-
-  export type UnknownDataPart = z.output<typeof UnknownDataPartSchema>;
 
   /**
    * The skills in the chat's folders, its project's and the ones attached to
@@ -2995,8 +2957,6 @@ export namespace SessionMessageDataPart {
   export const RatingCardDataPartSchema = z.object({
     outcome: z.enum(["dismissed", "sent"]).optional(),
   });
-
-  export type RatingCardDataPart = z.output<typeof RatingCardDataPartSchema>;
 
   /**
    * A request that failed while it was being built, before any reply was saved

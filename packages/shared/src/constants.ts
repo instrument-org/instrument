@@ -164,7 +164,6 @@ export const SUPPORT_EMAIL = `support@${APP_DOMAIN}`;
 export const COMPANY_NAME = "Old Habit Software, LLC";
 export const MANUAL_DOWNLOAD_URL = `${APP_URL}/download`;
 export const AI_GATEWAY_API_KEY_NOT_NEEDED = "NOT_NEEDED";
-export const SETTINGS_FILE_NAME = `settings.json`;
 export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
 /**
  * Where the Mac app reads its update feeds and zips. Every Mac build before

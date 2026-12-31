@@ -425,7 +425,6 @@ export namespace SessionMessage {
   const SystemSchemaWithParts = SystemSchema.extend({
     parts: z.array(SessionMessagePart.CoercedSchema),
   });
-  export type SystemWithParts = z.output<typeof SystemSchemaWithParts>;
 
   const AssistantSchema = z.object({
     id: StoreId.MessageSchema,

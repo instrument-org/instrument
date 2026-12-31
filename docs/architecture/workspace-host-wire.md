@@ -150,6 +150,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `hosted.isHostedFeatureAvailable` | mirror |
 | `hosted.isPlatformSearchForEveryModel` | mirror |
 | `hosted.webSearch` | host |
+| `models.accountFingerprints` | mirror |
 | `models.accountState.lastRead` | mirror |
 | `models.allAIProviderConfigs` | mirror |
 | `models.claudeAccount.isRead` | mirror |

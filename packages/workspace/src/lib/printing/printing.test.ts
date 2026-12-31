@@ -9,7 +9,7 @@ import {
   parsePpd,
   parseRequestId,
 } from "./cups";
-import { fitToPrintableArea } from "./fit-printable-area";
+import { fitToPrintableArea, pageSizes } from "./fit-printable-area";
 
 describe("CUPS output", () => {
   it("reads each queue's state and the default from lpstat", () => {
@@ -178,6 +178,27 @@ describe("fitToPrintableArea", () => {
     );
     expect(section).toMatch(/\/Prev \d+/);
     expect(section).toContain("/Root 1 0 R");
+  });
+
+  it("refuses a PDF saved again by adding to its end, whose pages are there twice", () => {
+    const original = Buffer.from(letterPdf()).toString("latin1");
+    const page = /3 0 obj[\s\S]*?endobj/.exec(original)?.[0] ?? "";
+    const signed = Buffer.from(
+      `${original}${page.replace("/Type /Page", "/Type /Page /Annots [9 0 R]")}\nxref\n3 1\n${String(original.length).padStart(10, "0")} 00000 n \ntrailer\n<</Size 10 /Root 1 0 R /Prev 9>>\nstartxref\n${original.length + page.length}\n%%EOF\n`,
+      "latin1",
+    );
+    expect(() => fitToPrintableArea(signed, area)).toThrow(/saved again/);
+    expect(pageSizes(signed)).toEqual([{ height: 792, width: 612 }]);
+  });
+
+  it("refuses an encrypted PDF, whose contents it would leave without their key", () => {
+    const locked = Buffer.from(
+      Buffer.from(letterPdf())
+        .toString("latin1")
+        .replace("/Root 1 0 R", "/Root 1 0 R /Encrypt 8 0 R"),
+      "latin1",
+    );
+    expect(() => fitToPrintableArea(locked, area)).toThrow(/encrypted/);
   });
 
   it("refuses a PDF without a classic xref rather than writing a broken one", () => {

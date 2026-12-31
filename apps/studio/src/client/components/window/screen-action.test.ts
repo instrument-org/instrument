@@ -87,6 +87,16 @@ describe("screenActionOf", () => {
       { href: "/apps/linear" },
       { kind: "screen", name: "Apps › Linear" },
     ],
+    [
+      "a built-in page by its title",
+      { href: "/scheduled" },
+      { kind: "screen", name: "Scheduled chats" },
+    ],
+    [
+      "a page inside Help",
+      { href: "/help/about" },
+      { kind: "screen", name: "About Instrument" },
+    ],
     ["nothing for the browser", { href: "/browser" }, null],
     ["nothing for the inbox", { href: "/chats/" }, null],
   ])("names %s", (_name, patch, action) => {

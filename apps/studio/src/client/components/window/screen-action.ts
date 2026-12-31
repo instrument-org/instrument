@@ -1,7 +1,11 @@
 import { type ScreenView } from "@/client/atoms/window";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { recordWindowAction, type WindowAction } from "@/client/lib/actions";
-import { SETTINGS_SECTIONS, screenOfHref } from "@/shared/instrument-screens";
+import {
+  SCREENS,
+  SETTINGS_SECTIONS,
+  screenOfHref,
+} from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useEffect, useState } from "react";
 
@@ -20,7 +24,7 @@ export const SCREEN_SETTLE_MS = 1500;
  * says it shows (a folder and what is selected in it, Apps, Tasks), then
  * what its address names (a chat, an app's page, a part of Settings, a
  * built-in page). Nothing for a file or a page, which the app's history
- * records as they are opened, a new tab, or a screen not listed here.
+ * records as they are opened, a new tab, or the browser's start page.
  */
 export function screenActionOf({
   appName,
@@ -87,11 +91,13 @@ export function screenActionOf({
           : "Settings",
       };
     }
-    case "chats": {
-      return { kind: "screen", name: "Chats" };
-    }
     default: {
-      return null;
+      const page = href === undefined ? undefined : screenOfHref(href);
+      return page === undefined ||
+        page.name === "browser" ||
+        page.name === "files"
+        ? null
+        : { kind: "screen", name: SCREENS[page.name].title };
     }
   }
 }

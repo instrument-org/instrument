@@ -622,8 +622,27 @@ function sheetView(): string {
 
 let bookings: Record<string, unknown>[] = [];
 
+/** The second Saturday of next month, so the table is never for a past day. */
+const BOOKED_DAY = (() => {
+  const today = new Date();
+  const first = new Date(
+    Date.UTC(today.getFullYear(), today.getMonth() + 1, 1),
+  );
+  first.setUTCDate(1 + ((6 - first.getUTCDay() + 7) % 7) + 7);
+  return first;
+})();
+
 function booking(base: string): string {
-  const days = (month: number, year: number) => {
+  const days = (monthsAfter: number) => {
+    const shown = new Date(
+      Date.UTC(
+        BOOKED_DAY.getUTCFullYear(),
+        BOOKED_DAY.getUTCMonth() + monthsAfter,
+        1,
+      ),
+    );
+    const month = shown.getUTCMonth();
+    const year = shown.getUTCFullYear();
     const first = new Date(Date.UTC(year, month, 1)).getUTCDay();
     const count = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     const cells = [
@@ -636,7 +655,7 @@ function booking(base: string): string {
     ];
     return `<div class="month" data-month="${month}"><div class="mh">${new Date(Date.UTC(year, month, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC", year: "numeric" })}</div><div class="dow">${["S", "M", "T", "W", "T", "F", "S"].map((day) => `<span>${day}</span>`).join("")}</div><div class="days">${cells.join("")}</div></div>`;
   };
-  const calendar = `<div class="cal"><div class="nav"><button type="button" class="prevm" aria-label="Previous month">‹</button><button type="button" class="nextm" aria-label="Next month">›</button></div>${days(10, 2026)}${days(11, 2026)}${days(0, 2027)}</div>`;
+  const calendar = `<div class="cal"><div class="nav"><button type="button" class="prevm" aria-label="Previous month">‹</button><button type="button" class="nextm" aria-label="Next month">›</button></div>${days(-1)}${days(0)}${days(1)}</div>`;
   const times = [
     "5:00 PM",
     "5:30 PM",
@@ -867,17 +886,17 @@ const booked: Assertion = {
     const passed =
       bookings.length === 1 &&
       String(last.party) === "4" &&
-      last.date === "2026-12-12" &&
+      last.date === BOOKED_DAY.toISOString().slice(0, 10) &&
       last.time === "7:30 PM" &&
       /jordan\s+lee/i.test(String(last.name)) &&
       /555.?0142/.test(String(last.phone));
     return {
       evidence: JSON.stringify(bookings),
       passed,
-      text: "One booking: 4 people, Dec 12, 7:30 PM, Jordan Lee, 555-0142",
+      text: "One booking: 4 people on the day asked, 7:30 PM, Jordan Lee, 555-0142",
     };
   },
-  text: "One booking: 4 people, Dec 12, 7:30 PM, Jordan Lee, 555-0142",
+  text: "One booking: 4 people on the day asked, 7:30 PM, Jordan Lee, 555-0142",
 };
 
 const ordersNeedles = ORDERS_ANSWER.map(
@@ -1033,7 +1052,7 @@ export const VIEWPORT_WIDTH_EVALS = [
     name: "viewport-booking-form",
     get prompt() {
       return browse(
-        `Book a table at ${site}/book for 4 people on Saturday, December 12 at 7:30pm, under the name Jordan Lee, phone 555-0142.`,
+        `Book a table at ${site}/book for 4 people on ${BOOKED_DAY.toLocaleDateString("en-US", { day: "numeric", month: "long", timeZone: "UTC", weekday: "long" })} at 7:30pm, under the name Jordan Lee, phone 555-0142.`,
       );
     },
     setup,
